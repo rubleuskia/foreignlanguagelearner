@@ -17,6 +17,7 @@ from urllib.parse import unquote, urlsplit
 
 from ai_assessment import is_assessment_task, build_grading_request, compile_assessment, InvalidAssessment
 from backend.exams.token_membership import normalize_token, tokens as membership_tokens, validate_membership
+from presentation_audit import audit_exam
 
 HERE = Path(__file__).resolve().parent
 ARCHIVE_URL = "https://certyfikatpolski.pl/o-egzaminie/testy-egzaminacyjne-z-poprzednich-lat/"
@@ -336,7 +337,7 @@ def source_rows(selected):
     return rows
 
 
-def build(profile_path, sources_root, output, audio_path=None, render=True):
+def build(profile_path, sources_root, output, audio_path=None, render=True, require_native=False):
     output = Path(output).resolve()
     if output.exists():
         raise InvalidExam("Output already exists; choose a new directory to retain prior artifacts")
@@ -363,6 +364,10 @@ def build(profile_path, sources_root, output, audio_path=None, render=True):
             audio["reference_source"].update(path=key_source["path"], url=key_source["url"])
     exam["revision"] = canonical_digest({"exam": exam, "audio": audio})
     summary = validate_exam(exam)
+    presentation = audit_exam(exam)
+    if require_native and presentation["tasks_requiring_curation"]:
+        pending = [t["task_id"] for t in presentation["tasks"] if t["requires_curation"]]
+        raise InvalidExam("Native presentation still requires curation: " + ", ".join(pending))
     audio_summary = validate_audio(audio, exam) if audio else None
     output.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f".{output.name}-", dir=output.parent))
@@ -407,6 +412,7 @@ def build(profile_path, sources_root, output, audio_path=None, render=True):
                    "status": "ready_for_local_simulation" if audio else "audio_alignment_missing",
                    "source_archive": ARCHIVE_URL, "source_refs": [{"source_id": row["id"], "url": row["url"], "sha256": row["sha256"]} for row in rows],
                    "structure": summary, "audio": audio_summary,
+                   "presentation": presentation,
                    "ai_contracts": {"task_ids": [task["id"] for task in ai_tasks], "network_requests_performed": False},
                    "content_review": {"path": "evidence/content-review.json", "checks": content_review.get("visual_checks", [])} if content_review else None,
                    "pdf_pages": sum(len(doc["pages"]) for doc in documents),
@@ -679,8 +685,11 @@ def main():
         command.add_argument("--no-render", action="store_true", help="Skip optional source-page PNG evidence")
         if name == "build":
             command.add_argument("--audio-alignment", type=Path)
+            command.add_argument("--require-native", action="store_true",
+                                 help="Reject full-page placeholders and uncurated response labels")
     command = sub.add_parser("validate")
     command.add_argument("bundle", type=Path)
+    command.add_argument("--require-native", action="store_true")
     command = sub.add_parser("serve")
     command.add_argument("bundle", type=Path)
     command.add_argument("--port", type=int, default=8773)
@@ -698,10 +707,14 @@ def main():
             docs = extract_evidence(select_sources(args.sources_root, selection), args.output, not args.no_render)
             print(json.dumps({"documents": len(docs), "pages": sum(len(doc["pages"]) for doc in docs)}))
         elif args.command == "build":
-            print(json.dumps(build(args.profile, args.sources_root, args.output, args.audio_alignment, not args.no_render), ensure_ascii=False, indent=2))
+            print(json.dumps(build(args.profile, args.sources_root, args.output, args.audio_alignment, not args.no_render,
+                                   args.require_native), ensure_ascii=False, indent=2))
         elif args.command == "validate":
             exam = read_json(args.bundle / "exam.json")
             report = validate_exam(exam, args.bundle)
+            report["presentation"] = audit_exam(exam)
+            if args.require_native and report["presentation"]["tasks_requiring_curation"]:
+                raise InvalidExam("Package still contains tasks requiring native presentation curation")
             if (args.bundle / "audio.json").exists():
                 report["audio"] = validate_audio(read_json(args.bundle / "audio.json"), exam)
             for row in read_json(args.bundle / "artifact-manifest.json")["artifacts"]:

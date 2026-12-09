@@ -282,12 +282,12 @@ struct ExamTaskView: View {
         else if block.type == "example" {
             VStack(alignment: .leading, spacing: 7) {
                 Text("PRZYKŁAD").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                ExamPaperText(text: block.text, underlined: block.underlinedText)
+                ExamPaperText(text: block.text, underlined: block.underlinedText, underlinedTexts: block.underlinedTexts)
                 if let answer = block.answer { Text("Odpowiedź: \(answer)").font(.caption).foregroundStyle(.secondary) }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
         } else if block.text.contains("{{") || block.text.contains("[PRZYKŁAD:") { inlineText(block.text) }
-        else { ExamPaperText(text: block.text, underlined: block.underlinedText) }
+        else { ExamPaperText(text: block.text, underlined: block.underlinedText, underlinedTexts: block.underlinedTexts) }
     }
 
     private enum RenderKind {
@@ -303,7 +303,7 @@ struct ExamTaskView: View {
             case .lineBreak: append(.lineBreak)
             case .example(let value): append(.example(value))
             case .field(let id):
-                if layout == "inline_choices", let item = task.items.first(where: { $0.id == id }) {
+                if layout == "inline_choices", let item = task.items.first(where: { $0.id == id }), item.responseType == "single_choice" {
                     append(.word("\(item.label)("))
                     let options = task.options.filter { item.optionIDs.contains($0.id) }
                     for (index, option) in options.enumerated() {

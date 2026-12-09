@@ -14,8 +14,9 @@ exam audio. The active adult B1 January 2021 exam now serves the published
 `pl-b1-2021-01-adults-interactive-v1` listening revision: native choices, transport matching,
 TAK/NIE statement cards, one/two-speaker selection and individual original photographs
 with numbered answers. The `.289` backend student projection delivers image regions and
-input limits. Reading and grammar in this particular exam remain page-backed and need
-separate curation; old attempts stay pinned to their original revision.
+input limits. Reading and grammar in that published revision remain page-backed; old attempts
+stay pinned to their original revision. A separately prepared November 25 local native
+revision completes those sections, but has not been published or activated.
 
 `tools/exam-digitizer/` extracts official PDF evidence, compiles reviewed examination profiles
 to validated source-linked JSON import packages, marks actual audio repetitions using the
@@ -44,6 +45,13 @@ February/April 2024 and February/April/June/November 2023, with official text/ke
 and real occurrence alignment. Further levels/years are curated separately; the current
 source-bound inventory lives in ExamSources/digitization rather than Git.
 Listening/AI/source-ambiguity flags remain explicit.
+The December 8 native-presentation checkpoint completes 412 previously page-backed tasks
+across 28 exams. All 44 local exam IDs have a revision without structural presentation debt;
+this does not certify every historical revision or establish publication. Twenty-four new
+packages await UI acceptance. Youth B1 March 2022 still lacks completed audio alignment,
+and the three previously truncated B2 recordings remain deferred. Original keys, scoring,
+manual/AI-pending responses and source audio are retained. External immutable packages and
+source-specific verification receipts remain in ExamSources; real exam content stays out of Git.
 See [batch stages and resumption](../tools/exam-digitizer/BATCH.md).
 
 Manual alignment benchmark reports are not required for deployment. Worker image compatibility

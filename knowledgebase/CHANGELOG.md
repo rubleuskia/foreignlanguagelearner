@@ -1,3 +1,23 @@
+## 2026-12-08 — Complete local native exam presentation curation
+
+- Replace the remaining 412 page-backed listening, reading and grammar tasks across 28
+  exams with task-specific interactive content. Preserve source examples, official keys,
+  scores, response capacities and audio; crop genuine illustrations individually.
+- Support multiple source underlines and mixed letter-gap/word-choice passages in iOS
+  and the web preview. Keep the existing single `underlined_text` string contract.
+- Add structural presentation auditing, `build/validate --require-native`, and conservative
+  numbered-gap candidates requiring separate source review. The final archive inventory
+  covers 44 exams / 258 immutable revisions with zero minimum presentation debt.
+- Store exam content and review evidence only in the external ExamSources checkpoint.
+  Of 412 curated tasks, 77 have manual source review and 335 have independent source
+  extraction/geometry verification; this is not blanket visual acceptance. Twenty-four
+  new packages still await UI acceptance. Youth B1 March 2022 lacks completed audio
+  alignment; the three previously truncated B2 recordings remain deferred.
+- Validate with 87 digitizer tests, 22 backend service tests, web rendering/grading checks,
+  source-specific score comparisons and actual Swift Codable round trips. No simulator,
+  paid inference, cloud publication, activation or deployment was performed. Update
+  DECISIONS.md and PROJECT.md to separate presentation completion from import acceptance.
+
 ## 2026-11-20 — Serve the curated January 2021 listening revision
 
 - Publish the external `pl-b1-2021-01-adults-interactive-v1` package and move the

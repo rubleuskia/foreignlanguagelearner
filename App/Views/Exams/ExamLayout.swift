@@ -77,10 +77,13 @@ struct ExamSurface<Content: View>: View {
 struct ExamPaperText: View {
     let text: String
     var underlined: String?
+    var underlinedTexts: [String]? = nil
     var body: some View { Text(attributed).font(.system(.body, design: .serif)).lineSpacing(5).textSelection(.enabled) }
     private var attributed: AttributedString {
         var value = AttributedString(text)
-        if let underlined, let range = value.range(of: underlined) { value[range].underlineStyle = .single }
+        for fragment in (underlinedTexts ?? []) + [underlined].compactMap({ $0 }) {
+            if !fragment.isEmpty, let range = value.range(of: fragment) { value[range].underlineStyle = .single }
+        }
         return value
     }
 }

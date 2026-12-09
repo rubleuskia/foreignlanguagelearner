@@ -189,6 +189,16 @@ class ExamServiceTests(unittest.TestCase):
         write_json(self.package/'artifact-manifest.json',manifest)
         self.assert_code('INVALID_EXAM_PATH',lambda:validate_package(self.package))
 
+    def test_student_projection_preserves_multiple_source_underlines(self):
+        exam=copy.deepcopy(self.exam)
+        exam['sections'][0]['tasks'][0]['blocks']=[{
+            'id':'source','type':'paragraph','text':'Pierwsza fraza i druga fraza.',
+            'source_refs':[], 'underlined_texts':['Pierwsza fraza','druga fraza'],
+            'private_answer':'secret'}]
+        block=student_projection(exam)['sections'][0]['tasks'][0]['blocks'][0]
+        self.assertEqual(block['underlined_texts'],['Pierwsza fraza','druga fraza'])
+        self.assertNotIn('private_answer',block)
+
     def test_student_projection_excludes_keys_rubrics_and_audio_evidence(self):
         self.publish()
         package=self.service.student_package(self.exam['id'],self.exam['revision'])

@@ -201,11 +201,18 @@ class ImportContractTests(unittest.TestCase):
             profile["source_selection"] = {"year": 2024, "session": "test", "level": "B1"}
             profile_path = root / "profile.json"
             write_json(profile_path, profile)
-            build(profile_path, sources, root / "one", render=False)
+            build(profile_path, sources, root / "one", render=False, require_native=True)
             build(profile_path, sources, root / "two", render=False)
             one = json.loads((root / "one" / "exam.json").read_text())
             two = json.loads((root / "two" / "exam.json").read_text())
             self.assertEqual(one["revision"], two["revision"])
+            page_backed = copy.deepcopy(profile)
+            page_backed["sections"][0]["tasks"][0]["presentation"] = {"source_page_backed": True}
+            write_json(profile_path, page_backed)
+            with self.assertRaisesRegex(InvalidExam, "Native presentation still requires curation"):
+                build(profile_path, sources, root / "not-native", render=False, require_native=True)
+            self.assertFalse((root / "not-native").exists())
+            write_json(profile_path, profile)
             stale = copy.deepcopy(one)
             stale["sections"][0]["tasks"][0]["items"][0]["grading"]["accepted_answers"] = ["inny klucz"]
             with self.assertRaisesRegex(InvalidExam, "Content revision differs"):

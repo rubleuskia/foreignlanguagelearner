@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {activeTasks,createAttempt,examResumePosition,gradeItem,gradeSection,normalizeText,secondsElapsed,trainingAudioWindow} from './logic.mjs';
 import {ExamBackendClient} from './backend-client.mjs';
@@ -106,3 +107,19 @@ if (process.argv[2]) {
   }
   console.log(`PASS real profile: ${totalCount} items; ${objectiveCount} official objective answers; ${aiCount} AI placeholders; options, gaps and underlining valid.`);
 }
+
+// Exercise the actual renderer with a mixed passage: a letter gap followed by a choice.
+const renderer=readFileSync(new URL('./app.mjs',import.meta.url),'utf8')
+  .replace(/^import .*;\n/u,'').replace(/start\(\)\.catch[\s\S]*$/u,'');
+const rendering=vm.createContext({});
+vm.runInContext(renderer+`;attempt={answers:{},sections:{reading:{}}};current='reading';`,rendering);
+const mixed={label:'II',presentation:{layout:'inline_choices'},options:[{id:'choice-1',text:'wyraz'}]};
+rendering.mixed=mixed;
+rendering.letter={id:'a',label:'A1',response_type:'text',option_ids:[]};
+rendering.choiceItem={id:'b',label:'B1',response_type:'single_choice',option_ids:['choice-1']};
+assert.match(vm.runInContext("field(letter,mixed,'inline_choices')",rendering),/type="text"/u);
+assert.match(vm.runInContext("field(choiceItem,mixed,'inline_choices')",rendering),/type="radio"/u);
+rendering.sourceBlock={type:'paragraph',text:'Pierwszy <fragment> i drugi fragment.',underlined_texts:['Pierwszy <fragment>','drugi fragment']};
+const rendered=vm.runInContext('block(sourceBlock,mixed)',rendering);
+assert.equal((rendered.match(/<u class="source-underline">/gu)??[]).length,2);
+assert.ok(rendered.includes('Pierwszy &lt;fragment&gt;</u>'));

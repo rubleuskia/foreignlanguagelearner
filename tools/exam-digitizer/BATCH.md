@@ -79,3 +79,38 @@ Assessment ambiguity notes derive from the actual item's annotated source rubric
 a June task number alone must not inject June's note into another exam. Content-review
 images retain their relative subdirectories so paper and key pages with the same name
 cannot overwrite each other. Existing immutable packages are never rewritten.
+
+## Native presentation checkpoint — December 8, 2026
+
+External `digitization/native-curation-2026-11-25/CHECKPOINT.json` identifies the latest
+28 complete native presentations and their source-specific verification receipts. All 412
+previously page-backed tasks are curated: 77 manually source-reviewed, 335 independently
+verified against source text/geometry. The final structural inventory covers 44 exam IDs
+and 258 immutable revisions, with zero minimum presentation debt. Older revisions and
+candidate files are retained as history; use checkpoint package paths, not a filename guess.
+
+Twenty-four new packages await UI acceptance. Native presentation completeness is separate
+from semantic review, audio acceptance, import eligibility and cloud publication. Youth B1
+March 2022 preserves its original MP3 but lacks complete alignment (historical task-IV
+start-anchor failure). The three B2 sets deferred for truncated source audio remain deferred.
+C1 November 2022 grammar-V retains the original manual grading status of items 4 and 9.
+No publication, activation, paid inference, ASR run or simulator run accompanies this work.
+
+Resume from the checkpoint and its per-package receipts. Do not count automatic candidate
+files as accepted work or overwrite previous packages. The current content queue is empty;
+remaining work is UI acceptance and resolving the explicitly recorded audio blockers.
+
+### Remaining acceptance work
+
+- Start with `ui_review_pending` in the external checkpoint. For each of the 24 exact
+  package revisions, check task layout and solved examples, enter and change answers,
+  resume an attempt to verify saved responses, and submit to verify scores against the
+  official key. For listening sections, check playback, resume, and task boundaries
+  where usable audio is available. Record the package revision, client, result and any
+  defects in its external receipt.
+- For `pl-b1-2022-03-children-youth`, verify the start of listening task IV against the
+  original MP3 and source transcript, regenerate the alignment, and review the task
+  boundaries before marking audio accepted.
+- Obtain and verify complete recordings for `pl-b2-2022-06-adults`,
+  `pl-b2-2021-05-children-youth`, and `pl-b2-2024-06-children-youth`. Check the endings
+  against the source transcript, rerun alignment, and build new package revisions.

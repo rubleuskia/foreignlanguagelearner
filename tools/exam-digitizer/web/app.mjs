@@ -50,13 +50,13 @@ function feedback(item,task,compact=false){
 }
 function field(item,task,kind){
   const value=attempt.answers[item.id]??'',disabled=submitted()?'disabled':'',label=`Odpowiedź ${item.label}, zadanie ${task.label}`;
-  if(kind==='inline_choices')return `<span class="inline-field-wrap word-choice-wrap" id="item-${esc(item.id)}"><sup>${esc(item.label)}</sup><span class="inline-choice-group" role="radiogroup" aria-label="${esc(label)}">(${(item.option_ids??[]).map(id=>`<label class="inline-word-option"><input type="radio" name="${esc(item.id)}" data-item="${esc(item.id)}" value="${esc(id)}" ${value===id?'checked':''} ${disabled}><span>${esc(option(task,id)?.text??id)}</span></label>`).join(', ')})</span></span>`;
+  if(kind==='inline_choices'&&item.response_type==='single_choice')return `<span class="inline-field-wrap word-choice-wrap" id="item-${esc(item.id)}"><sup>${esc(item.label)}</sup><span class="inline-choice-group" role="radiogroup" aria-label="${esc(label)}">(${(item.option_ids??[]).map(id=>`<label class="inline-word-option"><input type="radio" name="${esc(item.id)}" data-item="${esc(item.id)}" value="${esc(id)}" ${value===id?'checked':''} ${disabled}><span>${esc(option(task,id)?.text??id)}</span></label>`).join(', ')})</span></span>`;
   const short=['letter','number'].includes(task.presentation?.input_format??task.presentation?.input_kind);
   return `<span class="inline-field-wrap" id="item-${esc(item.id)}"><sup>${esc(item.label)}</sup><input class="inline-gap ${short?'short-gap':''}" data-item="${esc(item.id)}" type="text" value="${esc(value)}" placeholder="…" aria-label="${esc(label)}" autocomplete="off" spellcheck="false" ${short?'maxlength="2"':''} ${disabled}></span>`;
 }
-function content(text,task,underline){
+function content(text,task,underline,underlines=[]){
   let html=esc(text).replace(/\{\{([^}]+)\}\}/gu,(_,id)=>{const item=(task.items??[]).find(i=>i.id===id);return item?field(item,task,layout(task)):'';}).replace(/\[PRZYKŁAD:\s*([A-Za-z0-9])\]/gu,(_,answer)=>`<span class="worked-inline-example"><span class="worked-example-value">${answer}</span><sup>przykład</sup></span>`).replace(/\[PRZYKŁAD:\s*([^\]]+)\]/gu,(_,text)=>`<span class="inline-example">Przykład: ${text}</span>`);
-  if(underline)html=html.replace(esc(underline),`<u class="source-underline">${esc(underline)}</u>`);return html;
+  for(const fragment of [...underlines,...(underline?[underline]:[])]){if(fragment)html=html.replace(esc(fragment),`<u class="source-underline">${esc(fragment)}</u>`);}return html;
 }
 function block(b,t){
   if(b.type==='image'){
@@ -72,7 +72,7 @@ function block(b,t){
     return `<figure><img class="source-image" src="${src}" alt="${label}"><figcaption>${sourceLink(b.source_refs)}</figcaption></figure>`;
   }
   const tag=b.type==='heading'?'h3':'div';
-  return `<${tag} class="reading-block ${esc(b.type??'')} ${b.role==='attribution'?'attribution':''}">${content(b.text,t,b.underlined_text)}${b.type==='example'&&b.answer!==undefined?`<div class="example-answer">Odpowiedź: <strong>${esc(b.answer)}</strong></div>`:''}</${tag}>`;
+  return `<${tag} class="reading-block ${esc(b.type??'')} ${b.role==='attribution'?'attribution':''}">${content(b.text,t,b.underlined_text,b.underlined_texts)}${b.type==='example'&&b.answer!==undefined?`<div class="example-answer">Odpowiedź: <strong>${esc(b.answer)}</strong></div>`:''}</${tag}>`;
 }
 function bank(t,table=false){
   if(!(t.options??[]).length)return '';

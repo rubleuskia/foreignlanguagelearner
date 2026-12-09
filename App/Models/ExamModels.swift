@@ -229,12 +229,14 @@ struct ExamBlock: Codable, Identifiable, Sendable {
     let sourceRefs: [ExamSourceReference]
     var answer: String? = nil
     var underlinedText: String? = nil
+    var underlinedTexts: [String]? = nil
     var role: String? = nil
     var itemID: String? = nil
     /// Normalized x/y/width/height in the original page's top-left coordinate system.
     var imageRegion: [Double]? = nil
     enum CodingKeys: String, CodingKey {
         case id, type, text, answer, role, sourceRefs = "source_refs", underlinedText = "underlined_text"
+        case underlinedTexts = "underlined_texts"
         case itemID = "item_id", imageRegion = "image_region"
     }
 }
