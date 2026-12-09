@@ -139,6 +139,24 @@ are described in [the implementation plan](../../docs/EXAM_IMPLEMENTATION_PLAN.m
 
 ## Checks
 
+To inventory remaining PDF presentation in an external archive:
+
+```sh
+python tools/exam-digitizer/presentation_audit.py /Users/arublevsky/dev/ExamSources/generated \
+  --output /private/tmp/exam-presentation-inventory.json
+```
+
+`build` and `validate` accept `--require-native`. This rejects page-backed active tasks,
+uncropped task images, label-only response prompts, neighboring-task raw text, missing/duplicate
+inline fields and known incompatible native control contracts. Original PDFs and cropped
+illustrations remain valid evidence. Passing this structural gate is not semantic or audio
+acceptance and does not publish anything.
+
+`native_gaps.py PROFILE --output NEW_PROFILE` prepares conservative numbered-gap candidates.
+It requires a one-to-one match with existing response labels and verifies reversible text
+substitution; it neither derives answers nor certifies the candidate. Review task boundaries,
+readability, examples, banks, keys and input limits against original pages before building.
+
 ```sh
 /private/tmp/exam-digitizer-venv/bin/python -m unittest discover -s tools/exam-digitizer -p 'test*.py' -v
 node tools/exam-digitizer/web/test.mjs
@@ -147,3 +165,14 @@ node tools/exam-digitizer/web/test.mjs
 Tests cover source corruption, immutable revisions, page/option/gap references, score sums,
 writing alternatives, partial/pending grading, audio source identity/intervals, path confinement,
 and HTTP byte ranges. Real-alignment quality evidence is distinct from these contract tests.
+### Composite source presentation
+
+`underlined_text` remains a single string; blocks may additionally provide `underlined_texts`
+for multiple source fragments. Each fragment should identify one occurrence in the block;
+join adjacent wrapped fragments before validation. Mixed `inline_choices` passages support
+both typed letter gaps and `single_choice` word controls without changing response IDs.
+
+The December 8 external checkpoint completes 412 previously page-backed tasks in 28 exams.
+All 44 local exam IDs have a structurally native revision. Source review receipts, UI acceptance
+and audio/import blockers remain separate; see [BATCH.md](BATCH.md). No live catalog changes
+are implied by these local packages.

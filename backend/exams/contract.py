@@ -301,7 +301,7 @@ def student_projection(exam):
                 out['presentation']=public_presentation(task['presentation'])
             out['blocks']=[]
             for block in task['blocks']:
-                node=pick(block,('id','type','text','underlined_text','is_scored','item_id','image_region','image_page_size','role'))
+                node=pick(block,('id','type','text','underlined_text','underlined_texts','is_scored','item_id','image_region','image_page_size','role'))
                 if block['type']=='example' and block.get('is_scored') is False and 'answer' in block:
                     node['answer']=copy.deepcopy(block['answer'])
                 node['source_refs']=public_refs(block.get('source_refs',[]))
