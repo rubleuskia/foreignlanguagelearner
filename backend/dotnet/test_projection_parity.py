@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from backend.exams.contract import grade_sections, student_audio, student_projection
+from backend.exams.contract import fingerprint, grade_sections, student_audio, student_projection
 from backend.exams.test_service import fixture
 from backend.exams.service import Service
 
@@ -45,8 +45,8 @@ env = dict(os.environ, DOTNET_CLI_HOME="/tmp/foreignlanguagelearner-dotnet-home"
 with tempfile.TemporaryDirectory(prefix="exam-nuget-") as temp_dir:
     config = Path(temp_dir) / "NuGet.Config"
     config.write_text("<configuration><packageSources><clear /></packageSources></configuration>", encoding="utf-8")
-    subprocess.run(["dotnet", "restore", str(project), "--configfile", str(config), "-p:NuGetAudit=false"], cwd=project.parent, env=env, check=True)
-subprocess.run(["dotnet", "build", str(project), "--no-restore", "--disable-build-servers", "-p:UseSharedCompilation=false", "--nologo", "-v", "quiet"], cwd=project.parent, env=env, check=True)
+    subprocess.run(["dotnet", "restore", str(project), "--configfile", str(config), "-p:NuGetAudit=false", "--disable-parallel", "-m:1"], cwd=project.parent, env=env, check=True)
+subprocess.run(["dotnet", "build", str(project), "--no-restore", "--disable-build-servers", "-p:UseSharedCompilation=false", "-m:1", "--nologo", "-v", "quiet"], cwd=project.parent, env=env, check=True)
 with tempfile.TemporaryDirectory(prefix="exam-parity-") as temp_dir:
     package = Path(temp_dir) / "package"
     realistic_exam = fixture(package)
@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix="exam-parity-") as temp_dir:
 cases = [(exam, audio), (exam, None), (realistic_exam, realistic_audio)]
 for sample_exam, sample_audio in cases:
     expected = {"exam": student_projection(sample_exam), "audio": student_audio(sample_audio)}
-    result = subprocess.run(["dotnet", "run", "--no-build", "--project", str(project)], input=json.dumps({"exam": sample_exam, "audio": sample_audio}),
+    result = subprocess.run(["dotnet", str(project / "bin/Debug/net10.0/ForeignLanguageLearner.Exams.ContractTests.dll")], input=json.dumps({"exam": sample_exam, "audio": sample_audio}),
                             capture_output=True, text=True, cwd=project.parent, env=env, check=True)
     actual = json.loads(result.stdout)
     assert actual == expected, f"Projection differs from Python reference:\n{actual}\n{expected}"
@@ -65,7 +65,7 @@ print(".NET/Python student projection parity and private-field tests passed")
 def dotnet_grade(exam, responses, section_ids, assessments=None):
     payload = {"operation": "grade", "exam": exam, "responses": responses,
                "section_ids": section_ids, "assessments": assessments}
-    result = subprocess.run(["dotnet", "run", "--no-build", "--project", str(project)], input=json.dumps(payload),
+    result = subprocess.run(["dotnet", str(project / "bin/Debug/net10.0/ForeignLanguageLearner.Exams.ContractTests.dll")], input=json.dumps(payload),
                             capture_output=True, text=True, cwd=project.parent, env=env, check=True)
     actual = json.loads(result.stdout)
     expected = grade_sections(exam, responses, section_ids, assessments)
@@ -90,7 +90,7 @@ print(".NET/Python objective and pending AI grading parity passed")
 
 def dotnet_transition(operation, **fields):
     payload = {"operation": operation, "exam": realistic_exam, "now": 1800000000, **fields}
-    result = subprocess.run(["dotnet", "run", "--no-build", "--project", str(project)], input=json.dumps(payload),
+    result = subprocess.run(["dotnet", str(project / "bin/Debug/net10.0/ForeignLanguageLearner.Exams.ContractTests.dll")], input=json.dumps(payload),
                             capture_output=True, text=True, cwd=project.parent, env=env, check=True)
     return json.loads(result.stdout)
 
@@ -126,3 +126,13 @@ assert actual == expected, "Device takeover differs from Python"
 training = dotnet_transition("new_attempt", owner="alice", attempt_id="attempt-id", device_id="device-a", section_ids=["grammar"], mode="training", fingerprint="fingerprint")
 assert training["section_deadlines"] == {}, "Training must not start a deadline"
 print(".NET/Python attempt creation, update, submission, and deadline parity passed")
+scenario = dotnet_transition("service_scenario", audio=realistic_audio)
+assert scenario["initial"] == scenario["replay_create"]
+assert scenario["updated"] == scenario["replay"] and scenario["updated"]["version"] == 2
+assert scenario["other_owner"] == "EXAM_ATTEMPT_NOT_FOUND"
+assert scenario["conflict"] == "EXAM_CHANGE_ID_CONFLICT"
+assert scenario["deadline"]["version"] == 3 and scenario["deadline"]["section_submission_reasons"]["reading"] == "deadline"
+print(".NET service idempotency, owner isolation, and deadline persistence passed")
+payload = {"operation": "update", "payload": {"responses": {"abc": "zażółć 😀 \n"}, "base_version": 3}}
+assert dotnet_transition("fingerprint", value=payload)["digest"] == fingerprint(payload), "Cross-language idempotency fingerprint differs"
+print(".NET/Python Unicode request fingerprint parity passed")

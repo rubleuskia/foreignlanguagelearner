@@ -85,13 +85,13 @@ public static class AttemptTransitions
             progress ??= new JsonObject();
             if (progress.Any(entry => entry.Key is not ("section_id" or "task_id" or "audio_cursor_ms" or "elapsed_ms"))) throw new ExamException("INVALID_EXAM_REQUEST");
             var prior = Obj(changed, "progress");
-            var sectionId = OptionalString(progress, "section_id") ?? Str(prior, "section_id");
+            var sectionId = progress.ContainsKey("section_id") ? RequiredString(progress, "section_id", "INVALID_EXAM_SECTION_SELECTION") : Str(prior, "section_id");
             if (!selected.Contains(sectionId)) throw new ExamException("INVALID_EXAM_SECTION_SELECTION");
             if (submitted.Contains(sectionId) && progress.Count != 0) throw new ExamException("EXAM_SECTION_SUBMITTED", 409);
             var section = Section(exam, sectionId);
-            var taskId = OptionalString(progress, "task_id") ?? (sectionId == Str(prior, "section_id") ? Str(prior, "task_id") : Str(Objects(section, "tasks").First(), "id"));
+            var taskId = progress.ContainsKey("task_id") ? RequiredString(progress, "task_id", "INVALID_EXAM_PROGRESS_TASK") : (sectionId == Str(prior, "section_id") ? Str(prior, "task_id") : Str(Objects(section, "tasks").First(), "id"));
             if (!Objects(section, "tasks").Any(task => Str(task, "id") == taskId)) throw new ExamException("INVALID_EXAM_PROGRESS_TASK");
-            var cursor = OptionalInt(progress, "audio_cursor_ms") ?? Int(prior, "audio_cursor_ms");
+            var cursor = progress.ContainsKey("audio_cursor_ms") ? RequiredInt(progress, "audio_cursor_ms", "INVALID_EXAM_AUDIO_CURSOR") : Int(prior, "audio_cursor_ms");
             var duration = (audio?["source"] as JsonObject)?["duration_ms"]?.GetValue<int>() ?? 0;
             if (cursor < 0 || cursor > duration) throw new ExamException("INVALID_EXAM_AUDIO_CURSOR");
             var elapsed = progress["elapsed_ms"] as JsonObject ?? (!progress.ContainsKey("elapsed_ms") ? Obj(prior, "elapsed_ms") : throw new ExamException("INVALID_EXAM_ELAPSED_TIME"));
@@ -104,7 +104,7 @@ public static class AttemptTransitions
             }
             StartSection(changed, exam, sectionId, now);
             changed["progress"] = new JsonObject { ["section_id"] = sectionId, ["task_id"] = taskId, ["audio_cursor_ms"] = cursor, ["elapsed_ms"] = updatedElapsed };
-            var state = OptionalString(payload, "state") ?? Str(changed, "state");
+            var state = payload.ContainsKey("state") ? RequiredString(payload, "state", "INVALID_EXAM_ATTEMPT_STATE") : Str(changed, "state");
             if (state is not ("in_progress" or "interrupted")) throw new ExamException("INVALID_EXAM_ATTEMPT_STATE");
             changed["state"] = state;
         }
@@ -152,7 +152,8 @@ public static class AttemptTransitions
     private static IEnumerable<string> Strings(JsonObject parent, string key) => Arr(parent, key).Select(node => node?.GetValue<string>() ?? throw new InvalidDataException($"Invalid string in {key}"));
     private static string Str(JsonObject parent, string key) => parent[key]?.GetValue<string>() ?? throw new ExamException("INVALID_EXAM_REQUEST");
     private static int Int(JsonObject parent, string key) => OptionalInt(parent, key) ?? throw new ExamException("INVALID_EXAM_REQUEST");
-    private static string? OptionalString(JsonObject parent, string key) => parent[key] is null ? null : parent[key] is JsonValue v && v.TryGetValue<string>(out var value) ? value : throw new ExamException("INVALID_EXAM_REQUEST");
+    private static string RequiredString(JsonObject parent, string key, string error) => parent[key] is JsonValue v && v.TryGetValue<string>(out var value) ? value : throw new ExamException(error);
+    private static int RequiredInt(JsonObject parent, string key, string error) => parent[key] is JsonValue v && v.TryGetValue<int>(out var value) ? value : throw new ExamException(error);
     private static int? OptionalInt(JsonObject parent, string key) => parent[key] is null ? null : parent[key] is JsonValue v && v.TryGetValue<int>(out var value) ? value : throw new ExamException("INVALID_EXAM_REQUEST");
     private static bool OptionalBool(JsonObject parent, string key) => parent[key] is null ? false : parent[key] is JsonValue v && v.TryGetValue<bool>(out var value) ? value : throw new ExamException("INVALID_EXAM_TAKEOVER");
 }

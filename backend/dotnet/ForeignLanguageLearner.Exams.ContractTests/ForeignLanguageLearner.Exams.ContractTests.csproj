@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../ForeignLanguageLearner.Exams/ForeignLanguageLearner.Exams.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Http/ForeignLanguageLearner.Exams.Http.csproj" />
   </ItemGroup>
 </Project>

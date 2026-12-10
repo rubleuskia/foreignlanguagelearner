@@ -16,6 +16,8 @@ output = operation switch
     "new_attempt" => AttemptTransitions.New(input["owner"]!.GetValue<string>(), input["attempt_id"]!.GetValue<string>(), input["device_id"]!.GetValue<string>(), exam, ((JsonArray)input["section_ids"]!).Select(x => x!.GetValue<string>()).ToArray(), input["mode"]!.GetValue<string>(), input["fingerprint"]!.GetValue<string>(), now),
     "change_attempt" => AttemptTransitions.Change((JsonObject)input["attempt"]!, exam, input["audio"] as JsonObject, (JsonObject)input["payload"]!, input["submit"]!.GetValue<bool>(), input["device_id"]!.GetValue<string>(), now),
     "expire_attempt" => Expire(),
+    "service_scenario" => await Scenario(),
+    "fingerprint" => new JsonObject { ["digest"] = ExamApplicationService.Fingerprint(input["value"]!) },
     _ => new JsonObject
     {
         ["exam"] = StudentProjection.Exam(exam),
@@ -28,6 +30,31 @@ catch (ExamException error)
     output = new JsonObject { ["error"] = error.Code, ["status"] = error.Status, ["details"] = error.Details?.DeepClone() };
 }
 Console.WriteLine(output.ToJsonString());
+
+async Task<JsonObject> Scenario()
+{
+    var time = new TestClock(now);
+    var store = new MemoryExamStore(exam, input["audio"] as JsonObject);
+    var service = new ExamApplicationService(store, time);
+    var id = "b71ceeb6-b2ab-4efa-b460-19dc7fc45457";
+    var changeId = "48b30ae2-fe0a-4398-90d9-ffdc6b4b1a2b";
+    var create = new JsonObject { ["attempt_id"] = id, ["exam_id"] = exam["id"]!.DeepClone(), ["revision"] = exam["revision"]!.DeepClone(), ["mode"] = "exam", ["device_id"] = "device-a", ["section_ids"] = new JsonArray("reading") };
+    var initial = await service.CreateAttempt("alice", create);
+    var replayCreate = await service.CreateAttempt("alice", create);
+    var item = ((JsonArray)((JsonObject)((JsonArray)((JsonObject)((JsonArray)exam["sections"]!).First(x => x!["id"]!.GetValue<string>() == "reading")!)["tasks"]!)[0]!)["items"]!)[0]!["id"]!.GetValue<string>();
+    var change = new JsonObject { ["base_version"] = 1, ["change_id"] = changeId, ["device_id"] = "device-a", ["responses"] = new JsonObject { [item] = "" } };
+    var updated = await service.Mutate("alice", id, change, false);
+    var replay = await service.Mutate("alice", id, change, false);
+    var otherOwner = "";
+    try { await service.GetAttempt("bob", id); } catch (ExamException error) { otherOwner = error.Code; }
+    var conflict = "";
+    change["base_version"] = 2;
+    try { await service.Mutate("alice", id, change, false); } catch (ExamException error) { conflict = error.Code; }
+    time.Now = now.AddDays(10);
+    var deadline = await service.GetAttempt("alice", id);
+    return new JsonObject { ["initial"] = initial, ["replay_create"] = replayCreate, ["updated"] = updated, ["replay"] = replay,
+        ["other_owner"] = otherOwner, ["conflict"] = conflict, ["deadline"] = deadline };
+}
 
 JsonObject Expire()
 {
