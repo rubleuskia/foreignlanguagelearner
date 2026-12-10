@@ -56,6 +56,7 @@ test('conflicts leave the draft and do not silently overwrite it', async () => {
   const sync = new AttemptSync({api: {async updateAttempt() { throw error; }}, storage, attemptId: 'attempt', deviceId: 'device', uuid: () => 'change'});
   await sync.enqueueUpdate({responses: {q: 'my answer'}});
   await assert.rejects(sync.flush(), e => e === error);
+  assert.equal(error.changeId, 'change');
   assert.equal(storage.pending[0].body.responses.q, 'my answer');
   assert.equal(storage.snapshot.version, 3);
 });

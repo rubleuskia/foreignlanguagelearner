@@ -86,6 +86,14 @@ for section in realistic_exam["sections"]:
                 answers[item["id"]] = " ".join(grading["accepted_answers"][:1])
 dotnet_grade(realistic_exam, answers, section_ids)
 dotnet_grade(realistic_exam, answers, section_ids, {"grammar-V": {"task_id": "grammar-V", "score_units": 25}})
+unicode_exam = copy.deepcopy(realistic_exam)
+unicode_item = unicode_exam["sections"][1]["tasks"][0]["items"][0]
+unicode_item["response_type"] = "text"
+unicode_item.pop("option_ids", None)
+unicode_item["grading"] = {"mode": "exact", "accepted_answers": ["Straße"], "ignore_case": True}
+dotnet_grade(unicode_exam, {unicode_item["id"]: "STRASSE"}, ["reading"])
+unicode_item["grading"] = {"mode": "token_membership", "accepted_answers": ["K"], "token_pattern": "[A-Z]", "max_tokens": 1, "ignore_case": True}
+dotnet_grade(unicode_exam, {unicode_item["id"]: "K"}, ["reading"])
 print(".NET/Python objective and pending AI grading parity passed")
 
 def dotnet_transition(operation, **fields):
@@ -132,6 +140,11 @@ assert scenario["updated"] == scenario["replay"] and scenario["updated"]["versio
 assert scenario["other_owner"] == "EXAM_ATTEMPT_NOT_FOUND"
 assert scenario["conflict"] == "EXAM_CHANGE_ID_CONFLICT"
 assert scenario["deadline"]["version"] == 3 and scenario["deadline"]["section_submission_reasons"]["reading"] == "deadline"
+assert scenario["keys_access"] == "EXAM_SOURCE_NOT_FOUND"
+public = scenario["package"]["exam"]
+assert {source["id"] for source in public["sources"]} == {"paper", "audio"}
+assert all("download_url" in source and "download_path" not in source for source in public["sources"])
+assert '"grading"' not in json.dumps(public) and '"keys"' not in json.dumps(public)
 print(".NET service idempotency, owner isolation, and deadline persistence passed")
 payload = {"operation": "update", "payload": {"responses": {"abc": "zażółć 😀 \n"}, "base_version": 3}}
 assert dotnet_transition("fingerprint", value=payload)["digest"] == fingerprint(payload), "Cross-language idempotency fingerprint differs"

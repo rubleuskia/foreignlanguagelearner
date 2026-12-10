@@ -6,7 +6,7 @@ import {AttemptSync} from './sync.mjs';
 const $ = id => document.getElementById(id);
 const views = ['welcome', 'catalog', 'exam'];
 let auth, api, exam, audio, snapshot, store, sync, sectionId, saving = Promise.resolve(), failed = false;
-let answers = {}, serverOffsetMs = 0, checkingDeadline = false, nextDeadlineCheck = 0;
+let answers = {}, serverOffsetMs = 0, checkingDeadline = false, nextDeadlineCheck = 0, conflict = null;
 const show = id => views.forEach(view => { $(view).hidden = view !== id; });
 const text = (tag, value, className) => { const element = document.createElement(tag); element.textContent = value ?? ''; if (className) element.className = className; return element; };
 const button = (label, action) => { const element = text('button', label); element.type = 'button'; element.addEventListener('click', () => void run(action)); return element; };
@@ -25,13 +25,69 @@ async function save(patch) {
   message('Zapisywanie odpowiedzi…');
   if (failed) return;
   try { const result = await active.flush(); if (sync === active) { setSnapshot(result); message('Odpowiedzi zapisane.'); } }
-  catch (error) { failed = true; $('retry').hidden = false; message(error.status === 409 ? 'Wykryto konflikt. Odpowiedzi pozostają zapisane na tym urządzeniu.' : 'Brak połączenia. Odpowiedzi pozostają zapisane na tym urządzeniu.'); }
+  catch (error) { await saveError(error); }
 }
 
 async function retry() {
   await saving;
-  setSnapshot(await sync.flush());
-  failed = false; $('retry').hidden = true; await mergeDrafts(); renderExam(); message('Odpowiedzi zapisane.');
+  try {
+    setSnapshot(await sync.flush());
+    failed = false; $('retry').hidden = true; await mergeDrafts(); renderExam(); message('Odpowiedzi zapisane.');
+  } catch (error) { await saveError(error); }
+}
+
+async function saveError(error) {
+  failed = true;
+  $('submit').disabled = true;
+  $('retry').hidden = false;
+  if (error?.status === 409 && error.changeId) {
+    try { await showConflict(error.changeId, await api.attempt(snapshot.id)); return; }
+    catch { /* Keep the queue; offer an explicit retry when the server is unreachable. */ }
+  }
+  message(error?.status === 409 ? 'Wykryto konflikt. Odpowiedzi pozostają zapisane na tym urządzeniu.' : 'Nie udało się zapisać. Odpowiedzi pozostają na tym urządzeniu.');
+}
+
+async function showConflict(changeId, server) {
+  $('tasks').querySelectorAll('input, textarea, select').forEach(input => { input.disabled = true; });
+  await saving;
+  const pending = await store.getPending();
+  if (!pending.length || pending[0].id !== changeId) throw new Error('Zapis zmienił się w innej karcie.');
+  const draft = {...snapshot.responses};
+  for (const operation of pending) Object.assign(draft, operation.body.responses ?? {});
+  const submitted = new Set(server.submitted_section_ids);
+  const submittedItems = new Set(exam.sections.filter(section => submitted.has(section.id)).flatMap(section => section.tasks.flatMap(task => task.items.map(item => item.id))));
+  const hasSubmittedChanges = pending.some(operation => Object.keys(operation.body.responses ?? {}).some(id => submittedItems.has(id)) ||
+    (operation.body.progress && submitted.has(operation.body.progress.section_id ?? server.progress.section_id)));
+  conflict = {changeId, server, draft, pending, takeover: server.active_device_id !== deviceId(), hasSubmittedChanges};
+  $('local-draft').textContent = JSON.stringify(draft, null, 2);
+  $('server-draft').textContent = JSON.stringify(server.responses, null, 2);
+  $('use-local').disabled = hasSubmittedChanges;
+  $('conflict-note').textContent = hasSubmittedChanges
+    ? 'Nie można wysłać zmian do zakończonej części. Pobierz szkic lub wybierz wersję serwera.'
+    : conflict.takeover ? 'Wysłanie lokalnych odpowiedzi przeniesie aktywną próbę na to urządzenie.' : 'Wysłanie lokalnych odpowiedzi może zastąpić odpowiedzi na serwerze.';
+  $('retry').hidden = true; $('conflict').hidden = false;
+  message('Wykryto konflikt. Wybierz sposób jego rozwiązania.');
+}
+
+function exportDraft() {
+  if (!conflict) return;
+  const payload = JSON.stringify({exam_id: snapshot.exam_id, revision: snapshot.revision, attempt_id: snapshot.id,
+    responses: conflict.draft, pending_changes: conflict.pending}, null, 2);
+  const url = URL.createObjectURL(new Blob([payload], {type: 'application/json'}));
+  const link = document.createElement('a'); link.href = url; link.download = `${snapshot.exam_id}-szkic.json`; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function resolveConflict(keepLocal) {
+  if (!conflict) return;
+  await saving;
+  if (keepLocal && conflict.hasSubmittedChanges) throw new Error('Ta część jest już zakończona.');
+  const prompt = keepLocal ? 'Wysłać lokalne odpowiedzi i zastąpić nimi wersję serwera?' : 'Usunąć niewysłane zmiany i użyć wersji serwera?';
+  if (!window.confirm(prompt)) return;
+  setSnapshot(await store.resolveConflict(conflict.changeId, conflict.server, {keepLocal, takeover: keepLocal && conflict.takeover}));
+  conflict = null; $('conflict').hidden = true; failed = false;
+  await mergeDrafts(); renderExam();
+  if (keepLocal) await retry(); else message('Przywrócono wersję serwera.');
 }
 
 async function loadCatalog() {
@@ -73,7 +129,7 @@ async function openAttempt(row) {
   setSnapshot(await store.initialize(row));
   if (row.server_time) serverOffsetMs = Date.parse(row.server_time) - Date.now();
   sync = new AttemptSync({api, storage: store, attemptId: row.id, deviceId: deviceId()});
-  failed = false; $('retry').hidden = true; saving = Promise.resolve();
+  failed = false; conflict = null; $('retry').hidden = true; $('conflict').hidden = true; saving = Promise.resolve();
   await mergeDrafts(); sectionId = snapshot.progress.section_id; renderExam(); show('exam');
 }
 
@@ -212,7 +268,7 @@ function updateDeadline() {
       try {
         const latest = await api.attempt(snapshot.id);
         const pending = await store.getPending();
-        if (pending.length) { failed = true; $('retry').hidden = false; message('Czas minął. Niewysłane odpowiedzi pozostają na tym urządzeniu.'); return; }
+        if (pending.length) { failed = true; $('submit').disabled = true; await showConflict(pending[0].id, latest); return; }
         setSnapshot(await store.initialize(latest)); await mergeDrafts(); renderExam();
       } finally { checkingDeadline = false; }
     });
@@ -224,7 +280,7 @@ async function submit() {
   if (failed) throw new Error('Najpierw zapisz oczekujące odpowiedzi.');
   await sync.enqueueSubmit(sectionId);
   try { setSnapshot(await sync.flush()); await mergeDrafts(); renderExam(); }
-  catch (error) { failed = true; $('retry').hidden = false; message('Nie udało się zakończyć części. Odpowiedzi pozostają zapisane na tym urządzeniu.'); throw error; }
+  catch (error) { await saveError(error); }
 }
 
 async function start() {
@@ -235,6 +291,7 @@ async function start() {
   $('signin').addEventListener('click', () => void run(() => auth.signIn()));
   $('signout').addEventListener('click', () => { store?.close(); auth.signOut(); });
   $('back').addEventListener('click', () => void run(async () => { await saving; if (sync?.running) { try { await sync.running; } catch {} } $('audio').querySelector('audio')?.pause(); await loadCatalog(); })); $('submit').addEventListener('click', () => void run(submit)); $('retry').addEventListener('click', () => void run(retry));
+  $('export-draft').addEventListener('click', exportDraft); $('use-server').addEventListener('click', () => void run(() => resolveConflict(false))); $('use-local').addEventListener('click', () => void run(() => resolveConflict(true)));
   if (!auth.owner) { show('welcome'); return; }
   api = new ExamBackendClient({baseURL: config.apiBase, accessToken: () => auth.accessToken()});
   $('signout').hidden = false; await loadCatalog(); setInterval(updateDeadline, 1000);

@@ -36,6 +36,10 @@ async Task<JsonObject> Scenario()
     var time = new TestClock(now);
     var store = new MemoryExamStore(exam, input["audio"] as JsonObject);
     var service = new ExamApplicationService(store, time);
+    var package = await service.StudentPackage(exam["id"]!.GetValue<string>(), null);
+    var keyAccess = "";
+    try { await service.PublicDownload(exam["id"]!.GetValue<string>(), exam["revision"]!.GetValue<string>(), "keys"); }
+    catch (ExamException error) { keyAccess = error.Code; }
     var id = "b71ceeb6-b2ab-4efa-b460-19dc7fc45457";
     var changeId = "48b30ae2-fe0a-4398-90d9-ffdc6b4b1a2b";
     var create = new JsonObject { ["attempt_id"] = id, ["exam_id"] = exam["id"]!.DeepClone(), ["revision"] = exam["revision"]!.DeepClone(), ["mode"] = "exam", ["device_id"] = "device-a", ["section_ids"] = new JsonArray("reading") };
@@ -52,7 +56,7 @@ async Task<JsonObject> Scenario()
     try { await service.Mutate("alice", id, change, false); } catch (ExamException error) { conflict = error.Code; }
     time.Now = now.AddDays(10);
     var deadline = await service.GetAttempt("alice", id);
-    return new JsonObject { ["initial"] = initial, ["replay_create"] = replayCreate, ["updated"] = updated, ["replay"] = replay,
+    return new JsonObject { ["package"] = package, ["keys_access"] = keyAccess, ["initial"] = initial, ["replay_create"] = replayCreate, ["updated"] = updated, ["replay"] = replay,
         ["other_owner"] = otherOwner, ["conflict"] = conflict, ["deadline"] = deadline };
 }
 

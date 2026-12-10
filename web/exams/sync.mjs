@@ -39,9 +39,14 @@ export class AttemptSync {
       const operation = await this.storage.prepareNext(this.deviceId);
       if (!operation) return this.storage.getSnapshot();
       let snapshot;
-      if (operation.kind === 'update') snapshot = await this.api.updateAttempt(this.attemptId, operation.request);
-      else if (operation.kind === 'submit') snapshot = await this.api.submitAttempt(this.attemptId, operation.request);
-      else throw new Error('Unsupported saved operation');
+      try {
+        if (operation.kind === 'update') snapshot = await this.api.updateAttempt(this.attemptId, operation.request);
+        else if (operation.kind === 'submit') snapshot = await this.api.submitAttempt(this.attemptId, operation.request);
+        else throw new Error('Unsupported saved operation');
+      } catch (error) {
+        if (error && typeof error === 'object') error.changeId = operation.id;
+        throw error;
+      }
       if (!snapshot || snapshot.id !== this.attemptId || !Number.isInteger(snapshot.version)) throw new Error('Invalid attempt snapshot');
       await this.storage.acknowledge(operation.id, snapshot);
     }

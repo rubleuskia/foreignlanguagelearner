@@ -74,6 +74,22 @@ export class IndexedDbAttemptStore {
     });
   }
 
+  /** Explicit conflict resolution; never reuses a change ID with a different body. */
+  resolveConflict(expectedChangeId, serverSnapshot, {keepLocal, takeover = false, uuid = () => crypto.randomUUID()}) {
+    if (!serverSnapshot || serverSnapshot.id !== this.attemptId || !Number.isInteger(serverSnapshot.version)) throw new TypeError('Invalid attempt snapshot');
+    return this.#transaction('readwrite', (record, put) => {
+      if (!record || record.pending[0]?.id !== expectedChangeId) throw new Error('The saved conflict changed in another tab');
+      if (record.snapshot.version > serverSnapshot.version) throw new Error('The saved server version changed in another tab');
+      record.snapshot = structuredClone(serverSnapshot);
+      if (keepLocal) {
+        record.pending = record.pending.map((operation, index) => ({id: uuid(), kind: operation.kind,
+          body: {...operation.body, ...(index === 0 && takeover ? {takeover: true} : {})}}));
+      } else record.pending = [];
+      put(record);
+      return structuredClone(record.snapshot);
+    });
+  }
+
   close() { this.db.close(); }
 
   #transaction(mode, action) {
