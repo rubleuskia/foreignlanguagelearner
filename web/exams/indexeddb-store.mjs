@@ -42,6 +42,10 @@ export class IndexedDbAttemptStore {
     return this.#transaction('readonly', record => record ? structuredClone(record.snapshot) : null);
   }
 
+  getPending() {
+    return this.#transaction('readonly', record => record ? structuredClone(record.pending) : []);
+  }
+
   prepareNext(deviceId) {
     return this.#transaction('readwrite', (record, put) => {
       if (!record) throw new Error('Attempt storage has not been initialized');

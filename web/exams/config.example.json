@@ -1,0 +1,6 @@
+{
+  "cognitoDomain": "https://your-cognito-domain.example.com",
+  "clientId": "YOUR_PUBLIC_COGNITO_CLIENT_ID",
+  "redirectUri": "https://your-site.example.com/",
+  "apiBase": "https://your-api.example.com/"
+}
