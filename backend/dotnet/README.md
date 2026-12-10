@@ -14,11 +14,13 @@ Run the cross-language contract checks from the repository root:
 
 ```sh
 python3 backend/dotnet/test_projection_parity.py
+python3 backend/dotnet/test_http_smoke.py
 ```
 
-The checks use synthetic source-linked data and an in-memory test adapter; they
-do not prove HTTP, AWS or browser integration. They require Python and the
-.NET 10 SDK but no NuGet packages.
+The checks use synthetic source-linked data and an in-memory test adapter. The
+HTTP smoke host uses explicitly fake authentication and binds only to loopback;
+it is never packaged for AWS. These checks do not prove Cognito, AWS or browser
+integration. They require Python and the .NET 10 SDK but no NuGet packages.
 `UnicodeCaseFold.json` is derived from Python's Unicode 15.0.0 `str.casefold`
 mapping to preserve the existing server's case-insensitive scoring behavior.
 Changes to that mapping or the source runtime require parity revalidation.

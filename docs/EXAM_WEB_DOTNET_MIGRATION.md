@@ -68,6 +68,7 @@ Local checks:
 
 ```sh
 python3 backend/dotnet/test_projection_parity.py
+python3 backend/dotnet/test_http_smoke.py
 node --test web/exams/*.test.mjs
 cd infra/alignment && npm test
 ```
