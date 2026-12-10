@@ -106,6 +106,16 @@ function safeMedia(value) {
   try { const url = new URL(value); return url.protocol === 'https:' ? url.href : null; } catch { return null; }
 }
 
+function sourceLink(reference, label = 'Otwórz stronę oryginału ↗') {
+  const source = exam.sources.find(value => value.id === reference?.source_id);
+  const url = safeMedia(source?.download_url);
+  if (!url) return null;
+  const anchor = text('a', label, 'source');
+  anchor.href = reference?.page ? `${url}#page=${Number(reference.page)}` : url;
+  anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
+  return anchor;
+}
+
 function renderExam() {
   $('exam-title').textContent = exam.title; $('exam-meta').textContent = `${exam.level} · ${snapshot.mode === 'exam' ? 'EGZAMIN' : 'TRENING'}`;
   $('section-nav').replaceChildren();
@@ -129,26 +139,63 @@ function renderExam() {
       }
       content.append(document.createTextNode(block.text.slice(end)));
       if (block.type === 'example' && block.answer !== undefined) content.append(text('p', `Przykład: ${block.answer}`));
+      if (block.type === 'image') { const link = sourceLink((block.source_refs ?? []).find(ref => ref.source_id === 'paper'), 'Zobacz ilustrację w oryginale ↗'); if (link) content.append(link); }
       card.append(content);
+    }
+    if (task.presentation?.rows?.length) {
+      const table = document.createElement('table'); table.className = 'source-table';
+      for (const row of task.presentation.rows) {
+        const tr = document.createElement('tr');
+        for (const value of [row.label, row.left ?? row.statement, row.right_label, row.right]) if (value !== undefined) tr.append(text('td', String(value)));
+        table.append(tr);
+      }
+      card.append(table);
+    }
+    if (sectionId === 'listening' && snapshot.mode === 'training') {
+      const occurrence = (audio?.tasks ?? []).find(value => String(value.task_label) === String(task.label));
+      const ranges = occurrence?.occurrences?.filter(value => Number.isFinite(value.start_ms) && Number.isFinite(value.end_ms)) ?? [];
+      if (ranges.length) card.append(button('Odtwórz nagranie zadania', async () => {
+        const player = $('audio').querySelector('audio'); if (!player) throw new Error('Nagranie jest niedostępne.');
+        player.currentTime = Math.min(...ranges.map(range => range.start_ms)) / 1000;
+        player.dataset.end = String(Math.max(...ranges.map(range => range.end_ms)) / 1000);
+        await player.play();
+      }));
     }
     for (const item of task.items ?? []) if (!embedded.has(item.id)) card.append(inputFor(item, task));
     $('tasks').append(card);
   }
-  const paper = exam.sources.find(source => source.id === 'paper'); const url = safeMedia(paper?.download_url);
-  if (url) { const link = text('a', 'Otwórz oryginalny arkusz ↗', 'source'); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; $('tasks').prepend(link); }
+  const link = sourceLink({source_id: 'paper'}, 'Otwórz oryginalny arkusz ↗'); if (link) $('tasks').prepend(link);
   const result = snapshot.result?.sections?.find(value => value.section_id === sectionId);
   $('result').textContent = result ? (result.status === 'pending' ? `Wynik częściowy: ${result.objective_score_units / 100} pkt. Ocena oczekuje na sprawdzenie.` : `Wynik: ${result.score_units / 100} / ${result.max_score_units / 100} pkt`) : '';
   $('submit').disabled = isSubmitted() || failed; renderAudio(); updateDeadline();
 }
 
 function renderAudio() {
+  $('audio').querySelector('audio')?.pause();
   $('audio').replaceChildren();
   if (sectionId !== 'listening') return;
   const url = safeMedia(exam.sources.find(source => source.id === 'audio')?.download_url); if (!url) return;
   const player = document.createElement('audio'); player.src = url; player.preload = 'metadata'; player.controls = snapshot.mode === 'training';
   player.addEventListener('loadedmetadata', () => { player.currentTime = Math.min(snapshot.progress.audio_cursor_ms / 1000, player.duration || 0); });
-  let lastSaved = 0;
-  player.addEventListener('timeupdate', () => { if (Date.now() - lastSaved > 5000) { lastSaved = Date.now(); void run(() => save({progress: {audio_cursor_ms: Math.round(player.currentTime * 1000)}})); } });
+  let lastSaved = 0, lastRefresh = 0, refreshing = false, wasPlaying = false;
+  player.addEventListener('play', () => { wasPlaying = true; });
+  player.addEventListener('pause', () => { if (!player.error) wasPlaying = false; });
+  player.addEventListener('error', () => void run(async () => {
+    if (refreshing || Date.now() - lastRefresh < 60000) throw new Error('Nie udało się odtworzyć nagrania.');
+    refreshing = true;
+    lastRefresh = Date.now();
+    try {
+      const position = player.currentTime || snapshot.progress.audio_cursor_ms / 1000;
+      const fresh = await api.download(exam.id, exam.revision, 'audio');
+      const next = safeMedia(fresh.download_url); if (!next) throw new Error('Nieprawidłowy adres nagrania.');
+      player.src = next;
+      player.addEventListener('loadedmetadata', () => { player.currentTime = Math.min(position, player.duration || 0); if (wasPlaying) void player.play(); }, {once: true});
+    } finally { refreshing = false; }
+  }));
+  player.addEventListener('timeupdate', () => {
+    if (player.dataset.end && player.currentTime >= Number(player.dataset.end)) { delete player.dataset.end; player.pause(); }
+    if (Date.now() - lastSaved > 5000) { lastSaved = Date.now(); const cursor = Math.min(Math.round(player.currentTime * 1000), audio?.source?.duration_ms ?? Infinity); void run(() => save({progress: {audio_cursor_ms: cursor}})); }
+  });
   $('audio').append(player);
   if (snapshot.mode === 'exam') $('audio').append(button('Rozpocznij / kontynuuj nagranie', async () => { if (snapshot.progress.audio_cursor_ms >= (audio?.source?.duration_ms ?? Infinity)) throw new Error('Nagranie zostało już odtworzone.'); await player.play(); }));
 }

@@ -22,6 +22,7 @@ export class ExamBackendClient {
   }
   catalog(options){return this.request('v1/exams',options);}
   package(id,revision,options){return this.request(`v1/exams/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revision)}`,options);}
+  download(id,revision,sourceId,options){return this.request(`v1/exams/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revision)}/sources/${encodeURIComponent(sourceId)}/download`,options);}
   attempts(options){return this.request('v1/exam-attempts',options);}
   attempt(id,options){return this.request(`v1/exam-attempts/${encodeURIComponent(id)}`,options);}
   createAttempt(body,options){return this.request('v1/exam-attempts',{...options,method:'POST',body});}

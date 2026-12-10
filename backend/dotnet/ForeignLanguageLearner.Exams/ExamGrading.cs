@@ -124,7 +124,7 @@ public static class ExamGrading
     private static HashSet<string> Tokens(string value, JsonObject grading)
     {
         var pattern = grading["token_pattern"]?.GetValue<string>() ?? "[0-9]+";
-        if (pattern != "[0-9]+" && !Regex.IsMatch(pattern, @"^\[[A-Z]-[A-Z]\]$", RegexOptions.CultureInvariant))
+        if (pattern != "[0-9]+" && !Regex.IsMatch(pattern, @"^\[[A-Z]-[A-Z]\]\z", RegexOptions.CultureInvariant))
             throw new InvalidDataException("Invalid token pattern in validated exam");
         var flags = RegexOptions.CultureInvariant | (Bool(grading, "ignore_case") ? RegexOptions.IgnoreCase | RegexOptions.ECMAScript : RegexOptions.None);
         return Regex.Matches(value, pattern, flags, TimeSpan.FromSeconds(1)).Select(match => NormalizeToken(match.Value, grading)).ToHashSet(StringComparer.Ordinal);

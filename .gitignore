@@ -83,8 +83,9 @@ __pycache__/
 *.py[cod]
 
 # .NET build outputs
-bin/
-obj/
+/backend/dotnet/**/bin/
+/backend/dotnet/**/obj/
+/web/exams/config.json
 
 # Environment-specific cloud endpoints and Apple product configuration (never needed for local/BYOK use)
 App/Configuration/CloudConfiguration.plist

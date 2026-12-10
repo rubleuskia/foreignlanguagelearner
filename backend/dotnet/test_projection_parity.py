@@ -135,4 +135,6 @@ assert scenario["deadline"]["version"] == 3 and scenario["deadline"]["section_su
 print(".NET service idempotency, owner isolation, and deadline persistence passed")
 payload = {"operation": "update", "payload": {"responses": {"abc": "zażółć 😀 \n"}, "base_version": 3}}
 assert dotnet_transition("fingerprint", value=payload)["digest"] == fingerprint(payload), "Cross-language idempotency fingerprint differs"
+revision_source = {"exam": {k: v for k, v in realistic_exam.items() if k != "revision"}, "audio": realistic_audio}
+assert dotnet_transition("fingerprint", value=revision_source)["digest"] == fingerprint(revision_source), "Cross-language exam revision fingerprint differs"
 print(".NET/Python Unicode request fingerprint parity passed")

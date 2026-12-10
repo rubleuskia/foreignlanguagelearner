@@ -15,7 +15,7 @@ public interface IExamStore
     Task<IReadOnlyList<JsonObject>> GetActiveCatalog(CancellationToken cancellationToken);
     Task<ExamRevision?> GetRevision(string examId, string revision, CancellationToken cancellationToken);
     /// <summary>Sign only the version-pinned public paper or audio object from a revision.</summary>
-    Task<JsonObject?> GetPublicDownload(string examId, string revision, string sourceId, CancellationToken cancellationToken);
+    Task<JsonObject?> GetPublicDownload(string examId, string revision, string sourceId, string mediaType, CancellationToken cancellationToken);
     Task<JsonObject?> GetAttempt(string owner, string attemptId, CancellationToken cancellationToken);
     Task<IReadOnlyList<string>> ListAttemptIds(string owner, CancellationToken cancellationToken);
     Task<string?> GetChangeDigest(string owner, string attemptId, string changeId, CancellationToken cancellationToken);

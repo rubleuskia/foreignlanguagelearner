@@ -26,7 +26,8 @@ public sealed class ExamApplicationService(IExamStore store, TimeProvider clock)
         var projected = StudentProjection.Exam(package.Exam);
         foreach (var source in ((JsonArray)projected["sources"]!).OfType<JsonObject>())
         {
-            var download = await PublicDownload(examId, revision, String(source, "id"), ct);
+            var download = await store.GetPublicDownload(examId, revision, String(source, "id"), String(source, "media_type"), ct)
+                ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
             source.Remove("download_path");
             foreach (var pair in download) source[pair.Key] = pair.Value?.DeepClone();
         }
@@ -38,8 +39,10 @@ public sealed class ExamApplicationService(IExamStore store, TimeProvider clock)
         ValidateIdentity(examId);
         if (sourceId is not ("paper" or "audio")) throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
         await RequireActive(examId, ct);
-        await Revision(examId, revision, ct);
-        return await store.GetPublicDownload(examId, revision, sourceId, ct) ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
+        var package = await Revision(examId, revision, ct);
+        var source = ((JsonArray)package.Exam["sources"]!).OfType<JsonObject>().FirstOrDefault(item => item["id"]?.GetValue<string>() == sourceId)
+            ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
+        return await store.GetPublicDownload(examId, revision, sourceId, String(source, "media_type"), ct) ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
     }
 
     public async Task<JsonObject> CreateAttempt(string owner, JsonObject payload, CancellationToken ct = default)
@@ -99,7 +102,9 @@ public sealed class ExamApplicationService(IExamStore store, TimeProvider clock)
             throw new ExamException("INVALID_ATTEMPT_VERSION");
         if (payload.ContainsKey("takeover") && (payload["takeover"] is not JsonValue takeover || !takeover.TryGetValue<bool>(out _)))
             throw new ExamException("INVALID_EXAM_TAKEOVER");
-        var digest = Fingerprint(new JsonObject { ["operation"] = submit ? "submit" : "update", ["payload"] = payload.DeepClone() });
+        string digest;
+        try { digest = Fingerprint(new JsonObject { ["operation"] = submit ? "submit" : "update", ["payload"] = payload.DeepClone() }); }
+        catch (EncoderFallbackException) { throw new ExamException("INVALID_EXAM_REQUEST"); }
         for (var i = 0; i < MaxRetries; i++)
         {
             // Persist expired deadlines before even a stale/invalid mutation is rejected.
@@ -127,7 +132,7 @@ public sealed class ExamApplicationService(IExamStore store, TimeProvider clock)
 
     private async Task<ExamRevision> Revision(string id, string revision, CancellationToken ct)
     {
-        if (!Regex.IsMatch(revision, "^[a-f0-9]{64}$", RegexOptions.CultureInvariant)) throw new ExamException("INVALID_EXAM_REVISION");
+        if (!Regex.IsMatch(revision, "^[a-f0-9]{64}\\z", RegexOptions.CultureInvariant)) throw new ExamException("INVALID_EXAM_REVISION");
         return await store.GetRevision(id, revision, ct) ?? throw new ExamException("EXAM_NOT_FOUND", 404);
     }
 
@@ -147,7 +152,7 @@ public sealed class ExamApplicationService(IExamStore store, TimeProvider clock)
     {
         return ValidateIdentity(String(obj, key));
     }
-    private static string ValidateIdentity(string value) => Regex.IsMatch(value, "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$", RegexOptions.CultureInvariant) ? value : throw new ExamException("INVALID_EXAM_ID");
+    private static string ValidateIdentity(string value) => Regex.IsMatch(value, "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}\\z", RegexOptions.CultureInvariant) ? value : throw new ExamException("INVALID_EXAM_ID");
     private static string Uuid(JsonObject obj, string key) => NormalizeUuid(String(obj, key));
     private static string NormalizeUuid(string value) => Guid.TryParse(value, out var guid) ? guid.ToString("D") : throw new ExamException("INVALID_EXAM_UUID");
     private static string[] StringArray(JsonArray values) => values.Select(v => v is JsonValue j && j.TryGetValue<string>(out var s) ? s : throw new ExamException("INVALID_EXAM_SECTION_SELECTION")).ToArray();
