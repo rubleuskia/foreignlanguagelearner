@@ -1419,3 +1419,11 @@ Entries are ordered oldest to newest and summarize the project history recovered
 - Wrong learning answers now return to the end of the current queue, and the round continues until every queued entry is answered correctly.
 - Polish Definition failures are now written to the iOS unified log and to a bounded, protected local diagnostic file; the existing dictionary export includes that log and environment metadata for support.
 - Recorded the local diagnostic-retention/export decision; no project-overview change was required.
+
+## 2026-12-14 — Draft .NET exam backend and authenticated web client
+
+- Added a .NET exam domain port with student projections, objective grading, attempt transitions, HTTP endpoints and local parity/smoke checks against the existing Python behavior.
+- Added an initial Cognito web client for catalog, attempts and results, with owner-scoped IndexedDB outbox and explicit synchronization conflict handling.
+- Drafted an isolated CDK stack for a future AWS test site. This is not a deployed or fully integrated site: the AWS host, browser acceptance and migration of other backend modules remain outstanding.
+- Decision: retain Python for processing that depends on Python libraries while migrating server business logic to .NET. The supported production workflow and project purpose have not changed.
+
