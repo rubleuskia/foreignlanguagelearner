@@ -46,6 +46,30 @@ export class IndexedDbAttemptStore {
     return this.#transaction('readonly', record => record ? structuredClone(record.pending) : []);
   }
 
+  /** Remove a server-rejected update only if a later saved update replaces that answer. */
+  discardSupersededRejection(expectedChangeId, itemId) {
+    return this.#transaction('readwrite', (record, put) => {
+      const first = record?.pending[0];
+      const later = record?.pending.slice(1).some(operation => Object.hasOwn(operation.body.responses ?? {}, itemId));
+      if (!first || first.id !== expectedChangeId || first.kind !== 'update' || Object.keys(first.body.responses ?? {}).length !== 1 ||
+          Object.keys(first.body).some(key => key !== 'responses') || !Object.hasOwn(first.body.responses, itemId) || !later)
+        throw new Error('Rejected update is no longer safely replaceable');
+      record.pending.shift(); put(record);
+    });
+  }
+
+  /** Preserve queue order while replacing a server-rejected answer with an explicit correction. */
+  replaceRejectedAnswer(expectedChangeId, itemId, value, newChangeId) {
+    return this.#transaction('readwrite', (record, put) => {
+      const first = record?.pending[0];
+      if (!first || first.id !== expectedChangeId || first.kind !== 'update' || Object.keys(first.body.responses ?? {}).length !== 1 ||
+          !Object.hasOwn(first.body.responses, itemId) || record.pending.some(operation => operation.id === newChangeId))
+        throw new Error('Rejected update changed in another tab');
+      record.pending[0] = {id: newChangeId, kind: first.kind, body: {...first.body, responses: {[itemId]: structuredClone(value)}}};
+      put(record);
+    });
+  }
+
   prepareNext(deviceId) {
     return this.#transaction('readwrite', (record, put) => {
       if (!record) throw new Error('Attempt storage has not been initialized');

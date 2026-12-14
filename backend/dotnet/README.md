@@ -24,3 +24,7 @@ integration. They require Python and the .NET 10 SDK but no NuGet packages.
 `UnicodeCaseFold.json` is derived from Python's Unicode 15.0.0 `str.casefold`
 mapping to preserve the existing server's case-insensitive scoring behavior.
 Changes to that mapping or the source runtime require parity revalidation.
+
+To compare the port with existing external packages without copying exam content
+into Git, pass their parent directory to `test_package_parity.py` after building
+the synthetic test adapter. It reports only counts and failure categories.

@@ -18,6 +18,7 @@ output = operation switch
     "expire_attempt" => Expire(),
     "service_scenario" => await Scenario(),
     "fingerprint" => new JsonObject { ["digest"] = ExamApplicationService.Fingerprint(input["value"]!) },
+    "full_parity" => FullParity(),
     _ => new JsonObject
     {
         ["exam"] = StudentProjection.Exam(exam),
@@ -65,4 +66,16 @@ JsonObject Expire()
     var attempt = (JsonObject)input["attempt"]!;
     var changed = AttemptTransitions.Expire(attempt, exam, now);
     return new JsonObject { ["changed"] = changed, ["attempt"] = attempt.DeepClone() };
+}
+
+JsonObject FullParity()
+{
+    var audio = input["audio"] as JsonObject;
+    var canonical = (JsonObject)exam.DeepClone();
+    canonical.Remove("revision");
+    return new JsonObject {
+        ["projection"] = StudentProjection.Exam(exam), ["audio"] = StudentProjection.Audio(audio),
+        ["fingerprint"] = ExamApplicationService.Fingerprint(new JsonObject { ["exam"] = canonical, ["audio"] = audio?.DeepClone() }),
+        ["grade"] = ExamGrading.Grade(exam, input["responses"] as JsonObject ?? new JsonObject(), ((JsonArray)exam["interactive_section_ids"]!).Select(x => x!.GetValue<string>()))
+    };
 }

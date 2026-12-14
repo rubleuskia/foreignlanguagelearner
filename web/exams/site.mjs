@@ -6,7 +6,7 @@ import {AttemptSync} from './sync.mjs';
 const $ = id => document.getElementById(id);
 const views = ['welcome', 'catalog', 'exam'];
 let auth, api, exam, audio, snapshot, store, sync, sectionId, saving = Promise.resolve(), failed = false;
-let answers = {}, serverOffsetMs = 0, checkingDeadline = false, nextDeadlineCheck = 0, conflict = null;
+let answers = {}, serverOffsetMs = 0, checkingDeadline = false, nextDeadlineCheck = 0, conflict = null, validationFailure = null;
 const show = id => views.forEach(view => { $(view).hidden = view !== id; });
 const text = (tag, value, className) => { const element = document.createElement(tag); element.textContent = value ?? ''; if (className) element.className = className; return element; };
 const button = (label, action) => { const element = text('button', label); element.type = 'button'; element.addEventListener('click', () => void run(action)); return element; };
@@ -40,6 +40,26 @@ async function saveError(error) {
   failed = true;
   $('submit').disabled = true;
   $('retry').hidden = false;
+  const code = error?.payload?.error?.code;
+  if (error?.status === 400 && error.changeId && ['INVALID_EXAM_RESPONSE', 'INVALID_EXAM_RESPONSE_OPTION', 'TOO_MANY_EXAM_TOKENS'].includes(code)) {
+    await saving;
+    const pending = await store.getPending();
+    const first = pending[0];
+    const ids = Object.keys(first?.body?.responses ?? {});
+    if (first?.id === error.changeId && first.kind === 'update' && ids.length === 1) {
+      const itemId = ids[0];
+      if (Object.keys(first.body).every(key => key === 'responses') && pending.slice(1).some(operation => Object.hasOwn(operation.body.responses ?? {}, itemId))) {
+        await store.discardSupersededRejection(error.changeId, itemId);
+        failed = false;
+        await retry();
+        return;
+      }
+      validationFailure = {changeId: error.changeId, itemId};
+      $('retry').hidden = true;
+      message(code === 'TOO_MANY_EXAM_TOKENS' ? 'Wpisano zbyt wiele odpowiedzi. Popraw to pole; szkic pozostaje na tym urządzeniu.' : 'Popraw nieprawidłową odpowiedź; szkic pozostaje na tym urządzeniu.');
+      return;
+    }
+  }
   if (error?.status === 409 && error.changeId) {
     try { await showConflict(error.changeId, await api.attempt(snapshot.id)); return; }
     catch { /* Keep the queue; offer an explicit retry when the server is unreachable. */ }
@@ -129,7 +149,7 @@ async function openAttempt(row) {
   setSnapshot(await store.initialize(row));
   if (row.server_time) serverOffsetMs = Date.parse(row.server_time) - Date.now();
   sync = new AttemptSync({api, storage: store, attemptId: row.id, deviceId: deviceId()});
-  failed = false; conflict = null; $('retry').hidden = true; $('conflict').hidden = true; saving = Promise.resolve();
+  failed = false; conflict = null; validationFailure = null; $('retry').hidden = true; $('conflict').hidden = true; saving = Promise.resolve();
   await mergeDrafts(); sectionId = snapshot.progress.section_id; renderExam(); show('exam');
 }
 
@@ -138,7 +158,18 @@ function inputFor(item, task) {
   const selected = answers[item.id];
   if (item.prompt) wrapper.append(text('p', `${item.label ?? ''}. ${item.prompt}`));
   const disabled = isSubmitted();
-  const saveValue = value => { answers[item.id] = value; void run(() => save({responses: {[item.id]: value}})); };
+  const saveValue = value => {
+    answers[item.id] = value;
+    if (validationFailure?.itemId === item.id) {
+      const rejected = validationFailure;
+      validationFailure = null;
+      saving = saving.then(async () => {
+        try { await store.replaceRejectedAnswer(rejected.changeId, item.id, value, crypto.randomUUID()); }
+        catch { await sync.enqueueUpdate({responses: {[item.id]: value}}); }
+      });
+      void run(async () => { await saving; failed = false; await retry(); });
+    } else void run(() => save({responses: {[item.id]: value}}));
+  };
   if (item.response_type === 'single_choice' || item.response_type === 'multi_choice') {
     for (const id of item.option_ids ?? []) {
       const option = (task.options ?? []).find(value => value.id === id); if (!option) continue;
