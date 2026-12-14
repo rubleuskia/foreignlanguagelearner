@@ -72,6 +72,16 @@ with tempfile.TemporaryDirectory(prefix="exam-http-smoke-") as temp_dir:
             assert status == 200 and updated["version"] == 2
             status, replay, _ = request(f"/v1/exam-attempts/{attempt_id}", "PUT", change)
             assert status == 200 and replay["version"] == 2
+            altered = {**change, "state": "interrupted"}
+            status, conflict, _ = request(f"/v1/exam-attempts/{attempt_id}", "PUT", altered)
+            assert status == 409 and conflict["error"]["code"] == "EXAM_CHANGE_ID_CONFLICT"
+            stale = {"base_version": 1, "change_id": str(uuid.uuid4()), "device_id": "device-a"}
+            status, conflict, _ = request(f"/v1/exam-attempts/{attempt_id}", "PUT", stale)
+            assert status == 409 and conflict["error"]["code"] == "EXAM_ATTEMPT_CONFLICT"
+            assert conflict["error"]["details"]["current_version"] == 2
+            other_device = {"base_version": 2, "change_id": str(uuid.uuid4()), "device_id": "device-b"}
+            status, conflict, _ = request(f"/v1/exam-attempts/{attempt_id}", "PUT", other_device)
+            assert status == 409 and conflict["error"]["code"] == "EXAM_DEVICE_CONFLICT"
             submit = {"base_version": 2, "change_id": str(uuid.uuid4()), "device_id": "device-a", "section_id": "reading"}
             status, graded, _ = request(f"/v1/exam-attempts/{attempt_id}/submit", "POST", submit)
             assert status == 200 and graded["result"]["sections"][0]["section_id"] == "reading"
