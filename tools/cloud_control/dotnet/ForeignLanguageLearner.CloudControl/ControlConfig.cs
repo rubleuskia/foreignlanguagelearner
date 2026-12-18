@@ -122,6 +122,8 @@ internal static class ControlJson
     public static string Value(JsonObject data, string field) => Maybe(data, field) ?? throw new ControlError($"Отсутствует поле {field}.");
     public static string Digest(JsonNode value) => CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(value), asciiOnly: true);
     public static JsonArray Array(JsonObject obj, string key) => obj[key] as JsonArray ?? [];
+    /// <summary>A parentless copy of an array field, safe to attach to another JSON object.</summary>
+    public static JsonArray Detached(JsonObject obj, string key) => Array(obj, key).DeepClone().AsArray();
     public static IEnumerable<JsonObject> Objects(JsonObject obj, string key) => Array(obj, key).OfType<JsonObject>();
     public static string Stamp() => DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffffzzz", CultureInfo.InvariantCulture);
 

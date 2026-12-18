@@ -1,3 +1,7 @@
+## 2026-12-18 — Cloud Control state endpoint lists release tags again
+
+- `/api/state` failed with `InvalidOperationException` because the cached release
+  tag array was attached to a second JSON object. Tags are now copied first.
 ## 2026-12-18 — Book worker alarms receive controller metrics
 
 - The capacity controller now publishes WorkerTasks, IdleCompute and StarvedDemand
