@@ -1,3 +1,8 @@
+## 2026-12-18 — Release tool accepts `aws login` profiles
+
+- `alignment-image --publish` failed with a missing `AWSSDK.Signin` assembly when
+  the AWS profile was created by `aws login` (`login_session`). The Release tool
+  now references `AWSSDK.Signin`, so the default profile resolves directly.
 ## 2026-12-18 — Cloud Control state endpoint lists release tags again
 
 - `/api/state` failed with `InvalidOperationException` because the cached release
