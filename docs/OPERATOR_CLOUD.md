@@ -150,17 +150,24 @@ and SNS topic. In Cognito → the displayed User Pool → Users → Create user,
 manually. Use a strong password matching the deployed policy (14 characters, upper/lower/digit/symbol).
 If a temporary password is used, complete the initial password challenge during first login.
 
-The local helper prompts without echoing passwords and saves only a short-lived access token to a
-new mode-600 file. It does not store the password, ID token or refresh token:
+The local helper prompts without echoing passwords and writes a new mode-600 file. It never stores the
+password or ID token. Prefer an operator session, so Cloud Control signs in once a month:
 
 ```sh
 dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- operator-login \
   --client-id CLIENT_ID_FROM_OUTPUT --username operator \
-  --output /absolute/private/path/new-access-token.txt
+  --session-output /absolute/private/path/operator-session.json
 ```
 
-Set that file in dashboard **Настройка → Файл access token для проверки API**. Re-run the helper with
-a new output filename when it expires. Basic checks cover protected routes/profile, invalid input
+The session file holds only the client ID and the refresh token (valid 30 days, `RefreshTokenValidity`
+in `OperatorStack`). Cloud Control exchanges it for a 15-minute access token when tests run and keeps
+that token in memory only. `--output /absolute/private/path/new-access-token.txt` instead saves one
+15-minute access token, as before.
+
+Set the file in dashboard **Настройка → Файл access token для проверки API**. When the session
+expires or is revoked (password change, token revocation), tests fail with the Cognito reason: re-run
+the helper with a new filename. Treat the session file as a credential for the operator account,
+including paid model calls. Basic checks cover protected routes/profile, invalid input
 and unknown-key access without model spend. The explicit inference suite performs at most two new
 paid model calls, validates the existing JSON contracts and same-key replay, and persists keys before
 POST. An interrupted run never automatically resubmits. Audio acceptance separately exercises real

@@ -12,14 +12,56 @@ internal sealed class ControlHealth
 {
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false });
 
-    public static string? Token(ControlConfig config)
+    private static readonly SemaphoreSlim Refreshing = new(1, 1);
+    private static (string Key, string Token, DateTimeOffset Until)? minted;
+
+    /// <summary>
+    /// The saved test token. The file holds either one Cognito access token or an operator session written by
+    /// `operator-login --session-output` ({"client_id", "refresh_token"}); a session is exchanged for a short-lived access token,
+    /// cached in memory until a minute before it expires. Neither value is returned to the UI or written to reports.
+    /// </summary>
+    public static async Task<string?> Token(ControlConfig config)
     {
         if (config.Get("access_token_file") is not { } path) return null;
         if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(path) & (UnixFileMode)0x3f) != 0)
             throw new ControlError("Файл access token должен быть доступен только владельцу (chmod 600).");
-        var token = File.ReadAllText(path).Trim();
-        if (token.Length is < 20 or > 16384 || token.Any(char.IsWhiteSpace)) throw new ControlError("В файле ожидается один Cognito access token.");
-        return token;
+        var text = File.ReadAllText(path).Trim();
+        if (Session(text) is not var (client, refresh))
+        {
+            if (text.Length is < 20 or > 16384 || text.Any(char.IsWhiteSpace)) throw new ControlError("В файле ожидается один Cognito access token.");
+            return text;
+        }
+        var key = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+        await Refreshing.WaitAsync();
+        try
+        {
+            if (minted is { } cached && cached.Key == key && cached.Until > DateTimeOffset.UtcNow) return cached.Token;
+            try
+            {
+                var (token, seconds) = await ForeignLanguageLearner.Release.OperatorLogin.Refresh(client, refresh);
+                minted = (key, token, DateTimeOffset.UtcNow.AddSeconds(Math.Max(0, seconds - 60)));
+                return token;
+            }
+            catch (InvalidOperationException error)
+            {
+                // The message names only the Cognito error type (e.g. NotAuthorizedException for an expired or revoked session).
+                throw new ControlError($"Не удалось обновить сессию оператора: {error.Message}. Если она истекла, выполните operator-login --session-output заново.");
+            }
+        }
+        finally { Refreshing.Release(); }
+    }
+
+    internal static (string Client, string Refresh)? Session(string text)
+    {
+        if (!text.StartsWith('{')) return null;
+        JsonObject? value;
+        try { value = JsonNode.Parse(text) as JsonObject; }
+        catch (JsonException) { value = null; }
+        if (value?["client_id"]?.GetValueKind() != JsonValueKind.String || value["refresh_token"]?.GetValueKind() != JsonValueKind.String ||
+            value.Count != 2 || Maybe(value, "client_id") is not { Length: > 0 and <= 128 } client || client.Any(character => !char.IsAsciiLetterOrDigit(character)) ||
+            Maybe(value, "refresh_token") is not { Length: > 20 and <= 16384 } refresh || refresh.Any(char.IsWhiteSpace))
+            throw new ControlError("В файле ожидается access token или сессия оператора от operator-login.");
+        return (client, refresh);
     }
 
     public static async Task<(int Code, JsonNode? Data, long Latency)> Call(string endpoint, string path, string method = "GET",
@@ -48,7 +90,7 @@ internal sealed class ControlHealth
     {
         if (mode is not ("smoke" or "inference")) throw new ControlError("Неизвестный набор тестов.");
         var endpoint = ControlAws.Endpoint(snapshot);
-        var token = Token(config);
+        var token = await Token(config);
         if (mode == "inference" && token is null) throw new ControlError("Для сквозного теста нужен access token тестового пользователя.");
         var cases = new JsonArray();
         var requests = new JsonArray();

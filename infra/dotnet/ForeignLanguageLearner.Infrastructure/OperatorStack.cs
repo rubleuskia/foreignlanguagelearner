@@ -47,7 +47,9 @@ internal sealed class OperatorStack : Stack
         {
             GenerateSecret = false, PreventUserExistenceErrors = true, EnableTokenRevocation = true, DisableOAuth = true,
             AuthFlows = new AuthFlow { UserSrp = true, UserPassword = true }, AccessTokenValidity = Duration.Minutes(15),
-            IdTokenValidity = Duration.Minutes(15), RefreshTokenValidity = Duration.Days(1),
+            IdTokenValidity = Duration.Minutes(15),
+            // Cloud Control keeps an operator session for smoke checks; one sign-in per month. Access tokens stay 15 minutes.
+            RefreshTokenValidity = Duration.Days(30),
         });
         Table = new Table(this, "OperatorRequests", new TableProps
         {

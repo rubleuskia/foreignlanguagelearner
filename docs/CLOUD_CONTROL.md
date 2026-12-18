@@ -126,7 +126,10 @@ timeouts/response sizes. CI does not run these against production.
 
 Use an existing **dedicated prod test subscriber** and a fresh Cognito access token from normal app
 login. Save only that token in a local file (`chmod 600 /absolute/path/to/access-token.txt`) and set
-access_token_file. It is read at test time, never returned to the UI or included in reports. No refresh
+access_token_file. In operator mode the file may instead hold an operator session from
+`operator-login --session-output` (client ID and refresh token); Cloud Control then mints a short-lived
+access token at test time and caches it in memory until a minute before expiry (see
+docs/OPERATOR_CLOUD.md). The file is read at test time, never returned to the UI or included in reports. No refresh
 token, AWS key, password or token value is accepted as a form field. Expired/foreign/revoked tokens
 fail tests. The panel neither creates a subscriber nor purchases a subscription automatically.
 
