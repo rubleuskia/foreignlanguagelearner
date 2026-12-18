@@ -52,10 +52,28 @@ after obtaining its durable lease; heartbeats refresh that lease every ≤20 sec
 Recovery is independent of SQS's maximum visibility period. Infrastructure failures retry up to
 three claimed attempts; deterministic input/alignment errors become terminal with a safe code.
 
-One ECS Fargate service runs one worker, processing one book at a time (2 vCPU, 8 GiB, 40 GiB
-ephemeral storage). The default/minimum/maximum count is one, including during rolling updates;
-it therefore has idle compute cost. `maxWorkers` and a queue-depth scale-out policy prepare for
-later measured capacity increases. Scale-in/draining policy is deliberately not enabled yet.
+One ECS Fargate service runs at most one worker, processing one book at a time (2 vCPU, 8 GiB,
+40 GiB ephemeral storage). It scales to zero: the service is deployed and idles at desired count 0.
+The `BookScale` Lambda (reserved concurrency 1, so decisions are serialized) is the only actuator
+and sets the desired count to exactly 0 or 1. It is woken by queued-job stream records and by the
+once-per-minute recovery schedule, and decides from durable DynamoDB state (every active job in the
+Recovery index, each confirmed by a strongly consistent read), never from SQS depth:
+
+- a live lease always keeps the worker; runnable work with admission open wakes one worker;
+- with no runnable work or lease, two idle reconciliations at least a minute apart stop it;
+- work that gets no lease within 15 minutes counts as a failed launch; after three the controller
+  stops waking it (StarvedDemand alarm) until progress or a Cloud Control resume resets the counter;
+- a job whose lease expired after its third attempt is failed without compute;
+- any other task in the worker cluster (the operator one-shot workflow, which stays closed to new
+  jobs in operator mode) occupies the single slot.
+
+The worker sets ECS task scale-in protection (10-minute expiry, renewed with the lease heartbeat)
+before it can receive a message and clears it when idle, so scale-in never interrupts a claimed job.
+A durable `paused` flag in the control item (`owner=control`, `job_id=book-worker`) stops new
+claims; Cloud Control sets it before deploying, waits for zero tasks, forces the service back to
+zero if CloudFormation rolls back, and resumes admission only after a verified deployment.
+Alarms: idle compute for five minutes, starved demand for 20 minutes, more than one worker task,
+and a silent controller. See the [deployment plan](DOTNET_AWS_DEPLOYMENT_PLAN.md).
 API/dispatch errors, queue age, DLQ messages and table throttles raise operational alarms.
 
 The worker independently checks pinned ZIP bytes and SHA-256; rejects unsafe/duplicate paths,

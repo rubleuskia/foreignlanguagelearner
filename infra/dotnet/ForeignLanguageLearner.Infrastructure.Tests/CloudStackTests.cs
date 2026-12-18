@@ -97,7 +97,7 @@ public sealed class CloudStackTests
         var api = Assert.Single(OfType(baseResources, "AWS::Lambda::Function"));
         Assert.Equal("Operator", api["Handler"]!.ToString());
         Assert.Equal("provided.al2023", api["Runtime"]!.ToString());
-        foreach (var name in new[] { "BookApi", "BookDispatch" })
+        foreach (var name in new[] { "BookApi", "BookDispatch", "BookScale" })
             Assert.Equal("provided.al2023", Assert.Single(OfType(audioResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == name)["Runtime"]!.ToString());
         Assert.Equal(OpenAi, api["Environment"]!["Variables"]!["OPENAI_SECRET_ARN"]!.ToString());
         Assert.Contains("secretsmanager:GetSecretValue", PolicyFor(baseResources, api).ToJsonString());
@@ -110,15 +110,56 @@ public sealed class CloudStackTests
         }
         Assert.All(OfType(audioResources, "AWS::ApiGatewayV2::Route"), route =>
             Assert.Matches("/v1/(book-alignments|catalog)", route["RouteKey"]!.ToString()));
-        var scaling = Assert.Single(OfType(audioResources, "AWS::ApplicationAutoScaling::ScalableTarget"));
-        Assert.Equal(1, scaling["MaxCapacity"]!.GetValue<int>());
-        Assert.Equal(1, scaling["MinCapacity"]!.GetValue<int>());
+        AssertScaleToZero(audio, audioResources);
         Assert.Contains(OfType(audioResources, "AWS::DynamoDB::Table"), table =>
             table["DeletionProtectionEnabled"]?.GetValue<bool>() == true && table["StreamSpecification"]?["StreamViewType"]?.ToString() == "NEW_AND_OLD_IMAGES");
         var tasks = OfType(audioResources, "AWS::ECS::TaskDefinition").Select(task => task["ContainerDefinitions"]!.ToJsonString());
         Assert.Contains(tasks, task => task.Contains("BOOK_ALIGNMENT_QUEUE", StringComparison.Ordinal) && !task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal));
         Assert.Contains(tasks, task => task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal) && task.Contains("pl-300-v1", StringComparison.Ordinal));
         Assert.Empty(app.Synth().Manifest.Missing ?? []);
+    }
+
+    private static void AssertScaleToZero(Template audio, JsonObject resources)
+    {
+        // The service starts and idles at zero; the old queue-only scale-out and its capacity floor of one are gone.
+        audio.ResourceCountIs("AWS::ApplicationAutoScaling::ScalableTarget", 0);
+        audio.ResourceCountIs("AWS::ApplicationAutoScaling::ScalingPolicy", 0);
+        var service = Assert.Single(OfType(resources, "AWS::ECS::Service"));
+        Assert.Equal(0, service["DesiredCount"]!.GetValue<int>());
+        Assert.Equal(0, service["DeploymentConfiguration"]!["MinimumHealthyPercent"]!.GetValue<int>());
+        Assert.Equal(100, service["DeploymentConfiguration"]!["MaximumPercent"]!.GetValue<int>());
+
+        var controller = Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "BookScale");
+        Assert.Equal(1, controller["ReservedConcurrentExecutions"]!.GetValue<int>());
+        Assert.NotNull(controller["Environment"]!["Variables"]!["BOOK_WORKER_SERVICE"]);
+        var policy = PolicyFor(resources, controller).ToJsonString();
+        Assert.Contains("ecs:UpdateService", policy);
+        Assert.Contains("ecs:cluster", policy);
+        Assert.DoesNotContain("sqs:", policy);
+        Assert.DoesNotContain("iam:PassRole", policy);
+        var statements = PolicyFor(resources, controller)["PolicyDocument"]!["Statement"]!.AsArray();
+        var update = Assert.Single(statements, row => row!["Action"]!.ToJsonString().Contains("ecs:UpdateService", StringComparison.Ordinal));
+        Assert.NotEqual("*", update!["Resource"]!.ToString());
+
+        var mappings = OfType(resources, "AWS::Lambda::EventSourceMapping").ToArray();
+        Assert.Equal(2, mappings.Length);
+        Assert.All(mappings, mapping => Assert.Contains("queued", mapping["FilterCriteria"]!.ToJsonString()));
+        var schedule = Assert.Single(OfType(resources, "AWS::Events::Rule"), rule => rule["ScheduleExpression"]?.ToString() == "rate(1 minute)");
+        Assert.Equal(2, schedule["Targets"]!.AsArray().Count);
+
+        var protection = Assert.Single(OfType(resources, "AWS::IAM::Policy"),
+            row => row["PolicyDocument"]!.ToJsonString().Contains("ecs:UpdateTaskProtection", StringComparison.Ordinal));
+        Assert.Contains(":task/", protection["PolicyDocument"]!.ToJsonString());
+
+        var alarms = OfType(resources, "AWS::CloudWatch::Alarm").Select(alarm => alarm["MetricName"]?.ToString()).ToHashSet();
+        foreach (var metric in new[] { "IdleCompute", "StarvedDemand", "WorkerTasks" }) Assert.Contains(metric, alarms);
+        var idle = Assert.Single(OfType(resources, "AWS::CloudWatch::Alarm"), alarm => alarm["MetricName"]?.ToString() == "IdleCompute");
+        Assert.Equal(5, idle["EvaluationPeriods"]!.GetValue<int>());
+        Assert.Contains(OfType(resources, "AWS::CloudWatch::Alarm"), alarm =>
+            alarm["MetricName"]?.ToString() == "WorkerTasks" && alarm["TreatMissingData"]?.ToString() == "breaching");
+
+        var oneShot = Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "Api");
+        Assert.Equal("false", oneShot["Environment"]!["Variables"]!["ACCEPT_NEW_JOBS"]!.ToString());
     }
 
     [Fact]

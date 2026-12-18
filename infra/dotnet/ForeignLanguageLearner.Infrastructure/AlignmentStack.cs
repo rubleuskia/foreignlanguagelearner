@@ -100,10 +100,12 @@ internal sealed class AlignmentStack : Stack
             Logging = Ecs.LogDrivers.AwsLogs(new Ecs.AwsLogDriverProps { LogGroup = logGroup, StreamPrefix = "safe-worker-events" }),
             StopTimeout = Duration.Seconds(120),
         });
+        // In operator mode the one-shot workflow shares its cluster with the scale-to-zero book worker. It stays closed to new jobs, so no
+        // second route can start a parallel Fargate task beside the single book worker.
         var environment = new Dictionary<string, string>(paid?.Common ?? operatorStack?.Common ?? new Dictionary<string, string>())
         {
-            ["ALIGNMENT_TABLE"] = table.TableName, ["ALIGNMENT_BUCKET"] = bucket.BucketName,
-            ["ECS_CLUSTER_ARN"] = cluster.ClusterArn, ["BACKEND_TAG"] = backendTag, ["ACCEPT_NEW_JOBS"] = paid?.Common["ACCEPT_ALIGNMENTS"] ?? "true",
+            ["ALIGNMENT_TABLE"] = table.TableName, ["ALIGNMENT_BUCKET"] = bucket.BucketName, ["ECS_CLUSTER_ARN"] = cluster.ClusterArn,
+            ["BACKEND_TAG"] = backendTag, ["ACCEPT_NEW_JOBS"] = paid?.Common["ACCEPT_ALIGNMENTS"] ?? (operatorStack is null ? "true" : "false"),
         };
         if (paid is not null) environment["PAID_ALIGNMENT"] = "true";
         if (operatorStack is not null) environment["OPERATOR_ALIGNMENT_PILOT"] = "pl-300-v1";

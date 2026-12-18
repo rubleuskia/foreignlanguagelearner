@@ -29,16 +29,26 @@ internal sealed class LocalDynamo : IAsyncDisposable
             new AmazonDynamoDBConfig { ServiceURL = address.ToString(), AuthenticationRegion = "eu-north-1" });
     }
 
-    public async Task<string> Create(string name, string key, string? sort = null)
+    public async Task<string> Create(string name, string key, string? sort = null, bool recovery = false)
     {
         var table = prefix + name;
+        List<AttributeDefinition> attributes = sort is null ? [new AttributeDefinition(key, ScalarAttributeType.S)] :
+            [new AttributeDefinition(key, ScalarAttributeType.S), new AttributeDefinition(sort, ScalarAttributeType.S)];
+        if (recovery)
+            attributes.AddRange([new AttributeDefinition("dispatch_state", ScalarAttributeType.S), new AttributeDefinition("ready_at", ScalarAttributeType.N)]);
         await Client.CreateTableAsync(new CreateTableRequest
         {
-            TableName = table, BillingMode = BillingMode.PAY_PER_REQUEST,
-            AttributeDefinitions = sort is null ? [new AttributeDefinition(key, ScalarAttributeType.S)] :
-                [new AttributeDefinition(key, ScalarAttributeType.S), new AttributeDefinition(sort, ScalarAttributeType.S)],
+            TableName = table, BillingMode = BillingMode.PAY_PER_REQUEST, AttributeDefinitions = attributes,
             KeySchema = sort is null ? [new KeySchemaElement(key, KeyType.HASH)] :
                 [new KeySchemaElement(key, KeyType.HASH), new KeySchemaElement(sort, KeyType.RANGE)],
+            GlobalSecondaryIndexes = recovery ?
+            [
+                new GlobalSecondaryIndex
+                {
+                    IndexName = "Recovery", Projection = new Projection { ProjectionType = ProjectionType.ALL },
+                    KeySchema = [new KeySchemaElement("dispatch_state", KeyType.HASH), new KeySchemaElement("ready_at", KeyType.RANGE)],
+                },
+            ] : null,
         });
         tables.Add(table);
         return table;

@@ -273,9 +273,26 @@ internal sealed class ControlJobs
         var infra = Path.Combine(source, "infra/alignment");
         Update(Value(plan, "id"), new JsonObject { ["state"] = "consumed" });
         Update(id, new JsonObject { ["tag"] = tag, ["sha"] = sha, ["plan_id"] = Value(plan, "id"), ["before"] = before });
-        await Execute(id, infra, [Path.Combine(infra, "node_modules/.bin/cdk"), "--app", Path.Combine(area, "assembly"), "deploy", "--all", "--profile", config.Profile,
-            "--require-approval", "never", "--rollback", "--outputs-file", Path.Combine(operations, $"{id}.outputs.json"),
-            "--tags", $"ControlReleaseTag={tag}", "--tags", $"ControlRevision={sha}", "--tags", $"ControlOperation={id}"], EnvironmentFor(config), timeout: 3600);
+        // Maintenance mode: pause book admission durably and wait for zero worker tasks before any task definition changes.
+        var gate = config.AudioEnabled ? await ControlWorkerGate.Find(aws) : null;
+        if (gate is not null)
+        {
+            await gate.Pause();
+            Log(id, "Приём задач обработчика книг поставлен на паузу.");
+            await gate.Drain(message => Log(id, message), CancellationToken.None);
+            Log(id, "В кластере обработчика нет задач, можно обновлять.");
+        }
+        try
+        {
+            await Execute(id, infra, [Path.Combine(infra, "node_modules/.bin/cdk"), "--app", Path.Combine(area, "assembly"), "deploy", "--all", "--profile", config.Profile,
+                "--require-approval", "never", "--rollback", "--outputs-file", Path.Combine(operations, $"{id}.outputs.json"),
+                "--tags", $"ControlReleaseTag={tag}", "--tags", $"ControlRevision={sha}", "--tags", $"ControlOperation={id}"], EnvironmentFor(config), timeout: 3600);
+        }
+        finally
+        {
+            // A failed update rolls back to the previous template, which may restore an always-on worker. Force it back to zero.
+            if (gate is not null && await gate.Settle()) Log(id, "Сервис обработчика книг принудительно возвращён к нулю задач.");
+        }
         Update(id, new JsonObject { ["deployed"] = true });
         try
         {
@@ -285,6 +302,12 @@ internal sealed class ControlJobs
             var marked = after.OfType<JsonObject>().Where(row => config.ExpectedStacks().Contains(Value(row, "name")))
                 .All(row => row["tags"]?["ControlRevision"]?.ToString() == sha && row["tags"]?["ControlReleaseTag"]?.ToString() == tag);
             var good = Value(report, "state") == "passed" && marked;
+            if (gate is not null && good && await gate.Tasks() == 0)
+            {
+                await gate.Resume();
+                Log(id, "Приём задач обработчика книг возобновлён.");
+            }
+            else if (gate is not null) Log(id, "Приём задач обработчика книг остаётся на паузе до ручной проверки.");
             Update(id, new JsonObject { ["state"] = good ? "passed" : "warning", ["warning"] = good ? null : "CDK завершил деплой, но проверки или метки версии требуют внимания." });
         }
         catch (Exception error)

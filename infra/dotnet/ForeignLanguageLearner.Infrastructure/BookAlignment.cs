@@ -1,9 +1,9 @@
 using Amazon.CDK;
 using Amazon.CDK.AWS.Apigatewayv2;
 using Amazon.CDK.AwsApigatewayv2Integrations;
-using Amazon.CDK.AWS.ApplicationAutoScaling;
 using Amazon.CDK.AWS.CloudWatch;
 using Amazon.CDK.AWS.DynamoDB;
+using Amazon.CDK.AWS.IAM;
 using Amazon.CDK.AWS.Events;
 using Amazon.CDK.AWS.Lambda;
 using Amazon.CDK.AWS.Lambda.EventSources;
@@ -76,9 +76,9 @@ internal sealed class BookAlignment : Construct
         dispatcher.AddEventSource(new DynamoEventSource(table, new DynamoEventSourceProps
         {
             StartingPosition = StartingPosition.TRIM_HORIZON, BatchSize = 20, BisectBatchOnError = true,
-            ReportBatchItemFailures = true, RetryAttempts = 10, OnFailure = new SqsDlq(dead),
+            ReportBatchItemFailures = true, RetryAttempts = 10, OnFailure = new SqsDlq(dead), Filters = [Queued()],
         }));
-        new Rule(this, "RecoverySchedule", new RuleProps { Schedule = Amazon.CDK.AWS.Events.Schedule.Rate(Duration.Minutes(1)), Targets = [new LambdaTarget(dispatcher)] });
+        var recovery = new Rule(this, "RecoverySchedule", new RuleProps { Schedule = Amazon.CDK.AWS.Events.Schedule.Rate(Duration.Minutes(1)), Targets = [new LambdaTarget(dispatcher)] });
         var task = new Ecs.FargateTaskDefinition(this, "WorkerTask", new Ecs.FargateTaskDefinitionProps
         {
             Cpu = 2048, MemoryLimitMiB = 8192, EphemeralStorageGiB = 40,
@@ -101,19 +101,38 @@ internal sealed class BookAlignment : Construct
         library.GrantPut(task.TaskRole, "library/catalog-results/*");
         bucket.GrantReadWrite(task.TaskRole, "sources/*");
         queue.GrantConsumeMessages(task.TaskRole);
+        // Scale to zero: the service starts and idles at zero tasks. Only the capacity controller below changes the desired count,
+        // and only to 0 or 1. There is deliberately no Application Auto Scaling target: one actuator, no competing scale-out policy.
         var service = new Ecs.FargateService(this, "Workers", new Ecs.FargateServiceProps
         {
-            Cluster = cluster, TaskDefinition = task, DesiredCount = 1, MinHealthyPercent = 0, MaxHealthyPercent = 100, AssignPublicIp = true,
+            Cluster = cluster, TaskDefinition = task, DesiredCount = 0, MinHealthyPercent = 0, MaxHealthyPercent = 100, AssignPublicIp = true,
             VpcSubnets = new Ec2.SubnetSelection { SubnetType = Ec2.SubnetType.PUBLIC }, SecurityGroups = [securityGroup],
             CircuitBreaker = new Ecs.DeploymentCircuitBreaker { Rollback = true },
         });
-        service.AutoScaleTaskCount(new Amazon.CDK.AWS.ApplicationAutoScaling.EnableScalingProps { MinCapacity = 1, MaxCapacity = 1 })
-            .ScaleOnMetric("QueueScaleOut", new BasicStepScalingPolicyProps
-            {
-                Metric = queue.MetricApproximateNumberOfMessagesVisible(),
-                ScalingSteps = [new ScalingInterval { Upper = 0, Change = 0 }, new ScalingInterval { Lower = 1, Change = 1 }],
-                Cooldown = Duration.Minutes(2), AdjustmentType = AdjustmentType.CHANGE_IN_CAPACITY,
-            });
+        var taskArns = $"arn:{stack.Partition}:ecs:{stack.Region}:{stack.Account}:task/{cluster.ClusterName}/*";
+        task.TaskRole.AddToPrincipalPolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["ecs:UpdateTaskProtection", "ecs:GetTaskProtection"], Resources = [taskArns],
+        }));
+        var capacity = Lambda("Capacity", "CapacityLogs", "BookScale", 30, reserved: 1);
+        capacity.AddEnvironment("BOOK_WORKER_CLUSTER", cluster.ClusterName);
+        capacity.AddEnvironment("BOOK_WORKER_SERVICE", service.ServiceName);
+        table.GrantReadWriteData(capacity);
+        capacity.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["ecs:DescribeServices", "ecs:UpdateService"], Resources = [service.ServiceArn],
+        }));
+        capacity.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["ecs:ListTasks"], Resources = ["*"],
+            Conditions = new Dictionary<string, object> { ["ArnEquals"] = new Dictionary<string, object> { ["ecs:cluster"] = cluster.ClusterArn } },
+        }));
+        capacity.AddEventSource(new DynamoEventSource(table, new DynamoEventSourceProps
+        {
+            StartingPosition = StartingPosition.LATEST, BatchSize = 100, RetryAttempts = 2, MaxRecordAge = Duration.Minutes(5), Filters = [Queued()],
+        }));
+        recovery.AddTarget(new LambdaTarget(capacity));
+        CapacityAlarms(capacity.LogGroup, account.Alarms);
         var integration = new HttpLambdaIntegration("BookAlignment", api);
         (HttpMethod Method, string Path)[] routes =
         [
@@ -131,6 +150,7 @@ internal sealed class BookAlignment : Construct
             });
         CloudResources.Alarm(this, "ApiErrors", api.MetricErrors(), account.Alarms);
         CloudResources.Alarm(this, "DispatchErrors", dispatcher.MetricErrors(), account.Alarms);
+        CloudResources.Alarm(this, "CapacityErrors", capacity.MetricErrors(), account.Alarms);
         CloudResources.Alarm(this, "DeadLettersPresent", dead.MetricApproximateNumberOfMessagesVisible(), account.Alarms);
         CloudResources.Alarm(this, "QueueAge", queue.MetricApproximateAgeOfOldestMessage(), account.Alarms, 3600);
         CloudResources.Alarm(this, "TableThrottles", table.MetricThrottledRequestsForOperations(new OperationsMetricOptions
@@ -141,11 +161,56 @@ internal sealed class BookAlignment : Construct
         new CfnOutput(stack, "BookAlignmentBucket", new CfnOutputProps { Value = bucket.BucketName });
         new CfnOutput(stack, "BookAlignmentQueue", new CfnOutputProps { Value = queue.QueueUrl });
 
-        Function Lambda(string name, string logs, string handler, int seconds) => new(this, name, new FunctionProps
+        Function Lambda(string name, string logs, string handler, int seconds, int? reserved = null) => new(this, name, new FunctionProps
         {
-            Code = code, Runtime = Runtime.PROVIDED_AL2023, Handler = handler, Environment = environment, Timeout = Duration.Seconds(seconds),
-            MemorySize = 256, LogGroup = new LogGroup(this, logs, new LogGroupProps { Retention = RetentionDays.ONE_WEEK }),
+            Code = code, Runtime = Runtime.PROVIDED_AL2023, Handler = handler, Environment = new Dictionary<string, string>(environment),
+            Timeout = Duration.Seconds(seconds), MemorySize = 256, ReservedConcurrentExecutions = reserved,
+            LogGroup = new LogGroup(this, logs, new LogGroupProps { Retention = RetentionDays.ONE_WEEK }),
         });
+    }
+
+    /// <summary>Only transitions into the queued state wake work; every other table write is noise for both consumers.</summary>
+    private static IDictionary<string, object> Queued() => FilterCriteria.Filter(new Dictionary<string, object>
+    {
+        ["dynamodb"] = new Dictionary<string, object>
+        {
+            ["NewImage"] = new Dictionary<string, object> { ["status"] = new Dictionary<string, object> { ["S"] = FilterRule.IsEqual("queued") } },
+        },
+    });
+
+    private void CapacityAlarms(ILogGroup logs, Amazon.CDK.AWS.SNS.ITopic topic)
+    {
+        var filters = new Dictionary<string, MetricFilter>();
+        Metric Field(string name, string field, string statistic)
+        {
+            if (!filters.TryGetValue(name, out var filter))
+                filters[name] = filter = new MetricFilter(this, $"{name}Filter", new MetricFilterProps
+                {
+                    LogGroup = logs, FilterPattern = FilterPattern.StringValue("$.event", "=", "book_capacity"),
+                    MetricNamespace = "FLL/BookWorker", MetricName = name, MetricValue = $"$.{field}",
+                });
+            return filter.Metric(new MetricOptions { Statistic = statistic, Period = Duration.Minutes(1) });
+        }
+
+        // Idle compute: a worker task exists while no durable work does. The 2-minute debounce plus a 2-minute stop fit inside five.
+        Watch("IdleComputeAlarm", Field("IdleCompute", "idle_compute", "Minimum"), 5, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            TreatMissingData.NOT_BREACHING);
+        // Starved demand: admitted work has had no live lease for 20 minutes, including a blocked or crash-looping launch.
+        Watch("StarvedDemandAlarm", Field("StarvedDemand", "starved", "Minimum"), 20, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            TreatMissingData.NOT_BREACHING);
+        // Concurrency: more than one worker task (service or one-shot) in the cluster at once.
+        Watch("ConcurrencyAlarm", Field("WorkerTasks", "tasks", "Maximum"), 1, ComparisonOperator.GREATER_THAN_THRESHOLD,
+            TreatMissingData.NOT_BREACHING);
+        // Controller health: reconciliations stopped arriving, so neither wake-up nor scale-in is guaranteed.
+        Watch("ControllerSilentAlarm", Field("WorkerTasks", "tasks", "SampleCount"), 10, ComparisonOperator.LESS_THAN_THRESHOLD,
+            TreatMissingData.BREACHING);
+
+        void Watch(string id, Metric metric, int periods, ComparisonOperator comparison, TreatMissingData missing) =>
+            new Alarm(this, id, new AlarmProps
+            {
+                Metric = metric, EvaluationPeriods = periods, DatapointsToAlarm = periods, ComparisonOperator = comparison,
+                Threshold = 1, TreatMissingData = missing,
+            }).AddAlarmAction(new Amazon.CDK.AWS.CloudWatch.Actions.SnsAction(topic));
     }
 
     private static Amazon.CDK.AWS.DynamoDB.Attribute Key(string name, AttributeType type = AttributeType.STRING) => new() { Name = name, Type = type };

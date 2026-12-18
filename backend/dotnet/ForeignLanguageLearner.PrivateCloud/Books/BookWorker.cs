@@ -44,18 +44,42 @@ internal sealed class BookWorker
         using var http = CloudHttp.CreateClient();
         var catalog = new CatalogWorker(new WolneLekturySource(http), Dynamo, Required("BOOK_CATALOG_TABLE"), S3, bucket, Clock);
         var repository = new BookRepository(Dynamo, jobsTable, Clock);
+        var protection = TaskProtection.FromEnvironment(http);
         try
         {
             while (!stopped.IsCancellationRequested)
             {
-                var response = await sqs.ReceiveMessageAsync(new ReceiveMessageRequest
+                if (await Paused(stopped.Token))
                 {
-                    QueueUrl = queue, MaxNumberOfMessages = 1, WaitTimeSeconds = 20, VisibilityTimeout = 120,
-                }, stopped.Token);
-                foreach (var message in response.Messages ?? [])
+                    Console.WriteLine("""{"event":"book_worker_paused"}""");
+                    await Task.Delay(TimeSpan.FromSeconds(20), stopped.Token);
+                    continue;
+                }
+                // Protect the task before it can receive work: the controller may set desired count to zero at any moment.
+                try { await protection.Enable(stopped.Token); }
+                catch (Exception) when (!stopped.IsCancellationRequested)
                 {
-                    try { await Handle(repository, catalog, sqs, message, stopped.Token); }
-                    catch (Exception) when (!stopped.IsCancellationRequested) { Console.WriteLine("""{"event":"book_worker_retry"}"""); }
+                    Console.WriteLine("""{"event":"book_worker_protection_unavailable"}""");
+                    await Task.Delay(TimeSpan.FromSeconds(20), stopped.Token);
+                    continue;
+                }
+                try
+                {
+                    var response = await sqs.ReceiveMessageAsync(new ReceiveMessageRequest
+                    {
+                        QueueUrl = queue, MaxNumberOfMessages = 1, WaitTimeSeconds = 20, VisibilityTimeout = 120,
+                    }, stopped.Token);
+                    foreach (var message in response.Messages ?? [])
+                    {
+                        try { await Handle(repository, catalog, sqs, protection, message, stopped.Token); }
+                        catch (Exception) when (!stopped.IsCancellationRequested) { Console.WriteLine("""{"event":"book_worker_retry"}"""); }
+                    }
+                }
+                finally
+                {
+                    // Idle or finished: release protection so a scale-in can stop this task. Expiry bounds a failed release.
+                    try { await protection.Disable(CancellationToken.None); }
+                    catch (Exception) { Console.WriteLine("""{"event":"book_worker_protection_release_failed"}"""); }
                 }
             }
         }
@@ -63,7 +87,11 @@ internal sealed class BookWorker
         return 0;
     }
 
-    private async Task Handle(BookRepository repository, CatalogWorker catalog, IAmazonSQS sqs, Message message, CancellationToken stopped)
+    private async Task<bool> Paused(CancellationToken cancellation) =>
+        (await BookCapacityController.Load(Dynamo, jobsTable, cancellation)).Control.Paused;
+
+    private async Task Handle(BookRepository repository, CatalogWorker catalog, IAmazonSQS sqs, TaskProtection protection, Message message,
+        CancellationToken stopped)
     {
         using var decoded = JsonDocument.Parse(message.Body);
         var pointer = decoded.RootElement;
@@ -81,12 +109,18 @@ internal sealed class BookWorker
             (pointer.Text("kind") ?? "upload") != kind)
             throw new InvalidDataException("Invalid queue input identity");
 
+        if (await Paused(stopped))
+        {
+            // Maintenance pause: the job stays durable and active; recovery dispatches it again after admission resumes.
+            await Acknowledge();
+            return;
+        }
         var claim = await repository.Claim(row, stopped);
         await Acknowledge();
         if (claim is null) return;
         using var working = CancellationTokenSource.CreateLinkedTokenSource(stopped);
         var cancellation = working.Token;
-        var heartbeat = MaintainLease(repository, claim, working);
+        var heartbeat = MaintainLease(repository, protection, claim, working);
         var current = claim;
         var scratch = Directory.CreateTempSubdirectory("book-alignment-");
         try
@@ -135,12 +169,20 @@ internal sealed class BookWorker
         }
     }
 
-    private static async Task MaintainLease(BookRepository repository, JsonObject claim, CancellationTokenSource working)
+    private static async Task MaintainLease(BookRepository repository, TaskProtection protection, JsonObject claim, CancellationTokenSource working)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
+        var protectedAt = DateTimeOffset.UtcNow;
         try
         {
-            while (await timer.WaitForNextTickAsync(working.Token)) await repository.Heartbeat(claim, working.Token);
+            while (await timer.WaitForNextTickAsync(working.Token))
+            {
+                await repository.Heartbeat(claim, working.Token);
+                if (DateTimeOffset.UtcNow - protectedAt < TaskProtection.Renewal) continue;
+                // Renew only while the lease is still ours: the heartbeat above throws once the lease is fenced off.
+                await protection.Enable(working.Token);
+                protectedAt = DateTimeOffset.UtcNow;
+            }
         }
         catch (Exception) when (!working.IsCancellationRequested)
         {
