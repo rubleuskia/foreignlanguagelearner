@@ -151,6 +151,7 @@ internal static class BookFunctions
     }
 
     private static readonly Amazon.ECS.IAmazonECS Containers = new Amazon.ECS.AmazonECSClient(RegionEndpoint.EUNorth1);
+    private static readonly Amazon.CloudWatch.IAmazonCloudWatch Metrics = new Amazon.CloudWatch.AmazonCloudWatchClient(RegionEndpoint.EUNorth1);
 
     /// <summary>
     /// Scale-to-zero controller. Runs with reserved concurrency 1, so decisions are serialized; it is invoked by queued-job stream
@@ -159,7 +160,7 @@ internal static class BookFunctions
     public static async Task<JsonObject> BookScale(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
-        var report = await new BookCapacityController(Dynamo, Containers, Required("BOOK_ALIGNMENT_TABLE"), Required("BOOK_WORKER_CLUSTER"),
+        var report = await new BookCapacityController(Dynamo, Containers, Metrics, Required("BOOK_ALIGNMENT_TABLE"), Required("BOOK_WORKER_CLUSTER"),
             Required("BOOK_WORKER_SERVICE"), Clock).Reconcile(deadline.Token);
         context.Logger.LogLine(report.ToJsonString());
         return new JsonObject { ["batchItemFailures"] = new JsonArray() };

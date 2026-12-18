@@ -132,7 +132,12 @@ internal sealed class BookAlignment : Construct
             StartingPosition = StartingPosition.LATEST, BatchSize = 100, RetryAttempts = 2, MaxRecordAge = Duration.Minutes(5), Filters = [Queued()],
         }));
         recovery.AddTarget(new LambdaTarget(capacity));
-        CapacityAlarms(capacity.LogGroup, account.Alarms);
+        capacity.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["cloudwatch:PutMetricData"], Resources = ["*"],
+            Conditions = new Dictionary<string, object> { ["StringEquals"] = new Dictionary<string, object> { ["cloudwatch:namespace"] = "FLL/BookWorker" } },
+        }));
+        CapacityAlarms(account.Alarms);
         var integration = new HttpLambdaIntegration("BookAlignment", api);
         (HttpMethod Method, string Path)[] routes =
         [
@@ -178,31 +183,25 @@ internal sealed class BookAlignment : Construct
         },
     });
 
-    private void CapacityAlarms(ILogGroup logs, Amazon.CDK.AWS.SNS.ITopic topic)
+    private void CapacityAlarms(Amazon.CDK.AWS.SNS.ITopic topic)
     {
-        var filters = new Dictionary<string, MetricFilter>();
-        Metric Field(string name, string field, string statistic)
+        // The controller publishes these with PutMetricData; JSON metric filters cannot parse Lambda's prefixed text log lines.
+        Metric Field(string name, string statistic) => new(new MetricProps
         {
-            if (!filters.TryGetValue(name, out var filter))
-                filters[name] = filter = new MetricFilter(this, $"{name}Filter", new MetricFilterProps
-                {
-                    LogGroup = logs, FilterPattern = FilterPattern.StringValue("$.event", "=", "book_capacity"),
-                    MetricNamespace = "FLL/BookWorker", MetricName = name, MetricValue = $"$.{field}",
-                });
-            return filter.Metric(new MetricOptions { Statistic = statistic, Period = Duration.Minutes(1) });
-        }
+            Namespace = "FLL/BookWorker", MetricName = name, Statistic = statistic, Period = Duration.Minutes(1),
+        });
 
         // Idle compute: a worker task exists while no durable work does. The 2-minute debounce plus a 2-minute stop fit inside five.
-        Watch("IdleComputeAlarm", Field("IdleCompute", "idle_compute", "Minimum"), 5, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        Watch("IdleComputeAlarm", Field("IdleCompute", "Minimum"), 5, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             TreatMissingData.NOT_BREACHING);
         // Starved demand: admitted work has had no live lease for 20 minutes, including a blocked or crash-looping launch.
-        Watch("StarvedDemandAlarm", Field("StarvedDemand", "starved", "Minimum"), 20, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        Watch("StarvedDemandAlarm", Field("StarvedDemand", "Minimum"), 20, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             TreatMissingData.NOT_BREACHING);
         // Concurrency: more than one worker task (service or one-shot) in the cluster at once.
-        Watch("ConcurrencyAlarm", Field("WorkerTasks", "tasks", "Maximum"), 1, ComparisonOperator.GREATER_THAN_THRESHOLD,
+        Watch("ConcurrencyAlarm", Field("WorkerTasks", "Maximum"), 1, ComparisonOperator.GREATER_THAN_THRESHOLD,
             TreatMissingData.NOT_BREACHING);
         // Controller health: reconciliations stopped arriving, so neither wake-up nor scale-in is guaranteed.
-        Watch("ControllerSilentAlarm", Field("WorkerTasks", "tasks", "SampleCount"), 10, ComparisonOperator.LESS_THAN_THRESHOLD,
+        Watch("ControllerSilentAlarm", Field("WorkerTasks", "SampleCount"), 10, ComparisonOperator.LESS_THAN_THRESHOLD,
             TreatMissingData.BREACHING);
 
         void Watch(string id, Metric metric, int periods, ComparisonOperator comparison, TreatMissingData missing) =>

@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Amazon.CloudWatch;
+using Amazon.CloudWatch.Model;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Amazon.ECS;
@@ -70,8 +72,11 @@ internal static class BookCapacity
 }
 
 /// <summary>AWS side of the controller: one serialized reconciliation against DynamoDB and the ECS service.</summary>
-internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS ecs, string table, string cluster, string service, TimeProvider clock)
+internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS ecs, IAmazonCloudWatch metrics, string table, string cluster,
+    string service, TimeProvider clock)
 {
+    public const string MetricNamespace = "FLL/BookWorker";
+
     public const string ControlOwner = "control";
     public const string ControlId = "book-worker";
 
@@ -84,11 +89,30 @@ internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS 
         var fleet = await Fleet(cancellation);
         var decision = BookCapacity.Decide(demand, fleet, control, now);
         if (!await Save(decision, exists, now, cancellation))
+        {
+            await Publish(fleet, decision, cancellation);
             return Report(demand, fleet, decision, applied: false, "control_changed");
+        }
         if (decision.Target != fleet.Desired)
             await ecs.UpdateServiceAsync(new UpdateServiceRequest { Cluster = cluster, Service = service, DesiredCount = decision.Target }, cancellation);
+        await Publish(fleet, decision, cancellation);
         return Report(demand, fleet, decision, applied: true, decision.Reason);
     }
+
+    /// <summary>
+    /// Alarm inputs, published directly: Lambda prefixes text log lines with a timestamp and request ID, so JSON metric filters on
+    /// the controller's log never match. WorkerTasks also serves as the heartbeat (one sample per reconciliation).
+    /// </summary>
+    private System.Threading.Tasks.Task Publish(CapacityFleet fleet, CapacityDecision decision, CancellationToken cancellation) =>
+        metrics.PutMetricDataAsync(new PutMetricDataRequest { Namespace = MetricNamespace, MetricData = Data(fleet, decision) },
+            cancellation);
+
+    internal static List<MetricDatum> Data(CapacityFleet fleet, CapacityDecision decision) =>
+    [
+        Datum("WorkerTasks", fleet.Tasks), Datum("IdleCompute", decision.IdleCompute ? 1 : 0), Datum("StarvedDemand", decision.Starved ? 1 : 0),
+    ];
+
+    private static MetricDatum Datum(string name, double value) => new() { MetricName = name, Value = value, Unit = StandardUnit.Count };
 
     internal static async Task<CapacityDemand> Demand(BookRepository repository, long now, CancellationToken cancellation)
     {

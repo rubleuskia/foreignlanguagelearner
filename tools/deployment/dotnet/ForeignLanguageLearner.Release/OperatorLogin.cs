@@ -54,11 +54,18 @@ internal static class OperatorLogin
         {
             using var message = new HttpRequestMessage(HttpMethod.Post, "https://cognito-idp.eu-north-1.amazonaws.com")
             {
-                Content = JsonContent.Create(request, mediaType: new("application/x-amz-json-1.1")),
+                Content = new StringContent(Body(request), System.Text.Encoding.UTF8, "application/x-amz-json-1.1"),
             };
             message.Headers.Add("X-Amz-Target", $"AWSCognitoIdentityProviderService.{method}");
             using var reply = await http.SendAsync(message);
-            if (!reply.IsSuccessStatusCode) throw new InvalidOperationException($"Cognito login failed with HTTP {(int)reply.StatusCode}");
+            if (!reply.IsSuccessStatusCode)
+            {
+                // Cognito names the reason (NotAuthorizedException, PasswordResetRequiredException, ...); it never echoes the password.
+                var error = await reply.Content.ReadFromJsonAsync<JsonObject>();
+                var type = error?["__type"]?.ToString().Split('#').Last();
+                throw new InvalidOperationException(
+                    $"Cognito login failed with HTTP {(int)reply.StatusCode}: {type ?? "unknown error"} {error?["message"]}".TrimEnd());
+            }
             return (await reply.Content.ReadFromJsonAsync<JsonObject>()) ?? throw new InvalidOperationException("Cognito returned an empty response");
         }
         catch (Exception error) when (error is JsonException or HttpRequestException or TaskCanceledException)
@@ -66,6 +73,9 @@ internal static class OperatorLogin
             throw new InvalidOperationException("Could not complete the Cognito login request");
         }
     }
+
+    // Cognito field names are PascalCase (ClientId, AuthFlow, AuthParameters.USERNAME); JsonContent's web defaults would camel-case them.
+    internal static string Body(object request) => JsonSerializer.Serialize(request);
 
     private static string Secret(string label)
     {

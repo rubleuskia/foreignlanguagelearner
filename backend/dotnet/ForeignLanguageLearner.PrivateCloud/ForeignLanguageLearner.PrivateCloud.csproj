@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="AWSSDK.CloudWatch" Version="4.0.1" />
     <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.0.1" />
     <PackageReference Include="AWSSDK.SQS" Version="4.0.0.1" />
     <ProjectReference Include="../ForeignLanguageLearner.Alignment/ForeignLanguageLearner.Alignment.csproj" />

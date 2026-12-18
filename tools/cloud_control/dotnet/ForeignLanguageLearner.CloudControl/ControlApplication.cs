@@ -90,7 +90,7 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
     {
         var refreshed = records.OfType<JsonObject>().FirstOrDefault(row => Maybe(row, "action") == "refresh" && Maybe(row, "state") == "passed");
         var key = refreshed is null ? "" : Value(refreshed, "id");
-        return Array(await Cached("release-tags:" + key, new JsonObject(), async () => new JsonObject { ["tags"] = await jobs.Releases.List() }, 30), "tags");
+        return Detached(await Cached("release-tags:" + key, new JsonObject(), async () => new JsonObject { ["tags"] = await jobs.Releases.List() }, 30), "tags");
     }
 
     private async Task<JsonObject> Cached(string key, JsonObject config, Func<Task<JsonObject>> collect, int ttl)
