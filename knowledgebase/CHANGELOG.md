@@ -1,3 +1,9 @@
+## 2026-12-18 — Cloud Control state endpoint lists release tags again
+
+- `/api/state` failed with `InvalidOperationException` because the cached release
+  tag array was attached to a second JSON object. Tags are now copied first.
+- No decision or project overview changed.
+
 ## 2026-12-18 — Book worker scales to zero
 
 - The book alignment Fargate service now deploys and idles at zero tasks. A

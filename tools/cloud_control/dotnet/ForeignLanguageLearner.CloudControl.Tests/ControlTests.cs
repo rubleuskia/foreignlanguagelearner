@@ -118,4 +118,14 @@ public sealed class ControlTests
         {"account_id":"111111111111","region":"eu-north-1","profile":"fixture","deployment_mode":"operator",
          "context":{"operatorAlignment":"false","openaiSecretArn":"arn:aws:secretsmanager:eu-north-1:111111111111:secret:openai-ABCDEF"}}
         """)!.AsObject();
+
+    [Fact]
+    public void DetachedArraysCanMoveIntoAnotherObject()
+    {
+        var cached = new System.Text.Json.Nodes.JsonObject { ["tags"] = new System.Text.Json.Nodes.JsonArray("v1", "v2") };
+        Assert.Throws<InvalidOperationException>(() => new System.Text.Json.Nodes.JsonObject { ["tags"] = ControlJson.Array(cached, "tags") });
+        var state = new System.Text.Json.Nodes.JsonObject { ["tags"] = ControlJson.Detached(cached, "tags") };
+        Assert.Equal("[\"v1\",\"v2\"]", state["tags"]!.ToJsonString());
+        Assert.Equal(2, ControlJson.Array(cached, "tags").Count);
+    }
 }
