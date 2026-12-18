@@ -112,4 +112,12 @@ public sealed class BookCapacityTests
         foreach (var fleet in fleets)
             Assert.InRange(BookCapacity.Decide(new(runnable, leased), fleet, Initial, Now).Target, 0, 1);
     }
+
+    [Fact]
+    public void MetricsCarryTasksIdleAndStarvationEveryReconciliation()
+    {
+        var decision = BookCapacity.Decide(new(0, 0), One, Initial, Now);
+        var data = BookCapacityController.Data(One, decision).ToDictionary(datum => datum.MetricName, datum => datum.Value);
+        Assert.Equal(new Dictionary<string, double?> { ["WorkerTasks"] = 1, ["IdleCompute"] = 1, ["StarvedDemand"] = 0 }, data);
+    }
 }

@@ -135,6 +135,9 @@ public sealed class CloudStackTests
         var policy = PolicyFor(resources, controller).ToJsonString();
         Assert.Contains("ecs:UpdateService", policy);
         Assert.Contains("ecs:cluster", policy);
+        Assert.Contains("cloudwatch:PutMetricData", policy);
+        Assert.Contains("FLL/BookWorker", policy);
+        Assert.Empty(OfType(resources, "AWS::Logs::MetricFilter"));
         Assert.DoesNotContain("sqs:", policy);
         Assert.DoesNotContain("iam:PassRole", policy);
         var statements = PolicyFor(resources, controller)["PolicyDocument"]!["Statement"]!.AsArray();
