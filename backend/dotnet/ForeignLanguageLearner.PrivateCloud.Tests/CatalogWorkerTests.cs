@@ -26,8 +26,33 @@ public sealed class CatalogWorkerTests
     [InlineData("https://wolnelektury.pl.example.com/media/book/example")]
     [InlineData("https://wolnelektury.pl/media/book/%2e%2e/example")]
     [InlineData("https://wolnelektury.pl/media/book/example?redirect=yes")]
+    [InlineData("https://wolnelektury.s3.waw.io.cloud.ovh.net/other/example.mp3")]
+    [InlineData("https://wolnelektury.s3.waw.io.cloud.ovh.net.example.com/book/example.mp3")]
+    [InlineData("https://other.s3.waw.io.cloud.ovh.net/book/example.mp3")]
+    [InlineData("https://wolnelektury.s3.waw.io.cloud.ovh.net/book/%2e%2e/example.mp3")]
+    [InlineData("https://wolnelektury.s3.waw.io.cloud.ovh.net/book/example.mp3?X-Amz-Signature=1")]
+    [InlineData("https://wolnelektury.s3.waw.io.cloud.ovh.net/api/books/")]
     public void MediaUrlsStayInsideTheProviderDirectory(string url) =>
         Assert.Equal("INVALID_SOURCE", Assert.Throws<CloudException>(() => WolneLekturySource.CheckedUrl(url, media: true)).Code);
+
+    [Theory]
+    [InlineData("https://wolnelektury.pl/media/book/txt/test-book.txt")]
+    [InlineData("https://wolnelektury.s3.waw.io.cloud.ovh.net/book/mp3/balzac-komedia-ludzka-bank-nucingena.mp3")]
+    public void MediaUrlsAcceptTheSiteAndItsObjectStorage(string url) =>
+        Assert.Equal(url, WolneLekturySource.CheckedUrl(url, media: true).AbsoluteUri);
+
+    [Fact]
+    public void ApiUrlsStayOnTheMainHost() =>
+        Assert.Equal("INVALID_SOURCE", Assert.Throws<CloudException>(() =>
+            WolneLekturySource.CheckedUrl("https://wolnelektury.s3.waw.io.cloud.ovh.net/book/x", media: false)).Code);
+
+    [Fact]
+    public void NormalizationAcceptsAudioFromObjectStorage()
+    {
+        var detail = JsonNode.Parse(Detail.Replace("https://wolnelektury.pl/media/book/mp3/", "https://wolnelektury.s3.waw.io.cloud.ovh.net/book/mp3/"))!.AsObject();
+        var book = WolneLekturySource.Normalize("test-book", detail)!;
+        Assert.Equal("https://wolnelektury.s3.waw.io.cloud.ovh.net/book/mp3/test-book.mp3", book["source"]!["tracks"]![0]!["url"]!.ToString());
+    }
 
     [Fact]
     public void NormalizationPreservesTheExistingSourceHashAndShelves()

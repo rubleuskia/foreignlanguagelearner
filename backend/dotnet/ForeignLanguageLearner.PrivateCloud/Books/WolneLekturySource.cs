@@ -13,6 +13,12 @@ namespace ForeignLanguageLearner.PrivateCloud;
 internal sealed partial class WolneLekturySource(HttpClient http)
 {
     private const string Host = "https://wolnelektury.pl";
+
+    /// <summary>
+    /// Where book files may live. Since 2026-11-25 (fnp/wolnelektury fc8859ef) audio media is served from the project's OVH
+    /// Object Storage bucket, while text, EPUB and covers stay under /media/book/ on the main host.
+    /// </summary>
+    private static readonly string[] MediaPrefixes = [Host + "/media/book/", "https://wolnelektury.s3.waw.io.cloud.ovh.net/book/"];
     private static readonly (string Shelf, string[] Fragments, string[] Exact)[] Genres =
     [
         ("adventure", ["przygod"], ["epos"]),
@@ -160,11 +166,11 @@ internal sealed partial class WolneLekturySource(HttpClient http)
 
     internal static Uri CheckedUrl(string text, bool media)
     {
-        if (!text.StartsWith(Host + (media ? "/media/book/" : "/api/"), StringComparison.Ordinal) ||
-            !Uri.TryCreate(text, UriKind.Absolute, out var url) || url.Fragment.Length != 0 ||
+        var prefix = (media ? MediaPrefixes : [Host + "/api/"]).FirstOrDefault(value => text.StartsWith(value, StringComparison.Ordinal));
+        if (prefix is null || !Uri.TryCreate(text, UriKind.Absolute, out var url) || url.Fragment.Length != 0 ||
             (media && text.Contains('?', StringComparison.Ordinal)))
             throw new CloudException("INVALID_SOURCE");
-        var path = text.AsSpan(Host.Length);
+        var path = text.AsSpan(prefix.IndexOf('/', "https://".Length));
         var query = path.IndexOf('?');
         if (query >= 0) path = path[..query];
         if (path.Contains('%') || path.Contains('\\') || path.Contains("..", StringComparison.Ordinal) || path.Contains('#') ||

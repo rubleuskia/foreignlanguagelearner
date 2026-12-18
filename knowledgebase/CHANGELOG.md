@@ -1,3 +1,13 @@
+## 2026-12-18 — Catalog accepts Wolne Lektury audio from object storage
+
+- Wolne Lektury moved audio media (mp3/ogg/daisy) to its OVH Object Storage
+  bucket `https://wolnelektury.s3.waw.io.cloud.ovh.net/book/` on 2026-11-25
+  (upstream fnp/wolnelektury fc8859ef); the old `/media/book/mp3/` URLs now
+  return 404 without a redirect. Book imports failed with SOURCE_UNAVAILABLE.
+- The source URL check now accepts that bucket prefix for media only; text,
+  EPUB, covers and the API stay on `https://wolnelektury.pl`. Existing catalog
+  entries keep the old URLs until the next catalog refresh.
+
 ## 2026-12-18 — Release tool accepts `aws login` profiles
 
 - `alignment-image --publish` failed with a missing `AWSSDK.Signin` assembly when
