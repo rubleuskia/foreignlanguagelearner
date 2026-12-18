@@ -12,6 +12,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
 {
     public const string Owner = "system";
     public const long ArchiveLimit = 100_000_000;
+    public const int MaxAttempts = 3;
     private static readonly string[] PublicFields = ["job_id", "title", "language", "status", "progress", "created_at", "updated_at", "error_code", "attempts", "requires_review"];
     public long Now => clock.GetUtcNow().ToUnixTimeSeconds();
 
@@ -132,7 +133,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         var status = row.Text("status");
         var now = Now;
         if (status is "awaiting_upload" or "uploaded" || IsTerminal(status) ||
-            (row["lease_until"] is not null && row.Number("lease_until") > now)) return null;
+            (row["lease_until"] is not null && row.Number("lease_until") > now) || row.Number("attempts") >= MaxAttempts) return null;
         try
         {
             return await Change(row, "downloading", 10, new JsonObject
@@ -155,12 +156,30 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         }),
     }, cancellation);
 
-    public async IAsyncEnumerable<JsonObject> Ready([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation)
+    /// <summary>Fails a job whose lease expired after its last permitted attempt, so it never needs compute again.</summary>
+    public async Task Exhaust(JsonObject row, CancellationToken cancellation)
+    {
+        try
+        {
+            await Change(row, "failed", (int)row.Number("progress"), new JsonObject { ["error_code"] = "INFRASTRUCTURE_FAILURE", ["lease_until"] = 0 },
+                cancellation, leaseMustExpireBy: Now);
+        }
+        catch (CloudException error) when (error.Code == "STATE_CHANGED") { }
+    }
+
+    /// <summary>Every non-terminal dispatched job, leased or not. Index reads are eventually consistent; callers confirm each row.</summary>
+    public IAsyncEnumerable<JsonObject> Active(CancellationToken cancellation) => Recovery("dispatch_state=:active",
+        new JsonObject { [":active"] = "active" }, cancellation);
+
+    public IAsyncEnumerable<JsonObject> Ready(CancellationToken cancellation) => Recovery("dispatch_state=:active AND ready_at<=:now",
+        new JsonObject { [":active"] = "active", [":now"] = Now }, cancellation);
+
+    private async IAsyncEnumerable<JsonObject> Recovery(string condition, JsonObject values,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation)
     {
         var request = new QueryRequest
         {
-            TableName = table, IndexName = "Recovery", Limit = 100, KeyConditionExpression = "dispatch_state=:active AND ready_at<=:now",
-            ExpressionAttributeValues = Attributes(new JsonObject { [":active"] = "active", [":now"] = Now }),
+            TableName = table, IndexName = "Recovery", Limit = 100, KeyConditionExpression = condition, ExpressionAttributeValues = Attributes(values),
         };
         do
         {

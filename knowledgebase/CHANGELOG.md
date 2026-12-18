@@ -1,3 +1,19 @@
+## 2026-12-18 — Book worker scales to zero
+
+- The book alignment Fargate service now deploys and idles at zero tasks. A
+  serialized `BookScale` Lambda sets it to exactly 0 or 1 from durable job and
+  lease state; the queue-only scale-out policy and its minimum of one are removed.
+- The worker holds ECS task scale-in protection while it can receive or process
+  work, honours a durable maintenance pause, and never claims a job after its
+  third attempt; the controller fails such jobs without starting compute.
+- Cloud Control pauses admission, waits for zero worker tasks before `cdk deploy`,
+  forces the service back to zero after a rollback and resumes only after a
+  verified deployment. The operator one-shot alignment workflow stays closed to
+  new jobs so no second route bypasses the one-worker limit.
+- New alarms: idle compute, starved demand, worker concurrency and a silent
+  controller. Plan: docs/DOTNET_AWS_DEPLOYMENT_PLAN.md. Not yet deployed or
+  accepted in AWS.
+
 ## 2026-12-18 — Local exams, audio tooling and CI in .NET
 
 - Share complete exam package validation between authoring and administrative

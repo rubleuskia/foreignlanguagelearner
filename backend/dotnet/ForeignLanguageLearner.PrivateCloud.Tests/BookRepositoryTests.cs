@@ -34,6 +34,49 @@ public sealed class BookRepositoryTests
         Assert.Equal("queued", published["status"]!.ToString());
     }
 
+    [LocalDynamoFact]
+    public async Task CapacityDemandCountsLeasesAndRunnableJobsAndExhaustsSpentAttempts()
+    {
+        await using var local = new LocalDynamo();
+        var table = await local.Create("books", "owner", "job_id", recovery: true);
+        var repository = new BookRepository(local.Client, table, TimeProvider.System);
+        var now = repository.Now;
+        var input = JsonSerializer.SerializeToElement(new { title = "Book", language = "pl", size_bytes = 1, sha256 = new string('a', 64) });
+        async Task<JsonObject> Queued(string key)
+        {
+            var row = await repository.Create(key, input, default);
+            return await repository.Change(await repository.Change(row, "uploaded", 0, new JsonObject { ["input_version"] = "v" }, default),
+                "queued", 5, null, default);
+        }
+        await repository.Create("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a01", input, default);
+        var queued = await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a02");
+        Assert.NotNull(await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a03"), default));
+        var spent = await repository.Change(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a04"), "aligning", 50,
+            new JsonObject { ["lease_token"] = "old", ["lease_until"] = now - 10, ["attempts"] = BookRepository.MaxAttempts }, default);
+        Assert.Null(await repository.Claim(spent, default));
+
+        var demand = await BookCapacityController.Demand(repository, now, default);
+        Assert.Equal(new CapacityDemand(Runnable: 1, Leased: 1), demand);
+        var failed = await repository.Get(spent.Text("job_id"), default);
+        Assert.Equal("failed", failed["status"]!.ToString());
+        Assert.Equal("INFRASTRUCTURE_FAILURE", failed["error_code"]!.ToString());
+        Assert.Equal("queued", (await repository.Get(queued.Text("job_id"), default))["status"]!.ToString());
+
+        var (control, exists) = await BookCapacityController.Load(local.Client, table, default);
+        Assert.False(exists);
+        Assert.False(control.Paused);
+        await local.Client.PutItemAsync(new Amazon.DynamoDBv2.Model.PutItemRequest
+        {
+            TableName = table, Item = CloudDynamo.Attributes(new JsonObject
+            {
+                ["owner"] = BookCapacityController.ControlOwner, ["job_id"] = BookCapacityController.ControlId, ["paused"] = true, ["revision"] = 1,
+            }),
+        });
+        (control, exists) = await BookCapacityController.Load(local.Client, table, default);
+        Assert.True(exists);
+        Assert.Equal(CapacityControl.Initial with { Paused = true, Revision = 1 }, control);
+    }
+
     [Fact]
     public async Task UploadSignatureBindsSizeChecksumAndEncryption()
     {

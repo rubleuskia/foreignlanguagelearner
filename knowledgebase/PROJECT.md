@@ -74,6 +74,12 @@ queue-based book workflow. See [usage and coverage](../docs/CLOUD_CONTROL_OBSERV
 
 ## Cloud book alignment (next operator release)
 
+The book worker scales to zero: no runnable job or live lease means no Fargate
+task, and at most one worker runs across all enabled alignment entry points. A
+serverless controller wakes it from durable job state; Cloud Control pauses and
+drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md)
+and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
+
 Library → + → Cloud alignment accepts MP3/M4A/WAV or an audio ZIP plus matching UTF-8 TXT/EPUB.
 The native wizard validates and prepares a ZIP ≤100 MB, uploads privately to S3, submits queue
 intent separately, displays API stages and restores its draft/current request after relaunch.
