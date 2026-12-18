@@ -1,3 +1,10 @@
+## 2026-12-18 — Release tool accepts `aws login` profiles
+
+- `alignment-image --publish` failed with a missing `AWSSDK.Signin` assembly when
+  the AWS profile was created by `aws login` (`login_session`). The Release tool
+  now references `AWSSDK.Signin`, so the default profile resolves directly.
+- No decision or project overview changed.
+
 ## 2026-12-18 — Book worker scales to zero
 
 - The book alignment Fargate service now deploys and idles at zero tasks. A
