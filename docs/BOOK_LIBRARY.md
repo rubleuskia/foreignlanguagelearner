@@ -55,7 +55,7 @@ handler read-only access to `library/*`; it cannot publish or delete books.
 Prepare publication with:
 
 ```sh
-python3 scripts/prepare-book-library.py /path/to/AudioBooks build/book-library
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- prepare-book-library /path/to/AudioBooks build/book-library
 ```
 
 This validates CRCs for every member of each `*/*.book.zip`, reads manifest metadata and computes

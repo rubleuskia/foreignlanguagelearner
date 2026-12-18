@@ -73,7 +73,7 @@ pipeline is deferred in [DEFERRED_DECISIONS.md](../knowledgebase/DEFERRED_DECISI
 Run preliminary offline Docker measurements with:
 
 ```sh
-python scripts/alignment-benchmark-local.py \
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- alignment-benchmark-local \
   --image YOUR_ECR_REPOSITORY@sha256:YOUR_PUBLISHED_DIGEST \
   --audio /absolute/path/polish-300s.wav \
   --text /absolute/path/matching-transcript.txt \
@@ -93,7 +93,7 @@ acceptance report. Supply your own matching fixture and review its recording/tex
 
 Status on 2026-10-27: **not executed**. No matching real-audio fixtures or downloaded model weights were available in this checkout. Existing historical English/Polish smoke results in the conversion reports are not new measurements of these rows. Mocked six-language tests verify accepted codes, pinned worker input, idempotency and punctuation/text reconstruction only.
 
-Use a rights-cleared 3–5 minute excerpt for each row, including ordinary speech, punctuation, apostrophes where applicable, repeated words, and one difficult passage. Store provenance/license, source URL or recording consent, exact UTF-8 transcript and SHA-256 hashes of both inputs beside the result. Run local `batch_align.py --manifest <fixture>/manifest.json --output <new-dir> --model base --guided --device cpu --language <code>`; each fixture manifest must declare that code. Pin Python/dependency versions, model checksum, hardware and git commit. Repeat with the candidate deployed image/profile only when deployment is separately authorized.
+Use a rights-cleared 3–5 minute excerpt for each row, including ordinary speech, punctuation, apostrophes where applicable, repeated words, and one difficult passage. Store provenance/license, source URL or recording consent, exact UTF-8 transcript and SHA-256 hashes of both inputs beside the result. Run local AlignmentTools `batch-align --manifest <fixture>/manifest.json --output <new-dir> --model base --guided --device cpu --language <code>`; each fixture manifest must declare that code. Pin Python/dependency versions, model checksum, hardware and git commit. Repeat with the candidate deployed image/profile only when deployment is separately authorized.
 
 | Language | Profile/model | Fixture provenance + hashes | Failures | Untimed words / total | Manual listening findings | Status |
 |---|---|---|---|---|---|---|

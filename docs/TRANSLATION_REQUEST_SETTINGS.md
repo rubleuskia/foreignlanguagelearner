@@ -9,7 +9,7 @@ Both POST /v1/context-analyses and POST /v1/word-explanations accept an optional
 These are top-level fields alongside the unchanged schema_version 1 text/range/language fields.
 Send both or neither; old requests keep their existing assembly defaults. Arbitrary models,
 unsupported model/effort combinations, extra fields and client-defined output budgets fail before
-admission. The allowed model/effort table lives in backend/translation/contract.py and mirrors
+admission. The allowed model/effort table lives in backend/dotnet/ForeignLanguageLearner.Cloud/TranslationText.cs and mirrors
 OpenAITranslationModel. Subscription workers persist and use the pair selected at admission.
 
 The app's model/reasoning selectors apply to personal-key and configured subscription requests.

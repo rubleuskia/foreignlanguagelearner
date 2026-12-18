@@ -1,4 +1,3 @@
-boto3==1.40.40
 setuptools==84.0.0
 stable-ts==2.19.1
 # Whisper requires Triton on Linux/x86_64 even when inference uses CPU-only PyTorch.

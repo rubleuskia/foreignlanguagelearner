@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173f35">
+  <title>Próba · Egzaminy z języka polskiego</title>
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./site.mjs"></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="./">próba<span> · język polski</span></a><button id="signout" hidden>Wyloguj</button></header>
+  <main>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="welcome" hidden><p class="eyebrow">PRZYGOTOWANIE DO EGZAMINU</p><h1>Ćwicz polski na prawdziwych arkuszach.</h1><p>Zaloguj się, aby rozpocząć lub wrócić do zapisanej próby.</p><button id="signin" class="primary">Zaloguj się lub utwórz konto</button></section>
+    <section id="catalog" hidden><p class="eyebrow">TWOJE EGZAMINY</p><h1>Wybierz arkusz</h1><div id="catalog-list" class="cards"></div><h2>Twoje próby</h2><div id="attempt-list" class="cards"></div></section>
+    <section id="exam" hidden><button id="back">← Wszystkie egzaminy</button><p class="eyebrow" id="exam-meta"></p><h1 id="exam-title"></h1><div id="section-nav" class="section-nav"></div><p id="deadline" role="timer"></p><div id="audio"></div><div id="tasks"></div><div id="result"></div><button id="submit" class="primary">Zakończ tę część</button><button id="retry" hidden>Spróbuj ponownie zapisać odpowiedzi</button><section id="conflict" class="task" hidden aria-labelledby="conflict-title"><h2 id="conflict-title">Konflikt zapisanych odpowiedzi</h2><p>Porównaj odpowiedzi zapisane na tym urządzeniu z wersją serwera. Twoje lokalne odpowiedzi nie zostaną automatycznie usunięte.</p><details><summary>Odpowiedzi na tym urządzeniu</summary><pre id="local-draft"></pre></details><details><summary>Odpowiedzi na serwerze</summary><pre id="server-draft"></pre></details><p id="conflict-note"></p><button id="export-draft">Pobierz lokalny szkic</button><button id="use-server">Użyj wersji serwera</button><button id="use-local">Wyślij lokalne odpowiedzi</button></section></section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "source": {
+    "source_id": "audio",
+    "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04",
+    "duration_ms": 30000
+  },
+  "timestamp_unit": "milliseconds_relative_to_original_audio",
+  "review_status": "requires_listening_review",
+  "tasks": [
+    {
+      "task_label": "I",
+      "occurrences": [
+        {
+          "id": "occurrence-0",
+          "source_id": "audio",
+          "start_ms": 0,
+          "end_ms": 2000,
+          "role": "primary",
+          "review_status": "requires_listening_review",
+          "evidence": {
+            "private_transcript": "not public"
+          }
+        }
+      ]
+    },
+    {
+      "task_label": "II",
+      "occurrences": [
+        {
+          "id": "occurrence-1",
+          "source_id": "audio",
+          "start_ms": 3000,
+          "end_ms": 5000,
+          "role": "primary",
+          "review_status": "requires_listening_review",
+          "evidence": {
+            "private_transcript": "not public"
+          }
+        }
+      ]
+    },
+    {
+      "task_label": "III",
+      "occurrences": [
+        {
+          "id": "occurrence-2",
+          "source_id": "audio",
+          "start_ms": 6000,
+          "end_ms": 8000,
+          "role": "primary",
+          "review_status": "requires_listening_review",
+          "evidence": {
+            "private_transcript": "not public"
+          }
+        }
+      ]
+    },
+    {
+      "task_label": "IV",
+      "occurrences": [
+        {
+          "id": "occurrence-3",
+          "source_id": "audio",
+          "start_ms": 9000,
+          "end_ms": 11000,
+          "role": "primary",
+          "review_status": "requires_listening_review",
+          "evidence": {
+            "private_transcript": "not public"
+          }
+        }
+      ]
+    },
+    {
+      "task_label": "V",
+      "occurrences": [
+        {
+          "id": "occurrence-4",
+          "source_id": "audio",
+          "start_ms": 12000,
+          "end_ms": 14000,
+          "role": "primary",
+          "review_status": "requires_listening_review",
+          "evidence": {
+            "private_transcript": "not public"
+          }
+        }
+      ]
+    }
+  ]
+}

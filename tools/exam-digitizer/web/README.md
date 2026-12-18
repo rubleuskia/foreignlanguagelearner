@@ -8,7 +8,7 @@ Current `index.html` / `app.mjs` is the **local authoring and review interface**
 It renders the original task layouts, training audio controls, uninterrupted exam
 audio, local resume, timers, objective results and explicit AI placeholders. It
 loads the full authoring package, including keys, and must never be served as a
-public student application. `exam_digitizer.py serve` remains its local entry point.
+public student application. Launch it locally with the `serve` command of `ForeignLanguageLearner.ExamDigitizer`.
 
 `backend-client.mjs` is the separately testable transport for the future authenticated
 web application. It calls the same `/v1/exams` and `/v1/exam-attempts` routes as iOS,

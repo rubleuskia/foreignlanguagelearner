@@ -37,6 +37,9 @@ jobs:
       FASTLANE_HIDE_CHANGELOG: '1'
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - name: Validate configuration
         shell: bash
         run: |
@@ -66,10 +69,7 @@ jobs:
       - name: Remove signing credentials
         if: always()
         shell: bash
-        run: |
-          if [[ -n "${KEYCHAIN_PATH:-}" ]]; then security delete-keychain "$KEYCHAIN_PATH" || true; fi
-          if [[ -n "${PROFILE_PATH:-}" ]]; then rm -f "$PROFILE_PATH"; fi
-          rm -f "$RUNNER_TEMP/distribution.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist"
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-signing-clean
       - name: Save release artifacts
         if: always()
         uses: actions/upload-artifact@v7

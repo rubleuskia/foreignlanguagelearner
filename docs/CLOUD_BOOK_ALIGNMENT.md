@@ -7,7 +7,7 @@ operator/library credentials in Settings. Apple subscription credentials remain 
 ## Files and wizard
 
 1. Choose one MP3/M4A/WAV or a ZIP of 1–500 audio tracks, plus one UTF-8 TXT or EPUB (10 MB).
-   TXT is the aligner's native format; the existing `epub_text.py` converts EPUB in spine order.
+   TXT is the aligner's native format; the existing the C# `epub-text` command converts EPUB in spine order.
    PDF, DOCX, SRT and VTT are not alignment source formats. ZIP tracks follow numeric filename
    order, including directories. They must collectively narrate the complete supplied text.
 2. **Upload artifacts** stages persistent local copies, checks formats/sizes, and assembles one
@@ -80,10 +80,10 @@ the `book-queue-v1` contract, Linux/amd64, the supported entrypoint and a source
 It checks readiness, the exported release before building assets, and existing prepared plans
 again before CDK deployment. A legacy-only release can still use its legacy image for rollback.
 
-Use `scripts/alignment-image.py` from a clean checkout to build/publish a replacement. The script
-stamps contracts/revision and runs `image_contract.py` in the built container with networking
-disabled, proving the entrypoint dispatches to the imported book consumer without loading ML or
-calling AWS. The build report is provenance, not a quality report. Publishing requires a clean
+Use the `alignment-image` command of `ForeignLanguageLearner.Release` to build a replacement.
+It stamps the image with its contracts and source revision and runs the C# worker entrypoint with
+networking disabled to read its supported contracts. The build report records provenance.
+Publishing requires a clean
 checkout; a local-only dirty build remains available for development. A manual image-matched benchmark report is no longer a deployment prerequisite;
 automated digest-bound measurement and quality acceptance are deferred to the release pipeline.
 Read checks additionally need `ecr:BatchGetImage` and `ecr:GetDownloadUrlForLayer`; the panel does

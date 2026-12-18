@@ -1,0 +1,155 @@
+{
+  "exam_id": "synthetic-exam",
+  "revision": "f7555cb536b038e9ff998f186576b603c005de40c39aa0c938afb58249a4e0d7",
+  "source_refs": [
+    {
+      "source_id": "paper",
+      "url": "https://example.test/paper",
+      "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07"
+    },
+    {
+      "source_id": "keys",
+      "url": "https://example.test/keys",
+      "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b"
+    },
+    {
+      "source_id": "audio",
+      "url": "https://example.test/audio",
+      "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "audio.json",
+      "bytes": 2185,
+      "sha256": "47cf101b52a80b9e616d32f47cce6c1b861dd992b207e19dfe0b0592c7627e86",
+      "source_refs": [
+        {
+          "source_id": "paper",
+          "url": "https://example.test/paper",
+          "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07"
+        },
+        {
+          "source_id": "keys",
+          "url": "https://example.test/keys",
+          "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b"
+        },
+        {
+          "source_id": "audio",
+          "url": "https://example.test/audio",
+          "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04"
+        }
+      ]
+    },
+    {
+      "path": "exam.json",
+      "bytes": 51420,
+      "sha256": "2bfe1cdec07476087469b5493a9759976475e5311b23e61748813722530fe645",
+      "source_refs": [
+        {
+          "source_id": "paper",
+          "url": "https://example.test/paper",
+          "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07"
+        },
+        {
+          "source_id": "keys",
+          "url": "https://example.test/keys",
+          "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b"
+        },
+        {
+          "source_id": "audio",
+          "url": "https://example.test/audio",
+          "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04"
+        }
+      ]
+    },
+    {
+      "path": "sources/audio.bin",
+      "bytes": 26,
+      "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04",
+      "source_refs": [
+        {
+          "source_id": "paper",
+          "url": "https://example.test/paper",
+          "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07"
+        },
+        {
+          "source_id": "keys",
+          "url": "https://example.test/keys",
+          "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b"
+        },
+        {
+          "source_id": "audio",
+          "url": "https://example.test/audio",
+          "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04"
+        }
+      ]
+    },
+    {
+      "path": "sources/keys.bin",
+      "bytes": 25,
+      "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b",
+      "source_refs": [
+        {
+          "source_id": "paper",
+          "url": "https://example.test/paper",
+          "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07"
+        },
+        {
+          "source_id": "keys",
+          "url": "https://example.test/keys",
+          "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b"
+        },
+        {
+          "source_id": "audio",
+          "url": "https://example.test/audio",
+          "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04"
+        }
+      ]
+    },
+    {
+      "path": "sources/paper.bin",
+      "bytes": 26,
+      "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07",
+      "source_refs": [
+        {
+          "source_id": "paper",
+          "url": "https://example.test/paper",
+          "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07"
+        },
+        {
+          "source_id": "keys",
+          "url": "https://example.test/keys",
+          "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b"
+        },
+        {
+          "source_id": "audio",
+          "url": "https://example.test/audio",
+          "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04"
+        }
+      ]
+    },
+    {
+      "path": "transport-note.txt",
+      "bytes": 25,
+      "sha256": "e88fcf8763b9559fd9c066d710bb87f1cf650ce0d3dce87ad93b94c97b49bfc3",
+      "source_refs": [
+        {
+          "source_id": "paper",
+          "url": "https://example.test/paper",
+          "sha256": "0100279a752228280202f0a64b688bef2bdd553f2cabf9a8e079dc23dd82bf07"
+        },
+        {
+          "source_id": "keys",
+          "url": "https://example.test/keys",
+          "sha256": "87ec3a4cca70875403e9b685ea6d512ce6bbe6151382a5196a13331bd7f9ca0b"
+        },
+        {
+          "source_id": "audio",
+          "url": "https://example.test/audio",
+          "sha256": "b8e38da79cf3bfa890fb9261200e869f4bfa5d4d518d7776448bdfbf83b2bc04"
+        }
+      ]
+    }
+  ]
+}

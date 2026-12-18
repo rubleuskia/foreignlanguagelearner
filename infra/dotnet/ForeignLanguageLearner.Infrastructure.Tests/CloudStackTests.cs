@@ -1,0 +1,226 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Amazon.CDK;
+using Amazon.CDK.Assertions;
+using Amazon.CDK.AWS.Lambda;
+using Xunit;
+
+namespace ForeignLanguageLearner.Infrastructure.Tests;
+
+public sealed class CloudStackTests
+{
+    private const string Account = "123456789012";
+    private const string Region = "eu-north-1";
+    private const string OpenAi = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:openai-AbCdEf";
+    private const string AppleKey = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:apple-AbCdEf";
+    private static readonly string[] Zones = ["eu-north-1a", "eu-north-1b"];
+    private static readonly StackProps Env = new() { Env = new Amazon.CDK.Environment { Account = Account, Region = Region } };
+    private static readonly string Digest = $"sha256:{new string('a', 64)}";
+
+    [Theory]
+    [InlineData("dev", "Sandbox")]
+    [InlineData("prod", "Production")]
+    public void BillingAndTranslationRetainAuthorizationAndResourceBoundaries(string stage, string appleEnvironment)
+    {
+        using var fixture = new Fixture();
+        var (foundation, billing, translation) = Subscription(fixture, stage);
+        Assert.Equal(appleEnvironment, foundation.Common["APPLE_ENVIRONMENT"]);
+        Assert.Equal("false", foundation.Common["ACCEPT_TRANSLATIONS"]);
+        Assert.Equal("false", foundation.Common["ACCEPT_ALIGNMENTS"]);
+
+        var baseTemplate = Template.FromStack(foundation);
+        var billTemplate = Template.FromStack(billing);
+        var aiTemplate = Template.FromStack(translation);
+        baseTemplate.ResourceCountIs("AWS::Lambda::Function", 2);
+        billTemplate.ResourceCountIs("AWS::Lambda::Function", 5);
+        aiTemplate.ResourceCountIs("AWS::Lambda::Function", 4);
+        aiTemplate.ResourceCountIs("AWS::ApiGatewayV2::Route", 17);
+        aiTemplate.ResourceCountIs("AWS::EC2::NatGateway", 0);
+        aiTemplate.ResourceCountIs("AWS::ECS::TaskDefinition", 0);
+
+        var baseResources = Resources(baseTemplate);
+        var billResources = Resources(billTemplate);
+        var aiResources = Resources(aiTemplate);
+        foreach (var lambda in OfType(baseResources, "AWS::Lambda::Function")
+            .Concat(OfType(billResources, "AWS::Lambda::Function")).Concat(OfType(aiResources, "AWS::Lambda::Function")))
+            Assert.Equal("provided.al2023", lambda["Runtime"]?.ToString());
+        foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route")
+            .Concat(OfType(billResources, "AWS::ApiGatewayV2::Route")).Concat(OfType(aiResources, "AWS::ApiGatewayV2::Route")))
+        {
+            var webhook = route["RouteKey"]!.ToString().StartsWith("POST /v1/webhooks/", StringComparison.Ordinal);
+            Assert.Equal(webhook ? "NONE" : "JWT", route["AuthorizationType"]!.ToString());
+            if (!webhook) Assert.Equal(["paid-cloud/access"], route["AuthorizationScopes"]!.Deserialize<string[]>()!);
+        }
+        var web = Assert.Single(OfType(billResources, "AWS::Lambda::Function"), resource => resource["Handler"]?.ToString() == "Webhook");
+        Assert.Null(web["Environment"]!["Variables"]!["APPLE_API_SECRET_ARN"]);
+        var webhookPolicy = PolicyFor(billResources, web).ToJsonString();
+        Assert.Contains("dynamodb:PutItem", webhookPolicy);
+        Assert.DoesNotContain("dynamodb:UpdateItem", webhookPolicy);
+        Assert.DoesNotContain("secretsmanager:GetSecretValue", webhookPolicy);
+        var worker = Assert.Single(OfType(aiResources, "AWS::Lambda::Function"), resource => resource["Handler"]?.ToString() == "Inference");
+        var secret = Assert.Single(OfType(aiResources, "AWS::IAM::Policy"),
+            resource => resource["PolicyDocument"]!.ToJsonString().Contains("secretsmanager:GetSecretValue", StringComparison.Ordinal));
+        Assert.Same(secret, PolicyFor(aiResources, worker));
+        Assert.Contains(OfType(aiResources, "AWS::DynamoDB::Table"), table =>
+            table["DeletionProtectionEnabled"]?.GetValue<bool>() == true && table["PointInTimeRecoverySpecification"]?["PointInTimeRecoveryEnabled"]?.GetValue<bool>() == true);
+        Assert.Contains(OfType(aiResources, "AWS::DynamoDB::Table"), table =>
+            table["TimeToLiveSpecification"]?["AttributeName"]?.ToString() == "delete_after" &&
+            table["PointInTimeRecoverySpecification"]?["PointInTimeRecoveryEnabled"]?.GetValue<bool>() == false);
+    }
+
+    [Fact]
+    public void OperatorSeparatesItsModelCredentialsFromQueueWorkers()
+    {
+        using var fixture = new Fixture();
+        var app = fixture.App;
+        var account = new OperatorStack(app, "Operator", Env, fixture.Code, "operator", 50, OpenAi, true);
+        var alignment = new AlignmentStack(app, "OperatorAlignment", Env, fixture.Code, operatorStack: account, availabilityZones: Zones, bookCode: fixture.Code);
+        var foundation = Template.FromStack(account);
+        var audio = Template.FromStack(alignment);
+        foundation.ResourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
+        foundation.ResourceCountIs("AWS::DynamoDB::Table", 2);
+        foundation.ResourceCountIs("AWS::SQS::Queue", 0);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 20);
+        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 12);
+        audio.ResourceCountIs("AWS::SQS::Queue", 2);
+        audio.ResourceCountIs("AWS::ECS::Service", 1);
+        audio.ResourceCountIs("AWS::EC2::NatGateway", 0);
+        var baseResources = Resources(foundation);
+        var audioResources = Resources(audio);
+        var pool = Assert.Single(OfType(baseResources, "AWS::Cognito::UserPool"));
+        Assert.True(pool["AdminCreateUserConfig"]!["AllowAdminCreateUserOnly"]!.GetValue<bool>());
+        Assert.Equal(14, pool["Policies"]!["PasswordPolicy"]!["MinimumLength"]!.GetValue<int>());
+        var client = Assert.Single(OfType(baseResources, "AWS::Cognito::UserPoolClient"));
+        Assert.False(client["GenerateSecret"]!.GetValue<bool>());
+        Assert.Null(client["AllowedOAuthFlows"]);
+        Assert.Equal(["ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"], client["ExplicitAuthFlows"]!.Deserialize<string[]>()!);
+        var api = Assert.Single(OfType(baseResources, "AWS::Lambda::Function"));
+        Assert.Equal("Operator", api["Handler"]!.ToString());
+        Assert.Equal("provided.al2023", api["Runtime"]!.ToString());
+        foreach (var name in new[] { "BookApi", "BookDispatch" })
+            Assert.Equal("provided.al2023", Assert.Single(OfType(audioResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == name)["Runtime"]!.ToString());
+        Assert.Equal(OpenAi, api["Environment"]!["Variables"]!["OPENAI_SECRET_ARN"]!.ToString());
+        Assert.Contains("secretsmanager:GetSecretValue", PolicyFor(baseResources, api).ToJsonString());
+        Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
+        Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
+        foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route")))
+        {
+            Assert.Equal("JWT", route["AuthorizationType"]!.ToString());
+            Assert.Equal([OperatorStack.ScopeName], route["AuthorizationScopes"]!.Deserialize<string[]>()!);
+        }
+        Assert.All(OfType(audioResources, "AWS::ApiGatewayV2::Route"), route =>
+            Assert.Matches("/v1/(book-alignments|catalog)", route["RouteKey"]!.ToString()));
+        var scaling = Assert.Single(OfType(audioResources, "AWS::ApplicationAutoScaling::ScalableTarget"));
+        Assert.Equal(1, scaling["MaxCapacity"]!.GetValue<int>());
+        Assert.Equal(1, scaling["MinCapacity"]!.GetValue<int>());
+        Assert.Contains(OfType(audioResources, "AWS::DynamoDB::Table"), table =>
+            table["DeletionProtectionEnabled"]?.GetValue<bool>() == true && table["StreamSpecification"]?["StreamViewType"]?.ToString() == "NEW_AND_OLD_IMAGES");
+        var tasks = OfType(audioResources, "AWS::ECS::TaskDefinition").Select(task => task["ContainerDefinitions"]!.ToJsonString());
+        Assert.Contains(tasks, task => task.Contains("BOOK_ALIGNMENT_QUEUE", StringComparison.Ordinal) && !task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal));
+        Assert.Contains(tasks, task => task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal) && task.Contains("pl-300-v1", StringComparison.Ordinal));
+        Assert.Empty(app.Synth().Manifest.Missing ?? []);
+    }
+
+    [Fact]
+    public void AlignmentKeepsItsWorkflowPoliciesAndPaidRoutes()
+    {
+        using var fixture = new Fixture();
+        var (foundation, _, _) = Subscription(fixture, "dev");
+        var paid = new AlignmentStack(fixture.App, "Paid", Env, fixture.Code, foundation);
+        var publicTest = new AlignmentStack(fixture.App, "PublicTest", Env, fixture.Code);
+        Assert.Throws<ArgumentException>(() => new AlignmentStack(new App(), "WrongRegion",
+            new StackProps { Env = new Amazon.CDK.Environment { Region = "eu-central-1" } }, fixture.Code));
+        foreach (var stack in new Stack[] { paid, publicTest })
+        {
+            var template = Template.FromStack(stack);
+            template.ResourceCountIs("AWS::EC2::NatGateway", 0);
+            template.ResourceCountIs("AWS::EC2::SecurityGroupIngress", 0);
+            template.ResourceCountIs("AWS::Budgets::Budget", 0);
+            template.ResourceCountIs("AWS::StepFunctions::StateMachineVersion", 1);
+            template.ResourceCountIs("AWS::ApiGatewayV2::Route", 9);
+            var resources = Resources(template);
+            foreach (var name in new[] { "Api", "Finalize", "Reconcile" })
+                Assert.Equal("provided.al2023", Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == name)["Runtime"]!.ToString());
+            var definition = Assert.Single(OfType(resources, "AWS::StepFunctions::StateMachine"))["DefinitionString"]!.ToJsonString();
+            Assert.Contains("ecs:runTask.sync", definition);
+            Assert.Contains("13500", definition);
+            Assert.Contains("AssignPublicIp", definition);
+            Assert.Contains("JobId", definition);
+            var task = Assert.Single(OfType(resources, "AWS::ECS::TaskDefinition"));
+            Assert.Equal("2048", task["Cpu"]!.ToString());
+            Assert.Equal("8192", task["Memory"]!.ToString());
+            Assert.Equal("X86_64", task["RuntimePlatform"]!["CpuArchitecture"]!.ToString());
+            Assert.True(Assert.Single(OfType(resources, "AWS::S3::Bucket"))["PublicAccessBlockConfiguration"]!["BlockPublicPolicy"]!.GetValue<bool>());
+        }
+        var paidTemplate = Template.FromStack(paid);
+        paidTemplate.ResourceCountIs("AWS::ApiGatewayV2::Api", 0);
+        Assert.All(OfType(Resources(paidTemplate), "AWS::ApiGatewayV2::Route"), route =>
+        {
+            Assert.Equal("JWT", route["AuthorizationType"]!.ToString());
+            Assert.Contains("/v2/alignments", route["RouteKey"]!.ToString());
+        });
+    }
+
+    [Fact]
+    public void BenchmarkRemainsAStandalonePrivateTask()
+    {
+        using var fixture = new Fixture();
+        fixture.App.Node.SetContext("benchmarkProject", Account);
+        fixture.App.Node.SetContext("benchmarkZone", Zones[0]);
+        BenchmarkAssembly.Define(fixture.App);
+        var stack = Assert.IsType<Stack>(fixture.App.Node.FindChild("ForeignLanguageLearnerAudioBenchmark"));
+        var template = Template.FromStack(stack);
+        foreach (var type in new[] { "AWS::ApiGatewayV2::Api", "AWS::ECS::Service", "AWS::EC2::NatGateway", "AWS::Lambda::Function" })
+            template.ResourceCountIs(type, 0);
+        template.ResourceCountIs("AWS::ECS::TaskDefinition", 1);
+        template.ResourceCountIs("AWS::IAM::Role", 2);
+        var resources = Resources(template);
+        Assert.True(Assert.Single(OfType(resources, "AWS::S3::Bucket"))["PublicAccessBlockConfiguration"]!["RestrictPublicBuckets"]!.GetValue<bool>());
+        var task = Assert.Single(OfType(resources, "AWS::ECS::TaskDefinition"));
+        Assert.Equal("2048", task["Cpu"]!.ToString());
+        Assert.Equal("8192", task["Memory"]!.ToString());
+    }
+
+    private static (CloudFoundationStack, CloudBillingStack, CloudTranslationStack) Subscription(Fixture fixture, string stage)
+    {
+        var configuration = new CloudConfiguration(stage, "app", "team", "key", AppleKey, "fll://auth", "cloud-test", ["monthly"], null, false, false);
+        var foundation = new CloudFoundationStack(fixture.App, "Foundation", Env, fixture.Code, configuration);
+        return (foundation, new CloudBillingStack(fixture.App, "Billing", Env, foundation, fixture.Code, AppleKey, ["monthly"], "12345"),
+            new CloudTranslationStack(fixture.App, "Translation", Env, foundation, fixture.Code, OpenAi));
+    }
+
+    private static JsonObject Resources(Template template) => JsonSerializer.SerializeToNode(template.ToJSON())!["Resources"]!.AsObject();
+    private static IEnumerable<JsonNode> OfType(JsonObject resources, string type) => resources
+        .Where(pair => pair.Value!["Type"]!.ToString() == type).Select(pair => pair.Value!["Properties"]!);
+
+    private static JsonNode PolicyFor(JsonObject resources, JsonNode function)
+    {
+        var role = function["Role"]!["Fn::GetAtt"]![0]!.ToString();
+        return Assert.Single(OfType(resources, "AWS::IAM::Policy"),
+            policy => policy["Roles"]!.AsArray().Any(reference => reference?["Ref"]?.ToString() == role));
+    }
+
+    private sealed class Fixture : IDisposable
+    {
+        private readonly DirectoryInfo path = Directory.CreateTempSubdirectory("cloud-template-test-");
+        public App App { get; }
+        public Code Code => Amazon.CDK.AWS.Lambda.Code.FromAsset(Path.Combine(path.FullName, "asset"));
+
+        public Fixture()
+        {
+            var asset = path.CreateSubdirectory("asset");
+            File.WriteAllText(Path.Combine(asset.FullName, "index.py"), "# Test asset\n");
+            App = new App(new AppProps
+            {
+                Outdir = Path.Combine(path.FullName, "cdk.out"),
+                Context = new Dictionary<string, object>
+                {
+                    ["workerRepositoryName"] = "worker", ["workerImageDigest"] = Digest,
+                    [$"availability-zones:account={Account}:region={Region}"] = Zones,
+                },
+            });
+        }
+
+        public void Dispose() => path.Delete(recursive: true);
+    }
+}

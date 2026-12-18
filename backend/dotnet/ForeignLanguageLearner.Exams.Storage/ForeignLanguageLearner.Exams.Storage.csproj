@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
+    <PackageReference Include="AWSSDK.Core" Version="4.0.3.3" />
+    <PackageReference Include="AWSSDK.DynamoDBv2" Version="4.0.0.3" />
+    <PackageReference Include="AWSSDK.S3" Version="4.0.2.1" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams/ForeignLanguageLearner.Exams.csproj" />
+  </ItemGroup>
+</Project>

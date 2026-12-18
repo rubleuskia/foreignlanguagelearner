@@ -17,13 +17,14 @@ ALIGN_PYTHON=/Users/arublevsky/dev/foreignlanguagelearner/tools/subtitle-aligner
 EXAM_AUDIO=/Users/arublevsky/dev/ExamSources/originals/2024/22-23_czerwca/B1/22-23.06.2024-B1_pilk_dzwiekowy.mp3
 RUN_DIRECTORY=/private/tmp/exam-audio-rebuild
 
-"$ALIGN_PYTHON" tools/exam-digitizer/audio_transcribe.py \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- audio-transcribe \
+  --python "$ALIGN_PYTHON" \
   --audio "$EXAM_AUDIO" \
   --source-url https://certyfikatpolski.pl/wp-content/uploads/2025/02/22-23.06.2024-B1_pilk_dzwiekowy.mp3 \
   --output "$RUN_DIRECTORY/rough-transcription.json" \
   --model base --language pl --threads 6
 
-python3 tools/exam-digitizer/audio_markup.py \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- audio-markup \
   --reference /Users/arublevsky/dev/ExamSources/profiles/b1-2024-06.audio-reference.json \
   --audio "$EXAM_AUDIO" \
   --transcription "$RUN_DIRECTORY/rough-transcription.json" \
@@ -31,10 +32,10 @@ python3 tools/exam-digitizer/audio_markup.py \
   --aligner tools/subtitle-aligner/align.py \
   --python "$ALIGN_PYTHON" --model base
 
-"$ALIGN_PYTHON" tools/exam-digitizer/audio_verify.py \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- audio-verify \
   --alignment-directory "$RUN_DIRECTORY/aligned"
 
-python3 -m unittest discover -s tools/exam-digitizer -p 'test_audio_markup.py' -v
+dotnet test tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer.Tests
 ```
 
 Choose new output paths for every run. Existing recognition files and alignment output directories are refused rather than overwritten. `--locate-only` performs source-bound ASR anchor detection without forced alignment and explicitly records `forced_alignment_executed: false`; this is useful for inspection, not a substitute for the full pipeline.
@@ -83,7 +84,7 @@ All machine-generated ranges retain `requires_listening_review`, and `human_list
 
 ## Resumable archive-wide rough recognition
 
-`audio_batch.py` consumes the immutable `batch-index.json` prepared by the archive
+`audio-batch` consumes the immutable `batch-index.json` prepared by the archive
 batch extractor. It recognizes one recording at a time on the local CPU and loads
 the cached Whisper model once for the run. It never submits source audio to a cloud
 provider. This is a preparation stage: it does **not** invent task intervals,
@@ -91,8 +92,8 @@ repetition counts or reviewed answers and does not replace forced alignment agai
 a curated official reference.
 
 ```sh
-/Users/arublevsky/dev/foreignlanguagelearner/tools/subtitle-aligner/.venv/bin/python \
-  tools/exam-digitizer/audio_batch.py \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- audio-batch \
+  --python tools/subtitle-aligner/.venv/bin/python \
   --sources-root /Users/arublevsky/dev/ExamSources \
   --batch-root /Users/arublevsky/dev/ExamSources/digitization \
   --model base --language pl --threads 6

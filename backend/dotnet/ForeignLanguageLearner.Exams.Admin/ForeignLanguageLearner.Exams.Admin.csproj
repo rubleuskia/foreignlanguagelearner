@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Packages/ForeignLanguageLearner.Exams.Packages.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Storage/ForeignLanguageLearner.Exams.Storage.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Http/ForeignLanguageLearner.Exams.Http.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+  </ItemGroup>
+</Project>

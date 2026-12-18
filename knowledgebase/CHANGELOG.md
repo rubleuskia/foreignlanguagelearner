@@ -1,3 +1,99 @@
+## 2026-12-18 — Local exams, audio tooling and CI in .NET
+
+- Share complete exam package validation between authoring and administrative
+  import. Migrate the durable local exam API, SQLite storage and explicit
+  cloud publication/visibility commands to C#.
+- Verify source-linked synthetic parity, local HTTP access, range requests,
+  import replay, attempts, and cloud publication against DynamoDB Local and
+  isolated S3. Import a real B1 package into temporary local storage.
+- Move model process management, subtitle generation, batch alignment,
+  EPUB extraction and archive/word-timing tooling to C#. Preserve direct
+  Stable-ts/PyTorch inference and guided alignment in Python.
+- Migrate XCTest shard planning and simulator orchestration, signing-profile
+  validation and CI gating to the .NET release utility.
+- Remove legacy Python backend, tool and orchestration implementations.
+  Update the shared package and ML decisions and repository map.
+- Verify all 26 solution projects build on .NET 11 with zero warnings, 214
+  .NET tests pass with local DynamoDB, and direct language-model tests pass.
+  Linux x86_64 Billing has 31 passing tests; its DynamoDB transaction test
+  also passes in the full local integration suite. The pinned Whisper Base
+  model aligned an eight-word synthetic speech sample offline in Linux.
+- Synthesize all five CDK entry points and compare the eight existing stack
+  templates with matching baseline context. Preserve all 500 logical IDs
+  and resource types. AWS was not deployed.
+
+## 2026-12-18 — Cloud Control .NET server
+
+- Replace the Python loopback panel with an ASP.NET Core service. Preserve its
+  configuration, explicit release preparation and deployment confirmation,
+  archived-tag packaging, diagnostic reads and manual API requests.
+- Use the configured AWS CLI profile for live resource inspection and verify
+  immutable worker image descriptors and source revisions.
+- Exercise the local panel with simulated AWS responses. No AWS deployment occurred.
+
+## 2026-12-17 — Exam package tooling and CI release verification in .NET
+
+- Move PDF extraction, resumable evidence batches, package builds and validation,
+  local preview, native presentation auditing and numbered-gap curation to .NET.
+- Move listening anchor search, forced-alignment orchestration and repeated-passage
+  waveform checks to C#. Preserve the original audio coordinates and evidence hashes.
+- Check the new presentation audit against 258 local revisions for 44 exam IDs.
+  Compare the nine listening occurrences of a real exam with the prior locator.
+- Use the .NET release utility to check annotated CI release tags and their successful
+  main runs in Cloud Control.
+
+## 2026-12-17 — .NET operator cloud and audio processing
+
+- Move the operator API, book catalog, queue dispatcher and book worker to C#.
+  Keep DynamoDB leases, versioned artifacts, chapter subtitle timings and
+  atomic catalog publication.
+- Move public and paid Alignment API, finalization, repair and worker processing
+  to C#. Preserve capability and account boundaries, pinned inputs and quota
+  settlement. Grant the reconciler scoped read access to execution and task status.
+- Move worker image packaging, benchmark orchestration, operator login and
+  book-library catalog preparation to the .NET release utility.
+- Build the Linux worker and check its startup locally. Update the project map
+  and record the inference boundary in DECISIONS.md. AWS was not deployed.
+
+## 2026-12-17 — .NET 11 Lambda packages, Translation and C# infrastructure
+
+- Target .NET 11 across the solution. Package .NET 11.0.1 and app-local ICU
+  for the Lambda custom runtime on Amazon Linux 2023.
+- Port Translation requests, dispatch, inference and reconciliation to C#.
+  Preserve quotas, idempotency, exam assessment contracts and repository keys.
+- Move AWS CDK stack definitions and assertions from TypeScript to C# for
+  subscription, operator, alignment and benchmark infrastructure.
+- Move Lambda asset building, public iOS cloud configuration and the DynamoDB
+  Local test runner into the .NET release tool.
+- Update the architecture decisions and repository map. No AWS resources were deployed.
+
+## 2026-12-17 — Move Billing verification and handlers to .NET
+
+- Package Billing Lambda handlers separately from the other cloud workloads.
+- Verify App Store signatures and the two non-root certificate statuses online
+  against the existing reviewed Apple trust anchors. Keep existing application,
+  product, subscription ownership, idempotency and allowance rules.
+- Use the C# account, purchase, notification, event and reconciliation handlers
+  in cloud templates. Grant PurchaseSync scoped reading of the Usage table for
+  its entitlement response. No AWS resources were deployed.
+- Record the trust and packaging decisions in DECISIONS.md.
+
+## 2026-12-17 — Add the .NET backend solution
+
+- Add the root Visual Studio solution with all five existing .NET exam projects
+  and source links to the Python alignment entry point and guided alignment module.
+- Select the .NET 11 SDK from the repository root. Keep NuGet Audit enabled in
+  the two local exam parity and smoke test build paths.
+- Use `AWSSDK.Core` 4.0.3.3 in the exam AWS host to resolve GHSA-9cvc-h2w8-phrp.
+- Move exam audio single-file and batch transcription orchestration to C#. Retain
+  Stable-ts/PyTorch inference, original time coordinates and source-bound artifacts.
+- Move the isolated exam website CDK stack and its Lambda package builder to C#.
+  The synthesized template matched the TypeScript template with the same input asset.
+- Run iOS test selection and verified-main tag creation through the .NET release
+  tool. Keep the existing scope rules and strict annotated tag format.
+- Record the audio runtime boundary in DECISIONS.md and the solution and current
+  tooling entry points in PROJECT.md.
+
 ## 2026-12-08 — Complete local native exam presentation curation
 
 - Replace the remaining 412 page-backed listening, reading and grammar tasks across 28
@@ -1419,3 +1515,11 @@ Entries are ordered oldest to newest and summarize the project history recovered
 - Wrong learning answers now return to the end of the current queue, and the round continues until every queued entry is answered correctly.
 - Polish Definition failures are now written to the iOS unified log and to a bounded, protected local diagnostic file; the existing dictionary export includes that log and environment metadata for support.
 - Recorded the local diagnostic-retention/export decision; no project-overview change was required.
+
+## 2026-12-14 — Draft .NET exam backend and authenticated web client
+
+- Added a .NET exam domain port with student projections, objective grading, attempt transitions, HTTP endpoints and local parity/smoke checks against the existing Python behavior.
+- Added an initial Cognito web client for catalog, attempts and results, with owner-scoped IndexedDB outbox and explicit synchronization conflict handling.
+- Drafted an isolated CDK stack for a future AWS test site. This is not a deployed or fully integrated site: the AWS host, browser acceptance and migration of other backend modules remain outstanding.
+- Decision: retain Python for processing that depends on Python libraries while migrating server business logic to .NET. The supported production workflow and project purpose have not changed.
+

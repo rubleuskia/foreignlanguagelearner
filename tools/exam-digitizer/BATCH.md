@@ -26,14 +26,14 @@ does not normalize or correct an original exam date.
 From the repository root:
 
 ```sh
-/private/tmp/exam-digitizer-venv/bin/python tools/exam-digitizer/batch_digitize.py init \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- evidence-init \
   --sources-root /Users/arublevsky/dev/ExamSources \
   --batch-root /Users/arublevsky/dev/ExamSources/digitization
-/private/tmp/exam-digitizer-venv/bin/python tools/exam-digitizer/batch_digitize.py evidence \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- evidence-run \
   --sources-root /Users/arublevsky/dev/ExamSources \
   --batch-root /Users/arublevsky/dev/ExamSources/digitization --workers 2
-/Users/arublevsky/dev/foreignlanguagelearner/tools/subtitle-aligner/.venv/bin/python \
-  tools/exam-digitizer/audio_batch.py \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- audio-batch \
+  --python tools/subtitle-aligner/.venv/bin/python \
   --sources-root /Users/arublevsky/dev/ExamSources \
   --batch-root /Users/arublevsky/dev/ExamSources/digitization \
   --model base --language pl --threads 6
@@ -42,13 +42,14 @@ From the repository root:
 Both stages use locks and atomically publish complete outputs. Resuming rechecks
 source/artifact identities. Corrupt completed evidence is retained as a failure,
 not overwritten as fresh success. A different download manifest needs a new batch
-directory. PDF work uses separate processes because the renderer is not thread-safe.
+directory. PDF evidence commands require Poppler on the executable search path.
+They run independent Poppler processes for extraction and page rendering.
 The audio model is loaded once and recordings are processed sequentially.
 
 ## Inspect progress and provenance
 
 ```sh
-/private/tmp/exam-digitizer-venv/bin/python tools/exam-digitizer/batch_digitize.py status \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- evidence-status \
   --batch-root /Users/arublevsky/dev/ExamSources/digitization
 ```
 

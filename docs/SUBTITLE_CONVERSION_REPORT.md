@@ -137,7 +137,7 @@ This cached export is the source of the delivered `latarnik-subtitles` files. Th
 From the repository root, after the preceding guided run had saved its result:
 
 ```sh
-tools/subtitle-aligner/.venv/bin/python tools/subtitle-aligner/align.py \
+FLL_ALIGNMENT_PYTHON=tools/subtitle-aligner/.venv/bin/python dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- align \
   --text tools/subtitle-aligner/samples/latarnik-alignment.txt \
   --audio tools/subtitle-aligner/samples/latarnik-narration.wav \
   --language pl --model base \

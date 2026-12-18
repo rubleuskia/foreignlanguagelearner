@@ -1,3 +1,98 @@
+## Shared exam package validation and administrative publication (2026-12-18)
+
+Use Exams.Packages from the digitizer and the Exams.Admin CLI. Local pilot
+imports retain SQLite WAL, staged source-linked files and immutable revisions
+with atomic attempt/change records. Cloud publication validates the package
+without AWS on dry-run, then uploads conditional SHA-256 checked S3 objects
+and pins their versions before atomically recording the receipt and catalog
+pointer. New exam IDs start inactive. Preserve the visibility of an existing
+exam when publishing a new revision. Store publication receipts outside Git.
+
+## Alignment inference and local book tooling (2026-12-18)
+
+A single warm Stable-ts process accepts source text and audio paths and returns
+raw alignment over a private subprocess channel. .NET owns word/cue validation,
+subtitle exports, review status, fingerprints, batches, EPUB extraction, word
+sidecars and archive writes. New batch fingerprints use core version 3 to
+prevent unsafe reuse of reports from the previous orchestration pipeline.
+Use C# for CI test-shard planning, simulator lifecycle and signing-profile
+validation. Retain the frontend source and its release configuration outside
+the server solution.
+
+## App Store verification in .NET Billing (2026-12-17)
+
+The .NET Billing service replaces the official Python SDK with a C# verifier
+using reviewed, packaged Apple roots and Bouncy Castle's OCSP implementation.
+Validate ES256 JWS, the StoreKit and Apple intermediate certificate extensions,
+the app identity and environment, and each non-root certificate's online status.
+Require an authorized responder, a matching certificate ID and a fresh signed
+response. Cache successful status for at most 15 minutes within OCSP expiry.
+Retry unavailable responders via the existing service and queue behavior.
+
+Keep the existing DynamoDB keys, account ownership conditions and webhook
+payload boundaries. Use a separate Billing Lambda artifact. Confirm the
+packaged DER root hashes before publication and retain credentials in
+Secrets Manager.
+
+## Local production control server in .NET (2026-12-18)
+
+Run Cloud Control as an ASP.NET Core loopback server, with token and origin
+checks for mutations. Inspect the selected AWS project through the AWS CLI.
+Store the configuration, release plan and operation history in the existing
+owner-only directory. Verify the CI tag, project, assembly and configuration
+before an explicitly confirmed deployment. Test the live routing logic
+locally against a simulated AWS CLI and isolated state directory.
+
+## Exam authoring evidence in .NET (2026-12-17)
+
+Use the C# Exam Digitizer for source selection, package validation and publication,
+presentation checks, local preview and listening evidence. Run Poppler for PDF
+layout text and raster pages while retaining the original archive hashes and
+physical page references. New evidence uses Poppler's metrics and output bytes.
+Keep existing package revisions readable. Use the same verified source text and
+original recording coordinates when finding and validating listening occurrences.
+
+## C# orchestration for the audio worker (2026-12-17)
+
+Use the self-contained Linux x86_64 .NET executable as the image entrypoint.
+It dispatches book queue jobs, individual alignment attempts and benchmark
+measurements. Prepare and validate audio, call Stable-ts through the local
+aligner, and manage job state, output versions and catalog publication in C#.
+Use the image's pinned base checkpoint. Keep the two worker contract labels
+bound to the actual executable and startup command during release preparation.
+Benchmark tasks run the image's bundled measurement code and fetch the hashed
+audio and transcript from the dedicated evidence bucket.
+
+## Lambda packaging and CDK after the .NET 11 migration (2026-12-17)
+
+Use the Amazon Linux 2023 custom runtime for .NET 11 ZIP functions. The
+Linux x86_64 ZIP includes the patched self-contained runtime, app-local ICU and
+an executable bootstrap. Retain the Lambda ZIP package type and resource paths.
+Rebuild artifacts when updating the runtime patch.
+
+Use the C# CDK app for exam web, cloud subscriptions, operator cloud, alignment
+and benchmark. Keep the CDK CLI in the existing npm directory for operator use.
+Validate resource logical IDs, properties and outputs through offline synthesis.
+Use archived release sources for the preparation of previously verified tags.
+
+Submit and reconcile Translation and exam assessments through the C# cloud
+handlers. Preserve request and quota keys and the atomic admission and
+settlement conditions. Store assessment provenance alongside the result so
+the exam grade can be persisted if an earlier attempt to save it failed.
+
+## .NET solution and local exam speech inference (2026-12-17)
+
+Use the root solution and .NET 11 SDK for backend, infrastructure, tools and tests.
+Keep Stable-ts/PyTorch for local forced alignment and the rough exam transcription
+that produces word timestamps for anchor search. The C# exam transcriber owns
+process invocation, batch coordination, validation, provenance, retries and
+artifact publication. Both recognition modes use the same local inference module.
+Keep the existing source-bound artifact and cache formats.
+
+The exam web stack retains its construct paths, logical IDs and regional configuration.
+Verify the C# synthesis against the corresponding TypeScript template before
+switching the stack entry point.
+
 ## Separate native presentation acceptance from source evidence and publication (2026-12-08)
 
 Original PDFs remain immutable evidence, not the default presentation of active tasks.
@@ -661,8 +756,7 @@ remain; no budget/resource is created, removed or migrated by this code change.
 
 ## Local AWS release control (2026-11-01)
 
-Use a loopback-only Python/vanilla-web operator panel with existing named AWS SDK profiles, not a
-public cloud admin API or credentials in the browser. Verify STS account, explicit Stockholm prod
+The initial decision used a Python loopback operator panel with named AWS profiles. The 2026-12-18 decision replaces its server with ASP.NET Core while retaining the local-only access model. Verify STS account, explicit Stockholm prod
 environment and exact verified-main CI tags. A separate workflow_run tagger runs only after successful
 main push CI, keeping its write permission outside the reusable read-only CI/publishing workflow.
 
@@ -1123,7 +1217,8 @@ Keep cloud foundation and billing deployable without the gated alignment image v
 entry point in the existing infrastructure package. Separate account, subscription and event tables
 from temporary alignment content. A server-created UUID binds StoreKit purchases; a subscription
 chain has one owner. Missing/foreign bindings and Family Sharing fail closed pending explicit recovery
-policy. Use Apple's official SDK with reviewed packaged roots and online checks. Always reconcile
+policy. Billing originally used Apple's official SDK with reviewed packaged roots and online checks.
+The 2026-12-17 decision above replaces the SDK. Always reconcile
 current App Store Server API status on purchase sync/events; never derive current access from a
 historical signed transaction or notification arrival order. Save ownership and projection with an
 account-state condition and subscription revision in one transaction.
@@ -1330,3 +1425,8 @@ Accept only positive download sizes up to 4 GiB and a 64-digit SHA-256. Verify a
 and checksum before moving a downloaded temporary file into an owned ZIP; remove temporary
 files on HTTP, integrity or cancellation failure. ZIP contents remain the importer's concern.
 The separate input-upload limits and server signing/storage configuration are unchanged.
+
+## 2026-12-14 — .NET exam migration boundary
+
+Build the student exam website around the same revision-pinned attempts and server-owned grading/deadlines as iOS. Use a separate authenticated student projection that excludes keys and rubrics; keep the local authoring preview private. The first website scope is catalog, sitting exams and results, free after email/password login; Apple login is deferred. Port server business logic to .NET, while Python-dependent processing can remain in Python. The AWS site stack is isolated until integration and acceptance are complete.
+

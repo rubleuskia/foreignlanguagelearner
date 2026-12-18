@@ -52,10 +52,10 @@ JSON с текстами и ключами не кладётся целиком 
 
 ## Проверка без подключения к AWS
 
-Из корня репозитория, в Python-окружении с зависимостями backend:
+Из корня репозитория с установленным .NET 11 SDK:
 
 ```sh
-python -m backend.exams.cloud_cli dry-run \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- cloud dry-run \
   /Users/arublevsky/dev/ExamSources/generated/pl-b1-2024-06-adults-v2
 ```
 
@@ -73,7 +73,7 @@ python -m backend.exams.cloud_cli dry-run \
 использовать тот же UUID и тот же `manifest_digest`.
 
 ```sh
-python -m backend.exams.cloud_cli \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- cloud \
   --profile default --region eu-north-1 \
   --table "$EXAMS_TABLE" --bucket "$EXAMS_BUCKET" \
   commit /Users/arublevsky/dev/ExamSources/generated/pl-b1-2024-06-adults-v2 \
@@ -111,7 +111,7 @@ python -m backend.exams.cloud_cli \
 Включение или отключение выполняется только административной SDK-утилитой:
 
 ```sh
-python -m backend.exams.cloud_cli \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- cloud \
   --profile default --region eu-north-1 \
   --table "$EXAMS_TABLE" --bucket "$EXAMS_BUCKET" \
   set-active pl-b1-2021-01-adults --active
@@ -127,7 +127,7 @@ HTTP API. Скрытый экзамен отсутствует в каталог
 отключены до завершения доработки интерфейса. Это не меняет редакции пакетов.
 
 ```sh
-python -m backend.exams.cloud_cli \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- cloud \
   --profile default --region eu-north-1 \
   --table "$EXAMS_TABLE" --bucket "$EXAMS_BUCKET" catalog
 ```
@@ -135,7 +135,7 @@ python -m backend.exams.cloud_cli \
 После публикации необходимо отдельно проверить авторизованный сценарий приложения:
 каталог → версия без ключей → скачивание PDF/MP3 → создание попытки → ответ → повтор
 того же изменения → конфликт двух устройств → сдача/истечение времени → результат.
-Локальные тесты с Moto проверяют эти механизмы, но не заменяют проверку развёрнутого API.
+Локальные .NET-тесты с DynamoDB Local и тестовым S3 проверяют эти механизмы, но не заменяют проверку развёрнутого API.
 
 API получает владельца из проверенной сессии, никогда из тела запроса. Выдаёт student
 projection без ключей, рубрик и приватного текста аудио. Временная ссылка S3 выдаётся

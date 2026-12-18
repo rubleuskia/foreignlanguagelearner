@@ -3,19 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "tsc --noEmit",
     "synth": "cdk synth",
-    "test": "npm run build && ts-node test/alignment-stack.test.ts && ts-node test/cloud-stack.test.ts && ts-node test/operator-stack.test.ts && ts-node test/benchmark-stack.test.ts",
-    "synth:cloud": "cdk --app \"npx ts-node bin/cloud.ts\" synth"
-  },
-  "dependencies": {
-    "aws-cdk-lib": "2.270.0",
-    "constructs": "10.5.0"
+    "synth:cloud": "cdk --app \"dotnet run --project ../dotnet/ForeignLanguageLearner.Infrastructure -- cloud\" synth"
   },
   "devDependencies": {
-    "aws-cdk": "2.1142.0",
-    "@types/node": "22.18.6",
-    "ts-node": "10.9.2",
-    "typescript": "5.9.2"
+    "aws-cdk": "2.1142.0"
   }
 }

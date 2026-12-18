@@ -23,9 +23,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - name: Check changed iOS inputs
         id: scope
-        run: python3 scripts/ci_changes.py
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ci-coverage
   alignment-backend:
     name: Cloud backend contracts
     runs-on: ubuntu-24.04
@@ -37,46 +40,35 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: |
-            backend/billing/requirements.lock
-            backend/exams/requirements.lock
             tools/subtitle-aligner/worker/requirements-worker.lock
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: infra/alignment/package-lock.json
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
+      - name: Install PDF utilities for exam evidence tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils ffmpeg
       - name: Verify Linux audio worker dependency closure and hashes
         run: >-
           python -m pip install --dry-run --ignore-installed --require-hashes
           -r tools/subtitle-aligner/worker/requirements-worker.lock
-      - name: Install billing verification test dependencies
+      - name: .NET backend contracts and direct ML regression suite
         run: |
-          python -m pip install --require-hashes -r backend/billing/requirements.lock
-          python -m pip install -r backend/billing/requirements-dev.txt
-          python -m pip install --require-hashes -r backend/exams/requirements.lock
-          python -m pip install -r backend/exams/requirements-dev.txt
-          python -m pip install -r tools/exam-digitizer/requirements.txt
-      - name: Python contracts and existing aligner regression suite
-        run: |
-          PYTHON=python bash scripts/test-cloud-contracts.sh
-          python -m unittest discover -s tools/exam-digitizer -p 'test*.py' -v
+          dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- test-cloud
           node tools/exam-digitizer/web/test.mjs
           python -m unittest discover -s tools/subtitle-aligner -p 'test_*.py' -v
-          python -m unittest tools.cloud_control.test_control tools.cloud_control.test_observability scripts.test_alignment_benchmark -v
-          python -m unittest discover -s Tests/CI -p 'test_*.py' -v
-          python -m compileall -q backend tools/subtitle-aligner/worker tools/cloud_control
+          python -m compileall -q tools/subtitle-aligner tools/exam-digitizer/stable_ts_inference.py
           node --check tools/cloud_control/web/app.js
           node --check tools/cloud_control/web/monitor.js
           node --check tools/cloud_control/web/swagger.js
-          node --test Tests/YouTubeCapture.test.cjs Tests/YouTubePlayback.test.cjs
-          bash -n scripts/cloud-control.sh scripts/tag-verified-main.sh
-      - name: CDK type and infrastructure assertions
-        working-directory: infra/alignment
-        run: npm ci && npm test
+          node --test web/exams/*.test.mjs Tests/YouTubeCapture.test.cjs Tests/YouTubePlayback.test.cjs
+      - name: Build and verify the .NET solution
+        run: dotnet build ForeignLanguageLearner.sln
   ios-build:
     name: Build iOS test products
     needs: changes
@@ -89,14 +81,17 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - name: Install project generator
         run: brew install xcodegen
       - name: Verify all unit tests on one prewarmed simulator
         if: needs.changes.outputs.run_ui != 'true'
-        run: python3 scripts/ci_ios.py unit
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci unit
       - name: Compile XCTest products once
         if: needs.changes.outputs.run_ui == 'true'
-        run: python3 scripts/ci_ios.py compile
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci compile
       - name: Boot isolated simulators and enumerate all tests
         if: needs.changes.outputs.run_ui == 'true'
         id: plan
@@ -104,13 +99,13 @@ jobs:
           RUN_UI_TESTS: ${{ needs.changes.outputs.run_ui }}
         run: |
           if [[ "$RUN_UI_TESTS" == "true" ]]; then
-            python3 scripts/ci_ios.py plan
+            dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci plan
           else
-            python3 scripts/ci_ios.py plan --unit-only
+            dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci plan --unit-only
           fi
       - name: Archive portable test products
         if: needs.changes.outputs.run_ui == 'true'
-        run: python3 scripts/ci_ios.py pack
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci pack
       - name: Share portable test products
         if: needs.changes.outputs.run_ui == 'true'
         uses: actions/upload-artifact@v7
@@ -147,6 +142,9 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - uses: actions/download-artifact@v8
         with:
           name: ios-test-products
@@ -156,7 +154,7 @@ jobs:
       - name: Run frozen test shard without rebuilding
         env:
           TEST_SHARD: ${{ matrix.shard }}
-        run: python3 scripts/ci_ios.py run --shard "$TEST_SHARD"
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci run --shard "$TEST_SHARD"
       - name: Save shard diagnostics
         if: always()
         uses: actions/upload-artifact@v7
@@ -176,6 +174,9 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - name: Install project generator
         run: brew install xcodegen
       - name: Generate project
@@ -198,28 +199,15 @@ jobs:
     # Require every selected shard; only PRs into main touching iOS inputs include UI.
     name: Build and test
     if: always()
-    needs: [changes, ios-build, ios-tests, ios-release]
+    needs: [changes, alignment-backend, ios-build, ios-tests, ios-release]
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - name: Require every iOS build and shard to pass
         env:
           CI_JOB_RESULTS: ${{ toJSON(needs) }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          results = json.loads(os.environ['CI_JOB_RESULTS'])
-          for name, value in results.items():
-              print(name, value['result'])
-          for name in ['changes', 'ios-release']:
-              assert results[name]['result'] == 'success', name + ' did not pass'
-          ios_selection = results['changes']['outputs']['run_ios_tests']
-          assert ios_selection in ['true', 'false'], 'Missing iOS test selection'
-          expected_build = 'success' if ios_selection == 'true' else 'skipped'
-          assert results['ios-build']['result'] == expected_build, 'Required iOS test build did not pass'
-          selection = results['changes']['outputs']['run_ui']
-          assert selection in ['true', 'false'], 'Missing UI selection'
-          assert selection != 'true' or ios_selection == 'true', 'UI requires the iOS test build'
-          expected = 'success' if selection == 'true' else 'skipped'
-          assert results['ios-tests']['result'] == expected, 'Required test shards did not pass'
-          PY
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci-gate

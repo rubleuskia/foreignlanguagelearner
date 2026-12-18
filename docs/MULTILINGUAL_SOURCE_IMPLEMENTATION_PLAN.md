@@ -1,5 +1,7 @@
 # Multilingual source languages — implementation plan
 
+> Historical implementation record. Pre-migration Python paths and test commands below refer to the code at the documented review date. The current backend is described in [the .NET backend guide](../backend/dotnet/README.md).
+
 Date: 2026-10-27. Status: implemented for review; real-audio benchmark gate remains pending.
 
 ## Product contract

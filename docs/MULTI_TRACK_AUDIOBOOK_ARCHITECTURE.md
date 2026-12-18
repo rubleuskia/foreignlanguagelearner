@@ -15,7 +15,7 @@
 | Один TXT без границ показывается как текст текущего трека | При неизвестных границах показывать **весь TXT** как untimed reading, независимо от выбранного трека; не приписывать ему audio range. |
 | Track-aware dictionary отложен до этапа 2 | Любой показ timed multi-track transcript требует track-aware source с самого начала. Иначе сохраняется неверный audio. |
 | Adapter гарантирует migration | Adapter решает чтение бизнес-модели, но не проверяет открытие старого SwiftData store. Нужен on-disk upgrade fixture и отдельный migration gate. |
-| `align.py --manifest` без изменения обязательных аргументов | Добавить отдельный `batch_align.py`. Сохранить single-file CLI и его required `--audio`/`--text`. |
+| `align.py --manifest` без изменения обязательных аргументов | Добавить отдельный `batch-align`. Сохранить single-file CLI и его required `--audio`/`--text`. |
 | Все диапазоны можно получить из порядка MP3 | Нельзя. Автоматическое обнаружение границ TXT не входит в MVP. Batch принимает только явно размеченные диапазоны. |
 | «Транзакционный» move + SwiftData save | Это две разные системы. Использовать staging, compensation и crash-recovery journal, не обещать одну атомарную транзакцию. |
 
@@ -277,7 +277,7 @@ remove staging ZIP and journal
 Добавить `tools/subtitle-aligner/batch_align.py`:
 
 ```sh
-python3 tools/subtitle-aligner/batch_align.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- batch-align \
   --manifest /path/to/unpacked-book/manifest.json \
   --output /path/to/new-batch-output
 ```
@@ -329,7 +329,7 @@ Normalization v1 точно повторяет текущий `clean_text`:
 ### Явный rerun одного трека
 
 ```sh
-python3 tools/subtitle-aligner/batch_align.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- batch-align \
   --manifest /path/to/unpacked-book/manifest.json \
   --previous-output /path/to/previous-batch-output \
   --track-id 008 \

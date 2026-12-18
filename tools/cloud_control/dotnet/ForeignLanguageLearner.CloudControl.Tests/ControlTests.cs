@@ -1,0 +1,121 @@
+using System.Text.Json.Nodes;
+using Xunit;
+using static ForeignLanguageLearner.CloudControl.ControlJson;
+
+namespace ForeignLanguageLearner.CloudControl.Tests;
+
+public sealed class ControlTests
+{
+    [Fact]
+    public void MetadataOnlyConfigurationCannotContainSecretsOrAnotherRegion()
+    {
+        var fixture = Configuration();
+        var checkedConfig = ControlConfig.Validate(fixture);
+        Assert.Equal(new[] { ControlConfig.Operator }, checkedConfig.ExpectedStacks());
+        Assert.Equal("50", checkedConfig.DeploymentContext()["dailyModelLimit"]);
+        fixture["context"]!["openaiSecretArn"] = "sk-private";
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+        fixture = Configuration();
+        fixture["region"] = "us-east-1";
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+        fixture = Configuration();
+        fixture["context"]!["openaiSecretArn"] = "arn:aws:secretsmanager:eu-north-1:222222222222:secret:foreign-ABCDEF";
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+    }
+
+    [Fact]
+    public void ExpiredChangedAndTamperedPlansFailClosed()
+    {
+        var directory = Directory.CreateTempSubdirectory("control-plan-test-");
+        try
+        {
+            var area = directory.CreateSubdirectory("0123456789abcdef0123456789abcdef");
+            var artifact = Path.Combine(area.FullName, "template.json");
+            File.WriteAllText(artifact, "{}");
+            var config = ControlConfig.Validate(Configuration());
+            var plan = new JsonObject
+            {
+                ["id"] = area.Name, ["action"] = "prepare", ["state"] = "ready", ["tag"] = "v0.0.1-backend.123", ["prepared_at"] = 100.0,
+                ["config_hash"] = Digest(config.Raw), ["artifact_hash"] = ControlDeployment.TreeDigest(area.FullName),
+            };
+            var input = new JsonObject { ["confirm"] = $"{config.Account}/v0.0.1-backend.123" };
+            ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 101);
+            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 5000));
+            plan["state"] = "consumed";
+            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 101));
+            plan["state"] = "ready";
+            File.WriteAllText(artifact, "{\"changed\":true}");
+            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 101));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void AssemblyRequiresJwtForUserRoutesAndPinsRegionAndStack()
+    {
+        var area = Directory.CreateTempSubdirectory("control-assembly-test-");
+        try
+        {
+            var config = ControlConfig.Validate(Configuration());
+            Write(Path.Combine(area.FullName, "manifest.json"), new JsonObject
+            {
+                ["artifacts"] = new JsonObject { ["operator"] = new JsonObject { ["type"] = "aws:cloudformation:stack",
+                    ["environment"] = $"aws://{config.Account}/eu-north-1", ["properties"] = new JsonObject { ["stackName"] = ControlConfig.Operator, ["templateFile"] = "test.json" } } },
+            });
+            var template = JsonNode.Parse("""{"Resources":{"Route":{"Type":"AWS::ApiGatewayV2::Route","Properties":{"RouteKey":"GET /v1/me","AuthorizationType":"JWT"}}}}""")!;
+            var path = Path.Combine(area.FullName, "test.json");
+            Write(path, template);
+            Assert.Single(ControlDeployment.Assembly(config, area.FullName));
+            template["Resources"]!["Route"]!["Properties"]!["AuthorizationType"] = "NONE";
+            Write(path, template);
+            Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
+        }
+        finally { area.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void DiffIncludesPolicyChangesAndRetainedResources()
+    {
+        var old = JsonNode.Parse("""{"Resources":{"A":{"Type":"AWS::S3::Bucket","DeletionPolicy":"Retain"},"Policy":{"Type":"AWS::IAM::Policy","Properties":{"PolicyDocument":"one"}}}}""")!.AsObject();
+        var updated = JsonNode.Parse("""{"Resources":{"Policy":{"Type":"AWS::IAM::Policy","Properties":{"PolicyDocument":"two"}}}}""")!.AsObject();
+        var diff = ControlDeployment.Changes(old, updated, "Stack");
+        Assert.Equal(2, diff.Count);
+        Assert.True(diff[0]!["retained"]!.GetValue<bool>());
+        Assert.True(diff[1]!["review"]!.GetValue<bool>());
+        Assert.Equal("PolicyDocument", diff[1]!["changed_fields"]![0]!.ToString());
+    }
+
+    [Theory]
+    [InlineData("https://evil.test/something")]
+    [InlineData("https://s3.eu-north-1.amazonaws.com@evil.test/a")]
+    [InlineData("http://bucket.s3.eu-north-1.amazonaws.com/a")]
+    [InlineData("https://bucket.s3.eu-central-1.amazonaws.com/a")]
+    [InlineData("https://bucket.s3.eu-north-1.amazonaws.com:444/a")]
+    public void EcrArtifactDownloadCannotLeaveItsExpectedHttpsRegion(string url) =>
+        Assert.Throws<ControlError>(() => ControlAws.ArtifactUrl(url, "eu-north-1"));
+
+    [Fact]
+    public void NormalizationPreservesUnknownDurationsAndRedactsSecrets()
+    {
+        var job = ControlMonitoring.Normalize(new JsonObject { ["job_id"] = "empty", ["created_at"] = 1 }, "table", 10);
+        Assert.Null(job["runtime_seconds"]);
+        var value = ControlMonitoring.Redact("""Bearer tokenvalue {"refreshToken":"private","password":"hidden"} eyJabc.def.ghi AKIAXXXXXXXXXXXXXXXXX sk-1234567890123456""");
+        Assert.DoesNotContain("tokenvalue", value);
+        Assert.DoesNotContain("private", value);
+        Assert.DoesNotContain("hidden", value);
+        Assert.DoesNotContain("eyJabc", value);
+    }
+
+    [Fact]
+    public void ManualRoutesMatchOnlyLiveMethods()
+    {
+        Assert.True(ControlOpenApi.Matches("GET /v1/requests/{id}", "GET", "/v1/requests/test"));
+        Assert.False(ControlOpenApi.Matches("GET /v1/requests/{id}", "POST", "/v1/requests/test"));
+        Assert.False(ControlOpenApi.Matches("GET /v1/requests/{id}", "GET", "/v1/requests/a/b"));
+    }
+
+    internal static JsonObject Configuration() => JsonNode.Parse("""
+        {"account_id":"111111111111","region":"eu-north-1","profile":"fixture","deployment_mode":"operator",
+         "context":{"operatorAlignment":"false","openaiSecretArn":"arn:aws:secretsmanager:eu-north-1:111111111111:secret:openai-ABCDEF"}}
+        """)!.AsObject();
+}

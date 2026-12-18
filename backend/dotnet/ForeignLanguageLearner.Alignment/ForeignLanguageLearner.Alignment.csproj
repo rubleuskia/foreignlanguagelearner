@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.S3" Version="4.0.2.1" />
+    <PackageReference Include="AWSSDK.ECS" Version="4.0.0.1" />
+    <PackageReference Include="AWSSDK.StepFunctions" Version="4.0.0.1" />
+    <ProjectReference Include="../ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.Alignment.Tests" />
+  </ItemGroup>
+</Project>

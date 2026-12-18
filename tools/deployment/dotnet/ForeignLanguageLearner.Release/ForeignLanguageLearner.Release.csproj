@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.Core" Version="4.0.3.3" />
+    <PackageReference Include="AWSSDK.ECR" Version="4.0.1" />
+    <Compile Include="../../../../backend/dotnet/ForeignLanguageLearner.Billing/AppleTrustRoots.cs" Link="AppleTrustRoots.cs" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.Release.Tests" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.CloudControl" />
+  </ItemGroup>
+</Project>

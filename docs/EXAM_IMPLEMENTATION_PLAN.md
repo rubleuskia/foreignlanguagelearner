@@ -1,5 +1,7 @@
 # План встраивания экзаменов в приложение и бэкенд
 
+> Historical implementation record. Pre-migration Python paths and test commands below refer to the code at the documented review date. The current backend is described in [the .NET backend guide](../backend/dotnet/README.md).
+
 Дата требований: 17 ноября 2026. Реализация начата 18 ноября: нативный экран, локальный серверный импорт, попытки, синхронизация и AI-транспорт. Текущий статус и команды запуска: [EXAMS.md](EXAMS.md). Ниже сохранены исходные требования и критерии; развёртывание и live AI не считаются выполненными наличием кода.
 
 ## Принятые требования
@@ -28,7 +30,7 @@
 | Личный AI-маршрут | `ContextAnalysisService.swift`, `OpenAIContextAnalysisProvider.swift`, `OpenAIWordExplanationProvider.swift`, `OpenAIAPIKeyStore.swift` | Тот же HTTP-клиент, Responses API, Keychain и выбранные настройки. Запрос экзамена имеет другую схему и инструкции. |
 | Облачный AI-маршрут | `BackendTranslationProvider.swift`, `CloudSession.swift`, `CloudRequestLedger`; `backend/translation/{api,contract,service,provider}.py` | Расширить реестр типов запросов новым видом, сохранив авторизацию, idempotency, восстановление результата, отмену и `outcome_unknown`. |
 | Операторский серверный AI-маршрут | `backend/private_cloud/api.py`, `provider.py` | Уже использует `backend.translation.provider.OpenAIProvider` и общую проверку model/reasoning. Это отдельная операторская авторизация; её нельзя незаметно смешивать с подписочной `CloudSession`. |
-| Контракт оцифровки | `tools/exam-digitizer/exam_digitizer.py`, `exam.schema.json`, профили и аудиоутилиты | Использовать проверенный пакет как вход серверного импорта, а не повторно извлекать PDF в момент открытия экзамена пользователем. |
+| Контракт оцифровки | `ForeignLanguageLearner.ExamDigitizer`, `exam.schema.json`, профили и аудиоутилиты | Использовать проверенный пакет как вход серверного импорта. |
 
 План не выбирает новые облачные ресурсы, сервисы или способ их развёртывания. Сначала фиксируются доменные интерфейсы и их проверки. Ни один из перечисленных ниже новых API-маршрутов ещё не реализован.
 

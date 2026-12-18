@@ -83,7 +83,8 @@ An activation outage keeps the purchase recoverable and suppresses another purch
 Sandbox/Xcode transactions cannot activate production service. Local StoreKit test purchases are not
 accepted by the real server; injected signed fixtures/transport tests exercise offline recovery.
 
-The server verifies App Store signatures with Apple's official library, expected app/environment,
+The C# Billing service verifies App Store signatures with the reviewed Apple root certificates,
+online OCSP for the intermediate and leaf certificates, and the expected app/environment,
 product allowlist and unique subscription-chain owner. Every sync/event reconciles current Apple
 status, including grace/refund/revocation. A signed old transaction cannot regrant access. Stale
 projections stop admissions after one hour; background reconciliation starts after 30 minutes.
@@ -145,27 +146,38 @@ admission limits, quotas and kill switches remain in place.
 ## Build and synthesize only
 
 ```sh
-python3 -m venv /tmp/fll-cloud
-/tmp/fll-cloud/bin/pip install --require-hashes -r backend/billing/requirements.lock
-/tmp/fll-cloud/bin/pip install -r backend/billing/requirements-dev.txt
-PYTHON=/tmp/fll-cloud/bin/python bash scripts/test-cloud-contracts.sh
-cd infra/alignment && npm ci && npm test
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- test-cloud
 ```
 
-The script uses Java 17 and AWS DynamoDB Local in a temporary directory (no AWS account), including
-real concurrent transaction tests. Moto covers other isolated AWS/Apple failure paths. No live purchase
+The test command uses Java 17 and AWS DynamoDB Local in a temporary directory, including
+real concurrent transaction tests. C# tests with isolated AWS adapters and local certificate/OCSP fixtures cover other service and Apple verification failure paths. No live purchase
 or inference credentials are needed. CI runs these checks and the existing aligner regression suite.
 
-Obtain reviewed DER roots from [Apple PKI](https://www.apple.com/certificateauthority/). Build a fresh
-Linux Python 3.12 x86_64 Lambda asset, checking independently reviewed SHA-256 fingerprints:
+Obtain reviewed DER roots from [Apple PKI](https://www.apple.com/certificateauthority/).
+Build a fresh Linux x86_64 .NET 11 Billing ZIP using the independently reviewed
+SHA-256 fingerprint of each certificate:
 
 ```sh
-python3 scripts/build-cloud.py --apple-roots /absolute/path/to/reviewed-roots \
-  --root-sha256 REVIEWED_DER_SHA256 --output /tmp/fll-cloud-asset
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- package-billing \
+  --apple-roots /absolute/path/to/reviewed-roots --root-sha256 REVIEWED_DER_SHA256 \
+  --output /tmp/fll-billing.zip
+dotnet test backend/dotnet/ForeignLanguageLearner.Billing.Tests
 ```
 
-Repeat the fingerprint flag for all packaged `.cer` files. The artifact vendors hash-locked Apple and
-AWS SDK dependencies and includes every server module; it does not contain private keys.
+The Billing ZIP includes the reviewed public roots. Secrets Manager supplies
+App Store and Sign in with Apple credentials. The verifier tests use a test CA,
+ES256 signatures and an HTTP OCSP responder.
+
+Build the Translation ZIP for the API, stream dispatcher, inference worker and
+maintenance worker. Both .NET 11 ZIPs include a Linux x86_64 runtime and use
+`provided.al2023`.
+
+```sh
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- package-translation \
+  --output /tmp/fll-translation.zip
+```
+
+Paid alignment uses the Linux Lambda ZIP from `package-alignment` for its API, finalizer, and scheduled reconciliation.
 
 Secrets Manager configuration, separately for each environment:
 
@@ -181,7 +193,7 @@ Apple team/key IDs belong to environment configuration. Synthesize without an al
 ```sh
 cd infra/alignment
 npm run synth:cloud -- \
-  -c stage=dev -c cloudAsset=/tmp/fll-cloud-asset \
+  -c stage=dev -c billingAsset=/tmp/fll-billing.zip -c translationAsset=/tmp/fll-translation.zip \
   -c appleClientId=YOUR_GROUPED_APPLE_SERVICES_ID -c appleTeamId=YOUR_TEAM_ID \
   -c appleSignInKeyId=YOUR_LOGIN_KEY_ID -c appleSignInSecretArn=COMPLETE_LOGIN_SECRET_ARN \
   -c appleApiSecretArn=COMPLETE_APP_STORE_SECRET_ARN -c openaiSecretArn=COMPLETE_PROVIDER_SECRET_ARN \
@@ -198,7 +210,8 @@ After a future authorized environment exists, generate the ignored public iOS re
 outputs; never reuse sandbox endpoints in a production build:
 
 ```sh
-python3 scripts/configure-cloud-ios.py --outputs /path/to/cdk-outputs.json --stage dev \
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- configure-cloud-ios \
+  --outputs /path/to/cdk-outputs.json --stage dev \
   --products YOUR_PRODUCT_ID --privacy-url https://YOUR_HOST/privacy \
   --terms-url https://YOUR_HOST/terms --support-url https://YOUR_HOST/support
 xcodegen generate
