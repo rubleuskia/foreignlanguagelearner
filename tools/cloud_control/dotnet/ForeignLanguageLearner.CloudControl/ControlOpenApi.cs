@@ -88,7 +88,7 @@ internal static class ControlOpenApi
         if (value["use_saved_token"] is { } saved && saved.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
             throw new ControlError("Некорректный выбор авторизации.");
         var token = Maybe(value, "authorization");
-        if (string.IsNullOrEmpty(token)) token = value["use_saved_token"]?.GetValue<bool>() != false ? ControlHealth.Token(config) : null;
+        if (string.IsNullOrEmpty(token)) token = value["use_saved_token"]?.GetValue<bool>() != false ? await ControlHealth.Token(config) : null;
         else if (token.StartsWith("Bearer ", StringComparison.Ordinal)) token = token[7..];
         if (token is { Length: > 16384 } || token?.Any(char.IsWhiteSpace) == true) throw new ControlError("Некорректный bearer token.");
         var key = Maybe(value, "idempotency_key");

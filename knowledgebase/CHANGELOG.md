@@ -1,3 +1,12 @@
+## 2026-12-18 — Cloud Control keeps a 30-day operator session
+
+- `operator-login --session-output` saves the operator client ID and refresh
+  token (mode 600). Cloud Control accepts that file as its access token file
+  and exchanges it for a 15-minute access token when tests run, so smoke checks
+  no longer need a password sign-in before every deploy.
+- The operator Cognito client's refresh token validity rises from 1 day to
+  30 days; access and ID tokens stay at 15 minutes. This also lengthens
+  operator app sessions.
 ## 2026-12-18 — Catalog accepts Wolne Lektury audio from object storage
 
 - Wolne Lektury moved audio media (mp3/ogg/daisy) to its OVH Object Storage

@@ -128,4 +128,21 @@ public sealed class ControlTests
         Assert.Equal("[\"v1\",\"v2\"]", state["tags"]!.ToJsonString());
         Assert.Equal(2, ControlJson.Array(cached, "tags").Count);
     }
+
+    [Fact]
+    public void SavedSessionsAreRecognisedAndAccessTokensPassThrough()
+    {
+        var refresh = new string('r', 40);
+        Assert.Equal(("6lsol40jf4", refresh), ControlHealth.Session($$"""{"client_id":"6lsol40jf4","refresh_token":"{{refresh}}"}"""));
+        Assert.Null(ControlHealth.Session("eyJraWQiOiJ.access.token"));
+    }
+
+    [Theory]
+    [InlineData("""{"client_id":"abc"}""")]
+    [InlineData("""{"client_id":"a/b","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}""")]
+    [InlineData("""{"client_id":"abc","refresh_token":"short"}""")]
+    [InlineData("""{"client_id":"abc","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr","extra":1}""")]
+    [InlineData("{not json")]
+    public void MalformedSessionsAreRejected(string text) =>
+        Assert.Throws<ControlError>(() => ControlHealth.Session(text));
 }

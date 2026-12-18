@@ -11,7 +11,12 @@ internal static class OperatorLogin
         var options = ReleaseArguments.Parse(arguments);
         var client = options.Required("--client-id");
         var username = options.Optional("--username") ?? "operator";
-        var output = Path.GetFullPath(options.Required("--output"));
+        // --output keeps a 15-minute access token; --session-output keeps the refresh token so Cloud Control can mint access tokens
+        // itself until the refresh token expires (OperatorStack RefreshTokenValidity).
+        var access = options.Optional("--output");
+        var session = options.Optional("--session-output");
+        if ((access is null) == (session is null)) throw new ArgumentException("Supply exactly one of --output or --session-output");
+        var output = Path.GetFullPath(access ?? session!);
         options.RequireComplete();
         if (File.Exists(output)) throw new IOException("Choose a new access-token file");
         if (Console.IsInputRedirected) throw new InvalidOperationException("Run the login in an interactive terminal");
@@ -42,10 +47,31 @@ internal static class OperatorLogin
         }
         await using var stream = new FileStream(output, file);
         await using var writer = new StreamWriter(stream);
-        await writer.WriteAsync(token);
-        Console.WriteLine($"Access token saved to {output}");
-        Console.WriteLine($"Expires in {auth["ExpiresIn"]?.GetValue<int>() ?? 900} seconds");
+        if (session is null)
+        {
+            await writer.WriteAsync(token);
+            Console.WriteLine($"Access token saved to {output}");
+            Console.WriteLine($"Expires in {auth["ExpiresIn"]?.GetValue<int>() ?? 900} seconds");
+            return 0;
+        }
+        if (auth["RefreshToken"]?.GetValue<string>() is not { Length: > 0 } refresh) throw new InvalidOperationException("Cognito returned no refresh token");
+        await writer.WriteAsync(Session(client, refresh));
+        Console.WriteLine($"Operator session saved to {output}");
+        Console.WriteLine("Cloud Control refreshes access tokens from it until the refresh token expires");
         return 0;
+    }
+
+    internal static string Session(string client, string refresh) =>
+        new JsonObject { ["client_id"] = client, ["refresh_token"] = refresh }.ToJsonString();
+
+    /// <summary>Exchanges a saved operator session for a fresh access token and its lifetime in seconds.</summary>
+    internal static async Task<(string Token, int Seconds)> Refresh(string client, string refresh, CancellationToken cancellation = default)
+    {
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        var value = await Call(http, "InitiateAuth", new { ClientId = client, AuthFlow = "REFRESH_TOKEN_AUTH", AuthParameters = new { REFRESH_TOKEN = refresh } });
+        if (value["AuthenticationResult"] is not JsonObject auth || auth["AccessToken"]?.GetValue<string>() is not { Length: > 0 } token)
+            throw new InvalidOperationException("Cognito returned no access token for the saved session");
+        return (token, auth["ExpiresIn"]?.GetValue<int>() ?? 900);
     }
 
     private static async Task<JsonObject> Call(HttpClient http, string method, object request)
