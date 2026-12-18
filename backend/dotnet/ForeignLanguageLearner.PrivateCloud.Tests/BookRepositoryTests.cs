@@ -1,0 +1,61 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Amazon;
+using Amazon.Runtime;
+using Amazon.S3;
+using ForeignLanguageLearner.Cloud;
+using ForeignLanguageLearner.Tests;
+using Xunit;
+
+namespace ForeignLanguageLearner.PrivateCloud.Tests;
+
+public sealed class BookRepositoryTests
+{
+    [LocalDynamoFact]
+    public async Task BookUploadKeepsTheRequestDigestAndQueuesThePinnedVersionOnce()
+    {
+        await using var local = new LocalDynamo();
+        var table = await local.Create("books", "owner", "job_id");
+        var repository = new BookRepository(local.Client, table, TimeProvider.System);
+        const string key = "34964dea-8646-463f-abc1-94d3431ebcb0";
+        var input = JsonSerializer.SerializeToElement(new { title = " Łódź ", language = "pl", size_bytes = 123, sha256 = new string('a', 64) });
+        var row = await repository.Create(key, input, default);
+        Assert.Equal("ab8241da12b138926a80c9240e7ea361ed6ae7d445e91c5a53ff631f5dfae62c", row["fingerprint"]!.ToString());
+        Assert.True(JsonNode.DeepEquals(row, await repository.Create(key.ToUpperInvariant(), input, default)));
+        var uploaded = await repository.Change(row, "uploaded", 0, new JsonObject { ["input_version"] = "object-version" }, default);
+        var queued = await repository.Change(uploaded, "queued", 5, null, default);
+        Assert.Equal("active", queued["dispatch_state"]!.ToString());
+        Assert.Equal("object-version", queued["input_version"]!.ToString());
+        Assert.Equal("STATE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() => repository.Change(uploaded, "queued", 5, null, default))).Code);
+        var page = await repository.Page(null, default);
+        var published = Assert.Single(page["jobs"]!.AsArray());
+        Assert.Null(published!["input_version"]);
+        Assert.Null(published["sha256"]);
+        Assert.Equal("queued", published["status"]!.ToString());
+    }
+
+    [Fact]
+    public async Task UploadSignatureBindsSizeChecksumAndEncryption()
+    {
+        using var s3 = new AmazonS3Client(new AmazonS3Config
+        {
+            RegionEndpoint = RegionEndpoint.EUNorth1,
+            DefaultAWSCredentials = new BasicAWSCredentials("test-key", "test-secret"),
+        });
+        var row = new JsonObject
+        {
+            ["owner"] = "system", ["job_id"] = new string('a', 64), ["status"] = "awaiting_upload",
+            ["sha256"] = new string('b', 64), ["size_bytes"] = 1024,
+        };
+        var response = await BookFunctions.Upload(s3, "fll-test-bucket", row, TimeProvider.System);
+        var uri = new Uri(response["url"]!.ToString());
+        Assert.Equal("https", uri.Scheme);
+        var query = Uri.UnescapeDataString(uri.Query);
+        Assert.Contains("X-Amz-Credential=test-key/", query);
+        var signed = query.Split('&').Single(part => part.Contains("X-Amz-SignedHeaders=", StringComparison.Ordinal));
+        foreach (var header in new[] { "content-length", "content-type", "x-amz-checksum-sha256", "x-amz-sdk-checksum-algorithm", "x-amz-server-side-encryption" })
+            Assert.Contains(header, signed);
+        Assert.Equal("application/zip", response["headers"]!["content-type"]!.ToString());
+        Assert.Equal("AES256", response["headers"]!["x-amz-server-side-encryption"]!.ToString());
+    }
+}

@@ -4,7 +4,7 @@
 
 The supplied Wolne Lektury edition contains `lalka.epub` and a ZIP with 39 MP3 recordings narrated by Albert Osik. Total audio duration is 115,449.952449 seconds (32 h 04 min 10 s); the longest track is about 158 minutes. Inputs and generated book artifacts remain local and are not committed to the repository.
 
-`epub_text.py --profile wolne-lektury` follows the OPF spine and produces 44 reading sections plus an index of 18 excluded publisher/annotation documents. Five standalone book/volume title sections are excluded from audio matching. The actual correspondence is:
+`epub-text --profile wolne-lektury` in AlignmentTools follows the OPF spine and produces 44 reading sections plus an index of 18 excluded publisher/annotation documents. Five standalone book/volume title sections are excluded from audio matching. The actual correspondence is:
 
 | Audio tracks | EPUB documents | Content |
 | --- | --- | --- |

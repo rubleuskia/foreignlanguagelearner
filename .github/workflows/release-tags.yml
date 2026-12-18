@@ -23,8 +23,11 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
       - name: Create immutable version tag for the tested main commit
-        run: bash scripts/tag-verified-main.sh
+        run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- tag-verified-main
         env:
           RELEASE_EVENT: ${{ github.event.workflow_run.event }}
           RELEASE_BRANCH: ${{ github.event.workflow_run.head_branch }}

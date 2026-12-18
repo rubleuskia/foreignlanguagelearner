@@ -6,10 +6,16 @@ Choose the first stage in settings; no Apple parameters are required. Older veri
 contain that assembly and are filtered out. The subscription-specific procedure below applies to
 the second stage. Do not fill Apple fields with dummy values.
 
-From the repository root, run `bash scripts/cloud-control.sh` and open **http://127.0.0.1:8767**.
-Python 3.12+, Node/npm, Git and authenticated GitHub CLI (`gh auth login`) are required. The launcher
-creates an ignored local environment with the existing hash-locked dependencies. It never deploys on
-startup. The loopback-only service is for a trusted local OS user; do not expose it through a proxy.
+From the repository root, run:
+
+```sh
+dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl
+```
+
+Open **http://127.0.0.1:8767**. The .NET 11 SDK, AWS CLI, Node/npm, Git and
+authenticated GitHub CLI (`gh auth login`) are required. Python is used when
+building a historical verified deployment tag containing its original Python
+Lambda packager. The dashboard listens on loopback.
 
 ## Connect AWS
 
@@ -138,11 +144,11 @@ alignment usage, 5xx/logs and prepared deployment changes. See
 Swagger Execute can submit real API work and is never run automatically.
 
 ```sh
-python -m unittest tools.cloud_control.test_control tools.cloud_control.test_observability scripts.test_alignment_benchmark -v
+dotnet test tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl.Tests
 node --check tools/cloud_control/web/app.js
 node --check tools/cloud_control/web/monitor.js
 node --check tools/cloud_control/web/swagger.js
-bash -n scripts/cloud-control.sh scripts/tag-verified-main.sh
+dotnet test tools/deployment/dotnet/ForeignLanguageLearner.Release.Tests
 ```
 
 Tests use fake AWS/HTTPS/GitHub, a disposable local Git origin and temporary HTTP server; no AWS

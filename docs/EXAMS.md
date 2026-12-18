@@ -27,25 +27,20 @@ revision. Перепаковка отчёта не перепривязывае�
 
 ## Импорт и локальный запуск
 
-Установить зависимости в отдельное Python-окружение:
-
-```sh
-python3 -m venv /private/tmp/exam-venv
-/private/tmp/exam-venv/bin/python -m pip install -r tools/exam-digitizer/requirements.txt
-```
+Используется .NET 11 SDK из корневого `global.json`.
 
 Импорт проверяет схему, идентификаторы, страницы, баллы, исходники, артефакты и
 revision, подготавливает отдельную копию и атомарно публикует её в каталоге:
 
 ```sh
-/private/tmp/exam-venv/bin/python scripts/exam-pilot.py \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- local \
   --storage-root /Users/arublevsky/dev/ExamSources/backend-pilot import \
   /Users/arublevsky/dev/ExamSources/generated/pl-b1-2024-06-adults-v1
-/private/tmp/exam-venv/bin/python scripts/exam-pilot.py \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- local \
   --storage-root /Users/arublevsky/dev/ExamSources/backend-pilot serve --port 8774
 ```
 
-Для раздельных dry-run/commit используется `python -m backend.exams.cli --help`.
+Для раздельных dry-run/commit используется `dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- --help`.
 Хранилище — SQLite с транзакциями/WAL и неизменяемые файлы ревизий в явно указанной
 постоянной папке. Нет неявного хранения пользовательских данных в `/tmp`.
 Локальный сервер слушает только `127.0.0.1`. Токен создаётся в `.local-api-token`
@@ -55,7 +50,7 @@ revision, подготавливает отдельную копию и атом
 После Debug-сборки приложение можно подключить к этому API:
 
 ```sh
-/private/tmp/exam-venv/bin/python scripts/exam-pilot.py \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- local \
   --storage-root /Users/arublevsky/dev/ExamSources/backend-pilot launch-simulator \
   --device SIMULATOR_UUID --app /absolute/path/ForeignLanguageLearner.app
 ```

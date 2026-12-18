@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace ForeignLanguageLearner.Exams;
 
 /// <summary>Application operations; identity is supplied by the authenticated transport.</summary>
-public sealed class ExamApplicationService(IExamStore store, TimeProvider clock)
+public sealed partial class ExamApplicationService(IExamStore store, TimeProvider clock)
 {
     private const int MaxRetries = 8;
 
@@ -157,11 +157,14 @@ public sealed class ExamApplicationService(IExamStore store, TimeProvider clock)
     private static string NormalizeUuid(string value) => Guid.TryParse(value, out var guid) ? guid.ToString("D") : throw new ExamException("INVALID_EXAM_UUID");
     private static string[] StringArray(JsonArray values) => values.Select(v => v is JsonValue j && j.TryGetValue<string>(out var s) ? s : throw new ExamException("INVALID_EXAM_SECTION_SELECTION")).ToArray();
 
-    public static string Fingerprint(JsonNode value)
+    public static string Fingerprint(JsonNode value) =>
+        Convert.ToHexStringLower(SHA256.HashData(new UTF8Encoding(false, true).GetBytes(Canonical(value))));
+
+    public static string Canonical(JsonNode value)
     {
         var json = new StringBuilder();
         WriteCanonical(value, json);
-        return Convert.ToHexStringLower(SHA256.HashData(new UTF8Encoding(false, true).GetBytes(json.ToString())));
+        return json.ToString();
     }
 
     private static void WriteCanonical(JsonNode? value, StringBuilder output)

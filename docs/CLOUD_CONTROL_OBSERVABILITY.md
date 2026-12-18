@@ -1,6 +1,6 @@
 # Cloud Control diagnostics and manual API tests
 
-Run `bash scripts/cloud-control.sh` and open http://127.0.0.1:8767. Diagnostics stay in the
+Run `dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl` and open http://127.0.0.1:8767. Diagnostics stay in the
 existing local server; startup never deploys AWS or submits inference. Configure the project ID,
 `eu-north-1` and an authenticated SDK profile in Settings. STS must match the configured project.
 
@@ -70,32 +70,17 @@ incur normal AWS read/API charges. Keep the service bound to loopback and state 
 ## Validation
 
 ```sh
-python -m unittest tools.cloud_control.test_control tools.cloud_control.test_observability scripts.test_alignment_benchmark -v
+dotnet test tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl.Tests
 node --check tools/cloud_control/web/app.js
 node --check tools/cloud_control/web/monitor.js
 node --check tools/cloud_control/web/swagger.js
 ```
 
-Tests use botocore operation validation, moto, bounded local HTTP servers and fake upstream calls:
-pagination, decimal arithmetic, scoped discovery, partial/denied reads, plan invalidation,
-credential redaction, route/path guards, auth selection, HTTP 500 forwarding and no retries.
-They never deploy or invoke paid inference. For reproducible browser QA without AWS:
-
-```sh
-python -m tools.cloud_control.test_web_fixture --port 8770
-```
-
-Add `--delay 3` to inspect foreground loading indicators during tab navigation, refresh and
-pagination. `--fail-source costs` simulates a failed read to verify cleanup. The shared header
-spinner and affected buttons stay busy until foreground requests complete; routine background
-status polling is silent. A manual refresh joins an already-running status read without creating
-a duplicate request.
-
-That separate server labels every page **OFFLINE TEST**, disables operation execution and returns
-fixture telemetry/manual responses. It is not evidence of real spend or deployment health.
-Browser acceptance covers all diagnostic sections, S3 pagination, Swagger Execute 200/500 and
-desktop/mobile layout. Live reads require a renewed AWS session and cannot establish long-book
-alignment quality or successful deployment of a candidate release.
+The C# tests run the loopback server with a private temporary directory and a
+local AWS CLI fixture, and check configuration, token and origin guards,
+discovery, storage, OpenAPI, plan invalidation and credential redaction.
+Live diagnostic reads require a configured AWS session. The frontend keeps the
+existing loading indicators and background refresh behavior.
 
 Live read-only acceptance on 2026-11-14 succeeded for resource discovery, S3 listings, retained
 legacy alignment records, Cost Explorer/Free Tier, CloudWatch metrics/access logs and live routes.

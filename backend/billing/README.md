@@ -26,8 +26,9 @@ the immutable Apple subject when it is not returned by GetUser. A revoked old to
 account merely by refreshing it: a new Apple login with a later auth_time is required. Permanent deleted
 tombstones cannot reactivate. Server account tokens remain stable across devices and legitimate recovery.
 
-Only explicit auto-renewable products with PURCHASED ownership are supported. Official Apple SDK 3.1.2
-verifies reviewed roots and online certificate state. Restore cannot silently rebind an original chain to
+Only explicit auto-renewable products with PURCHASED ownership are supported. The C# Billing
+verifier checks App Store chains against reviewed Apple roots and verifies online OCSP responses.
+Restore cannot silently rebind an original chain to
 another account. A valid old transaction/event cannot undo a later refund: synchronization always queries
 current App Store status, checks grace info and conditionally updates the projection by revision. Expiry
 is checked independently of delivery; stale projections require reconciliation after one hour.
@@ -50,10 +51,10 @@ Use the commands in the [runbook](../../docs/PAID_CLOUD_OPERATIONS.md). Tests ex
 cryptographic certificate/JWS and RSA identity signatures, wrong environments/subjects, duplicate and
 out-of-order events, concurrent projections, expiry/grace/refunds, deletion races, manual deletion,
 revoked sessions and fresh recovery. AWS DynamoDB Local also verifies real transaction behavior;
-Moto isolates the other service dependencies. No real purchase or provider key is used by tests.
+Local DynamoDB and isolated SDK adapters exercise the persistence and service dependencies. No real purchase or provider key is used by tests.
 
 Foundation, billing, translation and optional paid alignment are separate stacks under the
-`infra/alignment/bin/cloud.ts` entry point. Foundation/billing/translation synthesize without an alignment
+`cloud` entry point in `ForeignLanguageLearner.Infrastructure`. Foundation/billing/translation synthesize without an alignment
 image. Separate roles keep public webhooks away from credentials, account deletion away from provider
 keys, inference away from alignment media and alignment workers away from billing/provider secrets.
 All publish/configure/deploy/real-sandbox steps remain external acceptance gates, not completed work.

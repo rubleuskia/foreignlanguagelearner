@@ -1,30 +1,34 @@
 # Exam domain API and durable storage
 
-`backend.exams.service.Service(storage_root, now=time.time)` is the persistent domain service. `storage_root` must be an explicitly selected durable directory. It contains `exams.sqlite3`, immutable `packages/{exam_id}/{revision}/` directories and prepared `imports/{import_id}/` directories. SQLite uses WAL, foreign keys, immediate write transactions and FULL synchronous writes. There is no in-memory repository or implicit temporary-disk fallback.
+The C# `ExamApplicationService` uses `IExamStore` to persist revisions and attempts.
+The local administrative host uses `LocalExamStore(storageRoot)` in
+`ForeignLanguageLearner.Exams.Admin`. The explicitly selected durable directory
+contains `exams.sqlite3`, immutable `packages/{exam_id}/{revision}/` directories
+and prepared `imports/{import_id}/` directories. SQLite uses WAL, foreign keys,
+immediate write transactions and FULL synchronous writes. The cloud host uses
+`DynamoExamStore` and version-pinned S3 objects.
 
-The local HTTP server and deployed runtime are separate adapters. The presence of this domain implementation does not establish a production cloud filesystem, deployment or live AI verification. `backend.exams.runtime` requires explicit `EXAM_STORAGE_ROOT`; an unconfigured runtime returns `EXAMS_NOT_CONFIGURED`.
-
-## Public Python methods
+## Application and administrative methods
 
 | Method | Result / responsibility |
 | --- | --- |
-| `dry_run(owner, package_dir)` | Copies and verifies a complete source-linked package into persistent staging; returns `import_id`, `manifest_digest`, `content_digest`, exam/revision, structure summary, action, errors and warnings. Does not publish the catalog. |
-| `commit(owner, import_id, transaction_id, expected_manifest_digest)` | Revalidates prepared bytes, publishes a complete immutable revision and updates its catalog pointer in one database transaction. Replays of the same transaction return the same result. |
-| `catalog()` | `{schema_version: "1.1", exams: [...]}` containing one published revision per exam. Called behind the authenticated API adapter. |
-| `student_package(exam_id, revision=None)` | `{schema_version: "1.1", exam: <student projection>, audio: <student projection>}`. Omitted revision resolves the catalog pointer; explicit old revisions remain readable. |
-| `resolve_asset(exam_id, revision, source_id)` | Trusted transport-only `{path: Path, bytes, sha256, media_type}` after integrity verification. Only `paper` and `audio` are accessible. Never JSON-serialize the local path to a student. |
-| `download_metadata(exam_id, revision, source_id)` | `{download_path, bytes, sha256, media_type}`. The relative path points to the same authenticated origin's `/sources/{source_id}/content` endpoint. |
-| `create_attempt(owner, payload)` | Creates or returns an idempotent owner-scoped attempt pinned to an immutable revision. |
-| `get_attempt(owner, attempt_id)` | Snapshot, including server time and any server-side deadline transition. Other owners receive a not-found error. |
-| `list_attempts(owner)` | `{attempts: [snapshot, ...]}` for this owner only. |
-| `update_attempt(owner, attempt_id, payload)` | Optimistic, idempotent patch of responses/progress. Never accepts edits to a submitted section. |
-| `submit_attempt(owner, attempt_id, payload)` | Submits one selected section or all selected sections and computes deterministic scores from the server's keys. AI tasks remain pending until a separate result is recorded. |
-| `assessment_context(owner, attempt_id, task_id)` | Private execution context `{exam, task, responses, attempt}`. Requires a source-bound, bounded AI task in an already submitted selected section. Never expose this full context as the active student package. |
-| `assessment_input(owner, attempt_id, task_id, feedback_language="pl")` | Authorized after-submit `{request, contract}` for the personal-key route, prepared with the shared source-bound contract. Does not run AI. |
-| `record_assessment(owner, attempt_id, task_id, result, provenance, *, server_verified=False)` | Validates and stores a task-level score/rationale, revision and contract fingerprint, then refreshes the aggregate result. Default origin is `client_personal_key`; only trusted server code can set `server_verified=True`. |
-| `handle(route, owner, payload=None, params=None, query=None)` | Convenience wrapper over `backend.exams.api.handle(service, route, owner, body, params, query)`. Returns domain values; transport chooses HTTP response handling. |
+| `LocalExamStore.Prepare(owner, packageDir)` | Copies and verifies a complete source-linked package into persistent staging; returns `import_id`, `manifest_digest`, `content_digest`, exam/revision, structure summary, action, errors and warnings. Does not publish the catalog. |
+| `LocalExamStore.Commit(owner, importId, transactionId, expectedManifestDigest)` | Revalidates prepared bytes, publishes a complete immutable revision and updates its catalog pointer in one database transaction. Replays of the same transaction return the same result. |
+| `ExamApplicationService.Catalog()` | `{schema_version: "1.1", exams: [...]}` containing one published revision per exam. Called behind the authenticated API adapter. |
+| `StudentPackage(examId, revision)` | `{schema_version: "1.1", exam: <student projection>, audio: <student projection>}`. Omitted revision resolves the catalog pointer; explicit old revisions remain readable. |
+| `LocalExamStore.ResolveAsset(examId, revision, sourceId)` | Trusted transport-only `{path: Path, bytes, sha256, media_type}` after integrity verification. Only `paper` and `audio` are accessible. Never JSON-serialize the local path to a student. |
+| `PublicDownload(examId, revision, sourceId)` | `{download_path, bytes, sha256, media_type}`. The relative path points to the same authenticated origin's `/sources/{source_id}/content` endpoint. |
+| `CreateAttempt(owner, payload)` | Creates or returns an idempotent owner-scoped attempt pinned to an immutable revision. |
+| `GetAttempt(owner, attemptId)` | Snapshot, including server time and any server-side deadline transition. Other owners receive a not-found error. |
+| `ListAttempts(owner)` | `{attempts: [snapshot, ...]}` for this owner only. |
+| `Mutate(owner, attemptId, payload, submit: false)` | Optimistic, idempotent patch of responses/progress. Never accepts edits to a submitted section. |
+| `Mutate(owner, attemptId, payload, submit: true)` | Submits one selected section or all selected sections and computes deterministic scores from the server's keys. AI tasks remain pending until a separate result is recorded. |
+| `Internal assessment context` | Private execution context `{exam, task, responses, attempt}`. Requires a source-bound, bounded AI task in an already submitted selected section. Never expose this full context as the active student package. |
+| `AssessmentInput(owner, attemptId, taskId, feedbackLanguage)` | Authorized after-submit `{request, contract}` for the personal-key route, prepared with the shared source-bound contract. Does not run AI. |
+| `RecordAssessment(owner, attemptId, taskId, result, provenance, serverVerified)` | Validates and stores a task-level score/rationale, revision and contract fingerprint, then refreshes the aggregate result. Default origin is `client_personal_key`; only trusted server code can set `server_verified=True`. |
+| `ExamHttpApi.Route` | API Gateway transport adapter; the local host exposes the same student endpoints through ASP.NET Core. |
 
-Owner identity is supplied by the authenticated transport, not by the request body. `ExamError` inherits `backend.cloud.errors.CloudError` and has `code`, `status`, and optional `details`. Import methods require operator/admin authorization at the transport boundary; a normal subscription route must not expose filesystem import to students merely because they have an owner ID.
+Owner identity is supplied by the authenticated transport, not by the request body. `ExamException` carries a code, HTTP status and optional details. Import methods require operator/admin authorization at the transport boundary; a normal subscription route must not expose filesystem import to students merely because they have an owner ID.
 
 ## Import and revision contract
 
@@ -37,11 +41,11 @@ The content revision is recomputed from canonical exam JSON without its revision
 CLI, from the repository root:
 
 ```sh
-python -m backend.exams.cli --storage-root /absolute/durable/path --owner operator \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- local --storage-root /absolute/durable/path --owner operator \
   dry-run /absolute/exam/package
-python -m backend.exams.cli --storage-root /absolute/durable/path --owner operator \
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- local --storage-root /absolute/durable/path --owner operator \
   commit --import-id IMPORT_UUID --transaction-id TRANSACTION_UUID --manifest-digest PREPARED_DIGEST
-python -m backend.exams.cli --storage-root /absolute/durable/path --owner operator catalog
+dotnet run --project backend/dotnet/ForeignLanguageLearner.Exams.Admin -- local --storage-root /absolute/durable/path --owner operator catalog
 ```
 
 The exact import HTTP bodies are `{package_dir: "/absolute/path"}` for dry-run and `{transaction_id, expected_manifest_digest}` for commit. The local loopback server accepts these administrative operations behind its explicit bearer token; this is not a remote-upload implementation.
@@ -117,4 +121,4 @@ Results are immutable per submitted task: an identical replay is a no-op, a conf
 
 ## Verification
 
-`python -m unittest backend.exams.test_service -v` uses self-contained small source-integrity fixtures derived from the committed curated profile, without generated output folders or external source downloads. It checks durable restart, staged/published integrity, immutable revisions and transport repacks, source projection privacy, owner isolation, optimistic/idempotent changes, device takeover, deadlines, partial submission, numeric partial credit and assessment readiness/provenance. Actual PDF/audio editorial review belongs to the original digitization pipeline, not those unit fixtures.
+`dotnet test backend/dotnet/ForeignLanguageLearner.Exams.ContractTests` uses self-contained small source-integrity fixtures derived from the committed curated profile, without generated output folders or external source downloads. It checks durable restart, staged/published integrity, immutable revisions and transport repacks, source projection privacy, owner isolation, optimistic/idempotent changes, device takeover, deadlines, partial submission, numeric partial credit and assessment readiness/provenance. Actual PDF/audio editorial review belongs to the original digitization pipeline, not those unit fixtures.

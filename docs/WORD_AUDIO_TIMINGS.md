@@ -43,10 +43,10 @@ Limits: 10 MB per sidecar, 50 MB combined; book ZIP limits continue to apply. Au
 
 ## Preparing data without rerunning recognition
 
-Ordinary `batch_align.py` publishing now includes compact sidecars from its saved alignment reports. To upgrade a previously generated unpacked book:
+Ordinary `batch-align` publishing now includes compact sidecars from its saved alignment reports. To upgrade a previously generated unpacked book:
 
 ```sh
-python3 tools/subtitle-aligner/word_timings.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- word-timings \
   --book /path/to/existing/book \
   --alignment-directory /path/to/results/tracks \
   --output /path/to/new.book.zip

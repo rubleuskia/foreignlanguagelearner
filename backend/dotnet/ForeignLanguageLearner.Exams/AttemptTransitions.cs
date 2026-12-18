@@ -133,7 +133,7 @@ public static class AttemptTransitions
             Obj(data, "section_deadlines")[id] = Iso(now.AddSeconds(limit.Value));
     }
 
-    private static void Refresh(JsonObject data, JsonObject exam)
+    internal static void Refresh(JsonObject data, JsonObject exam)
     {
         var submitted = Strings(data, "submitted_section_ids").ToArray();
         var result = submitted.Length == 0 ? null : ExamGrading.Grade(exam, Obj(data, "responses"), submitted, Obj(data, "assessments"));
@@ -145,7 +145,7 @@ public static class AttemptTransitions
     private static ExamException Conflict(string code, JsonObject data, DateTimeOffset now) =>
         new(code, 409, new JsonObject { ["current_version"] = Int(data, "version"), ["attempt"] = Snapshot(data, now) });
     private static JsonObject Section(JsonObject exam, string id) => Objects(exam, "sections").First(s => Str(s, "id") == id);
-    private static string Iso(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+    internal static string Iso(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
     private static JsonObject Obj(JsonObject parent, string key) => parent[key] as JsonObject ?? throw new InvalidDataException($"Missing object: {key}");
     private static JsonArray Arr(JsonObject parent, string key) => parent[key] as JsonArray ?? throw new InvalidDataException($"Missing array: {key}");
     private static IEnumerable<JsonObject> Objects(JsonObject parent, string key) => Arr(parent, key).Select(node => node as JsonObject ?? throw new InvalidDataException($"Invalid object in {key}"));

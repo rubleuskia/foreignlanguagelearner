@@ -6,7 +6,7 @@ under [the benchmark procedure](ALIGNMENT_BENCHMARKS.md). A local x86 image
 run on the ARM development host took 213 seconds to transcribe 26.1 seconds of audio and was stopped;
 it does not establish Fargate performance. The local experiment did not produce a completed benchmark. Native measurements below replace it.
 
-The separate `bin/benchmark.ts` assembly creates one private versioned/encrypted S3 bucket, a VPC
+The C# `benchmark` assembly creates one private versioned/encrypted S3 bucket, a VPC
 with one verified Stockholm public subnet and S3 gateway endpoint, a security group without inbound
 rules, an ECS cluster/task definition, scoped task/execution roles and a seven-day log group.
 There is no API, NAT gateway, ECS service or application data table. Tasks use 2 vCPU, 8 GiB,
@@ -25,14 +25,14 @@ evidence, not an independently timed gold reference; do not commit the recording
 
 ```sh
 cd infra/alignment
-node_modules/.bin/cdk --app 'npx ts-node bin/benchmark.ts' synth --no-lookups --json \
+node_modules/.bin/cdk --app 'dotnet run --project ../dotnet/ForeignLanguageLearner.Infrastructure -- benchmark' synth --no-lookups --json \
   -c benchmarkProject=YOUR_PROJECT_ID -c benchmarkZone=YOUR_VERIFIED_STOCKHOLM_ZONE \
   -c workerRepositoryName=fll-alignment-worker \
   -c workerImageDigest=sha256:YOUR_PUBLISHED_IMAGE_DIGEST \
   --output /absolute/path/new-benchmark-assembly > /absolute/path/benchmark-template.json
 ```
 
-Inspect the generated IAM policies and resources. `npm test` checks the absence of an API, ECS
+Inspect the generated IAM policies and resources. The .NET infrastructure tests check the absence of an API, ECS
 service, NAT gateway, Lambda and bootstrap dependency, plus the private bucket/task envelope.
 CDK synthesis/type checks and AWS ValidateTemplate passed for the prepared development template.
 These checks do not prove quotas, service availability or provisioning permissions. Separate
@@ -51,10 +51,10 @@ aws cloudformation deploy --profile fll-control --region eu-north-1 \
   --tags Purpose=fll-audio-benchmark
 ```
 
-From the repository root, use the project virtual environment with boto3 installed:
+From the repository root, run the .NET release tool with the configured AWS CLI profile.
 
 ```sh
-.cloud-control/venv/bin/python scripts/alignment-benchmark-aws.py \
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- alignment-benchmark-aws \
   --project YOUR_PROJECT_ID --audio /absolute/path/polish-300s.wav \
   --text /absolute/path/matching-transcript.txt --output /absolute/path/new-aws-evidence \
   --allow-untimed-words
@@ -62,9 +62,9 @@ From the repository root, use the project virtual environment with boto3 install
 
 The example measures the existing review-required mode. Omit `--allow-untimed-words` to test strict
 word timings; the initial strict pilot run failed on zero-duration words and is retained separately.
-The controller refuses another active run, uploads hashed input/driver files, and starts exactly
-three sequential cold tasks. Each driver downloads/verifies fixtures, loads the bundled model,
-probes actual duration and executes the real base/guided engine. Logs with source material stay
+The controller checks for active tasks, uploads hashed inputs and starts three sequential cold
+tasks. Each image runs its bundled C# measurement entrypoint. It verifies fixture checksums,
+probes duration and invokes the base/guided alignment engine. Logs with source material stay
 in private S3 evidence. It saves outputs and measurement failures without inference retries.
 The engine alarm is 15 minutes; the controller attempts to stop a task after 20 minutes including
 startup/pull. Keep the controller running; stop operations and network failures can delay teardown.
@@ -91,7 +91,7 @@ stack/bucket identity against retained local evidence, refuses active tasks, cle
 temporary bucket's object versions, then requests deletion of that stack:
 
 ```sh
-.cloud-control/venv/bin/python scripts/cleanup-alignment-benchmark.py \
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- cleanup-alignment-benchmark \
   --project YOUR_PROJECT_ID --evidence /absolute/path/new-aws-evidence
 aws cloudformation wait stack-delete-complete --profile fll-control --region eu-north-1 \
   --stack-name ForeignLanguageLearnerAudioBenchmark

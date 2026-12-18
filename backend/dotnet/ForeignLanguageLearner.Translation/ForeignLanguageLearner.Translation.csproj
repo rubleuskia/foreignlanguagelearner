@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.Core" Version="4.0.3.3" />
+    <PackageReference Include="AWSSDK.DynamoDBv2" Version="4.0.0.3" />
+    <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.0.1" />
+    <PackageReference Include="AWSSDK.SQS" Version="4.0.0.1" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Storage/ForeignLanguageLearner.Exams.Storage.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.Translation.Tests" />
+  </ItemGroup>
+</Project>

@@ -188,7 +188,7 @@ Private S3 bucket, Block Public Access, bucket-owner-enforced ownership, TLS-onl
 
 Use a dedicated VPC with public subnet, public IPv4 assigned to Fargate, no inbound security-group rules, outbound HTTPS and required DNS; no listener in worker. This avoids a permanently charged NAT Gateway. Restrict S3 access via a gateway endpoint policy where configured. Do not silently replace this with paid interface endpoints or NAT. Public IPv4, ECR storage/pulls, logs and scheduled Lambda calls still cost money when inference is idle.
 
-Provision infrastructure once, not per job. Use **AWS CDK in TypeScript** under `infra/alignment/` and Python Lambda handlers under `backend/alignment/`. Pin dependencies and use immutable image digests/state-machine versions. Regional stacks include operational alarms; configure account-level AWS Budgets alerts separately before launch because Stockholm rejects `AWS::Budgets::Budget` in CloudFormation. No credentials or AWS account IDs hardcoded in committed source.
+Provision infrastructure once. The AWS CDK stack is defined in C# in `infra/dotnet/`, and the Lambda handlers are in `backend/dotnet/ForeignLanguageLearner.Alignment/`. Pin dependencies, image digests and state-machine versions. Regional stacks include operational alarms. Configure AWS Budgets alerts separately before launch because Stockholm rejects `AWS::Budgets::Budget` in CloudFormation.
 
 Do not retain the previous US-region illustrative dollar totals as Stockholm pricing. Before release, record target-region rates and measured task runtime in `docs/ALIGNMENT_BENCHMARKS.md`:
 

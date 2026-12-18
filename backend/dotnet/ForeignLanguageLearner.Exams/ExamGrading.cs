@@ -121,14 +121,38 @@ public static class ExamGrading
             throw new ExamException("TOO_MANY_EXAM_TOKENS");
     }
 
+    public static void ValidateMembership(JsonObject item)
+    {
+        var grading = Obj(item, "grading");
+        var pattern = TokenPattern(grading);
+        var accepted = Arr(grading, "accepted_answers");
+        var matcher = new Regex($"\\A(?:{pattern})\\z", TokenOptions(grading), TimeSpan.FromSeconds(1));
+        if (Str(item, "response_type") != "text" || accepted.Count == 0 ||
+            accepted.Any(node => node is not JsonValue value || !value.TryGetValue<string>(out var text) || !matcher.IsMatch(text)))
+            throw new InvalidDataException("Membership rules need explicit tokens matching the source alphabet and text input");
+        if (accepted.Select(node => NormalizeToken(node!.GetValue<string>(), grading)).Distinct(StringComparer.Ordinal).Count() != accepted.Count ||
+            Number(item, "max_score_units") % accepted.Count != 0)
+            throw new InvalidDataException("Membership points must divide exactly across distinct accepted tokens");
+        if ((grading["max_tokens"]?.GetValue<int>() ?? accepted.Count) != accepted.Count)
+            throw new InvalidDataException("Token capacity must match the original answer slots");
+    }
+
     private static HashSet<string> Tokens(string value, JsonObject grading)
     {
-        var pattern = grading["token_pattern"]?.GetValue<string>() ?? "[0-9]+";
-        if (pattern != "[0-9]+" && !Regex.IsMatch(pattern, @"^\[[A-Z]-[A-Z]\]\z", RegexOptions.CultureInvariant))
-            throw new InvalidDataException("Invalid token pattern in validated exam");
-        var flags = RegexOptions.CultureInvariant | (Bool(grading, "ignore_case") ? RegexOptions.IgnoreCase | RegexOptions.ECMAScript : RegexOptions.None);
-        return Regex.Matches(value, pattern, flags, TimeSpan.FromSeconds(1)).Select(match => NormalizeToken(match.Value, grading)).ToHashSet(StringComparer.Ordinal);
+        return Regex.Matches(value, TokenPattern(grading), TokenOptions(grading), TimeSpan.FromSeconds(1))
+            .Select(match => NormalizeToken(match.Value, grading)).ToHashSet(StringComparer.Ordinal);
     }
+
+    private static string TokenPattern(JsonObject grading)
+    {
+        var pattern = grading["token_pattern"]?.GetValue<string>() ?? "[0-9]+";
+        if (pattern != "[0-9]+" && (!Regex.IsMatch(pattern, @"^\[[A-Z]-[A-Z]\]\z", RegexOptions.CultureInvariant) || pattern[1] > pattern[3]))
+            throw new InvalidDataException("Token pattern must be ASCII digits or an uppercase letter range");
+        return pattern;
+    }
+
+    private static RegexOptions TokenOptions(JsonObject grading) =>
+        RegexOptions.CultureInvariant | (Bool(grading, "ignore_case") ? RegexOptions.IgnoreCase | RegexOptions.ECMAScript : RegexOptions.None);
 
     private static string NormalizeToken(string value, JsonObject grading) => Bool(grading, "ignore_case") ? value.ToUpperInvariant() : value;
 

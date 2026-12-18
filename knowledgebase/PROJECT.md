@@ -136,7 +136,7 @@ CI for release tagging omits UI discovery/execution while requiring backend, uni
 full-workflow success remain required for verified main release tags. Main push CI is grouped by
 commit/event so subsequent merges cannot cancel its verification; only superseded PR checks are cancelled. Test products are bound to
 source/Xcode/architecture; per-shard reports expose failures and incomplete coverage. Local reproduction:
-`scripts/ci_ios.py`; execution/diagnostics: `docs/IOS_CI.md`.
+`IosCi.cs` in the .NET release tool; execution/diagnostics: `docs/IOS_CI.md`.
 
 ## Translation request configuration
 
@@ -149,7 +149,7 @@ login does not itself route native translations to the private operator API.
 
 ## Local cloud operations
 
-`bash scripts/cloud-control.sh` opens a local-only production control panel at 127.0.0.1:8767. It uses
+`dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl` opens a local-only production control panel at 127.0.0.1:8767. It uses
 named AWS profiles in `eu-north-1` (Stockholm) to inspect prod stacks/releases/alarms, prepare exact verified-main CI tags, manually
 deploy or redeploy older tags and run opt-in API suites. No AWS credentials enter the browser, no
 deployment occurs automatically and code rollback never restores databases. Main push CI success
@@ -252,10 +252,18 @@ configured subscription backend. Media, saved dictionary data and reading vocabu
 
 - `App/` — SwiftUI UI, SwiftData models, playback, import, transcript, dictionary, and learning services.
 - `Tests/` — unit and UI tests.
-- `tools/subtitle-aligner/` — local TXT + audio alignment utility.
-- `backend/alignment/` — cloud alignment domain logic, Lambda handlers and OpenAPI contract.
-- `backend/cloud/`, `backend/billing/`, `backend/translation/` and `backend/paid_alignment/` — undeployed identity, Apple billing, durable inference/usage and account-only alignment; admissions default disabled.
-- `infra/alignment/` — independent CDK entry points/assertions for gated alignment and undeployed account/billing foundation.
+- `tools/subtitle-aligner/` — C# local TXT/audio and batch book utilities, EPUB extraction, word timings, plus direct Python alignment inference.
+- `ForeignLanguageLearner.sln` — .NET 11 backend, infrastructure, tools and tests.
+  Exam audio transcription runs through `ForeignLanguageLearner.ExamDigitizer`
+  with a local Stable-ts/PyTorch subprocess. The release utility handles CI,
+  iOS signing and Lambda packaging. Classroom/local administrative import uses
+  the Exams.Admin .NET host and shared source-linked package validator.
+- `backend/alignment/` — public alignment OpenAPI contract.
+- `backend/dotnet/` — Exams, Billing, Translation, shared Cloud contracts, Private Cloud, Catalog and Book Alignment.
+  The Alignment project contains the public, operator and paid APIs, the finalizer and the scheduled reconciliation.
+  The Linux worker uses C# for S3, job state and validation and calls the local Python aligner for inference.
+- `infra/dotnet/` — C# CDK assemblies and assertions for exam web, subscriptions, the operator backend, alignment and the private benchmark.
+- `infra/alignment/` — pinned CDK command-line tool and entry configuration.
 - `docs/` — detailed operational and feature documentation.
 - `project.yml` — XcodeGen source of truth.
 - `.github/workflows/` and `fastlane/` — CI and release automation.

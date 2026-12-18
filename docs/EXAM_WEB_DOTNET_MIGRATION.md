@@ -1,17 +1,15 @@
 # Exam website and .NET migration: implementation checkpoint
 
-This document describes work in progress. The test website is **not deployed**;
-the .NET AWS host and store have not yet been compiled or verified against AWS.
-The web renderer and IndexedDB require browser acceptance. Do not publish this
-checkpoint or route iOS traffic to it.
+This document describes work in progress. The .NET AWS host builds and packages
+locally. The test website still awaits AWS integration and browser acceptance,
+including offline IndexedDB. Production iOS traffic uses the existing backend.
 
 ## Decisions
 
 - First website: exams, attempts and results, free after email/password sign-in.
   Apple sign-in is deferred.
-- The new API uses .NET 10; Python may remain where a component depends on
-  Python libraries, such as audio/ML processing. The other existing server
-  modules still need to be migrated and verified.
+- The server modules and tooling now use .NET 11. Python remains in the direct
+  Stable-ts and guided alignment inference process and the exam ASR model.
 - A separate test stack, Cognito pool, DynamoDB table and versioned S3 bucket
   prevent the test site from changing the current operator environment.
 - A browser signs in through Cognito hosted login using authorization code and
@@ -21,9 +19,8 @@ checkpoint or route iOS traffic to it.
 
 ## Boundaries still to close
 
-1. Restore the NuGet dependencies for `ForeignLanguageLearner.Exams.Aws`, build
-   and test the DynamoDB/S3 adapter and authentication host. The assistant's
-   restricted environment currently cannot reach `api.nuget.org`.
+1. Verify the AWS store and authentication host against the test environment.
+   The local solution build and exam parity checks run with NuGet Audit enabled.
 2. Verify Cognito configuration, API JWT claims, CORS, object checksums, signed
    URLs, optimistic conditional writes and transaction/idempotency behavior in
    an isolated test project before exposing test users to the stack.
@@ -43,23 +40,24 @@ checkpoint or route iOS traffic to it.
 
 ## Test infrastructure
 
-The CDK entry point is `infra/alignment/bin/exam-web.ts`. The stack constrains
+The C# CDK entry point is `infra/dotnet/cdk.json`. The stack constrains
 regional resources to `eu-north-1`, creates a separate student pool and storage,
 uses CloudFront OAC for the website, and requires a JWT on each API route.
 Its generated `config.json` contains public endpoint/client identifiers only.
 The stack permits self-registration and must remain a test environment until
 the acceptance work above is complete.
 
-Restore dependencies and build the Lambda package when NuGet access is available:
+Build the Linux x64 Lambda package from the repository root, then synthesize
+locally with the CDK CLI and an explicit student domain prefix:
 
 ```sh
-cd /Users/arublevsky/dev/foreignlanguagelearner/.worktrees/dotnet-exam-website/backend/dotnet
-dotnet restore ForeignLanguageLearner.Exams.Aws/ForeignLanguageLearner.Exams.Aws.csproj
-cd ../..
-./scripts/build-exam-web-dotnet.sh
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- package-exam-web
+npm ci --prefix infra/alignment
+cd infra/dotnet
+../alignment/node_modules/.bin/cdk synth --no-lookups -c examWebLambdaZip=../../build/exam-web/exam-web-lambda.zip -c examWebDomainPrefix=fll-exam-test-example
 ```
 
-The script writes `build/exam-web/exam-web-lambda.zip`. A globally unique Cognito
+The release command writes `build/exam-web/exam-web-lambda.zip`. A globally unique Cognito
 domain prefix and the zip path are required by the CDK entry point. Do not deploy
 until the unverified boundaries above have been addressed. In particular, a
 successful CDK synthesis does not verify the package or the live application.
@@ -67,8 +65,6 @@ successful CDK synthesis does not verify the package or the live application.
 Local checks:
 
 ```sh
-python3 backend/dotnet/test_projection_parity.py
-python3 backend/dotnet/test_http_smoke.py
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- test-cloud
 node --test web/exams/*.test.mjs
-cd infra/alignment && npm test
 ```

@@ -49,23 +49,25 @@ brew install ffmpeg
 python3 -m venv tools/subtitle-aligner/.venv
 source tools/subtitle-aligner/.venv/bin/activate
 python -m pip install -r tools/subtitle-aligner/requirements.txt
-python tools/subtitle-aligner/align.py --help
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- align --help
 ```
 
 On Linux, install FFmpeg using your package manager instead of Homebrew. GPU users should install an appropriate PyTorch build following its official instructions before installing the requirements.
 
 The engine is pinned to `stable-ts==2.19.1`. Transitive dependencies are not fully locked; the environment is not claimed to be reproducible across all platforms. After validating your environment, capture it with `python -m pip freeze` if you need a record of the exact installed versions.
 
-The first run downloads the selected Whisper model. Later runs reuse its cache. Set `--model-dir tools/subtitle-aligner/.cache` to keep weights in an ignored directory inside this utility. Without this option, the engine uses its normal cache location. Audio and text processing happens locally; dependency/model downloads need internet access. Preload the model before working offline.
+The first inference run downloads the selected Whisper model. Later runs reuse its cache. Set `--model-dir tools/subtitle-aligner/.cache` to keep weights in an ignored directory inside this utility. Without this option, the engine uses its normal cache location. Audio and text processing happens locally; dependency/model downloads need internet access. Preload the model before working offline.
 
 The utility's `.venv/`, `.cache/`, `samples/`, `output/`, and Python bytecode are ignored by Git. Put personal books and generated artifacts in those locations rather than committing them.
+
+Set `FLL_ALIGNMENT_PYTHON` to the interpreter inside the ML virtual environment if it is not already active. The .NET command invokes `align.py` as a model process and owns the files, timing checks and export.
 
 ## First conversion
 
 Start with a short excerpt and its exact narration. For example, put `excerpt.txt` and `excerpt.mp3` in `tools/subtitle-aligner/samples/`, then run:
 
 ```sh
-python tools/subtitle-aligner/align.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- align \
   --text tools/subtitle-aligner/samples/excerpt.txt \
   --audio tools/subtitle-aligner/samples/excerpt.mp3 \
   --language pl \
@@ -88,7 +90,7 @@ Some engines assign zero duration to punctuation or short spoken words. By defau
 For example, after preparing matching narration and text:
 
 ```sh
-python tools/subtitle-aligner/align.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- align \
   --text tools/subtitle-aligner/samples/latarnik-alignment.txt \
   --audio tools/subtitle-aligner/samples/latarnik-narration.wav \
   --language pl --model base --guided --allow-untimed-words \
@@ -123,7 +125,7 @@ The automatic cleanup only removes BOM characters, normalizes Unicode, and colla
 When the book is supplied as a DRM-free EPUB, extract its reading text before alignment:
 
 ```sh
-python3 tools/subtitle-aligner/epub_text.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- epub-text \
   --epub /path/to/book.epub \
   --output /path/to/new-extraction
 ```
@@ -132,8 +134,7 @@ The extractor reads the OPF **spine order**, rather than sorting chapter filenam
 `transcript.txt`, numbered UTF-8 files under `sections/`, and `epub-index.json` with source EPUB
 hash, metadata, original XHTML paths, headings, word counts and reasons for skipped documents.
 Inline emphasis and punctuation remain joined correctly; semantic footnotes, note references,
-navigation, hidden content and soft hyphens are removed. It uses Python's standard library and
-loads no speech model. Existing output directories are refused.
+navigation, hidden content and soft hyphens are removed. The .NET extractor runs without a speech model. Existing output directories are refused.
 
 For EPUBs from Wolne Lektury, add `--profile wolne-lektury`. This explicitly selects their
 `book-text` content, removes numbered annotation links and fundraising blocks, and excludes their
@@ -213,7 +214,7 @@ ffmpeg -i tools/subtitle-aligner/samples/book.mp3 \
 Prepare the TXT for precisely that interval. If importing the **excerpt audio**, leave `--offset 0`. If importing the **original full audio**, use `--offset 600` so the generated cues start at the matching position in the full recording:
 
 ```sh
-python tools/subtitle-aligner/align.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- align \
   --text tools/subtitle-aligner/samples/chapter-excerpt.txt \
   --audio tools/subtitle-aligner/samples/chapter-excerpt.wav \
   --offset 600 \
@@ -266,7 +267,7 @@ Pauses between cues intentionally have no active highlight. Review unusually sho
 
 Files:
 
-- `epub_text.py`: dependency-free spine-ordered EPUB extraction and source/skip index.
+- `epub-text`: dependency-free spine-ordered EPUB extraction and source/skip index.
 - `test_epub_text.py`: reading order, notes, inline text, publisher cleanup and unsafe-path tests.
 - `align.py`: command-line interface, engine adapter, validation, cue grouping, and serializers.
 - `guided.py`: rough-transcription anchors and bounded passage alignment for long recordings.
@@ -277,7 +278,7 @@ Run the tests from the repository root without installing ML dependencies:
 
 ```sh
 python3 -m unittest discover -s tools/subtitle-aligner -v
-python3 tools/subtitle-aligner/align.py --help
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- align --help
 ```
 
 The CLI test uses a **fake engine** and dummy audio. It verifies file generation and error handling, not speech recognition quality. A real-engine smoke test must also be performed in an installed environment with matching speech and text. For release-quality Polish evaluation, use a manually checked Polish excerpt and listen to the output; synthetic English smoke tests are insufficient to establish Polish accuracy.
@@ -288,10 +289,10 @@ Changes to subtitle serialization should also be checked against the app's actua
 
 ## Multi-track audiobook batch
 
-`batch_align.py` consumes an unpacked `foreign-language-learner.book` v1 directory. The manifest must contain a verified `textMapping` and one contiguous, half-open `textRange` for every track. It validates all paths, text ranges, hashes, and audio inputs before loading one model and then processes tracks sequentially with local timestamps:
+`batch-align` consumes an unpacked `foreign-language-learner.book` v1 directory. The manifest must contain a verified `textMapping` and one contiguous, half-open `textRange` for every track. It validates all paths, text ranges, hashes, and audio inputs before loading one model and then processes tracks sequentially with local timestamps:
 
 ```sh
-python3 tools/subtitle-aligner/batch_align.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- batch-align \
   --manifest /path/to/unpacked-book/manifest.json \
   --output /path/to/new-output
 ```
@@ -301,7 +302,7 @@ Complete success produces `batch-report.json`, per-track diagnostics, an importa
 To realign one track while reusing fingerprint-matched successful artifacts from an earlier output:
 
 ```sh
-python3 tools/subtitle-aligner/batch_align.py \
+dotnet run --project tools/subtitle-aligner/dotnet/ForeignLanguageLearner.AlignmentTools -- batch-align \
   --manifest /path/to/unpacked-book/manifest.json \
   --previous-output /path/to/previous-output \
   --track-id 008 \

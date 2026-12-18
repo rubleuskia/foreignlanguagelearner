@@ -11,13 +11,12 @@ no oral tasks. Do not substitute invented questions.
 
 ## Install and build
 
-Run from the repository root. Python 3.11+ is required. The ordinary build needs no
-model, AWS credentials, or network once the downloaded source archive is available.
+Run from the repository root with the .NET 11 SDK and Poppler (`pdfinfo`,
+`pdftotext` and `pdftoppm` on the executable search path). The package build
+reads the local source archive and reviewed profile.
 
 ```sh
-python3 -m venv /private/tmp/exam-digitizer-venv
-/private/tmp/exam-digitizer-venv/bin/pip install -r tools/exam-digitizer/requirements.txt
-/private/tmp/exam-digitizer-venv/bin/python tools/exam-digitizer/exam_digitizer.py build \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- build \
   --profile /Users/arublevsky/dev/ExamSources/profiles/b1-2024-06.json \
   --sources-root /Users/arublevsky/dev/ExamSources \
   --audio-alignment /private/tmp/exam-digitizer-audio/aligned/audio.json \
@@ -73,7 +72,7 @@ boundaries, see [the batch guide](BATCH.md).
 Extract evidence directly from another archive selection:
 
 ```sh
-/private/tmp/exam-digitizer-venv/bin/python tools/exam-digitizer/exam_digitizer.py extract \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- extract \
   --sources-root /Users/arublevsky/dev/ExamSources \
   --year 2024 --session '22-23 czerwca' --level B2 \
   --output /private/tmp/exam-b2-evidence
@@ -94,9 +93,9 @@ existing aligner, and bind all cached data to the original audio hash.
 ## Local simulation
 
 ```sh
-/private/tmp/exam-digitizer-venv/bin/python tools/exam-digitizer/exam_digitizer.py validate \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- validate \
   /Users/arublevsky/dev/ExamSources/generated/pl-b1-2024-06-adults-v1
-/private/tmp/exam-digitizer-venv/bin/python tools/exam-digitizer/exam_digitizer.py serve \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- serve \
   /Users/arublevsky/dev/ExamSources/generated/pl-b1-2024-06-adults-v1 --port 8773
 ```
 
@@ -132,7 +131,7 @@ with read-only progress and no pause/seek controls. After a forced interruption,
 the saved position. Browser controls are not a proctoring/anti-tampering boundary.
 
 For future native assessment, reuse the existing translation integration's captured provider,
-model, reasoning settings and credential route. `ai_assessment.py` prepares source-bound
+model, reasoning settings and credential route. The C# `AssessmentContract` prepares source-bound
 requests and validates exactly `{score_units, rationale}`; the web interface performs no AI
 request. The native/backend changes and locally persisted, cross-device synchronized attempts
 are described in [the implementation plan](../../docs/EXAM_IMPLEMENTATION_PLAN.md).
@@ -142,7 +141,8 @@ are described in [the implementation plan](../../docs/EXAM_IMPLEMENTATION_PLAN.m
 To inventory remaining PDF presentation in an external archive:
 
 ```sh
-python tools/exam-digitizer/presentation_audit.py /Users/arublevsky/dev/ExamSources/generated \
+dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- presentation-audit \
+  --packages-root /Users/arublevsky/dev/ExamSources/generated \
   --output /private/tmp/exam-presentation-inventory.json
 ```
 
@@ -152,13 +152,13 @@ inline fields and known incompatible native control contracts. Original PDFs and
 illustrations remain valid evidence. Passing this structural gate is not semantic or audio
 acceptance and does not publish anything.
 
-`native_gaps.py PROFILE --output NEW_PROFILE` prepares conservative numbered-gap candidates.
+The `native-gaps PROFILE --output NEW_PROFILE` command prepares conservative numbered-gap candidates.
 It requires a one-to-one match with existing response labels and verifies reversible text
 substitution; it neither derives answers nor certifies the candidate. Review task boundaries,
 readability, examples, banks, keys and input limits against original pages before building.
 
 ```sh
-/private/tmp/exam-digitizer-venv/bin/python -m unittest discover -s tools/exam-digitizer -p 'test*.py' -v
+dotnet test tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer.Tests
 node tools/exam-digitizer/web/test.mjs
 ```
 

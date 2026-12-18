@@ -1,5 +1,7 @@
 # AWS alignment backend — code review report
 
+> Historical implementation record. Pre-migration Python paths and test commands below refer to the code at the documented review date. The current backend is described in [the .NET backend guide](../backend/dotnet/README.md).
+
 > Historical review of commit `de8eed6`, preserved from local work. Findings and verification below describe that snapshot, not current main. Revalidate before treating them as open defects. This document does not authorize deployment.
 
 ## Assignment

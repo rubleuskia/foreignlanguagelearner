@@ -77,6 +77,7 @@ DerivedData/
 
 # JetBrains IDE
 .idea/
+*.sln.DotSettings.user
 
 # Python bytecode
 __pycache__/
@@ -85,6 +86,15 @@ __pycache__/
 # .NET build outputs
 /backend/dotnet/**/bin/
 /backend/dotnet/**/obj/
+/tools/exam-digitizer/dotnet/**/bin/
+/tools/exam-digitizer/dotnet/**/obj/
+/tools/deployment/dotnet/**/bin/
+/tools/deployment/dotnet/**/obj/
+/tools/cloud_control/dotnet/**/bin/
+/tools/cloud_control/dotnet/**/obj/
+/infra/dotnet/**/bin/
+/infra/dotnet/**/obj/
+/infra/dotnet/cdk.out/
 /web/exams/config.json
 
 # Environment-specific cloud endpoints and Apple product configuration (never needed for local/BYOK use)
@@ -100,3 +110,7 @@ App/Configuration/CloudConfiguration.plist
 
 # Local terminal session recordings
 /typescript
+
+# Local .NET alignment tools
+tools/subtitle-aligner/dotnet/**/bin/
+tools/subtitle-aligner/dotnet/**/obj/

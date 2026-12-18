@@ -1,2 +1,0 @@
--r requirements.txt
-moto[dynamodb]==5.1.17

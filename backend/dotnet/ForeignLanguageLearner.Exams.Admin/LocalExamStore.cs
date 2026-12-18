@@ -1,0 +1,340 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
+using ForeignLanguageLearner.Exams.Packages;
+using static ForeignLanguageLearner.Exams.Packages.ExamPackageValidation;
+using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
+
+namespace ForeignLanguageLearner.Exams.Admin;
+
+public sealed class LocalExamStore : IExamStore
+{
+    private readonly string root;
+    private readonly string connectionString;
+    private const string Schema = """
+CREATE TABLE IF NOT EXISTS imports(
+ import_id TEXT PRIMARY KEY, owner TEXT NOT NULL, manifest_digest TEXT NOT NULL,
+ exam_id TEXT NOT NULL, revision TEXT NOT NULL, package_path TEXT NOT NULL,
+ summary_json TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'prepared',
+ result_json TEXT, created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS revisions(
+ exam_id TEXT NOT NULL, revision TEXT NOT NULL, content_digest TEXT NOT NULL,
+ manifest_digest TEXT NOT NULL, package_path TEXT NOT NULL,
+ exam_json TEXT NOT NULL, audio_json TEXT, created_at REAL NOT NULL,
+ PRIMARY KEY(exam_id,revision)
+);
+CREATE TABLE IF NOT EXISTS catalog(
+ exam_id TEXT PRIMARY KEY, revision TEXT NOT NULL,
+ FOREIGN KEY(exam_id,revision) REFERENCES revisions(exam_id,revision)
+);
+CREATE TABLE IF NOT EXISTS import_transactions(
+ owner TEXT NOT NULL, transaction_id TEXT NOT NULL, import_id TEXT NOT NULL,
+ manifest_digest TEXT NOT NULL, result_json TEXT NOT NULL,
+ PRIMARY KEY(owner,transaction_id)
+);
+CREATE TABLE IF NOT EXISTS attempts(
+ owner TEXT NOT NULL, attempt_id TEXT NOT NULL,
+ exam_id TEXT NOT NULL, revision TEXT NOT NULL, version INTEGER NOT NULL,
+ data_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL,
+ PRIMARY KEY(owner,attempt_id),
+ FOREIGN KEY(exam_id,revision) REFERENCES revisions(exam_id,revision)
+);
+CREATE TABLE IF NOT EXISTS attempt_changes(
+ owner TEXT NOT NULL, attempt_id TEXT NOT NULL, change_id TEXT NOT NULL,
+ request_digest TEXT NOT NULL, PRIMARY KEY(owner,attempt_id,change_id),
+ FOREIGN KEY(owner,attempt_id) REFERENCES attempts(owner,attempt_id)
+);
+CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at DESC);
+""";
+
+    public LocalExamStore(string storageRoot)
+    {
+        root = RealPath(storageRoot);
+        Directory.CreateDirectory(root);
+        connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(root, "exams.sqlite3"), DefaultTimeout = 30, ForeignKeys = true,
+        }.ToString();
+        using var db = Open();
+        Execute(db, null, "PRAGMA journal_mode=WAL");
+        Execute(db, null, Schema);
+    }
+
+    private SqliteConnection Open()
+    {
+        var db = new SqliteConnection(connectionString);
+        db.Open();
+        Execute(db, null, "PRAGMA synchronous=FULL");
+        return db;
+    }
+
+    public JsonObject Prepare(string owner, string packageRoot)
+    {
+        ValidateOwner(owner);
+        var package = ImportPackage.Load(packageRoot);
+        var id = Guid.NewGuid().ToString();
+        var staged = Path.Combine(root, "imports", id);
+        try
+        {
+            Directory.CreateDirectory(staged);
+            foreach (var artifact in package.Artifacts.Select(row => Text(row, "path")).Append("artifact-manifest.json"))
+            {
+                var target = ImportPackage.RelativeFile(staged, artifact);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                using var input = File.OpenRead(ImportPackage.RelativeFile(package.Root, artifact));
+                using var output = new FileStream(target, FileMode.CreateNew);
+                input.CopyTo(output);
+                output.Flush(flushToDisk: true);
+            }
+            if (ImportPackage.Load(staged).ManifestDigest != package.ManifestDigest)
+                throw new ExamException("EXAM_PACKAGE_CHANGED_DURING_IMPORT", 409);
+            using var db = Open();
+            using var tx = db.BeginTransaction();
+            Execute(db, tx, "INSERT INTO imports(import_id,owner,manifest_digest,exam_id,revision,package_path,summary_json,created_at) VALUES($id,$owner,$digest,$exam,$revision,$path,$summary,$now)",
+                ("id", id), ("owner", owner), ("digest", package.ManifestDigest), ("exam", package.ExamId), ("revision", package.Revision),
+                ("path", staged), ("summary", package.Summary.ToJsonString()), ("now", Now()));
+            var existing = Scalar(db, tx, "SELECT 1 FROM revisions WHERE exam_id=$exam AND revision=$revision",
+                ("exam", package.ExamId), ("revision", package.Revision)) is not null;
+            tx.Commit();
+            var preview = package.Preview(existing ? "unchanged" : "publish_revision");
+            preview["import_id"] = id;
+            return preview;
+        }
+        catch
+        {
+            DeleteStage(staged);
+            throw;
+        }
+    }
+
+    public JsonObject Commit(string owner, string importId, string transactionId, string digest)
+    {
+        ValidateOwner(owner);
+        importId = Uuid(importId);
+        transactionId = Uuid(transactionId);
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        var prior = Row(db, tx, "SELECT import_id,manifest_digest,result_json FROM import_transactions WHERE owner=$owner AND transaction_id=$id",
+            ("owner", owner), ("id", transactionId));
+        if (prior is not null)
+        {
+            if (prior[0] != importId || prior[1] != digest) throw new ExamException("IMPORT_TRANSACTION_CONFLICT", 409);
+            return Parse(prior[2]!);
+        }
+        var pending = Row(db, tx, "SELECT manifest_digest,exam_id,revision,package_path,state,result_json FROM imports WHERE owner=$owner AND import_id=$id",
+            ("owner", owner), ("id", importId)) ?? throw new ExamException("EXAM_IMPORT_NOT_FOUND", 404);
+        if (pending[0] != digest) throw new ExamException("EXAM_IMPORT_DIGEST_CONFLICT", 409);
+        var (examId, revision, staged) = (pending[1]!, pending[2]!, pending[3]!);
+        JsonObject result;
+        if (pending[4] == "committed") result = Parse(pending[5]!);
+        else
+        {
+            var final = Path.Combine(root, "packages", examId, revision);
+            // Recover a moved package if a previous process stopped before committing the database.
+            var package = ImportPackage.Load(Directory.Exists(staged) ? staged : final);
+            if (package.ManifestDigest != digest || package.ExamId != examId || package.Revision != revision)
+                throw new ExamException("EXAM_PACKAGE_CHANGED_AFTER_DRY_RUN", 409);
+            var existing = Row(db, tx, "SELECT exam_json,audio_json FROM revisions WHERE exam_id=$exam AND revision=$revision",
+                ("exam", examId), ("revision", revision));
+            if (existing is not null)
+            {
+                if (!JsonNode.DeepEquals(Parse(existing[0]!), package.Exam) ||
+                    !JsonNode.DeepEquals(existing[1] is { } audio ? Parse(audio) : null, package.Audio))
+                    throw new ExamException("IMMUTABLE_EXAM_REVISION_CONFLICT", 409);
+            }
+            else
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(final)!);
+                if (Directory.Exists(final))
+                {
+                    var recovered = ImportPackage.Load(final);
+                    if (recovered.Revision != package.Revision)
+                        throw new ExamException("EXAM_CONTENT_STORAGE_CONFLICT", 409);
+                }
+                else Directory.Move(staged, final);
+                Execute(db, tx, "INSERT INTO revisions VALUES($exam,$revision,$revision,$digest,$path,$json,$audio,$now)",
+                    ("exam", examId), ("revision", revision), ("digest", digest), ("path", final),
+                    ("json", package.Exam.ToJsonString()), ("audio", package.Audio?.ToJsonString()), ("now", Now()));
+                Execute(db, tx, "INSERT INTO catalog VALUES($exam,$revision) ON CONFLICT(exam_id) DO UPDATE SET revision=excluded.revision",
+                    ("exam", examId), ("revision", revision));
+            }
+            result = new JsonObject
+            {
+                ["import_id"] = importId, ["exam_id"] = examId, ["revision"] = revision, ["manifest_digest"] = digest,
+                ["state"] = "committed", ["content_unchanged"] = existing is not null,
+            };
+            Execute(db, tx, "UPDATE imports SET state='committed',result_json=$result WHERE import_id=$id",
+                ("result", result.ToJsonString()), ("id", importId));
+        }
+        Execute(db, tx, "INSERT INTO import_transactions VALUES($owner,$id,$import,$digest,$result)",
+            ("owner", owner), ("id", transactionId), ("import", importId), ("digest", digest), ("result", result.ToJsonString()));
+        tx.Commit();
+        DeleteStage(staged);
+        return result;
+    }
+
+    private void DeleteStage(string stage)
+    {
+        var imports = Path.Combine(root, "imports");
+        if (Path.GetDirectoryName(stage) == imports && Directory.Exists(stage))
+            Directory.Delete(stage, recursive: true);
+    }
+
+    public Task<JsonObject?> GetActiveCatalogEntry(string examId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        var revision = Scalar(db, null, "SELECT revision FROM catalog WHERE exam_id=$id", ("id", examId)) as string;
+        return Task.FromResult(revision is null ? null : new JsonObject { ["id"] = examId, ["revision"] = revision });
+    }
+
+    public Task<IReadOnlyList<JsonObject>> GetActiveCatalog(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        return Task.FromResult<IReadOnlyList<JsonObject>>(Column(db, "SELECT exam_json FROM catalog JOIN revisions USING(exam_id,revision) ORDER BY exam_id")
+            .Select(Parse).Select(ImportPackage.CatalogEntry).ToArray());
+    }
+
+    public Task<ExamRevision?> GetRevision(string examId, string revision, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        var row = Row(db, null, "SELECT exam_json,audio_json FROM revisions WHERE exam_id=$id AND revision=$revision", ("id", examId), ("revision", revision));
+        return Task.FromResult(row is null ? null : new ExamRevision(Parse(row[0]!), row[1] is { } audio ? Parse(audio) : null));
+    }
+
+    public (string Path, JsonObject Metadata) ResolveAsset(string examId, string revision, string sourceId)
+    {
+        if (sourceId is not ("paper" or "audio")) throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
+        using var db = Open();
+        var row = Row(db, null, "SELECT package_path,exam_json FROM revisions WHERE exam_id=$id AND revision=$revision",
+            ("id", examId), ("revision", revision)) ?? throw new ExamException("EXAM_NOT_FOUND", 404);
+        var source = Objects(Parse(row[1]!), "sources").SingleOrDefault(item => Text(item, "id") == sourceId)
+            ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
+        var path = ImportPackage.RelativeFile(row[0]!, Text(source, "path"));
+        if (!File.Exists(path) || new FileInfo(path).Length != source["bytes"]!.GetValue<long>() || Digest(path) != Text(source, "sha256"))
+            throw new ExamException("EXAM_ASSET_DAMAGED", 503);
+        return (path, new JsonObject
+        {
+            ["bytes"] = source["bytes"]!.DeepClone(), ["sha256"] = Text(source, "sha256"), ["media_type"] = Text(source, "media_type"),
+            ["download_path"] = $"/v1/exams/{Uri.EscapeDataString(examId)}/revisions/{Uri.EscapeDataString(revision)}/sources/{sourceId}/content",
+        });
+    }
+
+    public Task<JsonObject?> GetPublicDownload(string examId, string revision, string sourceId, string mediaType, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<JsonObject?>(ResolveAsset(examId, revision, sourceId).Metadata);
+    }
+
+    public Task<JsonObject?> GetAttempt(string owner, string attemptId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        var json = Scalar(db, null, "SELECT data_json FROM attempts WHERE owner=$owner AND attempt_id=$id", ("owner", owner), ("id", attemptId)) as string;
+        return Task.FromResult(json is null ? null : Parse(json));
+    }
+
+    public Task<IReadOnlyList<string>> ListAttemptIds(string owner, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        return Task.FromResult<IReadOnlyList<string>>(Column(db, "SELECT attempt_id FROM attempts WHERE owner=$owner ORDER BY updated_at DESC,attempt_id", ("owner", owner)));
+    }
+
+    public Task<string?> GetChangeDigest(string owner, string attemptId, string changeId, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        return Task.FromResult(Scalar(db, null, "SELECT request_digest FROM attempt_changes WHERE owner=$owner AND attempt_id=$id AND change_id=$change",
+            ("owner", owner), ("id", attemptId), ("change", changeId)) as string);
+    }
+
+    public Task<bool> TryCreateAttempt(string owner, JsonObject attempt, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        var count = Execute(db, null, """
+            INSERT INTO attempts(owner,attempt_id,exam_id,revision,version,data_json,created_at,updated_at)
+            VALUES($owner,$id,$exam,$revision,$version,$data,$created,$updated) ON CONFLICT(owner,attempt_id) DO NOTHING
+            """, ("owner", owner), ("id", Text(attempt, "id")), ("exam", Text(attempt, "exam_id")), ("revision", Text(attempt, "revision")),
+            ("version", Number(attempt, "version")), ("data", attempt.ToJsonString()),
+            ("created", Epoch(Text(attempt, "created_at"))), ("updated", Epoch(Text(attempt, "updated_at"))));
+        return Task.FromResult(count == 1);
+    }
+
+    public Task<bool> TryReplaceAttempt(string owner, JsonObject attempt, int expectedVersion, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        return Task.FromResult(Replace(db, null, owner, attempt, expectedVersion));
+    }
+
+    public Task<bool> TryCommitChange(string owner, JsonObject attempt, int expectedVersion, string changeId, string digest, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        if (!Replace(db, tx, owner, attempt, expectedVersion)) return Task.FromResult(false);
+        var count = Execute(db, tx, "INSERT INTO attempt_changes VALUES($owner,$id,$change,$digest) ON CONFLICT(owner,attempt_id,change_id) DO NOTHING",
+            ("owner", owner), ("id", Text(attempt, "id")), ("change", changeId), ("digest", digest));
+        if (count != 1) return Task.FromResult(false);
+        tx.Commit();
+        return Task.FromResult(true);
+    }
+
+    private static bool Replace(SqliteConnection db, SqliteTransaction? tx, string owner, JsonObject attempt, int version) =>
+        Execute(db, tx, """
+            UPDATE attempts SET version=$next,data_json=$data,updated_at=$updated
+            WHERE owner=$owner AND attempt_id=$id AND version=$version
+            """, ("next", Number(attempt, "version")), ("data", attempt.ToJsonString()), ("updated", Epoch(Text(attempt, "updated_at"))),
+            ("owner", owner), ("id", Text(attempt, "id")), ("version", version)) == 1;
+
+    private static SqliteCommand Command(SqliteConnection db, SqliteTransaction? tx, string sql, params (string Name, object? Value)[] parameters)
+    {
+        var command = db.CreateCommand();
+        command.Transaction = tx;
+        command.CommandText = sql;
+        foreach (var (name, value) in parameters) command.Parameters.AddWithValue("$" + name, value ?? DBNull.Value);
+        return command;
+    }
+
+    private static int Execute(SqliteConnection db, SqliteTransaction? tx, string sql, params (string, object?)[] parameters)
+    {
+        using var command = Command(db, tx, sql, parameters);
+        return command.ExecuteNonQuery();
+    }
+
+    private static object? Scalar(SqliteConnection db, SqliteTransaction? tx, string sql, params (string, object?)[] parameters)
+    {
+        using var command = Command(db, tx, sql, parameters);
+        return command.ExecuteScalar();
+    }
+
+    private static string?[]? Row(SqliteConnection db, SqliteTransaction? tx, string sql, params (string, object?)[] parameters)
+    {
+        using var command = Command(db, tx, sql, parameters);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? Enumerable.Range(0, reader.FieldCount).Select(index => reader.IsDBNull(index) ? null : reader.GetString(index)).ToArray() : null;
+    }
+
+    private static List<string> Column(SqliteConnection db, string sql, params (string, object?)[] parameters)
+    {
+        using var command = Command(db, null, sql, parameters);
+        using var reader = command.ExecuteReader();
+        var result = new List<string>();
+        while (reader.Read()) result.Add(reader.GetString(0));
+        return result;
+    }
+
+    internal static string Uuid(string value) => Guid.TryParse(value, out var guid) ? guid.ToString() : throw new ExamException("INVALID_EXAM_UUID");
+    internal static void ValidateOwner(string owner)
+    {
+        if (string.IsNullOrWhiteSpace(owner) || owner.Length > 256) throw new ExamException("UNAUTHORIZED", 401);
+    }
+    private static JsonObject Parse(string value) => JsonNode.Parse(value)!.AsObject();
+    private static double Epoch(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture).ToUnixTimeMilliseconds() / 1000d;
+    private static double Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d;
+}

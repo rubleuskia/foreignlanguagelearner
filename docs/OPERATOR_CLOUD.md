@@ -92,7 +92,7 @@ saves only an access token for dashboard acceptance, so that test file must be r
    the chosen verified source revision using the existing Dockerfile and helper:
 
    ```sh
-   python scripts/alignment-image.py \
+   dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- alignment-image \
      --base-image python@sha256:REVIEWED_BASE_DIGEST \
      --ffmpeg-version REVIEWED_DEBIAN_VERSION \
      --model-sha256 REVIEWED_WHISPER_BASE_SHA256 \
@@ -126,7 +126,7 @@ saves only an access token for dashboard acceptance, so that test file must be r
 
 ## Publish from the dashboard
 
-1. Start `bash scripts/cloud-control.sh` and open http://127.0.0.1:8767.
+1. Start `dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl` and open http://127.0.0.1:8767.
 2. In **Настройка**, select **Первый этап**. Enter the project ID/profile, operator username (default
    `operator`), daily model limit and OpenAI secret ARN. Keep audio enabled and provide the
    ECR repository and sha256 digest. Apple settings are hidden and ignored for this assembly.
@@ -154,7 +154,7 @@ The local helper prompts without echoing passwords and saves only a short-lived 
 new mode-600 file. It does not store the password, ID token or refresh token:
 
 ```sh
-.cloud-control/venv/bin/python scripts/operator-login.py \
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- operator-login \
   --client-id CLIENT_ID_FROM_OUTPUT --username operator \
   --output /absolute/private/path/new-access-token.txt
 ```
@@ -174,9 +174,8 @@ on cleanup when retiring it. Deployment is not an automatic cleanup or restorati
 ## Local verification
 
 ```sh
-PYTHON=.cloud-control/venv/bin/python bash scripts/test-cloud-contracts.sh
-.cloud-control/venv/bin/python -m unittest tools.cloud_control.test_control -v
-cd infra/alignment && npm ci --ignore-scripts && npm test
+dotnet test tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl.Tests
+dotnet test infra/dotnet/ForeignLanguageLearner.Infrastructure.Tests
 ```
 
 Tests use fake/local AWS, including actual local DynamoDB for transaction concurrency; no cloud

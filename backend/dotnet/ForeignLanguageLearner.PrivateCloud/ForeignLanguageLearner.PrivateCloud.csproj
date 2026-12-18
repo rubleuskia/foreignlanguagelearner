@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.0.1" />
+    <PackageReference Include="AWSSDK.SQS" Version="4.0.0.1" />
+    <ProjectReference Include="../ForeignLanguageLearner.Alignment/ForeignLanguageLearner.Alignment.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Storage/ForeignLanguageLearner.Exams.Storage.csproj" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.PrivateCloud.Tests" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.AlignmentTools" />
+  </ItemGroup>
+</Project>

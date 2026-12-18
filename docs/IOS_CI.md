@@ -7,7 +7,7 @@ deadline alone would not produce a successful release.
 
 UI tests run **only on `pull_request` events whose base branch is `main` and whose diff touches iOS inputs**.
 Simulator unit tests run when a PR or main push changes iOS inputs, Swift unit tests or
-`scripts/ci_ios.py`. Documentation/backend/tooling-only diffs skip simulator jobs entirely,
+`IosCi.cs` in the .NET release tool. Documentation/backend/tooling-only diffs skip simulator jobs entirely,
 while backend contracts and device Release compilation remain required. Explicit manual/reusable
 runs retain unit coverage. Missing or invalid diff data fails selection instead of disabling tests.
 
@@ -83,7 +83,7 @@ may still queue jobs; verified tags are created only after each corresponding su
 
 ## Coverage and artifact integrity
 
-`scripts/ci_ios.py` uses Xcode's flat JSON enumeration, not a hand-maintained test allowlist. It rejects
+`IosCi.cs` in the .NET release tool uses Xcode's flat JSON enumeration, not a hand-maintained test allowlist. It rejects
 enumeration errors, disabled/duplicate methods, new unhandled targets and empty shards. Every enabled method in the event-selected targets is assigned exactly once. The current discovery has 273 unit methods and 59 UI methods
 (8/8/8/7/7/7/7/7); new methods are assigned automatically.
 
@@ -119,14 +119,14 @@ run. Matrix fail-fast is disabled so other shards can finish and save their diag
 ```sh
 python3 -m unittest discover -s Tests/CI -p 'test_*.py' -v
 # Combined exhaustive unit-only path:
-python3 scripts/ci_ios.py unit --derived-data build/UnitCIDerivedData
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci unit --derived-data build/UnitCIDerivedData
 
 # Separate UI-matrix reproduction (preserve the previous Tests-unit.xcresult first):
-python3 scripts/ci_ios.py build
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci build
 mkdir -p build/ci-testing
 tar -xzf build/ios-test-products.tar.gz -C build/ci-testing
-python3 scripts/ci_ios.py run --shard unit
-python3 scripts/ci_ios.py run --shard ui-1
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci run --shard unit
+dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci run --shard ui-1
 ```
 
 Use the same Xcode and architecture as the producer. `SIMULATOR_ID` selects a particular available
