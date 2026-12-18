@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Amazon;
+using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Amazon.Runtime;
 using Amazon.S3;
@@ -110,5 +111,35 @@ public sealed class CatalogWorkerTests
             else Assert.NotEmpty(content);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(content) });
         }
+    }
+
+    [Fact]
+    public async Task CatalogWritesRetryThrottledRequestsAndUnprocessedItems()
+    {
+        var item = new WriteRequest { PutRequest = new PutRequest { Item = new() { ["id"] = new AttributeValue { S = "a" } } } };
+        var calls = 0;
+        var waits = new List<TimeSpan>();
+        await CatalogWorker.WriteAll((pending, _) =>
+        {
+            calls++;
+            if (calls == 1) throw new ProvisionedThroughputExceededException("throttled");
+            if (calls == 2) throw new AmazonDynamoDBException("throttled") { ErrorCode = "ThrottlingException" };
+            return Task.FromResult(new BatchWriteItemResponse { UnprocessedItems = calls == 3 ? pending : [] });
+        }, new() { ["catalog"] = [item] }, (delay, _) => { waits.Add(delay); return Task.CompletedTask; }, CancellationToken.None);
+        Assert.Equal(4, calls);
+        Assert.Equal([100, 200, 400], waits.Select(wait => wait.TotalMilliseconds));
+    }
+
+    [Fact]
+    public async Task CatalogWritesStopRetryingOtherErrorsAndEndlessThrottling()
+    {
+        var item = new Dictionary<string, List<WriteRequest>> { ["catalog"] = [new WriteRequest()] };
+        Task Wait(TimeSpan delay, CancellationToken token) => Task.CompletedTask;
+        await Assert.ThrowsAsync<AmazonDynamoDBException>(() => CatalogWorker.WriteAll(
+            (_, _) => throw new AmazonDynamoDBException("invalid") { ErrorCode = "ValidationException" }, item, Wait, CancellationToken.None));
+        var calls = 0;
+        await Assert.ThrowsAnyAsync<Exception>(() => CatalogWorker.WriteAll(
+            (_, _) => { calls++; throw new ProvisionedThroughputExceededException("throttled"); }, item, Wait, CancellationToken.None));
+        Assert.Equal(31, calls);
     }
 }

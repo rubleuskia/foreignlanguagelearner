@@ -72,7 +72,15 @@ internal sealed class BookWorker
                     foreach (var message in response.Messages ?? [])
                     {
                         try { await Handle(repository, catalog, sqs, protection, message, stopped.Token); }
-                        catch (Exception) when (!stopped.IsCancellationRequested) { Console.WriteLine("""{"event":"book_worker_retry"}"""); }
+                        catch (Exception error) when (!stopped.IsCancellationRequested)
+                        {
+                            // The type only: messages can carry provider URLs or request details.
+                            Console.WriteLine(new System.Text.Json.Nodes.JsonObject
+                            {
+                                ["event"] = "book_worker_retry", ["error"] = error.GetType().Name,
+                                ["code"] = (error as Amazon.Runtime.AmazonServiceException)?.ErrorCode ?? (error as CloudException)?.Code,
+                            }.ToJsonString());
+                        }
                     }
                 }
                 finally
