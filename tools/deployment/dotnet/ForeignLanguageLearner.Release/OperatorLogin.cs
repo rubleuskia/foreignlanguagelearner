@@ -58,7 +58,14 @@ internal static class OperatorLogin
             };
             message.Headers.Add("X-Amz-Target", $"AWSCognitoIdentityProviderService.{method}");
             using var reply = await http.SendAsync(message);
-            if (!reply.IsSuccessStatusCode) throw new InvalidOperationException($"Cognito login failed with HTTP {(int)reply.StatusCode}");
+            if (!reply.IsSuccessStatusCode)
+            {
+                // Cognito names the reason (NotAuthorizedException, PasswordResetRequiredException, ...); it never echoes the password.
+                var error = await reply.Content.ReadFromJsonAsync<JsonObject>();
+                var type = error?["__type"]?.ToString().Split('#').Last();
+                throw new InvalidOperationException(
+                    $"Cognito login failed with HTTP {(int)reply.StatusCode}: {type ?? "unknown error"} {error?["message"]}".TrimEnd());
+            }
             return (await reply.Content.ReadFromJsonAsync<JsonObject>()) ?? throw new InvalidOperationException("Cognito returned an empty response");
         }
         catch (Exception error) when (error is JsonException or HttpRequestException or TaskCanceledException)
