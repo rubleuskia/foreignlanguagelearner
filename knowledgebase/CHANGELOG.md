@@ -1,3 +1,12 @@
+## 2026-12-18 — Book worker alarms receive controller metrics
+
+- The capacity controller now publishes WorkerTasks, IdleCompute and StarvedDemand
+  with PutMetricData (permission limited to the FLL/BookWorker namespace). The
+  previous JSON metric filters never matched, because Lambda prefixes text log
+  lines with a timestamp and request ID, so the controller alarms were blind and
+  ControllerSilent stayed in ALARM after the first production deployment.
+- No decision or project overview changed.
+
 ## 2026-12-18 — Book worker scales to zero
 
 - The book alignment Fargate service now deploys and idles at zero tasks. A
