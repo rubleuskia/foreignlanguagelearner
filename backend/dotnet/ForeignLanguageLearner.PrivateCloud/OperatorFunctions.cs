@@ -12,7 +12,6 @@ using Amazon.SecretsManager.Model;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Exams;
 using ForeignLanguageLearner.Exams.Aws;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
@@ -27,7 +26,7 @@ internal static class OperatorFunctions
     private static readonly HttpClient Http = CloudHttp.CreateClient();
     private static OpenAiResponse? provider;
 
-    public static async Task<JsonObject> Operator(JsonElement source, ILambdaContext context)
+    public static async Task<GatewayResponse> Operator(JsonElement source, ILambdaContext context)
     {
         using var deadline = new CancellationTokenSource(context.RemainingTime > TimeSpan.FromMilliseconds(300)
             ? context.RemainingTime - TimeSpan.FromMilliseconds(300) : TimeSpan.Zero);
@@ -39,44 +38,45 @@ internal static class OperatorFunctions
             var owner = await Authenticate(request, repository, cancellation);
             return request.Route switch
             {
-                "GET /v1/health" => Respond(200, new JsonObject { ["schema_version"] = 1, ["status"] = "ok", ["mode"] = "operator" }),
-                "GET /v1/me" => Respond(200, new JsonObject
+                "GET /v1/health" => Respond(200, new HealthResponse()),
+                "GET /v1/me" => Respond(200, new OperatorProfile
                 {
-                    ["schema_version"] = 1, ["user_id"] = owner, ["role"] = "operator",
-                    ["features"] = new JsonObject { ["translations"] = true, ["alignment"] = (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true" },
+                    UserId = owner,
+                    Features = new OperatorFeatures(true, (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true"),
                 }),
-                "GET /v1/library/books" => Respond(200, await Library(list: true)),
-                "GET /v1/library/books/{id}/download" => Respond(200, await Library(list: false)),
+                "GET /v1/library/books" => Respond(200, await Library().List(cancellation)),
+                "GET /v1/library/books/{id}/download" => Respond(200, await Library().Download(request.Path("id"), cancellation)),
                 "GET /v1/requests/{id}" => Respond(200, await Status(request.Path("id") ?? "")),
                 "GET /v1/requests/by-key/{key}" => Respond(200, await Status(OperatorRepository.RequestId(owner, request.Path("key") ?? ""))),
                 "POST /v1/context-analyses" => await Submit("context"),
                 "POST /v1/word-explanations" => await Submit("word"),
                 "POST /v1/exam-assessments" => await Submit("exam_assessment"),
+                // The exam API (Exams.Storage) builds its own response documents.
                 { } route when IsExamRoute(route) => Respond(200, await ExamHttpApi.Route(Exams(), request, owner, cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
 
-            Task<JsonObject> Library(bool list) => new OperatorLibrary(S3, Required("BOOK_LIBRARY_BUCKET"), Clock)
-                .Get(list, request.Path("id"), cancellation);
+            OperatorLibrary Library() => new(S3, Required("BOOK_LIBRARY_BUCKET"), Clock);
 
-            async Task<JsonObject> Status(string id)
+            async Task<OperatorRequestView> Status(string id)
             {
                 var previous = id.Length == 0 ? null : await repository.Get(id, cancellation);
-                if (previous is null || previous.Text("owner") != owner) throw new CloudException("NOT_FOUND", 404);
+                if (previous is null || previous.Owner != owner) throw new CloudException("NOT_FOUND", 404);
                 return OperatorRepository.Public(previous, Now());
             }
 
-            async Task<JsonObject> Submit(string kind)
+            async Task<GatewayResponse> Submit(string kind)
             {
                 var payload = request.Body(16384);
                 var assessment = kind == "exam_assessment" ? new ExamAssessmentAdapter(Exams, "operator") : null;
-                if (assessment is not null) payload = await assessment.Prepare(owner, payload, cancellation);
-                else TranslationText.ValidateInput(kind, payload);
+                TranslationInput? translation = null;
+                if (assessment is not null) payload = ExamJson.ToElement(await assessment.Prepare(owner, payload, cancellation));
+                else translation = TranslationText.ParseInput(kind, payload);
                 var rawKey = request.Header("Idempotency-Key");
                 if (!Guid.TryParseExact(rawKey, "D", out var key) || key.ToString("D") != rawKey)
                     throw new CloudException("INVALID_IDEMPOTENCY_KEY");
                 if (context.RemainingTime < TimeSpan.FromSeconds(22)) throw new CloudException("DEADLINE_TOO_CLOSE", 503);
-                var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(new { kind, payload }));
+                var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(new OperatorSubmission(kind, payload)));
                 var (row, fresh) = await repository.Admit(owner, rawKey, fingerprint, Now(),
                     int.Parse(Required("DAILY_MODEL_LIMIT"), CultureInfo.InvariantCulture), cancellation);
                 if (fresh)
@@ -86,31 +86,30 @@ internal static class OperatorFunctions
                     {
                         var model = await Provider(cancellation);
                         var (id, effort) = TranslationText.InferenceSettings(payload);
-                        var body = assessment?.ProviderBody(payload, id, 2048, effort) ?? TranslationText.ProviderBody(kind, payload, id, 2048, effort);
+                        object body = translation is null ? assessment!.ProviderBody(payload, id, 2048, effort) : TranslationText.ProviderBody(kind, translation, id, 2048, effort);
                         var (result, tokens) = await model.Generate(body, value =>
                         {
-                            if (assessment is not null) return assessment.ValidateResult(value, payload);
+                            if (assessment is not null) return ExamJson.ToElement(assessment.ValidateResult(value, payload));
                             TranslationText.ValidateOutput(kind, value, payload);
                             return value;
                         }, cancellation);
-                        var parsed = JsonNode.Parse(result.GetRawText())!;
-                        if (assessment is not null) await assessment.Store(owner, assessment.Receipt(payload), parsed, cancellation);
-                        row = await repository.Finish(row, "succeeded", cancellation, parsed, tokens);
-                        context.Logger.LogLine(JsonSerializer.Serialize(new
+                        if (assessment is not null) await assessment.Store(owner, assessment.Receipt(payload), AssessmentResultInput.Read(result), cancellation);
+                        row = await repository.Finish(row, OperatorRequestState.Succeeded, cancellation, result, tokens);
+                        context.Logger.LogLine(PrivateCloudJson.Serialize(new ModelCompletedLog
                         {
-                            @event = "model_completed", request_id = row.Text("request_id"),
-                            duration_ms = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, input_tokens = tokens.InputTokens, output_tokens = tokens.OutputTokens,
+                            RequestId = row.RequestId, DurationMs = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                            InputTokens = tokens.InputTokens, OutputTokens = tokens.OutputTokens,
                         }));
                     }
                     catch (InferenceFailure error)
                     {
-                        var state = error.Uncertain ? "outcome_unknown" : "failed";
+                        var state = error.Uncertain ? OperatorRequestState.OutcomeUnknown : OperatorRequestState.Failed;
                         row = await repository.Finish(row, state, cancellation, tokens: error.Usage);
-                        context.Logger.LogLine(JsonSerializer.Serialize(new { @event = "model_failed", state, request_id = row.Text("request_id") }));
+                        context.Logger.LogLine(PrivateCloudJson.Serialize(new ModelFailedLog { State = state, RequestId = row.RequestId }));
                     }
                 }
                 var value = OperatorRepository.Public(row, Now());
-                return Respond(value.Text("state") == "succeeded" ? 200 : 202, value);
+                return Respond(value.State == OperatorRequestState.Succeeded ? 200 : 202, value);
             }
         }
         catch (ExamException error) { return Error(error.Code, error.Status, error.Details); }
@@ -130,8 +129,7 @@ internal static class OperatorFunctions
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             var secret = await Secrets.GetSecretValueAsync(new GetSecretValueRequest { SecretId = Required("OPENAI_SECRET_ARN") }, timeout.Token);
-            using var json = JsonDocument.Parse(secret.SecretString);
-            var key = json.RootElement.Text("api_key");
+            var key = JsonSerializer.Deserialize<OpenAiSecret>(secret.SecretString)?.ApiKey;
             if (string.IsNullOrWhiteSpace(key) || key.Trim() != key) throw new InvalidDataException("Invalid inference credential");
             return provider = new OpenAiResponse(Http, key, TimeSpan.FromSeconds(18));
         }
@@ -154,16 +152,8 @@ internal static class OperatorFunctions
     internal static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value
         ? value : throw new InvalidOperationException($"Missing {name}");
 
-    internal static JsonObject Respond(int status, JsonObject result) => new()
-    {
-        ["statusCode"] = status, ["headers"] = new JsonObject { ["content-type"] = "application/json", ["cache-control"] = "no-store" },
-        ["body"] = result.ToJsonString(),
-    };
+    internal static GatewayResponse Respond<T>(int status, T body) => new() { StatusCode = status, Body = PrivateCloudJson.Serialize(body) };
 
-    internal static JsonObject Error(string code, int status, JsonObject? details = null)
-    {
-        var error = new JsonObject { ["code"] = code };
-        if (details is { Count: > 0 }) error["details"] = details.DeepClone();
-        return Respond(status, new JsonObject { ["error"] = error });
-    }
+    internal static GatewayResponse Error(string code, int status, ExamErrorDetails? details = null) =>
+        Respond(status, new ErrorResponse(new ErrorDetail { Code = code, Details = details }));
 }

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
@@ -18,9 +19,9 @@ public sealed class EvidenceBatchTests : IDisposable
         Fixture();
         var batch = new EvidenceBatch(Output, Source);
         var index = batch.Initialize();
-        Assert.Equal("20-21 kwietnia", index["jobs"]![0]!["selection"]!["session"]!.ToString());
-        Assert.Equal("2024/20-21_kwietnia/B1", index["jobs"]![0]!["directory"]!.ToString());
-        Assert.True(JsonNode.DeepEquals(index, batch.Initialize()));
+        Assert.Equal("20-21 kwietnia", index.Jobs[0].Selection.Session);
+        Assert.Equal("2024/20-21_kwietnia/B1", index.Jobs[0].Directory);
+        Assert.Equal(ExamJson.Print(index), ExamJson.Print(batch.Initialize()));
         File.AppendAllText(Path.Combine(Source, "manifest.json"), " ");
         Assert.Contains("source identity differs", Assert.Throws<InvalidDataException>(() => batch.Initialize()).Message);
     }
@@ -31,17 +32,18 @@ public sealed class EvidenceBatchTests : IDisposable
         Fixture();
         var batch = new EvidenceBatch(Output, Source);
         Assert.Equal(0, await batch.Run(2, render: false, default));
-        var job = batch.Status()["jobs"]![0]!.AsObject();
-        Assert.Equal("evidence_ready", job["evidence"]!["state"]!.ToString());
-        Assert.Equal(2, job["evidence"]!["page_count"]!.GetValue<int>());
-        Assert.False(job["evidence"]!["reviewed_import"]!.GetValue<bool>());
+        var job = batch.Status().Jobs[0];
+        var evidence = Evidence(batch);
+        Assert.Equal("evidence_ready", evidence.State);
+        Assert.Equal(2, evidence.PageCount);
+        Assert.False(evidence.ReviewedImport);
         Assert.Equal(0, await batch.Run(2, render: false, default));
-        Assert.True(batch.Status()["jobs"]![0]!["evidence"]!["cached"]!.GetValue<bool>());
-        var file = Path.Combine(Output, job["id"]!.ToString(), "evidence", "extracted.json");
+        Assert.True(Evidence(batch).Cached);
+        var file = Path.Combine(Output, job.Id, "evidence", "extracted.json");
         const string changed = """{"tampered":true}""";
         File.WriteAllText(file, changed);
         Assert.Equal(1, await batch.Run(2, render: false, default));
-        Assert.Contains("integrity", batch.Status()["jobs"]![0]!["evidence"]!["error"]!.ToString());
+        Assert.Contains("integrity", Evidence(batch).Error);
         Assert.Equal(changed, File.ReadAllText(file));
     }
 
@@ -51,14 +53,14 @@ public sealed class EvidenceBatchTests : IDisposable
         Fixture();
         var batch = new EvidenceBatch(Output, Source);
         var index = batch.Initialize();
-        var job = index["jobs"]![0]!.AsObject();
-        var original = job["sources"]!["paper"]!["path"]!.ToString();
-        File.AppendAllText(Path.Combine(Source, original), "changed");
+        var job = index.Jobs[0];
+        var paper = job.Sources["paper"];
+        File.AppendAllText(Path.Combine(Source, paper.Path!), "changed");
         Assert.Equal(1, await batch.Run(2, render: false, default));
-        var evidence = batch.Status()["jobs"]![0]!["evidence"]!;
-        Assert.Equal("failed", evidence["state"]!.ToString());
-        Assert.Contains(evidence["source_refs"]!.AsArray(), value => value!["sha256"]!.ToString() == job["sources"]!["paper"]!["sha256"]!.ToString());
-        Assert.False(Directory.Exists(Path.Combine(Output, job["directory"]!.ToString(), "evidence")));
+        var evidence = Evidence(batch);
+        Assert.Equal("failed", evidence.State);
+        Assert.Contains(evidence.SourceRefs, value => value.Sha256 == paper.Sha256);
+        Assert.False(Directory.Exists(Path.Combine(Output, job.Directory, "evidence")));
     }
 
     [Fact]
@@ -115,4 +117,7 @@ public sealed class EvidenceBatchTests : IDisposable
     }
 
     public void Dispose() => directory.Delete(recursive: true);
+
+    private static EvidenceJobStatus Evidence(EvidenceBatch batch) =>
+        batch.Status().Jobs[0].Evidence!.Value.Deserialize<EvidenceJobStatus>(JsonOptions)!;
 }

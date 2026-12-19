@@ -24,12 +24,12 @@ public sealed class AppleGatewayTests
             return Task.FromResult(Status(fixture, fixture.Sign(transaction), status, fixture.Sign(renewal)));
         });
         var projection = await gateway.Reconcile("100", 1000);
-        Assert.Equal(expected, projection.Status);
+        Assert.Equal(expected, JsonSerializer.Serialize(projection.Status).Trim('"'));
         Assert.Equal(status == 4 ? 3000 : (long)transaction["expiresDate"] / 1000, projection.AccessExpiresAt);
         Assert.Equal(1000L, projection.VerifiedAt);
         transaction["revocationDate"] = 1500000L;
         projection = await gateway.Reconcile("100", 1000);
-        Assert.Equal("revoked", projection.Status);
+        Assert.Equal(SubscriptionStatus.Revoked, projection.Status);
         Assert.Equal(1500L, projection.AccessExpiresAt);
     }
 
@@ -42,7 +42,8 @@ public sealed class AppleGatewayTests
         var status = Status(fixture, fixture.Sign(fixture.Transaction()), 4, badRenewal);
         using var gateway = new AppleGateway(fixture.Application, verifier, ["monthly"], (_, _) => Task.FromResult(status));
         Assert.Equal("APPLE_STATUS_UNAVAILABLE", (await Assert.ThrowsAsync<BillingException>(() => gateway.Reconcile("100", 1000))).Code);
-        status = JsonSerializer.SerializeToElement(new { bundleId = fixture.Application.BundleId, environment = "Sandbox", data = Array.Empty<object>() });
+        status = JsonSerializer.SerializeToElement(new { bundleId = fixture.Application.BundleId, environment = "Sandbox", data = Array.Empty<object>() })
+            .Deserialize<AppleSubscriptionStatus>()!;
         Assert.Equal("APPLE_STATUS_UNAVAILABLE", (await Assert.ThrowsAsync<BillingException>(() => gateway.Reconcile("100", 1000))).Code);
     }
 
@@ -76,10 +77,10 @@ public sealed class AppleGatewayTests
         finally { directory.Delete(recursive: true); }
     }
 
-    private static JsonElement Status(AppleCertificateFixture fixture, string signedTransactionInfo, int status, string signedRenewalInfo) =>
+    private static AppleSubscriptionStatus Status(AppleCertificateFixture fixture, string signedTransactionInfo, int status, string signedRenewalInfo) =>
         JsonSerializer.SerializeToElement(new
         {
             bundleId = fixture.Application.BundleId, environment = fixture.Application.Environment,
             data = new[] { new { lastTransactions = new[] { new { originalTransactionId = "100", signedTransactionInfo, signedRenewalInfo, status } } } },
-        });
+        }).Deserialize<AppleSubscriptionStatus>()!;
 }

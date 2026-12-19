@@ -2,15 +2,14 @@ using ForeignLanguageLearner.Alignment;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.PrivateCloud;
 using System.IO.Compression;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using static ForeignLanguageLearner.AlignmentTools.BookFiles;
 
 namespace ForeignLanguageLearner.AlignmentTools;
 
-internal sealed record BatchTrack(JsonObject Manifest, string Audio, string Text, double Duration)
-{
-    public string Id => BookFiles.Text(Manifest, "id");
-}
+internal sealed record BatchTrack(string Id, string Title, BookTextRange Range, string Audio, string Text, double Duration);
 
 internal static class BatchAlignment
 {
@@ -25,17 +24,17 @@ internal static class BatchAlignment
         if (settings.Format == "vtt" || settings.Offset != 0) throw new ArgumentException("A book requires SRT and local timestamps");
         settings.Validate();
         var root = Path.GetDirectoryName(Path.GetFullPath(manifestPath))!;
-        var manifest = Read(manifestPath);
-        RequireFields(manifest, "format", "schemaVersion", "title", "sourceLanguage", "transcript", "tracks", "textMapping");
-        if (string.IsNullOrWhiteSpace(Text(manifest, "title")) || Text(manifest, "sourceLanguage") != settings.Language)
+        var (document, manifest) = ReadManifest(manifestPath);
+        RequireKnownFields(manifest.Unknown);
+        if (string.IsNullOrWhiteSpace(Text(manifest.Title, "title")) || Text(manifest.SourceLanguage, "sourceLanguage") != settings.Language)
             throw new InvalidDataException("Book title and matching source language are required");
-        var transcript = SafePath(root, Text(manifest, "transcript"), ".txt");
+        var transcript = SafePath(root, Text(manifest.Transcript, "transcript"), ".txt");
         var normalized = AlignmentPipeline.ReadTranscript(transcript);
         var tokens = normalized.Split(' ');
-        var mapping = manifest["textMapping"]?.AsObject() ?? throw new InvalidDataException("Text mapping is required");
-        RequireFields(mapping, "normalization", "normalizedSHA256", "wordCount");
-        if (Text(mapping, "normalization") != Normalization || Text(mapping, "normalizedSHA256") != HashText(normalized) ||
-            mapping["wordCount"]?.GetValue<int>() != tokens.Length)
+        var mapping = manifest.TextMapping ?? throw new InvalidDataException("Text mapping is required");
+        RequireKnownFields(mapping.Unknown);
+        if (Text(mapping.Normalization, "normalization") != Normalization || Text(mapping.NormalizedSha256, "normalizedSHA256") != HashText(normalized) ||
+            !mapping.Counts(tokens.Length))
             throw new InvalidDataException("Text mapping does not match normalized transcript");
         var tracks = Tracks(manifest);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -43,18 +42,19 @@ internal static class BatchAlignment
         var next = 0;
         foreach (var track in tracks)
         {
-            RequireFields(track, "id", "title", "audio", "alignmentStatus", "subtitle", "textRange", "wordTimings");
-            if (string.IsNullOrWhiteSpace(Text(track, "title"))) throw new InvalidDataException("Track title is required");
-            var audio = SafePath(root, Text(track, "audio"), ".mp3", ".m4a", ".wav");
+            RequireKnownFields(track.Unknown);
+            var title = Text(track.Title, "title");
+            if (string.IsNullOrWhiteSpace(title)) throw new InvalidDataException("Track title is required");
+            var audio = SafePath(root, Text(track.Audio, "audio"), ".mp3", ".m4a", ".wav");
             if (!File.Exists(audio) || new FileInfo(audio).Length == 0 || !paths.Add(audio))
                 throw new InvalidDataException("Missing, empty or duplicate track audio");
-            var range = track["textRange"]?.AsObject() ?? throw new InvalidDataException("Track requires a text range");
-            RequireFields(range, "startWord", "endWord");
-            var start = range["startWord"]!.GetValue<int>();
-            var end = range["endWord"]!.GetValue<int>();
+            var range = track.TextRange ?? throw new InvalidDataException("Track requires a text range");
+            RequireKnownFields(range.Unknown);
+            var start = range.StartWord;
+            var end = range.EndWord;
             if (start != next || end <= start || end > tokens.Length) throw new InvalidDataException("Track text ranges must be contiguous and valid");
             next = end;
-            prepared.Add(new BatchTrack(track, audio, string.Join(' ', tokens[start..end]), 0));
+            prepared.Add(new BatchTrack(track.Id!, title, range, audio, string.Join(' ', tokens[start..end]), 0));
         }
         if (next != tokens.Length) throw new InvalidDataException("Track ranges must cover the full transcript");
         if (selected is not null && prepared.All(track => track.Id != selected)) throw new ArgumentException("Unknown selected track");
@@ -64,7 +64,8 @@ internal static class BatchAlignment
         await using var inference = testInference is null ? await AlignmentInference.Start(settings, true, ct) : null;
         modelDigest = inference?.ModelDigest ?? modelDigest ?? throw new InvalidOperationException("Missing model digest");
         var fingerprints = prepared.ToDictionary(track => track.Id, track => Fingerprint(track, settings, modelDigest));
-        var reports = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        var reports = new Dictionary<string, TrackAlignmentReport>(StringComparer.Ordinal);
+        var failures = new Dictionary<string, TrackFailure>(StringComparer.Ordinal);
         // Verify all prior reports before reserving the output name.
         var reuse = new Dictionary<string, string>(StringComparer.Ordinal);
         if (previous is not null)
@@ -73,13 +74,12 @@ internal static class BatchAlignment
             {
                 var old = SafePath(previous, $"tracks/{track.Id}/alignment.json");
                 if (!File.Exists(old)) throw new InvalidDataException($"Missing previous report for {track.Id}");
-                var report = Read(old);
-                if (report["status"]?.ToString() is not ("aligned" or "review-required") ||
-                    !JsonNode.DeepEquals(report["fingerprint"], fingerprints[track.Id]))
+                var report = ReadTrackReport(old);
+                if (report is not { Status: "aligned" or "review-required" } || report.Fingerprint != fingerprints[track.Id])
                     throw new InvalidDataException($"Previous output cannot be reused for {track.Id}");
                 var subtitle = SafePath(previous, $"tracks/{track.Id}/subtitles.srt");
                 if (!File.Exists(subtitle)) throw new InvalidDataException($"Missing previous subtitles for {track.Id}");
-                WordTimings(report, File.ReadAllText(subtitle), track.Id, Hash(track.Audio), track.Duration);
+                WordTimings(TrackReportView.Of(report), File.ReadAllText(subtitle), track.Id, Hash(track.Audio), track.Duration);
                 reuse[track.Id] = Path.GetDirectoryName(old)!;
                 reports[track.Id] = report;
             }
@@ -101,53 +101,43 @@ internal static class BatchAlignment
             {
                 var raw = testInference is null ? await inference!.Align(track.Audio, track.Text, settings, ct)
                     : await testInference(track.Audio, track.Text, ct);
-                reports[track.Id] = AlignmentPipeline.WriteOutput(folder, track.Text, raw, settings, trackId: track.Id, fingerprint: fingerprints[track.Id]);
-                WordTimings(reports[track.Id], File.ReadAllText(Path.Combine(folder, "subtitles.srt")), track.Id, Hash(track.Audio), track.Duration);
+                reports[track.Id] = (TrackAlignmentReport)AlignmentPipeline.Write(folder, track.Text, raw, settings, trackId: track.Id, fingerprint: fingerprints[track.Id]);
+                WordTimings(TrackReportView.Of(reports[track.Id]), File.ReadAllText(Path.Combine(folder, "subtitles.srt")), track.Id, Hash(track.Audio), track.Duration);
             }
             catch (Exception error) when (error is IOException or CloudException or InvalidOperationException or ArgumentException)
             {
                 Directory.CreateDirectory(folder);
-                var failure = new JsonObject
-                {
-                    ["schema_version"] = 1, ["track_id"] = track.Id, ["status"] = "failed", ["error"] = error.Message,
-                    ["fingerprint"] = fingerprints[track.Id].DeepClone(),
-                };
+                var failure = new TrackFailure { TrackId = track.Id, Error = error.Message, Fingerprint = fingerprints[track.Id] };
                 Write(Path.Combine(folder, "alignment-failed.json"), failure);
-                reports[track.Id] = failure;
+                failures[track.Id] = failure;
                 failed.Add(track.Id);
             }
         }
-        Write(Path.Combine(output, "batch-report.json"), new JsonObject
+        Write(Path.Combine(output, "batch-report.json"), new BatchReport
         {
-            ["schema_version"] = 1, ["manifest_sha256"] = Hash(manifestPath),
-            ["tracks"] = new JsonArray(prepared.Select(track => reports[track.Id].DeepClone()).ToArray()),
-            ["failed_track_ids"] = new JsonArray(failed.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray()),
+            ManifestSha256 = Hash(manifestPath), FailedTrackIds = failed,
+            Tracks = prepared.Select(track => failures.TryGetValue(track.Id, out var failure) ? failure : (object)reports[track.Id]).ToArray(),
         });
         if (failed.Count > 0) return 1;
-        Publish(output, manifest, transcript, prepared, reports);
+        Publish(output, document, transcript, prepared, reports);
         return 0;
     }
 
-    private static JsonObject Fingerprint(BatchTrack track, AlignmentSettings settings, string modelDigest) => new()
+    private static TrackFingerprint Fingerprint(BatchTrack track, AlignmentSettings settings, string modelDigest) => new()
     {
-        ["audio_sha256"] = Hash(track.Audio), ["normalized_slice_sha256"] = HashText(track.Text),
-        ["language"] = settings.Language, ["model_weights_digest"] = modelDigest, ["core_version"] = "3",
-        ["parameters_sha256"] = HashText(NodeSettings(settings).ToJsonString()),
+        AudioSha256 = Hash(track.Audio), NormalizedSliceSha256 = HashText(track.Text), Language = settings.Language,
+        ModelWeightsDigest = modelDigest, CoreVersion = "3", ParametersSha256 = HashText(JsonSerializer.Serialize(Parameters(settings))),
     };
 
-    private static JsonObject NodeSettings(AlignmentSettings settings) => new()
-    {
-        ["language"] = settings.Language, ["model"] = settings.Model, ["token_step"] = settings.TokenStep,
-        ["guided"] = settings.Guided, ["allow_untimed_words"] = settings.AllowUntimed,
-        ["format"] = settings.Format, ["max_chars"] = settings.MaxChars, ["max_duration"] = settings.MaxDuration, ["max_gap"] = settings.MaxGap,
-    };
+    private static AlignmentParameters Parameters(AlignmentSettings settings) => new(settings.Language, settings.Model, settings.TokenStep,
+        settings.Guided, settings.AllowUntimed, settings.Format, settings.MaxChars, settings.MaxDuration, settings.MaxGap);
 
-    private static void Publish(string output, JsonObject manifest, string transcript, List<BatchTrack> tracks, Dictionary<string, JsonObject> reports)
+    private static void Publish(string output, JsonObject manifest, string transcript, List<BatchTrack> tracks, Dictionary<string, TrackAlignmentReport> reports)
     {
         var book = Path.Combine(output, "book");
         foreach (var subdirectory in new[] { "audio", "subtitles", "word-timings" }) Directory.CreateDirectory(Path.Combine(book, subdirectory));
         File.Copy(transcript, Path.Combine(book, "transcript.txt"));
-        var result = new JsonArray();
+        var result = new List<PublishedTrack>();
         long bytes = 0;
         foreach (var track in tracks)
         {
@@ -159,19 +149,15 @@ internal static class BatchAlignment
             File.Copy(track.Audio, packagedAudio);
             File.Copy(Path.Combine(output, "tracks", track.Id, "subtitles.srt"), packagedSubtitle);
             var report = reports[track.Id];
-            var content = WordTimings(report, File.ReadAllText(packagedSubtitle), track.Id, Hash(packagedAudio), track.Duration);
+            var content = WordTimings(TrackReportView.Of(report), File.ReadAllText(packagedSubtitle), track.Id, Hash(packagedAudio), track.Duration);
             bytes += content.Length;
             if (bytes > 50_000_000) throw new InvalidDataException("Combined word timings exceed 50 MB");
             File.WriteAllBytes(Path.Combine(book, timing), content);
-            result.Add(new JsonObject
-            {
-                ["id"] = track.Id, ["title"] = track.Manifest["title"]!.DeepClone(), ["audio"] = audio,
-                ["alignmentStatus"] = report["status"]!.DeepClone(), ["subtitle"] = subtitle, ["textRange"] = track.Manifest["textRange"]!.DeepClone(),
-                ["wordTimings"] = timing,
-            });
+            result.Add(new PublishedTrack(track.Id, track.Title, audio, report.Status, subtitle, track.Range, timing));
         }
+        // The published manifest is the authored one with its transcript and tracks replaced in place.
         manifest["transcript"] = "transcript.txt";
-        manifest["tracks"] = result;
+        manifest["tracks"] = JsonSerializer.SerializeToNode(result, JsonOptions);
         Write(Path.Combine(book, "manifest.json"), manifest);
         Archive(Path.Combine(output, "book.book.zip"), archive =>
         {

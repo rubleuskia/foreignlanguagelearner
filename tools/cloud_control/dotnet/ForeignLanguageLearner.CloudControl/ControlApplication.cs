@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using ForeignLanguageLearner.Release;
 using static ForeignLanguageLearner.CloudControl.ControlJson;
 
@@ -15,85 +16,80 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
 
     public void Invalidate() => cached.Clear();
 
-    public async Task<JsonObject> State()
+    public async Task<PanelState> State()
     {
         var records = jobs.List();
-        return new JsonObject { ["jobs"] = records, ["active"] = jobs.Active, ["tags"] = await Tags(records), ["configuration"] = jobs.PublicConfig() };
+        return new PanelState(records, jobs.Active, await Tags(records), jobs.PublicConfig());
     }
 
-    public Task<JsonObject> Status() => Cached("status", jobs.PublicConfig() ?? new JsonObject(), async () =>
+    public Task<object> Status() => Cached<object>("status", jobs.PublicConfig() ?? new JsonObject(), async () =>
     {
         try { return await new ControlAws(root, jobs.Configuration()).Status(); }
-        catch (Exception error) { return new JsonObject { ["configured"] = jobs.PublicConfig() is not null, ["available"] = false,
-            ["error"] = $"Нет доступа к AWS: {ControlAws.Safe(error)}. Проверьте вход в локальный профиль." }; }
+        catch (Exception error)
+        {
+            return new StatusUnavailable(jobs.PublicConfig() is not null, $"Нет доступа к AWS: {ControlAws.Safe(error)}. Проверьте вход в локальный профиль.");
+        }
     }, 15);
 
-    public Task<JsonObject> Readiness() => new ControlAws(root, jobs.Configuration()).Readiness();
+    public Task<ReadinessReport> Readiness() => new ControlAws(root, jobs.Configuration()).Readiness();
 
-    public async Task<JsonObject> Read(string kind, Dictionary<string, string> parameters)
+    public async Task<object> Read(string kind, Dictionary<string, string> parameters)
     {
         var config = jobs.Configuration();
-        return await Cached(kind + ":" + JsonSerializer.Serialize(parameters.OrderBy(field => field.Key)), config.Raw, async () =>
+        return await Cached<object>(kind + ":" + JsonSerializer.Serialize(parameters.OrderBy(field => field.Key)), config.Raw, async () =>
         {
             try
             {
                 var monitor = new ControlMonitoring(config, new ControlAws(root, config));
-                JsonObject result;
                 var now = DateTimeOffset.UtcNow;
-                if (kind == "costs") result = await monitor.Costs(now);
-                else
+                if (kind == "costs") return await monitor.Costs(now);
+                var discovery = await Discovery(config);
+                return kind switch
                 {
-                    var discovery = await Discovery(config);
-                    result = kind switch
-                    {
-                        "storage" => await monitor.Storage(discovery, parameters.GetValueOrDefault("bucket"), parameters.GetValueOrDefault("cursor"), parameters.GetValueOrDefault("prefix") ?? ""),
-                        "alignment" => await monitor.Alignment(discovery, Integer(parameters, "days", 30), now),
-                        "errors" => await monitor.Errors(discovery, parameters.GetValueOrDefault("group"), parameters.GetValueOrDefault("cursor"), Integer(parameters, "hours", 24), now),
-                        "deployment" => await ControlDeployment.Summary(root, config, discovery, jobs.List(), await Tags(jobs.List()), parameters.GetValueOrDefault("tag")),
-                        _ => throw new ControlError("Неизвестный раздел диагностики."),
-                    };
-                }
-                if (!result.ContainsKey("available")) result["available"] = true;
-                return result;
+                    "storage" => await monitor.Storage(discovery, parameters.GetValueOrDefault("bucket"), parameters.GetValueOrDefault("cursor"), parameters.GetValueOrDefault("prefix") ?? ""),
+                    "alignment" => await monitor.Alignment(discovery, Integer(parameters, "days", 30), now),
+                    "errors" => await monitor.Errors(discovery, parameters.GetValueOrDefault("group"), parameters.GetValueOrDefault("cursor"), Integer(parameters, "hours", 24), now),
+                    "deployment" => await ControlDeployment.Summary(root, config, discovery, jobs.List(), await Tags(jobs.List()), parameters.GetValueOrDefault("tag")),
+                    _ => throw new ControlError("Неизвестный раздел диагностики."),
+                };
             }
             catch (Exception error)
             {
-                return new JsonObject { ["available"] = false, ["checked_at"] = Stamp(), ["error"] = $"Данные недоступны: {ControlAws.Safe(error)}." };
+                return new SectionUnavailable(Stamp(), $"Данные недоступны: {ControlAws.Safe(error)}.");
             }
         }, kind == "costs" ? 900 : 15);
     }
 
-    public async Task<(ControlConfig Config, JsonObject Discovery, JsonArray Routes)> DescribeApi()
+    public async Task<(ControlConfig Config, Discovery Discovery, IReadOnlyList<ApiRoute> Routes)> DescribeApi()
     {
         var config = jobs.Configuration();
         var discovery = await Discovery(config);
-        var result = await Cached("api-routes", config.Raw, async () => new JsonObject
-        {
-            ["routes"] = await new ControlMonitoring(config, new ControlAws(root, config)).Routes(discovery),
-        }, 30);
-        return (config, discovery, Array(result, "routes"));
+        var routes = await Cached("api-routes", config.Raw, () => new ControlMonitoring(config, new ControlAws(root, config)).Routes(discovery), 30);
+        return (config, discovery, routes);
     }
 
-    public async Task<JsonObject> Profiles()
+    public async Task<ProfileList> Profiles()
     {
         try
         {
             var value = await ExternalCommand.Run(root, "aws", ["configure", "list-profiles"]);
-            return new JsonObject { ["profiles"] = JsonSerializer.SerializeToNode(value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) };
+            return new ProfileList(value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
-        catch (Exception) { return new JsonObject { ["profiles"] = new JsonArray() }; }
+        catch (Exception) { return new ProfileList([]); }
     }
 
-    private Task<JsonObject> Discovery(ControlConfig config) => Cached("discovery", config.Raw, () => new ControlMonitoring(config, new ControlAws(root, config)).Discover(), 30);
+    private Task<Discovery> Discovery(ControlConfig config) => Cached("discovery", config.Raw, () => new ControlMonitoring(config, new ControlAws(root, config)).Discover(), 30);
 
-    private async Task<JsonArray> Tags(JsonArray records)
+    private async Task<IReadOnlyList<ReleaseTag>> Tags(JsonArray records)
     {
-        var refreshed = records.OfType<JsonObject>().FirstOrDefault(row => Maybe(row, "action") == "refresh" && Maybe(row, "state") == "passed");
-        var key = refreshed is null ? "" : Value(refreshed, "id");
-        return Detached(await Cached("release-tags:" + key, new JsonObject(), async () => new JsonObject { ["tags"] = await jobs.Releases.List() }, 30), "tags");
+        var refreshed = records.OfType<JsonObject>().Select(OperationHeader.Of).FirstOrDefault(row => row is { Action: "refresh", State: "passed" });
+        var key = refreshed is null ? "" : Required(refreshed.Id, "id");
+        return await Cached<IReadOnlyList<ReleaseTag>>("release-tags:" + key, new JsonObject(), async () => await jobs.Releases.List(), 30);
     }
 
-    private async Task<JsonObject> Cached(string key, JsonObject config, Func<Task<JsonObject>> collect, int ttl)
+    /// <summary>Caches immutable panel results per configuration. Results reporting an unavailable source expire within 15 seconds.
+    /// Mutable open documents (<see cref="JsonObject"/>) are cloned on the way in and out.</summary>
+    private async Task<T> Cached<T>(string key, JsonObject config, Func<Task<T>> collect, int ttl) where T : class
     {
         key = $"{Digest(config)}:{key}";
         if (cached.Count > 64)
@@ -102,14 +98,23 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
         await record.Gate.WaitAsync();
         try
         {
-            var effective = record.Value?["available"]?.GetValue<bool>() == false ? Math.Min(ttl, 15) : ttl;
-            if (record.Value is not null && Stopwatch.GetElapsedTime(record.Timestamp).TotalSeconds < effective) return record.Value.DeepClone().AsObject();
-            record.Value = await collect();
+            var effective = Unavailable(record.Value) ? Math.Min(ttl, 15) : ttl;
+            if (record.Value is T value && Stopwatch.GetElapsedTime(record.Timestamp).TotalSeconds < effective) return Copy(value);
+            record.Value = Copy(await collect());
             record.Timestamp = Stopwatch.GetTimestamp();
-            return record.Value.DeepClone().AsObject();
+            return Copy((T)record.Value);
         }
         finally { record.Gate.Release(); }
     }
+
+    private static T Copy<T>(T value) => value is JsonNode node ? (T)(object)node.DeepClone() : value;
+
+    private static bool Unavailable(object? value) => value switch
+    {
+        IPanelSection section => !section.Available,
+        JsonObject document => document["available"]?.GetValue<bool>() == false,
+        _ => false,
+    };
 
     private static int Integer(Dictionary<string, string> parameters, string key, int fallback) =>
         !parameters.TryGetValue(key, out var value) ? fallback : int.TryParse(value, out var number) ? number : throw new ControlError("Некорректный период.");
@@ -117,7 +122,33 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
     private sealed class Cache
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
-        public JsonObject? Value;
+        public object? Value;
         public long Timestamp;
     }
 }
+
+/// <summary><c>/api/state</c>. Operation records and the saved configuration are open documents (see <see cref="ControlJobs"/> and
+/// <see cref="ControlConfig.Raw"/>).</summary>
+internal sealed record PanelState(
+    [property: JsonPropertyName("jobs")] JsonArray Jobs,
+    [property: JsonPropertyName("active")] string? Active,
+    [property: JsonPropertyName("tags")] IReadOnlyList<ReleaseTag> Tags,
+    [property: JsonPropertyName("configuration")] JsonObject? Configuration);
+
+/// <summary><c>/api/status</c> when AWS cannot be reached.</summary>
+internal sealed record StatusUnavailable(
+    [property: JsonPropertyName("configured")] bool Configured,
+    [property: JsonPropertyName("error"), JsonPropertyOrder(2)] string Error) : IPanelSection
+{
+    [JsonPropertyName("available"), JsonPropertyOrder(1)] public bool Available => false;
+}
+
+/// <summary>A monitoring section whose data could not be collected.</summary>
+internal sealed record SectionUnavailable(
+    [property: JsonPropertyName("checked_at")] string CheckedAt,
+    [property: JsonPropertyName("error")] string Error) : IPanelSection
+{
+    [JsonPropertyName("available"), JsonPropertyOrder(-1)] public bool Available => false;
+}
+
+internal sealed record ProfileList([property: JsonPropertyName("profiles")] IReadOnlyList<string> Profiles);

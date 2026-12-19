@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace ForeignLanguageLearner.Billing;
 
 public sealed class AppleApplication
@@ -20,31 +18,29 @@ public sealed class AppleApplication
     public string BundleId { get; }
     public long? AppAppleId { get; }
 
-    internal void ValidateTransaction(JsonElement payload)
+    internal void ValidateTransaction(AppleTransaction payload)
     {
-        if (payload.Text("environment") != Environment || payload.Text("bundleId") != BundleId)
+        if (payload.Environment != Environment || payload.BundleId != BundleId)
             throw BillingException.InvalidSignature();
     }
 
-    internal void ValidateNotification(JsonElement payload)
+    internal void ValidateNotification(AppleNotification payload)
     {
-        var identity = payload.Child("data");
-        if (identity.ValueKind != JsonValueKind.Object) identity = payload.Child("summary");
-        var environment = identity.Text("environment");
-        if (identity.ValueKind != JsonValueKind.Object)
+        var identity = payload.Data ?? payload.Summary;
+        var environment = identity?.Environment;
+        if (identity is null)
         {
-            identity = payload.Child("externalPurchaseToken");
-            if (identity.ValueKind == JsonValueKind.Object)
-                environment = identity.Text("externalPurchaseId")?.StartsWith("SANDBOX", StringComparison.Ordinal) == true
-                    ? "Sandbox" : "Production";
+            identity = payload.ExternalPurchaseToken;
+            if (identity is not null)
+                environment = identity.ExternalPurchaseId?.StartsWith("SANDBOX", StringComparison.Ordinal) == true ? "Sandbox" : "Production";
             else
             {
-                identity = payload.Child("appData");
-                environment = identity.Text("environment");
+                identity = payload.AppData;
+                environment = identity?.Environment;
             }
         }
-        if (identity.Text("bundleId") != BundleId || environment != Environment ||
-            (Environment == "Production" && identity.Integer("appAppleId") != AppAppleId))
+        if (identity?.BundleId != BundleId || environment != Environment ||
+            (Environment == "Production" && identity?.AppAppleId != AppAppleId))
             throw BillingException.InvalidSignature();
     }
 }

@@ -1,59 +1,62 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using ForeignLanguageLearner.Cloud;
 
 namespace ForeignLanguageLearner.Exams.Aws;
 
+/// <summary>
+/// Exam assessment as a server inference kind. The translation request pipeline stores the prepared assessment as its request input
+/// and passes it back as stored JSON (<see cref="JsonElement"/>); each method reads it into the typed models below and returns typed
+/// documents.
+/// </summary>
 public interface IExamAssessment
 {
-    Task<JsonElement> Prepare(string owner, JsonElement input, CancellationToken cancellation);
-    void ValidatePrepared(JsonElement input);
-    JsonObject ProviderBody(JsonElement input, string model, int outputTokens, string effort);
-    JsonElement ValidateResult(JsonElement output, JsonElement input);
-    JsonObject Receipt(JsonElement input);
-    Task Store(string owner, JsonObject receipt, JsonNode result, CancellationToken cancellation);
+    /// <summary>Validates the body of <c>POST /v1/exam-assessments</c> and prepares the source-bound request.</summary>
+    Task<PreparedAssessment> Prepare(string owner, JsonElement body, CancellationToken cancellation);
+    void ValidatePrepared(JsonElement prepared);
+    ProviderRequest ProviderBody(JsonElement prepared, string model, int outputTokens, string effort);
+    AssessmentScore ValidateResult(JsonElement output, JsonElement prepared);
+    AssessmentReceipt Receipt(JsonElement prepared);
+    Task Store(string owner, AssessmentReceipt receipt, AssessmentResultInput result, CancellationToken cancellation);
 }
 
 public sealed class ExamAssessmentAdapter(Func<ExamApplicationService> exams, string mode) : IExamAssessment
 {
-    private static readonly string[] PreparedFields =
-        ["schema_version", "attempt_id", "task_id", "model", "reasoning_effort", "assessment_request", "assessment_contract"];
-
-    public async Task<JsonElement> Prepare(string owner, JsonElement input, CancellationToken cancellation)
+    public async Task<PreparedAssessment> Prepare(string owner, JsonElement body, CancellationToken cancellation)
     {
-        var required = new[] { "attempt_id", "task_id", "model", "reasoning_effort" };
-        if (input.Child("feedback_language").ValueKind != JsonValueKind.Undefined) required = [.. required, "feedback_language"];
-        if (!Fields(input, required)) throw new CloudException("INVALID_REQUEST");
-        var attempt = input.Text("attempt_id");
-        var task = input.Text("task_id");
+        var request = body.ValueKind == JsonValueKind.Object ? ExamJson.Read<AssessmentRequestInput>(body) : null;
+        if (request is null || request.Extra is { Count: > 0 } || !request.AttemptId.IsPresent || !request.TaskId.IsPresent ||
+            !request.Model.IsPresent || !request.ReasoningEffort.IsPresent)
+            throw new CloudException("INVALID_REQUEST");
+        var attempt = request.AttemptId.IsValid ? request.AttemptId.Value : null;
+        var task = request.TaskId.IsValid ? request.TaskId.Value : null;
         if (string.IsNullOrEmpty(attempt) || attempt.EnumerateRunes().Count() > 160 || string.IsNullOrEmpty(task) || task.EnumerateRunes().Count() > 160)
             throw new CloudException("INVALID_REQUEST");
-        var language = input.Child("feedback_language").ValueKind == JsonValueKind.Undefined ? "pl" :
-            input.Text("feedback_language") ?? throw new CloudException("INVALID_ASSESSMENT");
-        var (model, effort) = TranslationText.InferenceSettings(input);
+        var language = !request.FeedbackLanguage.IsPresent ? "pl" :
+            request.FeedbackLanguage.IsValid ? request.FeedbackLanguage.Value : throw new CloudException("INVALID_ASSESSMENT");
+        var (model, effort) = TranslationText.InferenceSettings(body);
         var source = await exams().AssessmentInput(owner, attempt, task, language, cancellation);
-        return JsonSerializer.SerializeToElement(new JsonObject
+        return new PreparedAssessment
         {
-            ["schema_version"] = 1, ["attempt_id"] = attempt, ["task_id"] = task, ["model"] = model, ["reasoning_effort"] = effort,
-            ["assessment_request"] = source["request"]?.DeepClone(), ["assessment_contract"] = source["contract"]?.DeepClone(),
-        });
+            AttemptId = attempt, TaskId = task, Model = model, ReasoningEffort = effort,
+            AssessmentRequest = source.Request, AssessmentContract = source.Contract,
+        };
     }
 
-    public void ValidatePrepared(JsonElement input)
+    public void ValidatePrepared(JsonElement prepared)
     {
-        if (!Fields(input, PreparedFields) || input.Integer("schema_version") != 1) throw new CloudException("INVALID_REQUEST");
-        TranslationText.InferenceSettings(input);
+        var input = Prepared(prepared);
+        TranslationText.InferenceSettings(prepared);
         try
         {
-            var contract = Object(input.Child("assessment_contract"));
-            AssessmentContract.Grade(contract, new JsonObject { ["score_units"] = 0, ["rationale"] = "Validation" });
-            var request = Object(input.Child("assessment_request"));
-            var material = (JsonObject)request.DeepClone();
-            material.Remove("request_sha256");
-            if (!JsonNode.DeepEquals(request["contract_sha256"], contract["contract_sha256"]) || request["task_id"]?.ToString() != input.Text("task_id") ||
-                request["request_sha256"]?.ToString() != ExamApplicationService.Fingerprint(material) ||
-                !JsonNode.DeepEquals(request["provider_body_template"]?["text"]?["format"], contract["response_format"]))
+            var contract = Document(input.AssessmentContract);
+            AssessmentContract.Grade(contract, AssessmentResultInput.Of(0, "Validation"));
+            var request = Document(input.AssessmentRequest);
+            if (request.ContractSha256 != contract.ContractSha256 || request.TaskId != input.TaskId.Value ||
+                request.RequestSha256 != ExamApplicationService.FingerprintOf(request with { RequestSha256 = null }) ||
+                Canonical(request.ProviderBodyTemplate?.Text?.Format) != Canonical(contract.ResponseFormat))
                 throw new InvalidAssessmentException("Assessment request differs from the prepared material");
         }
         catch (Exception error) when (error is InvalidAssessmentException or InvalidOperationException or JsonException or EncoderFallbackException)
@@ -62,38 +65,143 @@ public sealed class ExamAssessmentAdapter(Func<ExamApplicationService> exams, st
         }
     }
 
-    public JsonObject ProviderBody(JsonElement input, string model, int outputTokens, string effort)
+    public ProviderRequest ProviderBody(JsonElement prepared, string model, int outputTokens, string effort)
     {
-        ValidatePrepared(input);
-        var template = Object(input.Child("assessment_request").Child("provider_body_template"));
-        return new JsonObject
+        ValidatePrepared(prepared);
+        var template = Prepared(prepared).AssessmentRequest.Value.ProviderBodyTemplate;
+        return new ProviderRequest
         {
-            ["model"] = model, ["store"] = false, ["max_output_tokens"] = outputTokens, ["reasoning"] = new JsonObject { ["effort"] = effort },
-            ["instructions"] = template["instructions"]?.DeepClone(), ["input"] = template["input"]?.DeepClone(), ["text"] = template["text"]?.DeepClone(),
+            Model = model, MaxOutputTokens = outputTokens, Reasoning = new ProviderReasoning(effort),
+            Instructions = template?.Instructions, Input = template?.Input, Text = template?.Text is { } text ? new ProviderText { Format = text.Format } : null,
         };
     }
 
-    public JsonElement ValidateResult(JsonElement output, JsonElement input)
+    public AssessmentScore ValidateResult(JsonElement output, JsonElement prepared)
     {
-        try { return JsonSerializer.SerializeToElement(AssessmentContract.Grade(Object(input.Child("assessment_contract")), Object(output))); }
+        try
+        {
+            var contract = Document(ExamJson.Read<PreparedAssessmentInput>(prepared).AssessmentContract);
+            return AssessmentContract.Grade(contract, AssessmentResultInput.Read(output));
+        }
         catch (InvalidAssessmentException) { throw new CloudException("INVALID_OUTPUT"); }
     }
 
-    public JsonObject Receipt(JsonElement input) => new()
+    public AssessmentReceipt Receipt(JsonElement prepared)
     {
-        ["attempt_id"] = input.Text("attempt_id"), ["task_id"] = input.Text("task_id"), ["provenance"] = new JsonObject
+        var input = ExamJson.Read<PreparedAssessmentInput>(prepared);
+        return new AssessmentReceipt
         {
-            ["provider"] = "openai", ["mode"] = mode, ["model"] = input.Text("model"), ["reasoning_effort"] = input.Text("reasoning_effort"),
-            ["revision"] = input.Child("assessment_request").Text("revision"), ["contract_sha256"] = input.Child("assessment_contract").Text("contract_sha256"),
-        },
-    };
+            AttemptId = Text(input.AttemptId), TaskId = Text(input.TaskId), Provenance = new ReceiptProvenance
+            {
+                Mode = mode, Model = Text(input.Model), ReasoningEffort = Text(input.ReasoningEffort),
+                Revision = input.AssessmentRequest.IsValid ? input.AssessmentRequest.Value.Revision : null,
+                ContractSha256 = input.AssessmentContract.IsValid ? input.AssessmentContract.Value.ContractSha256 : null,
+            },
+        };
+    }
 
-    public Task Store(string owner, JsonObject receipt, JsonNode result, CancellationToken cancellation) => exams().RecordAssessment(owner,
-        receipt.Text("attempt_id"), receipt.Text("task_id"), result.AsObject(), receipt["provenance"]!.AsObject(), serverVerified: true, cancellation);
+    public Task Store(string owner, AssessmentReceipt receipt, AssessmentResultInput result, CancellationToken cancellation)
+    {
+        // The receipt's provenance is validated as provenance input, field by field, exactly as a client-supplied one.
+        var stored = ExamJson.Read<StoredReceipt>(ExamJson.ToElement(receipt));
+        return exams().RecordAssessment(owner, stored.AttemptId, stored.TaskId, result, stored.Provenance, serverVerified: true, cancellation);
+    }
 
-    private static JsonObject Object(JsonElement value) => value.ValueKind == JsonValueKind.Object
-        ? JsonNode.Parse(value.GetRawText())!.AsObject() : throw new InvalidAssessmentException("Expected assessment object");
+    private static PreparedAssessmentInput Prepared(JsonElement input)
+    {
+        var prepared = input.ValueKind == JsonValueKind.Object ? ExamJson.Read<PreparedAssessmentInput>(input) : null;
+        if (prepared is null || !prepared.IsComplete || !prepared.SchemaVersion.TryGet(out var version) || version != 1)
+            throw new CloudException("INVALID_REQUEST");
+        return prepared;
+    }
 
-    private static bool Fields(JsonElement value, string[] fields) => value.ValueKind == JsonValueKind.Object &&
-        value.EnumerateObject().Count() == fields.Length && fields.All(field => value.TryGetProperty(field, out _));
+    private static T Document<T>(JsonField<T> field) =>
+        field.IsValid ? field.Value : throw new InvalidAssessmentException("Expected assessment object");
+
+    private static string? Canonical<T>(T? document) where T : class => document is null ? null : ExamApplicationService.CanonicalOf(document);
+
+    private static string? Text(JsonField<string> field) => field.IsValid ? field.Value : null;
+
+    /// <summary>Input of <c>POST /v1/exam-assessments</c>.</summary>
+    private sealed record AssessmentRequestInput
+    {
+        [JsonPropertyName("attempt_id")] public JsonField<string> AttemptId { get; init; }
+        [JsonPropertyName("task_id")] public JsonField<string> TaskId { get; init; }
+        [JsonPropertyName("model")] public JsonField<string> Model { get; init; }
+        [JsonPropertyName("reasoning_effort")] public JsonField<string> ReasoningEffort { get; init; }
+        [JsonPropertyName("feedback_language")] public JsonField<string> FeedbackLanguage { get; init; }
+        [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
+    }
+
+    /// <summary><see cref="PreparedAssessment"/> as read back: exactly its seven fields.</summary>
+    private sealed record PreparedAssessmentInput
+    {
+        [JsonPropertyName("schema_version")] public JsonField<long> SchemaVersion { get; init; }
+        [JsonPropertyName("attempt_id")] public JsonField<string> AttemptId { get; init; }
+        [JsonPropertyName("task_id")] public JsonField<string> TaskId { get; init; }
+        [JsonPropertyName("model")] public JsonField<string> Model { get; init; }
+        [JsonPropertyName("reasoning_effort")] public JsonField<string> ReasoningEffort { get; init; }
+        [JsonPropertyName("assessment_request")] public JsonField<AssessmentRequestDocument> AssessmentRequest { get; init; }
+        [JsonPropertyName("assessment_contract")] public JsonField<AssessmentContractDocument> AssessmentContract { get; init; }
+        [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
+
+        public bool IsComplete => Extra is not { Count: > 0 } && SchemaVersion.IsPresent && AttemptId.IsPresent && TaskId.IsPresent &&
+            Model.IsPresent && ReasoningEffort.IsPresent && AssessmentRequest.IsPresent && AssessmentContract.IsPresent;
+    }
+
+    private sealed record StoredReceipt
+    {
+        [JsonPropertyName("attempt_id"), JsonRequired] public required string AttemptId { get; init; }
+        [JsonPropertyName("task_id"), JsonRequired] public required string TaskId { get; init; }
+        [JsonPropertyName("provenance"), JsonRequired] public required ProvenanceInput Provenance { get; init; }
+    }
+}
+
+/// <summary>The prepared input kept with the request; the request and contract are content-addressed assessment documents.</summary>
+public sealed record PreparedAssessment
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("attempt_id")] public required string AttemptId { get; init; }
+    [JsonPropertyName("task_id")] public required string TaskId { get; init; }
+    [JsonPropertyName("model")] public required string Model { get; init; }
+    [JsonPropertyName("reasoning_effort")] public required string ReasoningEffort { get; init; }
+    [JsonPropertyName("assessment_request")] public required AssessmentRequestDocument AssessmentRequest { get; init; }
+    [JsonPropertyName("assessment_contract")] public required AssessmentContractDocument AssessmentContract { get; init; }
+}
+
+/// <summary>OpenAI Responses API request body.</summary>
+public sealed record ProviderRequest
+{
+    [JsonPropertyName("model")] public required string Model { get; init; }
+    [JsonPropertyName("store")] public bool Store { get; init; }
+    [JsonPropertyName("max_output_tokens")] public required int MaxOutputTokens { get; init; }
+    [JsonPropertyName("reasoning")] public required ProviderReasoning Reasoning { get; init; }
+    [JsonPropertyName("instructions")] public string? Instructions { get; init; }
+    [JsonPropertyName("input")] public string? Input { get; init; }
+    /// <summary>Structured-output configuration: the contract's response format, forwarded exactly as prepared.</summary>
+    [JsonPropertyName("text")] public ProviderText? Text { get; init; }
+}
+
+public sealed record ProviderReasoning([property: JsonPropertyName("effort")] string Effort);
+
+/// <summary>What is kept to record a settled assessment.</summary>
+public sealed record AssessmentReceipt
+{
+    [JsonPropertyName("attempt_id")] public required string? AttemptId { get; init; }
+    [JsonPropertyName("task_id")] public required string? TaskId { get; init; }
+    [JsonPropertyName("provenance")] public required ReceiptProvenance Provenance { get; init; }
+    /// <summary>Fields of a stored receipt that this version does not write; kept so that recording validates them as before.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
+}
+
+public sealed record ReceiptProvenance
+{
+    [JsonPropertyName("provider")] public string Provider { get; init; } = "openai";
+    [JsonPropertyName("mode")] public required string Mode { get; init; }
+    [JsonPropertyName("model")] public required string? Model { get; init; }
+    [JsonPropertyName("reasoning_effort")] public required string? ReasoningEffort { get; init; }
+    [JsonPropertyName("revision")] public required string? Revision { get; init; }
+    [JsonPropertyName("contract_sha256")] public required string? ContractSha256 { get; init; }
+    /// <summary>Provenance fields of a stored receipt that this version does not write (validated when it is recorded).</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
 }

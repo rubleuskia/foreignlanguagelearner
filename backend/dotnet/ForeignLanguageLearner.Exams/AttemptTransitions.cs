@@ -1,159 +1,160 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
 
 namespace ForeignLanguageLearner.Exams;
 
 /// <summary>Pure transitions. The repository must atomically persist transitions and change identifiers.</summary>
 public static class AttemptTransitions
 {
-    public static JsonObject New(string owner, string attemptId, string device, JsonObject exam, IReadOnlyList<string> selected, string mode, string fingerprint, DateTimeOffset now)
+    public static ExamAttempt New(string owner, string attemptId, string device, ExamPaper exam, IReadOnlyList<string> selected, ExamMode mode, string fingerprint, DateTimeOffset now)
     {
-        if (selected.Count == 0 || selected.Distinct(StringComparer.Ordinal).Count() != selected.Count || selected.Any(s => !Strings(exam, "interactive_section_ids").Contains(s)))
+        if (selected.Count == 0 || selected.Distinct(StringComparer.Ordinal).Count() != selected.Count || selected.Any(s => !exam.InteractiveSectionIds.Contains(s)))
             throw new ExamException("INVALID_EXAM_SECTION_SELECTION");
-        if (mode is not ("exam" or "training")) throw new ExamException("INVALID_EXAM_MODE");
         var first = selected[0];
-        var section = Section(exam, first);
-        var data = new JsonObject
+        var section = exam.Section(first);
+        var data = new ExamAttempt
         {
-            ["id"] = attemptId, ["owner_id"] = owner, ["exam_id"] = Str(exam, "id"), ["revision"] = Str(exam, "revision"),
-            ["mode"] = mode, ["device_id"] = device, ["active_device_id"] = device,
-            ["section_ids"] = new JsonArray(selected.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),
-            ["version"] = 1, ["state"] = "in_progress", ["responses"] = new JsonObject(),
-            ["progress"] = new JsonObject { ["section_id"] = first, ["task_id"] = Str(Objects(section, "tasks").First(), "id"), ["audio_cursor_ms"] = 0, ["elapsed_ms"] = new JsonObject() },
-            ["submitted_section_ids"] = new JsonArray(), ["section_submission_reasons"] = new JsonObject(),
-            ["section_started_at"] = new JsonObject(), ["section_deadlines"] = new JsonObject(), ["assessments"] = new JsonObject(),
-            ["result"] = null, ["created_at"] = Iso(now), ["updated_at"] = Iso(now), ["started_at"] = Iso(now), ["creation_fingerprint"] = fingerprint
+            Id = attemptId, OwnerId = owner, ExamId = exam.Id, Revision = exam.Revision,
+            Mode = mode, DeviceId = device, ActiveDeviceId = device, SectionIds = [.. selected],
+            Version = 1, State = AttemptState.InProgress, Responses = [],
+            Progress = new AttemptProgress { SectionId = first, TaskId = section.Tasks.First().Id, AudioCursorMs = 0, ElapsedMs = [] },
+            SubmittedSectionIds = [], SectionSubmissionReasons = [], SectionStartedAt = [], SectionDeadlines = [], Assessments = [],
+            Result = null, CreatedAt = Iso(now), UpdatedAt = Iso(now), StartedAt = Iso(now), CreationFingerprint = fingerprint,
         };
         StartSection(data, exam, first, now);
         return data;
     }
 
-    public static bool Expire(JsonObject data, JsonObject exam, DateTimeOffset now)
+    public static bool Expire(ExamAttempt data, ExamPaper exam, DateTimeOffset now)
     {
-        var submitted = Strings(data, "submitted_section_ids").ToHashSet(StringComparer.Ordinal);
-        var due = Obj(data, "section_deadlines").Where(row => !submitted.Contains(row.Key) && DateTimeOffset.Parse(row.Value!.GetValue<string>(), CultureInfo.InvariantCulture) <= now).Select(row => row.Key).ToArray();
+        var submitted = data.SubmittedSectionIds.ToHashSet(StringComparer.Ordinal);
+        var due = data.SectionDeadlines.Where(row => !submitted.Contains(row.Key) && DateTimeOffset.Parse(row.Value, CultureInfo.InvariantCulture) <= now)
+            .Select(row => row.Key).ToArray();
         foreach (var section in due)
         {
-            Arr(data, "submitted_section_ids").Add(section);
-            Obj(data, "section_submission_reasons")[section] = "deadline";
+            data.SubmittedSectionIds.Add(section);
+            data.SectionSubmissionReasons[section] = SubmissionReason.Deadline;
         }
         if (due.Length == 0) return false;
-        data["version"] = Int(data, "version") + 1;
-        data["updated_at"] = Iso(now);
+        data.Version++;
+        data.UpdatedAt = Iso(now);
         Refresh(data, exam);
         return true;
     }
 
-    public static JsonObject Change(JsonObject data, JsonObject exam, JsonObject? audio, JsonObject payload, bool submit, string device, DateTimeOffset now)
+    public static ExamAttempt Change(ExamAttempt data, ExamRevision package, AttemptChangeRequest payload, bool submit, string device, DateTimeOffset now)
     {
-        if (Int(payload, "base_version") != Int(data, "version")) throw Conflict("EXAM_ATTEMPT_CONFLICT", data, now);
-        if (device != Str(data, "active_device_id") && !OptionalBool(payload, "takeover")) throw Conflict("EXAM_DEVICE_CONFLICT", data, now);
-        var selected = Strings(data, "section_ids").ToHashSet(StringComparer.Ordinal);
-        var submitted = Strings(data, "submitted_section_ids").ToHashSet(StringComparer.Ordinal);
+        var exam = package.Paper;
+        if (payload.BaseVersion.Value != data.Version) throw Conflict("EXAM_ATTEMPT_CONFLICT", data, now);
+        if (device != data.ActiveDeviceId && !(payload.Takeover.IsPresent && payload.Takeover.Value)) throw Conflict("EXAM_DEVICE_CONFLICT", data, now);
+        var selected = data.SectionIds.ToHashSet(StringComparer.Ordinal);
+        var submitted = data.SubmittedSectionIds.ToHashSet(StringComparer.Ordinal);
         if (!submit && submitted.SetEquals(selected)) throw new ExamException("EXAM_ATTEMPT_SUBMITTED", 409);
-        var changed = (JsonObject)data.DeepClone();
-        changed["active_device_id"] = device;
+        var changed = data.Clone();
+        changed.ActiveDeviceId = device;
         if (submit)
         {
-            var toSubmit = payload.ContainsKey("section_id") ? [Str(payload, "section_id")] : Strings(changed, "section_ids").ToArray();
+            var toSubmit = payload.SectionId.IsPresent ? [SubmittedSection(payload)] : changed.SectionIds.ToArray();
             if (toSubmit.Any(section => !selected.Contains(section))) throw new ExamException("INVALID_EXAM_SECTION_SELECTION");
             foreach (var section in toSubmit)
                 if (submitted.Add(section))
                 {
-                    Arr(changed, "submitted_section_ids").Add(section);
-                    Obj(changed, "section_submission_reasons")[section] = "user";
+                    changed.SubmittedSectionIds.Add(section);
+                    changed.SectionSubmissionReasons[section] = SubmissionReason.User;
                 }
         }
         else
         {
-            var patch = payload["responses"] as JsonObject;
-            if (payload.ContainsKey("responses") && patch is null) throw new ExamException("INVALID_EXAM_RESPONSES");
-            var lookup = new Dictionary<string, (string SectionId, JsonObject Item)>(StringComparer.Ordinal);
-            foreach (var examSection in Objects(exam, "sections").Where(s => selected.Contains(Str(s, "id"))))
-                foreach (var task in Objects(examSection, "tasks"))
-                    foreach (var item in Objects(task, "items")) lookup.Add(Str(item, "id"), (Str(examSection, "id"), item));
-            foreach (var pair in patch ?? new JsonObject())
+            if (payload.Responses.IsPresent && !payload.Responses.IsValid) throw new ExamException("INVALID_EXAM_RESPONSES");
+            var lookup = new Dictionary<string, (string SectionId, ExamItem Item)>(StringComparer.Ordinal);
+            foreach (var examSection in exam.Sections.Where(s => selected.Contains(s.Id)))
+                foreach (var task in examSection.Tasks)
+                    foreach (var item in task.Items) lookup.Add(item.Id, (examSection.Id, item));
+            foreach (var (itemId, answer) in payload.Responses.IsPresent ? payload.Responses.Value : [])
             {
-                if (!lookup.TryGetValue(pair.Key, out var item)) throw new ExamException("UNKNOWN_EXAM_RESPONSE");
+                if (!lookup.TryGetValue(itemId, out var item)) throw new ExamException("UNKNOWN_EXAM_RESPONSE");
                 if (submitted.Contains(item.SectionId)) throw new ExamException("EXAM_SECTION_SUBMITTED", 409);
-                if (pair.Value is null) throw new ExamException("INVALID_EXAM_RESPONSE");
-                ExamGrading.ValidateResponse(item.Item, pair.Value);
-                Obj(changed, "responses")[pair.Key] = pair.Value.DeepClone();
+                if (answer.IsInvalid) throw new ExamException("INVALID_EXAM_RESPONSE");
+                ExamGrading.ValidateResponse(item.Item, answer);
+                changed.Responses[itemId] = answer;
             }
-            var progress = payload["progress"] as JsonObject;
-            if (payload.ContainsKey("progress") && progress is null) throw new ExamException("INVALID_EXAM_REQUEST");
-            progress ??= new JsonObject();
-            if (progress.Any(entry => entry.Key is not ("section_id" or "task_id" or "audio_cursor_ms" or "elapsed_ms"))) throw new ExamException("INVALID_EXAM_REQUEST");
-            var prior = Obj(changed, "progress");
-            var sectionId = progress.ContainsKey("section_id") ? RequiredString(progress, "section_id", "INVALID_EXAM_SECTION_SELECTION") : Str(prior, "section_id");
+            if (payload.Progress.IsPresent && !payload.Progress.IsValid) throw new ExamException("INVALID_EXAM_REQUEST");
+            var progress = payload.Progress.IsPresent ? payload.Progress.Value : new ProgressChange();
+            if (progress.Extra is { Count: > 0 }) throw new ExamException("INVALID_EXAM_REQUEST");
+            var prior = changed.Progress;
+            var sectionId = progress.SectionId.IsPresent ? Required(progress.SectionId, "INVALID_EXAM_SECTION_SELECTION") : prior.SectionId;
             if (!selected.Contains(sectionId)) throw new ExamException("INVALID_EXAM_SECTION_SELECTION");
             if (submitted.Contains(sectionId) && progress.Count != 0) throw new ExamException("EXAM_SECTION_SUBMITTED", 409);
-            var section = Section(exam, sectionId);
-            var taskId = progress.ContainsKey("task_id") ? RequiredString(progress, "task_id", "INVALID_EXAM_PROGRESS_TASK") : (sectionId == Str(prior, "section_id") ? Str(prior, "task_id") : Str(Objects(section, "tasks").First(), "id"));
-            if (!Objects(section, "tasks").Any(task => Str(task, "id") == taskId)) throw new ExamException("INVALID_EXAM_PROGRESS_TASK");
-            var cursor = progress.ContainsKey("audio_cursor_ms") ? RequiredInt(progress, "audio_cursor_ms", "INVALID_EXAM_AUDIO_CURSOR") : Int(prior, "audio_cursor_ms");
-            var duration = (audio?["source"] as JsonObject)?["duration_ms"]?.GetValue<int>() ?? 0;
-            if (cursor < 0 || cursor > duration) throw new ExamException("INVALID_EXAM_AUDIO_CURSOR");
-            var elapsed = progress["elapsed_ms"] as JsonObject ?? (!progress.ContainsKey("elapsed_ms") ? Obj(prior, "elapsed_ms") : throw new ExamException("INVALID_EXAM_ELAPSED_TIME"));
-            var updatedElapsed = (JsonObject)Obj(prior, "elapsed_ms").DeepClone();
-            foreach (var pair in elapsed)
+            var section = exam.Section(sectionId);
+            var taskId = progress.TaskId.IsPresent ? Required(progress.TaskId, "INVALID_EXAM_PROGRESS_TASK")
+                : sectionId == prior.SectionId ? prior.TaskId : section.Tasks.First().Id;
+            if (!section.Tasks.Any(task => task.Id == taskId)) throw new ExamException("INVALID_EXAM_PROGRESS_TASK");
+            var cursor = progress.AudioCursorMs.IsPresent ? Required(progress.AudioCursorMs, "INVALID_EXAM_AUDIO_CURSOR") : prior.AudioCursorMs;
+            if (cursor < 0 || cursor > package.AudioDurationMs) throw new ExamException("INVALID_EXAM_AUDIO_CURSOR");
+            if (progress.ElapsedMs.IsPresent && !progress.ElapsedMs.IsValid) throw new ExamException("INVALID_EXAM_ELAPSED_TIME");
+            // Without elapsed_ms the stored, already validated times are kept.
+            var elapsed = progress.ElapsedMs.IsPresent ? progress.ElapsedMs.Value : [];
+            var updatedElapsed = new Dictionary<string, int>(prior.ElapsedMs);
+            foreach (var (elapsedSection, value) in elapsed)
             {
-                if (!selected.Contains(pair.Key) || pair.Value is not JsonValue v || !v.TryGetValue<int>(out var ms) || ms < 0 || ms > 604800000)
+                if (!selected.Contains(elapsedSection) || !value.TryGet(out var ms) || ms < 0 || ms > 604800000)
                     throw new ExamException("INVALID_EXAM_ELAPSED_TIME");
-                updatedElapsed[pair.Key] = ms;
+                updatedElapsed[elapsedSection] = ms;
             }
             StartSection(changed, exam, sectionId, now);
-            changed["progress"] = new JsonObject { ["section_id"] = sectionId, ["task_id"] = taskId, ["audio_cursor_ms"] = cursor, ["elapsed_ms"] = updatedElapsed };
-            var state = payload.ContainsKey("state") ? RequiredString(payload, "state", "INVALID_EXAM_ATTEMPT_STATE") : Str(changed, "state");
-            if (state is not ("in_progress" or "interrupted")) throw new ExamException("INVALID_EXAM_ATTEMPT_STATE");
-            changed["state"] = state;
+            changed.Progress = new AttemptProgress { SectionId = sectionId, TaskId = taskId, AudioCursorMs = cursor, ElapsedMs = updatedElapsed };
+            if (payload.State.IsPresent)
+                changed.State = Required(payload.State, "INVALID_EXAM_ATTEMPT_STATE") switch
+                {
+                    "in_progress" => AttemptState.InProgress,
+                    "interrupted" => AttemptState.Interrupted,
+                    _ => throw new ExamException("INVALID_EXAM_ATTEMPT_STATE"),
+                };
+            else if (changed.State is not (AttemptState.InProgress or AttemptState.Interrupted)) throw new ExamException("INVALID_EXAM_ATTEMPT_STATE");
         }
-        changed["device_id"] = device;
-        changed["version"] = Int(changed, "version") + 1;
-        changed["updated_at"] = Iso(now);
+        changed.DeviceId = device;
+        changed.Version++;
+        changed.UpdatedAt = Iso(now);
         Refresh(changed, exam);
         return changed;
     }
 
-    public static JsonObject Snapshot(JsonObject data, DateTimeOffset now)
+    /// <summary>The attempt as returned to the client: without the creation fingerprint, with the server's clock.</summary>
+    public static ExamAttempt Snapshot(ExamAttempt data, DateTimeOffset now)
     {
-        var result = (JsonObject)data.DeepClone();
-        result.Remove("creation_fingerprint");
-        result["server_time"] = Iso(now);
+        var result = data.Clone();
+        result.CreationFingerprint = null;
+        result.ServerTime = Iso(now);
         return result;
     }
 
-    private static void StartSection(JsonObject data, JsonObject exam, string id, DateTimeOffset now)
+    private static void StartSection(ExamAttempt data, ExamPaper exam, string id, DateTimeOffset now)
     {
-        var started = Obj(data, "section_started_at");
-        if (started.ContainsKey(id)) return;
-        started[id] = Iso(now);
-        var limit = OptionalInt(Section(exam, id), "time_limit_seconds");
-        if (Str(data, "mode") == "exam" && id is "reading" or "grammar" && limit is > 0)
-            Obj(data, "section_deadlines")[id] = Iso(now.AddSeconds(limit.Value));
+        if (data.SectionStartedAt.ContainsKey(id)) return;
+        data.SectionStartedAt[id] = Iso(now);
+        var limit = exam.Section(id).TimeLimitSeconds;
+        if (data.Mode == ExamMode.Exam && id is "reading" or "grammar" && limit is > 0)
+            data.SectionDeadlines[id] = Iso(now.AddSeconds(limit.Value));
     }
 
-    internal static void Refresh(JsonObject data, JsonObject exam)
+    internal static void Refresh(ExamAttempt data, ExamPaper exam)
     {
-        var submitted = Strings(data, "submitted_section_ids").ToArray();
-        var result = submitted.Length == 0 ? null : ExamGrading.Grade(exam, Obj(data, "responses"), submitted, Obj(data, "assessments"));
-        data["result"] = result;
-        if (submitted.ToHashSet(StringComparer.Ordinal).SetEquals(Strings(data, "section_ids")))
-            data["state"] = Objects(result!, "sections").Any(s => Str(s, "status") == "pending") ? "grading_pending" : "graded";
+        var submitted = data.SubmittedSectionIds.ToArray();
+        var result = submitted.Length == 0 ? null : ExamGrading.Grade(exam, data.Responses, submitted, data.Assessments);
+        data.Result = result;
+        if (submitted.ToHashSet(StringComparer.Ordinal).SetEquals(data.SectionIds))
+            data.State = result!.Sections.Any(s => s.Status == SectionGradeStatus.Pending) ? AttemptState.GradingPending : AttemptState.Graded;
     }
 
-    private static ExamException Conflict(string code, JsonObject data, DateTimeOffset now) =>
-        new(code, 409, new JsonObject { ["current_version"] = Int(data, "version"), ["attempt"] = Snapshot(data, now) });
-    private static JsonObject Section(JsonObject exam, string id) => Objects(exam, "sections").First(s => Str(s, "id") == id);
+    /// <summary>
+    /// A submitted <c>section_id</c>: <c>null</c> is an invalid request; other non-string values keep failing as reading them as a
+    /// string always has.
+    /// </summary>
+    /// <summary>The section a submit names; <c>null</c> or any other non-string value is an invalid request.</summary>
+    private static string SubmittedSection(AttemptChangeRequest payload) =>
+        payload.SectionId.TryGet(out var section) ? section : throw new ExamException("INVALID_EXAM_REQUEST");
+
+    private static ExamException Conflict(string code, ExamAttempt data, DateTimeOffset now) =>
+        new(code, 409, new AttemptConflictDetails { CurrentVersion = data.Version, Attempt = Snapshot(data, now) });
     internal static string Iso(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-    private static JsonObject Obj(JsonObject parent, string key) => parent[key] as JsonObject ?? throw new InvalidDataException($"Missing object: {key}");
-    private static JsonArray Arr(JsonObject parent, string key) => parent[key] as JsonArray ?? throw new InvalidDataException($"Missing array: {key}");
-    private static IEnumerable<JsonObject> Objects(JsonObject parent, string key) => Arr(parent, key).Select(node => node as JsonObject ?? throw new InvalidDataException($"Invalid object in {key}"));
-    private static IEnumerable<string> Strings(JsonObject parent, string key) => Arr(parent, key).Select(node => node?.GetValue<string>() ?? throw new InvalidDataException($"Invalid string in {key}"));
-    private static string Str(JsonObject parent, string key) => parent[key]?.GetValue<string>() ?? throw new ExamException("INVALID_EXAM_REQUEST");
-    private static int Int(JsonObject parent, string key) => OptionalInt(parent, key) ?? throw new ExamException("INVALID_EXAM_REQUEST");
-    private static string RequiredString(JsonObject parent, string key, string error) => parent[key] is JsonValue v && v.TryGetValue<string>(out var value) ? value : throw new ExamException(error);
-    private static int RequiredInt(JsonObject parent, string key, string error) => parent[key] is JsonValue v && v.TryGetValue<int>(out var value) ? value : throw new ExamException(error);
-    private static int? OptionalInt(JsonObject parent, string key) => parent[key] is null ? null : parent[key] is JsonValue v && v.TryGetValue<int>(out var value) ? value : throw new ExamException("INVALID_EXAM_REQUEST");
-    private static bool OptionalBool(JsonObject parent, string key) => parent[key] is null ? false : parent[key] is JsonValue v && v.TryGetValue<bool>(out var value) ? value : throw new ExamException("INVALID_EXAM_TAKEOVER");
+    private static T Required<T>(JsonField<T> field, string error) => field.TryGet(out var value) ? value : throw new ExamException(error);
 }

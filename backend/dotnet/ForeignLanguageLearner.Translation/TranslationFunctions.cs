@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Amazon;
@@ -12,7 +13,6 @@ using Amazon.SQS.Model;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Exams;
 using ForeignLanguageLearner.Exams.Aws;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.Translation;
 
@@ -27,7 +27,7 @@ public sealed class TranslationFunctions
     private static readonly IAmazonSQS Queue = new AmazonSQSClient(Region);
     private static readonly HttpClient ProviderHttp = CloudHttp.CreateClient();
 
-    public async Task<JsonObject> RequestApi(JsonElement source, ILambdaContext context)
+    public async Task<CloudResponse> RequestApi(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
         var cancellation = deadline.Token;
@@ -37,12 +37,12 @@ public sealed class TranslationFunctions
             var repo = Repository();
             var user = await new CognitoIdentity(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), Required("JWT_SCOPE"),
                 Environment.GetEnvironmentVariable("USER_POOL_ID"), async (id, ct) =>
-                    (await repo.Account(id, ct))?["valid_after"] is { } time && long.TryParse(time.ToString(), out var value) ? value : null)
+                    (await repo.Account(id, ct))?.ValidAfter)
                 .Authenticate(request, cancellation);
             var route = request.Route;
             if (route is not null && route.Split(' ', 2) is [_, var path] &&
                 (path.StartsWith("/v1/exams", StringComparison.Ordinal) || path.StartsWith("/v1/exam-attempts", StringComparison.Ordinal)))
-                return Response(200, await ExamHttpApi.Route(Exams(), request, user.UserId, cancellation));
+                return CloudResponse.Json(200, await ExamHttpApi.Route(Exams(), request, user.UserId, cancellation));
             var service = Service(repo);
             var id = request.Path("id");
             var result = route switch
@@ -50,64 +50,72 @@ public sealed class TranslationFunctions
                 "GET /v1/requests/by-key/{key}" => await service.StatusByKey(user.UserId, request.Path("key"), cancellation),
                 "GET /v1/requests/{id}" => await service.Status(user.UserId, id, cancellation),
                 "POST /v1/requests/{id}/cancel" => await service.Cancel(user.UserId, id, cancellation),
-                "POST /v1/context-analyses" => await Submit("context"),
-                "POST /v1/word-explanations" => await Submit("word"),
-                "POST /v1/exam-assessments" => await Submit("exam_assessment"),
+                "POST /v1/context-analyses" => await Submit(TranslationKind.Context),
+                "POST /v1/word-explanations" => await Submit(TranslationKind.Word),
+                "POST /v1/exam-assessments" => await Submit(TranslationKind.ExamAssessment),
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
-            return Response(route is "POST /v1/context-analyses" or "POST /v1/word-explanations" or "POST /v1/exam-assessments" ? 202 : 200, result);
+            return CloudResponse.Json(route is "POST /v1/context-analyses" or "POST /v1/word-explanations" or "POST /v1/exam-assessments" ? 202 : 200, result);
 
-            Task<JsonObject> Submit(string kind) => service.Submit(user.UserId, kind, request.Body(16_384), request.Header("Idempotency-Key"), cancellation);
+            Task<TranslationStatusResponse> Submit(TranslationKind kind) => service.Submit(user.UserId, kind, request.Body(16_384), request.Header("Idempotency-Key"), cancellation);
         }
-        catch (ExamException error) { return Error(error.Code, error.Status, error.Details); }
+        catch (ExamException error)
+        {
+            Log(error.Code, error.Status);
+            return CloudResponse.Json(error.Status, ExamErrorBody.From(error.Code, error.Details));
+        }
         catch (CloudException error) { return Error(error.Code, error.Status); }
         catch (Exception) { return Error("BILLING_TEMPORARILY_UNAVAILABLE", 503); }
 
-        JsonObject Error(string code, int status, JsonObject? details = null)
+        CloudResponse Error(string code, int status)
+        {
+            Log(code, status);
+            return CloudResponse.Error(status, code);
+        }
+
+        void Log(string code, int status)
         {
             if (status >= 500) context.Logger.LogLine(JsonSerializer.Serialize(new { operation = "translation_api", request_id = request.RequestId, error = code }));
-            var body = new JsonObject { ["code"] = code };
-            if (details is { Count: > 0 }) body["details"] = details.DeepClone();
-            return Response(status, new JsonObject { ["error"] = body });
         }
     }
 
-    public async Task<JsonObject> Dispatch(JsonElement source, ILambdaContext context)
+    public async Task<CloudBatchResponse> Dispatch(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
-        var failures = new JsonArray();
-        foreach (var row in source.Array("Records").Where(row => row.Text("eventName") == "INSERT"))
+        var failures = new List<CloudBatchFailure>();
+        var stream = Read<DynamoStreamEvent>(source);
+        foreach (var row in (stream?.Records ?? []).Where(row => row?.EventName == "INSERT"))
         {
-            var change = row.Child("dynamodb");
+            var change = row!.Change;
             try
             {
-                var id = change.Child("Keys").Child("request_id").Text("S") ?? throw new InvalidDataException("Missing request id");
+                var id = change?.KeyText("request_id") ?? throw new InvalidDataException("Missing request id");
                 await EnqueueRequest(id, deadline.Token);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                failures.Add(new JsonObject { ["itemIdentifier"] = change.Text("SequenceNumber") });
+                failures.Add(new CloudBatchFailure { ItemIdentifier = change?.SequenceNumber });
             }
         }
-        return Failures(failures);
+        return new CloudBatchResponse { BatchItemFailures = failures };
     }
 
-    public async Task<JsonObject> Inference(JsonElement source, ILambdaContext context)
+    public async Task<CloudBatchResponse> Inference(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
         var secret = await Secrets.GetSecretValueAsync(new GetSecretValueRequest { SecretId = Required("OPENAI_SECRET_ARN") }, deadline.Token);
-        using var json = JsonDocument.Parse(secret.SecretString);
-        var apiKey = json.RootElement.Text("api_key") ?? throw new InvalidDataException("Missing inference credential");
+        var apiKey = CloudJson.ReadObject<InferenceSecret>(Encoding.UTF8.GetBytes(secret.SecretString))?.ApiKey
+            ?? throw new InvalidDataException("Missing inference credential");
         var service = Service(Repository(), new OpenAiResponse(ProviderHttp, apiKey));
-        return await RunQueue(source, context, async item => await service.Execute(
-            item.Text("id") ?? throw new InvalidDataException("Missing request id"), deadline.Token));
+        return await RunQueue<InferenceMessage>(source, context, async item => await service.Execute(
+            item?.Id ?? throw new InvalidDataException("Missing request id"), deadline.Token));
     }
 
-    public async Task<JsonObject?> Maintenance(JsonElement source, ILambdaContext context)
+    public async Task<CloudBatchResponse?> Maintenance(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
         var cancellation = deadline.Token;
-        if (source.Child("Records").ValueKind == JsonValueKind.Undefined)
+        if (Read<SqsEvent>(source) is not { HasRecords: true })
         {
             await EnqueueMaintenance("requests", null, cancellation);
             await EnqueueMaintenance("contents", null, cancellation);
@@ -115,58 +123,68 @@ public sealed class TranslationFunctions
         }
         var repository = Repository();
         var service = Service(repository);
-        return await RunQueue(source, context, async task =>
+        return await RunQueue<MaintenanceTask>(source, context, async task =>
         {
-            var kind = task.Text("kind");
+            var kind = task?.Kind;
             if (kind is not ("contents" or "requests")) throw new InvalidDataException("Invalid translation maintenance task");
-            var after = task.Child("cursor").Child("request_id").Text("S");
-            var (rows, cursor) = await repository.Scan(kind == "contents", after, cancellation);
-            foreach (var item in rows)
+            var after = task!.Cursor?.RequestId?.S;
+            if (kind == "requests")
             {
-                if (kind == "requests") await service.Maintain(item, EnqueueRequest, cancellation);
-                else if (item.Number("expires_at") <= Clock.GetUtcNow().ToUnixTimeSeconds())
-                    await repository.DeleteContent(item.Text("request_id"), cancellation);
+                var (rows, cursor) = await repository.ScanRequests(after, cancellation);
+                foreach (var item in rows) await service.Maintain(item, EnqueueRequest, cancellation);
+                if (cursor is not null) await EnqueueMaintenance(kind, cursor, cancellation);
             }
-            if (cursor is not null) await EnqueueMaintenance(kind, cursor, cancellation);
+            else
+            {
+                var (rows, cursor) = await repository.ScanContents(after, cancellation);
+                foreach (var item in rows)
+                {
+                    var expires = item.ExpiresAt ?? throw new InvalidDataException("Missing content expiry");
+                    if (expires <= Clock.GetUtcNow().ToUnixTimeSeconds())
+                        await repository.DeleteContent(item.RequestId ?? throw new InvalidDataException("Missing request id"), cancellation);
+                }
+                if (cursor is not null) await EnqueueMaintenance(kind, cursor, cancellation);
+            }
         });
     }
 
-    private static async Task<JsonObject> RunQueue(JsonElement source, ILambdaContext context, Func<JsonElement, Task> action)
+    /// <summary>Runs <paramref name="action"/> for each message body of an SQS batch; a body that is not a JSON object reads as
+    /// <c>null</c>, and malformed JSON fails the message.</summary>
+    private static async Task<CloudBatchResponse> RunQueue<T>(JsonElement source, ILambdaContext context, Func<T?, Task> action) where T : class
     {
-        var failures = new JsonArray();
-        foreach (var message in source.Array("Records"))
+        var failures = new List<CloudBatchFailure>();
+        foreach (var message in Read<SqsEvent>(source)?.Records ?? [])
         {
             try
             {
-                using var item = JsonDocument.Parse(message.Text("body") ?? "");
-                await action(item.RootElement);
+                var body = message?.Body ?? "";
+                await action(CloudJson.ReadObject<T>(Encoding.UTF8.GetBytes(body)));
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                var id = message.Text("messageId");
+                var id = message?.MessageId;
                 context.Logger.LogLine(JsonSerializer.Serialize(new { operation = "translation_worker", message_id = id, error = "processing_failed" }));
-                failures.Add(new JsonObject { ["itemIdentifier"] = id });
+                failures.Add(new CloudBatchFailure { ItemIdentifier = id });
             }
         }
-        return Failures(failures);
+        return new CloudBatchResponse { BatchItemFailures = failures };
     }
 
     private static Task EnqueueRequest(string id, CancellationToken cancellation) =>
-        Send("TRANSLATION_QUEUE_URL", new JsonObject { ["id"] = id }, cancellation);
+        Send("TRANSLATION_QUEUE_URL", new InferenceMessage { Id = id }, cancellation);
 
-    private static Task EnqueueMaintenance(string kind, string? cursor, CancellationToken cancellation)
-    {
-        var value = new JsonObject { ["kind"] = kind };
-        if (cursor is not null) value["cursor"] = new JsonObject { ["request_id"] = new JsonObject { ["S"] = cursor } };
-        return Send("TRANSLATION_MAINTENANCE_URL", value, cancellation);
-    }
+    private static Task EnqueueMaintenance(string kind, string? cursor, CancellationToken cancellation) => Send("TRANSLATION_MAINTENANCE_URL",
+        new MaintenanceTask { Kind = kind, Cursor = cursor is null ? null : new MaintenanceCursor { RequestId = new DynamoStreamValue { S = cursor } } },
+        cancellation);
 
-    private static Task Send(string variable, JsonObject value, CancellationToken cancellation) => Queue.SendMessageAsync(new SendMessageRequest
+    private static Task Send<T>(string variable, T value, CancellationToken cancellation) => Queue.SendMessageAsync(new SendMessageRequest
     {
-        QueueUrl = Required(variable), MessageBody = value.ToJsonString(),
+        QueueUrl = Required(variable), MessageBody = JsonSerializer.Serialize(value, CloudJsonOptions.Wire),
     }, cancellation);
 
-    private static JsonObject Failures(JsonArray failures) => new() { ["batchItemFailures"] = failures };
+    /// <summary>Reads a Lambda event; an event whose root is not an object reads as <c>null</c>.</summary>
+    private static T? Read<T>(JsonElement source) where T : class =>
+        source.ValueKind == JsonValueKind.Object ? source.Deserialize<T>(CloudJsonOptions.Wire) : null;
     private static TranslationRepository Repository() => new(Dynamo, new TranslationTables(Required("TRANSLATION_REQUESTS_TABLE"),
         Required("TRANSLATION_CONTENTS_TABLE"), Required("USAGE_TABLE"), Required("ACCOUNTS_TABLE"), Required("SUBSCRIPTIONS_TABLE")), Required("APPLE_ENVIRONMENT"));
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
@@ -174,15 +192,10 @@ public sealed class TranslationFunctions
     private static TranslationService Service(TranslationRepository repository, OpenAiResponse? provider = null) => new(repository,
         CloudPolicy.Load(Required("CLOUD_POLICY"), Environment.GetEnvironmentVariable("ACCEPT_TRANSLATIONS") == "true",
             Environment.GetEnvironmentVariable("ACCEPT_ALIGNMENTS") == "true"), new ExamAssessmentAdapter(Exams, "subscription"), Clock,
-        provider is null ? null : provider.Generate);
+        provider is null ? null : provider.Generate<object>);
 
     private static CancellationTokenSource Deadline(ILambdaContext context) => new(context.RemainingTime > TimeSpan.FromMilliseconds(200)
         ? context.RemainingTime - TimeSpan.FromMilliseconds(200) : TimeSpan.Zero);
     private static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value :
         throw new InvalidOperationException($"Missing {name}");
-    private static JsonObject Response(int status, JsonObject value) => new()
-    {
-        ["statusCode"] = status, ["headers"] = new JsonObject { ["content-type"] = "application/json", ["cache-control"] = "no-store" },
-        ["body"] = value.ToJsonString(),
-    };
 }

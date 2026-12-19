@@ -15,12 +15,12 @@ public sealed class TranslationTextTests
         var input = JsonSerializer.SerializeToElement(payload);
         TranslationText.ValidateInput("context", input);
         Assert.Equal(("gpt-6.1-terra", "high"), TranslationText.InferenceSettings(input));
-        var provider = TranslationText.ProviderBody("context", input, "gpt-6.1-terra", 2048, "high");
-        using var providerInput = JsonDocument.Parse(provider["input"]!.GetValue<string>());
+        var provider = TranslationText.ProviderBody("context", TranslationText.ParseInput("context", input), "gpt-6.1-terra", 2048, "high");
+        using var providerInput = JsonDocument.Parse(provider.Input);
         Assert.False(providerInput.RootElement.TryGetProperty("model", out _));
         Assert.False(providerInput.RootElement.TryGetProperty("reasoning_effort", out _));
-        Assert.Equal("kot kot pies", providerInput.RootElement.Text("selected_text"));
-        Assert.False(provider["store"]!.GetValue<bool>());
+        Assert.Equal("kot kot pies", JsonSerializer.Deserialize<TranslationInput>(provider.Input)!.SelectedText);
+        Assert.False(provider.Store);
         payload["selection_location_utf16"] = 1;
         Assert.Equal("INVALID_SELECTION", Assert.Throws<CloudException>(() => TranslationText.ValidateInput("context", JsonSerializer.SerializeToElement(payload))).Code);
         payload["selection_location_utf16"] = 3;
@@ -57,7 +57,7 @@ public sealed class TranslationTextTests
         using var transport = new ResponseTransport((HttpStatusCode)status, "{}");
         using var client = new HttpClient(transport);
         var provider = new OpenAiResponse(client, "fake-key");
-        var error = await Assert.ThrowsAsync<InferenceFailure>(() => provider.Generate(new JsonObject(), value => value, default));
+        var error = await Assert.ThrowsAsync<InferenceFailure>(() => provider.Generate(new { }, value => value, default));
         Assert.Equal(uncertain, error.Uncertain);
         Assert.Equal(1, transport.Requests);
     }
@@ -71,7 +71,7 @@ public sealed class TranslationTextTests
         using var transport = new ResponseTransport(HttpStatusCode.OK, refusal);
         using var client = new HttpClient(transport);
         var provider = new OpenAiResponse(client, "fake-key");
-        var error = await Assert.ThrowsAsync<InferenceFailure>(() => provider.Generate(new JsonObject(),
+        var error = await Assert.ThrowsAsync<InferenceFailure>(() => provider.Generate(new { },
             value => throw new InvalidOperationException("Refusal reached result validation"), default));
         Assert.Equal(new TokenUsage(20, 6), error.Usage);
         Assert.False(error.Uncertain);

@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace ForeignLanguageLearner.Cloud;
 
@@ -11,17 +11,31 @@ public static class TranslationText
         ["schema_version", "selected_text", "context", "selection_location_utf16", "selection_length_utf16", "source_language", "target_language"];
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    public static (string Model, string ReasoningEffort) InferenceSettings(JsonElement value, string defaultModel = "gpt-5-mini")
+    /// <summary>The model and reasoning effort requested by a raw request body; absent fields take the defaults.</summary>
+    public static (string Model, string ReasoningEffort) InferenceSettings(JsonElement value, string defaultModel = "gpt-5-mini") =>
+        InferenceSettings(value.Child("model").ValueKind != JsonValueKind.Undefined, value.Text("model"),
+            value.Child("reasoning_effort").ValueKind != JsonValueKind.Undefined, value.Text("reasoning_effort"), defaultModel);
+
+    /// <summary>The model and reasoning effort of a validated input; absent fields take the defaults.</summary>
+    public static (string Model, string ReasoningEffort) InferenceSettings(TranslationInput input, string defaultModel = "gpt-5-mini") =>
+        InferenceSettings(input.Model is not null, input.Model, input.ReasoningEffort is not null, input.ReasoningEffort, defaultModel);
+
+    private static (string Model, string ReasoningEffort) InferenceSettings(bool hasModel, string? requestedModel, bool hasEffort,
+        string? requestedEffort, string defaultModel)
     {
-        var model = value.Child("model").ValueKind == JsonValueKind.Undefined ? defaultModel : value.Text("model");
+        var model = hasModel ? requestedModel : defaultModel;
         if (model is null || !TranslationProtocol.ModelReasoning.TryGetValue(model, out var efforts)) throw new CloudException("INVALID_MODEL");
         var defaultEffort = model switch { "gpt-5-mini" or "gpt-5-nano" => "minimal", "gpt-6-luna" => "none", _ => "medium" };
-        var effort = value.Child("reasoning_effort").ValueKind == JsonValueKind.Undefined ? defaultEffort : value.Text("reasoning_effort");
+        var effort = hasEffort ? requestedEffort : defaultEffort;
         if (effort is null || !efforts.Contains(effort, StringComparer.Ordinal)) throw new CloudException("INVALID_REASONING");
         return (model, effort);
     }
 
-    public static void ValidateInput(string kind, JsonElement value)
+    public static void ValidateInput(string kind, JsonElement value) => ParseInput(kind, value);
+
+    /// <summary>Validates a raw request body of a translation kind (<c>context</c> or <c>word</c>) and returns it typed. The body is
+    /// checked field by field because each failure has its own public error code.</summary>
+    public static TranslationInput ParseInput(string kind, JsonElement value)
     {
         if (kind is not ("context" or "word")) throw new CloudException("INVALID_REQUEST");
         var required = CommonFields.Append(kind == "context" ? "words_to_explain" : "lemma").ToArray();
@@ -41,24 +55,31 @@ public static class TranslationText
             throw new CloudException("INVALID_SELECTION");
         if (value.Text("source_language") is not { } language || !Languages.Contains(language) || value.Text("target_language") != "ru")
             throw new CloudException("INVALID_LANGUAGE");
-        if (kind == "word")
+        var input = new TranslationInput
         {
-            Text(value.Child("lemma"), 256);
-            return;
-        }
+            SchemaVersion = 1, SelectedText = selected, Context = surrounding, SelectionLocationUtf16 = (int)location.Value,
+            SelectionLengthUtf16 = (int)length.Value, SourceLanguage = language, TargetLanguage = "ru",
+            Model = value.Text("model"), ReasoningEffort = value.Text("reasoning_effort"),
+        };
+        if (kind == "word") return input with { Lemma = Text(value.Child("lemma"), 256) };
         if (words.ValueKind != JsonValueKind.Array || words.GetArrayLength() > 128)
             throw new CloudException("INVALID_WORDS");
         var tokens = selected.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var next = 0;
+        var explained = new List<string>();
         foreach (var item in words.EnumerateArray())
         {
             var word = Text(item, 256);
             var index = System.Array.IndexOf(tokens, word, next);
             if (index < 0) throw new CloudException("INVALID_WORDS");
             next = index + 1;
+            explained.Add(word);
         }
+        return input with { WordsToExplain = explained };
     }
 
+    /// <summary>Validates structured model output against the raw input. The output stays a JSON document: it is returned to the app as
+    /// it is, and its shape is fixed by the request's JSON schema rather than by a model here.</summary>
     public static void ValidateOutput(string kind, JsonElement value, JsonElement input)
     {
         if (kind == "word")
@@ -100,27 +121,19 @@ public static class TranslationText
         if (string.Join("\n\n", lines).Length > 2000) throw new CloudException("INVALID_OUTPUT");
     }
 
-    public static JsonObject ProviderBody(string kind, JsonElement input, string model, int outputTokens, string effort)
+    /// <summary>The Responses API request for a validated input. The input is sent as canonical JSON without the inference settings.</summary>
+    public static OpenAiRequest ProviderBody(string kind, TranslationInput input, string model, int outputTokens, string effort)
     {
-        ValidateInput(kind, input);
-        var payload = JsonNode.Parse(input.GetRawText())!.AsObject();
-        payload.Remove("model");
-        payload.Remove("reasoning_effort");
         var context = kind == "context";
-        return new JsonObject
+        return new OpenAiRequest
         {
-            ["model"] = model, ["store"] = false, ["max_output_tokens"] = outputTokens,
-            ["reasoning"] = new JsonObject { ["effort"] = effort },
-            ["instructions"] = context ? TranslationPrompts.Context : TranslationPrompts.Word,
-            ["input"] = CanonicalJson.Serialize(JsonSerializer.SerializeToElement(payload)),
-            ["text"] = new JsonObject
+            Model = model, MaxOutputTokens = outputTokens, Reasoning = new OpenAiReasoning(effort),
+            Instructions = context ? TranslationPrompts.Context : TranslationPrompts.Word,
+            Input = CanonicalJson.Serialize(JsonSerializer.SerializeToElement(input with { Model = null, ReasoningEffort = null }, CloudJsonOptions.Wire)),
+            Text = new OpenAiText(new OpenAiTextFormat
             {
-                ["format"] = new JsonObject
-                {
-                    ["type"] = "json_schema", ["strict"] = true, ["name"] = context ? "contextual_translation" : "word_explanation",
-                    ["schema"] = TranslationProtocol.OutputSchema(kind),
-                },
-            },
+                Name = context ? "contextual_translation" : "word_explanation", Schema = TranslationProtocol.Schema(kind),
+            }),
         };
     }
 
@@ -142,4 +155,22 @@ public static class TranslationText
             throw new CloudException("INVALID_UNICODE");
         }
     }
+}
+
+/// <summary>Validated input of a translation request (<c>POST /v1/context-analyses</c> or <c>/v1/word-explanations</c>), also
+/// stored with the request until inference. <c>words_to_explain</c> belongs to <c>context</c>, <c>lemma</c> to <c>word</c>; the
+/// inference settings are present only when the client chose them.</summary>
+public sealed record TranslationInput
+{
+    [JsonPropertyName("schema_version")] public required int SchemaVersion { get; init; }
+    [JsonPropertyName("selected_text")] public required string SelectedText { get; init; }
+    [JsonPropertyName("context")] public required string Context { get; init; }
+    [JsonPropertyName("selection_location_utf16")] public required int SelectionLocationUtf16 { get; init; }
+    [JsonPropertyName("selection_length_utf16")] public required int SelectionLengthUtf16 { get; init; }
+    [JsonPropertyName("source_language")] public required string SourceLanguage { get; init; }
+    [JsonPropertyName("target_language")] public required string TargetLanguage { get; init; }
+    [JsonPropertyName("words_to_explain"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? WordsToExplain { get; init; }
+    [JsonPropertyName("lemma"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Lemma { get; init; }
+    [JsonPropertyName("model"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Model { get; init; }
+    [JsonPropertyName("reasoning_effort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ReasoningEffort { get; init; }
 }

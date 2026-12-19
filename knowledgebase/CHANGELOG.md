@@ -1,3 +1,48 @@
+## 2026-12-19 — All .NET projects follow the coding rules (decision recorded in DECISIONS.md)
+
+- Second pass of `docs/CODING_RULES.md` over Cloud, Translation, Billing,
+  PrivateCloud (operator, books, catalog), the alignment pipeline, all Exams
+  projects, Release, CloudControl, ExamDigitizer, AlignmentTools and every CDK
+  stack. JSON is read and written through typed models; each repository works
+  with typed entities and enums (translation, billing, operator, book, catalog
+  and exam tables); every stack is composed from builders that keep resources
+  in the stack scope.
+- Wire formats, stored items, CLI and report output and all synthesized
+  templates were compared with the previous code and match, except for edge
+  cases on malformed data: stored items with an unknown enum value, a missing
+  required attribute or a wrongly typed attribute now fail to read instead of
+  passing through; some JSON objects (assessment provenance, book narration,
+  book result) now have a fixed key order; malformed provider, config or tool
+  input gives a clear error instead of an unhandled exception.
+- Untyped JSON remains only where a contract needs an open or hashed shape
+  (exam packages and assessment contracts, canonical fingerprints, policy
+  pass-through, LLM output, operation journals); each place is commented.
+  The old untyped helpers in `ForeignLanguageLearner.Cloud` and the alignment
+  pipeline's `JsonObject` adapters are removed.
+- Bug fixes found during the refactor: a second "delete account" in a warm
+  Lambda no longer fails with 503 (the Apple client-secret key is no longer
+  cached after disposal); exam requests with a non-string `section_id` or a lone
+  UTF-16 surrogate now return 400 `INVALID_EXAM_REQUEST` instead of 500.
+
+## 2026-12-19 — Alignment code follows the coding rules (no behaviour change)
+
+- The alignment backend reads and writes JSON through typed models: the job
+  record (`AlignmentJob` with a `JobStatus` enum), idempotency, capability,
+  counter and paid-reservation entities, HTTP requests and responses, the Step
+  Functions input, worker manifests, outcomes and exit lines.
+  `AlignmentRepository` hides keys, attribute names and update expressions
+  behind typed methods.
+- `AlignmentStack` is composed from builders (storage, network, worker task,
+  Lambda factory, finalizer, workflow, functions, HTTP routes, monitoring). They
+  create resources in the stack scope, so CloudFormation logical IDs and the
+  synthesized templates are unchanged in public, paid and operator modes.
+- `worker-image` writes its build-provenance report from a typed
+  `WorkerBuildReport` and parses the image's `worker-contract` output as a
+  typed `WorkerContractReport`.
+- Wire formats, DynamoDB items and templates were checked against the previous
+  code and match. No decision or project overview changed (the rules live in
+  `docs/CODING_RULES.md`).
+
 ## 2026-12-19 — Catalog no longer shows "cancelled" as an error
 
 - A catalog screen showed the system text for a cancelled request

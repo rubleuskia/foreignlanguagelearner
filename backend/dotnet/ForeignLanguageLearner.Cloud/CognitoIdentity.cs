@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Amazon.CognitoIdentityProvider;
 using Amazon.CognitoIdentityProvider.Model;
 
@@ -12,7 +13,7 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
 {
     public async Task<CloudIdentity> Authenticate(CloudRequest request, CancellationToken cancellation)
     {
-        var claims = request.Claims;
+        var claims = request.JwtClaims;
         var (userId, user, attributes) = await GetLiveAccess(request, cancellation);
         if (attributes.GetValueOrDefault("sub") != userId) throw new CloudException("UNAUTHORIZED", 401);
         if (!string.IsNullOrEmpty(poolId) && !attributes.ContainsKey("identities"))
@@ -21,9 +22,9 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
             foreach (var field in full.UserAttributes ?? []) attributes[field.Name] = field.Value;
         }
         var apple = AppleSubject(attributes.GetValueOrDefault("identities"));
-        var authClaim = claims.Child("auth_time");
-        var authTime = authClaim.ValueKind == JsonValueKind.Undefined ? 0 :
-            long.TryParse(authClaim.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var time) ? time :
+        var authClaim = claims?.AuthTime ?? default;
+        var authTime = !authClaim.Present ? 0 :
+            long.TryParse(authClaim.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var time) ? time :
             throw new CloudException("UNAUTHORIZED", 401);
         if (!string.IsNullOrEmpty(poolId) && (string.IsNullOrEmpty(apple) || authTime <= 0))
             throw new CloudException("APPLE_IDENTITY_UNAVAILABLE", 403);
@@ -43,10 +44,10 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
     private async Task<(string Subject, GetUserResponse User, Dictionary<string, string> Attributes)> GetLiveAccess(
         CloudRequest request, CancellationToken cancellation)
     {
-        var claims = request.Claims;
-        var userId = claims.Text("sub");
-        if (claims.Text("iss") != issuer || claims.Text("client_id") != clientId || claims.Text("token_use") != "access" ||
-            string.IsNullOrEmpty(userId) || claims.Text("scope")?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains(scope) != true)
+        var claims = request.JwtClaims;
+        var userId = claims?.Subject;
+        if (claims?.Issuer != issuer || claims.ClientId != clientId || claims.TokenUse != "access" ||
+            string.IsNullOrEmpty(userId) || claims.Scope?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains(scope) != true)
             throw new CloudException("UNAUTHORIZED", 401);
         var authorization = request.Header("Authorization") ?? "";
         if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization.Length <= 7)
@@ -67,10 +68,19 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
         if (string.IsNullOrEmpty(raw)) return null;
         try
         {
-            using var document = JsonDocument.Parse(raw);
-            if (document.RootElement.ValueKind != JsonValueKind.Array) return null;
-            return document.RootElement.EnumerateArray().FirstOrDefault(identity => identity.Text("providerName") == "SignInWithApple").Text("userId");
+            // A value other than an array of identities links no Apple account.
+            return JsonSerializer.Deserialize<IReadOnlyList<LinkedIdentity?>>(raw, IdentityOptions)?
+                .FirstOrDefault(identity => identity?.ProviderName == "SignInWithApple")?.UserId;
         }
         catch (JsonException) { return null; }
+    }
+
+    private static readonly JsonSerializerOptions IdentityOptions = new() { Converters = { new LooseListConverter<LinkedIdentity>() } };
+
+    /// <summary>One entry of the Cognito <c>identities</c> attribute: an external identity linked to the user.</summary>
+    private sealed record LinkedIdentity
+    {
+        [JsonPropertyName("providerName"), JsonConverter(typeof(LooseStringConverter))] public string? ProviderName { get; init; }
+        [JsonPropertyName("userId"), JsonConverter(typeof(LooseStringConverter))] public string? UserId { get; init; }
     }
 }

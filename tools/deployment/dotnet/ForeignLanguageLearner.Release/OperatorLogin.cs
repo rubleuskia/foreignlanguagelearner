@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace ForeignLanguageLearner.Release;
 
@@ -26,17 +26,17 @@ internal static class OperatorLogin
             ClientId = client, AuthFlow = "USER_PASSWORD_AUTH",
             AuthParameters = new { USERNAME = username, PASSWORD = Secret("Password") },
         });
-        if (value["ChallengeName"]?.ToString() == "NEW_PASSWORD_REQUIRED")
+        if (value.ChallengeName == "NEW_PASSWORD_REQUIRED")
         {
             var password = Secret("New permanent password");
             if (password != Secret("Repeat new password")) throw new InvalidOperationException("Passwords do not match");
             value = await Call(http, "RespondToAuthChallenge", new
             {
-                ClientId = client, ChallengeName = "NEW_PASSWORD_REQUIRED", Session = value["Session"]?.ToString(),
+                ClientId = client, ChallengeName = "NEW_PASSWORD_REQUIRED", Session = value.Session,
                 ChallengeResponses = new { USERNAME = username, NEW_PASSWORD = password },
             });
         }
-        if (value["AuthenticationResult"] is not JsonObject auth || auth["AccessToken"]?.GetValue<string>() is not { Length: > 0 } token)
+        if (value.AuthenticationResult is not { } auth || auth.AccessToken is not { Length: > 0 } token)
             throw new InvalidOperationException("Complete the required Cognito challenge in the configured login client");
         var file = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (OperatingSystem.IsWindows()) Directory.CreateDirectory(Path.GetDirectoryName(output)!);
@@ -51,10 +51,10 @@ internal static class OperatorLogin
         {
             await writer.WriteAsync(token);
             Console.WriteLine($"Access token saved to {output}");
-            Console.WriteLine($"Expires in {auth["ExpiresIn"]?.GetValue<int>() ?? 900} seconds");
+            Console.WriteLine($"Expires in {auth.ExpiresIn ?? 900} seconds");
             return 0;
         }
-        if (auth["RefreshToken"]?.GetValue<string>() is not { Length: > 0 } refresh) throw new InvalidOperationException("Cognito returned no refresh token");
+        if (auth.RefreshToken is not { Length: > 0 } refresh) throw new InvalidOperationException("Cognito returned no refresh token");
         await writer.WriteAsync(Session(client, refresh));
         Console.WriteLine($"Operator session saved to {output}");
         Console.WriteLine("Cloud Control refreshes access tokens from it until the refresh token expires");
@@ -62,19 +62,19 @@ internal static class OperatorLogin
     }
 
     internal static string Session(string client, string refresh) =>
-        new JsonObject { ["client_id"] = client, ["refresh_token"] = refresh }.ToJsonString();
+        JsonSerializer.Serialize(new OperatorSession(client, refresh));
 
     /// <summary>Exchanges a saved operator session for a fresh access token and its lifetime in seconds.</summary>
     internal static async Task<(string Token, int Seconds)> Refresh(string client, string refresh, CancellationToken cancellation = default)
     {
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
         var value = await Call(http, "InitiateAuth", new { ClientId = client, AuthFlow = "REFRESH_TOKEN_AUTH", AuthParameters = new { REFRESH_TOKEN = refresh } });
-        if (value["AuthenticationResult"] is not JsonObject auth || auth["AccessToken"]?.GetValue<string>() is not { Length: > 0 } token)
+        if (value.AuthenticationResult is not { } auth || auth.AccessToken is not { Length: > 0 } token)
             throw new InvalidOperationException("Cognito returned no access token for the saved session");
-        return (token, auth["ExpiresIn"]?.GetValue<int>() ?? 900);
+        return (token, auth.ExpiresIn ?? 900);
     }
 
-    private static async Task<JsonObject> Call(HttpClient http, string method, object request)
+    private static async Task<CognitoAuthResponse> Call(HttpClient http, string method, object request)
     {
         try
         {
@@ -87,12 +87,12 @@ internal static class OperatorLogin
             if (!reply.IsSuccessStatusCode)
             {
                 // Cognito names the reason (NotAuthorizedException, PasswordResetRequiredException, ...); it never echoes the password.
-                var error = await reply.Content.ReadFromJsonAsync<JsonObject>();
-                var type = error?["__type"]?.ToString().Split('#').Last();
+                var error = await reply.Content.ReadFromJsonAsync<CognitoError>();
+                var type = error?.Type?.Split('#').Last();
                 throw new InvalidOperationException(
-                    $"Cognito login failed with HTTP {(int)reply.StatusCode}: {type ?? "unknown error"} {error?["message"]}".TrimEnd());
+                    $"Cognito login failed with HTTP {(int)reply.StatusCode}: {type ?? "unknown error"} {error?.Message}".TrimEnd());
             }
-            return (await reply.Content.ReadFromJsonAsync<JsonObject>()) ?? throw new InvalidOperationException("Cognito returned an empty response");
+            return (await reply.Content.ReadFromJsonAsync<CognitoAuthResponse>()) ?? throw new InvalidOperationException("Cognito returned an empty response");
         }
         catch (Exception error) when (error is JsonException or HttpRequestException or TaskCanceledException)
         {
@@ -118,3 +118,27 @@ internal static class OperatorLogin
         return new string(characters.ToArray());
     }
 }
+
+/// <summary>Operator session file written by <c>operator-login --session-output</c> and read by Cloud Control.</summary>
+internal sealed record OperatorSession(
+    [property: JsonPropertyName("client_id")] string? ClientId,
+    [property: JsonPropertyName("refresh_token")] string? RefreshToken);
+
+/// <summary>Cognito <c>InitiateAuth</c> / <c>RespondToAuthChallenge</c> response.</summary>
+internal sealed record CognitoAuthResponse
+{
+    [JsonPropertyName("ChallengeName")] public string? ChallengeName { get; init; }
+    [JsonPropertyName("Session")] public string? Session { get; init; }
+    [JsonPropertyName("AuthenticationResult")] public CognitoTokens? AuthenticationResult { get; init; }
+}
+
+internal sealed record CognitoTokens
+{
+    [JsonPropertyName("AccessToken")] public string? AccessToken { get; init; }
+    [JsonPropertyName("RefreshToken")] public string? RefreshToken { get; init; }
+    [JsonPropertyName("ExpiresIn")] public int? ExpiresIn { get; init; }
+}
+
+internal sealed record CognitoError(
+    [property: JsonPropertyName("__type")] string? Type,
+    [property: JsonPropertyName("message")] string? Message);

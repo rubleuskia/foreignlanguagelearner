@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Amazon;
 using Amazon.ECS;
 using Amazon.Runtime;
@@ -34,16 +34,13 @@ public sealed class AdmissionTests
         var subscriptions = await local.Create("subscriptions", "chain_key");
         var usage = await local.Create("usage", "counter_id");
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await local.Client.PutItemAsync(accounts, Attributes(new JsonObject
+        await local.Client.PutItemAsync(accounts, Item(new { user_id = "alice", state = "active", chain_ids = new[] { "chain" } }, CloudJsonOptions.Wire));
+        await local.Client.PutItemAsync(accounts, Item(new { user_id = "bob", state = "active" }, CloudJsonOptions.Wire));
+        await local.Client.PutItemAsync(subscriptions, Item(new
         {
-            ["user_id"] = "alice", ["state"] = "active", ["chain_ids"] = new JsonArray("chain"),
-        }));
-        await local.Client.PutItemAsync(accounts, Attributes(new JsonObject { ["user_id"] = "bob", ["state"] = "active" }));
-        await local.Client.PutItemAsync(subscriptions, Attributes(new JsonObject
-        {
-            ["chain_key"] = "Sandbox#chain", ["user_id"] = "alice", ["status"] = "subscribed", ["product_id"] = "example",
-            ["verified_at"] = now, ["access_expires_at"] = now + 3600, ["revision"] = 1,
-        }));
+            chain_key = "Sandbox#chain", user_id = "alice", status = "subscribed", product_id = "example",
+            verified_at = now, access_expires_at = now + 3600, revision = 1,
+        }, CloudJsonOptions.Wire));
         var policy = new CloudPolicy("v1", new Dictionary<string, ProductAllowance> { ["example"] = new(0, 1) },
             20, 2, 1, 10, "gpt-5-nano", 64, false, true);
         var owner = Access("alice");
@@ -52,7 +49,7 @@ public sealed class AdmissionTests
             Machine, acceptsWork: true, pilot: false, TimeProvider.System);
         var key = Guid.NewGuid().ToString();
         var created = await api.Handle(Request(key), "POST /v2/alignments", "alice", owner, default);
-        var id = created.Body.Text("job_id");
+        var id = Assert.IsType<AlignmentCreateResponse>(created.Body).JobId;
         Assert.Equal(201, created.Status);
         Assert.Equal(200, (await api.Handle(Request(key), "POST /v2/alignments", "alice", owner, default)).Status);
         Assert.Equal(1, s3.Starts);
@@ -60,12 +57,12 @@ public sealed class AdmissionTests
         var capped = await Assert.ThrowsAsync<CloudException>(() => api.Handle(Request(Guid.NewGuid().ToString()), "POST /v2/alignments", "alice", owner, default));
         Assert.Equal("ADMISSION_LIMIT", capped.Code);
         var job = (await repo.Get(id, default))!;
-        var reservation = job["paid_reservation"]!.AsObject();
-        Assert.Equal(1, await Value(reservation.Text("quota_key")));
+        var reservation = job.PaidReservation!;
+        Assert.Equal(1, await Value(reservation.QuotaKey));
         var expired = await repo.Expire(job, now + 86401, default);
-        Assert.Equal("expired", expired.Text("status"));
-        Assert.Equal("expired", (await repo.Expire(expired, now + 86402, default)).Text("status"));
-        Assert.Equal(0, await Value(reservation.Text("quota_key")));
+        Assert.Equal(JobStatus.Expired, expired.Status);
+        Assert.Equal(JobStatus.Expired, (await repo.Expire(expired, now + 86402, default)).Status);
+        Assert.Equal(0, await Value(reservation.QuotaKey));
 
         PaidAlignmentAccess Access(string subject) => new(local.Client, accounts, subscriptions, usage, "Sandbox", policy, subject);
 
@@ -78,8 +75,8 @@ public sealed class AdmissionTests
 
         async Task<long> Value(string counter)
         {
-            var value = await local.Client.GetItemAsync(usage, Attributes(new JsonObject { ["counter_id"] = counter }), consistentRead: true);
-            return Row(value.Item).Number("value");
+            var value = await local.Client.GetItemAsync(usage, Item(new UsageCounterKey(counter), CloudJsonOptions.Wire), consistentRead: true);
+            return Item<UsageCounter>(value.Item, CloudJsonOptions.Wire).Value;
         }
     }
 
@@ -94,43 +91,47 @@ public sealed class AdmissionTests
         var repo = new AlignmentRepository(local.Client, table, null, null);
         var api = new AlignmentApi(repo, new AlignmentArtifacts(s3, "test"), new AlignmentWorkflow(step, ecs, Machine, "test"),
             Machine, acceptsWork: true, pilot: false, TimeProvider.System);
-        var body = new JsonObject
+        var body = new AlignmentCreateRequest
         {
-            ["language"] = "pl", ["profile_id"] = "base-guided-v1", ["allow_untimed_words"] = false,
-            ["audio"] = new JsonObject { ["size_bytes"] = 20, ["extension"] = "wav", ["sha256"] = Digest },
-            ["text"] = new JsonObject { ["size_bytes"] = 6, ["sha256"] = Digest },
+            Language = "pl", ProfileId = "base-guided-v1", AllowUntimedWords = false,
+            Audio = new DeclaredAudio { SizeBytes = 20, Extension = "wav", Sha256 = Digest },
+            Text = new DeclaredText { SizeBytes = 6, Sha256 = Digest },
         };
         var idem = Guid.NewGuid().ToString("D");
-        var (status, created) = await Call("POST /v1/alignments", body: body.ToJsonString(), key: idem);
+        var (status, response) = await Call("POST /v1/alignments", body: JsonSerializer.Serialize(body), key: idem);
         Assert.Equal(201, status);
-        Assert.Equal(1, created.Number("part_count"));
-        Assert.True(created["text_upload"]!["headers"]!.AsObject().ContainsKey("x-amz-checksum-sha256"));
-        var id = created.Text("job_id");
-        var retry = await Call("POST /v1/alignments", body: body.ToJsonString(), key: idem);
+        var created = Assert.IsType<AlignmentCreateResponse>(response);
+        Assert.Equal(1, created.PartCount);
+        Assert.Equal(Convert.ToBase64String(Convert.FromHexString(Digest)), created.TextUpload!.Headers.ChecksumSha256);
+        var id = created.JobId;
+        var retry = await Call("POST /v1/alignments", body: JsonSerializer.Serialize(body), key: idem);
         Assert.Equal(200, retry.Status);
-        Assert.Equal(id, retry.Body.Text("job_id"));
+        Assert.Equal(id, Assert.IsType<AlignmentCreateResponse>(retry.Body).JobId);
         Assert.Equal(1, s3.Starts);
-        body["allow_untimed_words"] = true;
-        var conflict = await Assert.ThrowsAsync<AlignmentError>(() => Call("POST /v1/alignments", body: body.ToJsonString(), key: idem));
+        var changed = JsonSerializer.Serialize(body with { AllowUntimedWords = true });
+        var conflict = await Assert.ThrowsAsync<AlignmentError>(() => Call("POST /v1/alignments", body: changed, key: idem));
         Assert.Equal("IDEMPOTENCY_CONFLICT", conflict.Code);
         Assert.Equal(404, (await Assert.ThrowsAsync<AlignmentError>(() =>
             Call("GET /v1/alignments/{id}", id, token: Token.Replace('A', 'B')[..42] + "A"))).Status);
         await Call("POST /v1/alignments/{id}/complete-upload", id, """{"parts":[{"part_number":1,"etag":"fixture"}]}""");
-        Assert.True((await Call("POST /v1/alignments/{id}/complete-upload", id)).Body["upload_complete"]!.GetValue<bool>());
+        Assert.True(Assert.IsType<UploadStatusResponse>((await Call("POST /v1/alignments/{id}/complete-upload", id)).Body).UploadComplete);
         var launched = await Call("POST /v1/alignments/{id}/start", id);
         Assert.Equal(202, launched.Status);
-        Assert.Equal("starting", launched.Body.Text("status"));
-        var declared = JsonNode.Parse(step.Request!.Input)!.AsObject();
-        Assert.Equal("audio-v1", declared["audio"]!["version_id"]!.ToString());
-        Assert.Equal("text-v1", declared["text"]!["version_id"]!.ToString());
-        Assert.Equal(20, declared["audio"]!["size_bytes"]!.GetValue<int>());
+        Assert.Equal(JobStatus.Starting, Assert.IsType<JobStatusResponse>(launched.Body).Status);
+        var declared = JsonSerializer.Deserialize<AlignmentExecutionInput>(step.Request!.Input)!;
+        Assert.Equal("audio-v1", declared.Audio!.VersionId);
+        Assert.Equal("text-v1", declared.Text!.VersionId);
+        Assert.Equal(20, declared.Audio.SizeBytes);
 
-        Task<(int Status, JsonObject Body)> Call(string route, string? job = null, string? body = null, string? key = null, string? token = null) =>
-            api.Handle(new CloudRequest(JsonSerializer.SerializeToElement(new
+        async Task<(int Status, AlignmentResponse Body)> Call(string route, string? job = null, string? body = null, string? key = null, string? token = null)
+        {
+            var (status, response) = await api.Handle(new CloudRequest(JsonSerializer.SerializeToElement(new
             {
                 pathParameters = new { id = job }, body,
                 headers = new Dictionary<string, string?> { ["Authorization"] = $"Bearer {token ?? Token}", ["Idempotency-Key"] = key },
             })), route, null, null, default);
+            return (status, response);
+        }
     }
 
     [LocalDynamoFact]
@@ -141,24 +142,22 @@ public sealed class AdmissionTests
         var table = await local.Create("jobs", "pk", "sk");
         var repo = new AlignmentRepository(local.Client, table, null, null);
         var id = Guid.NewGuid().ToString();
-        await local.Client.PutItemAsync(table, Attributes(new JsonObject
-        {
-            ["pk"] = $"JOB#{id}", ["sk"] = "METADATA", ["job_id"] = id, ["status"] = "starting", ["revision"] = 1,
-        }));
+        await local.Client.PutItemAsync(table, Item(new { pk = $"JOB#{id}", sk = "METADATA", job_id = id, status = "starting", revision = 1 },
+            CloudJsonOptions.Wire));
         var directory = Directory.CreateTempSubdirectory("fll-worker-test-");
         try
         {
             Assert.True(await repo.ClaimWorker(id, "task", 1, default));
             var storage = new AlignmentArtifacts(s3, "fixture");
             var duplicate = await new AlignmentAttempt(repo, storage, directory.FullName, "image", false, TimeProvider.System)
-                .Run(new JsonObject { ["job_id"] = id, ["schema_version"] = 1, ["profile_id"] = "base-guided-v1" },
+                .Run(AlignmentAttempt.ParseInput($$"""{"job_id":"{{id}}","schema_version":1,"profile_id":"base-guided-v1"}"""),
                     _ => Task.FromResult("duplicate"), default, default);
             Assert.Equal(75, duplicate);
             Assert.Equal(0, s3.Downloads);
-            var input = new JsonObject { ["key"] = "fixture", ["version_id"] = "v1", ["size_bytes"] = 9, ["sha256"] = Digest };
+            var input = new ExecutionFile { Key = "fixture", VersionId = "v1", SizeBytes = 9, Sha256 = Digest };
             var target = Path.Combine(directory.FullName, "input");
             Assert.Equal("CHECKSUM_MISMATCH", (await Assert.ThrowsAsync<WorkerError>(() => storage.Download(input, target, 100, default))).Message);
-            input["sha256"] = Convert.ToHexStringLower(SHA256.HashData("alignment"u8));
+            input = input with { Sha256 = Convert.ToHexStringLower(SHA256.HashData("alignment"u8)) };
             await storage.Download(input, target, 100, default);
             Assert.Equal("alignment", await File.ReadAllTextAsync(target));
         }
@@ -176,6 +175,10 @@ public sealed class AdmissionTests
         if (code is null) Assert.Equal(limit, AlignmentAttempt.ValidateProbe(probe, limit));
         else Assert.Equal(code, Assert.Throws<WorkerError>(() => AlignmentAttempt.ValidateProbe(probe, limit)).Message);
     }
+
+    private sealed record UsageCounterKey([property: JsonPropertyName("counter_id")] string CounterId);
+
+    private sealed record UsageCounter([property: JsonPropertyName("value")] long Value);
 
     private sealed class Uploads() : AmazonS3Client(new AmazonS3Config
     {

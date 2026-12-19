@@ -29,14 +29,13 @@ public sealed class AudioEvidenceTests
     [Fact]
     public void InteriorCluesDoNotBecomeVerifiedBoundaryAnchors()
     {
-        var task = new JsonObject
+        var task = new ReferenceTask
         {
-            ["task_label"] = "I", ["start_anchor"] = "tekst ma początek", ["end_anchor"] = "ma swój koniec",
-            ["text"] = "Pierwszy tekst ma początek. Ten tekst ma swój koniec.",
+            TaskLabel = "I", StartAnchor = "tekst ma początek", EndAnchor = "ma swój koniec",
+            Text = "Pierwszy tekst ma początek. Ten tekst ma swój koniec.",
         };
         Assert.Throws<InvalidDataException>(() => AudioAnchors.Validate(task));
-        task["start_anchor"] = "Pierwszy tekst ma początek";
-        AudioAnchors.Validate(task);
+        AudioAnchors.Validate(task with { StartAnchor = "Pierwszy tekst ma początek" });
     }
 
     [Fact]
@@ -49,14 +48,14 @@ public sealed class AudioEvidenceTests
         const int offset = 1232;
         Array.Copy(primary, 0, repeat, offset, repeat.Length - offset);
         var measured = AudioVerification.Compare(primary, repeat);
-        Assert.Equal("passed", measured["status"]!.ToString());
-        Assert.All(measured["probes"]!.AsArray(), probe =>
+        Assert.Equal("passed", measured.Status);
+        Assert.All(measured.Probes, probe =>
         {
-            Assert.Equal(1, probe!["correlation"]!.GetValue<double>());
-            Assert.Equal(154, probe["repeat_local_start_ms"]!.GetValue<int>() - probe["primary_local_start_ms"]!.GetValue<int>());
+            Assert.Equal(1, probe.Correlation);
+            Assert.Equal(154, probe.RepeatLocalStartMs - probe.PrimaryLocalStartMs);
         });
-        Assert.Equal("requires_review", AudioVerification.Compare(primary, repeat[..(10 * rate)])["status"]!.ToString());
-        Assert.Equal("requires_review", AudioVerification.Compare(primary, new double[30 * rate])["status"]!.ToString());
+        Assert.Equal("requires_review", AudioVerification.Compare(primary, repeat[..(10 * rate)]).Status);
+        Assert.Equal("requires_review", AudioVerification.Compare(primary, new double[30 * rate]).Status);
     }
 
     private static AudioAnchors.Word[] Words(string text, int offset) => text.Split(' ').Select((token, index) =>

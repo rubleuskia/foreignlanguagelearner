@@ -1,12 +1,17 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml;
 using System.Xml.Linq;
 
 namespace ForeignLanguageLearner.Release;
 
+/// <summary>Reads an XML property list into a typed model. Property lists are a generic, self-describing format (provisioning
+/// profiles, <c>.xctestrun</c>), so the XML is first mapped to an open JSON tree and then deserialized into the caller's model.</summary>
 internal static class ApplePlist
 {
-    internal static JsonObject Parse(string xml)
+    internal static T Parse<T>(string xml) => Tree(xml).Deserialize<T>() ?? throw new InvalidDataException("Empty property list");
+
+    private static JsonObject Tree(string xml)
     {
         using var input = new StringReader(xml);
         using var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null, MaxCharactersInDocument = 30_000_000 });

@@ -2,11 +2,15 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using ForeignLanguageLearner.Exams.Packages;
-using static ForeignLanguageLearner.Exams.Packages.ExamPackageValidation;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 
 namespace ForeignLanguageLearner.Exams.Admin;
 
+/// <summary>
+/// The pilot host's SQLite store. JSON columns hold typed documents (<c>summary_json</c>: <see cref="ImportSummary"/>,
+/// <c>result_json</c>: <see cref="ImportResult"/>, <c>data_json</c>: <see cref="ExamAttempt"/>); <c>exam_json</c> and
+/// <c>audio_json</c> are the package documents as published.
+/// </summary>
 public sealed class LocalExamStore : IExamStore
 {
     private readonly string root;
@@ -69,7 +73,7 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
         return db;
     }
 
-    public JsonObject Prepare(string owner, string packageRoot)
+    public ImportPreview Prepare(string owner, string packageRoot)
     {
         ValidateOwner(owner);
         var package = ImportPackage.Load(packageRoot);
@@ -78,7 +82,7 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
         try
         {
             Directory.CreateDirectory(staged);
-            foreach (var artifact in package.Artifacts.Select(row => Text(row, "path")).Append("artifact-manifest.json"))
+            foreach (var artifact in package.Artifacts.Select(artifact => artifact.Path).Append("artifact-manifest.json"))
             {
                 var target = ImportPackage.RelativeFile(staged, artifact);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -93,13 +97,11 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
             using var tx = db.BeginTransaction();
             Execute(db, tx, "INSERT INTO imports(import_id,owner,manifest_digest,exam_id,revision,package_path,summary_json,created_at) VALUES($id,$owner,$digest,$exam,$revision,$path,$summary,$now)",
                 ("id", id), ("owner", owner), ("digest", package.ManifestDigest), ("exam", package.ExamId), ("revision", package.Revision),
-                ("path", staged), ("summary", package.Summary.ToJsonString()), ("now", Now()));
+                ("path", staged), ("summary", ExamJson.Serialize(package.Summary)), ("now", Now()));
             var existing = Scalar(db, tx, "SELECT 1 FROM revisions WHERE exam_id=$exam AND revision=$revision",
                 ("exam", package.ExamId), ("revision", package.Revision)) is not null;
             tx.Commit();
-            var preview = package.Preview(existing ? "unchanged" : "publish_revision");
-            preview["import_id"] = id;
-            return preview;
+            return package.Preview(existing ? "unchanged" : "publish_revision", id);
         }
         catch
         {
@@ -108,7 +110,7 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
         }
     }
 
-    public JsonObject Commit(string owner, string importId, string transactionId, string digest)
+    public ImportResult Commit(string owner, string importId, string transactionId, string digest)
     {
         ValidateOwner(owner);
         importId = Uuid(importId);
@@ -120,14 +122,14 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
         if (prior is not null)
         {
             if (prior[0] != importId || prior[1] != digest) throw new ExamException("IMPORT_TRANSACTION_CONFLICT", 409);
-            return Parse(prior[2]!);
+            return ExamJson.Read<ImportResult>(prior[2]!);
         }
         var pending = Row(db, tx, "SELECT manifest_digest,exam_id,revision,package_path,state,result_json FROM imports WHERE owner=$owner AND import_id=$id",
             ("owner", owner), ("id", importId)) ?? throw new ExamException("EXAM_IMPORT_NOT_FOUND", 404);
         if (pending[0] != digest) throw new ExamException("EXAM_IMPORT_DIGEST_CONFLICT", 409);
         var (examId, revision, staged) = (pending[1]!, pending[2]!, pending[3]!);
-        JsonObject result;
-        if (pending[4] == "committed") result = Parse(pending[5]!);
+        ImportResult result;
+        if (pending[4] == "committed") result = ExamJson.Read<ImportResult>(pending[5]!);
         else
         {
             var final = Path.Combine(root, "packages", examId, revision);
@@ -159,16 +161,12 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
                 Execute(db, tx, "INSERT INTO catalog VALUES($exam,$revision) ON CONFLICT(exam_id) DO UPDATE SET revision=excluded.revision",
                     ("exam", examId), ("revision", revision));
             }
-            result = new JsonObject
-            {
-                ["import_id"] = importId, ["exam_id"] = examId, ["revision"] = revision, ["manifest_digest"] = digest,
-                ["state"] = "committed", ["content_unchanged"] = existing is not null,
-            };
+            result = new ImportResult { ImportId = importId, ExamId = examId, Revision = revision, ManifestDigest = digest, ContentUnchanged = existing is not null };
             Execute(db, tx, "UPDATE imports SET state='committed',result_json=$result WHERE import_id=$id",
-                ("result", result.ToJsonString()), ("id", importId));
+                ("result", ExamJson.Serialize(result)), ("id", importId));
         }
         Execute(db, tx, "INSERT INTO import_transactions VALUES($owner,$id,$import,$digest,$result)",
-            ("owner", owner), ("id", transactionId), ("import", importId), ("digest", digest), ("result", result.ToJsonString()));
+            ("owner", owner), ("id", transactionId), ("import", importId), ("digest", digest), ("result", ExamJson.Serialize(result)));
         tx.Commit();
         DeleteStage(staged);
         return result;
@@ -181,19 +179,19 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
             Directory.Delete(stage, recursive: true);
     }
 
-    public Task<JsonObject?> GetActiveCatalogEntry(string examId, CancellationToken ct)
+    public Task<ActiveExam?> GetActiveCatalogEntry(string examId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var db = Open();
         var revision = Scalar(db, null, "SELECT revision FROM catalog WHERE exam_id=$id", ("id", examId)) as string;
-        return Task.FromResult(revision is null ? null : new JsonObject { ["id"] = examId, ["revision"] = revision });
+        return Task.FromResult(revision is null ? null : new ActiveExam(examId, revision));
     }
 
-    public Task<IReadOnlyList<JsonObject>> GetActiveCatalog(CancellationToken ct)
+    public Task<IReadOnlyList<ExamCatalogSummary>> GetActiveCatalog(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var db = Open();
-        return Task.FromResult<IReadOnlyList<JsonObject>>(Column(db, "SELECT exam_json FROM catalog JOIN revisions USING(exam_id,revision) ORDER BY exam_id")
+        return Task.FromResult<IReadOnlyList<ExamCatalogSummary>>(Column(db, "SELECT exam_json FROM catalog JOIN revisions USING(exam_id,revision) ORDER BY exam_id")
             .Select(Parse).Select(ImportPackage.CatalogEntry).ToArray());
     }
 
@@ -205,36 +203,36 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
         return Task.FromResult(row is null ? null : new ExamRevision(Parse(row[0]!), row[1] is { } audio ? Parse(audio) : null));
     }
 
-    public (string Path, JsonObject Metadata) ResolveAsset(string examId, string revision, string sourceId)
+    public (string Path, ExamDownload Metadata) ResolveAsset(string examId, string revision, string sourceId)
     {
         if (sourceId is not ("paper" or "audio")) throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
         using var db = Open();
         var row = Row(db, null, "SELECT package_path,exam_json FROM revisions WHERE exam_id=$id AND revision=$revision",
             ("id", examId), ("revision", revision)) ?? throw new ExamException("EXAM_NOT_FOUND", 404);
-        var source = Objects(Parse(row[1]!), "sources").SingleOrDefault(item => Text(item, "id") == sourceId)
+        var source = ExamPaper.Read(Parse(row[1]!)).Sources.SingleOrDefault(item => item.Id == sourceId)
             ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
-        var path = ImportPackage.RelativeFile(row[0]!, Text(source, "path"));
-        if (!File.Exists(path) || new FileInfo(path).Length != source["bytes"]!.GetValue<long>() || Digest(path) != Text(source, "sha256"))
+        var path = ImportPackage.RelativeFile(row[0]!, source.Path);
+        if (!File.Exists(path) || new FileInfo(path).Length != source.Bytes || Digest(path) != source.Sha256)
             throw new ExamException("EXAM_ASSET_DAMAGED", 503);
-        return (path, new JsonObject
+        return (path, new ExamDownload
         {
-            ["bytes"] = source["bytes"]!.DeepClone(), ["sha256"] = Text(source, "sha256"), ["media_type"] = Text(source, "media_type"),
-            ["download_path"] = $"/v1/exams/{Uri.EscapeDataString(examId)}/revisions/{Uri.EscapeDataString(revision)}/sources/{sourceId}/content",
+            Bytes = source.Bytes, Sha256 = source.Sha256, MediaType = source.MediaType,
+            DownloadPath = $"/v1/exams/{Uri.EscapeDataString(examId)}/revisions/{Uri.EscapeDataString(revision)}/sources/{sourceId}/content",
         });
     }
 
-    public Task<JsonObject?> GetPublicDownload(string examId, string revision, string sourceId, string mediaType, CancellationToken ct)
+    public Task<ExamDownload?> GetPublicDownload(string examId, string revision, string sourceId, string mediaType, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult<JsonObject?>(ResolveAsset(examId, revision, sourceId).Metadata);
+        return Task.FromResult<ExamDownload?>(ResolveAsset(examId, revision, sourceId).Metadata);
     }
 
-    public Task<JsonObject?> GetAttempt(string owner, string attemptId, CancellationToken ct)
+    public Task<ExamAttempt?> GetAttempt(string owner, string attemptId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var db = Open();
         var json = Scalar(db, null, "SELECT data_json FROM attempts WHERE owner=$owner AND attempt_id=$id", ("owner", owner), ("id", attemptId)) as string;
-        return Task.FromResult(json is null ? null : Parse(json));
+        return Task.FromResult(json is null ? null : ExamJson.Read<ExamAttempt>(json));
     }
 
     public Task<IReadOnlyList<string>> ListAttemptIds(string owner, CancellationToken ct)
@@ -252,45 +250,45 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
             ("owner", owner), ("id", attemptId), ("change", changeId)) as string);
     }
 
-    public Task<bool> TryCreateAttempt(string owner, JsonObject attempt, CancellationToken ct)
+    public Task<bool> TryCreateAttempt(string owner, ExamAttempt attempt, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var db = Open();
         var count = Execute(db, null, """
             INSERT INTO attempts(owner,attempt_id,exam_id,revision,version,data_json,created_at,updated_at)
             VALUES($owner,$id,$exam,$revision,$version,$data,$created,$updated) ON CONFLICT(owner,attempt_id) DO NOTHING
-            """, ("owner", owner), ("id", Text(attempt, "id")), ("exam", Text(attempt, "exam_id")), ("revision", Text(attempt, "revision")),
-            ("version", Number(attempt, "version")), ("data", attempt.ToJsonString()),
-            ("created", Epoch(Text(attempt, "created_at"))), ("updated", Epoch(Text(attempt, "updated_at"))));
+            """, ("owner", owner), ("id", attempt.Id), ("exam", attempt.ExamId), ("revision", attempt.Revision),
+            ("version", attempt.Version), ("data", ExamJson.Serialize(attempt)),
+            ("created", Epoch(attempt.CreatedAt)), ("updated", Epoch(attempt.UpdatedAt)));
         return Task.FromResult(count == 1);
     }
 
-    public Task<bool> TryReplaceAttempt(string owner, JsonObject attempt, int expectedVersion, CancellationToken ct)
+    public Task<bool> TryReplaceAttempt(string owner, ExamAttempt attempt, int expectedVersion, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var db = Open();
         return Task.FromResult(Replace(db, null, owner, attempt, expectedVersion));
     }
 
-    public Task<bool> TryCommitChange(string owner, JsonObject attempt, int expectedVersion, string changeId, string digest, CancellationToken ct)
+    public Task<bool> TryCommitChange(string owner, ExamAttempt attempt, int expectedVersion, string changeId, string digest, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var db = Open();
         using var tx = db.BeginTransaction();
         if (!Replace(db, tx, owner, attempt, expectedVersion)) return Task.FromResult(false);
         var count = Execute(db, tx, "INSERT INTO attempt_changes VALUES($owner,$id,$change,$digest) ON CONFLICT(owner,attempt_id,change_id) DO NOTHING",
-            ("owner", owner), ("id", Text(attempt, "id")), ("change", changeId), ("digest", digest));
+            ("owner", owner), ("id", attempt.Id), ("change", changeId), ("digest", digest));
         if (count != 1) return Task.FromResult(false);
         tx.Commit();
         return Task.FromResult(true);
     }
 
-    private static bool Replace(SqliteConnection db, SqliteTransaction? tx, string owner, JsonObject attempt, int version) =>
+    private static bool Replace(SqliteConnection db, SqliteTransaction? tx, string owner, ExamAttempt attempt, int version) =>
         Execute(db, tx, """
             UPDATE attempts SET version=$next,data_json=$data,updated_at=$updated
             WHERE owner=$owner AND attempt_id=$id AND version=$version
-            """, ("next", Number(attempt, "version")), ("data", attempt.ToJsonString()), ("updated", Epoch(Text(attempt, "updated_at"))),
-            ("owner", owner), ("id", Text(attempt, "id")), ("version", version)) == 1;
+            """, ("next", attempt.Version), ("data", ExamJson.Serialize(attempt)), ("updated", Epoch(attempt.UpdatedAt)),
+            ("owner", owner), ("id", attempt.Id), ("version", version)) == 1;
 
     private static SqliteCommand Command(SqliteConnection db, SqliteTransaction? tx, string sql, params (string Name, object? Value)[] parameters)
     {

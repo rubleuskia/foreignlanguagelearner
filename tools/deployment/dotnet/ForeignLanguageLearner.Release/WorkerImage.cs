@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Amazon;
 using Amazon.ECR;
@@ -47,24 +47,20 @@ internal static partial class WorkerImage
         foreach (var variable in new[] { "DOTNET_EnableWriteXorExecute", "DOTNET_EnableHWIntrinsic" })
             if (Environment.GetEnvironmentVariable(variable) is not null) inspect.AddRange(["-e", variable]);
         inspect.AddRange([local, "worker-contract"]);
-        using var smoke = JsonDocument.Parse(await Docker(root, inspect, capture: true));
-        if (smoke.RootElement.GetProperty("schema_version").GetInt32() != 1 ||
-            !smoke.RootElement.GetProperty("contracts").EnumerateArray().Select(value => value.GetString()).SequenceEqual(Contracts))
-            throw new InvalidDataException("Worker image did not pass the offline contract check");
+        WorkerContractReport.Parse(await Docker(root, inspect, capture: true)).Verify(Contracts);
 
-        var report = new JsonObject
+        var report = new WorkerBuildReport
         {
-            ["source_revision"] = revision, ["worker_contracts"] = new JsonArray(Contracts.Select(item => (JsonNode?)JsonValue.Create(item)).ToArray()),
-            ["dirty_source"] = dirty, ["base_image"] = baseImage, ["ffmpeg_version"] = ffmpeg, ["model_sha256"] = digest,
-            ["local_image"] = local, ["region"] = "eu-north-1",
+            SourceRevision = revision, WorkerContracts = Contracts, DirtySource = dirty, BaseImage = baseImage, FfmpegVersion = ffmpeg,
+            ModelSha256 = digest, LocalImage = local, Region = "eu-north-1",
         };
         if (publish)
-        {
-            report["workerRepositoryName"] = repository;
-            report["workerImageDigest"] = await Publish(root, local, profile, repository, tag, createRepository);
-        }
+            report = report with
+            {
+                WorkerRepositoryName = repository, WorkerImageDigest = await Publish(root, local, profile, repository, tag, createRepository),
+            };
         await using var target = new FileStream(output, FileMode.CreateNew);
-        await JsonSerializer.SerializeAsync(target, report, new JsonSerializerOptions { WriteIndented = true });
+        await report.Write(target);
         Console.WriteLine($"Build provenance saved to {output}");
         return 0;
     }
@@ -159,4 +155,45 @@ internal static partial class WorkerImage
 
     [GeneratedRegex(@"\A[a-z0-9][a-z0-9._/-]{1,254}\z", RegexOptions.CultureInvariant)]
     private static partial Regex RepositoryName();
+}
+
+/// <summary>Build-provenance report written by <c>worker-image</c>; deployment reads <c>workerRepositoryName</c> and
+/// <c>workerImageDigest</c> from it, so property names and the omission of the publish-only fields are part of its contract.</summary>
+internal sealed record WorkerBuildReport
+{
+    private static readonly JsonSerializerOptions Format = new() { WriteIndented = true };
+
+    [JsonPropertyName("source_revision")] public required string SourceRevision { get; init; }
+    [JsonPropertyName("worker_contracts")] public required IReadOnlyList<string> WorkerContracts { get; init; }
+    [JsonPropertyName("dirty_source")] public required bool DirtySource { get; init; }
+    [JsonPropertyName("base_image")] public required string BaseImage { get; init; }
+    [JsonPropertyName("ffmpeg_version")] public required string FfmpegVersion { get; init; }
+    [JsonPropertyName("model_sha256")] public required string ModelSha256 { get; init; }
+    [JsonPropertyName("local_image")] public required string LocalImage { get; init; }
+    [JsonPropertyName("region")] public required string Region { get; init; }
+
+    [JsonPropertyName("workerRepositoryName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WorkerRepositoryName { get; init; }
+
+    [JsonPropertyName("workerImageDigest"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WorkerImageDigest { get; init; }
+
+    public Task Write(Stream target) => JsonSerializer.SerializeAsync(target, this, Format);
+    public string ToJson() => JsonSerializer.Serialize(this, Format);
+}
+
+/// <summary>Output of the image's offline <c>worker-contract</c> smoke command.</summary>
+internal sealed record WorkerContractReport
+{
+    [JsonPropertyName("schema_version"), JsonRequired] public required int SchemaVersion { get; init; }
+    [JsonPropertyName("contracts"), JsonRequired] public required IReadOnlyList<string?> Contracts { get; init; }
+
+    public static WorkerContractReport Parse(string json) =>
+        JsonSerializer.Deserialize<WorkerContractReport>(json) ?? throw new InvalidDataException("Worker image returned no contract report");
+
+    public void Verify(IEnumerable<string> expected)
+    {
+        if (SchemaVersion != 1 || !Contracts.SequenceEqual(expected))
+            throw new InvalidDataException("Worker image did not pass the offline contract check");
+    }
 }

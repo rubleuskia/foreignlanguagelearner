@@ -26,13 +26,13 @@ try
         case ["cleanup-alignment-benchmark", .. var options]:
             return await AlignmentBenchmarkCommand.Cleanup(root, options);
         case ["cloud-releases", "list"]:
-            Console.WriteLine((await new CloudReleases(root).List()).ToJsonString());
+            Console.WriteLine(JsonSerializer.Serialize(await new CloudReleases(root).List()));
             return 0;
         case ["cloud-releases", "refresh"]:
-            Console.WriteLine((await new CloudReleases(root).Refresh()).ToJsonString());
+            Console.WriteLine(JsonSerializer.Serialize(await new CloudReleases(root).Refresh()));
             return 0;
         case ["cloud-releases", "verify", var tag]:
-            Console.WriteLine((await new CloudReleases(root).Verify(tag)).ToJsonString());
+            Console.WriteLine(JsonSerializer.Serialize(await new CloudReleases(root).Verify(tag)));
             return 0;
         case ["operator-login", .. var options]:
             return await OperatorLogin.Run(options);
@@ -51,7 +51,7 @@ try
             await new IosCi(root).Run(action, derived, bundle, shard, unitOnly);
             return 0;
         case ["ios-ci-gate"]:
-            IosCi.RequireResults(System.Text.Json.Nodes.JsonNode.Parse(Required("CI_JOB_RESULTS"))!.AsObject());
+            IosCi.RequireResults(Required("CI_JOB_RESULTS"));
             return 0;
         case ["ios-signing-install"]:
             await IosSigning.Install(root);

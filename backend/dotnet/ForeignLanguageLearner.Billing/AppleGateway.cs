@@ -1,11 +1,9 @@
-using System.Text.Json;
-
 namespace ForeignLanguageLearner.Billing;
 
 public sealed record PurchaseBinding(string ChainId, string AppAccountToken);
 public sealed record AppleBillingEvent(string EventId, string? ChainId);
 public sealed record Subscription(string ChainId, string TransactionId, string ProductId, string AppAccountToken,
-    string Status, long AccessExpiresAt, long VerifiedAt);
+    SubscriptionStatus Status, long AccessExpiresAt, long VerifiedAt);
 
 public sealed class AppleGateway : IAppleBillingGateway, IDisposable
 {
@@ -13,7 +11,7 @@ public sealed class AppleGateway : IAppleBillingGateway, IDisposable
     private readonly AppleSignedDataVerifier verifier;
     private readonly HashSet<string> products;
     private readonly HttpClient? http;
-    private readonly Func<string, CancellationToken, Task<JsonElement>>? status;
+    private readonly Func<string, CancellationToken, Task<AppleSubscriptionStatus>>? status;
 
     public AppleGateway(AppleApplication app, AppleSignedDataVerifier verifier, IEnumerable<string> products,
         AppleServerCredentials? credentials = null)
@@ -27,7 +25,7 @@ public sealed class AppleGateway : IAppleBillingGateway, IDisposable
     }
 
     internal AppleGateway(AppleApplication app, AppleSignedDataVerifier verifier, IEnumerable<string> products,
-        Func<string, CancellationToken, Task<JsonElement>>? status)
+        Func<string, CancellationToken, Task<AppleSubscriptionStatus>>? status)
     {
         this.app = app;
         this.verifier = verifier;
@@ -44,10 +42,10 @@ public sealed class AppleGateway : IAppleBillingGateway, IDisposable
     public async Task<AppleBillingEvent> Notification(string signed, CancellationToken cancellation = default)
     {
         var notification = await verifier.Notification(signed, cancellation);
-        if (!Guid.TryParse(notification.Text("notificationUUID"), out var id))
+        if (!Guid.TryParse(notification.NotificationUuid, out var id))
             throw new BillingException("INVALID_NOTIFICATION");
-        if (notification.Text("notificationType") == "TEST") return new AppleBillingEvent(id.ToString(), null);
-        var transaction = notification.Child("data").Text("signedTransactionInfo");
+        if (notification.NotificationType == "TEST") return new AppleBillingEvent(id.ToString(), null);
+        var transaction = notification.Data?.SignedTransactionInfo;
         if (string.IsNullOrEmpty(transaction)) throw new BillingException("UNSUPPORTED_NOTIFICATION");
         var tx = await Transaction(transaction, cancellation);
         return new AppleBillingEvent(id.ToString(), tx.ChainId);
@@ -57,33 +55,34 @@ public sealed class AppleGateway : IAppleBillingGateway, IDisposable
     {
         var fetch = status ?? throw new InvalidOperationException("App Store status credentials are required for reconciliation");
         var live = await fetch(chainId, cancellation);
-        if (live.Text("environment") != app.Environment || live.Text("bundleId") != app.BundleId)
+        if (live.Environment != app.Environment || live.BundleId != app.BundleId)
             throw new BillingException("WRONG_APPLE_APPLICATION");
-        var matches = live.Array("data").SelectMany(group => group.Array("lastTransactions"))
-            .Where(item => item.Text("originalTransactionId") == chainId).Take(2).ToArray();
+        var matches = (live.Data ?? []).SelectMany(group => group?.LastTransactions ?? [])
+            .Where(item => item is not null && item.OriginalTransactionId == chainId).Take(2).ToArray();
         if (matches.Length != 1) throw StatusUnavailable();
-        var match = matches[0];
-        var tx = await Transaction(match.Text("signedTransactionInfo") ?? "", cancellation);
+        var match = matches[0]!;
+        var tx = await Transaction(match.SignedTransactionInfo ?? "", cancellation);
         if (tx.ChainId != chainId) throw new BillingException("INVALID_TRANSACTION");
-        var state = match.Integer("status") switch
+        var state = match.Status switch
         {
-            1 => "subscribed", 2 => "expired", 3 => "billing_retry", 4 => "grace_period", 5 => "revoked",
+            1 => SubscriptionStatus.Subscribed, 2 => SubscriptionStatus.Expired, 3 => SubscriptionStatus.BillingRetry,
+            4 => SubscriptionStatus.GracePeriod, 5 => SubscriptionStatus.Revoked,
             _ => throw StatusUnavailable(),
         };
         var expires = tx.ExpiresAt;
-        if (state == "grace_period")
+        if (state == SubscriptionStatus.GracePeriod)
         {
-            var signed = match.Text("signedRenewalInfo");
+            var signed = match.SignedRenewalInfo;
             if (string.IsNullOrEmpty(signed)) throw StatusUnavailable();
             var renewal = await verifier.Renewal(signed, cancellation);
-            if (renewal.Text("originalTransactionId") != chainId || renewal.Text("productId") != tx.ProductId ||
-                renewal.Integer("gracePeriodExpiresDate") is not > 0)
+            if (renewal.OriginalTransactionId != chainId || renewal.ProductId != tx.ProductId ||
+                renewal.GracePeriodExpiresDate is not > 0)
                 throw StatusUnavailable();
-            expires = renewal.Integer("gracePeriodExpiresDate")!.Value / 1000;
+            expires = renewal.GracePeriodExpiresDate.Value / 1000;
         }
         if (tx.RevokedAt is { } revoked)
         {
-            state = "revoked";
+            state = SubscriptionStatus.Revoked;
             expires = Math.Min(expires, revoked);
         }
         return new Subscription(chainId, tx.TransactionId, tx.ProductId, tx.AppAccountToken, state, expires, now);
@@ -92,19 +91,19 @@ public sealed class AppleGateway : IAppleBillingGateway, IDisposable
     private async Task<TransactionData> Transaction(string signed, CancellationToken cancellation)
     {
         var payload = await verifier.Transaction(signed, cancellation);
-        var product = payload.Text("productId");
-        if (product is null || !products.Contains(product) || payload.Text("type") != "Auto-Renewable Subscription")
+        var product = payload.ProductId;
+        if (product is null || !products.Contains(product) || payload.Type != "Auto-Renewable Subscription")
             throw new BillingException("UNSUPPORTED_PRODUCT");
-        if (payload.Text("inAppOwnershipType") != "PURCHASED") throw new BillingException("UNSUPPORTED_OWNERSHIP", 409);
-        var chain = payload.Text("originalTransactionId");
-        var id = payload.Text("transactionId");
-        var expires = payload.Integer("expiresDate");
-        var revoked = payload.Child("revocationDate");
-        var revokedAt = payload.Integer("revocationDate");
+        if (payload.InAppOwnershipType != "PURCHASED") throw new BillingException("UNSUPPORTED_OWNERSHIP", 409);
+        var chain = payload.OriginalTransactionId;
+        var id = payload.TransactionId;
+        var expires = payload.ExpiresDate;
+        var revoked = payload.RevocationDate;
+        var revokedAt = revoked.Integer;
         if (string.IsNullOrEmpty(chain) || string.IsNullOrEmpty(id) || expires is not > 0 ||
-            (revoked.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null) && revokedAt is not > 0))
+            (revoked.Kind is not (System.Text.Json.JsonValueKind.Undefined or System.Text.Json.JsonValueKind.Null) && revokedAt is not > 0))
             throw new BillingException("INVALID_TRANSACTION");
-        return new TransactionData(chain, id, product, CanonicalToken(payload.Text("appAccountToken")),
+        return new TransactionData(chain, id, product, CanonicalToken(payload.AppAccountToken),
             expires.Value / 1000, revokedAt / 1000);
     }
 

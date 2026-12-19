@@ -16,145 +16,141 @@ public static class ExamGrading
             ?? throw new InvalidOperationException("Unicode case-folding data invalid");
     });
 
-    public static JsonObject Grade(JsonObject exam, JsonObject responses, IEnumerable<string> sectionIds, JsonObject? assessments = null)
+    public static ExamResult Grade(ExamPaper exam, IReadOnlyDictionary<string, ExamAnswer> responses, IEnumerable<string> sectionIds,
+        IReadOnlyDictionary<string, TaskAssessment>? assessments = null)
     {
         var selected = sectionIds.ToHashSet(StringComparer.Ordinal);
-        var sections = new JsonArray();
-        foreach (var section in Objects(exam, "sections"))
+        var sections = new List<SectionResult>();
+        foreach (var section in exam.Sections)
         {
-            var sectionId = Str(section, "id");
-            if (!selected.Contains(sectionId)) continue;
-            var rows = new JsonArray();
-            var taskAssessments = new JsonArray();
+            if (!selected.Contains(section.Id)) continue;
+            var rows = new List<ItemResult>();
+            var taskAssessments = new List<TaskAssessment>();
             var objective = 0;
             var assessmentTotal = 0;
             var pending = false;
-            foreach (var task in Objects(section, "tasks"))
+            foreach (var task in section.Tasks)
             {
-                var taskId = Str(task, "id");
-                var assessment = assessments?[taskId] as JsonObject;
+                var assessment = assessments?.GetValueOrDefault(task.Id);
                 if (assessment is not null)
                 {
-                    taskAssessments.Add(assessment.DeepClone());
-                    assessmentTotal += Number(assessment, "score_units");
+                    taskAssessments.Add(assessment);
+                    assessmentTotal += assessment.ScoreUnits;
                 }
-                foreach (var item in Objects(task, "items"))
+                foreach (var item in task.Items)
                 {
-                    var itemId = Str(item, "id");
-                    var mode = Str(Obj(item, "grading"), "mode");
-                    var maximum = item["max_score_units"]?.GetValue<int>();
-                    var answer = responses[itemId] ?? (Str(item, "response_type") == "multi_choice" ? new JsonArray() : JsonValue.Create("")!);
+                    var mode = item.Grading.Mode;
+                    var maximum = item.MaxScoreUnits;
+                    var answer = responses.GetValueOrDefault(item.Id) ?? (item.IsMultiChoice ? ExamAnswer.FromChoices([]) : ExamAnswer.FromText(""));
                     ValidateResponse(item, answer);
-                    var row = new JsonObject { ["item_id"] = itemId, ["task_id"] = taskId, ["max_score_units"] = maximum };
                     if (mode is "ai_stub" or "manual")
                     {
                         var assessed = mode == "ai_stub" && assessment is not null;
-                        row["status"] = assessed ? "assessed_at_task_level" : mode == "ai_stub" ? "pending_ai" : "pending_manual";
-                        row["awarded_score_units"] = null;
                         pending |= !assessed;
+                        rows.Add(new ItemResult
+                        {
+                            ItemId = item.Id, TaskId = task.Id, MaxScoreUnits = maximum, AwardedScoreUnits = null,
+                            Status = assessed ? ItemGradeStatus.AssessedAtTaskLevel : mode == "ai_stub" ? ItemGradeStatus.PendingAi : ItemGradeStatus.PendingManual,
+                        });
+                        continue;
+                    }
+                    var max = maximum ?? throw new InvalidDataException("Missing maximum for objective item");
+                    var grading = item.Grading;
+                    int score;
+                    int? matchedTokens = null;
+                    if (mode == "token_membership")
+                    {
+                        var accepted = grading.AcceptedAnswers.Select(value => NormalizeToken(value.RequireText(), grading)).ToHashSet(StringComparer.Ordinal);
+                        var matched = Tokens(answer.RequireText(), grading).Count(accepted.Contains);
+                        score = matched * max / accepted.Count;
+                        matchedTokens = matched;
+                    }
+                    else if (mode == "set")
+                    {
+                        var actual = answer.RequireChoices().ToHashSet(StringComparer.Ordinal);
+                        score = grading.AcceptedAnswers.Where(candidate => candidate.Choices is not null).Any(candidate => actual.SetEquals(candidate.Choices!)) ? max : 0;
                     }
                     else
                     {
-                        var max = maximum ?? throw new InvalidDataException("Missing maximum for objective item");
-                        var grading = Obj(item, "grading");
-                        int score;
-                        if (mode == "token_membership")
-                        {
-                            var accepted = Strings(grading, "accepted_answers").Select(value => NormalizeToken(value, grading)).ToHashSet(StringComparer.Ordinal);
-                            var matched = Tokens(answer.GetValue<string>(), grading).Count(accepted.Contains);
-                            score = matched * max / accepted.Count;
-                            row["matched_token_count"] = matched;
-                        }
-                        else if (mode == "set")
-                        {
-                            var actual = ((JsonArray)answer).Select(value => value!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
-                            score = Arr(grading, "accepted_answers").OfType<JsonArray>().Any(candidate => actual.SetEquals(candidate.Select(value => value!.GetValue<string>()))) ? max : 0;
-                        }
-                        else
-                        {
-                            var ignoreCase = Bool(grading, "ignore_case");
-                            var actual = Normalize(answer.GetValue<string>(), ignoreCase);
-                            score = Strings(grading, "accepted_answers").Any(candidate => Normalize(candidate, ignoreCase) == actual) ? max : 0;
-                        }
-                        objective += score;
-                        row["status"] = score == max ? "correct" : score > 0 ? "partial" : "incorrect";
-                        row["awarded_score_units"] = score;
+                        var ignoreCase = grading.IgnoreCase ?? false;
+                        var actual = Normalize(answer.RequireText(), ignoreCase);
+                        score = grading.AcceptedAnswers.Select(candidate => candidate.RequireText()).Any(candidate => Normalize(candidate, ignoreCase) == actual) ? max : 0;
                     }
-                    rows.Add(row);
+                    objective += score;
+                    rows.Add(new ItemResult
+                    {
+                        ItemId = item.Id, TaskId = task.Id, MaxScoreUnits = maximum, MatchedTokenCount = matchedTokens,
+                        Status = score == max ? ItemGradeStatus.Correct : score > 0 ? ItemGradeStatus.Partial : ItemGradeStatus.Incorrect,
+                        AwardedScoreUnits = score,
+                    });
                 }
             }
-            sections.Add(new JsonObject
+            sections.Add(new SectionResult
             {
-                ["section_id"] = sectionId, ["status"] = pending ? "pending" : "graded",
-                ["score_units"] = pending ? null : objective + assessmentTotal,
-                ["objective_score_units"] = objective, ["max_score_units"] = Number(section, "max_score_units"),
-                ["items"] = rows, ["task_assessments"] = taskAssessments
+                SectionId = section.Id, Status = pending ? SectionGradeStatus.Pending : SectionGradeStatus.Graded,
+                ScoreUnits = pending ? null : objective + assessmentTotal,
+                ObjectiveScoreUnits = objective, MaxScoreUnits = section.MaxScoreUnits,
+                Items = rows, TaskAssessments = taskAssessments,
             });
         }
-        return new JsonObject { ["exam_id"] = Str(exam, "id"), ["revision"] = Str(exam, "revision"), ["ai_integration"] = "pending_or_completed", ["sections"] = sections };
+        return new ExamResult { ExamId = exam.Id, Revision = exam.Revision, Sections = sections };
     }
 
-    public static void ValidateResponse(JsonObject item, JsonNode answer)
+    public static void ValidateResponse(ExamItem item, ExamAnswer answer)
     {
-        if (Str(item, "response_type") == "multi_choice")
+        if (item.IsMultiChoice)
         {
-            if (answer is not JsonArray array) throw new ExamException("INVALID_EXAM_RESPONSE");
-            var values = new List<string>();
-            foreach (var node in array)
-            {
-                if (node is not JsonValue value || !value.TryGetValue<string>(out var text)) throw new ExamException("INVALID_EXAM_RESPONSE");
-                values.Add(text);
-            }
-            var allowed = OptionalStrings(item, "option_ids").ToHashSet(StringComparer.Ordinal);
-            var max = (item["selection"] as JsonObject)?["max"]?.GetValue<int>() ?? 128;
+            if (answer.Choices is not { } values) throw new ExamException("INVALID_EXAM_RESPONSE");
+            var allowed = (item.OptionIds ?? []).ToHashSet(StringComparer.Ordinal);
+            var max = item.Selection?.Max ?? 128;
             if (values.Count != values.Distinct(StringComparer.Ordinal).Count() || values.Count > 128 || values.Count > max || values.Any(value => !allowed.Contains(value)))
                 throw new ExamException("INVALID_EXAM_RESPONSE");
             return;
         }
-        if (answer is not JsonValue valueAnswer || !valueAnswer.TryGetValue<string>(out var answerText) || answerText.EnumerateRunes().Count() > 8000)
+        if (answer.Text is not { } answerText || answerText.EnumerateRunes().Count() > 8000)
             throw new ExamException("INVALID_EXAM_RESPONSE");
-        var options = OptionalStrings(item, "option_ids").ToArray();
+        var options = (item.OptionIds ?? []).ToArray();
         if (options.Length > 0 && answerText.Length > 0 && !options.Contains(answerText, StringComparer.Ordinal))
             throw new ExamException("INVALID_EXAM_RESPONSE_OPTION");
-        var grading = Obj(item, "grading");
-        if (Str(grading, "mode") == "token_membership" && Tokens(answerText, grading).Count > (grading["max_tokens"]?.GetValue<int>() ?? Arr(grading, "accepted_answers").Count))
+        var grading = item.Grading;
+        if (grading.Mode == "token_membership" && Tokens(answerText, grading).Count > (grading.MaxTokens ?? grading.AcceptedAnswers.Count))
             throw new ExamException("TOO_MANY_EXAM_TOKENS");
     }
 
-    public static void ValidateMembership(JsonObject item)
+    /// <summary>Package validation of a <c>token_membership</c> item.</summary>
+    public static void ValidateMembership(ExamItem item)
     {
-        var grading = Obj(item, "grading");
+        var grading = item.Grading;
         var pattern = TokenPattern(grading);
-        var accepted = Arr(grading, "accepted_answers");
+        var accepted = grading.AcceptedAnswers;
         var matcher = new Regex($"\\A(?:{pattern})\\z", TokenOptions(grading), TimeSpan.FromSeconds(1));
-        if (Str(item, "response_type") != "text" || accepted.Count == 0 ||
-            accepted.Any(node => node is not JsonValue value || !value.TryGetValue<string>(out var text) || !matcher.IsMatch(text)))
+        if (item.ResponseType != "text" || accepted.Count == 0 || accepted.Any(answer => answer.Text is not { } text || !matcher.IsMatch(text)))
             throw new InvalidDataException("Membership rules need explicit tokens matching the source alphabet and text input");
-        if (accepted.Select(node => NormalizeToken(node!.GetValue<string>(), grading)).Distinct(StringComparer.Ordinal).Count() != accepted.Count ||
-            Number(item, "max_score_units") % accepted.Count != 0)
+        if (accepted.Select(answer => NormalizeToken(answer.Text!, grading)).Distinct(StringComparer.Ordinal).Count() != accepted.Count ||
+            (item.MaxScoreUnits ?? throw new InvalidDataException("Missing integer: max_score_units")) % accepted.Count != 0)
             throw new InvalidDataException("Membership points must divide exactly across distinct accepted tokens");
-        if ((grading["max_tokens"]?.GetValue<int>() ?? accepted.Count) != accepted.Count)
+        if ((grading.MaxTokens ?? accepted.Count) != accepted.Count)
             throw new InvalidDataException("Token capacity must match the original answer slots");
     }
 
-    private static HashSet<string> Tokens(string value, JsonObject grading)
+    private static HashSet<string> Tokens(string value, ItemGrading grading)
     {
         return Regex.Matches(value, TokenPattern(grading), TokenOptions(grading), TimeSpan.FromSeconds(1))
             .Select(match => NormalizeToken(match.Value, grading)).ToHashSet(StringComparer.Ordinal);
     }
 
-    private static string TokenPattern(JsonObject grading)
+    private static string TokenPattern(ItemGrading grading)
     {
-        var pattern = grading["token_pattern"]?.GetValue<string>() ?? "[0-9]+";
+        var pattern = grading.TokenPattern ?? "[0-9]+";
         if (pattern != "[0-9]+" && (!Regex.IsMatch(pattern, @"^\[[A-Z]-[A-Z]\]\z", RegexOptions.CultureInvariant) || pattern[1] > pattern[3]))
             throw new InvalidDataException("Token pattern must be ASCII digits or an uppercase letter range");
         return pattern;
     }
 
-    private static RegexOptions TokenOptions(JsonObject grading) =>
-        RegexOptions.CultureInvariant | (Bool(grading, "ignore_case") ? RegexOptions.IgnoreCase | RegexOptions.ECMAScript : RegexOptions.None);
+    private static RegexOptions TokenOptions(ItemGrading grading) =>
+        RegexOptions.CultureInvariant | (grading.IgnoreCase == true ? RegexOptions.IgnoreCase | RegexOptions.ECMAScript : RegexOptions.None);
 
-    private static string NormalizeToken(string value, JsonObject grading) => Bool(grading, "ignore_case") ? value.ToUpperInvariant() : value;
+    private static string NormalizeToken(string value, ItemGrading grading) => grading.IgnoreCase == true ? value.ToUpperInvariant() : value;
 
     private static string Normalize(string value, bool ignoreCase)
     {
@@ -165,13 +161,4 @@ public static class ExamGrading
             result.Append(CaseFold.Value.TryGetValue(rune.Value, out var mapped) ? mapped : rune.ToString());
         return result.ToString();
     }
-
-    private static JsonObject Obj(JsonObject parent, string key) => parent[key] as JsonObject ?? throw new InvalidDataException($"Missing object: {key}");
-    private static JsonArray Arr(JsonObject parent, string key) => parent[key] as JsonArray ?? throw new InvalidDataException($"Missing array: {key}");
-    private static IEnumerable<JsonObject> Objects(JsonObject parent, string key) => Arr(parent, key).Select(node => node as JsonObject ?? throw new InvalidDataException($"Invalid object in {key}"));
-    private static IEnumerable<string> Strings(JsonObject parent, string key) => Arr(parent, key).Select(node => node?.GetValue<string>() ?? throw new InvalidDataException($"Invalid string in {key}"));
-    private static IEnumerable<string> OptionalStrings(JsonObject parent, string key) => parent[key] is null ? [] : Strings(parent, key);
-    private static string Str(JsonObject parent, string key) => parent[key]?.GetValue<string>() ?? throw new InvalidDataException($"Missing string: {key}");
-    private static int Number(JsonObject parent, string key) => parent[key]?.GetValue<int>() ?? throw new InvalidDataException($"Missing integer: {key}");
-    private static bool Bool(JsonObject parent, string key) => parent[key]?.GetValue<bool>() ?? false;
 }

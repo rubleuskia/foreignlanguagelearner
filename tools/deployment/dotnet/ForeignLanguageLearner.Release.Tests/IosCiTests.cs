@@ -1,4 +1,5 @@
 using ForeignLanguageLearner.Release;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -12,18 +13,18 @@ public sealed class IosCiTests : IDisposable
     public void FrozenPlanCoversEveryMethodExactlyOnceAndBalancesUiShards()
     {
         var enumeration = Enumeration(5, 59);
-        var plan = IosCi.Plan(enumeration, "commit", "Xcode", true);
-        var shards = plan["shards"]!.AsObject();
+        var plan = IosCi.Plan(Typed(enumeration), "commit", "Xcode", true);
+        var shards = plan.Shards!;
         Assert.Equal(9, shards.Count);
-        Assert.Equal(5, shards["unit"]!.AsArray().Count);
-        Assert.Equal(new[] { 7, 7, 7, 7, 7, 8, 8, 8 }, shards.Where(pair => pair.Key.StartsWith("ui-")).Select(pair => pair.Value!.AsArray().Count).Order());
-        var assigned = shards.SelectMany(pair => pair.Value!.AsArray()).Select(value => value!.ToString()).ToArray();
+        Assert.Equal(5, shards["unit"].Count);
+        Assert.Equal(new[] { 7, 7, 7, 7, 7, 8, 8, 8 }, shards.Where(pair => pair.Key.StartsWith("ui-")).Select(pair => pair.Value.Count).Order());
+        var assigned = shards.SelectMany(pair => pair.Value).ToArray();
         Assert.Equal(64, assigned.Distinct().Count());
         var enabled = enumeration["values"]![0]!["enabledTests"]!.AsArray();
         var reverse = new JsonArray(enabled.Reverse().Select(value => value!.DeepClone()).ToArray());
         enumeration["values"]![0]!["enabledTests"] = reverse;
-        Assert.True(JsonNode.DeepEquals(plan, IosCi.Plan(enumeration, "commit", "Xcode", true)));
-        Assert.Single(IosCi.Plan(Enumeration(5, 0), "commit", "Xcode", false)["shards"]!.AsObject());
+        Assert.Equal(JsonSerializer.Serialize(plan), JsonSerializer.Serialize(IosCi.Plan(Typed(enumeration), "commit", "Xcode", true)));
+        Assert.Single(IosCi.Plan(Typed(Enumeration(5, 0)), "commit", "Xcode", false).Shards!);
     }
 
     [Theory]
@@ -42,13 +43,13 @@ public sealed class IosCiTests : IDisposable
         if (change == "duplicate") config["enabledTests"]!.AsArray().Add(config["enabledTests"]![0]!.DeepClone());
         if (change == "target") config["enabledTests"]!.AsArray().Add(new JsonObject { ["identifier"] = "NewTests/Test/testCase" });
         if (change == "identifier") config["enabledTests"]![0]!["identifier"] = "--skip-testing:all";
-        Assert.Throws<InvalidDataException>(() => IosCi.Plan(enumeration, "commit", "Xcode", true));
+        Assert.Throws<InvalidDataException>(() => IosCi.Plan(Typed(enumeration), "commit", "Xcode", true));
     }
 
     [Fact]
     public void ProductIdentityAndTargetFilteringAreRequired()
     {
-        var plan = IosCi.Plan(Enumeration(5, 59), "commit", "Xcode", true);
+        var plan = IosCi.Plan(Typed(Enumeration(5, 59)), "commit", "Xcode", true);
         Assert.Equal(8, IosCi.ValidateShard(plan, "ui-1", "commit", "Xcode").Length);
         Assert.Throws<InvalidDataException>(() => IosCi.ValidateShard(plan, "ui-1", "different", "Xcode"));
         Assert.Throws<InvalidDataException>(() => IosCi.ValidateShard(plan, "missing", "commit", "Xcode"));
@@ -58,15 +59,22 @@ public sealed class IosCiTests : IDisposable
         Assert.EndsWith("first.xctestrun", IosCi.Xctestrun(root));
         File.WriteAllText(Path.Combine(root, "second.xctestrun"), "");
         Assert.Throws<InvalidDataException>(() => IosCi.Xctestrun(root));
-        var plist = ApplePlist.Parse("""
-            <?xml version="1.0"?><plist><dict><key>TestConfigurations</key><array><dict><key>TestTargets</key><array>
+        const string Targets = """
             <dict><key>BlueprintName</key><string>ForeignLanguageLearnerTests</string></dict>
             <dict><key>BlueprintName</key><string>ForeignLanguageLearnerUITests</string></dict>
-            </array></dict></array></dict></plist>
+            """;
+        static XctestRun Run(string targets) => ApplePlist.Parse<XctestRun>(
+            $"<?xml version=\"1.0\"?><plist><dict><key>TestConfigurations</key><array><dict><key>TestTargets</key><array>{targets}</array></dict></array></dict></plist>");
+        IosCi.ValidateCompiledTargets(Run(Targets));
+        Assert.Throws<InvalidDataException>(() => IosCi.ValidateCompiledTargets(Run(Targets + "<dict><key>BlueprintName</key><string>NewTests</string></dict>")));
+        var legacy = ApplePlist.Parse<XctestRun>("""
+            <?xml version="1.0"?><plist><dict>
+            <key>ForeignLanguageLearnerTests</key><dict><key>BlueprintName</key><string>ForeignLanguageLearnerTests</string><key>TestBundlePath</key><string>a</string></dict>
+            <key>ForeignLanguageLearnerUITests</key><dict><key>BlueprintName</key><string>ForeignLanguageLearnerUITests</string><key>TestBundlePath</key><string>b</string></dict>
+            <key>__xctestrun_metadata__</key><dict><key>FormatVersion</key><integer>1</integer></dict>
+            </dict></plist>
             """);
-        IosCi.ValidateCompiledTargets(plist);
-        plist["TestConfigurations"]![0]!["TestTargets"]!.AsArray().Add(new JsonObject { ["BlueprintName"] = "NewTests" });
-        Assert.Throws<InvalidDataException>(() => IosCi.ValidateCompiledTargets(plist));
+        IosCi.ValidateCompiledTargets(legacy);
     }
 
     [Fact]
@@ -75,13 +83,13 @@ public sealed class IosCiTests : IDisposable
         var enumeration = Enumeration(5, 0);
         var configuration = enumeration["values"]![0]!.AsObject();
         configuration["disabledTests"] = new JsonArray(new JsonObject { ["identifier"] = IosCi.Ui + "/UITests/testOther" });
-        Assert.NotEmpty(IosCi.TargetEnumeration(enumeration, IosCi.Unit)["values"]!.AsArray());
+        Assert.NotEmpty(IosCi.TargetEnumeration(Typed(enumeration), IosCi.Unit).Values!);
         configuration["disabledTests"]!.AsArray().Add(new JsonObject { ["identifier"] = IosCi.Unit + "/UnitTests/testHidden" });
-        Assert.Throws<InvalidDataException>(() => IosCi.TargetEnumeration(enumeration, IosCi.Unit));
+        Assert.Throws<InvalidDataException>(() => IosCi.TargetEnumeration(Typed(enumeration), IosCi.Unit));
         enumeration["errors"] = new JsonArray("Lost connection to testmanagerd");
-        Assert.Throws<DiscoveryBootstrapException>(() => IosCi.TargetEnumeration(enumeration, IosCi.Unit));
+        Assert.Throws<DiscoveryBootstrapException>(() => IosCi.TargetEnumeration(Typed(enumeration), IosCi.Unit));
         enumeration["errors"]!.AsArray().Add("A different error");
-        Assert.Throws<InvalidDataException>(() => IosCi.TargetEnumeration(enumeration, IosCi.Unit));
+        Assert.Throws<InvalidDataException>(() => IosCi.TargetEnumeration(Typed(enumeration), IosCi.Unit));
     }
 
     [Fact]
@@ -139,10 +147,10 @@ public sealed class IosCiTests : IDisposable
             ["ios-build"] = new JsonObject { ["result"] = build },
             ["ios-tests"] = new JsonObject { ["result"] = shards },
         };
-        if (pass) IosCi.RequireResults(result);
-        else Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result));
+        if (pass) IosCi.RequireResults(result.ToJsonString());
+        else Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result.ToJsonString()));
         result["alignment-backend"]!["result"] = "failure";
-        Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result));
+        Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result.ToJsonString()));
     }
 
     [Fact]
@@ -153,16 +161,18 @@ public sealed class IosCiTests : IDisposable
             ["Entitlements"] = new JsonObject { ["application-identifier"] = "TEAM.app" },
             ["Name"] = "Distribution", ["UUID"] = Guid.NewGuid().ToString(),
         };
-        Assert.Equal("Distribution", IosSigning.ValidateProfile(profile, "TEAM", "app").Name);
-        Assert.Throws<InvalidDataException>(() => IosSigning.ValidateProfile(profile, "OTHER", "app"));
+        Assert.Equal("Distribution", IosSigning.ValidateProfile(profile.Deserialize<ProvisioningProfile>()!, "TEAM", "app").Name);
+        Assert.Throws<InvalidDataException>(() => IosSigning.ValidateProfile(profile.Deserialize<ProvisioningProfile>()!, "OTHER", "app"));
         profile["ProvisionedDevices"] = new JsonArray("test-device");
-        Assert.Throws<InvalidDataException>(() => IosSigning.ValidateProfile(profile, "TEAM", "app"));
+        Assert.Throws<InvalidDataException>(() => IosSigning.ValidateProfile(profile.Deserialize<ProvisioningProfile>()!, "TEAM", "app"));
         profile.Remove("ProvisionedDevices");
         profile["Name"] = "name\nOTHER_ENV=value";
-        Assert.Throws<InvalidDataException>(() => IosSigning.ValidateProfile(profile, "TEAM", "app"));
+        Assert.Throws<InvalidDataException>(() => IosSigning.ValidateProfile(profile.Deserialize<ProvisioningProfile>()!, "TEAM", "app"));
     }
 
     private const string Devices = """{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-6":[{"name":"iPhone","udid":"template","deviceTypeIdentifier":"iphone-type","state":"Shutdown"}]}}""";
+
+    private static TestEnumeration Typed(JsonObject enumeration) => enumeration.Deserialize<TestEnumeration>()!;
 
     private static JsonObject Enumeration(int units, int ui)
     {

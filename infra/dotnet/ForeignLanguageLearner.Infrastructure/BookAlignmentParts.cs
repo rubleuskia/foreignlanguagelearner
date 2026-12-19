@@ -1,0 +1,326 @@
+using Amazon.CDK;
+using Amazon.CDK.AWS.Apigatewayv2;
+using Amazon.CDK.AwsApigatewayv2Integrations;
+using Amazon.CDK.AWS.CloudWatch;
+using Amazon.CDK.AWS.DynamoDB;
+using Amazon.CDK.AWS.Events;
+using Amazon.CDK.AWS.IAM;
+using Amazon.CDK.AWS.Lambda;
+using Amazon.CDK.AWS.Lambda.EventSources;
+using Amazon.CDK.AWS.Logs;
+using Amazon.CDK.AWS.S3;
+using Amazon.CDK.AWS.SNS;
+using Amazon.CDK.AWS.SQS;
+using Constructs;
+using Ec2 = Amazon.CDK.AWS.EC2;
+using Ecr = Amazon.CDK.AWS.ECR;
+using Ecs = Amazon.CDK.AWS.ECS;
+using HttpMethod = Amazon.CDK.AWS.Apigatewayv2.HttpMethod;
+using LambdaTarget = Amazon.CDK.AWS.Events.Targets.LambdaFunction;
+
+namespace ForeignLanguageLearner.Infrastructure;
+
+// Plain builders creating resources directly in the BookAlignment construct with their original IDs; an extra Construct level
+// would change every logical ID and replace the retained request and catalog tables and the artifact bucket.
+
+/// <summary>Artifact bucket, request table with its stream and recovery index, the work queue with dead letters, the catalog table
+/// and the imported persistent library bucket.</summary>
+internal sealed class BookStorage
+{
+    public Bucket Bucket { get; }
+    public Table Requests { get; }
+    public Queue DeadLetters { get; }
+    public Queue Queue { get; }
+    public Table Catalog { get; }
+    public IBucket Library { get; }
+
+    /// <summary>Resource names every book Lambda and the worker receive.</summary>
+    public Dictionary<string, string> Variables => new()
+    {
+        ["BOOK_ALIGNMENT_TABLE"] = Requests.TableName, ["BOOK_ALIGNMENT_BUCKET"] = Bucket.BucketName, ["BOOK_ALIGNMENT_QUEUE"] = Queue.QueueUrl,
+        ["BOOK_CATALOG_TABLE"] = Catalog.TableName, ["BOOK_LIBRARY_BUCKET"] = Library.BucketName,
+    };
+
+    public BookStorage(Construct scope)
+    {
+        Bucket = new Bucket(scope, "Artifacts", new BucketProps
+        {
+            BlockPublicAccess = BlockPublicAccess.BLOCK_ALL, EnforceSSL = true, Versioned = true,
+            ObjectOwnership = ObjectOwnership.BUCKET_OWNER_ENFORCED, Encryption = BucketEncryption.S3_MANAGED, RemovalPolicy = RemovalPolicy.RETAIN,
+            LifecycleRules = [new LifecycleRule
+            {
+                Expiration = Duration.Days(30), NoncurrentVersionExpiration = Duration.Days(30), AbortIncompleteMultipartUploadAfter = Duration.Days(1),
+            }],
+        });
+        Requests = new Table(scope, "Requests", new TableProps
+        {
+            PartitionKey = Key("owner"), SortKey = Key("job_id"), BillingMode = BillingMode.PAY_PER_REQUEST, DeletionProtection = true,
+            PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = true },
+            RemovalPolicy = RemovalPolicy.RETAIN, Stream = StreamViewType.NEW_AND_OLD_IMAGES,
+        });
+        Requests.AddGlobalSecondaryIndex(new GlobalSecondaryIndexProps
+        {
+            IndexName = "Recovery", PartitionKey = Key("dispatch_state"), SortKey = Key("ready_at", AttributeType.NUMBER), ProjectionType = ProjectionType.ALL,
+        });
+        DeadLetters = CloudQueues.DeadLetters(scope);
+        Queue = new Queue(scope, "Queue", new QueueProps
+        {
+            Encryption = QueueEncryption.SQS_MANAGED, EnforceSSL = true, RetentionPeriod = Duration.Days(14), VisibilityTimeout = Duration.Minutes(2),
+            DeadLetterQueue = new DeadLetterQueue { Queue = DeadLetters, MaxReceiveCount = 5 },
+        });
+        Catalog = new Table(scope, "Catalog", new TableProps
+        {
+            PartitionKey = Key("generation"), SortKey = Key("id"), BillingMode = BillingMode.PAY_PER_REQUEST, DeletionProtection = true,
+            PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = true }, RemovalPolicy = RemovalPolicy.RETAIN,
+        });
+        var stack = Stack.Of(scope);
+        Library = Bucket.FromBucketName(scope, "PersistentLibrary", $"fll-book-library-{stack.Account}-{stack.Region}");
+    }
+
+    /// <summary>Only transitions into the queued state wake work; every other table write is noise for both consumers.</summary>
+    public static IDictionary<string, object> Queued() => FilterCriteria.Filter(new Dictionary<string, object>
+    {
+        ["dynamodb"] = new Dictionary<string, object>
+        {
+            ["NewImage"] = new Dictionary<string, object> { ["status"] = new Dictionary<string, object> { ["S"] = FilterRule.IsEqual("queued") } },
+        },
+    });
+
+    private static Amazon.CDK.AWS.DynamoDB.Attribute Key(string name, AttributeType type = AttributeType.STRING) => new() { Name = name, Type = type };
+}
+
+/// <summary>Creates the book Lambdas with the shared package and the operator plus book environment.</summary>
+internal sealed class BookLambdaFactory(Construct scope, Code code, IReadOnlyDictionary<string, string> operatorEnvironment, BookStorage storage)
+{
+    private readonly Dictionary<string, string> environment = Environment(operatorEnvironment, storage);
+
+    public Function Create(string name, string logs, string handler, int seconds, int? reserved = null) => new(scope, name, new FunctionProps
+    {
+        Code = code, Runtime = Runtime.PROVIDED_AL2023, Handler = handler, Environment = new Dictionary<string, string>(environment),
+        Timeout = Duration.Seconds(seconds), MemorySize = 256, ReservedConcurrentExecutions = reserved,
+        LogGroup = new LogGroup(scope, logs, new LogGroupProps { Retention = RetentionDays.ONE_WEEK }),
+    });
+
+    private static Dictionary<string, string> Environment(IReadOnlyDictionary<string, string> operatorEnvironment, BookStorage storage)
+    {
+        var environment = new Dictionary<string, string>(operatorEnvironment);
+        foreach (var (key, value) in storage.Variables) environment[key] = value;
+        return environment;
+    }
+}
+
+internal static class BookApi
+{
+    /// <summary>The book and catalog API Lambda with catalog, library-result, request, operator-table and artifact access.</summary>
+    public static Function Create(BookLambdaFactory lambdas, BookStorage storage, OperatorStack account)
+    {
+        var api = lambdas.Create("Api", "ApiLogs", "BookApi", 28);
+        storage.Catalog.GrantReadData(api);
+        storage.Library.GrantRead(api, "library/catalog-results/*");
+        storage.Requests.GrantReadWriteData(api);
+        account.Table.GrantReadWriteData(api);
+        storage.Bucket.GrantRead(api, "books/*");
+        storage.Bucket.GrantPut(api, "books/*");
+        return api;
+    }
+}
+
+/// <summary>Dispatcher Lambda fed by queued request-table changes, the weekly catalog refresh and the one-minute recovery schedule.</summary>
+internal sealed class BookDispatcher
+{
+    public Function Function { get; }
+    /// <summary>The one-minute schedule; the capacity controller is added as its second target.</summary>
+    public Rule Recovery { get; }
+
+    public BookDispatcher(Construct scope, BookLambdaFactory lambdas, BookStorage storage)
+    {
+        Function = lambdas.Create("Dispatcher", "DispatchLogs", "BookDispatch", 60);
+        storage.Queue.GrantSendMessages(Function);
+        storage.Requests.GrantReadData(Function);
+        Function.AddEventSource(new DynamoEventSource(storage.Requests, new DynamoEventSourceProps
+        {
+            StartingPosition = StartingPosition.TRIM_HORIZON, BatchSize = 20, BisectBatchOnError = true,
+            ReportBatchItemFailures = true, RetryAttempts = 10, OnFailure = new SqsDlq(storage.DeadLetters), Filters = [BookStorage.Queued()],
+        }));
+        // Weekly catalog refresh through the dispatcher: it only admits the shared refresh job, the worker does the walk.
+        storage.Requests.Grant(Function, "dynamodb:PutItem");
+        new Rule(scope, "CatalogRefreshSchedule", new RuleProps
+        {
+            Schedule = Schedule.Cron(new Amazon.CDK.AWS.Events.CronOptions { WeekDay = "MON", Hour = "3", Minute = "0" }),
+            Targets = [new LambdaTarget(Function, new Amazon.CDK.AWS.Events.Targets.LambdaFunctionProps
+            {
+                Event = RuleTargetInput.FromObject(new Dictionary<string, object> { ["action"] = "catalog_refresh" }),
+            })],
+        });
+        Recovery = new Rule(scope, "RecoverySchedule", new RuleProps { Schedule = Schedule.Rate(Duration.Minutes(1)), Targets = [new LambdaTarget(Function)] });
+    }
+}
+
+internal sealed record BookWorkerServiceProps
+{
+    public required BookStorage Storage { get; init; }
+    public required Ecs.Cluster Cluster { get; init; }
+    public required Ec2.SecurityGroup SecurityGroup { get; init; }
+    public required Ecr.IRepository Repository { get; init; }
+    public required string ImageDigest { get; init; }
+}
+
+/// <summary>The book worker task definition, container, task-role permissions and task protection, and the scale-to-zero service.</summary>
+internal sealed class BookWorkerService
+{
+    public Ecs.FargateTaskDefinition Task { get; }
+    public Ecs.FargateService Service { get; }
+    public Ecs.Cluster Cluster { get; }
+
+    public BookWorkerService(Construct scope, BookWorkerServiceProps props)
+    {
+        var storage = props.Storage;
+        Cluster = props.Cluster;
+        Task = new Ecs.FargateTaskDefinition(scope, "WorkerTask", new Ecs.FargateTaskDefinitionProps
+        {
+            Cpu = 2048, MemoryLimitMiB = 8192, EphemeralStorageGiB = 40,
+            RuntimePlatform = new Ecs.RuntimePlatform { CpuArchitecture = Ecs.CpuArchitecture.X86_64, OperatingSystemFamily = Ecs.OperatingSystemFamily.LINUX },
+        });
+        Task.AddContainer("Worker", new Ecs.ContainerDefinitionOptions
+        {
+            Image = Ecs.ContainerImage.FromEcrRepository(props.Repository, props.ImageDigest),
+            Environment = new Dictionary<string, string>(storage.Variables) { ["MODEL_DIR"] = "/opt/models" },
+            Logging = Ecs.LogDrivers.AwsLogs(new Ecs.AwsLogDriverProps
+            {
+                StreamPrefix = "book-worker", LogGroup = new LogGroup(scope, "WorkerLogs", new LogGroupProps { Retention = RetentionDays.ONE_WEEK }),
+            }),
+            StopTimeout = Duration.Seconds(120),
+        });
+        var role = Task.TaskRole;
+        storage.Bucket.GrantRead(role, "books/*");
+        storage.Bucket.GrantPut(role, "books/*");
+        storage.Requests.GrantReadWriteData(role);
+        storage.Catalog.GrantReadWriteData(role);
+        storage.Library.GrantPut(role, "library/catalog-results/*");
+        storage.Bucket.GrantReadWrite(role, "sources/*");
+        storage.Queue.GrantConsumeMessages(role);
+        // Scale to zero: the service starts and idles at zero tasks. Only the capacity controller changes the desired count,
+        // and only to 0 or 1. There is deliberately no Application Auto Scaling target: one actuator, no competing scale-out policy.
+        Service = new Ecs.FargateService(scope, "Workers", new Ecs.FargateServiceProps
+        {
+            Cluster = Cluster, TaskDefinition = Task, DesiredCount = 0, MinHealthyPercent = 0, MaxHealthyPercent = 100, AssignPublicIp = true,
+            VpcSubnets = new Ec2.SubnetSelection { SubnetType = Ec2.SubnetType.PUBLIC }, SecurityGroups = [props.SecurityGroup],
+            CircuitBreaker = new Ecs.DeploymentCircuitBreaker { Rollback = true },
+        });
+        var stack = Stack.Of(scope);
+        role.AddToPrincipalPolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["ecs:UpdateTaskProtection", "ecs:GetTaskProtection"],
+            Resources = [$"arn:{stack.Partition}:ecs:{stack.Region}:{stack.Account}:task/{Cluster.ClusterName}/*"],
+        }));
+    }
+}
+
+/// <summary>The capacity controller Lambda: the only actuator of the worker service's desired count, woken by queued requests and
+/// the recovery schedule, publishing its own capacity metrics.</summary>
+internal sealed class BookCapacityController
+{
+    public Function Function { get; }
+
+    public BookCapacityController(Construct scope, BookLambdaFactory lambdas, BookStorage storage, BookWorkerService worker, Rule recovery)
+    {
+        Function = lambdas.Create("Capacity", "CapacityLogs", "BookScale", 30, reserved: 1);
+        Function.AddEnvironment("BOOK_WORKER_CLUSTER", worker.Cluster.ClusterName);
+        Function.AddEnvironment("BOOK_WORKER_SERVICE", worker.Service.ServiceName);
+        storage.Requests.GrantReadWriteData(Function);
+        Function.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["ecs:DescribeServices", "ecs:UpdateService"], Resources = [worker.Service.ServiceArn],
+        }));
+        Function.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["ecs:ListTasks"], Resources = ["*"],
+            Conditions = new Dictionary<string, object> { ["ArnEquals"] = new Dictionary<string, object> { ["ecs:cluster"] = worker.Cluster.ClusterArn } },
+        }));
+        Function.AddEventSource(new DynamoEventSource(storage.Requests, new DynamoEventSourceProps
+        {
+            StartingPosition = StartingPosition.LATEST, BatchSize = 100, RetryAttempts = 2, MaxRecordAge = Duration.Minutes(5),
+            Filters = [BookStorage.Queued()],
+        }));
+        recovery.AddTarget(new LambdaTarget(Function));
+        Function.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["cloudwatch:PutMetricData"], Resources = ["*"],
+            Conditions = new Dictionary<string, object> { ["StringEquals"] = new Dictionary<string, object> { ["cloudwatch:namespace"] = "FLL/BookWorker" } },
+        }));
+    }
+}
+
+/// <summary>Alarms on the capacity metrics the controller publishes.</summary>
+internal static class BookCapacityAlarms
+{
+    public static void Add(Construct scope, ITopic topic)
+    {
+        // The controller publishes these with PutMetricData; JSON metric filters cannot parse Lambda's prefixed text log lines.
+        Metric Field(string name, string statistic) => new(new MetricProps
+        {
+            Namespace = "FLL/BookWorker", MetricName = name, Statistic = statistic, Period = Duration.Minutes(1),
+        });
+
+        // Idle compute: a worker task exists while no durable work does. The 2-minute debounce plus a 2-minute stop fit inside five.
+        Watch("IdleComputeAlarm", Field("IdleCompute", "Minimum"), 5, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            TreatMissingData.NOT_BREACHING);
+        // Starved demand: admitted work has had no live lease for 20 minutes, including a blocked or crash-looping launch.
+        Watch("StarvedDemandAlarm", Field("StarvedDemand", "Minimum"), 20, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            TreatMissingData.NOT_BREACHING);
+        // Concurrency: more than one worker task (service or one-shot) in the cluster at once.
+        Watch("ConcurrencyAlarm", Field("WorkerTasks", "Maximum"), 1, ComparisonOperator.GREATER_THAN_THRESHOLD,
+            TreatMissingData.NOT_BREACHING);
+        // Controller health: reconciliations stopped arriving, so neither wake-up nor scale-in is guaranteed.
+        Watch("ControllerSilentAlarm", Field("WorkerTasks", "SampleCount"), 10, ComparisonOperator.LESS_THAN_THRESHOLD,
+            TreatMissingData.BREACHING);
+
+        void Watch(string id, Metric metric, int periods, ComparisonOperator comparison, TreatMissingData missing) =>
+            new Alarm(scope, id, new AlarmProps
+            {
+                Metric = metric, EvaluationPeriods = periods, DatapointsToAlarm = periods, ComparisonOperator = comparison,
+                Threshold = 1, TreatMissingData = missing,
+            }).AddAlarmAction(new Amazon.CDK.AWS.CloudWatch.Actions.SnsAction(topic));
+    }
+}
+
+/// <summary>Catalog and book-alignment routes on the operator API, all served by the book API Lambda.</summary>
+internal static class BookRoutes
+{
+    private static readonly (HttpMethod Method, string Path)[] Routes =
+    [
+        (HttpMethod.GET, "/v1/catalog/books"), (HttpMethod.GET, "/v1/catalog/books/{id}"), (HttpMethod.POST, "/v1/catalog/refresh"),
+        (HttpMethod.POST, "/v1/catalog/books/{id}/import"), (HttpMethod.GET, "/v1/catalog/books/{id}/import"),
+        (HttpMethod.GET, "/v1/book-alignments"), (HttpMethod.POST, "/v1/book-alignments"), (HttpMethod.GET, "/v1/book-alignments/{id}"),
+        (HttpMethod.POST, "/v1/book-alignments/{id}/upload"), (HttpMethod.POST, "/v1/book-alignments/{id}/complete"),
+        (HttpMethod.POST, "/v1/book-alignments/{id}/start"), (HttpMethod.GET, "/v1/book-alignments/{id}/result"),
+    ];
+
+    public static void Add(Construct scope, OperatorStack account, Function api)
+    {
+        var integration = new HttpLambdaIntegration("BookAlignment", api);
+        foreach (var (method, path) in Routes)
+            new HttpRoute(scope, $"{method}{path}", new HttpRouteProps
+            {
+                HttpApi = account.Api, RouteKey = HttpRouteKey.With(path, method), Authorizer = account.Authorizer,
+                AuthorizationScopes = [OperatorStack.ScopeName], Integration = integration,
+            });
+    }
+}
+
+/// <summary>Lambda error, dead-letter, queue-age and table-throttle alarms on the operator alarm topic.</summary>
+internal static class BookMonitoring
+{
+    public static void Add(Construct scope, ITopic topic, BookStorage storage, Function api, Function dispatcher, Function capacity)
+    {
+        CloudResources.Alarm(scope, "ApiErrors", api.MetricErrors(), topic);
+        CloudResources.Alarm(scope, "DispatchErrors", dispatcher.MetricErrors(), topic);
+        CloudResources.Alarm(scope, "CapacityErrors", capacity.MetricErrors(), topic);
+        CloudResources.Alarm(scope, "DeadLettersPresent", storage.DeadLetters.MetricApproximateNumberOfMessagesVisible(), topic);
+        CloudResources.Alarm(scope, "QueueAge", storage.Queue.MetricApproximateAgeOfOldestMessage(), topic, 3600);
+        CloudResources.Alarm(scope, "TableThrottles", storage.Requests.MetricThrottledRequestsForOperations(new OperationsMetricOptions
+        {
+            Operations = [Operation.PUT_ITEM, Operation.GET_ITEM],
+        }), topic);
+    }
+}

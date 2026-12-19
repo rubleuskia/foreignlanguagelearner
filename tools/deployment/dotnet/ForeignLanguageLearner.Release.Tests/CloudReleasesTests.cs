@@ -34,8 +34,13 @@ public sealed class CloudReleasesTests
             _ => throw new InvalidOperationException(command),
         }));
         var list = await releases.List();
-        Assert.Equal(new[] { Tag, old }, list.Select(row => row!["tag"]!.ToString()));
-        Assert.All(list, row => Assert.True(row!["operator_supported"]!.GetValue<bool>()));
+        Assert.Equal(new[] { Tag, old }, list.Select(row => row.Tag));
+        Assert.All(list, row => Assert.True(row.OperatorSupported));
+        // `cloud-releases list` prints this JSON; Cloud Control and operators read it.
+        Assert.Equal(
+            $$"""[{"tag":"{{Tag}}","sha":"{{Sha}}","created_at":"today","version":"12.3.4","legacy":false,"operator_supported":true},""" +
+            $$"""{"tag":"{{old}}","sha":"{{Sha}}","created_at":"yesterday","version":null,"legacy":true,"operator_supported":true}]""",
+            JsonSerializer.Serialize(list));
     }
 
     [Fact]
@@ -63,7 +68,9 @@ public sealed class CloudReleasesTests
                 _ => throw new InvalidOperationException("Unexpected command"),
             });
         });
-        Assert.Equal(Sha, (await releases.Verify(Tag))["sha"]!.ToString());
+        var verified = await releases.Verify(Tag);
+        Assert.Equal(Sha, verified.Sha);
+        Assert.Equal($$"""{"tag":"{{Tag}}","sha":"{{Sha}}","ci_url":"{{Url}}"}""", JsonSerializer.Serialize(verified));
         Assert.Contains(history, args => args is ["git", "fetch", "--no-tags", "origin", ..]);
         Assert.Contains(history, args => args is ["git", "merge-base", "--is-ancestor", Sha, "origin/main"]);
         ci["html_url"] = Url + "7";

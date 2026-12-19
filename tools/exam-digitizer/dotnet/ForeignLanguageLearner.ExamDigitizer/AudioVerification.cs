@@ -1,9 +1,9 @@
 using System.Numerics;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 using static ForeignLanguageLearner.ExamDigitizer.AudioFiles;
-using static ForeignLanguageLearner.Exams.Packages.ExamPackageValidation;
 
 namespace ForeignLanguageLearner.ExamDigitizer;
 
@@ -12,160 +12,152 @@ internal static class AudioVerification
     private const int Rate = 8000;
     private const int Width = 8 * Rate;
 
-    public static JsonObject Audit(string folder)
+    public static VerificationSummary Audit(string folder)
     {
         folder = RealPath(folder);
         var audioPath = Inside(folder, "audio.json");
         var evidence = Inside(folder, "evidence");
-        var audio = Read<JsonObject>(audioPath);
-        var reference = Read<JsonObject>(Inside(evidence, "reference.json"));
-        var tasks = Objects(audio, "tasks").ToArray();
-        var specifications = Objects(reference, "tasks").ToArray();
-        if (tasks.Length != specifications.Length) throw new InvalidDataException("Missing listening task");
-        var taskResults = new JsonArray();
-        var staged = new List<(string Path, JsonObject Value)>();
+        var audio = Read<AudioDocumentView>(audioPath);
+        // audio.json and the occurrence provenance files may carry reviewer edits (extra fields, another field order). Verification
+        // only adds its results to them, so they are rewritten as open documents: every other field stays as and where it was.
+        var document = Read<JsonObject>(audioPath);
+        var documentTasks = Members(document, "tasks");
+        var reference = Read<ListeningReference>(Inside(evidence, "reference.json"));
+        var tasks = audio.Tasks;
+        var specifications = reference.TaskList;
+        if (tasks.Count != specifications.Count) throw new InvalidDataException("Missing listening task");
+        var taskResults = new List<VerifiedTask>();
+        var staged = new List<(string Path, object Value)>();
         var totalWords = 0;
         var untimed = 0;
         var count = 0;
         var repeats = 0;
         var passed = 0;
         var previousEnd = 0;
-        var duration = Number(audio["source"]!.AsObject(), "duration_ms");
-        foreach (var (task, specification) in tasks.Zip(specifications))
+        var duration = audio.DurationMs;
+        var referenceSource = ExamJson.OrNull(audio.ReferenceSource);
+        foreach (var ((task, specification), taskIndex) in tasks.Zip(specifications).Select((pair, index) => (pair, index)))
         {
-            var label = Text(task, "task_label");
-            if (label != Text(specification, "task_label")) throw new InvalidDataException("Listening task order differs from reference");
-            var expected = Number(specification, "expected_occurrences");
-            var occurrences = Objects(task, "occurrences").ToArray();
-            if (expected < 1 || occurrences.Length != expected) throw new InvalidDataException("Missing repeated passage");
-            var taskOccurrences = new JsonArray();
+            var documentOccurrences = Members(documentTasks[taskIndex], "occurrences");
+            var label = task.TaskLabel;
+            if (label != specification.Label) throw new InvalidDataException("Listening task order differs from reference");
+            var expected = specification.Expected;
+            var occurrences = task.Occurrences;
+            if (expected < 1 || occurrences.Count != expected) throw new InvalidDataException("Missing repeated passage");
+            var taskOccurrences = new List<VerifiedOccurrence>();
             double[]? primary = null;
-            foreach (var occurrence in occurrences)
+            foreach (var (occurrence, occurrenceIndex) in occurrences.Select((value, index) => (value, index)))
             {
-                var name = Text(occurrence, "id");
-                var start = Number(occurrence, "start_ms");
-                var end = Number(occurrence, "end_ms");
+                var name = occurrence.Id;
+                var start = occurrence.StartMs;
+                var end = occurrence.EndMs;
                 if (start < previousEnd || end <= start || end > duration) throw new InvalidDataException("Occurrence bounds are invalid or overlap");
                 previousEnd = end;
                 var occurrenceDir = Inside(evidence, name);
                 var alignment = Inside(occurrenceDir, "alignment.json");
-                var evidenceRow = occurrence["evidence"]!.AsObject();
-                if (Digest(alignment) != Text(evidenceRow, "alignment_sha256")) throw new InvalidDataException($"Changed alignment data for {name}");
-                var quality = evidenceRow["quality"]!.AsObject();
-                var words = Number(quality, "word_count");
-                var untimedWords = Number(quality, "untimed_word_count");
-                if (words <= 0 || untimedWords < 0 || untimedWords > words || quality["text_matches_reference"]?.GetValue<bool>() != true ||
-                    AudioMarkup.Collapse(string.Concat(AudioMarkup.AlignedWords(Read<JsonObject>(alignment)).Select(word => Text(word, "word"))))
-                    != AudioMarkup.Collapse(Text(specification, "text")))
+                var evidenceRow = occurrence.Evidence;
+                if (Digest(alignment) != ReferenceTask.Required(evidenceRow.AlignmentSha256, "alignment_sha256"))
+                    throw new InvalidDataException($"Changed alignment data for {name}");
+                var quality = evidenceRow.Quality ?? throw new InvalidDataException("Missing exam field quality");
+                var words = quality.WordCount;
+                var untimedWords = quality.UntimedWordCount;
+                if (words <= 0 || untimedWords < 0 || untimedWords > words || !quality.TextMatchesReference ||
+                    AudioMarkup.Collapse(string.Concat(AudioMarkup.AlignedWords(alignment).Select(word => word.Text)))
+                    != AudioMarkup.Collapse(ReferenceTask.Required(specification.Text, "text")))
                     throw new InvalidDataException($"Official text or validation evidence differs for {name}");
                 totalWords += words;
                 untimed += untimedWords;
                 count++;
-                var report = new JsonObject
+                var report = new VerifiedOccurrence
                 {
-                    ["id"] = name, ["start_ms"] = start, ["end_ms"] = end, ["official_text_matches"] = true, ["word_count"] = words,
-                    ["untimed_word_count"] = untimedWords, ["untimed_percentage"] = Percentage(untimedWords, words),
-                    ["start_anchor_score"] = evidenceRow["start_anchor"]?["score"]?.DeepClone(),
-                    ["end_anchor_score"] = evidenceRow["end_anchor"]?["score"]?.DeepClone(),
+                    Id = name, StartMs = start, EndMs = end, WordCount = words, UntimedWordCount = untimedWords,
+                    UntimedPercentage = Percentage(untimedWords, words),
+                    StartAnchorScore = evidenceRow.StartAnchor?.Score, EndAnchorScore = evidenceRow.EndAnchor?.Score,
                 };
                 var provenancePath = Inside(occurrenceDir, "provenance.json");
                 var proof = Read<JsonObject>(provenancePath);
-                proof["reference_source"] = audio["reference_source"]?.DeepClone();
-                proof["generated_artifacts"] = new JsonArray(Directory.EnumerateFiles(occurrenceDir).Order(StringComparer.Ordinal)
-                    .Where(file => file != provenancePath).Select(file => new JsonObject
-                    {
-                        ["path"] = $"alignment/{name}/{Path.GetFileName(file)}", ["sha256"] = Digest(file),
-                    }).ToArray());
+                proof["reference_source"] = Node(referenceSource);
+                proof["generated_artifacts"] = Node(Directory.EnumerateFiles(occurrenceDir).Order(StringComparer.Ordinal)
+                    .Where(file => file != provenancePath)
+                    .Select(file => new GeneratedArtifact($"alignment/{name}/{Path.GetFileName(file)}", Digest(file))).ToArray());
                 staged.Add((provenancePath, proof));
-                if (occurrences.Length > 1)
+                if (occurrences.Count > 1)
                 {
                     var clip = Inside(folder, $"work/{name}.wav");
-                    if (Digest(clip) != evidenceRow["clip"]?["derived_clip_sha256"]?.ToString()) throw new InvalidDataException($"Changed repeat clip for {name}");
+                    if (Digest(clip) != evidenceRow.Clip?.DerivedClipSha256) throw new InvalidDataException($"Changed repeat clip for {name}");
                     var wave = ReadWave(clip);
                     if (primary is null) primary = wave;
                     else
                     {
                         var compared = Compare(primary, wave);
                         repeats++;
-                        if (Text(compared, "status") == "passed") passed++;
-                        var first = Number(occurrences[0], "start_ms");
-                        foreach (var probe in Objects(compared, "probes"))
+                        if (compared.Status == "passed") passed++;
+                        var first = occurrences[0].StartMs;
+                        compared = compared with
                         {
-                            var primaryTime = first + Number(probe, "primary_local_start_ms");
-                            var repeatTime = start + Number(probe, "repeat_local_start_ms");
-                            probe["primary_original_start_ms"] = primaryTime;
-                            probe["repeat_original_start_ms"] = repeatTime;
-                            probe["repeat_offset_ms"] = repeatTime - primaryTime;
-                        }
-                        report["repeat_waveform"] = compared;
-                        evidenceRow["repeat_waveform"] = compared.DeepClone();
+                            Probes = compared.Probes.Select(probe =>
+                            {
+                                var primaryTime = first + probe.PrimaryLocalStartMs;
+                                var repeatTime = start + probe.RepeatLocalStartMs;
+                                return probe with
+                                {
+                                    PrimaryOriginalStartMs = primaryTime, RepeatOriginalStartMs = repeatTime, RepeatOffsetMs = repeatTime - primaryTime,
+                                };
+                            }).ToArray(),
+                        };
+                        report = report with { RepeatWaveform = compared };
+                        documentOccurrences[occurrenceIndex]["evidence"]!.AsObject()["repeat_waveform"] = Node(compared);
                     }
                 }
                 taskOccurrences.Add(report);
             }
-            taskResults.Add(new JsonObject
-            {
-                ["task_label"] = label, ["source_refs"] = task["source_refs"]?.DeepClone(), ["expected_occurrences"] = expected,
-                ["observed_occurrences"] = occurrences.Length, ["occurrences"] = taskOccurrences,
-            });
+            taskResults.Add(new VerifiedTask(label, ExamJson.OrNull(Present(task.SourceRefs)), expected, occurrences.Count, taskOccurrences));
             var text = Inside(evidence, $"task-{label}.txt");
-            staged.Add((Path.ChangeExtension(text, ".provenance.json"), new JsonObject
-            {
-                ["source"] = audio["reference_source"]?.DeepClone(), ["source_refs"] = task["source_refs"]?.DeepClone(),
-                ["artifact_path"] = $"alignment/{Path.GetFileName(text)}", ["artifact_sha256"] = Digest(text),
-                ["text_corrections"] = specification["text_corrections"]?.DeepClone() ?? new JsonArray(),
-                ["note"] = "Speaker labels, item numbers and PDF decoration are excluded from forced-alignment input.",
-            }));
+            staged.Add((Path.ChangeExtension(text, ".provenance.json"), new TaskTextProvenance(
+                referenceSource, ExamJson.OrNull(Present(task.SourceRefs)), $"alignment/{Path.GetFileName(text)}", Digest(text),
+                specification.TextCorrections ?? EmptyArray)));
         }
         if (totalWords == 0) throw new InvalidDataException("No aligned words to verify");
-        var summary = new JsonObject
+        var summary = new VerificationSummary
         {
-            ["task_count"] = tasks.Length, ["occurrence_count"] = count, ["all_official_text_matches"] = true, ["all_bounds_valid"] = true,
-            ["no_overlaps"] = true, ["word_count"] = totalWords, ["untimed_word_count"] = untimed, ["untimed_percentage"] = Percentage(untimed, totalWords),
-            ["repeated_passages_checked"] = repeats, ["repeated_passages_waveform_passed"] = passed,
+            TaskCount = tasks.Count, OccurrenceCount = count, WordCount = totalWords, UntimedWordCount = untimed,
+            UntimedPercentage = Percentage(untimed, totalWords), RepeatedPassagesChecked = repeats, RepeatedPassagesWaveformPassed = passed,
         };
         var reportPath = Inside(evidence, "verification.json");
-        foreach (var (path, value) in staged) WriteJson(path, value);
-        WriteJson(reportPath, new JsonObject
+        foreach (var (path, value) in staged) ExamJson.Write(path, value);
+        ExamJson.Write(reportPath, new VerificationReport
         {
-            ["schema_version"] = 1, ["source"] = audio["source"]?.DeepClone(), ["reference_source"] = audio["reference_source"]?.DeepClone(),
-            ["review_status"] = "requires_listening_review", ["human_listening_review_performed"] = false,
-            ["summary"] = summary, ["tasks"] = taskResults,
-            ["method"] = new JsonObject
-            {
-                ["repeat_probes_per_passage"] = 2, ["probe_duration_ms"] = 8000, ["minimum_waveform_correlation"] = 0.98,
-                ["maximum_repeat_offset_drift_ms"] = 25,
-                ["search_normalization"] = "ASR anchors only: lowercase and diacritic folding; official text retained.",
-            },
+            Source = ExamJson.OrNull(audio.Source), ReferenceSource = referenceSource, Summary = summary, Tasks = taskResults,
         });
-        var metadata = audio["report"]!.AsObject();
-        metadata["verification_path"] = "alignment/verification.json";
-        metadata["verification_sha256"] = Digest(reportPath);
-        metadata["quality_summary"] = summary.DeepClone();
-        WriteJson(audioPath, audio);
+        var details = document["report"]!.AsObject();
+        details["verification_path"] = "alignment/verification.json";
+        details["verification_sha256"] = Digest(reportPath);
+        details["quality_summary"] = Node(summary);
+        WriteJson(audioPath, document);
         return summary;
     }
 
-    internal static JsonObject Compare(double[] primary, double[] repeated)
+    private static readonly JsonElement EmptyArray = JsonSerializer.SerializeToElement(Array.Empty<object>());
+
+    private static JsonElement? Present(JsonElement value) => value.ValueKind == JsonValueKind.Undefined ? null : value;
+
+    internal static WaveformComparison Compare(double[] primary, double[] repeated)
     {
         var duration = Math.Min(primary.Length, repeated.Length) / (double)Rate;
         if (duration < 23)
-            return new JsonObject
+            return new WaveformComparison
             {
-                ["status"] = "requires_review", ["probes"] = new JsonArray(), ["offset_consistent_within_25ms"] = false,
-                ["reason"] = "insufficient_common_duration_for_two_independent_probes",
+                Status = "requires_review", Probes = [], OffsetConsistentWithin25ms = false,
+                Reason = "insufficient_common_duration_for_two_independent_probes",
             };
         var first = WaveformProbe(primary, repeated, 3);
         var last = WaveformProbe(primary, repeated, duration - 12);
         var agrees = Math.Abs(Offset(first) - Offset(last)) <= 25;
-        var good = agrees && Math.Min(first["correlation"]!.GetValue<double>(), last["correlation"]!.GetValue<double>()) >= 0.98;
-        return new JsonObject
-        {
-            ["status"] = good ? "passed" : "requires_review", ["probes"] = new JsonArray(first, last), ["offset_consistent_within_25ms"] = agrees,
-        };
+        var good = agrees && Math.Min(first.Correlation, last.Correlation) >= 0.98;
+        return new WaveformComparison { Status = good ? "passed" : "requires_review", Probes = [first, last], OffsetConsistentWithin25ms = agrees };
     }
 
-    private static JsonObject WaveformProbe(double[] primary, double[] repeated, double position)
+    private static WaveformProbe WaveformProbe(double[] primary, double[] repeated, double position)
     {
         var start = (int)Math.Round(position * Rate);
         var searchStart = Math.Max(0, start - 2 * Rate);
@@ -186,11 +178,11 @@ internal static class AudioVerification
             rightEnergy += right * right;
         }
         var denominator = Math.Sqrt(leftEnergy * rightEnergy);
-        return new JsonObject
+        return new WaveformProbe
         {
-            ["correlation"] = denominator > 0 ? Math.Round(product / denominator, 8) : 0,
-            ["primary_local_start_ms"] = AudioAnchors.Milliseconds(start / (double)Rate),
-            ["repeat_local_start_ms"] = AudioAnchors.Milliseconds((searchStart + best) / (double)Rate), ["duration_ms"] = 8000,
+            Correlation = denominator > 0 ? Math.Round(product / denominator, 8) : 0,
+            PrimaryLocalStartMs = AudioAnchors.Milliseconds(start / (double)Rate),
+            RepeatLocalStartMs = AudioAnchors.Milliseconds((searchStart + best) / (double)Rate), DurationMs = 8000,
         };
     }
 
@@ -240,7 +232,7 @@ internal static class AudioVerification
         }
     }
 
-    private static int Offset(JsonObject probe) => Number(probe, "repeat_local_start_ms") - Number(probe, "primary_local_start_ms");
+    private static int Offset(WaveformProbe probe) => probe.RepeatLocalStartMs - probe.PrimaryLocalStartMs;
     private static double Percentage(int count, int total) => Math.Round(100d * count / total, 3);
 
     private static double[] ReadWave(string path)
@@ -284,4 +276,7 @@ internal static class AudioVerification
 
         string Name() => Encoding.ASCII.GetString(stream.ReadBytes(4));
     }
+
+    /// <summary>The objects of a list in the open document that verification extends in place; anything but a list is empty.</summary>
+    private static JsonObject[] Members(JsonObject document, string field) => (document[field] as JsonArray ?? []).Select(value => value!.AsObject()).ToArray();
 }

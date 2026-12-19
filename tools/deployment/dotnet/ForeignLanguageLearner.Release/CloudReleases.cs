@@ -1,6 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace ForeignLanguageLearner.Release;
@@ -9,12 +10,12 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
 {
     private const string Repository = "rubleuskia/foreignlanguagelearner";
     private const string Version = @"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)";
-    private static readonly string[] Fields = ["schema_version", "version", "commit", "ci_run_number", "ci_url"];
+    private static readonly JsonSerializerOptions Strict = new() { AllowDuplicateProperties = false };
     private const string InvalidTag = "Выберите версию вида v0.0.1-backend.123.";
 
-    public async Task<JsonArray> List()
+    public async Task<List<ReleaseTag>> List()
     {
-        var result = new JsonArray();
+        var result = new List<ReleaseTag>();
         var refs = await Git("for-each-ref", "--sort=-creatordate",
             "--format=%(refname:short)|%(objecttype)|%(*objectname)|%(creatordate:iso8601)",
             "refs/tags/backend-*", "refs/tags/v*-backend.*");
@@ -30,17 +31,13 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
             catch (Exception error) when (error is JsonException or InvalidOperationException or IOException) { continue; }
             var supported = await Git("ls-tree", "--name-only", sha, "infra/alignment/bin/operator.ts",
                 "infra/dotnet/ForeignLanguageLearner.Infrastructure/OperatorStack.cs");
-            result.Add(new JsonObject
-            {
-                ["tag"] = tag, ["sha"] = sha, ["created_at"] = columns[3].Trim(), ["version"] = identity.Version,
-                ["legacy"] = identity.IsLegacy, ["operator_supported"] = supported.Length > 0,
-            });
+            result.Add(new ReleaseTag(tag, sha, columns[3].Trim(), identity.Version, identity.IsLegacy, supported.Length > 0));
             if (result.Count == 100) break;
         }
         return result;
     }
 
-    public async Task<JsonArray> Refresh()
+    public async Task<List<ReleaseTag>> Refresh()
     {
         var remote = await Git("remote", "get-url", "origin");
         if (remote != $"git@github.com:{Repository}.git" && remote != $"https://github.com/{Repository}.git" && remote != $"https://github.com/{Repository}")
@@ -50,7 +47,7 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
         return await List();
     }
 
-    public async Task<JsonObject> Verify(string tag)
+    public async Task<VerifiedRelease> Verify(string tag)
     {
         var identity = Parse(tag) ?? throw new InvalidOperationException(InvalidTag);
         await Refresh();
@@ -60,11 +57,11 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
         if (!Commit().IsMatch(sha)) throw new InvalidOperationException("Некорректная ревизия версии.");
         var url = await Identity(tag, sha, identity);
         await Git("merge-base", "--is-ancestor", sha, "origin/main");
-        using var result = JsonDocument.Parse(await Run("gh", ["api", $"repos/{Repository}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push&per_page=100"]));
-        if (result.RootElement.TryGetProperty("workflow_runs", out var runs) && runs.ValueKind == JsonValueKind.Array)
-            foreach (var run in runs.EnumerateArray())
-                if (Approves(run, identity, sha, url))
-                    return new JsonObject { ["tag"] = tag, ["sha"] = sha, ["ci_url"] = Text(run, "html_url") };
+        var result = JsonSerializer.Deserialize<WorkflowRuns>(
+            await Run("gh", ["api", $"repos/{Repository}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push&per_page=100"]));
+        foreach (var run in result?.Runs ?? [])
+            if (Approves(run, identity, sha, url))
+                return new VerifiedRelease(tag, sha, run.HtmlUrl!);
         throw new InvalidOperationException("Для этого тега не найден успешный push-CI основной ветки. Дождитесь окончания CI.");
     }
 
@@ -75,12 +72,9 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
             if (!sha.StartsWith(identity.ShaPrefix!, StringComparison.Ordinal)) throw new InvalidOperationException("Тег не соответствует своему коммиту.");
             return null;
         }
-        using var metadata = JsonDocument.Parse(await Git("for-each-ref", "--format=%(contents)", $"refs/tags/{tag}"));
-        var data = metadata.RootElement;
-        var url = Text(data, "ci_url");
-        if (data.ValueKind != JsonValueKind.Object || data.EnumerateObject().Count() != Fields.Length ||
-            Fields.Any(field => !data.TryGetProperty(field, out _)) || Number(data, "schema_version") != 1 ||
-            Number(data, "ci_run_number") != identity.Run || Text(data, "commit") != sha || Text(data, "version") != identity.Version ||
+        var data = TagMetadata.Parse(await Git("for-each-ref", "--format=%(contents)", $"refs/tags/{tag}"));
+        var url = data?.CiUrl;
+        if (data is null || data.SchemaVersion != 1 || data.CiRunNumber != identity.Run || data.Commit != sha || data.Version != identity.Version ||
             url is null || !RunUrl().IsMatch(url))
             throw new InvalidOperationException("Метаданные версии не соответствуют тегу и коммиту.");
         if (await Git("show", $"{sha}:backend/VERSION") != identity.Version)
@@ -88,9 +82,9 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
         return url;
     }
 
-    internal static bool Approves(JsonElement run, Tag identity, string sha, string? url) =>
-        Number(run, "run_number") == identity.Run && Text(run, "head_sha") == sha && Text(run, "head_branch") == "main" &&
-        Text(run, "event") == "push" && Text(run, "conclusion") == "success" && Text(run, "html_url") is { } candidate &&
+    internal static bool Approves(WorkflowRun run, Tag identity, string sha, string? url) =>
+        run.RunNumber == identity.Run && run.HeadSha == sha && run.HeadBranch == "main" &&
+        run.Event == "push" && run.Conclusion == "success" && run.HtmlUrl is { } candidate &&
         (identity.IsLegacy ? RunUrl().IsMatch(candidate) : candidate == url);
 
     public static Tag? Parse(string? name)
@@ -104,12 +98,6 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
             ? new Tag(null, legacy.Groups[2].Value, run) : null;
     }
 
-    private static string? Text(JsonElement node, string key) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static long? Number(JsonElement node, string key) => node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) &&
-        value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
-
     private async Task<string> Git(params string[] args) => (await Run("git", args)).Trim();
 
     private Task<string> Run(string executable, string[] arguments) =>
@@ -118,6 +106,27 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
     public sealed record Tag(string? Version, string? ShaPrefix, long Run)
     {
         public bool IsLegacy => ShaPrefix is not null;
+    }
+
+    /// <summary>Annotation of a CI release tag: exactly these five fields, with numbers as integers and the rest as strings.</summary>
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    private sealed record TagMetadata
+    {
+        [JsonPropertyName("schema_version"), JsonRequired] public long SchemaVersion { get; init; }
+        [JsonPropertyName("version"), JsonRequired] public string? Version { get; init; }
+        [JsonPropertyName("commit"), JsonRequired] public string? Commit { get; init; }
+        [JsonPropertyName("ci_run_number"), JsonRequired] public long CiRunNumber { get; init; }
+        [JsonPropertyName("ci_url"), JsonRequired] public string? CiUrl { get; init; }
+
+        /// <summary>Malformed JSON still fails as <see cref="JsonException"/>; well-formed JSON of another shape yields null.</summary>
+        public static TagMetadata? Parse(string text)
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            var reader = new Utf8JsonReader(bytes);
+            while (reader.Read()) { }
+            try { return JsonSerializer.Deserialize<TagMetadata>(bytes, Strict); }
+            catch (JsonException) { return null; }
+        }
     }
 
     [GeneratedRegex(@"\Av(" + Version + @")-backend\.([1-9][0-9]*)\z", RegexOptions.CultureInvariant)]
@@ -131,4 +140,32 @@ internal sealed partial class CloudReleases(string root, Func<string, string[], 
 
     [GeneratedRegex(@"\Ahttps://github\.com/" + Repository + @"/actions/runs/[1-9][0-9]*\z", RegexOptions.CultureInvariant)]
     private static partial Regex RunUrl();
+}
+
+/// <summary>A row of <c>cloud-releases list</c>; <c>version</c> is null for legacy tags.</summary>
+internal sealed record ReleaseTag(
+    [property: JsonPropertyName("tag")] string Tag,
+    [property: JsonPropertyName("sha")] string Sha,
+    [property: JsonPropertyName("created_at")] string CreatedAt,
+    [property: JsonPropertyName("version")] string? Version,
+    [property: JsonPropertyName("legacy")] bool Legacy,
+    [property: JsonPropertyName("operator_supported")] bool OperatorSupported);
+
+/// <summary>Result of <c>cloud-releases verify</c>.</summary>
+internal sealed record VerifiedRelease(
+    [property: JsonPropertyName("tag")] string Tag,
+    [property: JsonPropertyName("sha")] string Sha,
+    [property: JsonPropertyName("ci_url")] string CiUrl);
+
+/// <summary>The part of GitHub's workflow-runs listing that release verification checks.</summary>
+internal sealed record WorkflowRuns([property: JsonPropertyName("workflow_runs")] IReadOnlyList<WorkflowRun>? Runs);
+
+internal sealed record WorkflowRun
+{
+    [JsonPropertyName("run_number")] public long? RunNumber { get; init; }
+    [JsonPropertyName("head_sha")] public string? HeadSha { get; init; }
+    [JsonPropertyName("head_branch")] public string? HeadBranch { get; init; }
+    [JsonPropertyName("event")] public string? Event { get; init; }
+    [JsonPropertyName("conclusion")] public string? Conclusion { get; init; }
+    [JsonPropertyName("html_url")] public string? HtmlUrl { get; init; }
 }

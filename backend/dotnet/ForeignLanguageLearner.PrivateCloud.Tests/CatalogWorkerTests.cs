@@ -1,5 +1,5 @@
 using System.Net;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using Amazon;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
@@ -8,7 +8,6 @@ using Amazon.S3;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Tests;
 using Xunit;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.PrivateCloud.Tests;
 
@@ -50,18 +49,19 @@ public sealed class CatalogWorkerTests
     [Fact]
     public void NormalizationAcceptsAudioFromObjectStorage()
     {
-        var detail = JsonNode.Parse(Detail.Replace("https://wolnelektury.pl/media/book/mp3/", "https://wolnelektury.s3.waw.io.cloud.ovh.net/book/mp3/"))!.AsObject();
+        var detail = JsonSerializer.Deserialize<WlBookDetail>(
+            Detail.Replace("https://wolnelektury.pl/media/book/mp3/", "https://wolnelektury.s3.waw.io.cloud.ovh.net/book/mp3/"))!;
         var book = WolneLekturySource.Normalize("test-book", detail)!;
-        Assert.Equal("https://wolnelektury.s3.waw.io.cloud.ovh.net/book/mp3/test-book.mp3", book["source"]!["tracks"]![0]!["url"]!.ToString());
+        Assert.Equal("https://wolnelektury.s3.waw.io.cloud.ovh.net/book/mp3/test-book.mp3", book.Source.Tracks[0].Url);
     }
 
     [Fact]
     public void NormalizationPreservesTheExistingSourceHashAndShelves()
     {
-        var book = WolneLekturySource.Normalize("test-book", JsonNode.Parse(Detail)!.AsObject())!;
-        Assert.Equal("wl-test-book-4915346c", book["id"]!.ToString());
-        Assert.Equal("fe7f17cf613779ba8a686994b899e856b850a45c86ddc0dbb7b5586d74022aeb", book["sourceVersion"]!.ToString());
-        Assert.Equal(["crime", "novels"], book["shelves"]!.AsArray().Select(value => value!.ToString()));
+        var book = WolneLekturySource.Normalize("test-book", JsonSerializer.Deserialize<WlBookDetail>(Detail)!)!;
+        Assert.Equal("wl-test-book-4915346c", book.Id);
+        Assert.Equal("fe7f17cf613779ba8a686994b899e856b850a45c86ddc0dbb7b5586d74022aeb", book.SourceVersion);
+        Assert.Equal(["crime", "novels"], book.Shelves);
     }
 
     [LocalDynamoFact]
@@ -74,23 +74,23 @@ public sealed class CatalogWorkerTests
         var table = await local.Create("catalog", "generation", "id");
         var jobs = new BookRepository(local.Client, jobsTable, TimeProvider.System);
         var worker = new CatalogWorker(new WolneLekturySource(http), local.Client, table, s3, "unused", TimeProvider.System);
-        var first = await jobs.AdmitCatalog("first", new JsonObject(), restart: false, default);
-        var lease = Assert.IsType<JsonObject>(await jobs.Claim(first, default));
+        var first = await jobs.AdmitCatalog("first", new CatalogAdmission(), restart: false, default);
+        var lease = Assert.IsType<BookJob>(await jobs.Claim(first, default));
         await jobs.Heartbeat(lease, default);
-        Assert.Equal(1, await worker.Refresh(jobsTable, lease, (_, _) => Task.CompletedTask, default));
+        Assert.Equal(1, await worker.Refresh(jobs, lease, (_, _) => Task.CompletedTask, default));
         var old = await Generation();
         Assert.NotEmpty(old);
-        var second = await jobs.AdmitCatalog("second", new JsonObject(), restart: false, default);
-        var stale = Assert.IsType<JsonObject>(await jobs.Claim(second, default));
-        await jobs.Change(stale, "failed", 10, new JsonObject { ["lease_until"] = 0 }, default);
-        await Assert.ThrowsAsync<TransactionCanceledException>(() => worker.Refresh(jobsTable, stale, (_, _) => Task.CompletedTask, default));
+        var second = await jobs.AdmitCatalog("second", new CatalogAdmission(), restart: false, default);
+        var stale = Assert.IsType<BookJob>(await jobs.Claim(second, default));
+        await jobs.Change(stale, BookJobStatus.Failed, 10, job => job with { LeaseUntil = 0 }, default);
+        await Assert.ThrowsAsync<TransactionCanceledException>(() => worker.Refresh(jobs, stale, (_, _) => Task.CompletedTask, default));
         Assert.Equal(old, await Generation());
 
         async Task<string> Generation()
         {
             var row = await local.Client.GetItemAsync(new GetItemRequest
             {
-                TableName = table, ConsistentRead = true, Key = Attributes(new JsonObject { ["generation"] = "control", ["id"] = "active" }),
+                TableName = table, ConsistentRead = true, Key = new() { ["generation"] = new() { S = "control" }, ["id"] = new() { S = "active" } },
             });
             return row.Item["value"].S;
         }

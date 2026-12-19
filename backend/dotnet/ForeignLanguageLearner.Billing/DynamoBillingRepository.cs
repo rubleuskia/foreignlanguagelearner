@@ -5,6 +5,7 @@ using Attributes = System.Collections.Generic.Dictionary<string, Amazon.DynamoDB
 
 namespace ForeignLanguageLearner.Billing;
 
+/// <summary>Accounts, verified subscription chains and billing events in DynamoDB.</summary>
 internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string accounts, string subscriptions, string events,
     string environment, TimeProvider clock) : IBillingRepository
 {
@@ -12,25 +13,25 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
 
     public async Task<BillingAccount?> LookupAccount(string userId, CancellationToken cancellation)
     {
-        var item = await Get(accounts, Key("user_id", userId), cancellation);
-        return item is null ? null : ReadAccount(item);
+        var item = await Get<AccountRecord>(accounts, Key("user_id", userId), cancellation);
+        return item is null ? null : ToAccount(item);
     }
 
     public async Task<BillingAccount> Account(string userId, CancellationToken cancellation)
     {
         var existing = await LookupAccount(userId, cancellation);
         if (existing is not null) return existing;
-        var item = new Attributes { ["user_id"] = Text(userId), ["state"] = Text("active"), ["app_account_token"] = Text(Guid.NewGuid().ToString()) };
-        if (await TryInsert(accounts, "user_id", item, cancellation)) return ReadAccount(item);
+        var item = new AccountRecord { UserId = userId, State = AccountState.Active, AppAccountToken = Guid.NewGuid().ToString() };
+        if (await TryInsert(accounts, "user_id", Item(item), cancellation)) return ToAccount(item);
         return await LookupAccount(userId, cancellation) ?? throw new BillingException("ACCOUNT_STATE_CHANGED", 503);
     }
 
     public async Task<BillingAccount> BindIdentity(BillingIdentity user, CancellationToken cancellation)
     {
         var account = await Account(user.UserId, cancellation);
-        if (account.State == "deleted") throw new BillingException("ACCOUNT_DISABLED", 403);
+        if (account.State == AccountState.Deleted) throw new BillingException("ACCOUNT_DISABLED", 403);
         if (string.IsNullOrEmpty(user.AppleSubject)) return account;
-        if (account.State == "revoked" && user.AuthTime <= (account.ValidAfter ?? 0))
+        if (account.State == AccountState.Revoked && user.AuthTime <= (account.ValidAfter ?? 0))
             throw new BillingException("SESSION_REVOKED", 401);
         try
         {
@@ -43,27 +44,24 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
                 ExpressionAttributeValues = new()
                 {
                     [":subject"] = Text(user.AppleSubject), [":username"] = Text(user.Username), [":time"] = Number(Math.Max(user.AuthTime, account.LastAuthTime)),
-                    [":auth"] = Number(user.AuthTime), [":expected"] = Text(account.State), [":active"] = Text("active"),
+                    [":auth"] = Number(user.AuthTime), [":expected"] = State(account.State), [":active"] = State(AccountState.Active),
                 },
             }, cancellation);
-            return ReadAccount(response.Attributes);
+            return ToAccount(Entity<AccountRecord>(response.Attributes));
         }
         catch (ConditionalCheckFailedException) { throw new BillingException("ACCOUNT_STATE_CHANGED", 409); }
     }
 
-    public async Task RecordIdentityEvent(string eventId, string subject, string type, long occurred, long now, CancellationToken cancellation)
-    {
-        var item = NewEvent(eventId, now);
-        item["kind"] = Text("apple_identity");
-        item["identity_subject"] = Text(subject);
-        item["identity_type"] = Text(type);
-        item["occurred_at"] = Number(occurred);
-        await TryInsert(events, "event_id", item, cancellation);
-    }
+    public Task RecordIdentityEvent(string eventId, string subject, AppleIdentityEventType type, long occurred, long now, CancellationToken cancellation) =>
+        TryInsert(events, "event_id", Item(new IdentityEventRecord
+        {
+            EventId = eventId, ReceivedAt = now, DeleteAfter = now + EventRetentionSeconds, IdentitySubject = subject, IdentityType = type,
+            OccurredAt = occurred,
+        }), cancellation);
 
     public async Task<IReadOnlyList<string>> ApplyIdentityEvent(StoredBillingEvent item, long now, CancellationToken cancellation)
     {
-        if (item.IdentityType is "email-enabled" or "email-disabled") return [];
+        if (item.IdentityType is AppleIdentityEventType.EmailEnabled or AppleIdentityEventType.EmailDisabled) return [];
         var subject = item.IdentitySubject ?? throw new InvalidDataException("Missing Apple identity subject");
         var users = new List<string>();
         Attributes? cursor = null;
@@ -74,26 +72,26 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
                 TableName = accounts, IndexName = "AppleSubject", KeyConditionExpression = "apple_subject=:subject",
                 ExpressionAttributeValues = Key(":subject", subject), ExclusiveStartKey = cursor,
             }, cancellation);
-            users.AddRange((response.Items ?? []).Select(row => Required(row, "user_id")));
+            users.AddRange((response.Items ?? []).Select(row => Entity<AccountKey>(row).UserId ?? throw new InvalidDataException("Missing billing field user_id")));
             cursor = response.LastEvaluatedKey;
         } while (cursor is { Count: > 0 });
         if (users.Count == 0 && now < item.ReceivedAt + 600) throw new BillingException("IDENTITY_BINDING_PENDING", 503);
 
-        var permanent = item.IdentityType == "account-deleted";
+        var permanent = item.IdentityType == AppleIdentityEventType.AccountDeleted;
         var deleted = new List<string>();
         foreach (var id in users)
         {
             var account = await LookupAccount(id, cancellation);
             if (account is null || (!permanent && account.LastAuthTime > item.OccurredAt)) continue;
             var when = permanent ? Math.Max(item.OccurredAt, account.ValidAfter ?? 0) : item.OccurredAt;
-            var values = new Attributes { [":state"] = Text(permanent ? "deleted" : "revoked"), [":time"] = Number(when) };
+            var values = new Attributes { [":state"] = State(permanent ? AccountState.Deleted : AccountState.Revoked), [":time"] = Number(when) };
             var condition = "(attribute_not_exists(valid_after) OR valid_after <= :time) AND #s <> :deleted AND (attribute_not_exists(last_auth_time) OR last_auth_time <= :time)";
             if (permanent)
             {
                 condition = "(attribute_not_exists(valid_after) OR valid_after = :old)";
                 values[":old"] = Number(account.ValidAfter ?? -1);
             }
-            else values[":deleted"] = Text("deleted");
+            else values[":deleted"] = State(AccountState.Deleted);
             try
             {
                 await dynamo.UpdateItemAsync(new UpdateItemRequest
@@ -115,13 +113,14 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
     {
         TableName = accounts, Key = Key("user_id", userId), UpdateExpression = "SET #state = :disabled, deleted_at = if_not_exists(deleted_at, :now)",
         ExpressionAttributeNames = new() { ["#state"] = "state" },
-        ExpressionAttributeValues = new() { [":disabled"] = Text("deleted"), [":now"] = Number(clock.GetUtcNow().ToUnixTimeSeconds()) },
+        ExpressionAttributeValues = new() { [":disabled"] = State(AccountState.Deleted), [":now"] = Number(clock.GetUtcNow().ToUnixTimeSeconds()) },
     }, cancellation);
 
     public async Task<StoredSubscription?> Subscription(string chainId, CancellationToken cancellation)
     {
-        var row = await Get(subscriptions, Key("chain_key", $"{environment}#{chainId}"), cancellation);
-        return row is null ? null : ReadSubscription(row);
+        var row = await Get<SubscriptionRecord>(subscriptions, Key("chain_key", ChainKey(chainId)), cancellation);
+        return row is null ? null : new StoredSubscription(new Subscription(row.ChainId, row.TransactionId, row.ProductId, row.AppAccountToken,
+            row.Status, row.AccessExpiresAt, row.VerifiedAt), row.UserId, row.Revision);
     }
 
     public async Task<IReadOnlyList<StoredSubscription>> Subscriptions(BillingAccount account, CancellationToken cancellation)
@@ -135,19 +134,20 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
         return values;
     }
 
+    /// <summary>Stores a verified snapshot at the next revision and adds the chain to the account, which must still be active, own
+    /// the purchase token and hold fewer than 20 chains.</summary>
     public async Task SaveSubscription(BillingAccount account, Subscription snapshot, StoredSubscription? previous, CancellationToken cancellation)
     {
         var id = snapshot.ChainId;
         var put = new Put
         {
             TableName = subscriptions,
-            Item = new()
+            Item = Item(new SubscriptionRecord
             {
-                ["chain_key"] = Text($"{environment}#{id}"), ["chain_id"] = Text(id), ["transaction_id"] = Text(snapshot.TransactionId),
-                ["user_id"] = Text(account.UserId), ["revision"] = Number((previous?.Revision ?? 0) + 1), ["product_id"] = Text(snapshot.ProductId),
-                ["app_account_token"] = Text(snapshot.AppAccountToken), ["status"] = Text(snapshot.Status),
-                ["access_expires_at"] = Number(snapshot.AccessExpiresAt), ["verified_at"] = Number(snapshot.VerifiedAt),
-            },
+                ChainKey = ChainKey(id), ChainId = id, TransactionId = snapshot.TransactionId, UserId = account.UserId,
+                Revision = (previous?.Revision ?? 0) + 1, ProductId = snapshot.ProductId, AppAccountToken = snapshot.AppAccountToken,
+                Status = snapshot.Status, AccessExpiresAt = snapshot.AccessExpiresAt, VerifiedAt = snapshot.VerifiedAt,
+            }),
             ConditionExpression = previous is null ? "attribute_not_exists(chain_key)" : "revision = :revision AND user_id = :owner",
             ExpressionAttributeValues = previous is null ? null : new() { [":revision"] = Number(previous.Revision), [":owner"] = Text(account.UserId) },
         };
@@ -158,7 +158,7 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
             ExpressionAttributeNames = new() { ["#state"] = "state" },
             ExpressionAttributeValues = new()
             {
-                [":chains"] = new AttributeValue { SS = [id] }, [":active"] = Text("active"),
+                [":chains"] = new AttributeValue { SS = [id] }, [":active"] = State(AccountState.Active),
                 [":token"] = Text(account.AppAccountToken!), [":limit"] = Number(20), [":chain"] = Text(id),
             },
         };
@@ -172,17 +172,14 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
         catch (TransactionCanceledException) { throw new BillingException("RECONCILIATION_CONFLICT", 409); }
     }
 
-    public async Task RecordEvent(string id, string? chainId, long now, CancellationToken cancellation)
-    {
-        var item = NewEvent(id, now);
-        item["chain_id"] = chainId is null ? new AttributeValue { NULL = true } : Text(chainId);
-        await TryInsert(events, "event_id", item, cancellation);
-    }
+    public Task RecordEvent(string id, string? chainId, long now, CancellationToken cancellation) => TryInsert(events, "event_id",
+        Item(new StoreEventRecord { EventId = id, ReceivedAt = now, DeleteAfter = now + EventRetentionSeconds, ChainId = chainId }), cancellation);
 
     public async Task<StoredBillingEvent?> Event(string id, CancellationToken cancellation)
     {
-        var item = await Get(events, Key("event_id", id), cancellation);
-        return item is null ? null : ReadEvent(item);
+        var item = await Get<BillingEventRecord>(events, Key("event_id", id), cancellation);
+        return item is null ? null : new StoredBillingEvent(item.EventId, item.ChainId, item.State, item.Kind, item.ReceivedAt,
+            item.IdentitySubject, item.IdentityType, item.OccurredAt);
     }
 
     public async Task FinishEvent(string id, long now, CancellationToken cancellation)
@@ -194,7 +191,7 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
                 TableName = events, Key = Key("event_id", id), UpdateExpression = "SET #state = :processed, processed_at = :now",
                 ConditionExpression = "attribute_exists(event_id)",
                 ExpressionAttributeNames = new() { ["#state"] = "state" },
-                ExpressionAttributeValues = new() { [":processed"] = Text("processed"), [":now"] = Number(now) },
+                ExpressionAttributeValues = new() { [":processed"] = CloudDynamo.Value(BillingEventState.Processed, CloudJsonOptions.Storage), [":now"] = Number(now) },
             }, cancellation);
         }
         catch (ConditionalCheckFailedException)
@@ -206,27 +203,31 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
     public Task DeleteEvent(string id, CancellationToken cancellation) => dynamo.DeleteItemAsync(
         new DeleteItemRequest { TableName = events, Key = Key("event_id", id) }, cancellation);
 
-    public async Task<(IReadOnlyList<Attributes> Items, Attributes? Cursor)> ScanPage(bool eventTable, Attributes? cursor, CancellationToken cancellation)
+    /// <summary>One page of events after the event <paramref name="after"/>, with the ID of the page's last event.</summary>
+    public Task<(IReadOnlyList<EventSweepItem> Items, string? Cursor)> ScanEvents(string? after, CancellationToken cancellation) =>
+        ScanPage<EventSweepItem>(events, "event_id", after, cancellation);
+
+    /// <summary>One page of subscriptions after the chain key <paramref name="after"/>, with the page's last chain key.</summary>
+    public Task<(IReadOnlyList<SubscriptionSweepItem> Items, string? Cursor)> ScanSubscriptions(string? after, CancellationToken cancellation) =>
+        ScanPage<SubscriptionSweepItem>(subscriptions, "chain_key", after, cancellation);
+
+    private async Task<(IReadOnlyList<T> Items, string? Cursor)> ScanPage<T>(string table, string keyName, string? after, CancellationToken cancellation)
     {
         var page = await dynamo.ScanAsync(new ScanRequest
         {
-            TableName = eventTable ? events : subscriptions, Limit = 50, ConsistentRead = true, ExclusiveStartKey = cursor,
+            TableName = table, Limit = 50, ConsistentRead = true, ExclusiveStartKey = after is null ? null : Key(keyName, after),
         }, cancellation);
-        return (page.Items ?? [], page.LastEvaluatedKey);
+        var cursor = page.LastEvaluatedKey is { Count: > 0 } last
+            ? last.GetValueOrDefault(keyName)?.S ?? throw new InvalidDataException($"Missing billing field {keyName}") : null;
+        return ((page.Items ?? []).Select(Entity<T>).ToArray(), cursor);
     }
 
-    internal static StoredBillingEvent ReadEvent(Attributes item) => new(Required(item, "event_id"), ReadString(item, "chain_id"),
-        Required(item, "state"), ReadString(item, "kind"), ReadLong(item, "received_at"), ReadString(item, "identity_subject"),
-        ReadString(item, "identity_type"), ReadLong(item, "occurred_at"));
+    private string ChainKey(string chainId) => $"{environment}#{chainId}";
 
-    internal static StoredSubscription ReadSubscription(Attributes row) => new(new Subscription(Required(row, "chain_id"),
-        Required(row, "transaction_id"), Required(row, "product_id"), Required(row, "app_account_token"), Required(row, "status"),
-        ReadLong(row, "access_expires_at"), ReadLong(row, "verified_at")), Required(row, "user_id"), ReadLong(row, "revision"));
-
-    private async Task<Attributes?> Get(string table, Attributes key, CancellationToken cancellation)
+    private async Task<T?> Get<T>(string table, Attributes key, CancellationToken cancellation) where T : class
     {
         var response = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, Key = key, ConsistentRead = true }, cancellation);
-        return response.Item is { Count: > 0 } ? response.Item : null;
+        return response.Item is { Count: > 0 } ? Entity<T>(response.Item) : null;
     }
 
     private async Task<bool> TryInsert(string table, string keyName, Attributes item, CancellationToken cancellation)
@@ -242,20 +243,13 @@ internal sealed class DynamoBillingRepository(IAmazonDynamoDB dynamo, string acc
         catch (ConditionalCheckFailedException) { return false; }
     }
 
-    private static Attributes NewEvent(string id, long now) => new()
-    {
-        ["event_id"] = Text(id), ["state"] = Text("pending"), ["received_at"] = Number(now), ["delete_after"] = Number(now + EventRetentionSeconds),
-    };
+    private static BillingAccount ToAccount(AccountRecord item) => new(item.UserId, item.State, item.AppAccountToken, item.ChainIds ?? [],
+        item.CognitoUsername, item.ValidAfter, item.LastAuthTime ?? 0);
 
-    private static BillingAccount ReadAccount(Attributes item) => new(Required(item, "user_id"), Required(item, "state"),
-        ReadString(item, "app_account_token"), item.GetValueOrDefault("chain_ids")?.SS ?? [], ReadString(item, "cognito_username"),
-        item.ContainsKey("valid_after") ? ReadLong(item, "valid_after") : null, ReadLong(item, "last_auth_time"));
-
-    internal static string? ReadString(Attributes item, string key) => item.GetValueOrDefault(key)?.S;
-    internal static string Required(Attributes item, string key) => ReadString(item, key) ?? throw new InvalidDataException($"Missing billing field {key}");
-    internal static long ReadLong(Attributes item, string key) => item.GetValueOrDefault(key)?.N is { } number
-        ? long.Parse(number, CultureInfo.InvariantCulture) : 0;
+    internal static T Entity<T>(Attributes item) => CloudDynamo.Item<T>(item, CloudJsonOptions.Storage);
+    private static Attributes Item<T>(T entity) => CloudDynamo.Item(entity, CloudJsonOptions.Storage);
+    private static AttributeValue State(AccountState state) => CloudDynamo.Value(state, CloudJsonOptions.Storage);
     internal static Attributes Key(string key, string value) => new() { [key] = Text(value) };
-    internal static AttributeValue Text(string value) => new() { S = value };
-    internal static AttributeValue Number(long value) => new() { N = value.ToString(CultureInfo.InvariantCulture) };
+    private static AttributeValue Text(string value) => new() { S = value };
+    private static AttributeValue Number(long value) => new() { N = value.ToString(CultureInfo.InvariantCulture) };
 }

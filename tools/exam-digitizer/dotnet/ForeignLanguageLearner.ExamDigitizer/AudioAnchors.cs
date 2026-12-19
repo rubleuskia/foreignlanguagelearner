@@ -1,45 +1,40 @@
-using ForeignLanguageLearner.Exams.Packages;
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using static ForeignLanguageLearner.Exams.Packages.ExamPackageValidation;
 
 namespace ForeignLanguageLearner.ExamDigitizer;
 
 internal static partial class AudioAnchors
 {
     internal sealed record Word(string Token, double Start, double End);
-    internal sealed record Match(double Start, double End, double Score, string ObservedText, string ReferenceText,
-        string MatchPolicy, bool FirstTokenExact, double FullAnchorThreshold, bool? LastTokenExact, bool? LastTokenGateRequired)
-    {
-        public JsonObject Record()
-        {
-            var value = PackageFiles.Node(this).AsObject();
-            if (LastTokenExact is null)
-            {
-                value.Remove("last_token_exact");
-                value.Remove("last_token_gate_required");
-            }
-            return value;
-        }
-    }
+    /// <summary>A located anchor phrase, recorded as occurrence evidence; the last-token fields exist for end anchors only.</summary>
+    internal sealed record Match(
+        [property: JsonPropertyName("start")] double Start,
+        [property: JsonPropertyName("end")] double End,
+        [property: JsonPropertyName("score")] double Score,
+        [property: JsonPropertyName("observed_text")] string ObservedText,
+        [property: JsonPropertyName("reference_text")] string ReferenceText,
+        [property: JsonPropertyName("match_policy")] string MatchPolicy,
+        [property: JsonPropertyName("first_token_exact")] bool FirstTokenExact,
+        [property: JsonPropertyName("full_anchor_threshold")] double FullAnchorThreshold,
+        [property: JsonPropertyName("last_token_exact"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LastTokenExact,
+        [property: JsonPropertyName("last_token_gate_required"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LastTokenGateRequired);
 
-    public static JsonArray Locate(JsonObject reference, JsonObject transcription, int duration)
+    public static IReadOnlyList<AudioTask> Locate(ListeningReference reference, WordSegments transcription, int duration)
     {
         var words = Words(transcription);
-        var tasks = new JsonArray();
+        var tasks = new List<AudioTask>();
         var previousEnd = 0;
-        foreach (var task in Objects(reference, "tasks"))
+        foreach (var task in reference.TaskList)
         {
             Validate(task);
-            var count = Number(task, "expected_occurrences");
+            var count = task.Expected;
             if (count < 1) throw new InvalidDataException("Expected occurrence count must be a positive integer");
-            var starts = Find(words, Text(task, "start_anchor"), count);
-            var ends = Find(words, Text(task, "end_anchor"), count, requireLastToken: true);
-            var occurrences = new JsonArray();
-            var label = Text(task, "task_label");
+            var starts = Find(words, ReferenceTask.Required(task.StartAnchor, "start_anchor"), count);
+            var ends = Find(words, ReferenceTask.Required(task.EndAnchor, "end_anchor"), count, requireLastToken: true);
+            var occurrences = new List<AudioOccurrence>();
+            var label = task.Label;
             if (!Label().IsMatch(label)) throw new InvalidDataException($"Invalid listening task label: {label}");
             for (var index = 0; index < count; index++)
             {
@@ -52,16 +47,15 @@ internal static partial class AudioAnchors
                 if (first < previousEnd || last - first < 3000 || last - first > duration)
                     throw new InvalidDataException($"Unusable or unordered task {label} interval");
                 previousEnd = last;
-                occurrences.Add(new JsonObject
+                occurrences.Add(new AudioOccurrence
                 {
-                    ["id"] = $"listening-{label}-{index + 1}", ["source_id"] = "audio", ["start_ms"] = first, ["end_ms"] = last,
-                    ["role"] = index == 0 ? "primary" : "repeat",
-                    ["coverage"] = "published_passage_including_example_excluding_instructions",
-                    ["method"] = "asr_text_anchors_then_existing_forced_aligner", ["review_status"] = "requires_listening_review",
-                    ["evidence"] = new JsonObject { ["start_anchor"] = start.Record(), ["end_anchor"] = end.Record() },
+                    Id = $"listening-{label}-{index + 1}", SourceId = "audio", StartMs = first, EndMs = last, Role = index == 0 ? "primary" : "repeat",
+                    Coverage = "published_passage_including_example_excluding_instructions",
+                    Method = "asr_text_anchors_then_existing_forced_aligner", ReviewStatus = "requires_listening_review",
+                    Evidence = new OccurrenceEvidence { StartAnchor = start, EndAnchor = end },
                 });
             }
-            tasks.Add(new JsonObject { ["task_label"] = label, ["source_refs"] = task["source_refs"]?.DeepClone(), ["occurrences"] = occurrences });
+            tasks.Add(new AudioTask { TaskLabel = label, SourceRefs = ExamJson.OrNull(task.SourceRefs), Occurrences = occurrences });
         }
         return tasks;
     }
@@ -105,16 +99,16 @@ internal static partial class AudioAnchors
         return selected.OrderBy(row => row.Start).ToArray();
     }
 
-    public static void Validate(JsonObject task)
+    public static void Validate(ReferenceTask task)
     {
-        var source = Text(task, "text");
-        foreach (var normalization in Objects(task, "search_only_normalizations"))
+        var source = ReferenceTask.Required(task.Text, "text");
+        foreach (var normalization in task.SearchOnlyNormalizations ?? [])
         {
-            var prefix = Optional(normalization, "source_prefix") ?? "";
-            var replacement = Optional(normalization, "search_prefix") ?? "";
-            if (Optional(normalization, "type") != "printed_number_spoken_words" ||
-                normalization["source_text_unchanged"]?.GetValueKind() != JsonValueKind.True ||
-                normalization["raw_recognition_unchanged"]?.GetValueKind() != JsonValueKind.True ||
+            var prefix = normalization.SourcePrefix ?? "";
+            var replacement = normalization.SearchPrefix ?? "";
+            if (normalization.Type != "printed_number_spoken_words" ||
+                normalization.SourceTextUnchanged != true ||
+                normalization.RawRecognitionUnchanged != true ||
                 prefix.Length == 0 || !prefix.All(char.IsDigit) || Tokens(replacement).Length == 0 ||
                 !source.StartsWith(prefix, StringComparison.Ordinal) || (source.Length > prefix.Length && char.IsLetterOrDigit(source[prefix.Length])))
                 throw new InvalidDataException("Invalid search-only source number normalization");
@@ -124,31 +118,28 @@ internal static partial class AudioAnchors
         if (original.Length == 0) throw new InvalidDataException("A task needs its source text before locating audio");
         foreach (var side in new[] { "start", "end" })
         {
-            var proposed = Tokens(Text(task, $"{side}_anchor"));
+            var proposed = Tokens(ReferenceTask.Required(side == "start" ? task.StartAnchor : task.EndAnchor, $"{side}_anchor"));
             if (proposed.Length == 0 || proposed.Length > original.Length ||
                 !proposed.SequenceEqual(side == "start" ? original.Take(proposed.Length) : original.TakeLast(proposed.Length)))
-                throw new InvalidDataException($"Task {Text(task, "task_label")} {side} anchor is not a source {(side == "start" ? "prefix" : "suffix")}");
+                throw new InvalidDataException($"Task {task.Label} {side} anchor is not a source {(side == "start" ? "prefix" : "suffix")}");
         }
     }
 
     internal static int Milliseconds(double seconds) => checked((int)Math.Round(seconds * 1000));
 
-    private static Word[] Words(JsonObject recognition)
+    private static Word[] Words(WordSegments recognition)
     {
         var words = new List<Word>();
-        foreach (var word in Objects(recognition, "segments").SelectMany(segment => Objects(segment, "words")))
+        foreach (var word in recognition.Words)
         {
-            var start = ReadTime(word, "start");
-            var end = ReadTime(word, "end");
+            var start = word.Time("start");
+            var end = word.Time("end");
             if (start < 0 || end < start || !double.IsFinite(start) || !double.IsFinite(end))
                 throw new InvalidDataException("Recognition contains invalid word timestamps");
-            words.AddRange(Tokens(Text(word, "word")).Select(token => new Word(token, start, end)));
+            words.AddRange(Tokens(word.Text).Select(token => new Word(token, start, end)));
         }
         return words.ToArray();
     }
-
-    internal static double ReadTime(JsonObject value, string name) =>
-        double.TryParse(Optional(value, name), CultureInfo.InvariantCulture, out var time) ? time : throw new InvalidDataException($"Invalid timestamp {name}");
 
     private static string[] Tokens(string text)
     {

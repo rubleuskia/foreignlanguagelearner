@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using ForeignLanguageLearner.Exams;
+using ForeignLanguageLearner.Exams.Packages;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -11,7 +13,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 using static ForeignLanguageLearner.ExamDigitizer.AudioFiles;
-using static ForeignLanguageLearner.Exams.Packages.ExamPackageValidation;
+using static ForeignLanguageLearner.Exams.Packages.PackageField;
 
 namespace ForeignLanguageLearner.ExamDigitizer;
 
@@ -27,7 +29,7 @@ internal static class ExamPreview
     {
         var root = RealPath(bundle);
         var exam = Read<JsonObject>(Inside(root, "exam.json"));
-        Validate(exam, root);
+        ExamPackageValidation.Check(exam, root);
         var builder = WebApplication.CreateSlimBuilder([]);
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(server =>
@@ -60,8 +62,9 @@ internal static class ExamPreview
             if (!http.Request.HasJsonContentType() || http.Request.ContentLength is > BodyLimit or 0) return Results.BadRequest();
             try
             {
+                // The body is bound as a JSON object, so that a non-object keeps the host's binding error, then read as a typed request.
                 var input = await http.Request.ReadFromJsonAsync<JsonObject>(http.RequestAborted);
-                return input is null ? Results.BadRequest() : Results.Json(Grade(exam, input));
+                return input is null ? Results.BadRequest() : Results.Json(Grade(exam, Exams.ExamJson.Read<PreviewGradeRequest>(input)));
             }
             catch (Exception error) when (error is JsonException or InvalidDataException or ExamException)
             {
@@ -92,59 +95,52 @@ internal static class ExamPreview
         await app.WaitForShutdownAsync(cancellation);
     }
 
-    internal static JsonObject Grade(JsonObject exam, JsonObject request)
+    /// <summary>Grades an attempt against the package being previewed; AI and manual items stay pending (no inference).</summary>
+    internal static PreviewGrade Grade(JsonObject exam, PreviewGradeRequest request)
     {
-        if (Optional(request, "revision") != Text(exam, "revision")) throw new InvalidDataException("Attempt revision does not match this package");
-        var responses = ObjectField(request, "responses");
-        var choices = ObjectField(request, "selected_tasks");
-        var active = Strings(exam, "interactive_section_ids").ToHashSet(StringComparer.Ordinal);
-        var sections = Objects(exam, "sections").Where(section => active.Contains(Text(section, "id"))).ToArray();
-        var known = sections.SelectMany(section => Objects(section, "tasks")).SelectMany(task => Objects(task, "items"))
-            .Select(item => Text(item, "id")).ToHashSet(StringComparer.Ordinal);
+        var package = PackageExam.Read(exam);
+        if (Optional(request.Revision) != Text(package.Revision, "revision")) throw new InvalidDataException("Attempt revision does not match this package");
+        var responses = ObjectField(request.Responses, "responses");
+        var choices = ObjectField(request.SelectedTasks, "selected_tasks");
+        var active = Strings(package.InteractiveSectionIds).ToHashSet(StringComparer.Ordinal);
+        var sections = Members(package.Sections).Where(section => active.Contains(Text(section.Value.Id, "id"))).ToArray();
+        var known = sections.SelectMany(section => Objects(section.Value.Tasks)).SelectMany(task => Objects(task.Items))
+            .Select(item => Text(item.Id, "id")).ToHashSet(StringComparer.Ordinal);
         if (responses.Any(response => !known.Contains(response.Key))) throw new InvalidDataException("Attempt contains unknown item IDs");
-        var rows = new JsonArray();
-        foreach (var section in sections)
+        var rows = new List<PreviewSection>();
+        foreach (var entry in sections)
         {
-            var id = Text(section, "id");
-            if (Optional(section, "status") == "source_missing")
+            var section = entry.Value;
+            var id = Text(section.Id, "id");
+            if (Optional(section.Status) == "source_missing")
             {
-                rows.Add(Unavailable(id, "source_missing"));
+                rows.Add(PreviewSection.Unavailable(id, PreviewSectionStatus.SourceMissing));
                 continue;
             }
-            var selected = section.DeepClone().AsObject();
-            if (section["selection"] is JsonObject alternatives)
+            string? choice = null;
+            if (section.Selection.TryGet(out var alternatives))
             {
-                var value = choices[id];
-                var choice = value?.GetValueKind() == JsonValueKind.String ? value.ToString()
-                    : value is JsonArray { Count: 1 } array && array[0]?.GetValueKind() == JsonValueKind.String ? array[0]?.ToString() : null;
-                if (choice is null || !Strings(alternatives, "task_ids").Contains(choice, StringComparer.Ordinal))
+                choice = choices.TryGetValue(id, out var value) ? Choice(value) : null;
+                if (choice is null || !Strings(alternatives.TaskIds).Contains(choice, StringComparer.Ordinal))
                 {
-                    rows.Add(Unavailable(id, "selection_required"));
+                    rows.Add(PreviewSection.Unavailable(id, PreviewSectionStatus.SelectionRequired));
                     continue;
                 }
-                selected["tasks"] = new JsonArray(Objects(section, "tasks").Where(task => Text(task, "id") == choice)
-                    .Select(task => task.DeepClone()).ToArray());
             }
-            var result = ExamGrading.Grade(new JsonObject
-            {
-                ["id"] = exam["id"]?.DeepClone(), ["revision"] = exam["revision"]?.DeepClone(), ["sections"] = new JsonArray(selected),
-            }, responses, [id])["sections"]![0]!.DeepClone().AsObject();
-            result.Remove("task_assessments");
-            foreach (var item in Objects(result, "items")) item.Remove("task_id");
-            rows.Add(result);
+            var selected = Exams.ExamJson.Read<ExamSection>(entry.Raw);
+            if (choice is not null) selected = selected with { Tasks = [.. selected.Tasks.Where(task => task.Id == choice)] };
+            var paper = new ExamPaper { Id = package.Id.Value, Revision = package.Revision.Value, Sections = [selected] };
+            rows.Add(PreviewSection.From(ExamGrading.Grade(paper, responses, [id]).Sections[0]));
         }
-        return new JsonObject
-        {
-            ["exam_id"] = exam["id"]?.DeepClone(), ["revision"] = exam["revision"]?.DeepClone(),
-            ["ai_integration"] = "stub_no_inference", ["sections"] = rows,
-        };
+        return new PreviewGrade { ExamId = package.Id.Value, Revision = package.Revision.Value, Sections = rows };
     }
 
-    private static JsonObject ObjectField(JsonObject value, string field) => value.ContainsKey(field)
-        ? value[field] as JsonObject ?? throw new InvalidDataException($"{field} must be an object") : new JsonObject();
+    /// <summary>The chosen task: a task ID, or a list of exactly one.</summary>
+    private static string? Choice(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString()
+        : value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 1 && value[0].ValueKind == JsonValueKind.String ? value[0].GetString() : null;
 
-    private static JsonObject Unavailable(string id, string status) =>
-        new() { ["section_id"] = id, ["status"] = status, ["score_units"] = null, ["items"] = new JsonArray() };
+    private static Dictionary<string, T> ObjectField<T>(JsonField<Dictionary<string, T>> field, string name) =>
+        !field.IsPresent ? [] : field.IsValid ? field.Value : throw new InvalidDataException($"{name} must be an object");
 
     private static bool ValidRange(string header, long size)
     {
@@ -155,4 +151,65 @@ internal static class ExamPreview
         if (!long.TryParse(parts[0], out var start) || start < 0 || start >= size) return false;
         return parts[1].Length == 0 || (long.TryParse(parts[1], out var end) && end >= start);
     }
+}
+
+/// <summary>Body of <c>POST /api/grade</c>.</summary>
+internal sealed record PreviewGradeRequest
+{
+    [JsonPropertyName("revision")] public JsonField<string> Revision { get; init; }
+    [JsonPropertyName("responses")] public JsonField<Dictionary<string, ExamAnswer>> Responses { get; init; }
+    /// <summary>Section ID to the chosen alternative task (a task ID, or a list of one); other values choose nothing.</summary>
+    [JsonPropertyName("selected_tasks")] public JsonField<Dictionary<string, JsonElement>> SelectedTasks { get; init; }
+}
+
+/// <summary>Preview grading: the exam's section results without task assessments (there is no inference in the preview).</summary>
+internal sealed record PreviewGrade
+{
+    [JsonPropertyName("exam_id")] public required string ExamId { get; init; }
+    [JsonPropertyName("revision")] public required string Revision { get; init; }
+    [JsonPropertyName("ai_integration")] public string AiIntegration { get; init; } = "stub_no_inference";
+    [JsonPropertyName("sections")] public required IReadOnlyList<PreviewSection> Sections { get; init; }
+}
+
+/// <summary>A graded section, or one that cannot be graded (<c>source_missing</c>, <c>selection_required</c>) without score fields.</summary>
+internal sealed record PreviewSection
+{
+    [JsonPropertyName("section_id")] public required string SectionId { get; init; }
+    [JsonPropertyName("status")] public required PreviewSectionStatus Status { get; init; }
+    [JsonPropertyName("score_units")] public required int? ScoreUnits { get; init; }
+    [JsonPropertyName("objective_score_units"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ObjectiveScoreUnits { get; init; }
+    [JsonPropertyName("max_score_units"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? MaxScoreUnits { get; init; }
+    [JsonPropertyName("items")] public required IReadOnlyList<PreviewItem> Items { get; init; }
+
+    public static PreviewSection Unavailable(string id, PreviewSectionStatus status) => new() { SectionId = id, Status = status, ScoreUnits = null, Items = [] };
+
+    public static PreviewSection From(SectionResult result) => new()
+    {
+        SectionId = result.SectionId, ScoreUnits = result.ScoreUnits, ObjectiveScoreUnits = result.ObjectiveScoreUnits, MaxScoreUnits = result.MaxScoreUnits,
+        Status = result.Status == SectionGradeStatus.Graded ? PreviewSectionStatus.Graded : PreviewSectionStatus.Pending,
+        Items = [.. result.Items.Select(item => new PreviewItem
+        {
+            ItemId = item.ItemId, MaxScoreUnits = item.MaxScoreUnits, MatchedTokenCount = item.MatchedTokenCount, Status = item.Status,
+            AwardedScoreUnits = item.AwardedScoreUnits,
+        })],
+    };
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<PreviewSectionStatus>))]
+internal enum PreviewSectionStatus
+{
+    [JsonStringEnumMemberName("pending")] Pending,
+    [JsonStringEnumMemberName("graded")] Graded,
+    [JsonStringEnumMemberName("source_missing")] SourceMissing,
+    [JsonStringEnumMemberName("selection_required")] SelectionRequired,
+}
+
+/// <summary>An item result of the preview (<see cref="ItemResult"/> without its task).</summary>
+internal sealed record PreviewItem
+{
+    [JsonPropertyName("item_id")] public required string ItemId { get; init; }
+    [JsonPropertyName("max_score_units")] public required int? MaxScoreUnits { get; init; }
+    [JsonPropertyName("matched_token_count"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? MatchedTokenCount { get; init; }
+    [JsonPropertyName("status")] public required ItemGradeStatus Status { get; init; }
+    [JsonPropertyName("awarded_score_units")] public required int? AwardedScoreUnits { get; init; }
 }

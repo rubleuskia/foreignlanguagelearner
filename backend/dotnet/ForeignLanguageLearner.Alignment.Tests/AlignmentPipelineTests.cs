@@ -64,13 +64,13 @@ public sealed class AlignmentPipelineTests
             File.WriteAllText(text, "Cześć świecie.");
             File.WriteAllText(audio, "test audio");
             File.WriteAllText(cache, Raw([new("Cześć", 0, 1), new(" świecie.", 1, 2)]).GetRawText());
-            await AlignmentPipeline.Run(text, audio, output, new(), default, cache);
+            await AlignmentPipeline.Align(text, audio, output, new(), default, cache);
             var prior = File.ReadAllText(Path.Combine(output, "subtitles.srt"));
-            await Assert.ThrowsAsync<IOException>(() => AlignmentPipeline.Run(text, audio, output, new(), default, cache));
+            await Assert.ThrowsAsync<IOException>(() => AlignmentPipeline.Align(text, audio, output, new(), default, cache));
             Assert.Equal(prior, File.ReadAllText(Path.Combine(output, "subtitles.srt")));
             File.WriteAllText(cache, Raw([new("Cześć", 0, 0), new(" świecie.", 1, 2)]).GetRawText());
             var failed = Path.Combine(root, "failed");
-            Assert.Equal("INVALID_TIMINGS", (await Assert.ThrowsAsync<CloudException>(() => AlignmentPipeline.Run(text, audio, failed, new(), default, cache))).Code);
+            Assert.Equal("INVALID_TIMINGS", (await Assert.ThrowsAsync<CloudException>(() => AlignmentPipeline.Align(text, audio, failed, new(), default, cache))).Code);
             Assert.True(File.Exists(Path.Combine(failed, "alignment-failed.json")));
             Assert.False(File.Exists(Path.Combine(failed, "subtitles.srt")));
         }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ForeignLanguageLearner.Release;
 using static ForeignLanguageLearner.CloudControl.ControlJson;
@@ -26,36 +27,35 @@ internal sealed class ControlAws(string root, ControlConfig config)
         return config.Account;
     }
 
-    public async Task<JsonArray> Snapshot()
+    public async Task<List<StackSnapshot>> Snapshot()
     {
         await Identity();
-        var result = new JsonArray();
+        var result = new List<StackSnapshot>();
         foreach (var name in ControlConfig.Stacks)
         {
             var stack = await Stack(name);
             if (stack is null)
             {
-                result.Add(new JsonObject { ["name"] = name, ["status"] = "NOT_DEPLOYED", ["tags"] = new JsonObject(), ["outputs"] = new JsonObject() });
+                result.Add(new StackSnapshot { Name = name, Status = "NOT_DEPLOYED", Tags = new Dictionary<string, string?>(), Outputs = new Dictionary<string, string?>() });
                 continue;
             }
             var template = await Template(name);
-            result.Add(new JsonObject
+            result.Add(new StackSnapshot
             {
-                ["name"] = name, ["id"] = Value(stack, "StackId"), ["status"] = Value(stack, "StackStatus"),
-                ["updated_at"] = Date(Maybe(stack, "LastUpdatedTime") ?? Value(stack, "CreationTime")),
-                ["template_hash"] = Digest(template), ["tags"] = Map(stack, "Tags", "Key", "Value"),
-                ["outputs"] = Map(stack, "Outputs", "OutputKey", "OutputValue"),
+                Name = name, Id = Required(stack.StackId, "StackId"), Status = Required(stack.StackStatus, "StackStatus"),
+                UpdatedAt = Date(stack.LastUpdatedTime ?? Required(stack.CreationTime, "CreationTime")),
+                TemplateHash = Digest(template), Tags = Tags(stack), Outputs = Outputs(stack),
             });
         }
         return result;
     }
 
-    public async Task<JsonObject?> Stack(string name)
+    public async Task<CloudFormationStack?> Stack(string name)
     {
         try
         {
-            var response = await Cli.Json("cloudformation", "describe-stacks", "--stack-name", name);
-            return Objects(response, "Stacks").Single();
+            var response = await Cli.Json<CloudFormationStacks>("cloudformation", "describe-stacks", "--stack-name", name);
+            return response.Items.Single();
         }
         catch (ExternalCommandException error) when (error.Diagnostic.Contains("ValidationError", StringComparison.Ordinal) &&
             error.Diagnostic.Contains("does not exist", StringComparison.Ordinal))
@@ -64,39 +64,35 @@ internal sealed class ControlAws(string root, ControlConfig config)
         }
     }
 
+    /// <summary>The deployed template: a CloudFormation document of any shape, or a string for templates stored as text.</summary>
     public async Task<JsonNode> Template(string name)
     {
-        var response = await Cli.Json("cloudformation", "get-template", "--stack-name", name, "--template-stage", "Original");
-        return response["TemplateBody"]?.DeepClone() ?? throw new ControlError($"Не удалось прочитать шаблон {name}.");
+        var response = await Cli.Json<StackTemplate>("cloudformation", "get-template", "--stack-name", name, "--template-stage", "Original");
+        return response.TemplateBody ?? throw new ControlError($"Не удалось прочитать шаблон {name}.");
     }
 
-    public async Task<JsonObject> Status()
+    public async Task<StackStatusReport> Status()
     {
         var snapshot = await Snapshot();
         var selected = config.IsOperator ? config.ExpectedStacks() : ControlConfig.Stacks[..4];
         var alarms = new List<string>();
-        foreach (var row in snapshot.OfType<JsonObject>().Where(row => Value(row, "status") != "NOT_DEPLOYED"))
-            alarms.AddRange((await Resources(Value(row, "name"))).Where(item => Maybe(item, "ResourceType") == "AWS::CloudWatch::Alarm")
-                .Select(item => Maybe(item, "PhysicalResourceId")).OfType<string>());
-        var values = new JsonArray();
+        foreach (var row in snapshot.Where(row => row.Status != "NOT_DEPLOYED"))
+            alarms.AddRange((await Resources(row.Name)).Where(item => item.ResourceType == "AWS::CloudWatch::Alarm")
+                .Select(item => item.PhysicalResourceId).OfType<string>());
+        var values = new List<AlarmState>();
         foreach (var names in alarms.Distinct(StringComparer.Ordinal).Chunk(100))
         {
-            var response = await Cli.Json(["cloudwatch", "describe-alarms", "--alarm-names", .. names]);
-            foreach (var alarm in Objects(response, "MetricAlarms"))
-                values.Add(new JsonObject { ["name"] = Value(alarm, "AlarmName"), ["state"] = Value(alarm, "StateValue") });
+            var response = await Cli.Json<MetricAlarms>(["cloudwatch", "describe-alarms", "--alarm-names", .. names]);
+            foreach (var alarm in response.Alarms ?? [])
+                values.Add(new AlarmState(Required(alarm.AlarmName, "AlarmName"), Required(alarm.StateValue, "StateValue")));
         }
-        return new JsonObject
-        {
-            ["configured"] = true, ["account_id"] = config.Account, ["region"] = ControlConfig.Region, ["deployment_mode"] = config.Mode,
-            ["stacks"] = new JsonArray(snapshot.OfType<JsonObject>().Where(stack => selected.Contains(Value(stack, "name")) ||
-                Value(stack, "status") != "NOT_DEPLOYED").Select(stack => stack.DeepClone()).ToArray()),
-            ["alarms"] = values, ["checked_at"] = Stamp(),
-        };
+        return new StackStatusReport(config.Account, ControlConfig.Region, config.Mode,
+            snapshot.Where(stack => selected.Contains(stack.Name) || stack.Status != "NOT_DEPLOYED").ToArray(), values, Stamp());
     }
 
-    public async Task<JsonObject> Readiness()
+    public async Task<ReadinessReport> Readiness()
     {
-        var cases = new JsonArray();
+        var cases = new List<IReadinessCase>();
         await Check("Доступ к проекту AWS", Identity);
         await Check("Параметры выбранного этапа", () => { config.DeploymentContext(); return Task.FromResult("Настройки заполнены"); });
         await Check("Подготовка AWS для CDK", Bootstrap);
@@ -105,10 +101,10 @@ internal sealed class ControlAws(string root, ControlConfig config)
             await Check("OpenAI: секрет для серверного API", async () =>
             {
                 await Identity();
-                var arn = Maybe(config.Context, "openaiSecretArn") ?? throw new ControlError("Укажите ARN секрета OpenAI.");
-                var response = await Cli.Json("secretsmanager", "describe-secret", "--secret-id", arn);
-                var current = response["VersionIdsToStages"] as JsonObject ?? new JsonObject();
-                if (response["DeletedDate"] is not null || !current.Any(field => field.Value is JsonArray stages && stages.Any(item => item?.ToString() == "AWSCURRENT")))
+                var arn = config.Context.GetValueOrDefault("openaiSecretArn") ?? throw new ControlError("Укажите ARN секрета OpenAI.");
+                var response = await Cli.Json<SecretDescription>("secretsmanager", "describe-secret", "--secret-id", arn);
+                if (response.DeletedDate is not null || !(response.VersionIdsToStages ?? new Dictionary<string, IReadOnlyList<string>?>())
+                        .Any(field => field.Value?.Contains("AWSCURRENT") == true))
                     throw new ControlError("У секрета OpenAI нет активной версии AWSCURRENT.");
                 return "Версия AWSCURRENT найдена.";
             });
@@ -117,52 +113,46 @@ internal sealed class ControlAws(string root, ControlConfig config)
             await Check("Образ обработчика аудио", async () =>
             {
                 var image = await Worker(config.AudioEnabled);
-                return $"Контракт обработчика подтверждён для ревизии {Value(image, "source_revision")[..12]}.";
+                return $"Контракт обработчика подтверждён для ревизии {image.SourceRevision[..12]}.";
             });
-        return new JsonObject
-        {
-            ["cases"] = cases, ["ready"] = cases.OfType<JsonObject>().All(row => Value(row, "state") == "passed"),
-            ["note"] = "Для публикации нужен проверенный CI-тег. Доступность модели и качество проверяются отдельно.",
-        };
+        return new ReadinessReport(cases, cases.All(row => row.State == "passed"),
+            "Для публикации нужен проверенный CI-тег. Доступность модели и качество проверяются отдельно.");
 
         async Task Check(string name, Func<Task<string>> run)
         {
-            var row = new JsonObject { ["name"] = name };
-            try { row["detail"] = await run(); row["state"] = "passed"; }
-            catch (Exception error) { row["state"] = "failed"; row["detail"] = Safe(error); }
-            cases.Add(row);
+            try { cases.Add(new PassedCase(name, await run())); }
+            catch (Exception error) { cases.Add(new FailedCase(name, Safe(error))); }
         }
     }
 
     public async Task<string> Bootstrap() =>
         await Stack("CDKToolkit") is not null ? "CDKToolkit найден" : throw new ControlError("CDKToolkit отсутствует. Подготовьте CDK в eu-north-1 согласно docs/OPERATOR_CLOUD.md.");
 
-    public async Task<JsonObject[]> Resources(string stack) =>
-        Objects(await Cli.Json("cloudformation", "list-stack-resources", "--stack-name", stack), "StackResourceSummaries").ToArray();
+    public async Task<IReadOnlyList<StackResource>> Resources(string stack) =>
+        (await Cli.Json<StackResources>("cloudformation", "list-stack-resources", "--stack-name", stack)).StackResourceSummaries ?? [];
 
-    public async Task<JsonObject> Worker(bool book)
+    public async Task<WorkerImageCheck> Worker(bool book)
     {
         await Identity();
-        var repository = Value(config.Context, "workerRepositoryName");
-        var digest = Value(config.Context, "workerImageDigest");
+        var repository = Required(config.Context.GetValueOrDefault("workerRepositoryName"), "workerRepositoryName");
+        var digest = Required(config.Context.GetValueOrDefault("workerImageDigest"), "workerImageDigest");
         if (!IsDigest(digest)) throw new ControlError("Некорректный digest образа.");
         var manifest = await ImageManifest(digest);
-        if (Maybe(manifest, "mediaType") is { } media && IndexTypes.Contains(media))
+        if (manifest.MediaType is { } media && IndexTypes.Contains(media))
         {
-            var images = Objects(manifest, "manifests").Where(image => image["platform"]?["os"]?.ToString() == "linux" &&
-                image["platform"]?["architecture"]?.ToString() == "amd64").ToArray();
+            var images = (manifest.Manifests ?? []).Where(image => image.Platform?.Os == "linux" && image.Platform?.Architecture == "amd64").ToArray();
             if (images.Length != 1) throw new ControlError("Образ должен содержать одну платформу Linux amd64.");
-            manifest = await ImageManifest(Value(images[0], "digest"));
+            manifest = await ImageManifest(Required(images[0].Digest, "digest"));
         }
-        if (manifest["schemaVersion"]?.GetValue<int>() != 2 || !ImageTypes.Contains(Maybe(manifest, "mediaType") ?? ""))
+        if (manifest.SchemaVersion != 2 || !ImageTypes.Contains(manifest.MediaType ?? ""))
             throw new ControlError("Неподдерживаемый формат worker image.");
-        var descriptor = manifest["config"]!.AsObject();
-        var configDigest = Value(descriptor, "digest");
-        var size = descriptor["size"]!.GetValue<int>();
+        var descriptor = manifest.Config ?? throw new ControlError("Отсутствует поле config.");
+        var configDigest = Required(descriptor.Digest, "digest");
+        var size = descriptor.Size ?? 0;
         if (!IsDigest(configDigest) || size is <= 0 or > ConfigLimit) throw new ControlError("Некорректная конфигурация worker image.");
-        var link = await Cli.Json("ecr", "get-download-url-for-layer", "--registry-id", config.Account, "--repository-name", repository, "--layer-digest", configDigest);
-        if (Value(link, "layerDigest") != configDigest) throw new ControlError("Digest конфигурации образа не совпадает.");
-        var uri = ArtifactUrl(Value(link, "downloadUrl"), ControlConfig.Region);
+        var link = await Cli.Json<LayerDownload>("ecr", "get-download-url-for-layer", "--registry-id", config.Account, "--repository-name", repository, "--layer-digest", configDigest);
+        if (Required(link.LayerDigest, "layerDigest") != configDigest) throw new ControlError("Digest конфигурации образа не совпадает.");
+        var uri = ArtifactUrl(Required(link.DownloadUrl, "downloadUrl"), ControlConfig.Region);
         using var response = await Download.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -171,34 +161,31 @@ internal sealed class ControlAws(string root, ControlConfig config)
         var read = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, timeout.Token);
         if (read != size || "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes.AsSpan(0, read))) != configDigest)
             throw new ControlError("Контрольная сумма конфигурации образа не совпадает.");
-        var imageConfig = JsonNode.Parse(bytes.AsSpan(0, read))!.AsObject();
-        var settings = imageConfig["config"]!.AsObject();
-        var labels = settings["Labels"]?.AsObject() ?? new JsonObject();
-        var contracts = (Maybe(labels, "io.fll.worker.contracts") ?? "").Split(',');
-        var revision = Maybe(labels, "org.opencontainers.image.revision") ?? "";
-        var entrypoint = Array(settings, "Entrypoint").Select(entry => entry?.ToString());
+        var imageConfig = JsonSerializer.Deserialize<ImageConfiguration>(bytes.AsSpan(0, read))!;
+        var settings = imageConfig.Config;
+        var labels = settings.Labels ?? new Dictionary<string, string>();
+        var contracts = (labels.GetValueOrDefault("io.fll.worker.contracts") ?? "").Split(',');
+        var revision = labels.GetValueOrDefault("org.opencontainers.image.revision") ?? "";
+        var entrypoint = settings.Entrypoint ?? [];
         var dotnet = contracts.Contains("alignment-worker-dotnet-v1");
         var validEntry = dotnet
-            ? entrypoint.SequenceEqual(["/opt/book-worker/ForeignLanguageLearner.PrivateCloud"]) && Array(settings, "Cmd").Select(entry => entry?.ToString()).SequenceEqual(["worker"])
+            ? entrypoint.SequenceEqual(["/opt/book-worker/ForeignLanguageLearner.PrivateCloud"]) && (settings.Cmd ?? []).SequenceEqual(["worker"])
             : entrypoint.SequenceEqual(["python", "tools/subtitle-aligner/worker/worker.py"]);
-        if (Maybe(imageConfig, "os") != "linux" || Maybe(imageConfig, "architecture") != "amd64" || !validEntry ||
+        if (imageConfig.Os != "linux" || imageConfig.Architecture != "amd64" || !validEntry ||
             !Regex.IsMatch(revision, @"\A[a-f0-9]{40}\z") || !contracts.Contains("alignment-input-v1") ||
             (book && (!contracts.Contains("book-queue-v1") || !contracts.Contains("catalog-chapters-v1") || (dotnet && !contracts.Contains("book-worker-dotnet-v1")))))
             throw new ControlError("Выбранный образ не подтверждает контракт обработчика. Соберите его командой alignment-image и укажите digest.");
-        return new JsonObject
-        {
-            ["digest"] = digest, ["contracts"] = JsonSerializer.SerializeToNode(contracts), ["source_revision"] = revision, ["platform"] = "linux/amd64",
-        };
+        return new WorkerImageCheck(digest, contracts, revision, "linux/amd64");
 
-        async Task<JsonObject> ImageManifest(string requested)
+        async Task<ImageManifest> ImageManifest(string requested)
         {
             if (!IsDigest(requested)) throw new ControlError("Некорректный digest манифеста.");
-            var reply = await Cli.Json("ecr", "batch-get-image", "--registry-id", config.Account,
+            var reply = await Cli.Json<EcrImages>("ecr", "batch-get-image", "--registry-id", config.Account,
                 "--repository-name", repository, "--image-ids", $"imageDigest={requested}");
-            var image = Objects(reply, "images").SingleOrDefault();
-            if (Array(reply, "failures").Count != 0 || image?["imageId"]?["imageDigest"]?.ToString() != requested)
+            var image = (reply.Images ?? []).SingleOrDefault();
+            if ((reply.Failures?.Count ?? 0) != 0 || image?.ImageId?.ImageDigest != requested)
                 throw new ControlError("Не удалось прочитать закреплённый образ в ECR.");
-            return JsonNode.Parse(Value(image, "imageManifest"))!.AsObject();
+            return JsonSerializer.Deserialize<ImageManifest>(Required(image.ImageManifest, "imageManifest"))!;
         }
     }
 
@@ -212,11 +199,10 @@ internal sealed class ControlAws(string root, ControlConfig config)
         return url;
     }
 
-    public static string Endpoint(JsonArray snapshot)
+    public static string Endpoint(IEnumerable<StackSnapshot> snapshot)
     {
-        var output = snapshot.OfType<JsonObject>().Where(row => Maybe(row, "status") != "NOT_DEPLOYED" &&
-            Maybe(row, "name") is ControlConfig.Operator or ControlConfig.Foundation).Select(row => row["outputs"]?["ApiUrl"]?.ToString())
-            .FirstOrDefault(uri => uri is not null);
+        var output = snapshot.Where(row => row.Status != "NOT_DEPLOYED" && row.Name is ControlConfig.Operator or ControlConfig.Foundation)
+            .Select(row => row.Outputs.GetValueOrDefault("ApiUrl")).FirstOrDefault(uri => uri is not null);
         if (!Uri.TryCreate(output, UriKind.Absolute, out var url) || url.Scheme != "https" || url.Port != 443 ||
             url.UserInfo.Length != 0 || url.Query.Length != 0 || url.Fragment.Length != 0 || url.AbsolutePath != "/" ||
             !url.Host.EndsWith($".execute-api.{ControlConfig.Region}.amazonaws.com", StringComparison.Ordinal))
@@ -224,14 +210,17 @@ internal sealed class ControlAws(string root, ControlConfig config)
         return url.GetLeftPart(UriPartial.Authority);
     }
 
-    public static void RequireDeployable(JsonArray snapshot)
+    public static void RequireDeployable(IEnumerable<StackSnapshot> snapshot)
     {
-        if (snapshot.OfType<JsonObject>().Any(row => !DeployableStates.Contains(Value(row, "status"))))
+        if (snapshot.Any(row => !DeployableStates.Contains(row.Status)))
             throw new ControlError("Один из стеков занят или требует восстановления в CloudFormation.");
     }
 
-    public static JsonObject Map(JsonObject obj, string field, string key, string value) =>
-        new(Objects(obj, field).Select(row => KeyValuePair.Create<string, JsonNode?>(Value(row, key), row[value]?.DeepClone())));
+    public static Dictionary<string, string?> Tags(CloudFormationStack stack) =>
+        (stack.Tags ?? []).ToDictionary(row => Required(row.Key, "Key"), row => row.Value, StringComparer.Ordinal);
+
+    public static Dictionary<string, string?> Outputs(CloudFormationStack stack) =>
+        (stack.Outputs ?? []).ToDictionary(row => Required(row.OutputKey, "OutputKey"), row => row.OutputValue, StringComparer.Ordinal);
 
     public static string Safe(Exception error) => error is ControlError ? error.Message
         : error is ExternalCommandException command ? Regex.Match(command.Diagnostic, @"\(([A-Za-z0-9]+)\)").Groups[1].Value is { Length: > 0 } code
@@ -242,3 +231,65 @@ internal sealed class ControlAws(string root, ControlConfig config)
 
     private static bool IsDigest(string value) => Regex.IsMatch(value, @"\Asha256:[a-f0-9]{64}\z");
 }
+
+/// <summary>A row of the deployment snapshot: the state of one expected stack. It is shown in the panel and stored in plans as
+/// <c>baseline</c>/<c>before</c>/<c>after</c>; plans compare snapshots by canonical fingerprint. Absent stacks have only name, status,
+/// empty tags and outputs.</summary>
+internal sealed record StackSnapshot
+{
+    [JsonPropertyName("name")] public required string Name { get; init; }
+    [JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Id { get; init; }
+    [JsonPropertyName("status")] public required string Status { get; init; }
+    [JsonPropertyName("updated_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? UpdatedAt { get; init; }
+    [JsonPropertyName("template_hash"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? TemplateHash { get; init; }
+    [JsonPropertyName("tags")] public required IReadOnlyDictionary<string, string?> Tags { get; init; }
+    [JsonPropertyName("outputs")] public required IReadOnlyDictionary<string, string?> Outputs { get; init; }
+}
+
+/// <summary><c>/api/status</c> when AWS is reachable.</summary>
+internal sealed record StackStatusReport(
+    [property: JsonPropertyName("account_id")] string AccountId,
+    [property: JsonPropertyName("region")] string Region,
+    [property: JsonPropertyName("deployment_mode")] string DeploymentMode,
+    [property: JsonPropertyName("stacks")] IReadOnlyList<StackSnapshot> Stacks,
+    [property: JsonPropertyName("alarms")] IReadOnlyList<AlarmState> Alarms,
+    [property: JsonPropertyName("checked_at")] string CheckedAt)
+{
+    [JsonPropertyName("configured"), JsonPropertyOrder(-1)] public bool Configured => true;
+}
+
+internal sealed record AlarmState([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("state")] string State);
+
+/// <summary><c>/api/readiness</c>.</summary>
+internal sealed record ReadinessReport(
+    [property: JsonPropertyName("cases")] IReadOnlyList<IReadinessCase> Cases,
+    [property: JsonPropertyName("ready")] bool Ready,
+    [property: JsonPropertyName("note")] string Note);
+
+/// <summary>A readiness check. Passed and failed rows keep their historical field order.</summary>
+[JsonDerivedType(typeof(PassedCase)), JsonDerivedType(typeof(FailedCase))]
+internal interface IReadinessCase
+{
+    string State { get; }
+}
+
+internal sealed record PassedCase(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("detail")] string Detail) : IReadinessCase
+{
+    [JsonPropertyName("state")] public string State => "passed";
+}
+
+internal sealed record FailedCase(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("detail"), JsonPropertyOrder(1)] string Detail) : IReadinessCase
+{
+    [JsonPropertyName("state")] public string State => "failed";
+}
+
+/// <summary>A verified worker image, stored in operations as <c>worker_image</c>.</summary>
+internal sealed record WorkerImageCheck(
+    [property: JsonPropertyName("digest")] string Digest,
+    [property: JsonPropertyName("contracts")] IReadOnlyList<string> Contracts,
+    [property: JsonPropertyName("source_revision")] string SourceRevision,
+    [property: JsonPropertyName("platform")] string Platform);

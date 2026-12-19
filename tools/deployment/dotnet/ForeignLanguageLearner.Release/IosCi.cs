@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace ForeignLanguageLearner.Release;
@@ -18,18 +18,18 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
     private string Build => Path.Combine(root, "build");
     private string PlanFile => Path.Combine(Build, "test-shards.json");
 
-    internal static JsonObject Plan(JsonObject enumeration, string revision, string version, bool includeUi)
+    internal static TestPlan Plan(TestEnumeration enumeration, string revision, string version, bool includeUi)
     {
-        if (enumeration["errors"] is JsonArray { Count: > 0 } || enumeration["values"] is not JsonArray { Count: > 0 } values)
+        if (enumeration.Errors is { Count: > 0 } || enumeration.Values is not { Count: > 0 } values)
             throw new InvalidDataException("Xcode could not enumerate the complete test suite");
         var identifiers = new List<string>();
-        foreach (var configuration in values.Select(value => value!.AsObject()))
+        foreach (var configuration in values)
         {
-            if (configuration["disabledTests"] is JsonArray { Count: > 0 })
+            if (configuration.DisabledTests is { Count: > 0 })
                 throw new InvalidDataException("Disabled tests must not disappear from required CI coverage");
-            foreach (var test in configuration["enabledTests"]!.AsArray())
+            foreach (var test in configuration.EnabledTests!)
             {
-                var identifier = test!["identifier"]!.GetValue<string>();
+                var identifier = test.Identifier!;
                 if (identifier.EndsWith("()", StringComparison.Ordinal)) identifier = identifier[..^2];
                 if (!Regex.IsMatch(identifier, @"\A[A-Za-z_][A-Za-z_0-9]*/[A-Za-z_][A-Za-z_0-9]*/test[A-Za-z_0-9]*\z"))
                     throw new InvalidDataException("Unsupported XCTest identifier");
@@ -41,47 +41,49 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
             throw new InvalidDataException("Duplicate, empty or unexpected test targets");
         var ui = identifiers.Where(id => id.StartsWith(Ui + "/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
         if (includeUi && ui.Length < UiShards) throw new InvalidDataException("Not enough UI tests for nonempty shards");
-        var shards = new JsonObject { ["unit"] = Array(identifiers.Where(id => id.StartsWith(Unit + "/", StringComparison.Ordinal)).Order(StringComparer.Ordinal)) };
+        var shards = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["unit"] = identifiers.Where(id => id.StartsWith(Unit + "/", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray(),
+        };
         if (includeUi)
             for (var index = 0; index < UiShards; index++)
-                shards[$"ui-{index + 1}"] = Array(ui.Where((_, position) => position % UiShards == index));
-        return new JsonObject { ["schema_version"] = 1, ["revision"] = revision, ["xcode_version"] = version, ["architecture"] = Architecture, ["shards"] = shards };
+                shards[$"ui-{index + 1}"] = ui.Where((_, position) => position % UiShards == index).ToArray();
+        return new TestPlan(1, revision, version, Architecture, shards);
     }
 
-    internal static string[] ValidateShard(JsonObject plan, string shard, string revision, string version)
+    internal static string[] ValidateShard(TestPlan plan, string shard, string revision, string version)
     {
-        if (plan["schema_version"]?.GetValue<int>() != 1 || plan["revision"]?.ToString() != revision ||
-            plan["xcode_version"]?.ToString() != version || plan["architecture"]?.ToString() != Architecture)
+        if (plan.SchemaVersion != 1 || plan.Revision != revision || plan.XcodeVersion != version || plan.Architecture != Architecture)
             throw new InvalidDataException("Test products belong to a different commit, architecture or Xcode build");
-        if (plan["shards"]?[shard] is not JsonArray { Count: > 0 } tests)
+        if (plan.Shards?.GetValueOrDefault(shard) is not { Count: > 0 } tests)
             throw new InvalidDataException("Unknown or empty test shard");
-        var ids = tests.Select(test => test!.GetValue<string>()).ToArray();
+        var ids = tests.ToArray();
         if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Length) throw new InvalidDataException("Duplicate test shard identifiers");
         return ids;
     }
 
-    internal static JsonObject TargetEnumeration(JsonObject value, string target)
+    internal static TestEnumeration TargetEnumeration(TestEnumeration value, string target)
     {
-        if (value["errors"] is JsonArray { Count: > 0 } errors)
+        if (value.Errors is { Count: > 0 } errors)
         {
-            if (errors.All(error => error is JsonValue entry && entry.TryGetValue<string>(out var text) && text.Contains("Lost connection to testmanagerd", StringComparison.Ordinal)))
-                throw new DiscoveryBootstrapException(errors.ToJsonString());
-            throw new InvalidDataException("Xcode enumeration failed: " + errors.ToJsonString());
+            if (errors.All(error => error.Contains("Lost connection to testmanagerd", StringComparison.Ordinal)))
+                throw new DiscoveryBootstrapException(JsonSerializer.Serialize(errors));
+            throw new InvalidDataException("Xcode enumeration failed: " + JsonSerializer.Serialize(errors));
         }
-        var enabled = new JsonArray();
-        foreach (var configuration in value["values"]?.AsArray() ?? [])
+        var enabled = new List<EnumeratedTest>();
+        foreach (var configuration in value.Values ?? [])
         {
-            if ((configuration!["disabledTests"]?.AsArray() ?? []).Any(test => test!["identifier"]!.ToString().StartsWith(target + "/", StringComparison.Ordinal)))
+            if ((configuration.DisabledTests ?? []).Any(test => test.Identifier!.StartsWith(target + "/", StringComparison.Ordinal)))
                 throw new InvalidDataException("Selected target contains disabled tests");
-            foreach (var test in configuration["enabledTests"]?.AsArray() ?? [])
+            foreach (var test in configuration.EnabledTests ?? [])
             {
-                if (!test!["identifier"]!.ToString().StartsWith(target + "/", StringComparison.Ordinal))
+                if (!test.Identifier!.StartsWith(target + "/", StringComparison.Ordinal))
                     throw new InvalidDataException("Unexpected selected test bundle");
-                enabled.Add(test.DeepClone());
+                enabled.Add(test);
             }
         }
         if (enabled.Count == 0) throw new InvalidDataException("Empty target enumeration");
-        return new JsonObject { ["errors"] = new JsonArray(), ["values"] = new JsonArray(new JsonObject { ["enabledTests"] = enabled, ["disabledTests"] = new JsonArray() }) };
+        return new TestEnumeration([], [new TestConfiguration(enabled, [])]);
     }
 
     internal static string Xctestrun(string products)
@@ -90,12 +92,9 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         return files.Length == 1 ? files[0] : throw new InvalidDataException("Expected one .xctestrun; clean build products after changing Xcode");
     }
 
-    internal static void ValidateCompiledTargets(JsonObject plist)
+    internal static void ValidateCompiledTargets(XctestRun plist)
     {
-        IEnumerable<JsonObject> targets = plist["TestConfigurations"] is JsonArray configurations
-            ? configurations.SelectMany(config => (config!["TestTargets"]?.AsArray() ?? []).Select(target => target!.AsObject()))
-            : plist.Select(pair => pair.Value).OfType<JsonObject>().Where(target => target.ContainsKey("TestBundlePath"));
-        if (!targets.Select(target => target["BlueprintName"]?.ToString()).ToHashSet(StringComparer.Ordinal).SetEquals([Unit, Ui]))
+        if (!plist.Targets().Select(target => target.BlueprintName).ToHashSet(StringComparer.Ordinal).SetEquals([Unit, Ui]))
             throw new InvalidDataException("Update CI for the compiled test targets");
     }
 
@@ -137,7 +136,7 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
     private async Task<string> CompiledRun(string derived)
     {
         var file = Xctestrun(Path.Combine(derived, "Build", "Products"));
-        var plist = ApplePlist.Parse(await Command(["plutil", "-convert", "xml1", "-o", "-", file], true));
+        var plist = ApplePlist.Parse<XctestRun>(await Command(["plutil", "-convert", "xml1", "-o", "-", file], true));
         ValidateCompiledTargets(plist);
         return file;
     }
@@ -147,18 +146,15 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         File.Delete(PlanFile);
         File.Delete(Path.Combine(Build, "test-enumeration.json"));
         var run = await CompiledRun(derived);
-        var values = new JsonArray();
+        var values = new List<TestConfiguration>();
         foreach (var target in includeUi ? new[] { Ui, Unit } : [Unit])
-        {
-            var enumeration = await Discover(run, target);
-            foreach (var value in enumeration["values"]!.AsArray()) values.Add(value!.DeepClone());
-        }
-        var combined = new JsonObject { ["errors"] = new JsonArray(), ["values"] = values };
+            values.AddRange((await Discover(run, target)).Values ?? []);
+        var combined = new TestEnumeration([], values);
         Write(Path.Combine(Build, "test-enumeration.json"), combined);
         await Freeze(combined, includeUi);
     }
 
-    private async Task<JsonObject> Discover(string run, string target)
+    private async Task<TestEnumeration> Discover(string run, string target)
     {
         for (var attempt = 1; attempt <= 2; attempt++)
         {
@@ -169,7 +165,7 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         throw new InvalidOperationException("Unreachable discovery loop");
     }
 
-    private async Task<JsonObject> Enumerate(string run, string target, string simulator, int attempt)
+    private async Task<TestEnumeration> Enumerate(string run, string target, string simulator, int attempt)
     {
         var prefix = $"{target}-{attempt}-{Guid.NewGuid():N}"[..(target.Length + 12)];
         var file = Path.Combine(Build, $"test-enumeration-{prefix}.json");
@@ -188,34 +184,34 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
             RequireSuccess(result);
             throw new InvalidDataException("Xcode did not write the discovery manifest");
         }
-        var enumeration = TargetEnumeration(Read(file), target);
+        var enumeration = TargetEnumeration(Read<TestEnumeration>(file), target);
         RequireSuccess(result);
         return enumeration;
     }
 
-    private async Task Freeze(JsonObject enumeration, bool includeUi)
+    private async Task Freeze(TestEnumeration enumeration, bool includeUi)
     {
         var plan = Plan(enumeration, await Command(["git", "rev-parse", "HEAD"], true), await Command(["xcodebuild", "-version"], true), includeUi);
         Write(PlanFile, plan);
         if (Environment.GetEnvironmentVariable("GITHUB_OUTPUT") is { Length: > 0 } output)
         {
-            var matrix = new JsonObject { ["include"] = new JsonArray(plan["shards"]!.AsObject().Select(pair => (JsonNode)new JsonObject { ["shard"] = pair.Key }).ToArray()) };
-            File.AppendAllText(output, "matrix=" + matrix.ToJsonString() + "\n");
+            var matrix = new ShardMatrix(plan.Shards!.Keys.Select(shard => new ShardMatrixEntry(shard)).ToArray());
+            File.AppendAllText(output, "matrix=" + JsonSerializer.Serialize(matrix) + "\n");
         }
     }
 
     private async Task Package(string derived)
     {
-        var plan = Read(PlanFile);
+        var plan = Read<TestPlan>(PlanFile);
         var revision = await Command(["git", "rev-parse", "HEAD"], true);
         var version = await Command(["xcodebuild", "-version"], true);
-        foreach (var pair in plan["shards"]!.AsObject()) ValidateShard(plan, pair.Key, revision, version);
+        foreach (var shard in plan.Shards!.Keys) ValidateShard(plan, shard, revision, version);
         await Command(["tar", "-czf", Path.Combine(Build, "ios-test-products.tar.gz"), "-C", Path.Combine(derived, "Build"), "Products", "-C", Build, "test-shards.json"]);
     }
 
     private async Task RunShard(string bundle, string shard, string? simulator = null, string? planPath = null)
     {
-        var plan = Read(planPath ?? Path.Combine(bundle, "test-shards.json"));
+        var plan = Read<TestPlan>(planPath ?? Path.Combine(bundle, "test-shards.json"));
         var tests = ValidateShard(plan, shard, await Command(["git", "rev-parse", "HEAD"], true), await Command(["xcodebuild", "-version"], true));
         var run = Xctestrun(Path.Combine(bundle, "Products"));
         var results = Path.Combine(Build, $"Tests-{shard}.xcresult");
@@ -229,7 +225,7 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         {
             var summary = await Command(["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", results, "--compact"], true);
             File.WriteAllText(Path.Combine(Build, $"summary-{shard}.json"), summary + "\n");
-            if (JsonNode.Parse(summary)!["totalTestCount"]!.GetValue<int>() != tests.Length) throw new InvalidDataException("Incomplete test shard");
+            if (JsonSerializer.Deserialize<XcresultSummary>(summary)!.TotalTestCount != tests.Length) throw new InvalidDataException("Incomplete test shard");
         }
         else if (result.ExitCode == 0) throw new InvalidDataException("No test results were produced");
         RequireSuccess(result);
@@ -242,7 +238,7 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         {
             await using var simulator = await Prepare("unit", attempt == 1 ? () => Compile(derived) : null);
             var run = await CompiledRun(derived);
-            JsonObject enumeration;
+            TestEnumeration enumeration;
             try { enumeration = await Enumerate(run, Unit, simulator.Id, attempt); }
             catch (DiscoveryBootstrapException error) when (attempt == 1) { Console.WriteLine(error.Message); continue; }
             await Freeze(enumeration, false);
@@ -253,29 +249,29 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
 
     internal async Task<Simulator> Prepare(string label, Func<Task>? duringBoot = null, bool reuseAvailable = false)
     {
-        var devices = JsonNode.Parse(await Command(["xcrun", "simctl", "list", "devices", "available", "-j"], true))!["devices"]!.AsObject();
+        var devices = JsonSerializer.Deserialize<SimulatorDevices>(await Command(["xcrun", "simctl", "list", "devices", "available", "-j"], true))!.Devices;
         var requested = requestedSimulator ?? Environment.GetEnvironmentVariable("SIMULATOR_ID");
         var selected = devices.OrderByDescending(pair => pair.Key, StringComparer.Ordinal).Where(pair => pair.Key.Contains("iOS", StringComparison.Ordinal))
-            .SelectMany(pair => pair.Value!.AsArray().Select(device => (Runtime: pair.Key, Device: device!.AsObject())))
-            .FirstOrDefault(candidate => requested is { Length: > 0 } ? candidate.Device["udid"]!.ToString() == requested
-                : candidate.Device["name"]!.ToString().StartsWith("iPhone", StringComparison.Ordinal));
+            .SelectMany(pair => pair.Value.Select(device => (Runtime: pair.Key, Device: device)))
+            .FirstOrDefault(candidate => requested is { Length: > 0 } ? candidate.Device.Udid == requested
+                : candidate.Device.Name.StartsWith("iPhone", StringComparison.Ordinal));
         if (selected.Device is null) throw new InvalidDataException("No matching available iPhone simulator");
         var owned = string.IsNullOrEmpty(requested) && !reuseAvailable;
-        var sid = selected.Device["udid"]!.ToString();
+        var sid = selected.Device.Udid;
         if (owned)
         {
-            var type = selected.Device["deviceTypeIdentifier"]?.ToString();
+            var type = selected.Device.DeviceTypeIdentifier;
             if (type is null)
             {
-                var types = JsonNode.Parse(await Command(["xcrun", "simctl", "list", "devicetypes", "-j"], true))!["devicetypes"]!.AsArray();
-                type = types.First(item => item!["name"]!.ToString() == selected.Device["name"]!.ToString())!["identifier"]!.ToString();
+                var types = JsonSerializer.Deserialize<SimulatorDeviceTypes>(await Command(["xcrun", "simctl", "list", "devicetypes", "-j"], true))!.DeviceTypes;
+                type = types.First(item => item.Name == selected.Device.Name).Identifier;
             }
             sid = await Command(["xcrun", "simctl", "create", $"FLL CI {label}-{Guid.NewGuid():N}", type, selected.Runtime], true, 60);
         }
         var simulator = new Simulator(this, sid, owned);
         try
         {
-            if (owned || selected.Device["state"]!.ToString() == "Shutdown") await Command(["xcrun", "simctl", "boot", sid], false, 60);
+            if (owned || selected.Device.State == "Shutdown") await Command(["xcrun", "simctl", "boot", sid], false, 60);
             if (duringBoot is not null) await duringBoot();
             await Command(["xcrun", "simctl", "bootstatus", sid, "-b"], false, 600);
             return simulator;
@@ -334,21 +330,99 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         return new CommandResult(process.ExitCode, await output);
     }
 
-    private static JsonArray Array(IEnumerable<string> strings) => new(strings.Select(text => (JsonNode?)JsonValue.Create(text)).ToArray());
-    private static JsonObject Read(string file) => JsonNode.Parse(File.ReadAllText(file))!.AsObject();
-    private static void Write(string file, JsonNode value) => File.WriteAllText(file, value.ToJsonString(JsonOptions) + "\n");
+    private static T Read<T>(string file) => JsonSerializer.Deserialize<T>(File.ReadAllText(file)) ?? throw new InvalidDataException($"Empty {Path.GetFileName(file)}");
+    private static void Write<T>(string file, T value) => File.WriteAllText(file, JsonSerializer.Serialize(value, JsonOptions) + "\n");
 
-    internal static void RequireResults(JsonObject results)
+    /// <summary>Checks the GitHub Actions <c>needs</c> context (<c>CI_JOB_RESULTS</c>) of the aggregate CI gate.</summary>
+    internal static void RequireResults(string json)
     {
-        foreach (var pair in results) Console.WriteLine($"{pair.Key} {pair.Value?["result"]}");
-        if (results["changes"]?["result"]?.ToString() != "success" || results["alignment-backend"]?["result"]?.ToString() != "success" || results["ios-release"]?["result"]?.ToString() != "success")
+        var results = JsonSerializer.Deserialize<Dictionary<string, CiJobResult?>>(json) ?? throw new InvalidDataException("Missing CI job results");
+        foreach (var pair in results) Console.WriteLine($"{pair.Key} {pair.Value?.Result}");
+        string? Result(string job) => results.GetValueOrDefault(job)?.Result;
+        string? Output(string name) => results.GetValueOrDefault("changes")?.Outputs?.GetValueOrDefault(name);
+        if (Result("changes") != "success" || Result("alignment-backend") != "success" || Result("ios-release") != "success")
             throw new InvalidDataException("Required change detection, backend tests or device release did not pass");
-        var build = results["changes"]?["outputs"]?["run_ios_tests"]?.ToString();
-        var ui = results["changes"]?["outputs"]?["run_ui"]?.ToString();
+        var build = Output("run_ios_tests");
+        var ui = Output("run_ui");
         if (build is not ("true" or "false") || ui is not ("true" or "false") || ui == "true" && build != "true")
             throw new InvalidDataException("Invalid iOS test selection");
-        if (results["ios-build"]?["result"]?.ToString() != (build == "true" ? "success" : "skipped") ||
-            results["ios-tests"]?["result"]?.ToString() != (ui == "true" ? "success" : "skipped"))
+        if (Result("ios-build") != (build == "true" ? "success" : "skipped") ||
+            Result("ios-tests") != (ui == "true" ? "success" : "skipped"))
             throw new InvalidDataException("Required iOS test build or shards did not pass");
     }
+}
+
+/// <summary><c>xcodebuild -enumerate-tests -test-enumeration-format json</c> output, also written as <c>test-enumeration.json</c>.</summary>
+internal sealed record TestEnumeration(
+    [property: JsonPropertyName("errors")] IReadOnlyList<string>? Errors,
+    [property: JsonPropertyName("values")] IReadOnlyList<TestConfiguration>? Values);
+
+internal sealed record TestConfiguration(
+    [property: JsonPropertyName("enabledTests")] IReadOnlyList<EnumeratedTest>? EnabledTests,
+    [property: JsonPropertyName("disabledTests")] IReadOnlyList<EnumeratedTest>? DisabledTests);
+
+internal sealed record EnumeratedTest
+{
+    [JsonPropertyName("identifier")] public string? Identifier { get; init; }
+
+    /// <summary>Other per-test fields Xcode may add; they are copied unchanged into <c>test-enumeration.json</c>.</summary>
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Other { get; init; }
+}
+
+/// <summary>Frozen test plan, <c>test-shards.json</c>; it is packed with the test products and checked before every shard run.</summary>
+internal sealed record TestPlan(
+    [property: JsonPropertyName("schema_version")] int SchemaVersion,
+    [property: JsonPropertyName("revision")] string? Revision,
+    [property: JsonPropertyName("xcode_version")] string? XcodeVersion,
+    [property: JsonPropertyName("architecture")] string? Architecture,
+    [property: JsonPropertyName("shards")] IReadOnlyDictionary<string, IReadOnlyList<string>>? Shards);
+
+/// <summary>GitHub Actions matrix printed to <c>GITHUB_OUTPUT</c>.</summary>
+internal sealed record ShardMatrix([property: JsonPropertyName("include")] IReadOnlyList<ShardMatrixEntry> Include);
+
+internal sealed record ShardMatrixEntry([property: JsonPropertyName("shard")] string Shard);
+
+internal sealed record XcresultSummary([property: JsonPropertyName("totalTestCount")] int TotalTestCount);
+
+internal sealed record SimulatorDevices([property: JsonPropertyName("devices")] IReadOnlyDictionary<string, IReadOnlyList<SimulatorDevice>> Devices);
+
+internal sealed record SimulatorDevice
+{
+    [JsonPropertyName("name")] public required string Name { get; init; }
+    [JsonPropertyName("udid")] public required string Udid { get; init; }
+    [JsonPropertyName("deviceTypeIdentifier")] public string? DeviceTypeIdentifier { get; init; }
+    [JsonPropertyName("state")] public string? State { get; init; }
+}
+
+internal sealed record SimulatorDeviceTypes([property: JsonPropertyName("devicetypes")] IReadOnlyList<SimulatorDeviceType> DeviceTypes);
+
+internal sealed record SimulatorDeviceType(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("identifier")] string Identifier);
+
+/// <summary>A job of the GitHub Actions <c>needs</c> context.</summary>
+internal sealed record CiJobResult(
+    [property: JsonPropertyName("result")] string? Result,
+    [property: JsonPropertyName("outputs")] IReadOnlyDictionary<string, string>? Outputs);
+
+/// <summary>A compiled <c>.xctestrun</c>: format 2 lists targets under <c>TestConfigurations</c>; format 1 keys each target by name at
+/// the top level next to <c>__xctestrun_metadata__</c>, so those entries are an open map and only dictionaries with a
+/// <c>TestBundlePath</c> are targets.</summary>
+internal sealed record XctestRun
+{
+    [JsonPropertyName("TestConfigurations")] public IReadOnlyList<XctestConfiguration>? TestConfigurations { get; init; }
+    [JsonExtensionData] public Dictionary<string, JsonElement>? TopLevel { get; init; }
+
+    public IEnumerable<XctestTarget> Targets() => TestConfigurations is { } configurations
+        ? configurations.SelectMany(configuration => configuration.TestTargets ?? [])
+        : (TopLevel ?? []).Values.Where(value => value.ValueKind == JsonValueKind.Object).Select(value => value.Deserialize<XctestTarget>()!)
+            .Where(target => target.TestBundlePath is not null);
+}
+
+internal sealed record XctestConfiguration([property: JsonPropertyName("TestTargets")] IReadOnlyList<XctestTarget>? TestTargets);
+
+internal sealed record XctestTarget
+{
+    [JsonPropertyName("BlueprintName")] public string? BlueprintName { get; init; }
+    [JsonPropertyName("TestBundlePath")] public string? TestBundlePath { get; init; }
 }

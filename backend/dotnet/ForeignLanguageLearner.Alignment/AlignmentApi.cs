@@ -1,10 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Amazon.S3.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.Alignment;
 
@@ -13,7 +11,7 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
 {
     private long Now => clock.GetUtcNow().ToUnixTimeSeconds();
 
-    public async Task<(int Status, JsonObject Body)> Handle(CloudRequest request, string route, string? owner,
+    public async Task<(int Status, AlignmentResponse Body)> Handle(CloudRequest request, string route, string? owner,
         PaidAlignmentAccess? access, CancellationToken cancellation)
     {
         if (route is "POST /v1/alignments" or "POST /v2/alignments") return await Create(request, owner, access, cancellation);
@@ -28,7 +26,7 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
             return (200, await UploadUrls(job, request.Body(16384, "null")));
         }
         if (route.EndsWith("/complete-upload", StringComparison.Ordinal) && route.StartsWith("POST ", StringComparison.Ordinal))
-            return (200, job["upload_complete"]?.GetValue<bool>() == true
+            return (200, job.UploadComplete == true
                 ? await UploadStatus(job, cancellation) : await Complete(job, request.Body(16384, "null"), cancellation));
         if (route.EndsWith("/start", StringComparison.Ordinal) && route.StartsWith("POST ", StringComparison.Ordinal))
             return (202, await Start(job, request.Body(16384, "null"), access, cancellation));
@@ -41,39 +39,44 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
         throw AlignmentRequest.NotFound();
     }
 
-    private async Task<(int, JsonObject)> Create(CloudRequest request, string? owner, PaidAlignmentAccess? access, CancellationToken cancellation)
+    private async Task<(int, AlignmentResponse)> Create(CloudRequest request, string? owner, PaidAlignmentAccess? access, CancellationToken cancellation)
     {
         if (access is not null) await access.Current(Now, cancellation);
         Accepting();
         var idem = AlignmentRequest.Idempotency(request.Header("Idempotency-Key"));
         var hash = access is not null ? $"account#{Hash($"{owner}:{idem}")}" : Authority(request, owner);
         var input = AlignmentRequest.Create(request.Body(16384, "null"), pilot);
-        var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(input));
+        var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(input, AlignmentJson.Wire));
         if (await repo.Idempotency(hash, idem, cancellation) is { } replay) return (200, await Replay(replay));
 
         var now = Now;
         var id = Guid.NewGuid().ToString("D");
-        var audio = input["audio"]!.AsObject();
-        var text = input["text"]!.AsObject();
-        var audioKey = $"jobs/{id}/input/audio.{audio.Text("extension")}";
+        var audioKey = $"jobs/{id}/input/audio.{input.Audio.Extension}";
         var textKey = $"jobs/{id}/input/transcript.txt";
-        var upload = await storage.StartUpload(audioKey, audio.Text("sha256"), cancellation);
-        var job = new JsonObject
+        var upload = await storage.StartUpload(audioKey, input.Audio.Sha256, cancellation);
+        var job = new AlignmentJob
         {
-            ["pk"] = $"JOB#{id}", ["sk"] = "METADATA", ["job_id"] = id, ["schema_version"] = 1, ["access_token_hash"] = hash,
-            ["created_at"] = now, ["updated_at"] = now, ["upload_expires_at"] = now + AlignmentRequest.UploadLifetime,
-            ["delete_after"] = now + (access is null ? AlignmentRequest.RecordLifetime : 90 * 86400),
-            ["status"] = "awaiting_upload", ["revision"] = 1, ["profile_id"] = input.Copy("profile_id"), ["language"] = input.Copy("language"),
-            ["allow_untimed_words"] = input.Copy("allow_untimed_words"), ["expected_audio_bytes"] = audio.Copy("size_bytes"),
-            ["expected_text_bytes"] = text.Copy("size_bytes"), ["expected_audio_sha256"] = audio.Copy("sha256"), ["expected_text_sha256"] = text.Copy("sha256"),
-            ["multipart_upload_id"] = upload, ["completed_parts"] = new JsonArray(), ["audio_key"] = audioKey, ["text_key"] = textKey,
-            ["execution_name"] = $"alignment-{id}", ["cleanup_pending"] = false, ["admission_released"] = true,
-            ["upload_slot_released"] = false, ["upload_complete"] = false,
+            JobId = id, SchemaVersion = AlignmentJob.SchemaVersion1, AccessTokenHash = hash,
+            CreatedAt = now, UpdatedAt = now, UploadExpiresAt = now + AlignmentRequest.UploadLifetime,
+            DeleteAfter = now + (access is null ? AlignmentRequest.RecordLifetime : 90 * 86400),
+            Status = JobStatus.AwaitingUpload, Revision = 1, ProfileId = input.ProfileId, Language = input.Language,
+            AllowUntimedWords = input.AllowUntimedWords, ExpectedAudioBytes = input.Audio.SizeBytes,
+            ExpectedTextBytes = input.Text.SizeBytes, ExpectedAudioSha256 = input.Audio.Sha256, ExpectedTextSha256 = input.Text.Sha256,
+            MultipartUploadId = upload, CompletedParts = [], AudioKey = audioKey, TextKey = textKey,
+            ExecutionName = $"alignment-{id}", CleanupPending = false, AdmissionReleased = true,
+            UploadSlotReleased = false, UploadComplete = false,
+            OperatorSubject = access is null ? owner : null, OwnerUserId = access is null ? null : owner,
         };
-        if (owner is not null) job[access is null ? "operator_subject" : "owner_user_id"] = owner;
         try
         {
-            await repo.Create(job, idem, fingerprint, now, access is null ? [] : await access.Reserve(job, now, cancellation), cancellation);
+            IReadOnlyList<Amazon.DynamoDBv2.Model.TransactWriteItem> reservation = [];
+            if (access is not null)
+            {
+                var (paid, actions) = await access.Reserve(now, cancellation);
+                job = job with { PaidReservation = paid, PaidSettled = false };
+                reservation = actions;
+            }
+            await repo.Create(job, idem, fingerprint, now, reservation, cancellation);
         }
         catch (Exception) when (!cancellation.IsCancellationRequested)
         {
@@ -84,65 +87,61 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
         }
         return (201, await CreateResponse(job));
 
-        async Task<JsonObject> Replay(JsonObject previous)
+        async Task<AlignmentResponse> Replay(IdempotencyRecord previous)
         {
-            if (previous.Text("request_hash") != fingerprint)
+            if (previous.RequestHash != fingerprint)
                 throw AlignmentRequest.Conflict("IDEMPOTENCY_CONFLICT", "Idempotency key was already used for different content.");
-            var stored = await repo.Get(previous.Text("job_id"), cancellation) ?? throw new AlignmentError("INFRASTRUCTURE_FAILURE", "Idempotency record has no job.", 500);
+            var stored = await repo.Get(previous.JobId, cancellation) ?? throw new AlignmentError("INFRASTRUCTURE_FAILURE", "Idempotency record has no job.", 500);
             return await CreateResponse(stored);
         }
     }
 
-    private async Task<JsonObject> CreateResponse(JsonObject job)
+    private async Task<AlignmentCreateResponse> CreateResponse(AlignmentJob job) => new()
     {
-        var value = new JsonObject
-        {
-            ["job_id"] = job.Copy("job_id"), ["status"] = job.Copy("status"), ["upload_expires_at"] = AlignmentRequest.Iso(job.Number("upload_expires_at")),
-            ["part_size_bytes"] = AlignmentRequest.PartSize, ["part_count"] = AlignmentRequest.Parts(job.Number("expected_audio_bytes")),
-        };
-        if (job.Text("status") == "awaiting_upload") value["text_upload"] = await storage.TextUrl(job.Text("text_key"), job.Text("expected_text_sha256"), Now);
-        return value;
-    }
+        JobId = job.JobId, Status = job.Status, UploadExpiresAt = AlignmentRequest.Iso(job.UploadExpiresAt),
+        PartSizeBytes = AlignmentRequest.PartSize, PartCount = AlignmentRequest.Parts(job.ExpectedAudioBytes),
+        TextUpload = job.Status == JobStatus.AwaitingUpload ? await storage.TextUrl(job.TextKey, job.ExpectedTextSha256, Now) : null,
+    };
 
-    private async Task<JsonObject> UploadUrls(JsonObject job, JsonElement body)
+    private async Task<UploadUrlsResponse> UploadUrls(AlignmentJob job, JsonElement body)
     {
         Accepting();
         CheckUpload(job, "Upload URLs are available only while awaiting upload.");
-        var total = job.Number("expected_audio_bytes");
-        var (numbers, includeText) = AlignmentRequest.PresignParts(body, AlignmentRequest.Parts(total));
-        var parts = new JsonArray();
+        var total = job.ExpectedAudioBytes;
+        var request = AlignmentRequest.PresignParts(body, AlignmentRequest.Parts(total));
+        var parts = new List<PartUpload>();
         var now = Now;
-        foreach (var number in numbers)
-            parts.Add(await storage.PartUrl(job.Text("audio_key"), job.Text("multipart_upload_id"), number, AlignmentRequest.ExpectedPart(total, number), now));
-        var result = new JsonObject { ["parts"] = parts };
-        if (includeText) result["text_upload"] = await storage.TextUrl(job.Text("text_key"), job.Text("expected_text_sha256"), now);
-        return result;
-    }
-
-    private async Task<JsonObject> UploadStatus(JsonObject job, CancellationToken cancellation)
-    {
-        var completed = job["upload_complete"]?.GetValue<bool>() == true;
-        var parts = job.Copy("completed_parts") ?? new JsonArray();
-        if (!completed && job.Text("status") == "awaiting_upload")
+        foreach (var number in request.PartNumbers)
+            parts.Add(await storage.PartUrl(job.AudioKey, job.MultipartUploadId, number, AlignmentRequest.ExpectedPart(total, number), now));
+        return new UploadUrlsResponse
         {
-            try { parts = PartResults(await storage.ListParts(job.Text("audio_key"), job.Text("multipart_upload_id"), cancellation)); }
-            catch (Exception) when (!cancellation.IsCancellationRequested) { parts = new JsonArray(); }
-        }
-        return new JsonObject
-        {
-            ["job_id"] = job.Copy("job_id"), ["upload_complete"] = completed, ["parts"] = parts,
-            ["upload_expires_at"] = AlignmentRequest.Iso(job.Number("upload_expires_at")),
+            Parts = parts, TextUpload = request.IncludeText ? await storage.TextUrl(job.TextKey, job.ExpectedTextSha256, now) : null,
         };
     }
 
-    private async Task<JsonObject> Complete(JsonObject job, JsonElement body, CancellationToken cancellation)
+    private async Task<UploadStatusResponse> UploadStatus(AlignmentJob job, CancellationToken cancellation)
+    {
+        var completed = job.UploadComplete == true;
+        var parts = job.CompletedParts ?? [];
+        if (!completed && job.Status == JobStatus.AwaitingUpload)
+        {
+            try { parts = PartResults(await storage.ListParts(job.AudioKey, job.MultipartUploadId, cancellation)); }
+            catch (Exception) when (!cancellation.IsCancellationRequested) { parts = []; }
+        }
+        return new UploadStatusResponse
+        {
+            JobId = job.JobId, UploadComplete = completed, Parts = parts, UploadExpiresAt = AlignmentRequest.Iso(job.UploadExpiresAt),
+        };
+    }
+
+    private async Task<UploadStatusResponse> Complete(AlignmentJob job, JsonElement body, CancellationToken cancellation)
     {
         CheckUpload(job, "Upload cannot be completed in the current state.");
-        var bytes = job.Number("expected_audio_bytes");
+        var bytes = job.ExpectedAudioBytes;
         var count = AlignmentRequest.Parts(bytes);
         var submitted = AlignmentRequest.CompletedParts(body, count);
-        var key = job.Text("audio_key");
-        var upload = job.Text("multipart_upload_id");
+        var key = job.AudioKey;
+        var upload = job.MultipartUploadId;
         IReadOnlyList<(int Number, string Etag, long Size)>? remote;
         try { remote = await storage.ListParts(key, upload, cancellation); }
         catch (Exception) when (!cancellation.IsCancellationRequested) { remote = null; }
@@ -169,113 +168,105 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
             version = AlignmentArtifacts.Version(head.VersionId);
             remote = submitted.Select(part => (part.Number, part.Etag, AlignmentRequest.ExpectedPart(bytes, part.Number))).ToArray();
         }
-        var text = await storage.Head(job.Text("text_key"), null, cancellation);
-        if (head.ContentLength != bytes || text.ContentLength != job.Number("expected_text_bytes"))
+        var text = await storage.Head(job.TextKey, null, cancellation);
+        if (head.ContentLength != bytes || text.ContentLength != job.ExpectedTextBytes)
             throw new AlignmentError("CHECKSUM_MISMATCH", "Uploaded object sizes do not match the declaration.", 409);
         var updated = await repo.CompleteUploads(job, version, AlignmentArtifacts.Version(text.VersionId), PartResults(remote), Now, cancellation);
         return await UploadStatus(updated, cancellation);
     }
 
-    private async Task<JsonObject> Start(JsonObject job, JsonElement body, PaidAlignmentAccess? paid, CancellationToken cancellation)
+    private async Task<JobStatusResponse> Start(AlignmentJob job, JsonElement body, PaidAlignmentAccess? paid, CancellationToken cancellation)
     {
         Accepting();
         Empty(body, "Start request must have an empty JSON object.");
-        if (job.Text("status") != "awaiting_upload") return Status(job);
-        if (job["upload_complete"]?.GetValue<bool>() != true)
+        if (job.Status != JobStatus.AwaitingUpload) return Status(job);
+        if (job.UploadComplete != true)
             throw AlignmentRequest.Conflict("UPLOAD_INCOMPLETE", "Both inputs must be completed before start.");
         var now = Now;
-        var canonical = CanonicalJson.Serialize(JsonSerializer.SerializeToElement(new JsonObject
+        var canonical = CanonicalJson.Serialize(JsonSerializer.SerializeToElement(new AlignmentExecutionInput
         {
-            ["schema_version"] = 1, ["job_id"] = job.Copy("job_id"), ["bucket"] = storage.Bucket,
-            ["profile_id"] = job.Copy("profile_id"), ["language"] = job.Copy("language"), ["allow_untimed_words"] = job.Copy("allow_untimed_words"),
-            ["audio"] = Input("audio"), ["text"] = Input("text"),
-        }));
+            SchemaVersion = 1, JobId = job.JobId, Bucket = storage.Bucket, ProfileId = job.ProfileId, Language = job.Language,
+            AllowUntimedWords = job.AllowUntimedWords,
+            Audio = new ExecutionFile { Key = job.AudioKey, VersionId = job.AudioVersionId, SizeBytes = job.ExpectedAudioBytes, Sha256 = job.ExpectedAudioSha256 },
+            Text = new ExecutionFile { Key = job.TextKey, VersionId = job.TextVersionId, SizeBytes = job.ExpectedTextBytes, Sha256 = job.ExpectedTextSha256 },
+        }, AlignmentJson.Wire));
         var checks = paid is null ? [] : paid.Checks((await paid.Current(now, cancellation)).Subscription, now);
         var current = await repo.Start(job, canonical, machine, now, checks, cancellation);
-        if (current.Text("status") == "starting" && current["execution_arn"] is null)
+        if (current.Status == JobStatus.Starting && current.ExecutionArn is null)
         {
-            var arn = await workflow.Start(current.Text("execution_name"), current.Text("canonical_execution_input"), cancellation);
+            var arn = await workflow.Start(current.ExecutionName, current.CanonicalExecutionInput!, cancellation);
             await repo.SetExecutionArn(current, arn, now, cancellation);
-            current = await repo.Get(current.Text("job_id"), cancellation) ?? current;
+            current = await repo.Get(current.JobId, cancellation) ?? current;
         }
         return Status(current);
-
-        JsonObject Input(string name) => new()
-        {
-            ["key"] = job.Copy($"{name}_key"), ["version_id"] = job.Copy($"{name}_version_id"),
-            ["size_bytes"] = job.Copy($"expected_{name}_bytes"), ["sha256"] = job.Copy($"expected_{name}_sha256"),
-        };
     }
 
-    private async Task<JsonObject> Cancel(JsonObject job, JsonElement body, CancellationToken cancellation)
+    private async Task<JobStatusResponse> Cancel(AlignmentJob job, JsonElement body, CancellationToken cancellation)
     {
         Empty(body, "Cancel request must have an empty JSON object.");
         var updated = await repo.RequestCancel(job, Now, cancellation);
-        if (updated.Text("status") == "cancelling")
+        if (updated.Status == JobStatus.Cancelling)
         {
             try
             {
-                if (updated["execution_arn"]?.ToString() is { Length: > 0 } arn) await workflow.StopExecution(arn, cancellation);
+                if (updated.ExecutionArn is { Length: > 0 } arn) await workflow.StopExecution(arn, cancellation);
             }
             catch (Exception) when (!cancellation.IsCancellationRequested) { }
             try
             {
-                if (updated["task_arn"]?.ToString() is { Length: > 0 } task) await workflow.StopTask(task, cancellation);
+                if (updated.TaskArn is { Length: > 0 } task) await workflow.StopTask(task, cancellation);
             }
             catch (Exception) when (!cancellation.IsCancellationRequested) { }
         }
         return Status(updated);
     }
 
-    private async Task<JsonObject> Result(JsonObject job, bool diagnostics)
+    private async Task<AlignmentResponse> Result(AlignmentJob job, bool diagnostics)
     {
-        var status = job.Text("status");
-        if (diagnostics && status is not ("failed" or "succeeded_with_review"))
+        var status = job.Status;
+        if (diagnostics && status is not (JobStatus.Failed or JobStatus.SucceededWithReview))
             throw AlignmentRequest.Conflict("DIAGNOSTICS_NOT_AVAILABLE", "Diagnostics are available only for failed or review jobs.");
-        if (!diagnostics && status is not ("succeeded" or "succeeded_with_review"))
+        if (!diagnostics && !status.IsSuccess())
             throw AlignmentRequest.Conflict("RESULT_NOT_READY", "Alignment result is not available.");
         var now = Now;
-        var expiry = job["result_expires_at"] is null ? 0 : job.Number("result_expires_at");
+        var expiry = job.ResultExpiresAt ?? 0;
         if (expiry <= now) throw AlignmentRequest.Gone(diagnostics ? "Alignment diagnostics have expired." : "Alignment result has expired.");
-        var artifacts = new JsonObject();
-        var prop = diagnostics ? "diagnostics" : "artifacts";
-        foreach (var (name, value) in job[diagnostics ? "diagnostic_artifacts" : "artifacts"] as JsonObject ?? new JsonObject())
+        var urlExpiry = AlignmentRequest.Iso(now + Math.Min(900, expiry - now));
+        if (diagnostics)
         {
-            var entry = value!.AsObject();
-            var signed = await storage.DownloadUrl(entry.Text("key"), entry.Text("version_id"), now, expiry - now);
-            artifacts[name] = diagnostics ? JsonValue.Create(signed) : new JsonObject
-            {
-                ["url"] = signed, ["size_bytes"] = entry.Copy("size_bytes"), ["sha256"] = entry.Copy("sha256"),
-            };
+            var urls = new Dictionary<string, string>();
+            foreach (var (name, entry) in job.DiagnosticArtifacts ?? new Dictionary<string, StoredArtifact>())
+                urls[name] = await Sign(entry);
+            return new DiagnosticsResponse { JobId = job.JobId, Diagnostics = urls, UrlExpiresAt = urlExpiry };
         }
-        var result = new JsonObject
+        var artifacts = new Dictionary<string, ResultArtifact>();
+        foreach (var (name, entry) in job.Artifacts ?? new Dictionary<string, StoredArtifact>())
+            artifacts[name] = new ResultArtifact { Url = await Sign(entry), SizeBytes = entry.SizeBytes, Sha256 = entry.Sha256 };
+        return new ResultResponse
         {
-            ["job_id"] = job.Copy("job_id"), [prop] = artifacts, ["url_expires_at"] = AlignmentRequest.Iso(now + Math.Min(900, expiry - now)),
+            JobId = job.JobId, Artifacts = artifacts, UrlExpiresAt = urlExpiry, ResultExpiresAt = AlignmentRequest.Iso(expiry),
+            RequiresReview = job.RequiresReview, Counts = job.Counts,
         };
-        if (!diagnostics)
-        {
-            result["result_expires_at"] = AlignmentRequest.Iso(expiry);
-            result["requires_review"] = job.Copy("requires_review");
-            result["counts"] = job.Copy("counts");
-        }
-        return result;
+
+        Task<string> Sign(StoredArtifact entry) => storage.DownloadUrl(entry.Key ?? throw new InvalidDataException("Artifact has no key"),
+            entry.VersionId ?? throw new InvalidDataException("Artifact has no version"), now, expiry - now);
     }
 
-    private JsonObject Status(JsonObject job) => new()
+    private JobStatusResponse Status(AlignmentJob job) => new()
     {
-        ["job_id"] = job.Copy("job_id"), ["status"] = job.Copy("status"), ["stage"] = job.Copy("result_stage"), ["progress_percent"] = null,
-        ["error_code"] = job.Copy("error_code"), ["created_at"] = Iso(job, "created_at"), ["updated_at"] = Iso(job, "updated_at"),
-        ["completed_at"] = Iso(job, "completed_at"), ["requires_review"] = job.Copy("requires_review"), ["result_expires_at"] = Iso(job, "result_expires_at"),
-        ["result_available"] = job.Text("status") is "succeeded" or "succeeded_with_review" && job["result_expires_at"] is not null && Now < job.Number("result_expires_at"),
+        JobId = job.JobId, Status = job.Status, Stage = job.ResultStage, ProgressPercent = null, ErrorCode = job.ErrorCode,
+        CreatedAt = AlignmentRequest.Iso(job.CreatedAt), UpdatedAt = AlignmentRequest.Iso(job.UpdatedAt), CompletedAt = AlignmentRequest.Iso(job.CompletedAt),
+        RequiresReview = job.RequiresReview, ResultExpiresAt = AlignmentRequest.Iso(job.ResultExpiresAt),
+        ResultAvailable = job.Status.IsSuccess() && job.ResultExpiresAt is { } expiry && Now < expiry,
     };
 
-    private async Task<JsonObject> Authorize(CloudRequest request, string id, string? owner, PaidAlignmentAccess? access, CancellationToken cancellation)
+    private async Task<AlignmentJob> Authorize(CloudRequest request, string id, string? owner, PaidAlignmentAccess? access, CancellationToken cancellation)
     {
         if (access is not null) await access.Account(cancellation);
         var expected = access is null ? Authority(request, owner) : null;
         var job = await repo.Get(id, cancellation) ?? throw AlignmentRequest.NotFound();
-        if (expected is not null && !AlignmentRequest.Matches(expected, job.Text("access_token_hash"))) throw AlignmentRequest.NotFound();
-        if (owner is not null && job[access is null ? "operator_subject" : "owner_user_id"]?.ToString() != owner) throw AlignmentRequest.NotFound();
+        if (expected is not null && !AlignmentRequest.Matches(expected, job.AccessTokenHash)) throw AlignmentRequest.NotFound();
+        if (owner is not null && job.Owner(paid: access is not null) != owner) throw AlignmentRequest.NotFound();
         return job;
     }
 
@@ -283,18 +274,17 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
         ? AlignmentRequest.Capability(request.Header("Authorization"))
         : Convert.ToHexStringLower(SHA256.HashData(SHA256.HashData(Encoding.UTF8.GetBytes($"operator:{owner}"))));
     private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-    private static string? Iso(JsonObject row, string field) => row[field] is null ? null : AlignmentRequest.Iso(row.Number(field));
-    private static JsonArray PartResults(IEnumerable<(int Number, string Etag, long Size)> items) => new(items.Select(part =>
-        (JsonNode)new JsonObject { ["part_number"] = part.Number, ["etag"] = part.Etag, ["size_bytes"] = part.Size }).ToArray());
+    private static UploadedPart[] PartResults(IEnumerable<(int Number, string Etag, long Size)> items) =>
+        items.Select(part => new UploadedPart(part.Number, part.Etag, part.Size)).ToArray();
     private void Accepting()
     {
         if (!acceptsWork) throw new AlignmentError("NEW_JOBS_DISABLED", "New alignment work is temporarily disabled.", 503);
     }
 
-    private void CheckUpload(JsonObject job, string message)
+    private void CheckUpload(AlignmentJob job, string message)
     {
-        if (job.Text("status") != "awaiting_upload") throw AlignmentRequest.Conflict("INVALID_STATE", message);
-        if (Now >= job.Number("upload_expires_at")) throw AlignmentRequest.Gone("Upload session has expired.");
+        if (job.Status != JobStatus.AwaitingUpload) throw AlignmentRequest.Conflict("INVALID_STATE", message);
+        if (Now >= job.UploadExpiresAt) throw AlignmentRequest.Gone("Upload session has expired.");
     }
 
     private static void Empty(JsonElement body, string message)

@@ -10,6 +10,7 @@ using ForeignLanguageLearner.Exams.Packages;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 
 if (args.Length == 0 || args.Contains("--help"))
@@ -37,17 +38,17 @@ try
         "cloud" => await Cloud(cli, cancellation.Token),
         _ => throw new ArgumentException("Expected local or cloud"),
     };
-    if (result is not null) Console.WriteLine(result.ToJsonString(JsonOptions));
+    if (result is not null) Console.WriteLine(JsonSerializer.Serialize(result, result.GetType(), JsonOptions));
     return 0;
 }
 catch (ExamException error)
 {
-    Console.WriteLine(new JsonObject { ["error"] = new JsonObject { ["code"] = error.Code, ["details"] = error.Details?.DeepClone() } });
+    Console.WriteLine(JsonSerializer.Serialize(new CliError(new CliErrorDetail(error.Code, error.Details)), ExamJson.Indented));
     return 1;
 }
 catch (AmazonServiceException error)
 {
-    Console.WriteLine(new JsonObject { ["error"] = new JsonObject { ["code"] = "EXAM_CLOUD_OPERATION_FAILED", ["aws_code"] = error.ErrorCode } });
+    Console.WriteLine(JsonSerializer.Serialize(new CloudError(new CloudErrorDetail("EXAM_CLOUD_OPERATION_FAILED", error.ErrorCode)), ExamJson.Indented));
     return 1;
 }
 catch (Exception error) when (error is IOException or ArgumentException or JsonException or UnauthorizedAccessException or AmazonClientException)
@@ -56,7 +57,7 @@ catch (Exception error) when (error is IOException or ArgumentException or JsonE
     return 1;
 }
 
-static async Task<JsonObject?> Local(AdminArgs cli, CancellationToken ct)
+static async Task<object?> Local(AdminArgs cli, CancellationToken ct)
 {
     var root = cli.Required("--storage-root");
     var owner = cli.Optional("--owner") ?? LocalHost.Owner;
@@ -93,7 +94,7 @@ static async Task<JsonObject?> Local(AdminArgs cli, CancellationToken ct)
         case "import":
             cli.Complete(1);
             var prepared = store.Prepare(owner, cli.Positionals[0]);
-            return store.Commit(owner, prepared["import_id"]!.GetValue<string>(), Guid.NewGuid().ToString(), prepared["manifest_digest"]!.GetValue<string>());
+            return store.Commit(owner, prepared.ImportId!, Guid.NewGuid().ToString(), prepared.ManifestDigest);
         case "catalog":
             cli.Complete(0);
             return await new ExamApplicationService(store, TimeProvider.System).Catalog(ct);
@@ -101,7 +102,7 @@ static async Task<JsonObject?> Local(AdminArgs cli, CancellationToken ct)
     }
 }
 
-static async Task<JsonObject> Cloud(AdminArgs cli, CancellationToken ct)
+static async Task<object> Cloud(AdminArgs cli, CancellationToken ct)
 {
     var region = cli.Optional("--region") ?? Environment.GetEnvironmentVariable("AWS_REGION") ?? "eu-north-1";
     if (region != "eu-north-1") throw new ArgumentException("This project uses the selected Region eu-north-1");
@@ -128,7 +129,7 @@ static async Task<JsonObject> Cloud(AdminArgs cli, CancellationToken ct)
             cli.Complete(1);
             package = ImportPackage.Load(cli.Positionals[0]);
             if (package.ManifestDigest != digest) throw new ExamException("EXAM_IMPORT_DIGEST_CONFLICT", 409);
-            if (File.Exists(report) && Read<JsonObject>(report)["transaction_id"]?.GetValue<string>() != transaction)
+            if (File.Exists(report) && Read<CloudReportIdentity>(report).TransactionId != transaction)
                 throw new ExamException("EXAM_IMPORT_REPORT_CONFLICT", 409);
             break;
         case "catalog":
@@ -151,7 +152,7 @@ static async Task<JsonObject> Cloud(AdminArgs cli, CancellationToken ct)
     if (cli.Command == "catalog") return await new ExamApplicationService(new DynamoExamStore(dynamo, s3, table, bucket), TimeProvider.System).Catalog(ct);
     if (cli.Command == "set-active") return await publication.SetActive(cli.Positionals[0], active, ct);
     var result = await publication.Publish(owner, package!, transaction!, digest!, ct);
-    WriteJson(report!, new JsonObject { ["transaction_id"] = transaction, ["result"] = result.DeepClone() });
+    WriteJson(report!, Node(new CloudReport(transaction!, result)));
     return result;
 }
 
@@ -202,3 +203,17 @@ internal sealed class AdminArgs
         if (Positionals.Count != count) throw new ArgumentException($"Expected {count} positional argument(s)");
     }
 }
+
+/// <summary>CLI error output; <c>details</c> is written even when there are none.</summary>
+internal sealed record CliError([property: JsonPropertyName("error")] CliErrorDetail Error);
+internal sealed record CliErrorDetail([property: JsonPropertyName("code")] string Code, [property: JsonPropertyName("details")] ExamErrorDetails? Details);
+internal sealed record CloudError([property: JsonPropertyName("error")] CloudErrorDetail Error);
+internal sealed record CloudErrorDetail([property: JsonPropertyName("code")] string Code, [property: JsonPropertyName("aws_code")] string? AwsCode);
+
+/// <summary>The <c>--report</c> file of a cloud commit.</summary>
+internal sealed record CloudReport(
+    [property: JsonPropertyName("transaction_id")] string TransactionId,
+    [property: JsonPropertyName("result")] ImportResult Result);
+
+/// <summary>The part of an existing report that identifies its transaction.</summary>
+internal sealed record CloudReportIdentity([property: JsonPropertyName("transaction_id")] string? TransactionId);

@@ -20,13 +20,15 @@ internal static class CloudIosConfiguration
         if (products.Count == 0 || products.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException("Supply one or more Apple product IDs with --products");
 
-        using var sourceDocument = JsonDocument.Parse(File.ReadAllText(source));
-        var stack = sourceDocument.RootElement.GetProperty($"ForeignLanguageLearnerCloudFoundation-{stage}");
+        // cdk deploy --outputs-file: stack name -> output name -> value.
+        var outputs = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(source))
+            ?? throw new InvalidDataException("Empty CDK outputs file");
+        var stack = outputs[$"ForeignLanguageLearnerCloudFoundation-{stage}"];
         var values = new SortedDictionary<string, XElement>(StringComparer.Ordinal)
         {
-            ["CloudAPIBaseURL"] = Url(stack.GetProperty("ApiUrl").GetString()),
-            ["CloudCognitoDomain"] = Url(stack.GetProperty("LoginUrl").GetString()),
-            ["CloudClientID"] = new("string", stack.GetProperty("ClientId").GetString()),
+            ["CloudAPIBaseURL"] = Url(stack["ApiUrl"]),
+            ["CloudCognitoDomain"] = Url(stack["LoginUrl"]),
+            ["CloudClientID"] = new("string", stack["ClientId"]),
             ["CloudCallbackURL"] = new("string", "fll://auth"),
             ["CloudEnvironment"] = new("string", stage == "prod" ? "Production" : "Sandbox"),
             ["CloudProducts"] = new("array", products.Select(product => new XElement("string", product))),

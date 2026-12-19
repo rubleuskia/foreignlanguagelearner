@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace ForeignLanguageLearner.Exams;
@@ -11,99 +12,95 @@ public sealed partial class ExamApplicationService(IExamStore store, TimeProvide
 {
     private const int MaxRetries = 8;
 
-    public async Task<JsonObject> Catalog(CancellationToken ct = default)
-    {
-        var rows = await store.GetActiveCatalog(ct);
-        return new JsonObject { ["schema_version"] = "1.1", ["exams"] = new JsonArray(rows.Select(row => row.DeepClone()).ToArray()) };
-    }
+    public async Task<ExamCatalog> Catalog(CancellationToken ct = default) => new() { Exams = await store.GetActiveCatalog(ct) };
 
-    public async Task<JsonObject> StudentPackage(string examId, string? revision, CancellationToken ct = default)
+    public async Task<StudentPackage> StudentPackage(string examId, string? revision, CancellationToken ct = default)
     {
         examId = ValidateIdentity(examId);
         var catalog = await store.GetActiveCatalogEntry(examId, ct) ?? throw new ExamException("EXAM_NOT_FOUND", 404);
-        revision ??= String(catalog, "revision");
+        revision ??= catalog.Revision;
         var package = await Revision(examId, revision, ct);
-        var projected = StudentProjection.Exam(package.Exam);
-        foreach (var source in ((JsonArray)projected["sources"]!).OfType<JsonObject>())
-        {
-            var download = await store.GetPublicDownload(examId, revision, String(source, "id"), String(source, "media_type"), ct)
+        var downloads = new Dictionary<string, ExamDownload>(StringComparer.Ordinal);
+        foreach (var source in package.Paper.Sources.Where(source => source.IsPublic))
+            downloads[source.Id] = await store.GetPublicDownload(examId, revision, source.Id, source.MediaType, ct)
                 ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
-            source.Remove("download_path");
-            foreach (var pair in download) source[pair.Key] = pair.Value?.DeepClone();
-        }
-        return new JsonObject { ["schema_version"] = "1.1", ["exam"] = projected, ["audio"] = StudentProjection.Audio(package.Audio) };
+        return new StudentPackage { Exam = StudentProjection.Exam(package.Exam, downloads), Audio = StudentProjection.Audio(package.Audio) };
     }
 
-    public async Task<JsonObject> PublicDownload(string examId, string revision, string sourceId, CancellationToken ct = default)
+    public async Task<ExamDownload> PublicDownload(string examId, string revision, string sourceId, CancellationToken ct = default)
     {
         ValidateIdentity(examId);
         if (sourceId is not ("paper" or "audio")) throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
         await RequireActive(examId, ct);
         var package = await Revision(examId, revision, ct);
-        var source = ((JsonArray)package.Exam["sources"]!).OfType<JsonObject>().FirstOrDefault(item => item["id"]?.GetValue<string>() == sourceId)
-            ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
-        return await store.GetPublicDownload(examId, revision, sourceId, String(source, "media_type"), ct) ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
+        var source = package.Paper.Sources.FirstOrDefault(item => item.Id == sourceId) ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
+        return await store.GetPublicDownload(examId, revision, sourceId, source.MediaType, ct) ?? throw new ExamException("EXAM_SOURCE_NOT_FOUND", 404);
     }
 
-    public async Task<JsonObject> CreateAttempt(string owner, JsonObject payload, CancellationToken ct = default)
+    public async Task<ExamAttempt> CreateAttempt(string owner, CreateAttemptRequest request, CancellationToken ct = default)
     {
         Owner(owner);
-        Fields(payload, ["attempt_id", "exam_id", "revision", "mode", "device_id", "section_ids"], ["attempt_id", "exam_id", "revision", "mode", "device_id"]);
-        var id = Uuid(payload, "attempt_id");
-        var examId = Identity(payload, "exam_id");
-        var device = Identity(payload, "device_id");
-        var revision = String(payload, "revision");
-        var mode = String(payload, "mode");
-        if (mode is not ("exam" or "training")) throw new ExamException("INVALID_EXAM_MODE");
+        if (request.Extra is { Count: > 0 } || !request.AttemptId.IsPresent || !request.ExamId.IsPresent || !request.Revision.IsPresent ||
+            !request.Mode.IsPresent || !request.DeviceId.IsPresent) throw new ExamException("INVALID_EXAM_REQUEST");
+        var id = NormalizeUuid(String(request.AttemptId));
+        var examId = ValidateIdentity(String(request.ExamId));
+        var device = ValidateIdentity(String(request.DeviceId));
+        var revision = String(request.Revision);
+        var mode = String(request.Mode) switch
+        {
+            "exam" => ExamMode.Exam,
+            "training" => ExamMode.Training,
+            _ => throw new ExamException("INVALID_EXAM_MODE"),
+        };
         await RequireActive(examId, ct);
         var package = await Revision(examId, revision, ct);
-        var selected = payload["section_ids"] is null && !payload.ContainsKey("section_ids")
-            ? StringArray((JsonArray)package.Exam["interactive_section_ids"]!)
-            : payload["section_ids"] is JsonArray array ? StringArray(array) : throw new ExamException("INVALID_EXAM_SECTION_SELECTION");
-        var fingerprint = Fingerprint(new JsonObject { ["exam_id"] = examId, ["revision"] = revision, ["mode"] = mode, ["section_ids"] = new JsonArray(selected.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()) });
-        var created = AttemptTransitions.New(owner, id, device, package.Exam, selected, mode, fingerprint, clock.GetUtcNow());
+        var selected = !request.SectionIds.IsPresent ? package.Paper.InteractiveSectionIds.ToList()
+            : request.SectionIds.TryGet(out var sections) ? sections : throw new ExamException("INVALID_EXAM_SECTION_SELECTION");
+        var fingerprint = FingerprintOf(new CreationMaterial(examId, revision, mode, selected));
+        var created = AttemptTransitions.New(owner, id, device, package.Paper, selected, mode, fingerprint, clock.GetUtcNow());
         if (await store.TryCreateAttempt(owner, created, ct)) return AttemptTransitions.Snapshot(created, clock.GetUtcNow());
         var prior = await ReadAttempt(owner, id, ct);
-        if (String(prior, "creation_fingerprint") != fingerprint) throw new ExamException("EXAM_ATTEMPT_ID_CONFLICT", 409);
+        if (prior.CreationFingerprint != fingerprint) throw new ExamException("EXAM_ATTEMPT_ID_CONFLICT", 409);
         return await GetAttempt(owner, id, ct);
     }
 
-    public async Task<JsonObject> GetAttempt(string owner, string attemptId, CancellationToken ct = default)
+    public async Task<ExamAttempt> GetAttempt(string owner, string attemptId, CancellationToken ct = default)
     {
         Owner(owner); attemptId = NormalizeUuid(attemptId);
         for (var i = 0; i < MaxRetries; i++)
         {
             var attempt = await ReadAttempt(owner, attemptId, ct);
-            var package = await Revision(String(attempt, "exam_id"), String(attempt, "revision"), ct);
-            var version = attempt["version"]!.GetValue<int>();
+            var package = await Revision(attempt.ExamId, attempt.Revision, ct);
+            var version = attempt.Version;
             var now = clock.GetUtcNow();
-            if (!AttemptTransitions.Expire(attempt, package.Exam, now)) return AttemptTransitions.Snapshot(attempt, now);
+            if (!AttemptTransitions.Expire(attempt, package.Paper, now)) return AttemptTransitions.Snapshot(attempt, now);
             if (await store.TryReplaceAttempt(owner, attempt, version, ct)) return AttemptTransitions.Snapshot(attempt, now);
         }
         throw new ExamException("EXAM_ATTEMPT_CONFLICT", 409);
     }
 
-    public async Task<JsonObject> ListAttempts(string owner, CancellationToken ct = default)
+    public async Task<AttemptList> ListAttempts(string owner, CancellationToken ct = default)
     {
         Owner(owner);
         var ids = await store.ListAttemptIds(owner, ct);
-        var rows = new JsonArray();
+        var rows = new List<ExamAttempt>();
         foreach (var id in ids) rows.Add(await GetAttempt(owner, id, ct));
-        return new JsonObject { ["attempts"] = rows };
+        return new AttemptList(rows);
     }
 
-    public async Task<JsonObject> Mutate(string owner, string attemptId, JsonObject payload, bool submit, CancellationToken ct = default)
+    public async Task<ExamAttempt> Mutate(string owner, string attemptId, AttemptChangeRequest request, bool submit, CancellationToken ct = default)
     {
         Owner(owner); attemptId = NormalizeUuid(attemptId);
-        Fields(payload, submit ? ["base_version", "change_id", "device_id", "section_id", "takeover"] : ["base_version", "change_id", "device_id", "responses", "progress", "state", "takeover"], ["base_version", "change_id", "device_id"]);
-        var changeId = Uuid(payload, "change_id");
-        var device = Identity(payload, "device_id");
-        if (payload["base_version"] is not JsonValue v || !v.TryGetValue<int>(out var baseVersion) || baseVersion < 1)
-            throw new ExamException("INVALID_ATTEMPT_VERSION");
-        if (payload.ContainsKey("takeover") && (payload["takeover"] is not JsonValue takeover || !takeover.TryGetValue<bool>(out _)))
-            throw new ExamException("INVALID_EXAM_TAKEOVER");
+        if (!request.HasOnly(submit) || !request.BaseVersion.IsPresent || !request.ChangeId.IsPresent || !request.DeviceId.IsPresent)
+            throw new ExamException("INVALID_EXAM_REQUEST");
+        var changeId = NormalizeUuid(String(request.ChangeId));
+        var device = ValidateIdentity(String(request.DeviceId));
+        if (!request.BaseVersion.TryGet(out var baseVersion) || baseVersion < 1) throw new ExamException("INVALID_ATTEMPT_VERSION");
+        if (request.Takeover.IsPresent && !request.Takeover.IsValid) throw new ExamException("INVALID_EXAM_TAKEOVER");
+        // The change digest covers the client's exact payload (an open document: retries must match it field for field), so it is
+        // computed over the raw JSON, as stored digests were.
         string digest;
-        try { digest = Fingerprint(new JsonObject { ["operation"] = submit ? "submit" : "update", ["payload"] = payload.DeepClone() }); }
+        try { digest = Fingerprint(new JsonObject { ["operation"] = submit ? "submit" : "update", ["payload"] = request.Payload.DeepClone() }); }
         catch (EncoderFallbackException) { throw new ExamException("INVALID_EXAM_REQUEST"); }
         for (var i = 0; i < MaxRetries; i++)
         {
@@ -116,9 +113,9 @@ public sealed partial class ExamApplicationService(IExamStore store, TimeProvide
                 if (prior != digest) throw new ExamException("EXAM_CHANGE_ID_CONFLICT", 409);
                 return await GetAttempt(owner, attemptId, ct);
             }
-            var package = await Revision(String(data, "exam_id"), String(data, "revision"), ct);
-            var changed = AttemptTransitions.Change(data, package.Exam, package.Audio, payload, submit, device, clock.GetUtcNow());
-            if (await store.TryCommitChange(owner, changed, data["version"]!.GetValue<int>(), changeId, digest, ct))
+            var package = await Revision(data.ExamId, data.Revision, ct);
+            var changed = AttemptTransitions.Change(data, package, request, submit, device, clock.GetUtcNow());
+            if (await store.TryCommitChange(owner, changed, data.Version, changeId, digest, ct))
                 return AttemptTransitions.Snapshot(changed, clock.GetUtcNow());
         }
         throw new ExamException("EXAM_ATTEMPT_CONFLICT", 409);
@@ -136,29 +133,38 @@ public sealed partial class ExamApplicationService(IExamStore store, TimeProvide
         return await store.GetRevision(id, revision, ct) ?? throw new ExamException("EXAM_NOT_FOUND", 404);
     }
 
-    private async Task<JsonObject> ReadAttempt(string owner, string id, CancellationToken ct) =>
+    private async Task<ExamAttempt> ReadAttempt(string owner, string id, CancellationToken ct) =>
         await store.GetAttempt(owner, id, ct) ?? throw new ExamException("EXAM_ATTEMPT_NOT_FOUND", 404);
 
-    private static void Fields(JsonObject value, string[] allowed, string[] required)
-    {
-        if (value.Any(entry => !allowed.Contains(entry.Key, StringComparer.Ordinal)) || required.Any(key => !value.ContainsKey(key))) throw new ExamException("INVALID_EXAM_REQUEST");
-    }
     private static void Owner(string owner)
     {
         if (string.IsNullOrWhiteSpace(owner) || owner.EnumerateRunes().Count() > 256) throw new ExamException("UNAUTHORIZED", 401);
     }
-    private static string String(JsonObject obj, string key) => obj[key] is JsonValue value && value.TryGetValue<string>(out var result) ? result : throw new ExamException("INVALID_EXAM_REQUEST");
-    private static string Identity(JsonObject obj, string key)
-    {
-        return ValidateIdentity(String(obj, key));
-    }
+    private static string String(JsonField<string> field) => field.TryGet(out var value) ? value : throw new ExamException("INVALID_EXAM_REQUEST");
     private static string ValidateIdentity(string value) => Regex.IsMatch(value, "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}\\z", RegexOptions.CultureInvariant) ? value : throw new ExamException("INVALID_EXAM_ID");
-    private static string Uuid(JsonObject obj, string key) => NormalizeUuid(String(obj, key));
     private static string NormalizeUuid(string value) => Guid.TryParse(value, out var guid) ? guid.ToString("D") : throw new ExamException("INVALID_EXAM_UUID");
-    private static string[] StringArray(JsonArray values) => values.Select(v => v is JsonValue j && j.TryGetValue<string>(out var s) ? s : throw new ExamException("INVALID_EXAM_SECTION_SELECTION")).ToArray();
 
+    /// <summary>What identifies an attempt's creation request; its fingerprint is stored as <c>creation_fingerprint</c>.</summary>
+    private sealed record CreationMaterial(
+        [property: JsonPropertyName("exam_id")] string ExamId,
+        [property: JsonPropertyName("revision")] string Revision,
+        [property: JsonPropertyName("mode")] ExamMode Mode,
+        [property: JsonPropertyName("section_ids")] IReadOnlyList<string> SectionIds);
+
+    /// <summary>
+    /// SHA-256 of the canonical JSON (keys sorted by code point, minimal escaping) of a document. Used for package revisions,
+    /// contract and request hashes and idempotency digests, so it operates on the exact open document being hashed.
+    /// </summary>
     public static string Fingerprint(JsonNode value) =>
         Convert.ToHexStringLower(SHA256.HashData(new UTF8Encoding(false, true).GetBytes(Canonical(value))));
+
+    /// <summary>The fingerprint of a typed document: of the canonical form of its JSON.</summary>
+    public static string FingerprintOf<T>(T document) => Fingerprint(JsonSerializer.SerializeToNode(document, ExamJson.Options)!);
+
+    /// <summary>The canonical JSON of a typed document.</summary>
+    public static string CanonicalOf<T>(T document) => Canonical(JsonSerializer.SerializeToNode(document, ExamJson.Options)!);
+
+    public static string Canonical(JsonElement value) => Canonical(JsonSerializer.SerializeToNode(value, ExamJson.Options)!);
 
     public static string Canonical(JsonNode value)
     {

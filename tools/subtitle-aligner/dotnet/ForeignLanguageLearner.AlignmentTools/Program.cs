@@ -4,7 +4,6 @@ using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.PrivateCloud;
 using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using static ForeignLanguageLearner.AlignmentTools.BookFiles;
 
 if (args.Length == 0 || args.Contains("--help"))
@@ -34,14 +33,14 @@ try
             var cached = cli.Get("--alignment-json");
             var settings = Settings(cli, "pl", "both");
             cli.Complete();
-            var report = await AlignmentPipeline.Run(text, audio, output, settings, cancellation.Token, cached, Console.OpenStandardError());
-            Console.WriteLine($"Wrote {report["cues"]!.AsArray().Count} cues to {output}");
+            var report = await AlignmentPipeline.Align(text, audio, output, settings, cancellation.Token, cached, Console.OpenStandardError());
+            Console.WriteLine($"Wrote {report.Cues.Count} cues to {output}");
             return 0;
         case "batch-align":
             var manifest = cli.Required("--manifest");
             var previous = cli.Get("--previous-output");
             var selected = cli.Get("--track-id");
-            var batchSettings = Settings(cli, Text(Read(manifest), "sourceLanguage"), "srt");
+            var batchSettings = Settings(cli, Text(ReadManifest(manifest).View.SourceLanguage, "sourceLanguage"), "srt");
             cli.Complete();
             return await BatchAlignment.Run(manifest, output, batchSettings, previous, selected, cancellation.Token);
         case "epub-text":
@@ -52,22 +51,17 @@ try
             var extraction = EpubReadingText.Extract(epub, profile == "wolne-lektury");
             NewDirectory(output);
             Directory.CreateDirectory(Path.Combine(output, "sections"));
-            var sections = new JsonArray();
+            var sections = new List<EpubIndexSection>();
             for (var index = 0; index < extraction.Sections.Count; index++)
             {
                 var section = extraction.Sections[index];
                 var file = $"sections/{index + 1:000}.txt";
                 File.WriteAllText(Path.Combine(output, file), section.Text + "\n");
-                sections.Add(JsonSerializer.SerializeToNode(new { href = section.Href, headings = section.Headings,
-                    word_count = BookTimings.Clean(section.Text).Split(' ').Length, file }, JsonOptions));
+                sections.Add(new EpubIndexSection(section.Href, section.Headings, BookTimings.Clean(section.Text).Split(' ').Length, file));
             }
             File.WriteAllText(Path.Combine(output, "transcript.txt"), string.Join("\n\n", extraction.Sections.Select(section => section.Text)) + "\n");
-            Write(Path.Combine(output, "epub-index.json"), new JsonObject
-            {
-                ["title"] = extraction.Title, ["language"] = extraction.Language,
-                ["creators"] = JsonSerializer.SerializeToNode(extraction.Creators), ["profile"] = profile, ["epub_sha256"] = Hash(epub),
-                ["sections"] = sections, ["skipped"] = JsonSerializer.SerializeToNode(extraction.Skipped, JsonOptions),
-            });
+            Write(Path.Combine(output, "epub-index.json"), new EpubIndex(extraction.Title, extraction.Language, extraction.Creators, profile,
+                Hash(epub), sections, extraction.Skipped.Select(skipped => new EpubIndexSkipped(skipped.Href, skipped.Reason)).ToArray()));
             Console.WriteLine($"Extracted {sections.Count} spine sections");
             return 0;
         case "word-timings":

@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using ForeignLanguageLearner.Release;
 using static ForeignLanguageLearner.CloudControl.ControlJson;
 
 namespace ForeignLanguageLearner.CloudControl;
@@ -10,82 +11,69 @@ internal sealed class ControlMonitoring(ControlConfig config, ControlAws aws)
 {
     private static readonly HashSet<string> Terminal = ["succeeded", "succeeded_with_review", "failed", "cancelled", "expired"];
 
-    public async Task<JsonObject> Discover()
+    public async Task<Discovery> Discover()
     {
-        var snapshot = (await aws.Snapshot()).OfType<JsonObject>().Where(row => config.ExpectedStacks().Contains(Value(row, "name"))).ToArray();
-        var observed = snapshot.ToList();
-        var result = new JsonArray();
-        var warnings = new JsonArray();
+        var snapshot = (await aws.Snapshot()).Where(row => config.ExpectedStacks().Contains(row.Name)).ToArray();
+        var observed = snapshot.Select(row => (row.Name, row.Status, row.Outputs)).ToList();
+        var result = new List<ProjectResource>();
+        var warnings = new List<SourceWarning>();
         foreach (var name in new[] { "ForeignLanguageLearnerBookLibrary-prod", "CDKToolkit" })
         {
             try
             {
-                if (await aws.Stack(name) is { } stack) observed.Add(new JsonObject
-                {
-                    ["name"] = name, ["status"] = Value(stack, "StackStatus"),
-                    ["outputs"] = ControlAws.Map(stack, "Outputs", "OutputKey", "OutputValue"),
-                });
+                if (await aws.Stack(name) is { } stack)
+                    observed.Add((name, Required(stack.StackStatus, "StackStatus"), ControlAws.Outputs(stack)));
             }
             catch (Exception error) { Warn(warnings, name, error); }
         }
-        foreach (var stack in observed.Where(row => Value(row, "status") != "NOT_DEPLOYED"))
+        foreach (var (name, status, outputs) in observed.Where(row => row.Status != "NOT_DEPLOYED"))
         {
-            var name = Value(stack, "name");
             try
             {
                 foreach (var row in await aws.Resources(name))
                 {
-                    var physical = Maybe(row, "PhysicalResourceId");
-                    if (physical is null) continue;
-                    result.Add(Resource(name, Value(row, "LogicalResourceId"), Value(row, "ResourceType"), physical));
+                    if (row.PhysicalResourceId is not { } physical) continue;
+                    result.Add(new ProjectResource(name, Required(row.LogicalResourceId, "LogicalResourceId"), Required(row.ResourceType, "ResourceType"), physical));
                 }
             }
             catch (Exception error) { Warn(warnings, name, error); }
             foreach (var key in new[] { "BookLibraryBucket", "BookAlignmentBucket" })
-                if (stack["outputs"]?[key]?.ToString() is { } bucket &&
-                    !result.OfType<JsonObject>().Any(row => Value(row, "id") == bucket && Value(row, "type") == "AWS::S3::Bucket"))
-                    result.Add(Resource(name, key, "AWS::S3::Bucket", bucket));
+                if (outputs.GetValueOrDefault(key) is { } bucket && !result.Any(row => row.Id == bucket && row.Type == "AWS::S3::Bucket"))
+                    result.Add(new ProjectResource(name, key, "AWS::S3::Bucket", bucket));
         }
-        return new JsonObject { ["stacks"] = new JsonArray(snapshot.Select(row => row.DeepClone()).ToArray()), ["resources"] = result,
-            ["warnings"] = warnings, ["checked_at"] = Stamp() };
+        return new Discovery(snapshot, result, warnings, Stamp());
     }
 
-    public async Task<JsonObject> Storage(JsonObject discovery, string? bucket, string? cursor, string prefix)
+    public async Task<StorageView> Storage(Discovery discovery, string? bucket, string? cursor, string prefix)
     {
-        var buckets = Resources(discovery, "AWS::S3::Bucket").GroupBy(row => Value(row, "id"), StringComparer.Ordinal).Select(group => group.Last()).ToArray();
+        var buckets = Resources(discovery, "AWS::S3::Bucket").GroupBy(row => row.Id, StringComparer.Ordinal).Select(group => group.Last()).ToArray();
         var selected = Select(buckets, bucket, "Этот bucket не относится к ресурсам проекта.");
         if (prefix.Length > 1024 || cursor?.Length > 8192) throw new ControlError("Некорректный префикс или страница S3.");
-        var result = new JsonObject { ["buckets"] = Copies(buckets), ["bucket"] = selected?.DeepClone(), ["files"] = new JsonArray(), ["cursor"] = null,
-            ["checked_at"] = Stamp(), ["warnings"] = discovery["warnings"]?.DeepClone() };
+        var result = new StorageView { Buckets = buckets, Bucket = selected, Files = [], CheckedAt = Stamp(), Warnings = discovery.Warnings };
         if (selected is null) return result;
-        var args = new List<string> { "s3api", "list-objects-v2", "--bucket", Value(selected, "id"), "--prefix", prefix,
+        var args = new List<string> { "s3api", "list-objects-v2", "--bucket", selected.Id, "--prefix", prefix,
             "--max-items", "100", "--page-size", "100" };
         if (cursor is { Length: > 0 }) args.AddRange(["--starting-token", cursor]);
-        var page = await aws.Cli.Json(args.ToArray());
-        var files = new JsonArray(Objects(page, "Contents").Select(item => new JsonObject
+        var page = await aws.Cli.Json<S3Listing>(args.ToArray());
+        var files = (page.Contents ?? []).Select(item => new StoredFile(Required(item.Key, "Key"), item.Size,
+            ControlAws.Date(Required(item.LastModified, "LastModified")), item.StorageClass ?? "STANDARD")).ToArray();
+        return result with
         {
-            ["key"] = Value(item, "Key"), ["bytes"] = item["Size"]?.DeepClone(), ["modified_at"] = ControlAws.Date(Value(item, "LastModified")),
-            ["storage_class"] = Maybe(item, "StorageClass") ?? "STANDARD",
-        }).ToArray());
-        result["files"] = files;
-        result["cursor"] = page["NextToken"]?.DeepClone();
-        result["page_bytes"] = files.OfType<JsonObject>().Sum(row => Number(row, "bytes") ?? 0);
-        result["scope"] = "Текущие версии объектов; сумма относится к этой странице. Старые версии также могут занимать место.";
-        return result;
+            Files = files, Cursor = page.NextToken, PageBytes = files.Sum(row => row.Bytes ?? 0),
+            Scope = "Текущие версии объектов; сумма относится к этой странице. Старые версии также могут занимать место.",
+        };
     }
 
-    public async Task<JsonObject> Costs(DateTimeOffset now)
+    public async Task<CostsView> Costs(DateTimeOffset now)
     {
         await aws.Identity();
         var start = new DateOnly(now.Year, now.Month, 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var end = DateOnly.FromDateTime(now.UtcDateTime).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var warnings = new JsonArray();
-        var result = new JsonObject { ["total"] = null, ["services"] = new JsonArray(), ["daily"] = new JsonArray(), ["currency"] = "USD",
-            ["estimated"] = false, ["start"] = start, ["end_exclusive"] = end, ["checked_at"] = Stamp(), ["warnings"] = warnings,
-            ["plan"] = null, ["scope"] = "Выбранный проект AWS. Оплата OpenAI сюда не входит.", ["note"] = "Cost Explorer обновляется с задержкой. Кэш — 15 минут." };
+        var warnings = new List<SourceWarning>();
+        var result = new CostsView { Start = start, EndExclusive = end, CheckedAt = Stamp(), Warnings = warnings };
         try
         {
-            var filter = JsonSerializer.Serialize(new { Dimensions = new { Key = "LINKED_ACCOUNT", Values = new[] { config.Account } } });
+            var filter = JsonSerializer.Serialize(new CostFilter(new CostDimension("LINKED_ACCOUNT", [config.Account])));
             var totals = new Dictionary<string, decimal>();
             var days = new Dictionary<string, decimal>();
             var units = new HashSet<string>();
@@ -96,186 +84,184 @@ internal sealed class ControlMonitoring(ControlConfig config, ControlAws aws)
                 var args = new List<string> { "ce", "get-cost-and-usage", "--time-period", $"Start={start},End={end}", "--granularity", "DAILY",
                     "--metrics", "UnblendedCost", "--group-by", "Type=DIMENSION,Key=SERVICE", "--filter", filter, "--no-paginate" };
                 if (token is not null) args.AddRange(["--next-page-token", token]);
-                var page = await aws.Global.Json(args.ToArray());
-                token = Maybe(page, "NextPageToken");
-                foreach (var period in Objects(page, "ResultsByTime"))
+                var page = await aws.Global.Json<CostAndUsage>(args.ToArray());
+                token = page.NextPageToken;
+                foreach (var period in page.ResultsByTime ?? [])
                 {
-                    estimated |= period["Estimated"]?.GetValue<bool>() == true;
-                    var date = period["TimePeriod"]!["Start"]!.ToString();
-                    foreach (var item in Objects(period, "Groups"))
+                    estimated |= period.Estimated == true;
+                    var date = period.TimePeriod.Start;
+                    foreach (var item in period.Groups ?? [])
                     {
-                        var metric = item["Metrics"]!["UnblendedCost"]!.AsObject();
-                        var amount = decimal.Parse(Value(metric, "Amount"), NumberStyles.Float, CultureInfo.InvariantCulture);
-                        var currency = Value(metric, "Unit");
+                        var metric = item.Metrics["UnblendedCost"];
+                        var amount = decimal.Parse(Required(metric.Amount, "Amount"), NumberStyles.Float, CultureInfo.InvariantCulture);
+                        var currency = Required(metric.Unit, "Unit");
                         units.Add(currency);
-                        var service = item["Keys"]![0]!.ToString();
+                        var service = item.Keys[0];
                         totals[service] = totals.GetValueOrDefault(service) + amount;
                         days[date] = days.GetValueOrDefault(date) + amount;
                     }
                 }
             } while (token is not null);
             if (units.Count > 1) throw new ControlError("Cost Explorer вернул разные валюты.");
-            result["currency"] = units.SingleOrDefault() ?? "USD";
-            result["total"] = totals.Count > 0 ? Money(totals.Values.Sum()) : null;
-            result["estimated"] = estimated;
-            result["services"] = new JsonArray(totals.OrderByDescending(row => row.Value).Select(row => new JsonObject { ["name"] = row.Key, ["amount"] = Money(row.Value) }).ToArray());
-            result["daily"] = new JsonArray(days.OrderBy(row => row.Key).Select(row => new JsonObject { ["date"] = row.Key, ["amount"] = Money(row.Value) }).ToArray());
-            result["metric"] = "UnblendedCost";
+            result = result with
+            {
+                Currency = units.SingleOrDefault() ?? "USD", Total = totals.Count > 0 ? Money(totals.Values.Sum()) : null, Estimated = estimated,
+                Services = totals.OrderByDescending(row => row.Value).Select(row => new ServiceCost(row.Key, Money(row.Value))).ToArray(),
+                Daily = days.OrderBy(row => row.Key).Select(row => new DailyCost(row.Key, Money(row.Value))).ToArray(),
+                Metric = "UnblendedCost",
+            };
         }
         catch (Exception error) { Warn(warnings, "Cost Explorer", error); }
         try
         {
-            var state = await aws.Global.Json("freetier", "get-account-plan-state");
-            if (Value(state, "accountId") != config.Account) throw new ControlError("Сведения о плане относятся к другому проекту.");
-            result["plan"] = new JsonObject { ["type"] = state["accountPlanType"]?.DeepClone(), ["status"] = state["accountPlanStatus"]?.DeepClone(),
-                ["remaining_credits"] = state["accountPlanRemainingCredits"]?["amount"]?.ToString(),
-                ["currency"] = state["accountPlanRemainingCredits"]?["unit"]?.DeepClone(), ["expires_at"] = state["accountPlanExpirationDate"]?.ToString() };
+            var state = await aws.Global.Json<AccountPlanState>("freetier", "get-account-plan-state");
+            if (Required(state.AccountId, "accountId") != config.Account) throw new ControlError("Сведения о плане относятся к другому проекту.");
+            result = result with
+            {
+                Plan = new AccountPlan(state.AccountPlanType, state.AccountPlanStatus, Text(state.AccountPlanRemainingCredits?.Amount),
+                    state.AccountPlanRemainingCredits?.Unit, state.AccountPlanExpirationDate),
+            };
         }
         catch (Exception error) { Warn(warnings, "AWS plan", error); }
-        if (warnings.Count > 0 && result["total"] is null && result["plan"] is null)
-        {
-            result["available"] = false;
-            result["error"] = "Данные расходов и плана недоступны.";
-        }
+        if (warnings.Count > 0 && result.Total is null && result.Plan is null)
+            result = result with { Available = false, Error = "Данные расходов и плана недоступны." };
         return result;
     }
 
-    public async Task<JsonObject> Alignment(JsonObject discovery, int days, DateTimeOffset now)
+    public async Task<AlignmentView> Alignment(Discovery discovery, int days, DateTimeOffset now)
     {
         if (days is not (7 or 30 or 90)) throw new ControlError("Период: 7, 30 или 90 дней.");
         var start = now.AddDays(-days).ToUnixTimeSeconds();
         var end = now.ToUnixTimeSeconds();
-        var sources = new JsonArray();
-        var warnings = discovery["warnings"]?.DeepClone().AsArray() ?? new JsonArray();
-        var tables = Resources(discovery, "AWS::DynamoDB::Table").Where(row => Value(row, "stack").Contains("Alignment", StringComparison.Ordinal) &&
-            (Value(row, "logical_id").Contains("JobsTable", StringComparison.Ordinal) || Value(row, "logical_id").Contains("Requests", StringComparison.Ordinal))).ToArray();
-        var rows = new List<JsonObject>();
+        var sources = new List<AlignmentSource>();
+        var warnings = discovery.Warnings.ToList();
+        var tables = Resources(discovery, "AWS::DynamoDB::Table").Where(row => row.Stack.Contains("Alignment", StringComparison.Ordinal) &&
+            (row.LogicalId.Contains("JobsTable", StringComparison.Ordinal) || row.LogicalId.Contains("Requests", StringComparison.Ordinal))).ToArray();
+        var rows = new List<AlignmentRow>();
         string[] fields = ["job_id", "title", "language", "status", "stage", "progress", "created_at", "updated_at", "completed_at", "worker_claimed_at",
             "attempts", "history", "size_bytes", "expected_audio_bytes", "expected_text_bytes", "start_requested_at", "error_code"];
         var names = fields.Select((field, index) => KeyValuePair.Create($"#f{index}", field)).ToDictionary();
-        var values = new JsonObject { [":start"] = new JsonObject { ["N"] = start.ToString(CultureInfo.InvariantCulture) }, [":end"] = new JsonObject { ["N"] = end.ToString(CultureInfo.InvariantCulture) } };
+        var values = new Dictionary<string, DynamoValue> { [":start"] = DynamoValue.Number(start), [":end"] = DynamoValue.Number(end) };
         foreach (var table in tables)
         {
-            var name = Value(table, "id");
+            var name = table.Id;
             var count = 0;
             try
             {
-                JsonObject? cursor = null;
+                Dictionary<string, DynamoValue>? cursor = null;
                 for (var index = 0; index < 50; index++)
                 {
                     var args = new List<string> { "dynamodb", "scan", "--table-name", name, "--filter-expression", "attribute_exists(#f0) AND #f6 BETWEEN :start AND :end",
                         "--projection-expression", string.Join(", ", names.Keys), "--expression-attribute-names", JsonSerializer.Serialize(names),
-                        "--expression-attribute-values", values.ToJsonString(), "--limit", "200", "--no-paginate" };
-                    if (cursor is { Count: > 0 }) args.AddRange(["--exclusive-start-key", cursor.ToJsonString()]);
-                    var response = await aws.Cli.Json(args.ToArray());
-                    foreach (var item in Objects(response, "Items"))
+                        "--expression-attribute-values", JsonSerializer.Serialize(values), "--limit", "200", "--no-paginate" };
+                    if (cursor is { Count: > 0 }) args.AddRange(["--exclusive-start-key", JsonSerializer.Serialize(cursor)]);
+                    var response = await aws.Cli.Json<DynamoScan>(args.ToArray());
+                    foreach (var item in response.Items ?? [])
                     {
-                        rows.Add(Normalize(Decode(item), name, end));
+                        rows.Add(Normalize(item, name, end));
                         count++;
                     }
-                    cursor = response["LastEvaluatedKey"] as JsonObject;
+                    cursor = response.LastEvaluatedKey;
                     if (cursor is not { Count: > 0 } || count >= 10000) break;
                 }
-                sources.Add(new JsonObject { ["table"] = name, ["complete"] = cursor is not { Count: > 0 }, ["records"] = count });
+                sources.Add(new AlignmentSource(name, cursor is not { Count: > 0 }, count));
             }
             catch (Exception error) { Warn(warnings, name, error); }
         }
-        var durations = rows.Where(row => Terminal.Contains(Value(row, "status"))).Select(row => Number(row, "runtime_seconds")).OfType<long>().Order().ToArray();
-        return new JsonObject
+        var durations = rows.Where(row => Terminal.Contains(row.Status)).Select(row => row.RuntimeSeconds).OfType<long>().Order().ToArray();
+        return new AlignmentView
         {
-            ["days"] = days, ["start"] = start, ["end"] = end, ["requests"] = rows.Count, ["executions"] = rows.Sum(row => Number(row, "attempts") ?? 0),
-            ["statuses"] = new JsonObject(rows.GroupBy(row => Value(row, "status")).Select(group => KeyValuePair.Create<string, JsonNode?>(group.Key, JsonValue.Create(group.Count())))),
-            ["input_bytes"] = rows.Sum(row => Number(row, "input_bytes") ?? 0), ["mean_runtime_seconds"] = durations.Length == 0 ? null : durations.Average(),
-            ["p95_runtime_seconds"] = durations.Length == 0 ? null : durations[(int)Math.Ceiling(0.95 * durations.Length) - 1],
-            ["duration_samples"] = durations.Length, ["jobs"] = new JsonArray(rows.OrderByDescending(row => Number(row, "created_at")).Take(200).ToArray()),
-            ["sources"] = sources, ["warnings"] = warnings, ["complete"] = tables.Length > 0 && warnings.Count == 0 && sources.All(item => item!["complete"]!.GetValue<bool>()),
-            ["checked_at"] = Stamp(), ["scope"] = "Задачи за выбранный период, сохранившиеся в DynamoDB.",
-            ["duration_note"] = "Время от первого захвата worker до завершения, включая повторы; ожидание очереди показано отдельно.",
+            Days = days, Start = start, End = end, Requests = rows.Count, Executions = rows.Sum(row => row.Attempts),
+            Statuses = rows.GroupBy(row => row.Status).ToDictionary(group => group.Key, group => group.Count()),
+            InputBytes = rows.Sum(row => row.InputBytes ?? 0), MeanRuntimeSeconds = durations.Length == 0 ? null : durations.Average(),
+            P95RuntimeSeconds = durations.Length == 0 ? null : durations[(int)Math.Ceiling(0.95 * durations.Length) - 1],
+            DurationSamples = durations.Length, Jobs = rows.OrderByDescending(row => row.CreatedAt).Take(200).ToArray(),
+            Sources = sources, Warnings = warnings, Complete = tables.Length > 0 && warnings.Count == 0 && sources.All(item => item.Complete),
+            CheckedAt = Stamp(),
         };
     }
 
-    public async Task<JsonArray> Routes(JsonObject discovery)
+    public async Task<List<ApiRoute>> Routes(Discovery discovery)
     {
-        var routes = new JsonArray();
+        var routes = new List<ApiRoute>();
         foreach (var api in Resources(discovery, "AWS::ApiGatewayV2::Api"))
-            foreach (var route in Objects(await aws.Cli.Json("apigatewayv2", "get-routes", "--api-id", Value(api, "id")), "Items").Where(row => Maybe(row, "RouteKey") != "$default"))
-                routes.Add(route.DeepClone());
+            routes.AddRange(((await aws.Cli.Json<ApiRoutes>("apigatewayv2", "get-routes", "--api-id", api.Id)).Items ?? []).Where(row => row.RouteKey != "$default"));
         return routes;
     }
 
-    public async Task<JsonObject> Errors(JsonObject discovery, string? group, string? cursor, int hours, DateTimeOffset now)
+    public async Task<ErrorsView> Errors(Discovery discovery, string? group, string? cursor, int hours, DateTimeOffset now)
     {
         if (hours is not (1 or 24 or 168 or 720) || cursor?.Length > 8192) throw new ControlError("Некорректный период или страница логов.");
         var start = now.AddHours(-hours);
-        var warnings = discovery["warnings"]?.DeepClone().AsArray() ?? new JsonArray();
-        var metrics = new JsonArray();
+        var warnings = discovery.Warnings.ToList();
+        var metrics = new List<ApiErrorMetrics>();
         foreach (var api in Resources(discovery, "AWS::ApiGatewayV2::Api"))
         {
-            var name = Value(api, "id");
+            var name = api.Id;
             try
             {
-                var row = new JsonObject { ["api_id"] = name };
-                foreach (var (metric, field) in new[] { ("Count", "requests"), ("5xx", "errors_5xx") })
+                var sums = new List<double?>();
+                foreach (var metric in new[] { "Count", "5xx" })
                 {
-                    var response = await aws.Cli.Json("cloudwatch", "get-metric-statistics", "--namespace", "AWS/ApiGateway", "--metric-name", metric,
+                    var response = await aws.Cli.Json<MetricStatistics>("cloudwatch", "get-metric-statistics", "--namespace", "AWS/ApiGateway", "--metric-name", metric,
                         "--dimensions", $"Name=ApiId,Value={name}", "--start-time", start.ToString("O"), "--end-time", now.ToString("O"), "--period", "3600", "--statistics", "Sum");
-                    var points = Objects(response, "Datapoints").ToArray();
-                    row[field] = points.Length > 0 ? points.Sum(point => double.Parse(point["Sum"]!.ToString(), CultureInfo.InvariantCulture)) : null;
+                    var points = response.Datapoints ?? [];
+                    sums.Add(points.Count > 0 ? points.Sum(point => point.Sum) : null);
                 }
-                metrics.Add(row);
+                metrics.Add(new ApiErrorMetrics(name, sums[0], sums[1]));
             }
             catch (Exception error) { Warn(warnings, name, error); }
         }
-        var groups = Resources(discovery, "AWS::Logs::LogGroup").OrderBy(row => !Value(row, "logical_id").Contains("AccessLogs", StringComparison.Ordinal)).ThenBy(row => Value(row, "logical_id")).ToArray();
+        var groups = Resources(discovery, "AWS::Logs::LogGroup").OrderBy(row => !row.LogicalId.Contains("AccessLogs", StringComparison.Ordinal)).ThenBy(row => row.LogicalId).ToArray();
         var selected = Select(groups, group, "Эта группа логов не относится к проекту.");
-        var events = new List<JsonObject>();
+        var events = new List<LogEntry>();
         string? next = null;
         if (selected is not null)
         {
-            var name = Value(selected, "id");
-            var access = Value(selected, "logical_id").Contains("AccessLogs", StringComparison.Ordinal);
+            var name = selected.Id;
+            var access = selected.LogicalId.Contains("AccessLogs", StringComparison.Ordinal);
             var args = new List<string> { "logs", "filter-log-events", "--log-group-name", name, "--start-time", start.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
                 "--end-time", now.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture), "--limit", "50", "--no-paginate", "--filter-pattern",
                 access ? "%5[0-9][0-9]%" : "%ERROR|Exception|Traceback|_error|_failed|_retry|timed out|Error%" };
             if (cursor is { Length: > 0 }) args.AddRange(["--next-token", cursor]);
             try
             {
-                var response = await aws.Cli.Json(args.ToArray());
-                next = Maybe(response, "nextToken");
-                foreach (var item in Objects(response, "events"))
+                var response = await aws.Cli.Json<LogEvents>(args.ToArray());
+                next = response.NextToken;
+                foreach (var item in response.Events ?? [])
                 {
-                    var message = Value(item, "message");
+                    var message = Required(item.Message, "message");
                     if (access)
                     {
-                        try { if (!int.TryParse(JsonNode.Parse(message)?["status"]?.ToString(), out var status) || status is < 500 or > 599) continue; }
+                        try { if (JsonSerializer.Deserialize<AccessLogLine>(message)?.Status is not (>= 500 and <= 599)) continue; }
                         catch (JsonException) { continue; }
                     }
-                    events.Add(new JsonObject { ["timestamp"] = item["timestamp"]?.DeepClone(), ["stream"] = item["logStreamName"]?.DeepClone(),
-                        ["message"] = Redact(message), ["id"] = Value(item, "eventId") });
+                    events.Add(new LogEntry(item.Timestamp, item.LogStreamName, Redact(message), Required(item.EventId, "eventId")));
                 }
             }
             catch (Exception error) { Warn(warnings, name, error); }
         }
-        return new JsonObject { ["hours"] = hours, ["metrics"] = metrics, ["groups"] = Copies(groups), ["group"] = selected?.DeepClone(),
-            ["events"] = new JsonArray(events.OrderByDescending(row => Number(row, "timestamp")).ToArray()), ["cursor"] = next,
-            ["warnings"] = warnings, ["checked_at"] = Stamp(), ["scope"] = "Счётчики 5xx из CloudWatch и отдельная страница событий выбранной группы." };
+        return new ErrorsView(hours, metrics, groups, selected, events.OrderByDescending(row => row.Timestamp).ToArray(), next, warnings, Stamp());
     }
 
-    internal static JsonObject Normalize(JsonObject row, string table, long now)
+    internal static AlignmentRow Normalize(IReadOnlyDictionary<string, DynamoValue> row, string table, long now)
     {
-        var status = Maybe(row, "status") ?? "unknown";
-        var history = Objects(row, "history").ToArray();
-        var start = Number(row, "worker_claimed_at") ?? history.Where(h => Maybe(h, "status") == "downloading").Select(h => Number(h, "at")).FirstOrDefault();
-        var queued = history.Where(h => Maybe(h, "status") == "queued").Select(h => Number(h, "at")).FirstOrDefault() ?? Number(row, "start_requested_at");
+        var status = Text(row, "status") ?? "unknown";
+        var history = (row.GetValueOrDefault("history")?.L ?? []).Select(item => item.M).OfType<Dictionary<string, DynamoValue>>().ToArray();
+        var start = Number(row, "worker_claimed_at") ?? history.Where(h => Text(h, "status") == "downloading").Select(h => Number(h, "at")).FirstOrDefault();
+        var queued = history.Where(h => Text(h, "status") == "queued").Select(h => Number(h, "at")).FirstOrDefault() ?? Number(row, "start_requested_at");
         var end = Number(row, "completed_at") ?? (Terminal.Contains(status) ? Number(row, "updated_at") : now);
         var size = Number(row, "size_bytes");
         if (size is null && Number(row, "expected_audio_bytes") is { } audio) size = audio + (Number(row, "expected_text_bytes") ?? 0);
-        var id = Value(row, "job_id");
-        return new JsonObject { ["job_id"] = id, ["table"] = table, ["title"] = Maybe(row, "title") ?? $"Alignment {id[..Math.Min(10, id.Length)]}",
-            ["language"] = row["language"]?.DeepClone(), ["status"] = status, ["stage"] = row["stage"]?.DeepClone(), ["progress"] = Number(row, "progress"),
-            ["created_at"] = Number(row, "created_at") ?? 0, ["input_bytes"] = size, ["input_kind"] = row.ContainsKey("size_bytes") ? "ZIP" : "Аудио + текст",
-            ["attempts"] = Number(row, "attempts") ?? (start is not null ? 1 : 0), ["runtime_seconds"] = start is not null && end >= start ? end - start : null,
-            ["queue_seconds"] = start is not null && queued is not null ? Math.Max(0, start.Value - queued.Value) : null, ["error_code"] = row["error_code"]?.DeepClone() };
+        var id = Text(row, "job_id") ?? throw new ControlError("Отсутствует поле job_id.");
+        return new AlignmentRow
+        {
+            JobId = id, Table = table, Title = Text(row, "title") ?? $"Alignment {id[..Math.Min(10, id.Length)]}", Language = Text(row, "language"),
+            Status = status, Stage = Text(row, "stage"), Progress = Number(row, "progress"), CreatedAt = Number(row, "created_at") ?? 0, InputBytes = size,
+            InputKind = row.ContainsKey("size_bytes") ? "ZIP" : "Аудио + текст", Attempts = Number(row, "attempts") ?? (start is not null ? 1 : 0),
+            RuntimeSeconds = start is not null && end >= start ? end - start : null,
+            QueueSeconds = start is not null && queued is not null ? Math.Max(0, start.Value - queued.Value) : null, ErrorCode = Text(row, "error_code"),
+        };
     }
 
     internal static string Redact(string value, int limit = 16000)
@@ -289,23 +275,170 @@ internal sealed class ControlMonitoring(ControlConfig config, ControlAws aws)
         return value[..Math.Min(limit, value.Length)];
     }
 
-    private static JsonObject Resource(string stack, string logical, string type, string id) =>
-        new() { ["stack"] = stack, ["logical_id"] = logical, ["type"] = type, ["id"] = id };
-    internal static IEnumerable<JsonObject> Resources(JsonObject discovery, string type) => Objects(discovery, "resources").Where(row => Value(row, "type") == type);
-    internal static JsonArray Copies(IEnumerable<JsonObject> values) => new(values.Select(value => value.DeepClone()).ToArray());
-    private static JsonObject? Select(JsonObject[] choices, string? id, string error) =>
-        id is { Length: > 0 } ? choices.FirstOrDefault(row => Value(row, "id") == id) ?? throw new ControlError(error) : choices.FirstOrDefault();
-    private static void Warn(JsonArray warnings, string source, Exception error) => warnings.Add(new JsonObject { ["source"] = source, ["error"] = ControlAws.Safe(error) });
-    private static long? Number(JsonObject value, string name) => long.TryParse(value[name]?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
+    internal static IEnumerable<ProjectResource> Resources(Discovery discovery, string type) => discovery.Resources.Where(row => row.Type == type);
+    private static ProjectResource? Select(ProjectResource[] choices, string? id, string error) =>
+        id is { Length: > 0 } ? choices.FirstOrDefault(row => row.Id == id) ?? throw new ControlError(error) : choices.FirstOrDefault();
+    private static void Warn(List<SourceWarning> warnings, string source, Exception error) => warnings.Add(new SourceWarning(source, ControlAws.Safe(error)));
+    /// <summary>The credit amount as AWS wrote it: a string as is, a number in its original notation.</summary>
+    private static string? Text(JsonElement? value) => value is not { } element || element.ValueKind == JsonValueKind.Null ? null
+        : element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText();
     private static string Money(decimal value) => value.ToString(CultureInfo.InvariantCulture);
-    private static JsonObject Decode(JsonObject row) => new(row.Select(item => KeyValuePair.Create(item.Key, Attribute(item.Value!.AsObject()))));
-    private static JsonNode? Attribute(JsonObject item)
-    {
-        if (item["S"] is { } text) return text.DeepClone();
-        if (item["N"] is { } number) return JsonNode.Parse(number.ToString());
-        if (item["BOOL"] is { } boolean) return boolean.DeepClone();
-        if (item["M"] is JsonObject map) return Decode(map);
-        if (item["L"] is JsonArray list) return new JsonArray(list.Select(value => Attribute(value!.AsObject())).ToArray());
-        return null;
-    }
+    /// <summary>A string attribute (<c>S</c>) of an alignment record.</summary>
+    private static string? Text(IReadOnlyDictionary<string, DynamoValue> row, string name) => row.GetValueOrDefault(name)?.S;
+    /// <summary>An integer attribute, stored as a DynamoDB number or as a numeric string.</summary>
+    private static long? Number(IReadOnlyDictionary<string, DynamoValue> row, string name) => row.GetValueOrDefault(name) is { } value &&
+        long.TryParse(value.N ?? value.S, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
 }
+
+/// <summary>A panel section that can report that its data source is unavailable; such results are cached for a shorter time.</summary>
+internal interface IPanelSection
+{
+    bool Available { get; }
+}
+
+/// <summary>Resources of the expected stacks, cached and shared by the monitoring sections.</summary>
+internal sealed record Discovery(
+    [property: JsonPropertyName("stacks")] IReadOnlyList<StackSnapshot> Stacks,
+    [property: JsonPropertyName("resources")] IReadOnlyList<ProjectResource> Resources,
+    [property: JsonPropertyName("warnings")] IReadOnlyList<SourceWarning> Warnings,
+    [property: JsonPropertyName("checked_at")] string CheckedAt);
+
+internal sealed record ProjectResource(
+    [property: JsonPropertyName("stack")] string Stack,
+    [property: JsonPropertyName("logical_id")] string LogicalId,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("id")] string Id);
+
+internal sealed record SourceWarning([property: JsonPropertyName("source")] string Source, [property: JsonPropertyName("error")] string Error);
+
+/// <summary><c>/api/storage</c>: the project's buckets and one page of the selected bucket.</summary>
+internal sealed record StorageView : IPanelSection
+{
+    [JsonPropertyName("buckets")] public required IReadOnlyList<ProjectResource> Buckets { get; init; }
+    [JsonPropertyName("bucket")] public ProjectResource? Bucket { get; init; }
+    [JsonPropertyName("files")] public required IReadOnlyList<StoredFile> Files { get; init; }
+    [JsonPropertyName("cursor")] public string? Cursor { get; init; }
+    [JsonPropertyName("checked_at")] public required string CheckedAt { get; init; }
+    [JsonPropertyName("warnings")] public required IReadOnlyList<SourceWarning> Warnings { get; init; }
+    [JsonPropertyName("page_bytes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PageBytes { get; init; }
+    [JsonPropertyName("scope"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Scope { get; init; }
+    [JsonPropertyName("available")] public bool Available => true;
+}
+
+internal sealed record StoredFile(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("bytes")] long? Bytes,
+    [property: JsonPropertyName("modified_at")] string ModifiedAt,
+    [property: JsonPropertyName("storage_class")] string StorageClass);
+
+/// <summary><c>/api/costs</c>: month-to-date Cost Explorer totals and the AWS plan state.</summary>
+internal sealed record CostsView : IPanelSection
+{
+    [JsonPropertyName("total")] public string? Total { get; init; }
+    [JsonPropertyName("services")] public IReadOnlyList<ServiceCost> Services { get; init; } = [];
+    [JsonPropertyName("daily")] public IReadOnlyList<DailyCost> Daily { get; init; } = [];
+    [JsonPropertyName("currency")] public string Currency { get; init; } = "USD";
+    [JsonPropertyName("estimated")] public bool Estimated { get; init; }
+    [JsonPropertyName("start")] public required string Start { get; init; }
+    [JsonPropertyName("end_exclusive")] public required string EndExclusive { get; init; }
+    [JsonPropertyName("checked_at")] public required string CheckedAt { get; init; }
+    [JsonPropertyName("warnings")] public required IReadOnlyList<SourceWarning> Warnings { get; init; }
+    [JsonPropertyName("plan")] public AccountPlan? Plan { get; init; }
+    [JsonPropertyName("scope")] public string Scope { get; init; } = "Выбранный проект AWS. Оплата OpenAI сюда не входит.";
+    [JsonPropertyName("note")] public string Note { get; init; } = "Cost Explorer обновляется с задержкой. Кэш — 15 минут.";
+    [JsonPropertyName("metric"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Metric { get; init; }
+    [JsonPropertyName("available")] public bool Available { get; init; } = true;
+    [JsonPropertyName("error"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Error { get; init; }
+}
+
+internal sealed record ServiceCost([property: JsonPropertyName("name")] string Name, [property: JsonPropertyName("amount")] string Amount);
+
+internal sealed record DailyCost([property: JsonPropertyName("date")] string Date, [property: JsonPropertyName("amount")] string Amount);
+
+internal sealed record AccountPlan(
+    [property: JsonPropertyName("type")] string? Type,
+    [property: JsonPropertyName("status")] string? Status,
+    [property: JsonPropertyName("remaining_credits")] string? RemainingCredits,
+    [property: JsonPropertyName("currency")] string? Currency,
+    [property: JsonPropertyName("expires_at")] string? ExpiresAt);
+
+/// <summary>Cost Explorer <c>--filter</c> limiting costs to the selected project.</summary>
+internal sealed record CostFilter([property: JsonPropertyName("Dimensions")] CostDimension Dimensions);
+
+internal sealed record CostDimension(
+    [property: JsonPropertyName("Key")] string Key,
+    [property: JsonPropertyName("Values")] IReadOnlyList<string> Values);
+
+/// <summary><c>/api/alignment-usage</c>: alignment jobs of the period read from the alignment tables.</summary>
+internal sealed record AlignmentView : IPanelSection
+{
+    [JsonPropertyName("days")] public required int Days { get; init; }
+    [JsonPropertyName("start")] public required long Start { get; init; }
+    [JsonPropertyName("end")] public required long End { get; init; }
+    [JsonPropertyName("requests")] public required int Requests { get; init; }
+    [JsonPropertyName("executions")] public required long Executions { get; init; }
+    [JsonPropertyName("statuses")] public required IReadOnlyDictionary<string, int> Statuses { get; init; }
+    [JsonPropertyName("input_bytes")] public required long InputBytes { get; init; }
+    [JsonPropertyName("mean_runtime_seconds")] public double? MeanRuntimeSeconds { get; init; }
+    [JsonPropertyName("p95_runtime_seconds")] public long? P95RuntimeSeconds { get; init; }
+    [JsonPropertyName("duration_samples")] public required int DurationSamples { get; init; }
+    [JsonPropertyName("jobs")] public required IReadOnlyList<AlignmentRow> Jobs { get; init; }
+    [JsonPropertyName("sources")] public required IReadOnlyList<AlignmentSource> Sources { get; init; }
+    [JsonPropertyName("warnings")] public required IReadOnlyList<SourceWarning> Warnings { get; init; }
+    [JsonPropertyName("complete")] public required bool Complete { get; init; }
+    [JsonPropertyName("checked_at")] public required string CheckedAt { get; init; }
+    [JsonPropertyName("scope")] public string Scope { get; init; } = "Задачи за выбранный период, сохранившиеся в DynamoDB.";
+    [JsonPropertyName("duration_note")] public string DurationNote { get; init; } =
+        "Время от первого захвата worker до завершения, включая повторы; ожидание очереди показано отдельно.";
+    [JsonPropertyName("available")] public bool Available => true;
+}
+
+internal sealed record AlignmentSource(
+    [property: JsonPropertyName("table")] string Table,
+    [property: JsonPropertyName("complete")] bool Complete,
+    [property: JsonPropertyName("records")] int Records);
+
+/// <summary>One alignment job as shown in the panel, normalized from the job records of either alignment table.</summary>
+internal sealed record AlignmentRow
+{
+    [JsonPropertyName("job_id")] public required string JobId { get; init; }
+    [JsonPropertyName("table")] public required string Table { get; init; }
+    [JsonPropertyName("title")] public required string Title { get; init; }
+    [JsonPropertyName("language")] public string? Language { get; init; }
+    [JsonPropertyName("status")] public required string Status { get; init; }
+    [JsonPropertyName("stage")] public string? Stage { get; init; }
+    [JsonPropertyName("progress")] public long? Progress { get; init; }
+    [JsonPropertyName("created_at")] public required long CreatedAt { get; init; }
+    [JsonPropertyName("input_bytes")] public long? InputBytes { get; init; }
+    [JsonPropertyName("input_kind")] public required string InputKind { get; init; }
+    [JsonPropertyName("attempts")] public required long Attempts { get; init; }
+    [JsonPropertyName("runtime_seconds")] public long? RuntimeSeconds { get; init; }
+    [JsonPropertyName("queue_seconds")] public long? QueueSeconds { get; init; }
+    [JsonPropertyName("error_code")] public string? ErrorCode { get; init; }
+}
+
+/// <summary><c>/api/errors</c>: API Gateway 5xx counters and one page of error events of the selected log group.</summary>
+internal sealed record ErrorsView(
+    [property: JsonPropertyName("hours")] int Hours,
+    [property: JsonPropertyName("metrics")] IReadOnlyList<ApiErrorMetrics> Metrics,
+    [property: JsonPropertyName("groups")] IReadOnlyList<ProjectResource> Groups,
+    [property: JsonPropertyName("group")] ProjectResource? Group,
+    [property: JsonPropertyName("events")] IReadOnlyList<LogEntry> Events,
+    [property: JsonPropertyName("cursor")] string? Cursor,
+    [property: JsonPropertyName("warnings")] IReadOnlyList<SourceWarning> Warnings,
+    [property: JsonPropertyName("checked_at")] string CheckedAt) : IPanelSection
+{
+    [JsonPropertyName("scope"), JsonPropertyOrder(1)] public string Scope => "Счётчики 5xx из CloudWatch и отдельная страница событий выбранной группы.";
+    [JsonPropertyName("available"), JsonPropertyOrder(2)] public bool Available => true;
+}
+
+internal sealed record ApiErrorMetrics(
+    [property: JsonPropertyName("api_id")] string ApiId,
+    [property: JsonPropertyName("requests")] double? Requests,
+    [property: JsonPropertyName("errors_5xx")] double? Errors5xx);
+
+internal sealed record LogEntry(
+    [property: JsonPropertyName("timestamp")] long? Timestamp,
+    [property: JsonPropertyName("stream")] string? Stream,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("id")] string Id);
