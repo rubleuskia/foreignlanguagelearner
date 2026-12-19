@@ -85,7 +85,7 @@ private struct LocalReaderView: View {
         }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
-                if item.hasText { ReaderTranslationControls(coordinator: autoTranslation) }
+                if item.hasText { ReaderTranslationStatus(coordinator: autoTranslation) }
                 OnboardingTip(step: .reading, allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil)
             }
         }
@@ -96,7 +96,8 @@ private struct LocalReaderView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 8) {
-                    ReaderFontSizeMenu()
+                    ReaderTranslationProgress(coordinator: autoTranslation)
+                    ReaderDisplayMenu(translation: item.hasText ? autoTranslation : nil)
                     ReadingActionsMenu(item: item, chapterScope: currentPart.map { .part($0.id) })
                     Menu("Language", systemImage: "character.book.closed") {
                         ForEach(displayedLanguages) { language in

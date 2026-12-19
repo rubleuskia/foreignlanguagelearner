@@ -129,22 +129,3 @@ struct NativeTransportControls: View {
     }
 }
 
-struct ReaderFontSizeMenu: View {
-    @AppStorage("reader.font-scale") private var scale = 1.0
-
-    var body: some View {
-        Menu {
-            Button("Smaller text", systemImage: "textformat.size.smaller") { scale = max(0.75, scale - 0.125) }
-                .disabled(scale <= 0.75)
-            Button("Larger text", systemImage: "textformat.size.larger") { scale = min(1.75, scale + 0.125) }
-                .disabled(scale >= 1.75)
-            Button("Default text size") { scale = 1 }
-        } label: {
-            Image(systemName: "textformat.size")
-                .frame(minWidth: 44, minHeight: 44)
-        }
-        .accessibilityLabel("Text size")
-        .accessibilityValue(scale.formatted(.percent.precision(.fractionLength(0))))
-        .accessibilityIdentifier("reader.text-size")
-    }
-}

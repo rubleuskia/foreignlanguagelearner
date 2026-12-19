@@ -1,3 +1,17 @@
+## 2026-12-19 — Reader top bar is one row with an "Aa" menu
+
+- The row under the reader's navigation bar (Auto translate switch, new-words
+  marker, layout icon) is gone. Above the text there is now one row: back,
+  title, "Aa", Complete and the ⋮ menu.
+- "Aa" (`reader.options`) holds text size, Book pages / Vertical scrolling,
+  New words and Auto translate. Auto translate stays disabled in vertical
+  scrolling. The YouTube reader's "Aa" has text size only.
+- A spinner next to "Aa" shows while a page is being translated; the
+  translation error strip with Retry and the "Translations in progress" alert
+  are unchanged.
+- No decision or project overview changed: this implements the top-bar part of
+  the 2026-12-19 reader decision. The single player/selection dock is not done.
+
 ## 2026-12-19 — All .NET projects follow the coding rules (decision recorded in DECISIONS.md)
 
 - Second pass of `docs/CODING_RULES.md` over Cloud, Translation, Billing,

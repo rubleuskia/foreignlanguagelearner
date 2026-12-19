@@ -68,7 +68,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 2.10 | Иконка раскладки → «Vertical scrolling» | Текст прокручивается; переключатель Auto translate становится неактивным | `reader.text-layout`, `reader.auto-translate` |
+| 2.10 | «Aa» → «Vertical scrolling» | Текст прокручивается; пункт Auto translate в меню «Aa» неактивен | `reader.options`, `reader.layout.vertical`, `reader.auto-translate` |
 | 2.11 | Тап, затем тап по соседнему слову | Как 2.1–2.2: выделение и тот же док; системное меню редактирования не появляется | `reader.selection.dock` |
 | 2.12 | При воспроизведении прокрутить текст | Появляется кнопка «Follow audio»; нажатие возвращает к текущему месту | — |
 
@@ -76,7 +76,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 2.12 | Вернуть «Book pages», включить Auto translate | Индикатор «Translating page…», переведённые предложения отмечены | `reader.auto-translate` |
+| 2.12 | «Aa» → «Book pages», затем «Aa» → Auto translate | Индикатор «Translating page…», переведённые предложения отмечены | `reader.auto-translate` |
 | 2.13 | Тап по слову в переведённом предложении → в доке «Sentence» | Лист с сохранённым переводом предложения | `reader.selection.sentence` |
 | 2.14 | Сразу перелистнуть, пока идёт перевод | Alert «Translations in progress» | — |
 | 2.15 | «▶», «↺10», «10↻», скорость, выбор главы | Аудио и подсветка текста синхронны; выбор главы — лист со списком | `reader.choose-chapter`, `reader.chapters-list` |

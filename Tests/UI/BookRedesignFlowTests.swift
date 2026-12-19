@@ -106,7 +106,7 @@ final class BookRedesignFlowTests: XCTestCase {
         }
         let transcript = app.textViews["reader.transcript"]
         XCTAssertTrue(transcript.waitForExistence(timeout: 10))
-        let font = app.buttons["reader.text-size"]
+        let font = app.buttons["reader.options"]
         func chooseFont(_ title: String) {
             font.tap()
             let action = app.buttons[title]

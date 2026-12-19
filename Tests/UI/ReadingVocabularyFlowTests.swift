@@ -9,7 +9,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         openReader(app)
         XCTAssertTrue(app.staticTexts["reader.page-number"].waitForExistence(timeout: 10))
-        app.switches["reader.auto-translate"].tap()
+        app.readerOption("reader.auto-translate").tap()
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             !app.progressIndicators["Translating page…"].exists
         }, object: nil)
@@ -38,10 +38,10 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         let number = app.staticTexts["reader.page-number"]
         XCTAssertTrue(number.waitForExistence(timeout: 10))
         let firstPage = number.label
-        let toggle = app.switches["reader.auto-translate"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let toggle = app.readerOption("reader.auto-translate")
+        XCTAssertTrue(toggle.exists)
+        XCTAssertFalse(toggle.isSelected)
         toggle.tap()
-        XCTAssertEqual(toggle.value as? String, "1")
         app.buttons["Next page"].tap()
         let alert = app.alerts["Translations in progress"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -51,7 +51,9 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertEqual(number.label, firstPage)
         alert.buttons["OK"].tap()
-        toggle.tap()
+        let enabled = app.readerOption("reader.auto-translate")
+        XCTAssertTrue(enabled.isSelected)
+        enabled.tap()
         app.buttons["Next page"].tap()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in number.label != firstPage }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
@@ -65,8 +67,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         openReader(app)
         XCTAssertTrue(app.staticTexts["reader.page-number"].waitForExistence(timeout: 10))
-        app.switches["reader.auto-translate"].tap()
-        XCTAssertEqual(app.switches["reader.auto-translate"].value as? String, "1")
+        app.readerOption("reader.auto-translate").tap()
         // Wait for the first saved anchor; tap through the text's normal hit-testing path.
         let text = app.textViews["reader.transcript"].firstMatch
         let point = text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 36, dy: 37))
@@ -104,8 +105,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         openReader(app)
         func choose(_ title: String) {
-            app.buttons["reader.text-layout"].tap()
-            if app.buttons["Text layout"].exists { app.buttons["Text layout"].tap() }
+            app.buttons["reader.options"].tap()
             app.buttons[title].firstMatch.tap()
         }
         if !app.staticTexts["reader.page-number"].waitForExistence(timeout: 3) { choose("Book pages") }
@@ -126,7 +126,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         choose("Book pages")
     }
 
-    @MainActor func testCompactReaderShowsReadingControlsInTopStrip() {
+    @MainActor func testReaderTopBarIsOneRowWithReadingOptionsMenu() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture"]
         app.launch()
@@ -135,12 +135,23 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["reader.page-number"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.segmentedControls["Reading mode"].exists)
         XCTAssertFalse(app.buttons["reader.vocabulary-details"].exists)
-        XCTAssertFalse(app.switches["reader.new-words"].exists)
-        XCTAssertTrue(app.switches["reader.auto-translate"].exists)
-        XCTAssertTrue(app.buttons["reader.text-layout"].exists)
-        let toggle = app.buttons["reader.new-words"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        // Reading options live in the "Aa" menu, not in a second row above the text.
+        XCTAssertFalse(app.buttons["reader.new-words"].exists)
+        XCTAssertFalse(app.buttons["reader.auto-translate"].exists)
+        let options = app.buttons["reader.options"]
+        XCTAssertTrue(options.isHittable)
+        XCTAssertLessThan(options.frame.maxY, app.textViews["reader.transcript"].firstMatch.frame.minY + 1)
+        let toggle = app.readerOption("reader.new-words")
+        let wasOn = toggle.isSelected
+        XCTAssertTrue(app.buttons["reader.auto-translate"].exists)
+        XCTAssertTrue(app.buttons["Vertical scrolling"].exists)
         toggle.tap()
+        XCTAssertNotEqual(app.readerOption("reader.new-words").isSelected, wasOn)
+        app.buttons["reader.new-words"].tap()
+        XCTAssertEqual(app.readerOption("reader.new-words").isSelected, wasOn)
+        app.buttons["reader.new-words"].tap()
+        app.readerOption("reader.new-words").tap() // leave the shared preference as it was
+        XCTAssertFalse(app.buttons["reader.new-words"].exists)
     }
 
     @MainActor func testAudioAdvancesWholePhrasePagesAndFollowStaysAtBottom() throws {
@@ -296,9 +307,9 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         app.buttons["Next page"].tap()
         let second = try offset()
         XCTAssertEqual(second, first + 1)
-        app.buttons["reader.new-words"].tap()
+        app.readerOption("reader.new-words").tap()
         XCTAssertEqual(try offset(), second)
-        app.buttons["reader.new-words"].tap()
+        app.readerOption("reader.new-words").tap()
         XCTAssertEqual(try offset(), second, "Refreshing paint while paused must preserve the page")
         app.buttons["Previous page"].tap()
         XCTAssertEqual(try offset(), second - 1)
@@ -373,7 +384,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         app.buttons["reader.actions"].tap()
         XCTAssertFalse(app.buttons["reader.complete-book"].isEnabled)
         app.textViews["reader.transcript"].coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap()
-        let toggle = app.buttons["reader.new-words"]
+        let toggle = app.readerOption("reader.new-words")
         XCTAssertTrue(toggle.exists)
         toggle.tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
