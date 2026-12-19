@@ -129,3 +129,25 @@ created_by, created_at, updated_at}`. Черновик сохраняется и
   проверка SHA-256), загружает новые `exam.json`, `audio.json`, `artifact-manifest.json` и
   регистрирует revision той же транзакцией, что и импорт из CLI. Первичная публикация пакетов
   по-прежнему идёт из CLI (`Exams.Admin cloud … import`).
+
+## Развёртывание
+
+Код стека — `ExamWebStack` (`infra/dotnet`). Он ничего не создаёт сам: деплой идёт
+по общему процессу из CI `main`. После развёртывания:
+
+1. Единственного администратора создают вручную (самостоятельная регистрация выключена)
+   в пуле из выхода `UserPoolId`: пользователь с подтверждённым email, затем членство
+   в группе `exam-admins`. Например, `aws cognito-idp admin-create-user` с
+   `email_verified=true` и `aws cognito-idp admin-add-user-to-group --group-name exam-admins`.
+   Пользователь вне группы после входа видит «Экзамены скоро будут доступны».
+2. Адрес админки — выход `AdminUrl` (`https://<раздача>/admin/`). Его же ставят в
+   `EXAM_WEB_BASE_URL` сборки iOS (без `/admin/`).
+3. Каталог наполняется через существующий dry-run/commit; админка публикует новые
+   revision тем же путём.
+
+Ограничения CloudFront:
+
+- `/admin` без завершающего слеша не перенаправляется (ключа `admin` в бакете нет,
+  ответ 403). Ссылки приложения и выход `AdminUrl` всегда ведут на `/admin/…`.
+- Маршруты SPA без расширения (`/admin/exams/<id>`) функция `AdminSpaRewrite`
+  отдаёт как `/admin/index.html`; файлы админки не кэшируются.
