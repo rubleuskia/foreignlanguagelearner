@@ -74,7 +74,10 @@ public sealed class CloudStackTests
     {
         using var fixture = new Fixture();
         var app = fixture.App;
-        var account = new OperatorStack(app, "Operator", Env, fixture.Code, "operator", 50, OpenAi, true);
+        var account = new OperatorStack(app, "Operator", Env, fixture.Code, new OperatorOptions
+        {
+            Username = "operator", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
+        });
         var alignment = new AlignmentStack(app, "OperatorAlignment", Env, fixture.Code, operatorStack: account, availabilityZones: Zones, bookCode: fixture.Code);
         var foundation = Template.FromStack(account);
         var audio = Template.FromStack(alignment);
@@ -237,7 +240,8 @@ public sealed class CloudStackTests
     {
         var configuration = new CloudConfiguration(stage, "app", "team", "key", AppleKey, "fll://auth", "cloud-test", ["monthly"], null, false, false);
         var foundation = new CloudFoundationStack(fixture.App, "Foundation", Env, fixture.Code, configuration);
-        return (foundation, new CloudBillingStack(fixture.App, "Billing", Env, foundation, fixture.Code, AppleKey, ["monthly"], "12345"),
+        return (foundation, new CloudBillingStack(fixture.App, "Billing", Env, foundation, fixture.Code,
+                new CloudBillingOptions { AppleApiSecretArn = AppleKey, Products = ["monthly"], AppAppleId = "12345" }),
             new CloudTranslationStack(fixture.App, "Translation", Env, foundation, fixture.Code, OpenAi));
     }
 

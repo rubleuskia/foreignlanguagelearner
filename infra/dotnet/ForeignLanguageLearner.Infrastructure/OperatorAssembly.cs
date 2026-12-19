@@ -1,0 +1,45 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Amazon.CDK;
+
+namespace ForeignLanguageLearner.Infrastructure;
+
+/// <summary>Operator assembly: the operator stack and, unless disabled, its alignment stack with the book worker.</summary>
+internal static class OperatorAssembly
+{
+    public static void Define(App app, Amazon.CDK.Environment environment)
+    {
+        var context = new CdkContext(app);
+        var options = OperatorAssemblyOptions.FromContext(context);
+        // Alignment preparation must not look up availability zones, so the two verified zones are pinned in the context first.
+        if (options.Operator.AlignmentEnabled)
+            app.Node.SetContext($"availability-zones:account={environment.Account}:region={environment.Region}", options.Zones);
+        var props = new StackProps { Env = environment };
+        var foundation = new OperatorStack(app, "ForeignLanguageLearnerOperator-prod", props, context.Zip("operatorAsset"), options.Operator);
+        if (options.Operator.AlignmentEnabled)
+        {
+            _ = new AlignmentStack(app, "ForeignLanguageLearnerOperatorAlignment-prod", props, context.Zip("alignmentAsset"),
+                operatorStack: foundation, availabilityZones: options.Zones, bookCode: context.Zip("operatorAsset"));
+        }
+    }
+}
+
+/// <summary>Validated operator deployment options read from the CDK context.</summary>
+internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[] Zones)
+{
+    public static OperatorAssemblyOptions FromContext(CdkContext context)
+    {
+        var alignmentEnabled = context.Optional("operatorAlignment") != "false";
+        var zones = context.Optional("workerAvailabilityZones")?.Split(',') ?? [];
+        if (alignmentEnabled && (zones.Length != 2 || zones.Distinct(StringComparer.Ordinal).Count() != 2 ||
+            zones.Any(zone => !Regex.IsMatch(zone, @"\Aeu-north-1[a-z]\z"))))
+            throw new ArgumentException("Supply two verified Stockholm workerAvailabilityZones for lookup-free preparation");
+        if (!int.TryParse(context.Optional("dailyModelLimit") ?? "50", NumberStyles.None, CultureInfo.InvariantCulture, out var dailyLimit))
+            throw new ArgumentException("dailyModelLimit must be an integer");
+        return new OperatorAssemblyOptions(new OperatorOptions
+        {
+            Username = context.Optional("operatorUsername") ?? "operator", DailyModelLimit = dailyLimit,
+            OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,
+        }, zones);
+    }
+}

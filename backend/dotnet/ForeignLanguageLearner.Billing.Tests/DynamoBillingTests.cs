@@ -14,7 +14,7 @@ public sealed class DynamoBillingTests
         var alice = await repository.Account("alice", default);
         var bob = await repository.Account("bob", default);
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var original = new Subscription("chain", "transaction-1", "monthly", alice.AppAccountToken!, "subscribed", now + 3600, now);
+        var original = new Subscription("chain", "transaction-1", "monthly", alice.AppAccountToken!, SubscriptionStatus.Subscribed, now + 3600, now);
         await repository.SaveSubscription(alice, original, null, default);
         var first = Assert.IsType<StoredSubscription>(await repository.Subscription("chain", default));
         Assert.Equal(1, first.Revision);

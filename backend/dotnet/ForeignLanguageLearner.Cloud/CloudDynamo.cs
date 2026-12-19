@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Amazon.DynamoDBv2.Model;
@@ -8,14 +7,22 @@ namespace ForeignLanguageLearner.Cloud;
 
 public static class CloudDynamo
 {
-    public static Attributes Attributes(JsonObject row) => row.ToDictionary(item => item.Key, item => Encode(item.Value));
+    /// <summary>Maps a typed record to DynamoDB attributes through its JSON shape: numbers become N, strings S, booleans BOOL,
+    /// objects M and arrays L. Null properties are written as NULL unless the options omit them.</summary>
+    public static Attributes Item<T>(T value, JsonSerializerOptions options) =>
+        JsonSerializer.SerializeToNode(value, options) is JsonObject row ? Attributes(row) : throw new InvalidDataException("DynamoDB items must be objects");
 
-    public static JsonObject Row(Attributes data) => new(data.Select(pair => KeyValuePair.Create(pair.Key, Decode(pair.Value))));
+    /// <summary>Reads a DynamoDB item into a typed record; attributes without a matching property are ignored.</summary>
+    public static T Item<T>(Attributes data, JsonSerializerOptions options) =>
+        Row(data).Deserialize<T>(options) ?? throw new InvalidDataException("Empty DynamoDB item");
 
-    public static JsonNode? Copy(this JsonObject row, string key) => row[key]?.DeepClone();
-    public static string Text(this JsonObject row, string key) => row[key]?.GetValue<string>() ?? throw new InvalidDataException($"Missing DynamoDB record field {key}");
-    public static long Number(this JsonObject row, string key) => row[key] is { } value && long.TryParse(value.ToString(),
-        NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : throw new InvalidDataException($"Invalid DynamoDB record field {key}");
+    /// <summary>Encodes one typed value as a DynamoDB attribute value.</summary>
+    public static AttributeValue Value<T>(T value, JsonSerializerOptions options) => Encode(JsonSerializer.SerializeToNode(value, options));
+
+    // The JSON tree is only the intermediate form between a typed record and DynamoDB attributes; it never leaves this class.
+    private static Attributes Attributes(JsonObject row) => row.ToDictionary(item => item.Key, item => Encode(item.Value));
+
+    private static JsonObject Row(Attributes data) => new(data.Select(pair => KeyValuePair.Create(pair.Key, Decode(pair.Value))));
 
     private static AttributeValue Encode(JsonNode? value)
     {

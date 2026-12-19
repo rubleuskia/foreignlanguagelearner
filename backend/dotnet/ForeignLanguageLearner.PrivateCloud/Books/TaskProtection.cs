@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using System.Text.Json.Nodes;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
@@ -22,12 +21,10 @@ internal sealed class TaskProtection(HttpClient http, string? agent)
     private async Task Set(bool enabled, CancellationToken cancellation)
     {
         if (string.IsNullOrEmpty(agent)) throw new InvalidOperationException("ECS_AGENT_URI is not available; refusing to take work without scale-in protection");
-        var body = new JsonObject { ["ProtectionEnabled"] = enabled };
-        if (enabled) body["ExpiresInMinutes"] = ExpiresInMinutes;
+        var body = new TaskProtectionRequest(enabled, enabled ? ExpiresInMinutes : null);
         using var response = await http.PutAsJsonAsync($"{agent.TrimEnd('/')}/task-protection/v1/state", body, cancellation);
         response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<JsonObject>(cancellation);
-        if (result?["failure"] is { } failure && failure.GetValueKind() != System.Text.Json.JsonValueKind.Null)
-            throw new InvalidOperationException("ECS rejected the task protection change");
+        var result = await response.Content.ReadFromJsonAsync<TaskProtectionResponse>(cancellation);
+        if (result?.Failed == true) throw new InvalidOperationException("ECS rejected the task protection change");
     }
 }

@@ -1,50 +1,55 @@
-using System.Text.Json.Nodes;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
+using DynamoItem = System.Collections.Generic.Dictionary<string, Amazon.DynamoDBv2.Model.AttributeValue>;
 
 namespace ForeignLanguageLearner.Alignment;
 
 internal sealed partial class AlignmentRepository
 {
-    public Task<JsonObject?> Idempotency(string hash, string key, CancellationToken cancellation) =>
-        GetItem(table, Key($"IDEMP#{hash}", key), cancellation);
+    private const int DailyJobLimit = 20;
+    private const int UploadLimit = 20;
+    private const int ActiveLimit = 2;
+    private const int DailyStartLimit = 10;
 
-    public async Task Create(JsonObject job, string key, string digest, long now, IReadOnlyList<TransactWriteItem> reservation, CancellationToken cancellation)
+    public Task<IdempotencyRecord?> Idempotency(string hash, string key, CancellationToken cancellation) =>
+        Read<IdempotencyRecord>(table, IdempotencyKey(hash, key), cancellation);
+
+    /// <summary>Atomically inserts the job, its idempotency record and capability binding, and takes the admission counters plus
+    /// any paid reservation.</summary>
+    public async Task Create(AlignmentJob job, string key, string digest, long now, IReadOnlyList<TransactWriteItem> reservation, CancellationToken cancellation)
     {
-        var hash = job.Text("access_token_hash");
-        var id = job.Text("job_id");
-        var expiry = job.Number("delete_after");
-        var day = $"COUNTER#JOBS#{AlignmentRequest.Day(now)}";
+        var hash = job.AccessTokenHash;
+        var day = Counters.Jobs(AlignmentRequest.Day(now));
         var actions = new List<TransactWriteItem>
         {
-            Insert(job),
-            Insert(new JsonObject { ["pk"] = $"IDEMP#{hash}", ["sk"] = key, ["job_id"] = id, ["request_hash"] = digest, ["delete_after"] = expiry }),
-            Insert(new JsonObject { ["pk"] = $"TOKEN#{hash}", ["sk"] = "BINDING", ["job_id"] = id, ["idempotency_key"] = key, ["delete_after"] = expiry }),
-            Increase(day, 20, expiry), Increase("COUNTER#UPLOADS", 20),
+            Insert(Record(job, JobKey(job.JobId))),
+            Insert(Record(new IdempotencyRecord { JobId = job.JobId, RequestHash = digest, DeleteAfter = job.DeleteAfter }, IdempotencyKey(hash, key))),
+            Insert(Record(new TokenBinding { JobId = job.JobId, IdempotencyKey = key, DeleteAfter = job.DeleteAfter }, TokenKey(hash))),
+            Increase(day, DailyJobLimit, job.DeleteAfter), Increase(Counters.Uploads, UploadLimit),
         };
         actions.AddRange(reservation);
         try { await dynamo.TransactWriteItemsAsync(new TransactWriteItemsRequest { TransactItems = actions }, cancellation); }
         catch (TransactionCanceledException error)
         {
-            if (await GetItem(table, Key($"TOKEN#{hash}", "BINDING"), cancellation) is not null)
+            if (await Read<TokenBinding>(table, TokenKey(hash), cancellation) is not null)
                 throw AlignmentRequest.Conflict("TOKEN_ALREADY_USED", "A job capability may authorize only one job.");
-            if (await Count(day, cancellation) >= 20) throw Rate("DAILY_JOB_LIMIT", "Daily job limit reached.", AlignmentRequest.UntilTomorrow(now));
-            if (await Count("COUNTER#UPLOADS", cancellation) >= 20) throw Rate("UPLOAD_CAPACITY", "Upload capacity is full.", 60);
+            if (await Count(day, cancellation) >= DailyJobLimit) throw Rate("DAILY_JOB_LIMIT", "Daily job limit reached.", AlignmentRequest.UntilTomorrow(now));
+            if (await Count(Counters.Uploads, cancellation) >= UploadLimit) throw Rate("UPLOAD_CAPACITY", "Upload capacity is full.", 60);
             if (error.CancellationReasons?.Skip(5).Any(reason => reason.Code == "ConditionalCheckFailed") == true)
                 throw new CloudException("ADMISSION_LIMIT", 429);
             throw AlignmentRequest.Conflict("CREATE_CONFLICT", "Job creation conflicted with another request.");
         }
     }
 
-    public async Task<JsonObject> CompleteUploads(JsonObject job, string audio, string text, JsonArray parts, long now, CancellationToken cancellation)
+    public async Task<AlignmentJob> CompleteUploads(AlignmentJob job, string audio, string text, IReadOnlyList<UploadedPart> parts, long now,
+        CancellationToken cancellation)
     {
-        var update = RevisionUpdate(job, new JsonObject
-        {
-            ["audio_version_id"] = audio, ["text_version_id"] = text, ["completed_parts"] = parts.DeepClone(), ["upload_complete"] = true,
-            ["updated_at"] = now, ["revision"] = job.Number("revision") + 1,
-        }, " AND attribute_not_exists(audio_version_id)");
+        var update = RevisionUpdate(job,
+        [
+            ("audio_version_id", S(audio)), ("text_version_id", S(text)), ("completed_parts", Value(parts)), ("upload_complete", B(true)),
+            ("updated_at", N(now)), ("revision", N(job.Revision + 1)),
+        ], " AND attribute_not_exists(audio_version_id)");
         try
         {
             await dynamo.UpdateItemAsync(new UpdateItemRequest
@@ -55,85 +60,88 @@ internal sealed partial class AlignmentRepository
         }
         catch (ConditionalCheckFailedException)
         {
-            var replay = await Get(job.Text("job_id"), cancellation);
-            if (replay?["upload_complete"]?.GetValue<bool>() == true) return replay;
+            var replay = await Get(job.JobId, cancellation);
+            if (replay?.UploadComplete == true) return replay;
             throw AlignmentRequest.Conflict("INVALID_STATE", "Upload cannot be completed in the current state.");
         }
-        return await Get(job.Text("job_id"), cancellation) ?? throw new InvalidDataException("Missing alignment job");
+        return await Get(job.JobId, cancellation) ?? throw new InvalidDataException("Missing alignment job");
     }
 
-    public async Task<JsonObject> Start(JsonObject job, string canonical, string workflow, long now,
+    /// <summary>Moves an uploaded job to <c>starting</c>, recording the execution input and taking the active and daily start slots.</summary>
+    public async Task<AlignmentJob> Start(AlignmentJob job, string canonical, string workflow, long now,
         IReadOnlyList<TransactWriteItem> access, CancellationToken cancellation)
     {
         var day = AlignmentRequest.Day(now);
-        var count = $"COUNTER#STARTS#{day}";
+        var count = Counters.Starts(day);
         var actions = new List<TransactWriteItem>
         {
-            new() { Update = RevisionUpdate(job, new JsonObject
-            {
-                ["status"] = "starting", ["revision"] = job.Number("revision") + 1, ["updated_at"] = now, ["start_requested_at"] = now,
-                ["execution_name"] = job.Text("execution_name"), ["canonical_execution_input"] = canonical, ["state_machine_version_arn"] = workflow,
-                ["admission_day"] = day, ["upload_slot_released"] = true, ["admission_released"] = false,
-            }, " AND upload_complete=:complete", new JsonObject { [":complete"] = true }) },
-            Increase("COUNTER#ACTIVE", 2), Increase(count, 10, job.Number("delete_after")),
-            Counter(table, Key("COUNTER#UPLOADS", "VALUE"), "count"),
+            new() { Update = RevisionUpdate(job,
+            [
+                ("status", Status(JobStatus.Starting)), ("revision", N(job.Revision + 1)), ("updated_at", N(now)), ("start_requested_at", N(now)),
+                ("execution_name", S(job.ExecutionName)), ("canonical_execution_input", S(canonical)), ("state_machine_version_arn", S(workflow)),
+                ("admission_day", S(day)), ("upload_slot_released", B(true)), ("admission_released", B(false)),
+            ], " AND upload_complete=:complete", [(":complete", B(true))]) },
+            Increase(Counters.Active, ActiveLimit), Increase(count, DailyStartLimit, job.DeleteAfter),
+            Release(table, CounterKey(Counters.Uploads), "count"),
         };
         actions.AddRange(access);
         try { return await Commit(job, actions, cancellation); }
         catch (TransactionCanceledException)
         {
-            var current = await Get(job.Text("job_id"), cancellation);
-            if (current is not null && current.Text("status") != "awaiting_upload") return current;
-            if (await Count("COUNTER#ACTIVE", cancellation) >= 2) throw Rate("ACTIVE_CAPACITY", "Processing capacity is full.", 60);
-            if (await Count(count, cancellation) >= 10) throw Rate("DAILY_START_LIMIT", "Daily start limit reached.", AlignmentRequest.UntilTomorrow(now));
+            var current = await Get(job.JobId, cancellation);
+            if (current is not null && current.Status != JobStatus.AwaitingUpload) return current;
+            if (await Count(Counters.Active, cancellation) >= ActiveLimit) throw Rate("ACTIVE_CAPACITY", "Processing capacity is full.", 60);
+            if (await Count(count, cancellation) >= DailyStartLimit) throw Rate("DAILY_START_LIMIT", "Daily start limit reached.", AlignmentRequest.UntilTomorrow(now));
             throw AlignmentRequest.Conflict("INVALID_STATE", "Job cannot start from its current state.");
         }
     }
 
-    private TransactWriteItem Insert(JsonObject item) => new()
+    private TransactWriteItem Insert(DynamoItem item) => new()
     {
-        Put = new Put { TableName = table, Item = Attributes(item), ConditionExpression = "attribute_not_exists(pk)" },
+        Put = new Put { TableName = table, Item = item, ConditionExpression = "attribute_not_exists(pk)" },
     };
 
-    private TransactWriteItem Increase(string name, int maximum, long? expire = null)
+    private TransactWriteItem Increase(string counter, int maximum, long? expire = null)
     {
-        var values = new JsonObject { [":one"] = 1, [":limit"] = maximum };
-        if (expire is not null) values[":ttl"] = expire;
+        var values = new DynamoItem { [":one"] = N(1), [":limit"] = N(maximum) };
+        if (expire is { } ttl) values[":ttl"] = N(ttl);
         return new TransactWriteItem
         {
             Update = new Update
             {
-                TableName = table, Key = Key(name, "VALUE"), UpdateExpression = "ADD #count :one" + (expire is null ? "" : " SET delete_after=:ttl"),
+                TableName = table, Key = CounterKey(counter), UpdateExpression = "ADD #count :one" + (expire is null ? "" : " SET delete_after=:ttl"),
                 ConditionExpression = "attribute_not_exists(#count) OR #count < :limit", ExpressionAttributeNames = new() { ["#count"] = "count" },
-                ExpressionAttributeValues = Attributes(values),
+                ExpressionAttributeValues = values,
             },
         };
     }
 
-    private async Task<long> Count(string name, CancellationToken cancellation) =>
-        (await GetItem(table, Key(name, "VALUE"), cancellation)) is { } value ? value.Number("count") : 0;
+    private async Task<long> Count(string counter, CancellationToken cancellation) =>
+        (await Read<AdmissionCounter>(table, CounterKey(counter), cancellation))?.Count ?? 0;
+
     private static AlignmentError Rate(string code, string message, int retry) => new(code, message, 429, retry);
 }
 
+/// <summary>Paid-mode entitlement checks and usage reservations against the billing tables.</summary>
 internal sealed class PaidAlignmentAccess(IAmazonDynamoDB dynamo, string accounts, string subscriptions, string usage, string environment, CloudPolicy policy, string owner)
 {
-    public async Task<JsonObject> Account(CancellationToken cancellation)
+    public async Task<PaidAccount> Account(CancellationToken cancellation)
     {
-        var account = await Read(accounts, new JsonObject { ["user_id"] = owner }, cancellation);
-        return account?["state"]?.ToString() == "active" ? account : throw new CloudException("ACCOUNT_DISABLED", 403);
+        var account = await Read<PaidAccount>(accounts, new() { ["user_id"] = S(owner) }, cancellation);
+        return account?.IsActive == true ? account : throw new CloudException("ACCOUNT_DISABLED", 403);
     }
 
-    public async Task<(JsonObject Subscription, int Allowance)> Current(long now, CancellationToken cancellation)
+    public async Task<(PaidSubscription Subscription, int Allowance)> Current(long now, CancellationToken cancellation)
     {
         var account = await Account(cancellation);
         var allowance = 0;
-        JsonObject? chosen = null;
-        foreach (var chain in (account["chain_ids"]?.AsArray().Select(value => value!.GetValue<string>()) ?? []).Order(StringComparer.Ordinal))
+        PaidSubscription? chosen = null;
+        foreach (var chain in (account.ChainIds ?? []).Order(StringComparer.Ordinal))
         {
-            var subscription = await Read(subscriptions, new JsonObject { ["chain_key"] = $"{environment}#{chain}" }, cancellation);
-            if (subscription is null || subscription.Text("user_id") != owner || subscription.Text("status") is not ("subscribed" or "grace_period") ||
-                subscription.Number("access_expires_at") <= now || subscription.Number("verified_at") <= now - 3600) continue;
-            var limit = policy.Products.GetValueOrDefault(subscription.Text("product_id"))?.Alignments ?? 0;
+            var subscription = await Read<PaidSubscription>(subscriptions, new() { ["chain_key"] = S($"{environment}#{chain}") }, cancellation);
+            if (subscription is null || subscription.UserId != owner || subscription.Status is not ("subscribed" or "grace_period") ||
+                subscription.AccessExpiresAt <= now || subscription.VerifiedAt <= now - 3600) continue;
+            var limit = policy.Products.GetValueOrDefault(subscription.ProductId)?.Alignments ?? 0;
             if (limit <= allowance) continue;
             allowance = limit;
             chosen = subscription;
@@ -141,18 +149,18 @@ internal sealed class PaidAlignmentAccess(IAmazonDynamoDB dynamo, string account
         return chosen is null ? throw new CloudException("SUBSCRIPTION_REQUIRED", 403) : (chosen, allowance);
     }
 
-    public async Task<IReadOnlyList<TransactWriteItem>> Reserve(JsonObject job, long now, CancellationToken cancellation)
+    /// <summary>Initializes the usage counters and returns the reservation to store on the job with the transaction items that take it.</summary>
+    public async Task<(PaidReservation Reservation, IReadOnlyList<TransactWriteItem> Actions)> Reserve(long now, CancellationToken cancellation)
     {
         var (subscription, allowance) = await Current(now, cancellation);
         var (period, reset) = CloudPolicy.Period(now);
         var quota = $"quota:{owner}:alignments:{period}";
         string[] active = ["active:global", $"active:{owner}"];
-        job["paid_reservation"] = new JsonObject
+        var reservation = new PaidReservation
         {
-            ["user_id"] = owner, ["feature"] = "alignments", ["period_id"] = period, ["reset_at"] = reset, ["policy_version"] = policy.Version,
-            ["quota_key"] = quota, ["release_keys"] = new JsonArray(active.Select(key => (JsonNode?)JsonValue.Create(key)).ToArray()), ["settled"] = false,
+            UserId = owner, Feature = "alignments", PeriodId = period, ResetAt = reset, PolicyVersion = policy.Version,
+            QuotaKey = quota, ReleaseKeys = active, Settled = false,
         };
-        job["paid_settled"] = false;
         (string Key, int Limit)[] counters =
         [
             (quota, allowance), (active[0], policy.ConcurrentLimit), (active[1], policy.PerUserConcurrent),
@@ -162,44 +170,48 @@ internal sealed class PaidAlignmentAccess(IAmazonDynamoDB dynamo, string account
         foreach (var (key, limit) in counters)
         {
             var temporary = !key.StartsWith("active:", StringComparison.Ordinal);
-            var values = new JsonObject { [":zero"] = 0 };
-            if (temporary) values[":expiry"] = now + 90 * 86400;
-            var row = Attributes(new JsonObject { ["counter_id"] = key });
+            var values = new DynamoItem { [":zero"] = N(0) };
+            if (temporary) values[":expiry"] = N(now + 90 * 86400);
+            var row = new DynamoItem { ["counter_id"] = S(key) };
             await dynamo.UpdateItemAsync(new UpdateItemRequest
             {
                 TableName = usage, Key = row, UpdateExpression = "SET #v=if_not_exists(#v,:zero)" + (temporary ? ", delete_after=:expiry" : ""),
-                ExpressionAttributeNames = new() { ["#v"] = "value" }, ExpressionAttributeValues = Attributes(values),
+                ExpressionAttributeNames = new() { ["#v"] = "value" }, ExpressionAttributeValues = values,
             }, cancellation);
             result.Add(new TransactWriteItem { Update = new Update
             {
                 TableName = usage, Key = row, UpdateExpression = "ADD #v :one", ConditionExpression = "#v < :limit",
-                ExpressionAttributeNames = new() { ["#v"] = "value" }, ExpressionAttributeValues = Attributes(new JsonObject { [":one"] = 1, [":limit"] = limit }),
+                ExpressionAttributeNames = new() { ["#v"] = "value" }, ExpressionAttributeValues = new() { [":one"] = N(1), [":limit"] = N(limit) },
             } });
         }
-        return result;
+        return (reservation, result);
     }
 
-    public IReadOnlyList<TransactWriteItem> Checks(JsonObject subscription, long now) =>
+    public IReadOnlyList<TransactWriteItem> Checks(PaidSubscription subscription, long now) =>
     [
         new() { ConditionCheck = new ConditionCheck
         {
-            TableName = accounts, Key = Attributes(new JsonObject { ["user_id"] = owner }), ConditionExpression = "#s=:active",
-            ExpressionAttributeNames = new() { ["#s"] = "state" }, ExpressionAttributeValues = Attributes(new JsonObject { [":active"] = "active" }),
+            TableName = accounts, Key = new() { ["user_id"] = S(owner) }, ConditionExpression = "#s=:active",
+            ExpressionAttributeNames = new() { ["#s"] = "state" }, ExpressionAttributeValues = new() { [":active"] = S("active") },
         } },
         new() { ConditionCheck = new ConditionCheck
         {
-            TableName = subscriptions, Key = Attributes(new JsonObject { ["chain_key"] = subscription.Text("chain_key") }),
+            TableName = subscriptions, Key = new() { ["chain_key"] = S(subscription.ChainKey) },
             ConditionExpression = "revision=:revision AND user_id=:owner AND access_expires_at>:now AND verified_at>:fresh",
-            ExpressionAttributeValues = Attributes(new JsonObject
+            ExpressionAttributeValues = new()
             {
-                [":revision"] = subscription.Number("revision"), [":owner"] = owner, [":now"] = now, [":fresh"] = now - 3600,
-            }),
+                [":revision"] = N(subscription.Revision), [":owner"] = S(owner),
+                [":now"] = N(now), [":fresh"] = N(now - 3600),
+            },
         } },
     ];
 
-    private async Task<JsonObject?> Read(string table, JsonObject key, CancellationToken cancellation)
+    private async Task<T?> Read<T>(string table, DynamoItem key, CancellationToken cancellation) where T : class
     {
-        var item = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, Key = Attributes(key), ConsistentRead = true }, cancellation);
-        return item.Item is { Count: > 0 } value ? Row(value) : null;
+        var item = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, Key = key, ConsistentRead = true }, cancellation);
+        return item.Item is { Count: > 0 } value ? CloudDynamo.Item<T>(value, AlignmentJson.Storage) : null;
     }
+
+    private static AttributeValue S(string value) => new() { S = value };
+    private static AttributeValue N(long value) => new() { N = value.ToString(System.Globalization.CultureInfo.InvariantCulture) };
 }

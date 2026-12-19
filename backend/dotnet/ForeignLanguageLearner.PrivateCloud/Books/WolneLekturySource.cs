@@ -3,10 +3,8 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
@@ -31,41 +29,45 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         ("short-stories", [], ["opowiadanie", "nowela", "przypowieść"]),
     ];
 
-    public async Task<JsonArray> Listing(CancellationToken cancellation) =>
-        await Json($"{Host}/api/audiobooks/?format=json", cancellation) is JsonArray { Count: > 0 } listing
-            ? listing : throw new CloudException("INVALID_SOURCE");
-
-    public async Task<JsonObject> Detail(string slug, CancellationToken cancellation)
+    /// <summary>The audiobook listing; entries that are not objects read as <c>null</c>.</summary>
+    public async Task<IReadOnlyList<WlListingItem?>> Listing(CancellationToken cancellation)
     {
-        ValidateSlug(slug);
-        return (await Json($"{Host}/api/books/{slug}/?format=json", cancellation)).AsObject();
+        using var document = await Json($"{Host}/api/audiobooks/?format=json", cancellation);
+        if (document.RootElement is not { ValueKind: JsonValueKind.Array } listing || listing.GetArrayLength() == 0)
+            throw new CloudException("INVALID_SOURCE");
+        return listing.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.Object ? item.Deserialize<WlListingItem>() : null).ToArray();
     }
 
-    public async Task<JsonObject> Validator(string url, CancellationToken cancellation)
+    public async Task<WlBookDetail> Detail(string slug, CancellationToken cancellation)
+    {
+        ValidateSlug(slug);
+        using var document = await Json($"{Host}/api/books/{slug}/?format=json", cancellation);
+        if (document.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Wolne Lektury book detail is not an object");
+        return document.RootElement.Deserialize<WlBookDetail>()!;
+    }
+
+    public async Task<SourceValidator> Validator(string url, CancellationToken cancellation)
     {
         using var deadline = Timeout(cancellation);
         using var response = await Open(url, HttpMethod.Head, media: true, deadline.Token);
-        return new JsonObject
+        return new SourceValidator
         {
-            ["url"] = url,
-            ["etag"] = Header(response, "ETag"),
-            ["modified"] = Header(response, "Last-Modified"),
-            ["bytes"] = response.Content.Headers.ContentLength ?? 0L,
+            Url = url, Etag = Header(response, "ETag"), Modified = Header(response, "Last-Modified"), Bytes = response.Content.Headers.ContentLength ?? 0L,
         };
     }
 
-    public async Task<(long Bytes, string Sha256)> Download(string url, string path, long limit, JsonObject? expected, CancellationToken cancellation)
+    public async Task<(long Bytes, string Sha256)> Download(string url, string path, long limit, SourceValidator? expected, CancellationToken cancellation)
     {
         using var deadline = Timeout(cancellation);
         using var response = await Open(url, HttpMethod.Get, media: true, deadline.Token);
-        Check("etag", "ETag");
-        Check("modified", "Last-Modified");
+        Check(expected?.Etag, "ETag");
+        Check(expected?.Modified, "Last-Modified");
         await using var input = await response.Content.ReadAsStreamAsync(deadline.Token);
         return await Copy(input, path, limit, response.Content.Headers.ContentLength, deadline.Token);
 
-        void Check(string name, string header)
+        void Check(string? expectedValue, string header)
         {
-            if (expected?[name]?.ToString() is { Length: > 0 } value && Header(response, header) != value)
+            if (expectedValue is { Length: > 0 } value && Header(response, header) != value)
                 throw new CloudException("SOURCE_CHANGED", 409);
         }
     }
@@ -90,56 +92,59 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         return (length, Convert.ToHexStringLower(digest.GetHashAndReset()));
     }
 
-    public static JsonObject? Normalize(string slug, JsonObject detail, JsonArray? validators = null)
+    /// <summary>The catalog record of a provider book, or null when the book is not a Polish audiobook with a text.</summary>
+    public static CatalogBook? Normalize(string slug, WlBookDetail detail, IReadOnlyList<SourceValidator>? validators = null)
     {
-        if (detail["language"]?.ToString() != "pol" || Truthy(detail["preview"])) return null;
-        var tracks = new JsonArray();
-        var media = detail["media"]?.AsArray() ?? new JsonArray();
+        if (detail.Language != "pol" || detail.Preview) return null;
+        var tracks = new List<CatalogTrack>();
+        var media = detail.Media ?? [];
         for (var index = 0; index < media.Count; index++)
         {
-            if (media[index] is not JsonObject item || item["type"]?.ToString() != "mp3") continue;
-            var url = item.Text("url");
+            if (media[index] is not { Type: "mp3" } item) continue;
+            var url = Required(item.Url, "media url");
             CheckedUrl(url, media: true);
-            tracks.Add(new JsonObject
+            tracks.Add(new CatalogTrack
             {
-                ["url"] = url, ["title"] = Truthy(item["name"]) ? item.Copy("name") : JsonValue.Create((index + 1).ToString(CultureInfo.InvariantCulture)),
-                ["artist"] = item.ContainsKey("artist") ? item.Copy("artist") : JsonValue.Create(""),
-                ["director"] = item.ContainsKey("director") ? item.Copy("director") : JsonValue.Create(""),
+                Url = url, Title = item.HasName ? item.Name : (index + 1).ToString(CultureInfo.InvariantCulture),
+                Artist = item.HasArtist ? item.Artist : "", Director = item.HasDirector ? item.Director : "",
             });
         }
-        var txt = detail["txt"]?.ToString();
-        var text = string.IsNullOrEmpty(txt) ? detail["epub"]?.ToString() : txt;
+        var txt = detail.Txt;
+        var text = string.IsNullOrEmpty(txt) ? detail.Epub : txt;
         if (tracks.Count == 0 || string.IsNullOrEmpty(text)) return null;
         CheckedUrl(text, media: true);
-        var parent = detail["parent"] as JsonObject;
-        var genres = Names(detail, "genres");
+        var parent = detail.Parent;
+        var genres = Names(detail.Genres);
         var lower = genres.Select(genre => genre.ToLowerInvariant()).ToArray();
         var shelves = Genres.Where(group => lower.Any(genre => group.Exact.Contains(genre, StringComparer.Ordinal) ||
             group.Fragments.Any(fragment => genre.Contains(fragment, StringComparison.Ordinal)))).Select(group => group.Shelf).ToArray();
-        var source = new JsonObject
+        var source = new CatalogSource
         {
-            ["slug"] = slug, ["text"] = text, ["textFormat"] = string.IsNullOrEmpty(txt) ? "epub" : "txt",
-            ["tracks"] = tracks, ["validators"] = validators?.DeepClone() ?? new JsonArray(),
+            Slug = slug, Text = text, TextFormat = string.IsNullOrEmpty(txt) ? "epub" : "txt", Tracks = tracks, Validators = validators ?? [],
         };
-        var excerpt = WebUtility.HtmlDecode(Tags().Replace(detail["fragment_data"]?["html"]?.ToString() ?? "", ""));
-        return new JsonObject
+        var excerpt = WebUtility.HtmlDecode(Tags().Replace(detail.FragmentData?.Html ?? "", ""));
+        return new CatalogBook
         {
-            ["id"] = Identity(slug), ["title"] = detail.Text("title"), ["language"] = "pl", ["author"] = string.Join(", ", Names(detail, "authors")),
-            ["genres"] = Strings(genres), ["shelves"] = Strings(shelves.Length == 0 ? ["other"] : shelves),
-            ["coverURL"] = Truthy(detail["simple_cover"]) ? detail.Copy("simple_cover") : detail.Copy("cover"),
-            ["duration"] = detail.ContainsKey("audio_length") ? detail.Copy("audio_length") : JsonValue.Create(""), ["chapterCount"] = tracks.Count,
-            ["parentID"] = parent is { Count: > 0 } ? Identity(parent.Text("slug")) : null, ["parentTitle"] = parent?.Copy("title"),
-            ["sourceURL"] = detail.Text("url"), ["excerpt"] = string.Concat(excerpt.EnumerateRunes().Take(2000).Select(rune => rune.ToString())),
-            ["sourceVersion"] = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(source), spaced: true), ["source"] = source,
+            Id = Identity(slug), Title = Required(detail.Title, "title"), Language = "pl", Author = string.Join(", ", Names(detail.Authors)),
+            Genres = genres, Shelves = shelves.Length == 0 ? ["other"] : shelves,
+            CoverUrl = string.IsNullOrEmpty(detail.SimpleCover) ? detail.Cover : detail.SimpleCover,
+            Duration = detail.HasAudioLength ? detail.AudioLength : "", ChapterCount = tracks.Count,
+            ParentId = parent is { IsEmpty: false } ? Identity(Required(parent.Slug, "parent slug")) : null, ParentTitle = parent?.Title,
+            SourceUrl = Required(detail.Url, "url"), Excerpt = string.Concat(excerpt.EnumerateRunes().Take(2000).Select(rune => rune.ToString())),
+            SourceVersion = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(source), spaced: true), Source = source,
         };
     }
 
-    private async Task<JsonNode> Json(string url, CancellationToken cancellation)
+    /// <summary>A provider API response; <c>null</c> is not a valid answer, malformed JSON throws <see cref="JsonException"/>.</summary>
+    private async Task<JsonDocument> Json(string url, CancellationToken cancellation)
     {
         using var deadline = Timeout(cancellation);
         using var response = await Open(url, HttpMethod.Get, media: false, deadline.Token);
         var bytes = await CloudHttp.ReadBounded(response.Content, 16_000_000, deadline.Token);
-        return JsonNode.Parse(bytes) ?? throw new CloudException("INVALID_SOURCE");
+        var document = JsonDocument.Parse(bytes);
+        if (document.RootElement.ValueKind != JsonValueKind.Null) return document;
+        document.Dispose();
+        throw new CloudException("INVALID_SOURCE");
     }
 
     private async Task<HttpResponseMessage> Open(string source, HttpMethod method, bool media, CancellationToken cancellation)
@@ -188,18 +193,9 @@ internal sealed partial class WolneLekturySource(HttpClient http)
 
     private static string Header(HttpResponseMessage response, string name) =>
         (response.Headers.TryGetValues(name, out var values) || response.Content.Headers.TryGetValues(name, out values)) ? values.FirstOrDefault() ?? "" : "";
-    private static string[] Names(JsonObject detail, string field) => detail[field]?.AsArray().OfType<JsonObject>().Select(value => value.Text("name")).ToArray() ?? [];
-    private static JsonArray Strings(string[] values) => new(values.Select(value => (JsonNode?)JsonValue.Create(value)).ToArray());
-    private static bool Truthy(JsonNode? value) => value is not null && value.GetValueKind() switch
-    {
-        JsonValueKind.False or JsonValueKind.Null => false,
-        JsonValueKind.True => true,
-        JsonValueKind.String => value.GetValue<string>().Length != 0,
-        JsonValueKind.Number => value.ToString() != "0",
-        JsonValueKind.Object => value.AsObject().Count != 0,
-        JsonValueKind.Array => value.AsArray().Count != 0,
-        _ => false,
-    };
+    private static string[] Names(IReadOnlyList<WlName?>? values) =>
+        values?.OfType<WlName>().Select(value => Required(value.Name, "name")).ToArray() ?? [];
+    private static string Required(string? value, string field) => value ?? throw new InvalidDataException($"Wolne Lektury field {field} is missing");
 
     private static string Identity(string slug)
     {

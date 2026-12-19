@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using ForeignLanguageLearner.Exams.Packages;
 
@@ -10,6 +9,7 @@ namespace ForeignLanguageLearner.Exams.Authoring;
 /// Builds the files of an admin publication over a base package: new exam.json and audio.json,
 /// every other artifact (original PDF/MP3, page images, reports) byte-for-byte from the base,
 /// and artifact-manifest.json with recalculated sizes and SHA-256 (decision 8).
+/// The manifest is edited as the base package's document, so every field it has is kept; its digest is a fingerprint of that JSON.
 /// </summary>
 public static class AdminPackageBuilder
 {
@@ -17,6 +17,8 @@ public static class AdminPackageBuilder
     {
         public string ManifestDigest => ExamApplicationService.Fingerprint(Manifest);
         public IEnumerable<string> Changed => Audio is null ? ["exam.json"] : ["exam.json", "audio.json"];
+        /// <summary>The artifacts of the new manifest.</summary>
+        public IReadOnlyList<ManifestEntry> Artifacts => ManifestEntries.Read(Manifest);
     }
 
     public static Files Build(JsonObject baseManifest, JsonObject exam, JsonObject? audio)
@@ -66,6 +68,4 @@ public static class AdminPackageBuilder
         ".md" or ".txt" => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     };
-
-    internal static JsonSerializerOptions Options => PackageFiles.JsonOptions;
 }

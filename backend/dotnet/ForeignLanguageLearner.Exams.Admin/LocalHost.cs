@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace ForeignLanguageLearner.Exams.Admin;
 
@@ -69,15 +70,19 @@ internal static class LocalHost
         app.UseAuthentication();
         app.UseAuthorization();
         var routes = app.MapExamEndpoints();
+        // Bodies are bound as JSON objects so binding failures keep the host's error handling, then read into typed requests.
         routes.MapPost("/exam-imports/dry-run", (JsonObject body) =>
         {
-            Fields(body, "package_dir");
-            return Results.Json(store.Prepare(Owner, Required(body, "package_dir")));
+            var request = ExamJson.Read<DryRunRequest>(body);
+            if (request.Extra is { Count: > 0 } || !request.PackageDir.IsPresent) throw new ExamException("INVALID_EXAM_REQUEST");
+            return Results.Json(store.Prepare(Owner, Required(request.PackageDir)));
         });
         routes.MapPost("/exam-imports/{id}/commit", (string id, JsonObject body) =>
         {
-            Fields(body, "transaction_id", "expected_manifest_digest");
-            return Results.Json(store.Commit(Owner, id, Required(body, "transaction_id"), Required(body, "expected_manifest_digest")));
+            var request = ExamJson.Read<CommitRequest>(body);
+            if (request.Extra is { Count: > 0 } || !request.TransactionId.IsPresent || !request.ExpectedManifestDigest.IsPresent)
+                throw new ExamException("INVALID_EXAM_REQUEST");
+            return Results.Json(store.Commit(Owner, id, Required(request.TransactionId), Required(request.ExpectedManifestDigest)));
         });
         routes.MapGet("/exam-attempts/{id}/assessment/{taskId}", async (string id, string taskId, string? feedback_language,
             ExamApplicationService service, CancellationToken cancellation) =>
@@ -85,17 +90,15 @@ internal static class LocalHost
         routes.MapPost("/exam-attempts/{id}/assessment/{taskId}", async (string id, string taskId, JsonObject body,
             ExamApplicationService service, CancellationToken cancellation) =>
         {
-            Fields(body, "result", "provenance");
-            if (body["result"] is not JsonObject result || body["provenance"] is not JsonObject provenance)
-                throw new ExamException("INVALID_EXAM_REQUEST");
-            TranslationText.InferenceSettings(JsonSerializer.SerializeToElement(provenance));
-            return Results.Json(await service.RecordAssessment(Owner, id, taskId, result, provenance, false, cancellation));
+            var submission = AssessmentSubmission.Read(body);
+            if (!submission.IsComplete) throw new ExamException("INVALID_EXAM_REQUEST");
+            TranslationText.InferenceSettings(submission.Provenance.Raw);
+            return Results.Json(await service.RecordAssessment(Owner, id, taskId, submission.Result.Value, submission.Provenance.Value, false, cancellation));
         });
         routes.MapGet("/exams/{id}/revisions/{revision}/sources/{sourceId}/content", (string id, string revision, string sourceId) =>
         {
             var (path, metadata) = store.ResolveAsset(id, revision, sourceId);
-            return Results.File(path, metadata["media_type"]!.GetValue<string>(), enableRangeProcessing: true,
-                entityTag: new EntityTagHeaderValue("\"" + metadata["sha256"]!.GetValue<string>() + "\""));
+            return Results.File(path, metadata.MediaType, enableRangeProcessing: true, entityTag: new EntityTagHeaderValue("\"" + metadata.Sha256 + "\""));
         });
         app.MapExamAdminEndpoints();
         app.MapGet("/v1/admin-files/{id}/{revision}/{**path}", (string id, string revision, string path, string? expires, string? signature) =>
@@ -158,20 +161,27 @@ internal static class LocalHost
     internal static bool ValidToken(string header, string token) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(header), Encoding.UTF8.GetBytes("Bearer " + token));
 
-    private static void Fields(JsonObject body, params string[] fields)
-    {
-        if (body.Count != fields.Length || !fields.All(body.ContainsKey)) throw new ExamException("INVALID_EXAM_REQUEST");
-    }
-    private static string Required(JsonObject body, string field) =>
-        body[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : throw new ExamException("INVALID_EXAM_REQUEST");
+    private static string Required(JsonField<string> field) => field.TryGet(out var text) ? text : throw new ExamException("INVALID_EXAM_REQUEST");
 
-    private static async Task Error(HttpContext context, string code, int status, JsonObject? details = null)
+    private static async Task Error(HttpContext context, string code, int status, ExamErrorDetails? details = null)
     {
         if (context.Response.HasStarted) { context.Abort(); return; }
-        context.Response.StatusCode = status;
-        var error = new JsonObject { ["code"] = code };
-        if (details is { Count: > 0 }) error["details"] = details.DeepClone();
-        await context.Response.WriteAsJsonAsync(new JsonObject { ["error"] = error });
+        await ExamEndpoints.Error(code, status, details).ExecuteAsync(context);
+    }
+
+    /// <summary><c>POST /exam-imports/dry-run</c>.</summary>
+    private sealed record DryRunRequest
+    {
+        [JsonPropertyName("package_dir")] public JsonField<string> PackageDir { get; init; }
+        [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
+    }
+
+    /// <summary><c>POST /exam-imports/{id}/commit</c>.</summary>
+    private sealed record CommitRequest
+    {
+        [JsonPropertyName("transaction_id")] public JsonField<string> TransactionId { get; init; }
+        [JsonPropertyName("expected_manifest_digest")] public JsonField<string> ExpectedManifestDigest { get; init; }
+        [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
     }
 }
 

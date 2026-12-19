@@ -14,8 +14,8 @@ public sealed class BillingServiceTests
         var apple = new AppleFixture();
         var service = new BillingService(repo, apple, clock);
         var response = await service.Sync("alice", "signed", default);
-        Assert.Equal("active", response["subscription_access"]!.ToString());
-        Assert.Equal(30_000L, response["access_expires_at"]!.GetValue<long>());
+        Assert.Equal("active", response.SubscriptionAccess);
+        Assert.Equal(30_000L, response.AccessExpiresAt);
         Assert.Equal("alice", repo.Saved!.UserId);
         Assert.Equal(1, apple.Reconciliations);
 
@@ -34,7 +34,7 @@ public sealed class BillingServiceTests
         await service.Webhook("notification", default);
         await service.ProcessEvent("event", default);
         await service.ProcessEvent("event", default);
-        Assert.Equal("processed", repo.Item!.State);
+        Assert.Equal(BillingEventState.Processed, repo.Item!.State);
         Assert.Equal(1, repo.Acknowledged);
         Assert.Equal(0, apple.Reconciliations);
         Assert.Null(repo.Saved);
@@ -47,10 +47,10 @@ public sealed class BillingServiceTests
         var service = new BillingService(repo, new AppleFixture(), clock);
         await service.Sync("alice", "signed", default);
         clock.Advance(TimeSpan.FromHours(1));
-        Assert.Equal("reconciliation_required", (await service.Status("alice", default))["subscription_access"]!.ToString());
+        Assert.Equal("reconciliation_required", (await service.Status("alice", default)).SubscriptionAccess);
         clock.Advance(TimeSpan.FromSeconds(16_400));
-        Assert.Equal("inactive", (await service.Status("alice", default))["subscription_access"]!.ToString());
-        repo.AccountState = "deleted";
+        Assert.Equal("inactive", (await service.Status("alice", default)).SubscriptionAccess);
+        repo.AccountState = AccountState.Deleted;
         Assert.Equal("ACCOUNT_DISABLED", (await Assert.ThrowsAsync<BillingException>(() => service.Status("alice", default))).Code);
     }
 
@@ -63,13 +63,13 @@ public sealed class BillingServiceTests
         public Task<Subscription> Reconcile(string chainId, long now, CancellationToken cancellation)
         {
             Reconciliations++;
-            return Task.FromResult(new Subscription(chainId, "transaction", "monthly", LiveToken, "subscribed", 30_000, now));
+            return Task.FromResult(new Subscription(chainId, "transaction", "monthly", LiveToken, SubscriptionStatus.Subscribed, 30_000, now));
         }
     }
 
     private sealed class RepositoryFixture : IBillingRepository
     {
-        public string AccountState { get; set; } = "active";
+        public AccountState AccountState { get; set; } = AccountState.Active;
         public StoredSubscription? Saved { get; private set; }
         public StoredBillingEvent? Item { get; private set; }
         public int Acknowledged { get; private set; }
@@ -85,7 +85,7 @@ public sealed class BillingServiceTests
         }
         public Task RecordEvent(string id, string? chainId, long now, CancellationToken cancellation)
         {
-            Item ??= new StoredBillingEvent(id, chainId, "pending", null, now, null, null, 0);
+            Item ??= new StoredBillingEvent(id, chainId, BillingEventState.Pending, null, now, null, null, 0);
             return Task.CompletedTask;
         }
         public Task<StoredBillingEvent?> Event(string id, CancellationToken cancellation) => Task.FromResult(Item);
@@ -93,7 +93,7 @@ public sealed class BillingServiceTests
             Task.FromResult<IReadOnlyList<string>>([]);
         public Task FinishEvent(string id, long now, CancellationToken cancellation)
         {
-            Item = Item! with { State = "processed" };
+            Item = Item! with { State = BillingEventState.Processed };
             Acknowledged++;
             return Task.CompletedTask;
         }

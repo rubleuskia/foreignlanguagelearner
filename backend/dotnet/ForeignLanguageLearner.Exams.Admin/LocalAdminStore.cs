@@ -1,11 +1,15 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ForeignLanguageLearner.Exams.Authoring;
 using Microsoft.Data.Sqlite;
 
 namespace ForeignLanguageLearner.Exams.Admin;
 
-/// <summary>Admin records (decision 9) in the local site database next to the exam tables.</summary>
+/// <summary>
+/// Admin records (decision 9) in the local site database next to the exam tables. Notes, draft metadata and audit entries are stored as
+/// their JSON documents (<c>data_json</c>, <c>meta_json</c>); draft content as the JSON of the draft document.
+/// </summary>
 public sealed class LocalAdminStore : IExamAdminStore
 {
     private readonly string connectionString;
@@ -55,61 +59,60 @@ CREATE INDEX IF NOT EXISTS admin_audit_exam ON admin_audit(exam_id,at);
         return Task.FromResult(Execute(db, null, "DELETE FROM admin_pins WHERE exam_id=$exam", ("exam", examId)) == 1);
     }
 
-    public Task<IReadOnlyList<JsonObject>> Notes(string? examId, CancellationToken ct)
+    public Task<IReadOnlyList<AdminNote>> Notes(string? examId, CancellationToken ct)
     {
         using var db = Open();
         var rows = examId is null ? Rows(db, "SELECT data_json FROM admin_notes") : Rows(db, "SELECT data_json FROM admin_notes WHERE exam_id=$exam", ("exam", examId));
-        return Task.FromResult<IReadOnlyList<JsonObject>>(rows.Select(row => Parse(row[0])).ToArray());
+        return Task.FromResult<IReadOnlyList<AdminNote>>(rows.Select(row => ExamJson.Read<AdminNote>(row[0])).ToArray());
     }
 
-    public Task<bool> TryCreateNote(JsonObject note, CancellationToken ct)
+    public Task<bool> TryCreateNote(AdminNote note, CancellationToken ct)
     {
         using var db = Open();
         return Task.FromResult(Execute(db, null, "INSERT INTO admin_notes VALUES($id,$exam,$updated,$data) ON CONFLICT(note_id) DO NOTHING",
-            ("id", Text(note, "id")), ("exam", Text(note, "exam_id")), ("updated", Text(note, "updated_at")), ("data", note.ToJsonString())) == 1);
+            ("id", note.Id), ("exam", note.ExamId), ("updated", note.UpdatedAt), ("data", ExamJson.Serialize(note))) == 1);
     }
 
-    public Task<bool> TryReplaceNote(JsonObject note, string expectedUpdatedAt, CancellationToken ct)
+    public Task<bool> TryReplaceNote(AdminNote note, string expectedUpdatedAt, CancellationToken ct)
     {
         using var db = Open();
         return Task.FromResult(Execute(db, null, "UPDATE admin_notes SET updated_at=$updated,data_json=$data WHERE note_id=$id AND exam_id=$exam AND updated_at=$expected",
-            ("id", Text(note, "id")), ("exam", Text(note, "exam_id")), ("updated", Text(note, "updated_at")), ("data", note.ToJsonString()), ("expected", expectedUpdatedAt)) == 1);
+            ("id", note.Id), ("exam", note.ExamId), ("updated", note.UpdatedAt), ("data", ExamJson.Serialize(note)), ("expected", expectedUpdatedAt)) == 1);
     }
 
-    public Task<IReadOnlyList<JsonObject>> Drafts(string? examId, CancellationToken ct)
+    public Task<IReadOnlyList<AdminDraft>> Drafts(string? examId, CancellationToken ct)
     {
         using var db = Open();
         var rows = examId is null ? Rows(db, "SELECT meta_json FROM admin_drafts") : Rows(db, "SELECT meta_json FROM admin_drafts WHERE exam_id=$exam", ("exam", examId));
-        return Task.FromResult<IReadOnlyList<JsonObject>>(rows.Select(row => Parse(row[0])).ToArray());
+        return Task.FromResult<IReadOnlyList<AdminDraft>>(rows.Select(row => ExamJson.Read<AdminDraft>(row[0])).ToArray());
     }
 
-    public Task<JsonObject?> Draft(string examId, string draftId, CancellationToken ct)
+    public Task<AdminDraft?> Draft(string examId, string draftId, CancellationToken ct)
     {
         using var db = Open();
         var row = Rows(db, "SELECT meta_json,content_json FROM admin_drafts WHERE exam_id=$exam AND draft_id=$id", ("exam", examId), ("id", draftId)).FirstOrDefault();
-        if (row is null) return Task.FromResult<JsonObject?>(null);
-        var draft = Parse(row[0]);
-        draft["content"] = JsonNode.Parse(row[1]);
-        return Task.FromResult<JsonObject?>(draft);
+        if (row is null) return Task.FromResult<AdminDraft?>(null);
+        return Task.FromResult<AdminDraft?>(ExamJson.Read<AdminDraft>(row[0]) with { Content = JsonNode.Parse(row[1]) as JsonObject });
     }
 
-    public Task<bool> TryCreateDraft(JsonObject draft, CancellationToken ct)
+    public Task<bool> TryCreateDraft(AdminDraft draft, CancellationToken ct)
     {
         var (meta, content) = Split(draft);
         using var db = Open();
         return Task.FromResult(Execute(db, null, "INSERT INTO admin_drafts VALUES($id,$exam,$version,$meta,$content) ON CONFLICT(draft_id) DO NOTHING",
-            ("id", Text(draft, "id")), ("exam", Text(draft, "exam_id")), ("version", draft["version"]!.GetValue<int>()), ("meta", meta), ("content", content)) == 1);
+            ("id", draft.Id), ("exam", draft.ExamId), ("version", draft.Version), ("meta", meta),
+            ("content", content ?? throw new ExamException("INVALID_DRAFT"))) == 1);
     }
 
-    public Task<bool> TryReplaceDraft(JsonObject draft, int expectedVersion, CancellationToken ct)
+    public Task<bool> TryReplaceDraft(AdminDraft draft, int expectedVersion, CancellationToken ct)
     {
         var (meta, content) = Split(draft);
         using var db = Open();
         var sql = content is null
             ? "UPDATE admin_drafts SET version=$version,meta_json=$meta WHERE draft_id=$id AND exam_id=$exam AND version=$expected"
             : "UPDATE admin_drafts SET version=$version,meta_json=$meta,content_json=$content WHERE draft_id=$id AND exam_id=$exam AND version=$expected";
-        return Task.FromResult(Execute(db, null, sql, ("id", Text(draft, "id")), ("exam", Text(draft, "exam_id")),
-            ("version", draft["version"]!.GetValue<int>()), ("meta", meta), ("content", content), ("expected", expectedVersion)) == 1);
+        return Task.FromResult(Execute(db, null, sql, ("id", draft.Id), ("exam", draft.ExamId),
+            ("version", draft.Version), ("meta", meta), ("content", content), ("expected", expectedVersion)) == 1);
     }
 
     public Task<ISet<string>> RetiredIds(string examId, CancellationToken ct)
@@ -142,28 +145,24 @@ CREATE INDEX IF NOT EXISTS admin_audit_exam ON admin_audit(exam_id,at);
             ("at", record.PublishedAt.ToString("O", CultureInfo.InvariantCulture))) == 1);
     }
 
-    public Task Audit(JsonObject entry, CancellationToken ct)
+    public Task Audit(AuditEntry entry, CancellationToken ct)
     {
         using var db = Open();
         Execute(db, null, "INSERT INTO admin_audit VALUES($id,$exam,$at,$data)",
-            ("id", Text(entry, "id")), ("exam", Text(entry, "exam_id")), ("at", Text(entry, "at")), ("data", entry.ToJsonString()));
+            ("id", entry.Id), ("exam", entry.ExamId), ("at", entry.At), ("data", ExamJson.Serialize(entry)));
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<JsonObject>> AuditLog(string examId, CancellationToken ct)
+    public Task<IReadOnlyList<AuditEntry>> AuditLog(string examId, CancellationToken ct)
     {
         using var db = Open();
-        return Task.FromResult<IReadOnlyList<JsonObject>>(Rows(db, "SELECT data_json FROM admin_audit WHERE exam_id=$exam ORDER BY at DESC LIMIT 1000", ("exam", examId))
-            .Select(row => Parse(row[0])).ToArray());
+        return Task.FromResult<IReadOnlyList<AuditEntry>>(Rows(db, "SELECT data_json FROM admin_audit WHERE exam_id=$exam ORDER BY at DESC LIMIT 1000", ("exam", examId))
+            .Select(row => ExamJson.Read<AuditEntry>(row[0])).ToArray());
     }
 
-    private static (string Meta, string? Content) Split(JsonObject draft)
-    {
-        var meta = draft.DeepClone().AsObject();
-        var content = meta["content"]?.ToJsonString();
-        meta.Remove("content");
-        return (meta.ToJsonString(), content);
-    }
+    /// <summary>The draft's metadata and, if present, its content as stored JSON.</summary>
+    private static (string Meta, string? Content) Split(AdminDraft draft) =>
+        (ExamJson.Serialize(draft with { Content = null }), draft.Content is { } content ? JsonSerializer.Serialize(content) : null);
 
     private SqliteConnection Open()
     {
@@ -197,6 +196,4 @@ CREATE INDEX IF NOT EXISTS admin_audit_exam ON admin_audit(exam_id,at);
         return command;
     }
 
-    private static JsonObject Parse(string json) => JsonNode.Parse(json)!.AsObject();
-    private static string Text(JsonObject row, string field) => row[field]?.ToString() ?? throw new InvalidDataException($"Missing {field}");
 }

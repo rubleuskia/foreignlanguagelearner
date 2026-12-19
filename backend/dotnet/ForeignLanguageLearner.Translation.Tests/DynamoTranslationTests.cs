@@ -1,10 +1,8 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Amazon.DynamoDBv2.Model;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Exams.Aws;
 using ForeignLanguageLearner.Tests;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 using Xunit;
 
 namespace ForeignLanguageLearner.Translation.Tests;
@@ -19,19 +17,19 @@ public sealed class DynamoTranslationTests
         const string key = "34964dea-8646-463f-abc1-94d3431ebcb0";
         const string id = "6e91aad1-7e66-541e-b26d-4ae93af43659";
         var first = await scenario.Submit(key);
-        Assert.Equal(id, first.Text("request_id"));
-        var row = Assert.IsType<JsonObject>(await scenario.Repository.Request(id, default));
-        Assert.Equal("929f73a5c0d79487f9aa398d9245dfd090086fd1b7adf7027aca5dbb3dd33743", row.Text("fingerprint"));
-        Assert.True(JsonNode.DeepEquals(first, await scenario.Submit(key)));
+        Assert.Equal(id, first.RequestId);
+        var row = Assert.IsType<TranslationRequestRecord>(await scenario.Repository.Request(id, default));
+        Assert.Equal("929f73a5c0d79487f9aa398d9245dfd090086fd1b7adf7027aca5dbb3dd33743", row.Fingerprint);
+        Assert.Equal(first, await scenario.Submit(key));
         await Task.WhenAll(scenario.Service.Execute(id, default), scenario.Service.Execute(id, default));
 
         var final = await scenario.Service.StatusByKey("alice", key, default);
-        Assert.Equal("succeeded", final.Text("state"));
+        Assert.Equal(TranslationState.Succeeded, final.State);
         Assert.Equal(1, scenario.ProviderCalls);
-        Assert.Equal(1, await scenario.Counter(row.Text("quota_key")));
+        Assert.Equal(1, await scenario.Counter(row.QuotaKey!));
         Assert.Equal(0, await scenario.Counter("active:global"));
-        Assert.False((await scenario.Repository.Content(id, default))!.ContainsKey("input"));
-        Assert.Null((await scenario.Repository.Request(id, default))!["selected_text"]);
+        Assert.Null((await scenario.Repository.Content(id, default))!.Input);
+        Assert.Null((await scenario.Repository.Request(id, default))!.Legacy);
     }
 
     [LocalDynamoFact]
@@ -44,12 +42,12 @@ public sealed class DynamoTranslationTests
             try { return await scenario.Submit(Guid.NewGuid().ToString()); }
             catch (CloudException error) when (error.Code == "ADMISSION_LIMIT") { return null; }
         }));
-        var accepted = attempts.OfType<JsonObject>().ToArray();
+        var accepted = attempts.OfType<TranslationStatusResponse>().ToArray();
         Assert.InRange(accepted.Length, 1, 3);
         Assert.Equal(accepted.Length, await scenario.Counter("quota:alice:translations:2026-11"));
-        var first = accepted[0].Text("request_id");
+        var first = accepted[0].RequestId;
         var cancelled = await scenario.Service.Cancel("alice", first, default);
-        Assert.Equal("cancelled", cancelled.Text("state"));
+        Assert.Equal(TranslationState.Cancelled, cancelled.State);
         await scenario.Service.Execute(first, default);
         Assert.Equal(0, scenario.ProviderCalls);
         Assert.Equal(accepted.Length - 1, await scenario.Counter("quota:alice:translations:2026-11"));
@@ -98,15 +96,16 @@ public sealed class DynamoTranslationTests
             {
                 ["user_id"] = new() { S = "alice" }, ["state"] = new() { S = "active" }, ["chain_ids"] = new() { SS = ["chain"] },
             });
-            await local.Client.PutItemAsync(tables.Subscriptions, Attributes(new JsonObject
+            await local.Client.PutItemAsync(tables.Subscriptions, new Dictionary<string, AttributeValue>
             {
-                ["chain_key"] = "Sandbox#chain", ["user_id"] = "alice", ["product_id"] = "monthly", ["status"] = "subscribed",
-                ["access_expires_at"] = now + 3600, ["verified_at"] = now, ["revision"] = 1,
-            }));
+                ["chain_key"] = new() { S = "Sandbox#chain" }, ["user_id"] = new() { S = "alice" }, ["product_id"] = new() { S = "monthly" },
+                ["status"] = new() { S = "subscribed" }, ["access_expires_at"] = new() { N = $"{now + 3600}" }, ["verified_at"] = new() { N = $"{now}" },
+                ["revision"] = new() { N = "1" },
+            });
             return new Scenario(local, tables, DateTimeOffset.FromUnixTimeSeconds(now));
         }
 
-        public Task<JsonObject> Submit(string key) => Service.Submit("alice", "context", Input, key, default);
+        public Task<TranslationStatusResponse> Submit(string key) => Service.Submit("alice", TranslationKind.Context, Input, key, default);
 
         public async Task<long> Counter(string key)
         {
@@ -114,7 +113,7 @@ public sealed class DynamoTranslationTests
             {
                 TableName = tables.Usage, Key = new() { ["counter_id"] = new() { S = key } }, ConsistentRead = true,
             });
-            return Row(response.Item).Number("value");
+            return long.Parse(response.Item["value"].N, System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 

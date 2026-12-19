@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using ForeignLanguageLearner.Exams.Packages;
 
 namespace ForeignLanguageLearner.Exams.Authoring;
@@ -51,8 +53,9 @@ public sealed class ExamSourcesScanner(string root)
     {
         var path = Path.Combine(Root, "deferred", "index.json");
         if (!File.Exists(path)) return new HashSet<string>(StringComparer.Ordinal);
-        var index = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-        return PackageSummary.StringsOf(index["withheld_exam_ids"]).ToHashSet(StringComparer.Ordinal);
+        var index = ExamJson.Read<DeferredIndex>(File.ReadAllText(path));
+        return (index.WithheldExamIds.TryGet(out var ids) ? ids.Where(id => id.IsValid).Select(id => id.Value) : [])
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>Newest AWS import receipt per exam (by file modification time).</summary>
@@ -63,11 +66,11 @@ public sealed class ExamSourcesScanner(string root)
         if (!Directory.Exists(publications)) return new Dictionary<string, string>();
         foreach (var path in Directory.EnumerateFiles(publications, "*-aws-receipt.json", SearchOption.AllDirectories))
         {
-            JsonObject? receipt;
-            try { receipt = JsonNode.Parse(File.ReadAllText(path)) as JsonObject; }
-            catch (System.Text.Json.JsonException) { continue; }
-            var body = receipt?["result"] as JsonObject ?? receipt;
-            if (PackageSummary.Str(body, "exam_id") is not { } exam || PackageSummary.Str(body, "revision") is not { } revision) continue;
+            ReceiptFile receipt;
+            try { receipt = ExamJson.Read<ReceiptFile>(File.ReadAllText(path)); }
+            catch (JsonException) { continue; }
+            var body = receipt.Result.TryGet(out var inner) ? inner : receipt;
+            if (!body.ExamId.TryGet(out var exam) || !body.Revision.TryGet(out var revision)) continue;
             var at = File.GetLastWriteTimeUtc(path);
             if (!result.TryGetValue(exam, out var prior) || prior.At < at) result[exam] = (at, revision);
         }
@@ -76,15 +79,35 @@ public sealed class ExamSourcesScanner(string root)
 
     private static Cached Load(string directory, FileInfo examFile)
     {
+        // Package documents are kept as stored (see AdminPackage): they are summarized, shown and edited as they are.
         var exam = JsonNode.Parse(File.ReadAllText(examFile.FullName))!.AsObject();
         var audioPath = Path.Combine(directory, "audio.json");
         var audio = File.Exists(audioPath) ? JsonNode.Parse(File.ReadAllText(audioPath)) as JsonObject : null;
         var qualityPath = Path.Combine(directory, "quality-report.json");
         var quality = File.Exists(qualityPath) ? JsonNode.Parse(File.ReadAllText(qualityPath)) as JsonObject : null;
-        var examId = PackageSummary.Str(exam, "id") ?? throw new InvalidDataException($"Package without id: {directory}");
-        var revision = PackageSummary.Str(exam, "revision") ?? throw new InvalidDataException($"Package without revision: {directory}");
-        var variant = new AdminVariant(examId, VariantOrder.VariantName(examId, Path.GetFileName(directory)), revision, "sources",
+        var identity = PackageExam.Read(exam);
+        var examId = identity.Id.TryGet(out var id) ? id : throw new InvalidDataException($"Package without id: {directory}");
+        var revision = identity.Revision.TryGet(out var value) ? value : throw new InvalidDataException($"Package without revision: {directory}");
+        var variant = new AdminVariant(examId, VariantOrder.VariantName(examId, Path.GetFileName(directory)), revision, VariantOrigin.Sources,
             new DateTimeOffset(examFile.LastWriteTimeUtc, TimeSpan.Zero), null, PackageSummary.Build(exam, audio, quality));
         return new Cached(examFile.Length, examFile.LastWriteTimeUtc, variant, directory);
     }
+}
+
+/// <summary><c>deferred/index.json</c> of ExamSources; entries that are not strings are ignored.</summary>
+internal sealed record DeferredIndex
+{
+    [JsonPropertyName("withheld_exam_ids")] public JsonField<List<JsonField<string>>> WithheldExamIds { get; init; }
+}
+
+/// <summary>An AWS import receipt (<c>*-aws-receipt.json</c>): the CLI report with its <c>result</c>, or a bare result.</summary>
+internal sealed record ReceiptFile : ReceiptBody
+{
+    [JsonPropertyName("result")] public JsonField<ReceiptBody> Result { get; init; }
+}
+
+internal record ReceiptBody
+{
+    [JsonPropertyName("exam_id")] public JsonField<string> ExamId { get; init; }
+    [JsonPropertyName("revision")] public JsonField<string> Revision { get; init; }
 }

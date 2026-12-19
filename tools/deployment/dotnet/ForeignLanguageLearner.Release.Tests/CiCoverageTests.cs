@@ -54,7 +54,7 @@ public sealed class CiCoverageTests : IDisposable
     [InlineData("push", "main", ".github/workflows/ci.yml", false, false)]
     public async Task DiffSelectsAppropriateCoverage(string name, string target, string path, bool ui, bool ios)
     {
-        var payload = JsonSerializer.SerializeToElement(new
+        var payload = Event(new
         {
             before = BaseSha, after = HeadSha, pull_request = new { @base = new { @ref = target, sha = BaseSha }, head = new { sha = HeadSha } },
         });
@@ -72,7 +72,7 @@ public sealed class CiCoverageTests : IDisposable
     [InlineData("push")]
     public async Task ExplicitRunsAndInitialPushKeepUnitCoverage(string name)
     {
-        var payload = JsonSerializer.SerializeToElement(new { before = new string('0', 40), after = HeadSha });
+        var payload = Event(new { before = new string('0', 40), after = HeadSha });
         Assert.Equal((false, true), await CiCoverage.Select(name, payload, (_, _) => throw new InvalidOperationException()));
     }
 
@@ -80,10 +80,12 @@ public sealed class CiCoverageTests : IDisposable
     public async Task InvalidEventsFailInsteadOfDisablingCoverage()
     {
         foreach (var name in new[] { "push", "pull_request" })
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => CiCoverage.Select(name, JsonSerializer.SerializeToElement(new { }), (_, _) => throw new InvalidOperationException()));
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => CiCoverage.Select(name, Event(new { }), (_, _) => throw new InvalidOperationException()));
         foreach (var sha in new[] { "", "--bad-option", "HEAD", "bad" })
             await Assert.ThrowsAsync<ArgumentException>(() => CiCoverage.ChangedPaths(new Git(scratch.FullName), sha, HeadSha));
     }
+
+    private static GitHubEvent Event(object payload) => JsonSerializer.Deserialize<GitHubEvent>(JsonSerializer.Serialize(payload))!;
 
     [Fact]
     public async Task MergeBaseDiffExcludesUnrelatedMainChanges()

@@ -10,7 +10,7 @@ public sealed record AppleServerCredentials(string PrivateKey, string KeyId, str
 
 internal sealed class AppleServerApi(AppleApplication app, AppleServerCredentials credentials, HttpClient http, TimeProvider clock)
 {
-    public async Task<JsonElement> Status(string chainId, CancellationToken cancellation)
+    public async Task<AppleSubscriptionStatus> Status(string chainId, CancellationToken cancellation)
     {
         var host = app.Environment == "Sandbox" ? "api.storekit-sandbox.apple.com" : "api.storekit.apple.com";
         using var request = new HttpRequestMessage(HttpMethod.Get,
@@ -24,9 +24,7 @@ internal sealed class AppleServerApi(AppleApplication app, AppleServerCredential
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             response.EnsureSuccessStatusCode();
             var bytes = await CloudHttp.ReadBounded(response.Content, 1024 * 1024, deadline.Token);
-            using var json = JsonDocument.Parse(bytes);
-            if (json.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException();
-            return json.RootElement.Clone();
+            return CloudJson.ReadObject<AppleSubscriptionStatus>(bytes) ?? throw new JsonException("The status response is not an object");
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
@@ -41,11 +39,11 @@ internal sealed class AppleServerApi(AppleApplication app, AppleServerCredential
     private string CreateToken()
     {
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
-        var header = Encode(JsonSerializer.SerializeToUtf8Bytes(new { alg = "ES256", kid = credentials.KeyId, typ = "JWT" }));
-        var claims = Encode(JsonSerializer.SerializeToUtf8Bytes(new
+        var header = Encode(JsonSerializer.SerializeToUtf8Bytes(new AppleApiTokenHeader { KeyId = credentials.KeyId }, CloudJsonOptions.Wire));
+        var claims = Encode(JsonSerializer.SerializeToUtf8Bytes(new AppleApiTokenClaims
         {
-            iss = credentials.IssuerId, iat = now, exp = now + 300, aud = "appstoreconnect-v1", bid = app.BundleId,
-        }));
+            Issuer = credentials.IssuerId, IssuedAt = now, ExpiresAt = now + 300, BundleId = app.BundleId,
+        }, CloudJsonOptions.Wire));
         var token = $"{header}.{claims}";
         using var key = ECDsa.Create();
         key.ImportFromPem(credentials.PrivateKey);

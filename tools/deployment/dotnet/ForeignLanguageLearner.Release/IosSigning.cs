@@ -1,18 +1,18 @@
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace ForeignLanguageLearner.Release;
 
 internal static class IosSigning
 {
-    internal static (string Name, string Id) ValidateProfile(JsonObject profile, string team, string bundle)
+    internal static (string Name, string Id) ValidateProfile(ProvisioningProfile profile, string team, string bundle)
     {
-        if (profile["Entitlements"]?["application-identifier"]?.ToString() != team + "." + bundle)
+        if (profile.Entitlements?.ApplicationIdentifier != team + "." + bundle)
             throw new InvalidDataException("Provisioning profile does not match team and bundle identifier");
-        if (profile.ContainsKey("ProvisionedDevices") || profile["ProvisionsAllDevices"]?.GetValue<bool>() == true)
+        if (profile.ProvisionedDevices is not null || profile.ProvisionsAllDevices == true)
             throw new InvalidDataException("An App Store distribution provisioning profile is required");
-        var name = profile["Name"]?.GetValue<string>() ?? throw new InvalidDataException("Missing provisioning profile name");
-        var id = profile["UUID"]?.GetValue<string>() ?? throw new InvalidDataException("Missing profile UUID");
+        var name = profile.Name ?? throw new InvalidDataException("Missing provisioning profile name");
+        var id = profile.Uuid ?? throw new InvalidDataException("Missing profile UUID");
         if (name.Length == 0 || name.Contains('\r') || name.Contains('\n') || !Guid.TryParseExact(id, "D", out _))
             throw new InvalidDataException("Invalid profile name or UUID");
         return (name, id);
@@ -36,7 +36,7 @@ internal static class IosSigning
         WriteSecret(profile, Required("IOS_PROFILE_BASE64"));
         // Validate the signed profile before importing the private signing key.
         var plist = await Security(["cms", "-D", "-i", profile]);
-        var (name, id) = ValidateProfile(ApplePlist.Parse(plist), team, application);
+        var (name, id) = ValidateProfile(ApplePlist.Parse<ProvisioningProfile>(plist), team, application);
         await Security(["create-keychain", "-p", password, keychain]);
         await Security(["set-keychain-settings", "-lut", "21600", keychain]);
         await Security(["unlock-keychain", "-p", password, keychain]);
@@ -75,3 +75,15 @@ internal static class IosSigning
     private static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value
         ? value : throw new ArgumentException($"Missing {name}");
 }
+
+/// <summary>The decoded provisioning profile fields that CI signing checks.</summary>
+internal sealed record ProvisioningProfile
+{
+    [JsonPropertyName("Entitlements")] public ProfileEntitlements? Entitlements { get; init; }
+    [JsonPropertyName("ProvisionedDevices")] public IReadOnlyList<string>? ProvisionedDevices { get; init; }
+    [JsonPropertyName("ProvisionsAllDevices")] public bool? ProvisionsAllDevices { get; init; }
+    [JsonPropertyName("Name")] public string? Name { get; init; }
+    [JsonPropertyName("UUID")] public string? Uuid { get; init; }
+}
+
+internal sealed record ProfileEntitlements([property: JsonPropertyName("application-identifier")] string? ApplicationIdentifier);

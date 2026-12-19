@@ -1,0 +1,191 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
+namespace ForeignLanguageLearner.PrivateCloud;
+
+// Public wire contracts of the operator API and the operator table. Property names, their order and whether a null field is
+// written or omitted are part of the contract with the iOS app; change them only together.
+
+/// <summary>Serializer settings for Private Cloud documents.</summary>
+internal static class PrivateCloudJson
+{
+    /// <summary>HTTP bodies, queue messages and log lines: default escaping, explicit nulls kept.</summary>
+    public static readonly JsonSerializerOptions Wire = new();
+
+    /// <summary>DynamoDB records: absent optional attributes are not written.</summary>
+    public static readonly JsonSerializerOptions Storage = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
+    /// <summary>Request bodies whose field set is the contract: every field present, no others, no duplicates.</summary>
+    public static readonly JsonSerializerOptions Exact = new()
+    {
+        AllowDuplicateProperties = false, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Wire);
+
+    /// <summary>Wire name of an enum member, as stored and returned.</summary>
+    public static string Name<T>(T value) where T : struct, Enum => JsonSerializer.Serialize(value).Trim('"');
+}
+
+#region Gateway
+
+/// <summary>API Gateway HTTP API (payload 2.0) Lambda response; every Private Cloud response is <c>no-store</c>.</summary>
+internal sealed record GatewayResponse
+{
+    [JsonPropertyName("statusCode")] public required int StatusCode { get; init; }
+    [JsonPropertyName("headers")] public GatewayHeaders Headers { get; init; } = new();
+    [JsonPropertyName("body")] public required string Body { get; init; }
+}
+
+internal sealed record GatewayHeaders
+{
+    [JsonPropertyName("content-type")] public string ContentType { get; init; } = "application/json";
+    [JsonPropertyName("cache-control")] public string CacheControl { get; init; } = "no-store";
+}
+
+internal sealed record ErrorResponse([property: JsonPropertyName("error")] ErrorDetail Error);
+
+internal sealed record ErrorDetail
+{
+    [JsonPropertyName("code")] public required string Code { get; init; }
+    /// <summary>Details of an exam error (<see cref="ForeignLanguageLearner.Exams.ExamException.Details"/>).</summary>
+    [JsonPropertyName("details"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ForeignLanguageLearner.Exams.ExamErrorDetails? Details { get; init; }
+}
+
+#endregion
+
+#region Operator API
+
+internal sealed record HealthResponse
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("status")] public string Status { get; init; } = "ok";
+    [JsonPropertyName("mode")] public string Mode { get; init; } = "operator";
+}
+
+internal sealed record OperatorProfile
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("user_id")] public required string UserId { get; init; }
+    [JsonPropertyName("role")] public string Role { get; init; } = "operator";
+    [JsonPropertyName("features")] public required OperatorFeatures Features { get; init; }
+}
+
+internal sealed record OperatorFeatures(
+    [property: JsonPropertyName("translations")] bool Translations,
+    [property: JsonPropertyName("alignment")] bool Alignment);
+
+/// <summary>Public state of a model request (<c>GET /v1/requests/...</c> and the submit routes).</summary>
+internal sealed record OperatorRequestView
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("request_id")] public required string RequestId { get; init; }
+    [JsonPropertyName("state")] public required OperatorRequestState State { get; init; }
+    /// <summary>The validated model result. Its shape depends on the request kind and is defined by the translation and exam
+    /// validators, so it is returned as stored.</summary>
+    [JsonPropertyName("result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public JsonElement? Result { get; init; }
+}
+
+/// <summary>Input of the idempotency fingerprint of a model request. The payload is the validated request body, which the
+/// translation and exam validators (Cloud, Exams) accept as JSON.</summary>
+internal sealed record OperatorSubmission(
+    [property: JsonPropertyName("kind")] string Kind,
+    [property: JsonPropertyName("payload")] JsonElement Payload);
+
+/// <summary>OpenAI credential secret.</summary>
+internal sealed record OpenAiSecret([property: JsonPropertyName("api_key")] string? ApiKey);
+
+internal sealed record ModelCompletedLog
+{
+    [JsonPropertyName("event")] public string Event { get; init; } = "model_completed";
+    [JsonPropertyName("request_id")] public required string RequestId { get; init; }
+    [JsonPropertyName("duration_ms")] public required long DurationMs { get; init; }
+    [JsonPropertyName("input_tokens")] public required long InputTokens { get; init; }
+    [JsonPropertyName("output_tokens")] public required long OutputTokens { get; init; }
+}
+
+internal sealed record ModelFailedLog
+{
+    [JsonPropertyName("event")] public string Event { get; init; } = "model_failed";
+    [JsonPropertyName("state")] public required OperatorRequestState State { get; init; }
+    [JsonPropertyName("request_id")] public required string RequestId { get; init; }
+}
+
+#endregion
+
+#region Operator library
+
+/// <summary><c>library/catalog.json</c> written by the release tool.</summary>
+internal sealed record LibraryCatalog
+{
+    /// <summary>Catalog entries. The list route publishes each entry as written by the release tool (minus its object key), so
+    /// entries stay JSON objects; the download route reads them through <see cref="LibraryBook"/>.</summary>
+    [JsonPropertyName("books"), JsonRequired] public required IReadOnlyList<JsonObject> Books { get; init; }
+}
+
+internal sealed record LibraryBook
+{
+    [JsonPropertyName("id"), JsonConverter(typeof(Alignment.LenientString))] public string? Id { get; init; }
+    [JsonPropertyName("key")] public string? Key { get; init; }
+    [JsonPropertyName("bytes")] public long? Bytes { get; init; }
+    [JsonPropertyName("sha256")] public string? Sha256 { get; init; }
+}
+
+internal sealed record LibraryListing
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    /// <summary>Release-tool catalog entries without <c>key</c>, see <see cref="LibraryCatalog.Books"/>.</summary>
+    [JsonPropertyName("books")] public required IReadOnlyList<JsonObject> Books { get; init; }
+}
+
+internal sealed record LibraryDownload
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("url")] public required string Url { get; init; }
+    [JsonPropertyName("expires_in")] public required int ExpiresIn { get; init; }
+    [JsonPropertyName("bytes")] public required long? Bytes { get; init; }
+    [JsonPropertyName("sha256")] public required string? Sha256 { get; init; }
+}
+
+#endregion
+
+#region Operator table
+
+/// <summary>State of a model request (<c>state</c> attribute and public field).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<OperatorRequestState>))]
+internal enum OperatorRequestState
+{
+    [JsonStringEnumMemberName("running")] Running,
+    [JsonStringEnumMemberName("succeeded")] Succeeded,
+    [JsonStringEnumMemberName("failed")] Failed,
+    [JsonStringEnumMemberName("outcome_unknown")] OutcomeUnknown,
+}
+
+/// <summary>
+/// Model request record, <c>id={request_id}</c> = SHA-256 of <c>{owner}:{idempotency key}</c>. Written as running by admission;
+/// <c>result_json</c> and <c>token_usage</c> appear when it finishes. The same table holds the operator pin (<c>id=operator</c>,
+/// owned by <see cref="ForeignLanguageLearner.Cloud.CognitoOperator"/>) and daily admission counters (<c>id=day:{n}</c>).
+/// </summary>
+internal sealed record OperatorRequest
+{
+    [JsonPropertyName("id"), JsonRequired] public required string Id { get; init; }
+    [JsonPropertyName("request_id"), JsonRequired] public required string RequestId { get; init; }
+    [JsonPropertyName("owner"), JsonRequired] public required string Owner { get; init; }
+    [JsonPropertyName("fingerprint"), JsonRequired] public required string Fingerprint { get; init; }
+    [JsonPropertyName("state"), JsonRequired] public required OperatorRequestState State { get; init; }
+    [JsonPropertyName("created_at"), JsonRequired] public required long CreatedAt { get; init; }
+    [JsonPropertyName("delete_after"), JsonRequired] public required long DeleteAfter { get; init; }
+    /// <summary>The model result as JSON text; <c>"null"</c> when the request did not succeed.</summary>
+    [JsonPropertyName("result_json")] public string? ResultJson { get; init; }
+    [JsonPropertyName("token_usage")] public StoredTokenUsage? TokenUsage { get; init; }
+}
+
+/// <summary>Provider token usage; an empty map when the provider reported none.</summary>
+internal sealed record StoredTokenUsage
+{
+    [JsonPropertyName("input_tokens")] public long? InputTokens { get; init; }
+    [JsonPropertyName("output_tokens")] public long? OutputTokens { get; init; }
+}
+
+#endregion

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Globalization;
 using Amazon;
 using Amazon.CognitoIdentityProvider;
@@ -21,7 +20,8 @@ var completion = new AlignmentCompletion(repository, storage, TimeProvider.Syste
 switch (CloudLambda.Handler)
 {
     case "Finalize":
-        await CloudLambda.Run(WithDeadline(completion.Complete));
+        await CloudLambda.Run(WithDeadline((source, token) =>
+            completion.Complete(source.Deserialize<AlignmentCompletionInput>() ?? throw new InvalidDataException("Missing finalizer input"), token)));
         break;
     case "Reconcile":
         using (var workflows = new AmazonStepFunctionsClient(region))
@@ -58,7 +58,7 @@ switch (CloudLambda.Handler)
                                 var row = await dynamo.GetItemAsync(new Amazon.DynamoDBv2.Model.GetItemRequest
                                 {
                                     TableName = accounts, ConsistentRead = true,
-                                    Key = CloudDynamo.Attributes(new JsonObject { ["user_id"] = subject }),
+                                    Key = new() { ["user_id"] = new Amazon.DynamoDBv2.Model.AttributeValue { S = subject } },
                                 }, ct);
                                 return long.TryParse(row.Item?.GetValueOrDefault("valid_after")?.N, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
                                     ? value : null;
@@ -74,8 +74,8 @@ switch (CloudLambda.Handler)
                         owner = await identity.AuthenticateOperator(request, Required("OPERATOR_USERNAME"), token);
                         await CognitoOperator.Pin(dynamo, Required("OPERATOR_TABLE"), owner, token);
                     }
-                    var method = source.Child("requestContext").Child("http").Text("method");
-                    var path = source.Child("requestContext").Child("http").Text("path");
+                    var method = request.Method;
+                    var path = request.RawPath;
                     var route = request.Route ?? (path is not null && id is not null
                         ? method + " " + path.Replace($"/alignments/{id}", "/alignments/{id}", StringComparison.Ordinal) : method + " " + path);
                     var prefix = paid ? "/v2/alignments" : "/v1/alignments";
@@ -92,22 +92,10 @@ switch (CloudLambda.Handler)
                     return Error(paid ? "BILLING_TEMPORARILY_UNAVAILABLE" : "INFRASTRUCTURE_FAILURE", paid ? 503 : 500, "Alignment service failed.");
                 }
 
-                JsonObject Error(string code, int status, string? explanation, int? retry = null)
-                {
-                    var error = new JsonObject { ["code"] = code };
-                    var body = new JsonObject { ["error"] = error };
-                    if (!paid && explanation is not null) error["message"] = explanation;
-                    if (!paid && id is not null) body["job_id"] = id;
-                    return Response(status, body, paid ? null : retry);
-                }
+                GatewayResponse Error(string code, int status, string? explanation, int? retry = null) =>
+                    AlignmentGateway.Error(paid, id, code, status, explanation, retry);
 
-                JsonObject Response(int status, JsonObject body, int? retry = null)
-                {
-                    var headers = new JsonObject { ["content-type"] = "application/json" };
-                    if (paid) headers["cache-control"] = "no-store";
-                    if (retry is { } after) headers["retry-after"] = after.ToString(CultureInfo.InvariantCulture);
-                    return new JsonObject { ["statusCode"] = status, ["headers"] = headers, ["body"] = body.ToJsonString() };
-                }
+                GatewayResponse Response(int status, AlignmentResponse body) => AlignmentGateway.Response(paid, status, body);
             }));
         }
         break;
@@ -115,7 +103,8 @@ switch (CloudLambda.Handler)
         throw new InvalidOperationException("Unknown Alignment Lambda handler");
 }
 
-static Func<JsonElement, ILambdaContext, Task<JsonObject>> WithDeadline(Func<JsonElement, CancellationToken, Task<JsonObject>> action) =>
+// Lambda results are typed records; the runtime's serializer writes them by their [JsonPropertyName] names.
+static Func<JsonElement, ILambdaContext, Task<T>> WithDeadline<T>(Func<JsonElement, CancellationToken, Task<T>> action) =>
     async (source, context) =>
     {
         using var cancel = new CancellationTokenSource(context.RemainingTime > TimeSpan.FromMilliseconds(300)

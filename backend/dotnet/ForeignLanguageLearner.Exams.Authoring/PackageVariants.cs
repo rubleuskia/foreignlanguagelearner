@@ -1,26 +1,26 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace ForeignLanguageLearner.Exams.Authoring;
 
 /// <summary>
-/// One package of an exam available to the administrator. Origin "sources" is a digitizer package
-/// from ExamSources, "store" a revision imported into the site database, "admin" a revision
-/// published from an admin draft. Summary comes from <see cref="PackageSummary.Build"/>.
+/// One package of an exam available to the administrator (see <see cref="VariantOrigin"/>).
+/// Summary comes from <see cref="PackageSummary.Build"/>.
 /// </summary>
 public sealed record AdminVariant(
-    string ExamId, string Variant, string Revision, string Origin, DateTimeOffset? ModifiedAt, string? BasedOn, JsonObject Summary)
+    string ExamId, string Variant, string Revision, VariantOrigin Origin, DateTimeOffset? ModifiedAt, string? BasedOn, PackageSummaryDocument Summary)
 {
     public VariantOrder.Key Order => VariantOrder.Of(Variant, Origin, ModifiedAt);
 
-    public JsonObject Describe(ISet<string> published) => new()
+    public VariantDescription Describe(ISet<string> published) => new()
     {
-        ["variant"] = Variant, ["revision"] = Revision, ["origin"] = Origin,
-        ["date"] = Order.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        ["modified_at"] = ModifiedAt?.ToString("O", CultureInfo.InvariantCulture),
-        ["review_state"] = Summary["review"]?["state"]?.DeepClone(), ["published"] = published.Contains(Revision), ["based_on"] = BasedOn,
+        Variant = Variant, Revision = Revision, Origin = Origin,
+        Date = Order.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        ModifiedAt = ModifiedAt?.ToString("O", CultureInfo.InvariantCulture),
+        ReviewState = Summary.Review.State, Published = published.Contains(Revision), BasedOn = BasedOn,
     };
+
+    public VariantReference Reference => new(Variant, Revision, Origin);
 }
 
 /// <summary>
@@ -43,11 +43,11 @@ public static partial class VariantOrder
         }
     }
 
-    public static Key Of(string variant, string origin, DateTimeOffset? modified)
+    public static Key Of(string variant, VariantOrigin origin, DateTimeOffset? modified)
     {
         var mtime = modified?.ToUnixTimeMilliseconds() ?? 0;
         var admin = AdminPattern().Match(variant);
-        if (origin == "admin" || admin.Success)
+        if (origin == VariantOrigin.Admin || admin.Success)
             return new(2, null, 0, admin.Success ? long.Parse(admin.Groups[1].Value, CultureInfo.InvariantCulture) : 0, mtime);
         var dated = DatedPattern().Match(variant);
         if (dated.Success && DateOnly.TryParseExact(dated.Groups[2].Value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))

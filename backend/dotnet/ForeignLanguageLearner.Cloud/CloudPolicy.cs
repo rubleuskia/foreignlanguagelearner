@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace ForeignLanguageLearner.Cloud;
 
@@ -21,6 +21,8 @@ public sealed record CloudPolicy(string Version, IReadOnlyDictionary<string, Pro
     private static readonly string[] Required =
         ["version", "products", "daily_limit", "concurrent_limit", "per_user_concurrent", "per_user_minute", "model", "output_tokens"];
 
+    /// <summary>Validates the operator-supplied policy document and its exact field set. The validation reads the raw document because
+    /// the policy version is a fingerprint of that document as written.</summary>
     public static CloudPolicy Load(string raw, bool enabled, bool alignmentEnabled)
     {
         using var document = JsonDocument.Parse(raw);
@@ -48,8 +50,8 @@ public sealed record CloudPolicy(string Version, IReadOnlyDictionary<string, Pro
         var effective = JsonSerializer.SerializeToElement(new
         {
             policy = data, model_settings = TranslationProtocol.ModelReasoning, context_prompt = TranslationPrompts.Context,
-            word_prompt = TranslationPrompts.Word, context_schema = TranslationProtocol.OutputSchema("context"),
-            word_schema = TranslationProtocol.OutputSchema("word"),
+            word_prompt = TranslationPrompts.Word, context_schema = TranslationProtocol.Schema("context"),
+            word_schema = TranslationProtocol.Schema("word"),
         });
         var suffix = CanonicalJson.Fingerprint(effective, asciiOnly: true)[..16];
         return new CloudPolicy($"{version}-{suffix}", products, daily, concurrent, perUser, perMinute, model, output, enabled, alignmentEnabled);
@@ -69,6 +71,11 @@ public sealed record CloudPolicy(string Version, IReadOnlyDictionary<string, Pro
         ? (int)number : throw new InvalidDataException("Invalid policy limit");
 }
 
+/// <summary>
+/// Canonical JSON (keys in code-point order, fixed separators and string escaping) and its SHA-256 fingerprint. It works on a raw
+/// <see cref="JsonElement"/> because the canonical form is defined over any JSON value: it fingerprints idempotent request bodies of
+/// different shapes and serializes provider requests byte-for-byte; callers serialize their typed model to an element first.
+/// </summary>
 public static class CanonicalJson
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -175,31 +182,43 @@ public static class TranslationProtocol
         ["gpt-6.1-sol"] = ["low", "medium", "high", "xhigh", "max"],
     };
 
-    public static JsonObject OutputSchema(string kind)
+    /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, otherwise <c>word</c>.</summary>
+    public static JsonSchemaNode Schema(string kind)
     {
         if (kind == "context")
-        {
-            var fields = Strings("phrase_translation");
-            fields.Add("word_explanations", new JsonObject
-            {
-                ["type"] = "array", ["items"] = Object(Strings("source_word", "lemma", "meaning")),
-            });
-            return Object(fields);
-        }
-        var word = Strings("definition", "meaningInContext");
-        word.Add("examples", new JsonObject
-        {
-            ["type"] = "array", ["minItems"] = 1, ["maxItems"] = 2, ["items"] = Object(Strings("phrase", "translation")),
-        });
-        return Object(word);
+            return JsonSchemaNode.Object(
+                ("phrase_translation", JsonSchemaNode.String),
+                ("word_explanations", JsonSchemaNode.Array(JsonSchemaNode.Strings("source_word", "lemma", "meaning"))));
+        return JsonSchemaNode.Object(
+            ("definition", JsonSchemaNode.String), ("meaningInContext", JsonSchemaNode.String),
+            ("examples", JsonSchemaNode.Array(JsonSchemaNode.Strings("phrase", "translation"), minItems: 1, maxItems: 2)));
+    }
+}
+
+/// <summary>A node of a strict JSON schema for structured model output.</summary>
+public sealed record JsonSchemaNode
+{
+    public static readonly JsonSchemaNode String = new() { Type = "string" };
+
+    [JsonPropertyName("type")] public required string Type { get; init; }
+    [JsonPropertyName("minItems"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? MinItems { get; init; }
+    [JsonPropertyName("maxItems"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? MaxItems { get; init; }
+    [JsonPropertyName("items"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public JsonSchemaNode? Items { get; init; }
+    [JsonPropertyName("additionalProperties"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AdditionalProperties { get; init; }
+    [JsonPropertyName("properties"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyDictionary<string, JsonSchemaNode>? Properties { get; init; }
+    [JsonPropertyName("required"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? Required { get; init; }
+
+    /// <summary>A closed object whose properties, in order, are all required.</summary>
+    public static JsonSchemaNode Object(params (string Name, JsonSchemaNode Schema)[] properties)
+    {
+        var map = new Dictionary<string, JsonSchemaNode>(StringComparer.Ordinal);
+        foreach (var (name, schema) in properties) map.Add(name, schema);
+        return new() { Type = "object", AdditionalProperties = false, Properties = map, Required = properties.Select(item => item.Name).ToArray() };
     }
 
-    private static JsonObject Strings(params string[] fields) => new(fields.Select(name =>
-        KeyValuePair.Create<string, JsonNode?>(name, new JsonObject { ["type"] = "string" })));
+    /// <summary>A closed object of required string properties.</summary>
+    public static JsonSchemaNode Strings(params string[] names) => Object(names.Select(name => (name, String)).ToArray());
 
-    private static JsonObject Object(JsonObject properties) => new()
-    {
-        ["type"] = "object", ["additionalProperties"] = false, ["properties"] = properties,
-        ["required"] = new JsonArray(properties.Select(pair => (JsonNode?)JsonValue.Create(pair.Key)).ToArray()),
-    };
+    public static JsonSchemaNode Array(JsonSchemaNode items, int? minItems = null, int? maxItems = null) =>
+        new() { Type = "array", MinItems = minItems, MaxItems = maxItems, Items = items };
 }

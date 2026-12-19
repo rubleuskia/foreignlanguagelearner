@@ -18,13 +18,15 @@ internal static class ControlOpenApi
             ["required"] = JsonSerializer.SerializeToNode(required ?? fields.Select(field => field.Key).ToArray()) };
     private static JsonObject Language() => Enum("en", "fr", "es", "de", "it", "pl");
 
-    public static JsonObject Specification(JsonObject discovery, JsonArray routes)
+    /// <summary>The OpenAPI 3 document of the deployed API. OpenAPI schemas are open, recursive documents, so the specification is
+    /// built as a JSON tree rather than as typed models.</summary>
+    public static JsonObject Specification(Discovery discovery, IReadOnlyList<ApiRoute> routes)
     {
-        var endpoint = ControlAws.Endpoint(Array(discovery, "stacks"));
+        var endpoint = ControlAws.Endpoint(discovery.Stacks);
         var paths = new JsonObject();
-        foreach (var route in routes.OfType<JsonObject>())
+        foreach (var route in routes)
         {
-            var pair = (Maybe(route, "RouteKey") ?? "").Split(' ', 2);
+            var pair = (route.RouteKey ?? "").Split(' ', 2);
             if (pair.Length != 2 || pair[0] is not ("GET" or "POST") || !ApiPath(pair[1])) continue;
             var method = pair[0];
             var path = pair[1];
@@ -47,12 +49,12 @@ internal static class ControlOpenApi
             {
                 ["operationId"] = Regex.Replace(method + path, "[^A-Za-z0-9_]", "_"), ["tags"] = new JsonArray(title), ["summary"] = $"{method} {path}",
                 ["parameters"] = parameters, ["responses"] = responses,
-                ["security"] = Maybe(route, "AuthorizationType") == "JWT" ? new JsonArray(new JsonObject { ["Bearer"] = new JsonArray() }) : new JsonArray(),
+                ["security"] = route.AuthorizationType == "JWT" ? new JsonArray(new JsonObject { ["Bearer"] = new JsonArray() }) : new JsonArray(),
             };
             if (method == "POST")
             {
                 var media = new JsonObject { ["schema"] = Body(path) };
-                if (Ends(path, "context-analyses", "word-explanations")) media["example"] = ControlHealth.Sample(path.EndsWith("context-analyses", StringComparison.Ordinal) ? "context" : "word");
+                if (Ends(path, "context-analyses", "word-explanations")) media["example"] = JsonSerializer.SerializeToNode(ControlHealth.Sample(path.EndsWith("context-analyses", StringComparison.Ordinal) ? "context" : "word"));
                 operation["requestBody"] = new JsonObject { ["required"] = true, ["content"] = new JsonObject { ["application/json"] = media } };
                 operation["description"] = "Реальный запрос к выбранному AWS API. Переводы расходуют квоту провайдера; start ставит задачу в очередь.";
             }
@@ -69,9 +71,11 @@ internal static class ControlOpenApi
         };
     }
 
-    internal static async Task<(int Code, JsonNode? Data)> Manual(ControlConfig config, JsonObject discovery, JsonArray routes, JsonObject value)
+    /// <summary>Relays a request typed in the panel. The request is read as an open object: unknown fields and non-string values have
+    /// their own messages, and <c>body</c> is forwarded unchanged.</summary>
+    internal static async Task<(int Code, JsonNode? Data)> Manual(ControlConfig config, Discovery discovery, IReadOnlyList<ApiRoute> routes, JsonObject value)
     {
-        var endpoint = ControlAws.Endpoint(Array(discovery, "stacks"));
+        var endpoint = ControlAws.Endpoint(discovery.Stacks);
         var allowed = new HashSet<string>(["method", "path", "body", "authorization", "idempotency_key", "use_saved_token"], StringComparer.Ordinal);
         if (value.Any(field => !allowed.Contains(field.Key))) throw new ControlError("Неизвестные поля ручного запроса.");
         var method = Maybe(value, "method");
@@ -82,7 +86,7 @@ internal static class ControlOpenApi
         var decoded = Uri.UnescapeDataString(path.Split('?', 2)[0]);
         if (decoded.Contains('\\') || decoded.Any(char.IsControl) || decoded.Split('/').Any(part => part is "." or "..") || !ApiPath(decoded))
             throw new ControlError("Недопустимый путь API.");
-        if (!routes.OfType<JsonObject>().Any(route => Matches(Maybe(route, "RouteKey") ?? "", method, decoded)))
+        if (!routes.Any(route => Matches(route.RouteKey ?? "", method, decoded)))
             throw new ControlError("Маршрут не найден в развёрнутом API. Обновите Swagger.");
         if (value["authorization"] is not null && Maybe(value, "authorization") is null) throw new ControlError("Некорректный bearer token.");
         if (value["use_saved_token"] is { } saved && saved.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))

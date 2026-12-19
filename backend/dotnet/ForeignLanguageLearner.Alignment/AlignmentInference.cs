@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace ForeignLanguageLearner.Alignment;
 
@@ -56,12 +57,8 @@ public sealed class AlignmentInference : IAsyncDisposable
         var inference = new AlignmentInference(process, log ?? Stream.Null);
         try
         {
-            var startup = inference.Exchange(new JsonObject
-            {
-                ["device"] = settings.Device, ["model"] = settings.Model,
-                ["model_dir"] = settings.ModelDirectory is { } path ? Path.GetFullPath(path) : null,
-                ["fingerprint_model"] = fingerprintModel,
-            }, ct);
+            var startup = inference.Exchange(new InferenceStartRequest(settings.Device, settings.Model,
+                settings.ModelDirectory is { } path ? Path.GetFullPath(path) : null, fingerprintModel), ct);
             if (memory is not null)
                 while (!startup.IsCompleted)
                 {
@@ -70,7 +67,7 @@ public sealed class AlignmentInference : IAsyncDisposable
                     ct.ThrowIfCancellationRequested();
                 }
             var result = await startup;
-            inference.ModelDigest = result["model_digest"]?.GetValue<string>();
+            inference.ModelDigest = result.ModelDigest;
             if (fingerprintModel && inference.ModelDigest is not { Length: 64 })
                 throw new InvalidDataException("Model fingerprint missing");
             return inference;
@@ -82,24 +79,21 @@ public sealed class AlignmentInference : IAsyncDisposable
         }
     }
 
+    /// <summary>Aligns one track and returns the engine's <c>alignment</c> document, which stays opaque (see <see cref="EngineAlignment"/>).</summary>
     public async Task<JsonObject> Align(string audio, string text, AlignmentSettings settings, CancellationToken ct)
     {
-        var result = await Exchange(new JsonObject
-        {
-            ["audio"] = Path.GetFullPath(audio), ["text"] = text, ["language"] = settings.Language,
-            ["guided"] = settings.Guided, ["token_step"] = settings.TokenStep,
-        }, ct);
-        return result["alignment"]?.AsObject() ?? throw new InvalidDataException("Inference returned no alignment");
+        var result = await Exchange(new InferenceAlignRequest(Path.GetFullPath(audio), text, settings.Language, settings.Guided, settings.TokenStep), ct);
+        return result.Alignment ?? throw new InvalidDataException("Inference returned no alignment");
     }
 
-    private async Task<JsonObject> Exchange(JsonObject request, CancellationToken ct)
+    private async Task<InferenceResponse> Exchange<T>(T request, CancellationToken ct)
     {
-        await process.StandardInput.WriteLineAsync(request.ToJsonString().AsMemory(), ct);
+        await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(request).AsMemory(), ct);
         await process.StandardInput.FlushAsync(ct);
         var line = await process.StandardOutput.ReadLineAsync(ct);
         if (line is null) throw new IOException("Alignment inference exited without a result");
-        var response = JsonNode.Parse(line)?.AsObject() ?? throw new InvalidDataException("Invalid inference response");
-        if (response["error"]?.GetValue<string>() is { } error)
+        var response = JsonSerializer.Deserialize<InferenceResponse>(line) ?? throw new InvalidDataException("Invalid inference response");
+        if (response.Error is { } error)
         {
             var code = error.Contains("insufficient matching transcript anchors", StringComparison.OrdinalIgnoreCase) ? "INSUFFICIENT_ANCHORS" : "ALIGNMENT_FAILED";
             throw new CloudException(code);
@@ -131,6 +125,92 @@ public sealed class AlignmentInference : IAsyncDisposable
     }
 }
 
+#region Engine protocol
+
+// One JSON line per request and per response on the engine's stdin/stdout (tools/subtitle-aligner/align.py).
+
+internal sealed record InferenceStartRequest(
+    [property: JsonPropertyName("device")] string Device,
+    [property: JsonPropertyName("model")] string Model,
+    [property: JsonPropertyName("model_dir")] string? ModelDirectory,
+    [property: JsonPropertyName("fingerprint_model")] bool FingerprintModel);
+
+internal sealed record InferenceAlignRequest(
+    [property: JsonPropertyName("audio")] string Audio,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("language")] string Language,
+    [property: JsonPropertyName("guided")] bool Guided,
+    [property: JsonPropertyName("token_step")] int TokenStep);
+
+internal sealed record InferenceResponse
+{
+    [JsonPropertyName("error")] public string? Error { get; init; }
+    [JsonPropertyName("model_digest")] public string? ModelDigest { get; init; }
+    /// <summary>Opaque engine output, copied verbatim into <c>alignment.json</c>: segment and word records carry engine-specific
+    /// fields (ids, probabilities, guidance) whose number formatting must survive unchanged.</summary>
+    [JsonPropertyName("alignment")] public JsonObject? Alignment { get; init; }
+}
+
+#endregion
+
+#region Report
+
+/// <summary><c>alignment.json</c> written by <see cref="AlignmentPipeline"/>. Property order is part of the file format.</summary>
+public record AlignmentReport
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("language")] public required string Language { get; init; }
+    [JsonPropertyName("model")] public required string Model { get; init; }
+    [JsonPropertyName("token_step")] public required int TokenStep { get; init; }
+    [JsonPropertyName("guided")] public required bool Guided { get; init; }
+    [JsonPropertyName("reused_alignment")] public required string? ReusedAlignment { get; init; }
+    [JsonPropertyName("requires_review")] public required bool RequiresReview { get; init; }
+    [JsonPropertyName("untimed_words")] public required IReadOnlyList<UntimedWord> UntimedWords { get; init; }
+    [JsonPropertyName("offset_seconds")] public required double OffsetSeconds { get; init; }
+    [JsonPropertyName("word_timestamps")] public string WordTimestamps { get; init; } = "relative to input audio";
+    [JsonPropertyName("cue_timestamps")] public required string CueTimestamps { get; init; }
+    [JsonPropertyName("cues")] public required IReadOnlyList<BookCue> Cues { get; init; }
+    /// <summary>The engine document after duplicate repair, verbatim (see <see cref="InferenceResponse.Alignment"/>).</summary>
+    [JsonPropertyName("alignment")] public required JsonObject Alignment { get; init; }
+
+    /// <summary>The engine view of <see cref="Alignment"/>.</summary>
+    [JsonIgnore] public EngineAlignment Engine => field ??= EngineAlignment.Read(Alignment);
+}
+
+/// <summary>Report of one track of a batch: adds the track identity, the review status and the reuse fingerprint.</summary>
+public sealed record TrackAlignmentReport : AlignmentReport
+{
+    [JsonPropertyName("track_id"), JsonPropertyOrder(1)] public required string TrackId { get; init; }
+    [JsonPropertyName("status"), JsonPropertyOrder(1)] public required string Status { get; init; }
+    [JsonPropertyName("fingerprint"), JsonPropertyOrder(1)] public required TrackFingerprint? Fingerprint { get; init; }
+}
+
+/// <summary>Identity of one batch-aligned track: a previous report is reused only when its fingerprint is exactly this.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TrackFingerprint
+{
+    [JsonPropertyName("audio_sha256"), JsonRequired] public required string AudioSha256 { get; init; }
+    [JsonPropertyName("normalized_slice_sha256"), JsonRequired] public required string NormalizedSliceSha256 { get; init; }
+    [JsonPropertyName("language"), JsonRequired] public required string Language { get; init; }
+    [JsonPropertyName("model_weights_digest"), JsonRequired] public required string ModelWeightsDigest { get; init; }
+    [JsonPropertyName("core_version"), JsonRequired] public required string CoreVersion { get; init; }
+    [JsonPropertyName("parameters_sha256"), JsonRequired] public required string ParametersSha256 { get; init; }
+}
+
+/// <summary>A word whose start and end round to the same millisecond.</summary>
+public sealed record UntimedWord(
+    [property: JsonPropertyName("index")] int Index,
+    [property: JsonPropertyName("word")] string Word,
+    [property: JsonPropertyName("time")] double Time);
+
+/// <summary>A saved <c>alignment.json</c> report or raw engine output passed back to the pipeline.</summary>
+internal sealed record SavedAlignment
+{
+    [JsonPropertyName("language")] public string? Language { get; init; }
+}
+
+#endregion
+
 public static class AlignmentPipeline
 {
     private static readonly JsonSerializerOptions OutputJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -145,7 +225,7 @@ public static class AlignmentPipeline
         return normalized.Length > 0 ? normalized : throw new CloudException("INVALID_TEXT");
     }
 
-    public static async Task<JsonObject> Run(string transcript, string audio, string output, AlignmentSettings settings,
+    public static async Task<AlignmentReport> Align(string transcript, string audio, string output, AlignmentSettings settings,
         CancellationToken ct, string? savedAlignment = null, Stream? log = null, Action<long>? memory = null)
     {
         settings.Validate();
@@ -155,9 +235,11 @@ public static class AlignmentPipeline
         JsonObject raw;
         if (savedAlignment is not null)
         {
+            // Either a previous alignment.json (engine output under "alignment") or the engine output itself.
             var saved = JsonNode.Parse(await File.ReadAllTextAsync(savedAlignment, ct))!.AsObject();
             raw = saved["alignment"] as JsonObject ?? saved;
-            if ((saved["language"] ?? raw["language"])?.GetValue<string>() is { } language && language != settings.Language)
+            if ((saved.Deserialize<SavedAlignment>()!.Language ?? raw.Deserialize<SavedAlignment>()!.Language) is { } language &&
+                language != settings.Language)
                 throw new CloudException("INVALID_TEXT");
         }
         else
@@ -173,16 +255,17 @@ public static class AlignmentPipeline
                 }
             raw = await operation;
         }
-        return WriteOutput(output, text, raw, settings, savedAlignment);
+        return Write(output, text, raw, settings, savedAlignment);
     }
 
-    public static JsonObject WriteOutput(string output, string text, JsonObject raw, AlignmentSettings settings,
-        string? savedAlignment = null, string? trackId = null, JsonObject? fingerprint = null)
+    public static AlignmentReport Write(string output, string text, JsonObject raw, AlignmentSettings settings,
+        string? savedAlignment = null, string? trackId = null, TrackFingerprint? fingerprint = null)
     {
         if (Directory.Exists(output) || File.Exists(output)) throw new IOException("Output directory already exists");
         raw = AlignmentWordRepair.RemoveEngineDuplicates(raw, text);
+        var engine = EngineAlignment.Read(raw);
         AlignedWord[] words;
-        try { words = BookTimings.ValidateWords(JsonSerializer.SerializeToElement(raw), text, settings.AllowUntimed); }
+        try { words = BookTimings.ValidateWords(engine, text, settings.AllowUntimed); }
         catch (CloudException)
         {
             Directory.CreateDirectory(output);
@@ -191,29 +274,30 @@ public static class AlignmentPipeline
             throw;
         }
         var cues = BookTimings.Cues(words, settings.MaxChars, settings.MaxDuration, settings.MaxGap, settings.Offset);
-        var untimed = new JsonArray(words.Select((word, index) => (word, index)).Where(value => BookTimings.ToMs(value.word.Start) == BookTimings.ToMs(value.word.End))
-            .Select(value => (JsonNode)new JsonObject { ["index"] = value.index, ["word"] = value.word.Word, ["time"] = value.word.Start }).ToArray());
-        var review = untimed.Count > 0 || raw["engine_duplicate_words"] is JsonArray duplicates && duplicates.Count > 0;
-        var report = new JsonObject
+        var untimed = words.Select((word, index) => (word, index)).Where(value => BookTimings.ToMs(value.word.Start) == BookTimings.ToMs(value.word.End))
+            .Select(value => new UntimedWord(value.index, value.word.Word, value.word.Start)).ToArray();
+        var review = untimed.Length > 0 || engine.EngineDuplicateWords is { Count: > 0 };
+        var report = new AlignmentReport
         {
-            ["schema_version"] = 1, ["language"] = settings.Language, ["model"] = settings.Model, ["token_step"] = settings.TokenStep,
-            ["guided"] = settings.Guided || raw["guidance"] is not null, ["reused_alignment"] = savedAlignment, ["requires_review"] = review,
-            ["untimed_words"] = untimed, ["offset_seconds"] = settings.Offset, ["word_timestamps"] = "relative to input audio",
-            ["cue_timestamps"] = trackId is null ? "milliseconds including offset" : "local milliseconds",
-            ["cues"] = new JsonArray(cues.Select(cue => (JsonNode)new JsonObject { ["start"] = cue.Start, ["end"] = cue.End, ["text"] = cue.Text }).ToArray()),
-            ["alignment"] = raw.DeepClone(),
+            Language = settings.Language, Model = settings.Model, TokenStep = settings.TokenStep,
+            Guided = settings.Guided || engine.HasGuidance, ReusedAlignment = savedAlignment, RequiresReview = review,
+            UntimedWords = untimed, OffsetSeconds = settings.Offset,
+            CueTimestamps = trackId is null ? "milliseconds including offset" : "local milliseconds",
+            Cues = cues, Alignment = raw,
         };
         if (trackId is not null)
-        {
-            report["track_id"] = trackId;
-            report["status"] = review ? "review-required" : "aligned";
-            report["fingerprint"] = fingerprint?.DeepClone();
-        }
+            report = new TrackAlignmentReport
+            {
+                Language = report.Language, Model = report.Model, TokenStep = report.TokenStep, Guided = report.Guided,
+                ReusedAlignment = report.ReusedAlignment, RequiresReview = review, UntimedWords = untimed, OffsetSeconds = report.OffsetSeconds,
+                CueTimestamps = report.CueTimestamps, Cues = cues, Alignment = raw,
+                TrackId = trackId, Status = review ? "review-required" : "aligned", Fingerprint = fingerprint,
+            };
         var outputs = new Dictionary<string, string>();
         if (settings.Format is "srt" or "both") outputs["subtitles.srt"] = BookTimings.Subtitle(cues);
         if (settings.Format is "vtt" or "both") outputs["subtitles.vtt"] = BookTimings.Subtitle(cues, true);
         if (outputs.Values.Any(value => Encoding.UTF8.GetByteCount(value) >= 10_000_000)) throw new CloudException("OUTPUT_TOO_LARGE");
-        outputs["alignment.json"] = report.ToJsonString(OutputJson) + "\n";
+        outputs["alignment.json"] = JsonSerializer.Serialize(report, report.GetType(), OutputJson) + "\n";
         outputs["normalized.txt"] = text + "\n";
         Directory.CreateDirectory(output);
         foreach (var (name, value) in outputs) File.WriteAllText(Path.Combine(output, name), value);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 using static ForeignLanguageLearner.CloudControl.ControlJson;
@@ -38,14 +39,14 @@ public sealed class ControlTests
                 ["id"] = area.Name, ["action"] = "prepare", ["state"] = "ready", ["tag"] = "v0.0.1-backend.123", ["prepared_at"] = 100.0,
                 ["config_hash"] = Digest(config.Raw), ["artifact_hash"] = ControlDeployment.TreeDigest(area.FullName),
             };
-            var input = new JsonObject { ["confirm"] = $"{config.Account}/v0.0.1-backend.123" };
-            ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 101);
-            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 5000));
+            var input = new JsonObject { ["confirm"] = $"{config.Account}/v0.0.1-backend.123" }.Deserialize<OperationRequest>()!;
+            ControlDeployment.ValidatePlan(directory.FullName, PreparedPlan.Of(plan), config, input, 101);
+            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, PreparedPlan.Of(plan), config, input, 5000));
             plan["state"] = "consumed";
-            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 101));
+            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, PreparedPlan.Of(plan), config, input, 101));
             plan["state"] = "ready";
             File.WriteAllText(artifact, "{\"changed\":true}");
-            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, plan, config, input, 101));
+            Assert.Throws<ControlError>(() => ControlDeployment.ValidatePlan(directory.FullName, PreparedPlan.Of(plan), config, input, 101));
         }
         finally { directory.Delete(recursive: true); }
     }
@@ -80,9 +81,21 @@ public sealed class ControlTests
         var updated = JsonNode.Parse("""{"Resources":{"Policy":{"Type":"AWS::IAM::Policy","Properties":{"PolicyDocument":"two"}}}}""")!.AsObject();
         var diff = ControlDeployment.Changes(old, updated, "Stack");
         Assert.Equal(2, diff.Count);
-        Assert.True(diff[0]!["retained"]!.GetValue<bool>());
-        Assert.True(diff[1]!["review"]!.GetValue<bool>());
-        Assert.Equal("PolicyDocument", diff[1]!["changed_fields"]![0]!.ToString());
+        Assert.True(diff[0].Retained);
+        Assert.True(diff[1].Review);
+        Assert.Equal("PolicyDocument", diff[1].ChangedFields[0]);
+    }
+
+    [Fact]
+    public void ResourceChangesKeepTheirStoredPlanFormat()
+    {
+        // resource-changes.json and the plan record's resource_changes: "retained" is written for resource rows only.
+        var old = JsonNode.Parse("""{"Resources":{"A":{"Type":"AWS::S3::Bucket","DeletionPolicy":"Retain"},"Policy":{"Type":"AWS::IAM::Policy","Properties":{"PolicyDocument":"one"}}},"Outputs":{"Url":{"Value":"x"}}}""")!.AsObject();
+        var updated = JsonNode.Parse("""{"Resources":{"Policy":{"Type":"AWS::IAM::Policy","Properties":{"PolicyDocument":"two"}}}}""")!.AsObject();
+        Assert.Equal("""[{"stack":"Stack","logical_id":"A","type":"AWS::S3::Bucket","action":"remove","changed_fields":[],"retained":true,"review":true},""" +
+            """{"stack":"Stack","logical_id":"Policy","type":"AWS::IAM::Policy","action":"modify","changed_fields":["PolicyDocument"],"retained":false,"review":true},""" +
+            """{"stack":"Stack","logical_id":"Outputs.Url","type":"CloudFormation::Outputs","action":"remove","changed_fields":["Outputs"],"review":true}]""",
+            JsonSerializer.Serialize(ControlDeployment.Changes(old, updated, "Stack")));
     }
 
     [Theory]
@@ -97,8 +110,8 @@ public sealed class ControlTests
     [Fact]
     public void NormalizationPreservesUnknownDurationsAndRedactsSecrets()
     {
-        var job = ControlMonitoring.Normalize(new JsonObject { ["job_id"] = "empty", ["created_at"] = 1 }, "table", 10);
-        Assert.Null(job["runtime_seconds"]);
+        var job = ControlMonitoring.Normalize(new Dictionary<string, DynamoValue> { ["job_id"] = new() { S = "empty" }, ["created_at"] = DynamoValue.Number(1) }, "table", 10);
+        Assert.Null(job.RuntimeSeconds);
         var value = ControlMonitoring.Redact("""Bearer tokenvalue {"refreshToken":"private","password":"hidden"} eyJabc.def.ghi AKIAXXXXXXXXXXXXXXXXX sk-1234567890123456""");
         Assert.DoesNotContain("tokenvalue", value);
         Assert.DoesNotContain("private", value);
@@ -118,16 +131,6 @@ public sealed class ControlTests
         {"account_id":"111111111111","region":"eu-north-1","profile":"fixture","deployment_mode":"operator",
          "context":{"operatorAlignment":"false","openaiSecretArn":"arn:aws:secretsmanager:eu-north-1:111111111111:secret:openai-ABCDEF"}}
         """)!.AsObject();
-
-    [Fact]
-    public void DetachedArraysCanMoveIntoAnotherObject()
-    {
-        var cached = new System.Text.Json.Nodes.JsonObject { ["tags"] = new System.Text.Json.Nodes.JsonArray("v1", "v2") };
-        Assert.Throws<InvalidOperationException>(() => new System.Text.Json.Nodes.JsonObject { ["tags"] = ControlJson.Array(cached, "tags") });
-        var state = new System.Text.Json.Nodes.JsonObject { ["tags"] = ControlJson.Detached(cached, "tags") };
-        Assert.Equal("[\"v1\",\"v2\"]", state["tags"]!.ToJsonString());
-        Assert.Equal(2, ControlJson.Array(cached, "tags").Count);
-    }
 
     [Fact]
     public void SavedSessionsAreRecognisedAndAccessTokensPassThrough()

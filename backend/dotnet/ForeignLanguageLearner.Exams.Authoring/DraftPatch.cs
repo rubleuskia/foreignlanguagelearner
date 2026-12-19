@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ForeignLanguageLearner.Exams.Packages;
 
@@ -8,6 +9,7 @@ namespace ForeignLanguageLearner.Exams.Authoring;
 /// JSON Patch (RFC 6902: add, remove, replace, move, copy, test) over the draft document
 /// {"exam": …, "audio": …}. A path segment "@id" selects the array element whose "id"
 /// (or, in audio tasks, "task_label") equals id, so edits stay bound to stable ids.
+/// The document and the operations' values are open JSON by definition of JSON Patch, so this works on JSON trees.
 /// </summary>
 public static class DraftPatch
 {
@@ -58,10 +60,12 @@ public static class DraftPatch
             Renumber(row["items"] as JsonArray);
             try
             {
-                if (AssessmentContract.IsAssessmentTask(row) || row["ai_assessment"] is not null)
-                    row["ai_assessment"] = AssessmentContract.Compile(row, examId);
+                var source = ExamJson.Read<AssessmentTaskSource>(row);
+                if (AssessmentContract.IsAssessmentTask(source) || row["ai_assessment"] is not null)
+                    row["ai_assessment"] = JsonSerializer.SerializeToNode(AssessmentContract.Compile(source, examId), ExamJson.Options);
             }
-            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ExamException or KeyNotFoundException or FormatException)
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ExamException or KeyNotFoundException or FormatException
+                or InvalidAssessmentException or JsonException)
             {
                 // Left as is; validation reports the problem at the task.
             }
@@ -209,7 +213,6 @@ public static class DraftPatch
     private static JsonNode? Value(JsonObject operation, int index) =>
         operation.TryGetPropertyValue("value", out var value) ? value?.DeepClone() : throw Invalid("Missing value", index);
 
-    private static JsonObject Details(int index) => new() { ["operation"] = index };
-    private static ExamException Invalid(string message, int index = -1) =>
-        new("INVALID_DRAFT_PATCH", 400, new JsonObject { ["operation"] = index, ["issue"] = message });
+    private static PatchErrorDetails Details(int index) => new(index);
+    private static ExamException Invalid(string message, int index = -1) => new("INVALID_DRAFT_PATCH", 400, new PatchErrorDetails(index, message));
 }

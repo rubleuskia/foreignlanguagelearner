@@ -54,18 +54,18 @@ public sealed class BookMediaTests : IDisposable
             Write(zip, "input.json", """{"schemaVersion":1,"audio":["audio.mp3"],"text":"text.txt"}""");
             Write(zip, "text.txt", "A long book");
         });
-        var stages = new List<(string, int)>();
+        var stages = new List<(BookJobStatus, int)>();
         var result = await new BookMedia(scratch.FullName, async (_, _, output, _, cancellation) =>
         {
             Directory.CreateDirectory(output);
             await File.WriteAllTextAsync(Path.Combine(output, "subtitles.srt"), "1\n00:00:00,000 --> 00:05:05,000\nA long book\n", cancellation);
             await File.WriteAllTextAsync(Path.Combine(output, "alignment.json"),
                 """{"requires_review":false,"cues":[{"start":0,"end":305000,"text":"A long book"}],"alignment":{"segments":[{"words":[{"word":"A","start":0,"end":1},{"word":" long","start":1,"end":2},{"word":" book","start":2,"end":305}]}]}}""", cancellation);
-        }).Align(input, scratch.CreateSubdirectory("work").FullName, new JsonObject { ["title"] = "Long book", ["language"] = "en" }, "upload",
+        }).Align(input, scratch.CreateSubdirectory("work").FullName, new BookPackage("Long book", "en", null),
             (stage, progress) => { stages.Add((stage, progress)); return Task.CompletedTask; }, default);
         Assert.False(result.Review);
         using var package = ZipFile.OpenRead(result.File);
-        Assert.Contains(("aligning", 35), stages);
+        Assert.Contains((BookJobStatus.Aligning, 35), stages);
         var manifest = Content(package, "manifest.json");
         Assert.Equal("foreign-language-learner.book", manifest["format"]!.ToString());
         Assert.Equal("words.json", manifest["tracks"]![0]!["wordTimings"]!.ToString());
@@ -84,13 +84,13 @@ public sealed class BookMediaTests : IDisposable
             Write(zip, "provenance.json", """{"provider":"Wolne Lektury"}""");
             Write(zip, "input.json", """{"schemaVersion":1,"audio":["one.mp3","two.mp3"],"text":"text.txt"}""");
         });
-        var job = JsonNode.Parse("""{"title":"Book","language":"en","source_book":{"source":{"tracks":[{"title":"One"},{"title":"Two"}]}}}""")!.AsObject();
+        var job = new BookPackage("Book", "en", ["One", "Two"]);
         var result = await new BookMedia(scratch.FullName, async (_, _, output, _, cancellation) =>
         {
             Directory.CreateDirectory(output);
             await File.WriteAllTextAsync(Path.Combine(output, "alignment.json"),
                 """{"requires_review":false,"cues":[{"start":0,"end":3500,"text":"First chapter. Second chapter."}],"alignment":{"segments":[{"words":[{"word":"First","start":0,"end":0.5},{"word":" chapter.","start":0.5,"end":1.5},{"word":" Second","start":2.1,"end":2.5},{"word":" chapter.","start":2.5,"end":3.5}]}]}}""", cancellation);
-        }).Align(input, scratch.CreateSubdirectory("work").FullName, job, "catalog_import", (_, _) => Task.CompletedTask, default);
+        }).Align(input, scratch.CreateSubdirectory("work").FullName, job, (_, _) => Task.CompletedTask, default);
         using var package = ZipFile.OpenRead(result.File);
         var tracks = Content(package, "manifest.json")["tracks"]!.AsArray();
         Assert.Equal(["One", "Two"], tracks.Select(track => track!["title"]!.GetValue<string>()));

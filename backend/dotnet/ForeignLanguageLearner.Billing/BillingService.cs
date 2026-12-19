@@ -1,13 +1,11 @@
-using System.Text.Json.Nodes;
-
 namespace ForeignLanguageLearner.Billing;
 
-public sealed record BillingAccount(string UserId, string State, string? AppAccountToken, IReadOnlyList<string> ChainIds,
+public sealed record BillingAccount(string UserId, AccountState State, string? AppAccountToken, IReadOnlyList<string> ChainIds,
     string? CognitoUsername, long? ValidAfter, long LastAuthTime);
 public sealed record BillingIdentity(string UserId, string Username, string? AppleSubject, long AuthTime);
 public sealed record StoredSubscription(Subscription Value, string UserId, long Revision);
-public sealed record StoredBillingEvent(string EventId, string? ChainId, string State, string? Kind, long ReceivedAt,
-    string? IdentitySubject, string? IdentityType, long OccurredAt);
+public sealed record StoredBillingEvent(string EventId, string? ChainId, BillingEventState State, BillingEventKind? Kind, long ReceivedAt,
+    string? IdentitySubject, AppleIdentityEventType? IdentityType, long OccurredAt);
 
 internal interface IBillingRepository
 {
@@ -29,27 +27,26 @@ public interface IAppleBillingGateway
 }
 
 internal sealed class BillingService(IBillingRepository repository, IAppleBillingGateway? apple, TimeProvider clock,
-    Func<JsonObject, BillingAccount, IReadOnlyList<StoredSubscription>, long, CancellationToken, Task>? projectAllowances = null,
+    Func<EntitlementView, BillingAccount, IReadOnlyList<StoredSubscription>, long, CancellationToken, Task<EntitlementView>>? projectAllowances = null,
     Func<string, CancellationToken, Task>? deleteIdentity = null)
 {
     public async Task<BillingAccount> Account(string userId, CancellationToken cancellation)
     {
         var account = await repository.Account(userId, cancellation);
-        if (account.State != "active") throw new BillingException("ACCOUNT_DISABLED", 403);
+        if (account.State != AccountState.Active) throw new BillingException("ACCOUNT_DISABLED", 403);
         return account;
     }
 
-    public async Task<JsonObject> Status(string userId, CancellationToken cancellation)
+    public async Task<EntitlementView> Status(string userId, CancellationToken cancellation)
     {
         var account = await Account(userId, cancellation);
         var subscriptions = await repository.Subscriptions(account, cancellation);
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         var view = Entitlement(subscriptions, now);
-        if (projectAllowances is not null) await projectAllowances(view, account, subscriptions, now, cancellation);
-        return view;
+        return projectAllowances is null ? view : await projectAllowances(view, account, subscriptions, now, cancellation);
     }
 
-    public async Task<JsonObject> Sync(string userId, string signed, CancellationToken cancellation)
+    public async Task<EntitlementView> Sync(string userId, string signed, CancellationToken cancellation)
     {
         var account = await Account(userId, cancellation);
         var binding = await Gateway.Purchase(signed, cancellation);
@@ -67,7 +64,7 @@ internal sealed class BillingService(IBillingRepository repository, IAppleBillin
             userId = previous.UserId;
             account = await repository.Account(userId, cancellation);
         }
-        if (userId is null || account?.State != "active") return;
+        if (userId is null || account?.State != AccountState.Active) return;
 
         var snapshot = await Gateway.Reconcile(chainId, clock.GetUtcNow().ToUnixTimeSeconds(), cancellation);
         RequireAccountToken(account, snapshot.AppAccountToken);
@@ -83,8 +80,8 @@ internal sealed class BillingService(IBillingRepository repository, IAppleBillin
     public async Task ProcessEvent(string id, CancellationToken cancellation)
     {
         var item = await repository.Event(id, cancellation);
-        if (item is null || item.State == "processed") return;
-        if (item.Kind == "apple_identity")
+        if (item is null || item.State == BillingEventState.Processed) return;
+        if (item.Kind == BillingEventKind.AppleIdentity)
         {
             var names = await repository.ApplyIdentityEvent(item, clock.GetUtcNow().ToUnixTimeSeconds(), cancellation);
             if (deleteIdentity is not null)
@@ -101,24 +98,22 @@ internal sealed class BillingService(IBillingRepository repository, IAppleBillin
         if (AppleGateway.CanonicalToken(account.AppAccountToken) != token) throw new BillingException("PURCHASE_ACCOUNT_CONFLICT", 409);
     }
 
-    internal static JsonObject Entitlement(IReadOnlyList<StoredSubscription> subscriptions, long now)
+    /// <summary>The entitlements without a cloud policy: no features and no allowance.</summary>
+    internal static EntitlementView Entitlement(IReadOnlyList<StoredSubscription> subscriptions, long now)
     {
         var available = subscriptions.Select(item => item.Value)
-            .Where(item => item.Status is "subscribed" or "grace_period" && item.AccessExpiresAt > now).ToArray();
+            .Where(item => item.Status.GrantsAccess() && item.AccessExpiresAt > now).ToArray();
         var expiry = available.Where(item => item.VerifiedAt > now - 3600).Select(item => (long?)item.AccessExpiresAt).Max();
-        return new JsonObject
+        return new EntitlementView
         {
-            ["schema_version"] = 1,
-            ["subscription_access"] = expiry.HasValue ? "active" : available.Length > 0 ? "reconciliation_required" : "inactive",
-            ["access_expires_at"] = expiry,
-            ["subscriptions"] = new JsonArray(subscriptions.Select(item => (JsonNode)new JsonObject
+            SubscriptionAccess = expiry.HasValue ? "active" : available.Length > 0 ? "reconciliation_required" : "inactive",
+            AccessExpiresAt = expiry,
+            Subscriptions = subscriptions.Select(item => new EntitlementSubscription
             {
-                ["product_id"] = item.Value.ProductId, ["status"] = item.Value.Status,
-                ["access_expires_at"] = item.Value.AccessExpiresAt, ["verified_at"] = item.Value.VerifiedAt,
-            }).ToArray()),
-            ["features"] = new JsonObject { ["context_analysis"] = false, ["word_explanation"] = false, ["alignment"] = false },
-            ["allowance"] = null,
-            ["policy_version"] = "billing-foundation-v1",
+                ProductId = item.Value.ProductId, Status = item.Value.Status, AccessExpiresAt = item.Value.AccessExpiresAt, VerifiedAt = item.Value.VerifiedAt,
+            }).ToArray(),
+            Features = new EntitlementFeatures { ContextAnalysis = false, WordExplanation = false, Alignment = false },
+            PolicyVersion = "billing-foundation-v1",
         };
     }
 }

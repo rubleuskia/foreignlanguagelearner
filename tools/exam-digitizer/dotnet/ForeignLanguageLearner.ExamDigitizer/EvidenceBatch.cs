@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 using static ForeignLanguageLearner.ExamDigitizer.AudioFiles;
@@ -15,30 +15,30 @@ internal sealed partial class EvidenceBatch(string batchDirectory, string source
     private const string IndexFile = "batch-index.json";
     private const string RunFile = "evidence-run-status.json";
 
-    public JsonObject Initialize()
+    public EvidenceIndex Initialize()
     {
         var archive = Path.Combine(source, "manifest.json");
-        var manifest = Read<JsonObject>(archive);
+        var manifest = Read<SourceArchive>(archive);
         var digest = Digest(archive);
         using var locked = Lock(root, ".index.lock");
         var target = Path.Combine(root, IndexFile);
         if (File.Exists(target))
         {
-            var old = Read<JsonObject>(target);
-            if (Text(old, "sources_root") != source || Text(old, "source_manifest_sha256") != digest)
+            var old = Read<EvidenceIndex>(target);
+            if (old.SourcesRoot != source || old.SourceManifestSha256 != digest)
                 throw new InvalidDataException("Batch source identity differs; choose a new batch directory");
             return old;
         }
-        var groups = new Dictionary<(string Year, string Session, string Level), JsonObject>();
-        foreach (var value in manifest["entries"]!.AsArray())
+        var groups = new Dictionary<(string Year, string Session, string Level), Dictionary<string, ArchiveEntry>>();
+        foreach (var entry in manifest.Entries)
         {
-            var entry = value!.AsObject();
-            if (PdfEvidence.Role(entry["kind"]?.ToString() ?? "") is not { } role) continue;
-            var key = (Year: Text(entry, "year"), Session: Text(entry, "session"), Level: Text(entry, "level"));
-            if (!groups.TryGetValue(key, out var group)) groups[key] = group = new JsonObject();
+            if (PdfEvidence.Role(entry.Kind ?? "") is not { } role) continue;
+            var key = (Year: ArchiveEntry.Required(entry.Year, "year"), Session: ArchiveEntry.Required(entry.Session, "session"),
+                Level: ArchiveEntry.Required(entry.Level, "level"));
+            if (!groups.TryGetValue(key, out var group)) groups[key] = group = new Dictionary<string, ArchiveEntry>(StringComparer.Ordinal);
             if (group.ContainsKey(role)) throw new InvalidDataException($"Duplicate source role: {key}");
-            _ = Inside(source, Text(entry, "path"));
-            group[role] = entry.DeepClone();
+            _ = Inside(source, ArchiveEntry.Required(entry.Path, "path"));
+            group[role] = entry;
         }
 
         var generated = Path.Combine(source, "generated");
@@ -46,43 +46,40 @@ internal sealed partial class EvidenceBatch(string batchDirectory, string source
         if (Directory.Exists(generated))
             foreach (var file in Directory.EnumerateDirectories(generated).Select(folder => Path.Combine(folder, "exam.json")).Where(File.Exists))
             {
-                var exam = Read<JsonObject>(file);
-                if (exam["revision"]?.ToString() is not { Length: > 0 }) continue;
-                var identity = Identity(exam["sources"]!.AsArray().Select(value =>
-                    (Text(value!.AsObject(), "id"), Text(value.AsObject(), "sha256"))));
+                var exam = Read<ExamIdentity>(file);
+                if (exam.Revision is not { Length: > 0 }) continue;
+                var identity = Identity((exam.Sources ?? throw new InvalidDataException("Missing evidence field sources")).Select(value =>
+                    (ArchiveEntry.Required(value.Id, "id"), ArchiveEntry.Required(value.Sha256, "sha256"))));
                 existing[identity] = RealPath(Path.GetDirectoryName(file)!);
             }
 
-        var jobs = new JsonArray();
+        var jobs = new List<EvidenceJob>();
         var directories = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (key, files) in groups.OrderBy(group => Priority(group.Key)))
         {
             if (files.Count != 3) throw new InvalidDataException($"Incomplete source group: {key}");
-            var original = Text(files["paper"]!.AsObject(), "path");
+            var original = ArchiveEntry.Required(files["paper"].Path, "path");
             var pieces = original.Split('/');
             if (pieces.Length != 5 || pieces[0] != "originals") throw new InvalidDataException($"Unexpected original archive path: {original}");
             var directory = string.Join('/', pieces[1..^1]);
             if (!directories.Add(Inside(root, directory))) throw new InvalidDataException("Duplicate batch output directory");
-            var identity = Identity(files.Select(file => (file.Key, Text(file.Value!.AsObject(), "sha256"))));
-            jobs.Add(new JsonObject
+            var identity = Identity(files.Select(file => (file.Key, ArchiveEntry.Required(file.Value.Sha256, "sha256"))));
+            jobs.Add(new EvidenceJob
             {
-                ["id"] = directory, ["directory"] = directory, ["sources"] = files, ["existing_package"] = existing.GetValueOrDefault(identity),
-                ["selection"] = new JsonObject { ["year"] = key.Year, ["session"] = key.Session, ["level"] = key.Level },
+                Id = directory, Directory = directory, Sources = files, ExistingPackage = existing.GetValueOrDefault(identity),
+                Selection = new SourceSelection(key.Year, key.Session, key.Level),
             });
         }
-        var index = new JsonObject
-        {
-            ["schema_version"] = "1.0", ["created_at"] = Stamp(), ["sources_root"] = source, ["source_manifest_sha256"] = digest, ["jobs"] = jobs,
-        };
-        WriteJson(target, index);
+        var index = new EvidenceIndex { CreatedAt = Stamp(), SourcesRoot = source, SourceManifestSha256 = digest, Jobs = jobs };
+        ExamJson.Write(target, index);
         return index;
     }
 
     public async Task<int> Run(int workers, bool render, CancellationToken cancellation)
     {
         var index = Initialize();
-        var all = index["jobs"]!.AsArray().Select(value => value!.AsObject()).ToArray();
-        var jobs = all.Where(job => job["existing_package"] is null).ToArray();
+        var all = index.Jobs;
+        var jobs = all.Where(job => job.ExistingPackage is null).ToArray();
         using var locked = Lock(root, ".evidence-run.lock");
         var started = Stamp();
         var gate = new object();
@@ -97,10 +94,9 @@ internal sealed partial class EvidenceBatch(string batchDirectory, string source
                 lock (gate)
                 {
                     completed++;
-                    if (Text(result, "state") == "failed") failed++;
+                    if (result.State == "failed") failed++;
                     Publish("running");
-                    var fields = new[] { "id", "state", "page_count", "cached", "error" };
-                    Console.WriteLine(new JsonObject(fields.Select(key => KeyValuePair.Create(key, result[key]?.DeepClone()))).ToJsonString());
+                    Console.WriteLine(JsonSerializer.Serialize(new EvidenceProgressLine(result.Id, result.State, result.PageCount.Value, result.Cached, result.Error)));
                 }
             });
         }
@@ -108,136 +104,112 @@ internal sealed partial class EvidenceBatch(string batchDirectory, string source
         Publish(failed == 0 ? "completed" : "completed_with_errors");
         return failed == 0 ? 0 : 1;
 
-        void Publish(string status) => WriteJson(Path.Combine(root, RunFile), new JsonObject
-        {
-            ["state"] = status, ["pid"] = Environment.ProcessId, ["started_at"] = started, ["updated_at"] = Stamp(), ["job_count"] = jobs.Length,
-            ["completed"] = completed, ["failed"] = failed, ["existing_packages"] = all.Length - jobs.Length,
-            ["source_manifest_sha256"] = index["source_manifest_sha256"]?.DeepClone(), ["reviewed_imports_produced"] = 0,
-        });
+        void Publish(string status) => ExamJson.Write(Path.Combine(root, RunFile), new EvidenceRunStatus(
+            status, Environment.ProcessId, started, Stamp(), jobs.Length, completed, failed, all.Count - jobs.Length, index.SourceManifestSha256));
     }
 
-    public JsonObject Status()
+    public EvidenceBatchStatus Status()
     {
-        var index = Read<JsonObject>(Path.Combine(root, IndexFile));
-        var curation = Optional(Inside(root, "curation-index.json"));
-        if (curation is not null && Text(curation, "source_manifest_sha256") != Text(index, "source_manifest_sha256"))
+        var index = Read<EvidenceIndex>(Path.Combine(root, IndexFile));
+        var curationPath = Inside(root, "curation-index.json");
+        var curation = Optional(curationPath);
+        if (curation is not null && (Read<CurationIdentity>(curationPath).SourceManifestSha256 ?? throw new InvalidDataException(
+                "Missing evidence field source_manifest_sha256")) != index.SourceManifestSha256)
             throw new InvalidDataException("Curation snapshot refers to another source archive");
-        var runs = new JsonObject();
+        var runs = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var file in new[] { RunFile, "audio-run-status.json" })
             if (Optional(Path.Combine(root, file)) is { } run) runs[file] = run;
-        var rows = new JsonArray();
-        foreach (var value in index["jobs"]!.AsArray())
+        var rows = new List<EvidenceBatchRow>();
+        foreach (var job in index.Jobs)
         {
-            var job = value!.AsObject();
-            var folder = Inside(root, Text(job, "directory"));
-            var row = new JsonObject { ["id"] = Text(job, "id"), ["selection"] = job["selection"]!.DeepClone(), ["existing_package"] = job["existing_package"]?.DeepClone() };
-            foreach (var (label, file) in new[] { ("evidence", "evidence-status.json"), ("audio", "audio/status.json") })
-                if (Optional(Inside(folder, file)) is { } status) row[label] = status;
-            rows.Add(row);
+            var folder = Inside(root, job.Directory);
+            rows.Add(new EvidenceBatchRow
+            {
+                Id = job.Id, Selection = job.Selection, ExistingPackage = job.ExistingPackage,
+                Evidence = Optional(Inside(folder, "evidence-status.json")), Audio = Optional(Inside(folder, "audio/status.json")),
+            });
         }
-        return new JsonObject { ["schema_version"] = "1.0", ["job_count"] = rows.Count, ["runs"] = runs, ["curation"] = curation, ["jobs"] = rows };
+        return new EvidenceBatchStatus { JobCount = rows.Count, Runs = runs, Curation = curation, Jobs = rows };
     }
 
-    private async Task<JsonObject> ExtractJob(JsonObject job, bool render, CancellationToken cancellation)
+    private async Task<EvidenceJobStatus> ExtractJob(EvidenceJob job, bool render, CancellationToken cancellation)
     {
-        var folder = Inside(root, Text(job, "directory"));
+        var folder = Inside(root, job.Directory);
         var output = Path.Combine(folder, "evidence");
         var status = Path.Combine(folder, "evidence-status.json");
-        var selection = job["selection"]!.AsObject();
-        var sourceRefs = Binding(job);
-        var result = new JsonObject
-        {
-            ["id"] = Text(job, "id"), ["selection"] = selection.DeepClone(), ["source_refs"] = sourceRefs.DeepClone(), ["reviewed_import"] = false,
-        };
+        var selection = job.Selection;
+        var sourceRefs = job.Binding();
+        var result = new EvidenceJobStatus { Id = job.Id, Selection = selection, SourceRefs = sourceRefs };
         try
         {
             using var locked = Lock(folder, ".evidence.lock");
             var sources = PdfEvidence.Select(source, selection);
             var cached = Directory.Exists(output);
-            JsonObject manifest;
+            EvidenceManifest manifest;
             if (cached)
             {
                 manifest = Verify(folder, sourceRefs);
-                if (render && manifest["rendered"]?.GetValue<bool>() != true) throw new InvalidDataException("Existing evidence omits rendering; choose a separate batch directory");
+                if (render && manifest.Rendered != true) throw new InvalidDataException("Existing evidence omits rendering; choose a separate batch directory");
             }
             else
             {
-                result["state"] = "running";
-                result["started_at"] = Stamp();
-                result["pid"] = Environment.ProcessId;
-                WriteJson(status, result);
+                result = result with { State = "running", StartedAt = Stamp(), Pid = Environment.ProcessId };
+                ExamJson.Write(status, result);
                 var stage = Path.Combine(folder, $".evidence-stage-{Guid.NewGuid():N}");
                 try
                 {
                     var docs = await PdfEvidence.Write(sources, stage, render, cancellation);
-                    var candidates = new JsonArray();
+                    var candidates = new List<HeadingCandidate>();
                     foreach (var doc in docs)
-                        foreach (var page in doc!["pages"]!.AsArray())
+                        foreach (var page in doc.Pages)
                         {
-                            var headings = Text(page!.AsObject(), "text").Split('\n').Where(line => Heading().IsMatch(line)).Select(line => line.Trim()).ToArray();
+                            var headings = page.Text.Split('\n').Where(line => Heading().IsMatch(line)).Select(line => line.Trim()).ToArray();
                             if (headings.Length == 0) continue;
-                            candidates.Add(new JsonObject
-                            {
-                                ["source_id"] = doc["source_id"]?.DeepClone(), ["page"] = page["page"]?.DeepClone(),
-                                ["headings"] = Node(headings), ["source_refs"] = page["source_refs"]?.DeepClone(),
-                            });
+                            candidates.Add(new HeadingCandidate(doc.SourceId, page.Page, headings, page.SourceRefs));
                         }
-                    WriteJson(Path.Combine(stage, "structure-draft.json"), new JsonObject
-                    {
-                        ["status"] = "requires_structure_review", ["reviewed_import"] = false,
-                        ["note"] = "Heading candidates and complete page text; no inferred questions or keys.",
-                        ["selection"] = selection.DeepClone(), ["source_refs"] = sourceRefs.DeepClone(), ["pages"] = candidates,
-                    });
-                    var pageRefs = Read<JsonObject>(Path.Combine(stage, "page-index.json"))["pages"]!.AsArray()
-                        .ToDictionary(value => Text(value!.AsObject(), "path"), value => value!["source_refs"]);
-                    var artifacts = new JsonArray();
+                    ExamJson.Write(Path.Combine(stage, "structure-draft.json"), new StructureDraft { Selection = selection, SourceRefs = sourceRefs, Pages = candidates });
+                    var pageRefs = Read<PageIndex>(Path.Combine(stage, "page-index.json")).Pages.ToDictionary(image => image.Path, image => image.SourceRefs);
+                    var artifacts = new List<ArtifactRecord>();
                     foreach (var file in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
                     {
                         var relative = $"evidence/{Path.GetRelativePath(stage, file).Replace(Path.DirectorySeparatorChar, '/')}";
-                        artifacts.Add(new JsonObject
+                        artifacts.Add(new ArtifactRecord
                         {
-                            ["path"] = relative, ["bytes"] = new FileInfo(file).Length, ["sha256"] = Digest(file),
-                            ["source_refs"] = (pageRefs.GetValueOrDefault(relative) ?? sourceRefs).DeepClone(),
+                            Path = relative, Bytes = new FileInfo(file).Length, Sha256 = Digest(file), SourceRefs = pageRefs.GetValueOrDefault(relative) ?? sourceRefs,
                         });
                     }
-                    manifest = new JsonObject
+                    manifest = new EvidenceManifest
                     {
-                        ["schema_version"] = "1.0", ["selection"] = selection.DeepClone(), ["source_refs"] = sourceRefs.DeepClone(),
-                        ["reviewed_import"] = false, ["rendered"] = render, ["page_count"] = docs.Sum(doc => doc!["pages"]!.AsArray().Count), ["artifacts"] = artifacts,
+                        Selection = selection, SourceRefs = sourceRefs, ReviewedImport = false, Rendered = render,
+                        PageCount = docs.Sum(doc => doc.Pages.Count), Artifacts = artifacts,
                     };
-                    WriteJson(Path.Combine(stage, "artifact-manifest.json"), manifest);
+                    ExamJson.Write(Path.Combine(stage, "artifact-manifest.json"), manifest);
                     cancellation.ThrowIfCancellationRequested();
                     Directory.Move(stage, output);
                 }
                 finally { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); }
             }
-            result["state"] = "evidence_ready";
-            result["cached"] = cached;
-            result["page_count"] = manifest["page_count"]?.DeepClone();
-            result["rendered"] = manifest["rendered"]?.DeepClone();
+            result = result with { State = "evidence_ready", Cached = cached, PageCount = manifest.PageCount, Rendered = manifest.Rendered };
         }
         catch (Exception error) when (AudioBatch.IsJobFailure(error))
         {
-            result["state"] = "failed";
-            result["error"] = error.Message;
+            result = result with { State = "failed", Error = error.Message };
         }
-        result["finished_at"] = Stamp();
-        WriteJson(status, result);
+        result = result with { FinishedAt = Stamp() };
+        ExamJson.Write(status, result);
         return result;
     }
 
-    private static JsonObject Verify(string folder, JsonArray binding)
+    private static EvidenceManifest Verify(string folder, IReadOnlyList<SourceRef> binding)
     {
-        var manifest = Read<JsonObject>(Inside(folder, "evidence/artifact-manifest.json"));
-        if (!JsonNode.DeepEquals(manifest["source_refs"], binding)) throw new InvalidDataException("Completed evidence has different source identities");
+        var manifest = Read<EvidenceManifest>(Inside(folder, "evidence/artifact-manifest.json"));
+        if (!manifest.SourceRefs.SequenceEqual(binding)) throw new InvalidDataException("Completed evidence has different source identities");
         var declared = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var artifact in manifest["artifacts"]!.AsArray())
+        foreach (var row in manifest.Artifacts)
         {
-            var row = artifact!.AsObject();
-            var relative = Text(row, "path");
+            var relative = row.Path;
             var file = Inside(folder, relative);
-            if (!File.Exists(file) || new FileInfo(file).Length != row["bytes"]!.GetValue<long>() ||
-                Digest(file) != Text(row, "sha256") || !declared.Add(relative))
+            if (!File.Exists(file) || new FileInfo(file).Length != row.Bytes || Digest(file) != row.Sha256 || !declared.Add(relative))
                 throw new InvalidDataException($"Evidence artifact failed integrity: {relative}");
         }
         var actual = Directory.EnumerateFiles(Path.Combine(folder, "evidence"), "*", SearchOption.AllDirectories)
@@ -247,15 +219,10 @@ internal sealed partial class EvidenceBatch(string batchDirectory, string source
         return manifest;
     }
 
-    private static JsonArray Binding(JsonObject job) => new(job["sources"]!.AsObject().OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => (JsonNode)new JsonObject
-    {
-        ["source_id"] = item.Key, ["url"] = item.Value!["url"]!.DeepClone(), ["sha256"] = item.Value["sha256"]!.DeepClone(),
-    }).ToArray());
-
     private static string Identity(IEnumerable<(string Name, string Sha)> files) => string.Join('\n', files.OrderBy(file => file.Name, StringComparer.Ordinal).Select(file => $"{file.Name}:{file.Sha}"));
     private static string Stamp() => DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-    private static JsonObject? Optional(string path) => File.Exists(path) ? Read<JsonObject>(path) : null;
-    private static string Text(JsonObject node, string key) => node[key]?.ToString() ?? throw new InvalidDataException($"Missing evidence field {key}");
+    /// <summary>A status file embedded verbatim in <see cref="EvidenceBatchStatus"/>.</summary>
+    private static JsonElement? Optional(string path) => File.Exists(path) ? Read<JsonElement>(path) : null;
 
     private static FileStream Lock(string directory, string name)
     {

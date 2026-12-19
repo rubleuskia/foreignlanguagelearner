@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ForeignLanguageLearner.Exams.Authoring;
@@ -7,20 +8,22 @@ namespace ForeignLanguageLearner.Exams.Authoring;
 /// key interpretations, unresolved AI-source notes and audio review states into system notes and
 /// a compact summary for the dashboard. Tolerates older package shapes: it only reads.
 /// </summary>
+/// <remarks>
+/// The package documents are read as JSON trees on purpose: digitized packages of different generations record review states in
+/// different shapes (a pending flag is a code or an object with <c>code</c>, a source issue is text or an object with
+/// <c>note</c>/<c>text</c>), and a missing or mistyped field must not fail the dashboard. The results are typed.
+/// </remarks>
 public static class PackageSummary
 {
     private static readonly string[] SectionIds = ["listening", "reading", "grammar", "writing", "speaking"];
 
-    public static JsonArray SystemNotes(JsonObject exam, JsonObject? audio, JsonObject? qualityReport = null)
+    public static IReadOnlyList<SystemNote> SystemNotes(JsonObject exam, JsonObject? audio, JsonObject? qualityReport = null)
     {
-        var notes = new List<JsonObject>();
+        var notes = new List<SystemNote>();
         var sectionIds = Objects(exam, "sections").Select(section => Str(section, "id")).OfType<string>().ToHashSet(StringComparer.Ordinal);
         string Target(FlagDescription flag) => flag.Section is { } id && sectionIds.Contains(id) ? $"section:{id}" : "exam";
-        void Add(string target, FlagDescription flag, string source, string? description = null) => notes.Add(new JsonObject
-        {
-            ["target"] = target, ["code"] = flag.Code, ["severity"] = flag.Severity, ["title"] = flag.Title,
-            ["description"] = description ?? flag.Description, ["source"] = source,
-        });
+        void Add(string target, FlagDescription flag, string source, string? description = null) =>
+            notes.Add(new SystemNote(target, flag.Code, flag.Severity, flag.Title, description ?? flag.Description, source));
 
         var review = exam["review"] as JsonObject ?? [];
         foreach (var code in StringsOf(review["quality_flags"]))
@@ -34,10 +37,10 @@ public static class PackageSummary
         {
             var text = issue is JsonValue value && value.TryGetValue<string>(out var plain) ? plain : issue?["note"]?.ToString() ?? issue?["text"]?.ToString() ?? issue?.ToJsonString();
             if (text is null) continue;
-            notes.Add(new JsonObject { ["target"] = "exam", ["code"] = "source_issue", ["severity"] = FlagCodes.Info, ["title"] = "Особенность оригинала", ["description"] = text, ["source"] = "review.source_issues" });
+            notes.Add(new SystemNote("exam", "source_issue", Severity.Info, "Особенность оригинала", text, "review.source_issues"));
         }
         if (exam["session"]?["date_provenance_note"]?.ToString() is { Length: > 0 } provenance)
-            notes.Add(new JsonObject { ["target"] = "exam", ["code"] = "session_date_provenance", ["severity"] = FlagCodes.Info, ["title"] = "Расхождение дат сессии", ["description"] = provenance, ["source"] = "session.date_provenance_note" });
+            notes.Add(new SystemNote("exam", "session_date_provenance", Severity.Info, "Расхождение дат сессии", provenance, "session.date_provenance_note"));
 
         foreach (var section in Objects(exam, "sections"))
         {
@@ -45,18 +48,15 @@ public static class PackageSummary
             if (Str(section, "status") is { } status && status != "ready")
                 Add(sectionTarget, FlagCodes.SectionStatus(status), "section.status", Str(section, "note") is { Length: > 0 } note ? $"{FlagCodes.SectionStatus(status).Description} {note}" : null);
             if (Str(section, "max_score_source_status") is { } maximum)
-                notes.Add(new JsonObject { ["target"] = sectionTarget, ["code"] = maximum, ["severity"] = FlagCodes.Info, ["title"] = "Максимум баллов", ["description"] = FlagCodes.MaxScoreSourceTitle(maximum), ["source"] = "section.max_score_source_status" });
+                notes.Add(new SystemNote(sectionTarget, maximum, Severity.Info, "Максимум баллов", FlagCodes.MaxScoreSourceTitle(maximum), "section.max_score_source_status"));
             foreach (var task in Objects(section, "tasks"))
             {
                 foreach (var unresolved in task["ai_assessment"]?["prompt_verification"]?["unresolved_source_notes"] as JsonArray ?? [])
                 {
                     var itemId = unresolved?["item_id"]?.ToString();
-                    notes.Add(new JsonObject
-                    {
-                        ["target"] = itemId is null ? $"task:{Str(task, "id")}" : $"item:{itemId}", ["code"] = "unresolved_source_note",
-                        ["severity"] = FlagCodes.Warning, ["title"] = "Нерешённое место ключа (AI)",
-                        ["description"] = unresolved?["note"]?.ToString() ?? unresolved?.ToJsonString() ?? "", ["source"] = "ai_assessment.prompt_verification",
-                    });
+                    notes.Add(new SystemNote(itemId is null ? $"task:{Str(task, "id")}" : $"item:{itemId}", "unresolved_source_note",
+                        Severity.Warning, "Нерешённое место ключа (AI)", unresolved?["note"]?.ToString() ?? unresolved?.ToJsonString() ?? "",
+                        "ai_assessment.prompt_verification"));
                 }
                 foreach (var item in Objects(task, "items"))
                     if (item["grading"]?["rubric"] is JsonObject rubric && Str(rubric, "interpretation_status") is { } interpretation)
@@ -71,25 +71,22 @@ public static class PackageSummary
         {
             var pending = Objects(task, "occurrences").Count(occurrence => Str(occurrence, "review_status") is { } state && state != "human_reviewed");
             if (pending > 0 && Str(task, "task_label") is { } label)
-                notes.Add(new JsonObject
-                {
-                    ["target"] = $"audio:{label}", ["code"] = "occurrence_review_pending", ["severity"] = FlagCodes.Info,
-                    ["title"] = "Фрагменты без проверки слухом", ["description"] = $"Фрагментов без проверки: {pending}.", ["source"] = "audio.tasks.occurrences",
-                });
+                notes.Add(new SystemNote($"audio:{label}", "occurrence_review_pending", Severity.Info,
+                    "Фрагменты без проверки слухом", $"Фрагментов без проверки: {pending}.", "audio.tasks.occurrences"));
         }
-        return new JsonArray(notes.OrderBy(note => FlagCodes.Rank(note["severity"]!.ToString())).ToArray<JsonNode?>());
+        return notes.OrderBy(note => FlagCodes.Rank(note.Severity)).ToArray();
     }
 
     /// <summary>Dashboard summary of one package: header, review, sections, counters, audio.</summary>
-    public static JsonObject Build(JsonObject exam, JsonObject? audio, JsonObject? qualityReport = null)
+    public static PackageSummaryDocument Build(JsonObject exam, JsonObject? audio, JsonObject? qualityReport = null)
     {
-        var notes = SystemNotes(exam, audio, qualityReport).Select(node => node!.AsObject()).ToArray();
+        var notes = SystemNotes(exam, audio, qualityReport);
         var review = exam["review"] as JsonObject ?? [];
         var interactive = StringsOf(exam["interactive_section_ids"]).ToHashSet(StringComparer.Ordinal);
         var taskSection = new Dictionary<string, string>(StringComparer.Ordinal);
         var itemSection = new Dictionary<string, string>(StringComparer.Ordinal);
         int items = 0, manual = 0, ai = 0, ambiguous = 0;
-        var sections = new JsonArray();
+        var sections = new List<SectionSummary>();
         foreach (var section in Objects(exam, "sections"))
         {
             var id = Str(section, "id") ?? "";
@@ -107,11 +104,11 @@ public static class PackageSummary
                 }
                 if (item["grading"]?["rubric"]?["interpretation_status"]?.ToString() == "needs_review") ambiguous++;
             }
-            sections.Add(new JsonObject
+            sections.Add(new SectionSummary
             {
-                ["id"] = id, ["title"] = Str(section, "title"), ["status"] = Str(section, "status"), ["note"] = Str(section, "note"),
-                ["max_score_source_status"] = Str(section, "max_score_source_status"), ["interactive"] = interactive.Contains(id),
-                ["task_count"] = tasks.Length, ["item_count"] = sectionItems.Length,
+                Id = id, Title = Str(section, "title"), Status = Str(section, "status"), Note = Str(section, "note"),
+                MaxScoreSourceStatus = Str(section, "max_score_source_status"), Interactive = interactive.Contains(id),
+                TaskCount = tasks.Length, ItemCount = sectionItems.Length, Blockers = 0, Warnings = 0,
             });
         }
         string? SectionOf(string target)
@@ -126,40 +123,38 @@ public static class PackageSummary
                 _ => null,
             };
         }
-        foreach (var row in sections.Select(node => node!.AsObject()))
+        var counted = sections.Select(row =>
         {
-            var mine = notes.Where(note => SectionOf(note["target"]!.ToString()) == row["id"]!.ToString()).ToArray();
-            row["blockers"] = mine.Count(note => note["severity"]!.ToString() == FlagCodes.Blocker);
-            row["warnings"] = mine.Count(note => note["severity"]!.ToString() == FlagCodes.Warning);
-        }
+            var mine = notes.Where(note => SectionOf(note.Target) == row.Id).ToArray();
+            return row with { Blockers = mine.Count(note => note.Severity == Severity.Blocker), Warnings = mine.Count(note => note.Severity == Severity.Warning) };
+        }).ToArray();
         var state = Str(review, "state") ?? Str(review, "status");
-        return new JsonObject
+        return new PackageSummaryDocument
         {
-            ["exam_id"] = Str(exam, "id"), ["title"] = Str(exam, "title"), ["level"] = Str(exam, "level"),
-            ["audience"] = Str(exam, "audience"), ["session"] = exam["session"]?.DeepClone(),
-            ["review"] = new JsonObject
+            ExamId = Str(exam, "id"), Title = Str(exam, "title"), Level = Str(exam, "level"), Audience = Str(exam, "audience"),
+            Session = Element(exam["session"]),
+            Review = new PackageReview
             {
-                ["state"] = state, ["state_title"] = FlagCodes.ReviewStateTitle(state),
-                ["ready_for_import"] = review["ready_for_import"]?.GetValueKind() == System.Text.Json.JsonValueKind.True,
-                ["human_listening_review_performed"] = review["human_listening_review_performed"]?.GetValueKind() == System.Text.Json.JsonValueKind.True,
-                ["flags"] = new JsonArray(notes.Where(note => note["source"]!.ToString() is "review.quality_flags" or "review.pending")
-                    .Select(note => (JsonNode)new JsonObject { ["code"] = note["code"]!.DeepClone(), ["severity"] = note["severity"]!.DeepClone(), ["title"] = note["title"]!.DeepClone() }).ToArray()),
+                State = state, StateTitle = FlagCodes.ReviewStateTitle(state),
+                ReadyForImport = review["ready_for_import"]?.GetValueKind() == JsonValueKind.True,
+                HumanListeningReviewPerformed = review["human_listening_review_performed"]?.GetValueKind() == JsonValueKind.True,
+                Flags = notes.Where(note => note.Source is "review.quality_flags" or "review.pending")
+                    .Select(note => new FlagReference(note.Code, note.Severity, note.Title)).ToArray(),
             },
-            ["sections"] = sections,
-            ["counts"] = new JsonObject
+            Sections = counted,
+            Counts = new PackageCounts
             {
-                ["items"] = items, ["manual"] = manual, ["ai"] = ai, ["ambiguous"] = ambiguous,
-                ["unresolved_source_notes"] = notes.Count(note => note["code"]!.ToString() == "unresolved_source_note"),
-                ["system_blockers"] = notes.Count(note => note["severity"]!.ToString() == FlagCodes.Blocker),
-                ["system_warnings"] = notes.Count(note => note["severity"]!.ToString() == FlagCodes.Warning),
+                Items = items, Manual = manual, Ai = ai, Ambiguous = ambiguous,
+                UnresolvedSourceNotes = notes.Count(note => note.Code == "unresolved_source_note"),
+                SystemBlockers = notes.Count(note => note.Severity == Severity.Blocker),
+                SystemWarnings = notes.Count(note => note.Severity == Severity.Warning),
             },
-            ["audio"] = new JsonObject
-            {
-                ["review_status"] = Str(audio, "review_status") ?? qualityReport?["audio"]?["review_status"]?.ToString(),
-                ["task_count"] = Objects(audio, "tasks").Count(),
-            },
+            Audio = new AudioSummary(Str(audio, "review_status") ?? qualityReport?["audio"]?["review_status"]?.ToString(), Objects(audio, "tasks").Count()),
         };
     }
+
+    /// <summary>A package field copied as it is; JSON null and absence both give null.</summary>
+    public static JsonElement? Element(JsonNode? node) => node is null ? null : JsonSerializer.SerializeToElement(node);
 
     public static IEnumerable<string> KnownSections => SectionIds;
 

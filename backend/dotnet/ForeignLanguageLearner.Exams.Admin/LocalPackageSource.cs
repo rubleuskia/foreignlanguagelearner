@@ -16,7 +16,7 @@ namespace ForeignLanguageLearner.Exams.Admin;
 public sealed class LocalPackageSource(LocalExamStore store, string storageRoot, ExamSourcesScanner? sources, byte[] signingKey, TimeProvider clock) : IAdminPackageSource
 {
     public const int LinkLifetimeSeconds = 900;
-    private readonly ConcurrentDictionary<string, JsonObject> summaries = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, PackageSummaryDocument> summaries = new(StringComparer.Ordinal);
     private readonly string root = PackageFiles.RealPath(storageRoot);
 
     public Task<IReadOnlyList<AdminVariant>> Variants(IReadOnlyList<AdminVariantRecord> adminVariants, CancellationToken ct)
@@ -28,7 +28,7 @@ public sealed class LocalPackageSource(LocalExamStore store, string storageRoot,
             ct.ThrowIfCancellationRequested();
             if (known.Contains((row.ExamId, row.Revision))) continue;
             var admin = adminVariants.FirstOrDefault(record => record.ExamId == row.ExamId && record.Revision == row.Revision);
-            result.Add(new AdminVariant(row.ExamId, admin?.Variant ?? "store-" + row.Revision[..12], row.Revision, admin is null ? "store" : "admin",
+            result.Add(new AdminVariant(row.ExamId, admin?.Variant ?? "store-" + row.Revision[..12], row.Revision, admin is null ? VariantOrigin.Store : VariantOrigin.Admin,
                 admin?.PublishedAt ?? row.CreatedAt, admin?.BasedOn, Summary(row.ExamId, row.Revision, row.PackagePath)));
         }
         return Task.FromResult<IReadOnlyList<AdminVariant>>(result);
@@ -49,17 +49,13 @@ public sealed class LocalPackageSource(LocalExamStore store, string storageRoot,
             ReadObject(Path.Combine(directory, "quality-report.json")));
     }
 
-    public Task<JsonObject> Asset(string examId, string revision, string path, CancellationToken ct)
+    public Task<AssetLink> Asset(string examId, string revision, string path, CancellationToken ct)
     {
         var (file, row) = Resolve(examId, revision, path);
         var expires = clock.GetUtcNow().ToUnixTimeSeconds() + LinkLifetimeSeconds;
         var url = $"/v1/admin-files/{Uri.EscapeDataString(examId)}/{revision}/{string.Join('/', path.Split('/').Select(Uri.EscapeDataString))}" +
             $"?expires={expires.ToString(CultureInfo.InvariantCulture)}&signature={Sign(examId, revision, path, expires)}";
-        return Task.FromResult(new JsonObject
-        {
-            ["url"] = url, ["media_type"] = AdminPackageBuilder.MediaType(path), ["bytes"] = row?["bytes"]?.DeepClone() ?? new FileInfo(file).Length,
-            ["expires_in"] = LinkLifetimeSeconds,
-        });
+        return Task.FromResult(new AssetLink(url, AdminPackageBuilder.MediaType(path), row.Bytes ?? new FileInfo(file).Length, LinkLifetimeSeconds));
     }
 
     /// <summary>Checks a signed file link and returns the file to stream.</summary>
@@ -72,22 +68,17 @@ public sealed class LocalPackageSource(LocalExamStore store, string storageRoot,
         return (file, AdminPackageBuilder.MediaType(path));
     }
 
-    public async Task<JsonObject> DryRun(AdminPublication publication, CancellationToken ct)
+    public Task<AdminDryRunReport> DryRun(AdminPublication publication, CancellationToken ct)
     {
         var build = Build(publication);
-        try
-        {
-            var report = store.Prepare(LocalHost.Owner, build);
-            report["base_revision"] = publication.BaseRevision;
-            return await Task.FromResult(report);
-        }
+        try { return Task.FromResult(AdminDryRunReport.From(store.Prepare(LocalHost.Owner, build), publication.BaseRevision)); }
         finally { System.IO.Directory.Delete(build, recursive: true); }
     }
 
-    public Task<JsonObject> Commit(AdminPublication publication, string importId, string manifestDigest, string transactionId, CancellationToken ct)
+    public Task<ImportResult> Commit(AdminPublication publication, string importId, string manifestDigest, string transactionId, CancellationToken ct)
     {
         var result = store.Commit(LocalHost.Owner, importId, transactionId, manifestDigest);
-        if (result["revision"]?.ToString() != publication.Exam["revision"]?.ToString() || result["exam_id"]?.ToString() != publication.ExamId)
+        if (result.Revision != publication.Exam["revision"]?.ToString() || result.ExamId != publication.ExamId)
             throw new ExamException("EXAM_IMPORT_DIGEST_CONFLICT", 409);
         return Task.FromResult(result);
     }
@@ -101,9 +92,9 @@ public sealed class LocalPackageSource(LocalExamStore store, string storageRoot,
         System.IO.Directory.CreateDirectory(target);
         try
         {
-            foreach (var row in PackageSummary.Objects(files.Manifest, "artifacts"))
+            foreach (var row in files.Artifacts)
             {
-                var name = row["path"]!.ToString();
+                var name = row.Path;
                 var output = ImportPackage.RelativeFile(target, name);
                 System.IO.Directory.CreateDirectory(Path.GetDirectoryName(output)!);
                 if (name == "exam.json") File.WriteAllBytes(output, files.Exam);
@@ -120,12 +111,11 @@ public sealed class LocalPackageSource(LocalExamStore store, string storageRoot,
         }
     }
 
-    private (string File, JsonObject? Row) Resolve(string examId, string revision, string path)
+    private (string File, ManifestEntry Row) Resolve(string examId, string revision, string path)
     {
         var directory = Directory(examId, revision) ?? throw new ExamException("EXAM_REVISION_NOT_FOUND", 404);
         var manifest = ReadObject(Path.Combine(directory, "artifact-manifest.json")) ?? throw new ExamException("EXAM_ASSET_DAMAGED", 503);
-        var row = PackageSummary.Objects(manifest, "artifacts").FirstOrDefault(artifact => artifact["path"]?.ToString() == path)
-            ?? throw new ExamException("EXAM_ARTIFACT_NOT_FOUND", 404);
+        var row = ManifestEntries.Find(manifest, path) ?? throw new ExamException("EXAM_ARTIFACT_NOT_FOUND", 404);
         var file = ImportPackage.RelativeFile(directory, path);
         if (!File.Exists(file)) throw new ExamException("EXAM_ARTIFACT_NOT_FOUND", 404);
         return (file, row);
@@ -137,7 +127,7 @@ public sealed class LocalPackageSource(LocalExamStore store, string storageRoot,
         return store.RevisionRows().Where(row => row.ExamId == examId && row.Revision == revision).Select(row => row.PackagePath).FirstOrDefault();
     }
 
-    private JsonObject Summary(string examId, string revision, string directory) => summaries.GetOrAdd(examId + "/" + revision, _ =>
+    private PackageSummaryDocument Summary(string examId, string revision, string directory) => summaries.GetOrAdd(examId + "/" + revision, _ =>
         PackageSummary.Build(ReadObject(Path.Combine(directory, "exam.json"))!, ReadObject(Path.Combine(directory, "audio.json")),
             ReadObject(Path.Combine(directory, "quality-report.json"))));
 

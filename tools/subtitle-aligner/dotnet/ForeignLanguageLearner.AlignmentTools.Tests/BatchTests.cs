@@ -1,6 +1,7 @@
 using ForeignLanguageLearner.Alignment;
 using ForeignLanguageLearner.AlignmentTools;
 using System.IO.Compression;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 using static ForeignLanguageLearner.AlignmentTools.BookFiles;
@@ -17,8 +18,8 @@ public sealed class BatchTests : IDisposable
         var second = Path.Combine(root, "second");
         var settings = new AlignmentSettings("pl", Format: "srt");
         Assert.Equal(0, await BatchAlignment.Run(manifest, first, settings, null, null, default, Infer, new string('a', 64), Probe));
-        var report = Read(Path.Combine(first, "batch-report.json"));
-        Assert.Equal(28, report["tracks"]!.AsArray().Count);
+        var report = JsonSerializer.Deserialize<BatchReport>(File.ReadAllText(Path.Combine(first, "batch-report.json")))!;
+        Assert.Equal(28, report.Tracks.Count);
         using var archive = ZipFile.OpenRead(Path.Combine(first, "book.book.zip"));
         Assert.NotNull(archive.GetEntry("audio/027.mp3"));
         Assert.NotNull(archive.GetEntry("word-timings/027.json"));
@@ -43,8 +44,8 @@ public sealed class BatchTests : IDisposable
             (audio, text, ct) => TextMismatch(audio, text, ct), new string('a', 64), Probe);
         Assert.Equal(1, result);
         Assert.False(Directory.Exists(Path.Combine(output, "book")));
-        Assert.Equal("001", Assert.Single(Read(Path.Combine(output, "batch-report.json"))["failed_track_ids"]!.AsArray())!.ToString());
-        var changed = Read(manifest);
+        Assert.Equal("001", Assert.Single(JsonSerializer.Deserialize<BatchReport>(File.ReadAllText(Path.Combine(output, "batch-report.json")))!.FailedTrackIds));
+        var changed = ReadManifest(manifest).Document;
         changed["tracks"]![1]!["textRange"]!["startWord"] = 0;
         Write(manifest, changed);
         var attempted = false;
@@ -57,7 +58,7 @@ public sealed class BatchTests : IDisposable
     public async Task SavedWordTimingsValidateSourceTextHashAndOffset()
     {
         var raw = await Infer("fixture", "word", default);
-        var report = new JsonObject { ["track_id"] = "008", ["alignment"] = raw, ["offset_seconds"] = 1 };
+        var report = new TrackReportView { TrackId = "008", Alignment = EngineAlignment.Read(raw), OffsetSeconds = 1 };
         var subtitle = "1\n00:00:00,000 --> 00:00:05,000\nword\n";
         var value = JsonNode.Parse(WordTimings(report, subtitle, "008", new string('a', 64), 5));
         Assert.Equal(1, value!["words"]![0]!["start"]!.GetValue<double>());

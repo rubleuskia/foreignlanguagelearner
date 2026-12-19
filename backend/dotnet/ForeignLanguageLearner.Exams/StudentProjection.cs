@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ForeignLanguageLearner.Exams;
@@ -5,10 +6,24 @@ namespace ForeignLanguageLearner.Exams;
 /// <summary>
 /// Creates the public exam representation from a validated, private package.
 /// This is deliberately an allowlist: new source fields are private by default.
+/// The projection works on the package's JSON documents because it copies their open presentation fields (blocks, presentation
+/// rows, regions, session) exactly as present or absent; it is the one place that reads them.
 /// </summary>
 public static class StudentProjection
 {
     private static readonly HashSet<string> PublicSources = ["paper", "audio"];
+
+    /// <summary>The projection with each public source's local download path replaced by where it can be fetched.</summary>
+    public static JsonObject Exam(JsonObject exam, IReadOnlyDictionary<string, ExamDownload> downloads)
+    {
+        var projected = Exam(exam);
+        foreach (var source in Objects(projected, "sources"))
+        {
+            source.Remove("download_path");
+            foreach (var pair in JsonSerializer.SerializeToNode(downloads[RequiredString(source, "id")], ExamJson.Options)!.AsObject()) source[pair.Key] = pair.Value?.DeepClone();
+        }
+        return projected;
+    }
 
     public static JsonObject Exam(JsonObject exam)
     {

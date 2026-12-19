@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 using static ForeignLanguageLearner.ExamDigitizer.AudioFiles;
@@ -21,7 +20,7 @@ internal static partial class PdfEvidence
 
     internal static string? Role(string kind) => Roles.GetValueOrDefault(kind);
 
-    public static async Task<JsonObject> Extract(string root, JsonObject selection, string output, bool render, CancellationToken cancellation)
+    public static async Task<ExtractionSummary> Extract(string root, SourceSelection selection, string output, bool render, CancellationToken cancellation)
     {
         output = Path.GetFullPath(output);
         if (Directory.Exists(output) || File.Exists(output)) throw new IOException("Extraction output already exists");
@@ -34,10 +33,7 @@ internal static partial class PdfEvidence
             var documents = await Write(sources, stage, render, cancellation);
             cancellation.ThrowIfCancellationRequested();
             Directory.Move(stage, output);
-            return new JsonObject
-            {
-                ["documents"] = documents.Count, ["pages"] = documents.Sum(doc => doc!["pages"]!.AsArray().Count),
-            };
+            return new ExtractionSummary(documents.Count, documents.Sum(doc => doc.Pages.Count));
         }
         finally
         {
@@ -45,34 +41,33 @@ internal static partial class PdfEvidence
         }
     }
 
-    public static IReadOnlyDictionary<string, ExamSource> Select(string root, JsonObject selection)
+    public static SourceArchive LoadArchive(string root) => Read<SourceArchive>(Path.Combine(root, "manifest.json"));
+
+    public static IReadOnlyDictionary<string, ExamSource> Select(string root, SourceSelection selection)
     {
         root = RealPath(root);
-        var manifest = Read<JsonObject>(Path.Combine(root, "manifest.json"));
         var selected = new Dictionary<string, ExamSource>();
-        foreach (var item in manifest["entries"]!.AsArray())
+        foreach (var item in LoadArchive(root).Entries)
         {
-            if (item?["year"]?.ToString() != Field(selection, "year") ||
-                item?["session"]?.ToString() != Field(selection, "session") ||
-                item?["level"]?.ToString() != Field(selection, "level")) continue;
-            var kind = Field(item!.AsObject(), "kind");
+            if (!selection.Matches(item)) continue;
+            var kind = Field(item.Kind, "kind");
             if (!Roles.TryGetValue(kind, out var role) || selected.ContainsKey(role))
                 throw new InvalidDataException("Expected exactly one paper, transcript/key PDF and audio");
-            var path = Inside(root, Field(item.AsObject(), "path"));
-            var digest = Field(item.AsObject(), "sha256");
-            var bytes = item["bytes"]!.GetValue<long>();
+            var path = Inside(root, Field(item.Path, "path"));
+            var digest = Field(item.Sha256, "sha256");
+            var bytes = item.Bytes ?? throw new InvalidDataException("Missing manifest field bytes");
             if (!File.Exists(path) || new FileInfo(path).Length != bytes || Digest(path) != digest)
                 throw new InvalidDataException($"Source differs from download manifest: {path}");
-            selected.Add(role, new ExamSource(kind, path, Field(item.AsObject(), "url"), digest, bytes));
+            selected.Add(role, new ExamSource(kind, path, Field(item.Url, "url"), digest, bytes));
         }
         if (selected.Count != Roles.Count) throw new InvalidDataException($"Incomplete source selection: {selection}");
         return selected;
     }
 
-    public static async Task<JsonArray> Write(IReadOnlyDictionary<string, ExamSource> sources, string output, bool render, CancellationToken cancellation)
+    public static async Task<IReadOnlyList<PdfDocument>> Write(IReadOnlyDictionary<string, ExamSource> sources, string output, bool render, CancellationToken cancellation)
     {
-        var documents = new JsonArray();
-        var images = new JsonArray();
+        var documents = new List<PdfDocument>();
+        var images = new List<PageImage>();
         Directory.CreateDirectory(output);
         foreach (var (role, source) in sources)
         {
@@ -86,7 +81,7 @@ internal static partial class PdfEvidence
             var text = full.Split('\f');
             if (bounds.Count != count || text.Length != count + 1 || text[^1].Length > 0)
                 throw new InvalidDataException($"PDF evidence has inconsistent page counts: {source.Path}");
-            var pdfPages = new JsonArray();
+            var pdfPages = new List<PdfPage>();
             if (render)
             {
                 var renderDir = Directory.CreateDirectory(Path.Combine(output, role)).FullName;
@@ -95,29 +90,18 @@ internal static partial class PdfEvidence
             for (var index = 1; index <= count; index++)
             {
                 var size = bounds[index];
-                var refs = new JsonArray(new JsonObject { ["source_id"] = role, ["page"] = index });
-                pdfPages.Add(new JsonObject
-                {
-                    ["page"] = index, ["width_pt"] = size.Width, ["height_pt"] = size.Height, ["text"] = text[index - 1],
-                    ["source_refs"] = refs,
-                });
+                SourceRef[] refs = [SourceRef.PageOf(role, index)];
+                pdfPages.Add(new PdfPage(index, size.Width, size.Height, text[index - 1], refs));
                 if (!render) continue;
                 var sourceFile = Path.Combine(output, role, $"source-{index.ToString($"D{count.ToString(CultureInfo.InvariantCulture).Length}", CultureInfo.InvariantCulture)}.png");
                 var target = $"page-{index:000}.png";
                 File.Move(sourceFile, Path.Combine(output, role, target), overwrite: false);
-                images.Add(new JsonObject
-                {
-                    ["path"] = $"evidence/{role}/{target}", ["sha256"] = Digest(Path.Combine(output, role, target)),
-                    ["source_refs"] = refs.DeepClone(),
-                });
+                images.Add(new PageImage($"evidence/{role}/{target}", Digest(Path.Combine(output, role, target)), refs));
             }
-            documents.Add(new JsonObject
-            {
-                ["source_id"] = role, ["url"] = source.Url, ["sha256"] = source.Sha256, ["pages"] = pdfPages,
-            });
+            documents.Add(new PdfDocument(role, source.Url, source.Sha256, pdfPages));
         }
-        WriteJson(Path.Combine(output, "extracted.json"), new JsonObject { ["generator"] = Generator, ["source_archive"] = Archive, ["documents"] = documents.DeepClone() });
-        WriteJson(Path.Combine(output, "page-index.json"), new JsonObject { ["source_archive"] = Archive, ["pages"] = images });
+        ExamJson.Write(Path.Combine(output, "extracted.json"), new ExtractedEvidence(Generator, Archive, documents));
+        ExamJson.Write(Path.Combine(output, "page-index.json"), new PageIndex(Archive, images));
         return documents;
     }
 
@@ -129,8 +113,7 @@ internal static partial class PdfEvidence
         return Number(pages.Groups[1].Value);
     }
 
-    private static string Field(JsonObject json, string key) =>
-        json[key]?.ToString() ?? throw new InvalidDataException($"Missing manifest field {key}");
+    private static string Field(string? value, string key) => value ?? throw new InvalidDataException($"Missing manifest field {key}");
 
     internal static async Task<string> Run(string executable, string[] arguments, CancellationToken cancellation, TimeSpan? wait = null)
     {

@@ -1,15 +1,25 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 using static ForeignLanguageLearner.ExamDigitizer.AudioFiles;
 
 namespace ForeignLanguageLearner.ExamDigitizer;
 
-internal sealed record BatchIndex(string SchemaVersion, string SourcesRoot, AudioJob[] Jobs);
-internal sealed record AudioJob(string Id, string Directory, AudioJobSources Sources, string? ExistingPackage);
-internal sealed record AudioJobSources(AudioSource Audio);
+/// <summary>The audio batch's view of <c>batch-index.json</c> (written by <c>evidence-init</c> as <see cref="EvidenceIndex"/>).</summary>
+internal sealed record BatchIndex(
+    [property: JsonPropertyName("schema_version")] string SchemaVersion,
+    [property: JsonPropertyName("sources_root")] string SourcesRoot,
+    [property: JsonPropertyName("jobs")] AudioJob[] Jobs);
+
+internal sealed record AudioJob(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("directory")] string Directory,
+    [property: JsonPropertyName("sources")] AudioJobSources Sources,
+    [property: JsonPropertyName("existing_package")] string? ExistingPackage);
+
+internal sealed record AudioJobSources([property: JsonPropertyName("audio")] AudioSource Audio);
 
 internal sealed class AudioBatch(
     string root, string sources, Settings settings, bool retryInvalid,
@@ -17,16 +27,13 @@ internal sealed class AudioBatch(
 {
     private const string Generator = "exam-audio-batch/1.0";
     private readonly object sync = new();
-    private readonly JsonObject run = new()
+    private AudioRunStatus run = new()
     {
-        ["schema_version"] = "1.0", ["generator"] = Generator, ["pid"] = Environment.ProcessId,
-        ["state"] = "starting", ["started_at"] = Stamp(), ["settings"] = Node(settings),
-        ["completed"] = 0, ["cached"] = 0, ["existing_reviewed"] = 0, ["failed"] = 0,
-        ["remaining"] = 0, ["current_job"] = null,
+        Generator = Generator, Pid = Environment.ProcessId, State = "starting", StartedAt = Stamp(), Settings = settings,
     };
     private ITranscriptionEngine? engine;
     private string? currentFolder;
-    private JsonObject? currentStatus;
+    private AudioJobStatus? currentStatus;
 
     private static string Stamp() => DateTimeOffset.UtcNow.ToString("O");
 
@@ -86,12 +93,7 @@ internal sealed class AudioBatch(
     {
         using var runLock = Lock(root);
         var jobs = LoadJobs();
-        Update(value =>
-        {
-            value["state"] = "running";
-            value["total"] = jobs.Length;
-            value["remaining"] = jobs.Length;
-        });
+        Update(value => value with { State = "running", Total = jobs.Length, Remaining = jobs.Length });
         using var stopHeartbeat = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var heartbeat = Heartbeat(stopHeartbeat.Token);
         try
@@ -101,32 +103,26 @@ internal sealed class AudioBatch(
                 cancellation.ThrowIfCancellationRequested();
                 if (heartbeat.IsFaulted) await heartbeat;
                 var job = jobs[index];
-                Update(value => { value["current_job"] = job.Id; value["remaining"] = jobs.Length - index; });
+                var position = index;
+                Update(value => value with { CurrentJob = job.Id, Remaining = jobs.Length - position });
                 var state = await Process(job, cancellation);
                 var remaining = jobs.Length - index - 1;
-                Update(value => { value[state] = value[state]!.GetValue<int>() + 1; value["remaining"] = remaining; });
-                Console.WriteLine(JsonSerializer.Serialize(new { job_id = job.Id, state, remaining }));
+                Update(value => value.Count(state) with { Remaining = remaining });
+                Console.WriteLine(JsonSerializer.Serialize(new AudioProgressLine(job.Id, state, remaining)));
             }
-            Update(value =>
+            Update(value => value with
             {
-                value["state"] = value["failed"]!.GetValue<int>() > 0 ? "completed_with_failures" : "completed";
-                value["current_job"] = null;
-                value["ended_at"] = Stamp();
+                State = value.Failed > 0 ? "completed_with_failures" : "completed", CurrentJob = null, EndedAt = Stamp(),
             });
         }
         catch (OperationCanceledException)
         {
-            Update(value => { value["state"] = "interrupted"; value["ended_at"] = Stamp(); });
+            Update(value => value with { State = "interrupted", EndedAt = Stamp() });
             throw;
         }
         catch (Exception error) when (IsJobFailure(error))
         {
-            Update(value =>
-            {
-                value["state"] = "failed";
-                value["error"] = error.Message;
-                value["ended_at"] = Stamp();
-            });
+            Update(value => value with { State = "failed", Error = error.Message, EndedAt = Stamp() });
             throw;
         }
         finally
@@ -135,19 +131,14 @@ internal sealed class AudioBatch(
             try { await heartbeat; }
             finally { if (engine is not null) await engine.DisposeAsync(); }
         }
-        return run["failed"]!.GetValue<int>() > 0 ? 1 : 0;
+        return run.Failed > 0 ? 1 : 0;
     }
 
     private async Task<string> Process(AudioJob job, CancellationToken cancellation)
     {
         var source = job.Sources.Audio;
         var folder = JobFolder(job);
-        var status = new JsonObject
-        {
-            ["schema_version"] = "1.0", ["job_id"] = job.Id, ["state"] = "running", ["started_at"] = Stamp(),
-            ["source_refs"] = source.SourceRefs(), ["review_status"] = Recognition.Review,
-            ["forced_alignment_executed"] = false, ["task_occurrences_verified"] = false,
-        };
+        var status = new AudioJobStatus { JobId = job.Id, State = "running", StartedAt = Stamp(), SourceRefs = source.SourceRefs() };
         PublishStatus(folder, status);
         var attempt = Guid.NewGuid().ToString("N");
         var stage = Path.Combine(folder, ".stage-" + attempt);
@@ -156,14 +147,11 @@ internal sealed class AudioBatch(
             var path = source.Verify(sources);
             if (!string.IsNullOrEmpty(job.ExistingPackage))
             {
-                var exam = Read<JsonObject>(Path.Combine(job.ExistingPackage, "exam.json"));
-                var audio = (exam["sources"] as JsonArray)?.FirstOrDefault(item => item?["id"]?.ToString() == "audio");
-                if (audio?["sha256"]?.ToString() != source.Sha256)
+                var exam = Read<ExamIdentity>(Path.Combine(job.ExistingPackage, "exam.json"));
+                var audio = exam.Sources?.FirstOrDefault(item => item?.Id == "audio");
+                if (audio?.Sha256 != source.Sha256)
                     throw new InvalidDataException("Existing reviewed package binds a different recording");
-                status["state"] = "existing_reviewed_package";
-                status["existing_package"] = job.ExistingPackage;
-                status["exam_id"] = exam["id"]?.DeepClone();
-                status["revision"] = exam["revision"]?.DeepClone();
+                status = status with { State = "existing_reviewed_package", ExistingPackage = job.ExistingPackage, ExamId = exam.Id, Revision = exam.Revision };
                 return "existing_reviewed";
             }
 
@@ -172,9 +160,7 @@ internal sealed class AudioBatch(
             {
                 try
                 {
-                    status["quality"] = Recognition.ValidateCache(target, source, settings);
-                    status["state"] = "completed_cached";
-                    status["artifact_directory"] = "asr";
+                    status = status with { Quality = Recognition.ValidateCache(target, source, settings), State = "completed_cached", ArtifactDirectory = "asr" };
                     return "cached";
                 }
                 catch (Exception error) when (IsJobFailure(error))
@@ -187,9 +173,9 @@ internal sealed class AudioBatch(
 
             if (engine is null)
             {
-                Update(value => value["state"] = "loading_model");
+                Update(value => value with { State = "loading_model" });
                 try { engine = await startEngine(cancellation); }
-                finally { Update(value => value["state"] = "running"); }
+                finally { Update(value => value with { State = "running" }); }
             }
             var duration = await probe(path, cancellation);
             var started = Stopwatch.GetTimestamp();
@@ -200,53 +186,49 @@ internal sealed class AudioBatch(
             var result = Path.Combine(stage, Recognition.ResultFile);
             WriteJson(result, recognition.Result);
             File.WriteAllText(Path.Combine(stage, Recognition.TextFile), string.Join('\n', segments.Select(segment => segment.Text.Trim())) + "\n");
-            if (((JsonArray)quality["timestamp_review_issues"]!).Count == 0)
+            if (quality.TimestampReviewIssues.Count == 0)
                 File.WriteAllText(Path.Combine(stage, "rough-transcription.srt"), Recognition.Subtitles(segments));
-            var provenance = recognition.Provenance(settings, engine, path, source.Url, source.Sha256, Digest(result), Stopwatch.GetElapsedTime(started));
-            provenance["schema_version"] = "1.0";
-            provenance["generator"] = Generator;
-            provenance["threads"] = settings.Threads;
-            provenance["source_refs"] = source.SourceRefs();
-            provenance["forced_alignment_executed"] = false;
-            provenance["task_occurrences_verified"] = false;
-            provenance["human_review_performed"] = false;
-            WriteJson(Path.Combine(stage, Recognition.ProvenanceFile), provenance);
-            WriteJson(Path.Combine(stage, Recognition.QualityFile), quality);
-            var artifacts = Directory.EnumerateFiles(stage).Order(StringComparer.Ordinal).Select(file => new
+            var provenance = recognition.Provenance(settings, engine, path, source.Url, source.Sha256, Digest(result), Stopwatch.GetElapsedTime(started)) with
             {
-                path = Path.GetFileName(file), bytes = new FileInfo(file).Length, sha256 = Digest(file), source_refs = source.SourceRefs(),
+                SchemaVersion = "1.0", Generator = Generator, Threads = settings.Threads, SourceRefs = source.SourceRefs(),
+                ForcedAlignmentExecuted = false, TaskOccurrencesVerified = false, HumanReviewPerformed = false,
+            };
+            ExamJson.Write(Path.Combine(stage, Recognition.ProvenanceFile), provenance);
+            ExamJson.Write(Path.Combine(stage, Recognition.QualityFile), quality);
+            var artifacts = Directory.EnumerateFiles(stage).Order(StringComparer.Ordinal).Select(file => new RecognitionArtifact
+            {
+                Path = Path.GetFileName(file), Bytes = new FileInfo(file).Length, Sha256 = Digest(file), SourceRefs = source.SourceRefs(),
             }).ToArray();
-            WriteJson(Path.Combine(stage, Recognition.ManifestFile), Node(new
+            ExamJson.Write(Path.Combine(stage, Recognition.ManifestFile), new RecognitionManifest
             {
-                schema_version = "1.0", generator = Generator, settings, source_refs = source.SourceRefs(), artifacts,
-            }));
+                SchemaVersion = "1.0", Generator = Generator, Settings = settings, SourceRefs = source.SourceRefs(), Artifacts = artifacts,
+            });
             Recognition.ValidateCache(stage, source, settings);
             cancellation.ThrowIfCancellationRequested();
             Directory.Move(stage, target);
-            status["state"] = "completed_requires_review";
-            status["quality"] = quality;
-            status["artifact_directory"] = "asr";
-            status["elapsed_seconds"] = provenance["elapsed_seconds"]?.DeepClone();
+            status = status with
+            {
+                State = "completed_requires_review", Quality = quality, ArtifactDirectory = "asr", ElapsedSeconds = provenance.ElapsedSeconds,
+            };
             return "completed";
         }
         catch (OperationCanceledException)
         {
-            status["state"] = "interrupted";
+            status = status with { State = "interrupted" };
             throw;
         }
         catch (Exception error) when (IsJobFailure(error))
         {
-            status["state"] = "failed";
-            status["error"] = $"{error.GetType().Name}: {error.Message}";
+            status = status with { State = "failed", Error = $"{error.GetType().Name}: {error.Message}" };
             Console.Error.WriteLine($"{job.Id}: {error.Message}");
             return "failed";
         }
         finally
         {
             if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
-            status["ended_at"] = Stamp();
+            status = status with { EndedAt = Stamp() };
             PublishStatus(folder, status);
-            WriteJson(Path.Combine(folder, "attempts", attempt + ".json"), status);
+            ExamJson.Write(Path.Combine(folder, "attempts", attempt + ".json"), status);
         }
     }
 
@@ -259,26 +241,23 @@ internal sealed class AudioBatch(
     internal static bool IsJobFailure(Exception error) => error is IOException or InvalidDataException or JsonException or
         InvalidOperationException or UnauthorizedAccessException or Win32Exception or TimeoutException or FormatException;
 
-    private void Update(Action<JsonObject> change)
+    private void Update(Func<AudioRunStatus, AudioRunStatus> change)
     {
         lock (sync)
         {
-            change(run);
-            run["updated_at"] = Stamp();
-            WriteJson(Path.Combine(root, "audio-run-status.json"), run);
+            run = change(run) with { UpdatedAt = Stamp() };
+            ExamJson.Write(Path.Combine(root, "audio-run-status.json"), run);
         }
     }
 
-    private void PublishStatus(string folder, JsonObject status)
+    private void PublishStatus(string folder, AudioJobStatus status)
     {
         lock (sync)
         {
-            var snapshot = (JsonObject)status.DeepClone();
-            snapshot["updated_at"] = Stamp();
-            snapshot["pid"] = Environment.ProcessId;
-            WriteJson(Path.Combine(folder, "status.json"), snapshot);
+            var snapshot = status with { UpdatedAt = Stamp(), Pid = Environment.ProcessId };
+            ExamJson.Write(Path.Combine(folder, "status.json"), snapshot);
             currentFolder = folder;
-            currentStatus = snapshot["state"]!.ToString() == "running" ? snapshot : null;
+            currentStatus = snapshot.State == "running" ? snapshot : null;
         }
     }
 
@@ -291,7 +270,7 @@ internal sealed class AudioBatch(
             {
                 lock (sync)
                 {
-                    Update(_ => { });
+                    Update(value => value);
                     if (currentStatus is not null) PublishStatus(currentFolder!, currentStatus);
                 }
             }

@@ -111,7 +111,7 @@ try
         return Results.Json(result.Data, statusCode: result.Code);
     });
     foreach (var action in new[] { "refresh", "prepare", "deploy", "tests" })
-        app.MapPost($"/api/{action}", async (HttpContext http) => Results.Json(jobs.Start(action, await Body(http)), statusCode: 202));
+        app.MapPost($"/api/{action}", async (HttpContext http) => Results.Json(jobs.Start(action, (await Body(http)).Deserialize<OperationRequest>()!), statusCode: 202));
     app.MapFallback(() => Results.Json(new { error = "Не найдено." }, statusCode: 404));
     await app.StartAsync(stopping.Token);
     Console.WriteLine($"Панель управления: {app.Urls.Single()}");

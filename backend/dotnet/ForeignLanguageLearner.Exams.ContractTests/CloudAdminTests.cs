@@ -22,45 +22,47 @@ public sealed class CloudAdminTests
         var service = new AdminService(store, new CloudPackageSource(local.Client, s3, table, "fixture-bucket"), TimeProvider.System);
 
         var entry = await service.Exam("synthetic-exam", ct);
-        Assert.Equal("v1", entry["canonical"]!["variant"]!.ToString());
-        var baseRevision = entry["canonical"]!["revision"]!.ToString();
+        Assert.Equal("v1", entry.Canonical.Variant);
+        var baseRevision = entry.Canonical.Revision;
         Assert.Equal(package.Revision, baseRevision);
-        Assert.Contains("grading", (await service.Package("synthetic-exam", baseRevision, ct))["exam"]!.ToJsonString());
-        Assert.Equal("https://example.test/pinned", (await service.Asset("synthetic-exam", baseRevision, "sources/paper.bin", ct))["url"]!.ToString());
+        Assert.Contains("grading", (await service.Package("synthetic-exam", baseRevision, ct)).Exam.ToJsonString());
+        Assert.Equal("https://example.test/pinned", (await service.Asset("synthetic-exam", baseRevision, "sources/paper.bin", ct)).Url);
 
-        var note = await service.CreateNote("owner", "synthetic-exam", JsonNode.Parse($$"""{"revision":"{{baseRevision}}","target":"exam","kind":"question","text":"Why?"}""")!.AsObject(), ct);
-        Assert.Equal(1, (await service.Exam("synthetic-exam", ct))["counts"]!["open_questions"]!.GetValue<int>());
-        await service.UpdateNote("owner", "synthetic-exam", note["id"]!.ToString(), JsonNode.Parse("""{"status":"resolved"}""")!.AsObject(), ct);
-        Assert.Equal("pinned", (await service.Pin("owner", "synthetic-exam", JsonNode.Parse($$"""{"revision":"{{baseRevision}}"}""")!.AsObject(), ct))["canonical"]!["mode"]!.ToString());
+        var note = await service.CreateNote("owner", "synthetic-exam", Req<CreateNoteRequest>($$"""{"revision":"{{baseRevision}}","target":"exam","kind":"question","text":"Why?"}"""), ct);
+        Assert.Equal(1, (await service.Exam("synthetic-exam", ct)).Counts.OpenQuestions);
+        await service.UpdateNote("owner", "synthetic-exam", note.Id, Req<UpdateNoteRequest>("""{"status":"resolved"}"""), ct);
+        Assert.Equal(CanonicalMode.Pinned, (await service.Pin("owner", "synthetic-exam", Req<PinRequest>($$"""{"revision":"{{baseRevision}}"}"""), ct)).Canonical.Mode);
         await service.Unpin("owner", "synthetic-exam", ct);
 
-        var draft = await service.CreateDraft("owner", "synthetic-exam", JsonNode.Parse($$"""{"base_revision":"{{baseRevision}}"}""")!.AsObject(), ct);
-        var id = draft["id"]!.ToString();
-        var edited = await service.UpdateDraft("owner", "synthetic-exam", id, JsonNode.Parse("""
+        var draft = await service.CreateDraft("owner", "synthetic-exam", Req<CreateDraftRequest>($$"""{"base_revision":"{{baseRevision}}"}"""), ct);
+        var id = draft.Id;
+        var edited = await service.UpdateDraft("owner", "synthetic-exam", id, Req<UpdateDraftRequest>("""
             {"expected_version":1,"operations":[{"op":"replace","path":"/exam/sections/@listening/tasks/@listening-I/items/@listening-I-1/prompt","value":"Edited prompt"}]}
-            """)!.AsObject(), ct);
-        Assert.True(edited["validation"]!["valid"]!.GetValue<bool>(), edited["validation"]!.ToJsonString());
-        Assert.Equal("Edited prompt", (await service.Draft("synthetic-exam", id, ct))["content"]!["exam"]!["sections"]![0]!["tasks"]![0]!["items"]![0]!["prompt"]!.ToString());
-        await Assert.ThrowsAsync<ExamException>(() => service.UpdateDraft("owner", "synthetic-exam", id, JsonNode.Parse("""{"expected_version":1,"operations":[]}""")!.AsObject(), ct));
+            """), ct);
+        Assert.True(edited.Validation.Valid, ExamJson.Serialize(edited.Validation));
+        Assert.Equal("Edited prompt", (await service.Draft("synthetic-exam", id, ct)).Exam["sections"]![0]!["tasks"]![0]!["items"]![0]!["prompt"]!.ToString());
+        await Assert.ThrowsAsync<ExamException>(() => service.UpdateDraft("owner", "synthetic-exam", id, Req<UpdateDraftRequest>("""{"expected_version":1,"operations":[]}"""), ct));
 
         var objectsBefore = s3.Objects.Count;
-        var report = await service.Publish("owner", "synthetic-exam", id, new JsonObject(), ct);
-        Assert.Equal("publish_revision", report["action"]!.ToString());
+        var report = await service.DryRun("owner", "synthetic-exam", id, ct);
+        Assert.Equal("publish_revision", report.Action);
         Assert.Equal(objectsBefore, s3.Objects.Count);
-        var body = new JsonObject { ["import_id"] = report["import_id"]!.DeepClone(), ["manifest_digest"] = report["manifest_digest"]!.DeepClone(), ["transaction_id"] = Guid.NewGuid().ToString() };
-        var committed = await service.Publish("owner", "synthetic-exam", id, body, ct);
-        Assert.Equal("admin-1", committed["variant"]!.ToString());
-        Assert.Equal(committed.ToJsonString(), (await service.Publish("owner", "synthetic-exam", id, body.DeepClone().AsObject(), ct)).ToJsonString());
+        var body = Req<PublishRequest>($$"""{"import_id":"{{report.ImportId}}","manifest_digest":"{{report.ManifestDigest}}","transaction_id":"{{Guid.NewGuid()}}"}""");
+        var committed = await service.Commit("owner", "synthetic-exam", id, body, ct);
+        Assert.Equal("admin-1", committed.Variant);
+        Assert.Equal(committed, await service.Commit("owner", "synthetic-exam", id, body, ct));
         Assert.True(s3.Copies > 0);
 
-        var newRevision = report["revision"]!.ToString();
+        var newRevision = report.Revision;
         var after = await service.Exam("synthetic-exam", ct);
-        Assert.Equal(newRevision, after["canonical"]!["revision"]!.ToString());
-        Assert.Equal("admin", after["canonical"]!["origin"]!.ToString());
+        Assert.Equal(newRevision, after.Canonical.Revision);
+        Assert.Equal(VariantOrigin.Admin, after.Canonical.Origin);
         var exams = new DynamoExamStore(local.Client, s3, table, "fixture-bucket");
         var stored = await exams.GetRevision("synthetic-exam", newRevision, ct);
         Assert.Equal("Edited prompt", stored!.Exam["sections"]![0]!["tasks"]![0]!["items"]![0]!["prompt"]!.ToString());
         Assert.NotNull(await exams.GetRevision("synthetic-exam", baseRevision, ct));
-        Assert.Contains((await service.AuditLog("synthetic-exam", ct))["events"]!.AsArray(), e => e!["action"]!.ToString() == "draft.publish.commit");
+        Assert.Contains((await service.AuditLog("synthetic-exam", ct)).Events, e => e.Action == "draft.publish.commit");
     }
+
+    private static T Req<T>(string json) => ExamJson.ReadRequest<T>(JsonNode.Parse(json)!);
 }

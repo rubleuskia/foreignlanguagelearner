@@ -44,45 +44,42 @@ public sealed class AppleSignedDataVerifier : IDisposable
         }
     }
 
-    public async Task<JsonElement> Transaction(string signed, CancellationToken cancellation = default)
+    public async Task<AppleTransaction> Transaction(string signed, CancellationToken cancellation = default)
     {
-        var payload = await Verify(signed, cancellation);
+        var payload = await Verify<AppleTransaction>(signed, cancellation);
         app.ValidateTransaction(payload);
         return payload;
     }
 
-    public async Task<JsonElement> Notification(string signed, CancellationToken cancellation = default)
+    public async Task<AppleNotification> Notification(string signed, CancellationToken cancellation = default)
     {
-        var payload = await Verify(signed, cancellation);
+        var payload = await Verify<AppleNotification>(signed, cancellation);
         app.ValidateNotification(payload);
         return payload;
     }
 
-    public async Task<JsonElement> Renewal(string signed, CancellationToken cancellation = default)
+    public async Task<AppleRenewal> Renewal(string signed, CancellationToken cancellation = default)
     {
-        var payload = await Verify(signed, cancellation);
-        if (payload.Text("environment") != app.Environment) throw BillingException.InvalidSignature();
+        var payload = await Verify<AppleRenewal>(signed, cancellation);
+        if (payload.Environment != app.Environment) throw BillingException.InvalidSignature();
         return payload;
     }
 
-    private async Task<JsonElement> Verify(string signed, CancellationToken cancellation)
+    private async Task<T> Verify<T>(string signed, CancellationToken cancellation) where T : AppleSignedPayload
     {
         try
         {
             if (string.IsNullOrEmpty(signed) || signed.Length > MaxSignedLength) throw BillingException.InvalidSignature();
             var parts = signed.Split('.', 4);
             if (parts.Length != 3) throw BillingException.InvalidSignature();
-            using var header = ParseObject(Decode(parts[0]));
-            var claims = header.RootElement;
-            if (claims.Text("alg") != "ES256" || claims.Child("crit").ValueKind != JsonValueKind.Undefined ||
-                claims.Child("b64").ValueKind != JsonValueKind.Undefined)
+            var header = ParseObject<AppleJwsHeader>(Decode(parts[0]));
+            if (header.Algorithm != "ES256" || header.Critical.Present || header.UnencodedPayload.Present)
                 throw BillingException.InvalidSignature();
-            var chainValues = claims.Array("x5c").ToArray();
-            if (chainValues.Length != 3 || chainValues.Any(value => value.ValueKind != JsonValueKind.String))
+            if (header.CertificateChain is not [{ } leafValue, { } intermediateValue, not null])
                 throw BillingException.InvalidSignature();
             // x5c cannot supply trust. Build the chain against the separately packaged roots.
-            using var leaf = ParseCertificate(chainValues[0]);
-            using var intermediate = ParseCertificate(chainValues[1]);
+            using var leaf = ParseCertificate(leafValue);
+            using var intermediate = ParseCertificate(intermediateValue);
             var signature = Decode(parts[2]);
             using var key = leaf.GetECDsaPublicKey();
             if (signature.Length != 64 || key is null || key.ExportParameters(false).Curve.Oid.Value != P256 ||
@@ -105,10 +102,10 @@ public sealed class AppleSignedDataVerifier : IDisposable
                 !chain.ChainElements[1].Certificate.RawData.AsSpan().SequenceEqual(intermediate.RawData))
                 throw BillingException.InvalidSignature();
 
-            using var payload = ParseObject(Decode(parts[1]));
-            ValidateJwtTimes(payload.RootElement, now.ToUnixTimeSeconds());
+            var payload = ParseObject<T>(Decode(parts[1]));
+            ValidateJwtTimes(payload, now.ToUnixTimeSeconds());
             await CheckRevocation(leaf, intermediate, chain.ChainElements[2].Certificate, cancellation);
-            return payload.RootElement.Clone();
+            return payload;
         }
         catch (Exception error) when (error is JsonException or CryptographicException or FormatException or ArgumentException or
             IOException or InvalidDataException or OcspException or GeneralSecurityException or InvalidOperationException)
@@ -140,17 +137,16 @@ public sealed class AppleSignedDataVerifier : IDisposable
         }
     }
 
-    private static void ValidateJwtTimes(JsonElement payload, long now)
+    private static void ValidateJwtTimes(AppleSignedPayload payload, long now)
     {
-        if (payload.Child("exp").ValueKind != JsonValueKind.Undefined && !(payload.Integer("exp") > now) ||
-            payload.Child("nbf").ValueKind != JsonValueKind.Undefined && !(payload.Integer("nbf") <= now) ||
-            payload.Child("iat").ValueKind != JsonValueKind.Undefined && !(payload.Integer("iat") <= now))
+        if (payload.ExpiresAt.Present && !(payload.ExpiresAt.Integer > now) ||
+            payload.NotBefore.Present && !(payload.NotBefore.Integer <= now) ||
+            payload.IssuedAt.Present && !(payload.IssuedAt.Integer <= now))
             throw BillingException.InvalidSignature();
     }
 
-    private static X509Certificate2 ParseCertificate(JsonElement value)
+    private static X509Certificate2 ParseCertificate(string encoded)
     {
-        var encoded = value.GetString()!;
         if (encoded.Length > 8192 || encoded.Any(c => char.IsWhiteSpace(c))) throw BillingException.InvalidSignature();
         return X509CertificateLoader.LoadCertificate(Convert.FromBase64String(encoded));
     }
@@ -168,12 +164,13 @@ public sealed class AppleSignedDataVerifier : IDisposable
 
     internal static string Encode(byte[] value) => Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    private static JsonDocument ParseObject(byte[] bytes)
+    /// <summary>Reads a signed JSON object. Duplicate member names anywhere in it are rejected first: a deserializer keeps the last
+    /// duplicate, so a payload could otherwise mean different things to different readers.</summary>
+    private static T ParseObject<T>(byte[] bytes) where T : class
     {
-        var json = JsonDocument.Parse(bytes);
-        if (json.RootElement.ValueKind == JsonValueKind.Object && HasUniqueProperties(json.RootElement)) return json;
-        json.Dispose();
-        throw BillingException.InvalidSignature();
+        using (var json = JsonDocument.Parse(bytes))
+            if (json.RootElement.ValueKind != JsonValueKind.Object || !HasUniqueProperties(json.RootElement)) throw BillingException.InvalidSignature();
+        return JsonSerializer.Deserialize<T>(bytes, CloudJsonOptions.Wire) ?? throw BillingException.InvalidSignature();
     }
 
     private static bool HasUniqueProperties(JsonElement element)

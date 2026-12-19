@@ -134,7 +134,7 @@ public sealed class AppleSignedDataVerifierTests
             notificationType = "TEST", data = new { bundleId = fixture.Application.BundleId, environment = "Production", appAppleId = appleId },
         });
         await Assert.ThrowsAsync<BillingException>(() => production.Notification(Notification(121)));
-        Assert.Equal("TEST", (await production.Notification(Notification(120))).Text("notificationType"));
+        Assert.Equal("TEST", (await production.Notification(Notification(120))).NotificationType);
     }
 
     [Fact]
@@ -166,6 +166,6 @@ public sealed class AppleSignedDataVerifierTests
             await context.Response.OutputStream.WriteAsync(response, deadline.Token);
             context.Response.Close();
         }
-        Assert.Equal("monthly", (await verification).Text("productId"));
+        Assert.Equal("monthly", (await verification).ProductId);
     }
 }

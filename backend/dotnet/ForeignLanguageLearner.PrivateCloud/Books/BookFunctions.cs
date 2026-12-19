@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Amazon;
 using Amazon.Lambda.Core;
 using Amazon.S3;
@@ -8,7 +7,6 @@ using Amazon.S3.Model;
 using Amazon.SQS;
 using Amazon.SQS.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 using static ForeignLanguageLearner.PrivateCloud.OperatorFunctions;
 
 namespace ForeignLanguageLearner.PrivateCloud;
@@ -17,7 +15,7 @@ internal static class BookFunctions
 {
     private static readonly IAmazonSQS Queue = new AmazonSQSClient(RegionEndpoint.EUNorth1);
 
-    public static async Task<JsonObject> BookApi(JsonElement source, ILambdaContext context)
+    public static async Task<GatewayResponse> BookApi(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
         var cancellation = deadline.Token;
@@ -36,19 +34,19 @@ internal static class BookFunctions
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
             if (route == "GET /v1/book-alignments") return Respond(200, await repository.Page(request.Query("cursor"), cancellation));
             if (route == "POST /v1/book-alignments")
-                return Respond(200, BookRepository.Public(await repository.Create(request.Header("Idempotency-Key"), request.Body(16384), cancellation)));
+                return Respond(200, BookJobView.From(await repository.Create(request.Header("Idempotency-Key"), request.Body(16384), cancellation)));
             var id = request.Path("id") ?? "";
             if (!BookRepository.IsHash(id)) throw new CloudException("NOT_FOUND", 404);
             var row = await repository.Get(id, cancellation);
-            return Respond(200, route switch
+            return route switch
             {
-                "GET /v1/book-alignments/{id}" => BookRepository.Public(row),
-                "POST /v1/book-alignments/{id}/upload" => await Upload(S3, bucket, row, Clock),
-                "POST /v1/book-alignments/{id}/complete" => await Complete(repository, bucket, row, start: false, cancellation),
-                "POST /v1/book-alignments/{id}/start" => await Complete(repository, bucket, row, start: true, cancellation),
-                "GET /v1/book-alignments/{id}/result" => await Result(bucket, row, cancellation),
+                "GET /v1/book-alignments/{id}" => Respond(200, BookJobView.From(row)),
+                "POST /v1/book-alignments/{id}/upload" => Respond(200, await Upload(S3, bucket, row, Clock)),
+                "POST /v1/book-alignments/{id}/complete" => Respond(200, await Complete(repository, bucket, row, start: false, cancellation)),
+                "POST /v1/book-alignments/{id}/start" => Respond(200, await Complete(repository, bucket, row, start: true, cancellation)),
+                "GET /v1/book-alignments/{id}/result" => Respond(200, await Result(bucket, row, cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),
-            });
+            };
         }
         catch (CloudException error) { return Error(error.Code, error.Status); }
         catch (Exception)
@@ -58,28 +56,25 @@ internal static class BookFunctions
         }
     }
 
-    internal static async Task<JsonObject> Upload(IAmazonS3 s3, string bucket, JsonObject row, TimeProvider clock)
+    internal static async Task<BookUploadResponse> Upload(IAmazonS3 s3, string bucket, BookJob row, TimeProvider clock)
     {
-        if (row.Text("status") != "awaiting_upload") throw new CloudException("INVALID_STATE", 409);
-        var headers = new JsonObject
-        {
-            ["content-type"] = "application/zip", ["x-amz-checksum-sha256"] = Checksum(row),
-            ["x-amz-sdk-checksum-algorithm"] = "SHA256", ["x-amz-server-side-encryption"] = "AES256",
-        };
+        if (row.Status != BookJobStatus.AwaitingUpload) throw new CloudException("INVALID_STATE", 409);
+        var headers = new BookUploadHeaders { ChecksumSha256 = Checksum(row) };
         var sign = new GetPreSignedUrlRequest
         {
             BucketName = bucket, Key = BookRepository.InputKey(row), Verb = HttpVerb.PUT,
-            Expires = clock.GetUtcNow().UtcDateTime.AddMinutes(15), ContentType = "application/zip",
+            Expires = clock.GetUtcNow().UtcDateTime.AddMinutes(15), ContentType = headers.ContentType,
         };
-        sign.Headers.ContentLength = row.Number("size_bytes");
-        foreach (var (key, value) in headers)
-            if (key != "content-type") sign.Headers[key] = value!.GetValue<string>();
-        return new JsonObject { ["url"] = await s3.GetPreSignedURLAsync(sign), ["headers"] = headers };
+        sign.Headers.ContentLength = SizeBytes(row);
+        sign.Headers["x-amz-checksum-sha256"] = headers.ChecksumSha256;
+        sign.Headers["x-amz-sdk-checksum-algorithm"] = headers.ChecksumAlgorithm;
+        sign.Headers["x-amz-server-side-encryption"] = headers.ServerSideEncryption;
+        return new BookUploadResponse(await s3.GetPreSignedURLAsync(sign), headers);
     }
 
-    private static async Task<JsonObject> Complete(BookRepository repository, string bucket, JsonObject row, bool start, CancellationToken cancellation)
+    private static async Task<BookJobView> Complete(BookRepository repository, string bucket, BookJob row, bool start, CancellationToken cancellation)
     {
-        if (row.Text("status") == "awaiting_upload")
+        if (row.Status == BookJobStatus.AwaitingUpload)
         {
             GetObjectMetadataResponse head;
             try
@@ -91,70 +86,63 @@ internal static class BookFunctions
             }
             catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound) { throw new CloudException("UPLOAD_NOT_FOUND", 409); }
             if (head.ContentLength is <= 0 or > BookRepository.ArchiveLimit) throw new CloudException("INPUT_TOO_LARGE", 413);
-            if (head.ContentLength != row.Number("size_bytes") || head.ChecksumSHA256 != Checksum(row))
+            if (head.ContentLength != SizeBytes(row) || head.ChecksumSHA256 != Checksum(row))
                 throw new CloudException("CHECKSUM_MISMATCH", 409);
             if (string.IsNullOrEmpty(head.VersionId) || head.VersionId == "null") throw new CloudException("INFRASTRUCTURE_FAILURE", 503);
-            row = await repository.Change(row, "uploaded", 0, new JsonObject { ["input_version"] = head.VersionId }, cancellation);
+            row = await repository.MarkUploaded(row, head.VersionId, cancellation);
         }
-        if (start && row.Text("status") == "uploaded")
-            row = await repository.Change(row, "queued", 5, null, cancellation);
-        return BookRepository.Public(row);
+        if (start && row.Status == BookJobStatus.Uploaded) row = await repository.Queue(row, cancellation);
+        return BookJobView.From(row);
     }
 
-    private static async Task<JsonObject> Result(string bucket, JsonObject row, CancellationToken cancellation)
+    private static async Task<BookResultResponse> Result(string bucket, BookJob row, CancellationToken cancellation)
     {
-        if (row.Text("status") is not ("succeeded" or "succeeded_with_review")) throw new CloudException("RESULT_NOT_READY", 409);
-        var artifact = (JsonObject)row["result"]!.DeepClone();
-        var catalogImport = row["kind"]?.ToString() == "catalog_import";
+        if (!row.Status.IsSuccess()) throw new CloudException("RESULT_NOT_READY", 409);
+        var artifact = row.Result ?? throw new InvalidDataException("Missing DynamoDB record field result");
+        var catalogImport = row.Kind == BookJobKind.CatalogImport;
         var now = Clock.GetUtcNow();
-        var remaining = catalogImport ? 900 : row.Number("updated_at") + 30 * 86400 - now.ToUnixTimeSeconds();
+        var remaining = catalogImport ? 900 : row.UpdatedAt + 30 * 86400 - now.ToUnixTimeSeconds();
         if (remaining <= 0) throw new CloudException("RESULT_EXPIRED", 410);
         var resultBucket = catalogImport ? Required("BOOK_LIBRARY_BUCKET") : bucket;
-        var key = artifact.Text("key");
-        var version = artifact.Text("version_id");
+        var key = artifact.Key ?? throw new InvalidDataException("Missing DynamoDB record field key");
+        var version = artifact.VersionId ?? throw new InvalidDataException("Missing DynamoDB record field version_id");
         try { await S3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = resultBucket, Key = key, VersionId = version }, cancellation); }
         catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound) { throw new CloudException("RESULT_EXPIRED", 410); }
-        artifact["url"] = await S3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+        var url = await S3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
         {
             BucketName = resultBucket, Key = key, VersionId = version, Expires = now.UtcDateTime.AddSeconds(Math.Min(remaining, 900)),
         });
-        return artifact;
+        return new BookResultResponse { Key = key, VersionId = version, Bytes = artifact.Bytes, Sha256 = artifact.Sha256, Url = url };
     }
 
-    public static async Task<JsonObject> BookDispatch(JsonElement source, ILambdaContext context)
+    public static async Task<BatchResponse> BookDispatch(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
         var cancellation = deadline.Token;
-        if (source.Text("action") == "catalog_refresh")
+        var input = BookDispatchEvent.Read(source);
+        if (input.Action == "catalog_refresh")
         {
             // Weekly schedule: keeps provider media URLs and new books current without an operator request.
             var job = await CatalogApi.AdmitRefresh(Repository(), cancellation);
-            context.Logger.LogLine(new JsonObject { ["event"] = "catalog_refresh_scheduled", ["status"] = job.Copy("status") }.ToJsonString());
-            return new JsonObject();
+            context.Logger.LogLine(PrivateCloudJson.Serialize(new CatalogRefreshScheduledLog(job.Status)));
+            return new BatchResponse();
         }
-        if (source.Text("source") == "aws.events")
+        if (input.Source == "aws.events")
         {
-            await foreach (var ready in Repository().Ready(cancellation)) await Send(ready, cancellation);
-            return new JsonObject();
+            await foreach (var ready in Repository().Ready(cancellation))
+                await Send(ready.Owner, ready.JobId, ready.InputVersion, ready.Kind is { } kind ? PrivateCloudJson.Name(kind) : null, cancellation);
+            return new BatchResponse();
         }
-        var failures = new JsonArray();
-        foreach (var record in source.Array("Records"))
+        var failures = new List<BatchItemFailure>();
+        foreach (var record in input.Records ?? [])
         {
-            var data = record.Child("dynamodb");
-            var item = data.Child("NewImage");
-            if (item.Child("status").Text("S") != "queued" || data.Child("OldImage").Child("status").Text("S") == "queued") continue;
-            try
-            {
-                var row = new JsonObject();
-                foreach (var name in new[] { "owner", "job_id", "input_version", "kind" }) row[name] = item.Child(name).Text("S");
-                await Send(row, cancellation);
-            }
-            catch (Exception error) when (error is not OperationCanceledException)
-            {
-                failures.Add(new JsonObject { ["itemIdentifier"] = data.Text("SequenceNumber") });
-            }
+            var data = record?.Change;
+            var item = data?.NewImage;
+            if (item?.Status?.S != "queued" || data?.OldImage?.Status?.S == "queued") continue;
+            try { await Send(item.Owner?.S, item.JobId?.S, item.InputVersion?.S, item.Kind?.S, cancellation); }
+            catch (Exception error) when (error is not OperationCanceledException) { failures.Add(new BatchItemFailure(data?.SequenceNumber)); }
         }
-        return new JsonObject { ["batchItemFailures"] = failures };
+        return new BatchResponse { Failures = failures };
     }
 
     private static readonly Amazon.ECS.IAmazonECS Containers = new Amazon.ECS.AmazonECSClient(RegionEndpoint.EUNorth1);
@@ -164,26 +152,37 @@ internal static class BookFunctions
     /// Scale-to-zero controller. Runs with reserved concurrency 1, so decisions are serialized; it is invoked by queued-job stream
     /// records (wake) and by the once-per-minute recovery schedule (fallback wake and idle scale-in).
     /// </summary>
-    public static async Task<JsonObject> BookScale(JsonElement source, ILambdaContext context)
+    public static async Task<BatchResponse> BookScale(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
         var report = await new BookCapacityController(Dynamo, Containers, Metrics, Required("BOOK_ALIGNMENT_TABLE"), Required("BOOK_WORKER_CLUSTER"),
             Required("BOOK_WORKER_SERVICE"), Clock).Reconcile(deadline.Token);
-        context.Logger.LogLine(report.ToJsonString());
-        return new JsonObject { ["batchItemFailures"] = new JsonArray() };
+        context.Logger.LogLine(PrivateCloudJson.Serialize(report));
+        return new BatchResponse { Failures = [] };
     }
 
-    private static Task Send(JsonObject row, CancellationToken cancellation) => Queue.SendMessageAsync(new SendMessageRequest
+    /// <summary>Queues a pointer to a job and its pinned input; uploads carry the default kind.</summary>
+    private static Task Send(string? owner, string? jobId, string? inputVersion, string? kind, CancellationToken cancellation)
     {
-        QueueUrl = Required("BOOK_ALIGNMENT_QUEUE"),
-        MessageBody = new JsonObject
+        var queue = Required("BOOK_ALIGNMENT_QUEUE");
+        if (owner is null) throw new InvalidDataException("Missing DynamoDB record field owner");
+        if (jobId is null) throw new InvalidDataException("Missing DynamoDB record field job_id");
+        return Queue.SendMessageAsync(new SendMessageRequest
         {
-            ["owner"] = row.Text("owner"), ["job_id"] = row.Text("job_id"), ["bucket"] = Required("BOOK_ALIGNMENT_BUCKET"),
-            ["key"] = BookRepository.InputKey(row), ["version_id"] = row.Copy("input_version"), ["kind"] = row.Copy("kind") ?? JsonValue.Create("upload"),
-        }.ToJsonString(),
-    }, cancellation);
+            QueueUrl = queue,
+            MessageBody = PrivateCloudJson.Serialize(new BookQueueMessage
+            {
+                Owner = owner, JobId = jobId, Bucket = Required("BOOK_ALIGNMENT_BUCKET"), Key = BookRepository.InputKey(owner, jobId),
+                VersionId = inputVersion, Kind = kind ?? PrivateCloudJson.Name(BookJobKind.Upload),
+            }),
+        }, cancellation);
+    }
 
-    private static string Checksum(JsonObject row) => Convert.ToBase64String(Convert.FromHexString(row.Text("sha256")));
+    private static string Checksum(BookJob row) =>
+        Convert.ToBase64String(Convert.FromHexString(row.Sha256 ?? throw new InvalidDataException("Missing DynamoDB record field sha256")));
+
+    private static long SizeBytes(BookJob row) => row.SizeBytes ?? throw new InvalidDataException("Missing DynamoDB record field size_bytes");
+
     private static BookRepository Repository() => new(Dynamo, Required("BOOK_ALIGNMENT_TABLE"), Clock);
     private static CancellationTokenSource Deadline(ILambdaContext context) => new(context.RemainingTime > TimeSpan.FromMilliseconds(300)
         ? context.RemainingTime - TimeSpan.FromMilliseconds(300) : TimeSpan.Zero);

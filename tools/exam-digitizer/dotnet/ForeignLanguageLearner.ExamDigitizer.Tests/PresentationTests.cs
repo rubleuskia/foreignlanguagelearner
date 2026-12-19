@@ -13,12 +13,12 @@ public sealed class PresentationTests
              {"id":"source","type":"paragraph","text":"Same word, same word; distinct ending. {{answer}}","underlined_texts":["Same word","distinct ending"]}],
              "presentation":{"layout":"inline_bank"},"items":[{"id":"answer","response_type":"text"}]}
             """)!.AsObject();
-        Assert.False(PresentationAudit.Task(task)["requires_curation"]!.GetValue<bool>());
+        Assert.False(PresentationAudit.Task(task).RequiresCuration);
         task["blocks"]![0]!.AsObject().Remove("image_region");
         task["blocks"]![1]!["underlined_texts"] = new JsonArray("word");
         task["items"]![0]!["response_type"] = "single_choice";
         Assert.Equal(new[] { "uncurated_image:photo", "ambiguous_source_underline:source", "inline_text_expects_choice_id:answer" },
-            PresentationAudit.Task(task)["issues"]!.AsArray().Select(issue => issue!.ToString()));
+            PresentationAudit.Task(task).Issues);
     }
 
     [Fact]

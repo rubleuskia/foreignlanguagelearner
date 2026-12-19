@@ -1,0 +1,349 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ForeignLanguageLearner.Alignment;
+
+namespace ForeignLanguageLearner.PrivateCloud;
+
+// Wire contracts of the book alignment and catalog APIs, the book queue, the dispatch Lambda and the worker's archive files.
+// Property names, order and null handling are part of the contract with the iOS app and the worker image.
+
+#region HTTP
+
+/// <summary>Body of <c>POST /v1/book-alignments</c>: exactly these four fields. Values are read leniently so that a value of the
+/// wrong type reaches the field's own validation error.</summary>
+internal sealed record BookUploadRequest
+{
+    [JsonPropertyName("title"), JsonRequired, JsonConverter(typeof(LenientString))] public string? Title { get; init; }
+    [JsonPropertyName("language"), JsonRequired, JsonConverter(typeof(LenientString))] public string? Language { get; init; }
+    [JsonPropertyName("size_bytes"), JsonRequired, JsonConverter(typeof(LenientLong))] public long? SizeBytes { get; init; }
+    [JsonPropertyName("sha256"), JsonRequired, JsonConverter(typeof(LenientString))] public string? Sha256 { get; init; }
+}
+
+/// <summary>The validated upload declaration; its canonical JSON is the idempotency fingerprint.</summary>
+internal sealed record BookUploadDeclaration(
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("language")] string Language,
+    [property: JsonPropertyName("size_bytes")] long SizeBytes,
+    [property: JsonPropertyName("sha256")] string Sha256);
+
+/// <summary>Public view of a book job.</summary>
+internal sealed record BookJobView
+{
+    [JsonPropertyName("job_id")] public required string JobId { get; init; }
+    [JsonPropertyName("title"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Title { get; init; }
+    [JsonPropertyName("language"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Language { get; init; }
+    [JsonPropertyName("status")] public required BookJobStatus Status { get; init; }
+    [JsonPropertyName("progress")] public required int Progress { get; init; }
+    [JsonPropertyName("created_at")] public required long CreatedAt { get; init; }
+    [JsonPropertyName("updated_at")] public required long UpdatedAt { get; init; }
+    [JsonPropertyName("error_code"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ErrorCode { get; init; }
+    [JsonPropertyName("attempts")] public required int Attempts { get; init; }
+    [JsonPropertyName("requires_review"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? RequiresReview { get; init; }
+
+    public static BookJobView From(BookJob job) => new()
+    {
+        JobId = job.JobId, Title = job.Title, Language = job.Language, Status = job.Status, Progress = job.Progress,
+        CreatedAt = job.CreatedAt, UpdatedAt = job.UpdatedAt, ErrorCode = job.ErrorCode, Attempts = job.Attempts, RequiresReview = job.RequiresReview,
+    };
+}
+
+internal sealed record BookJobPage(
+    [property: JsonPropertyName("jobs")] IReadOnlyList<BookJobView> Jobs,
+    [property: JsonPropertyName("cursor")] string? Cursor);
+
+/// <summary>Import status of a catalog book that has no job yet.</summary>
+internal sealed record NoImportJob([property: JsonPropertyName("job")] object? Job);
+
+internal sealed record BookUploadResponse(
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("headers")] BookUploadHeaders Headers);
+
+/// <summary>Headers the client must send with the presigned PUT; all of them are signed.</summary>
+internal sealed record BookUploadHeaders
+{
+    [JsonPropertyName("content-type")] public string ContentType { get; init; } = "application/zip";
+    [JsonPropertyName("x-amz-checksum-sha256")] public required string ChecksumSha256 { get; init; }
+    [JsonPropertyName("x-amz-sdk-checksum-algorithm")] public string ChecksumAlgorithm { get; init; } = "SHA256";
+    [JsonPropertyName("x-amz-server-side-encryption")] public string ServerSideEncryption { get; init; } = "AES256";
+}
+
+internal sealed record BookResultResponse
+{
+    [JsonPropertyName("key")] public required string Key { get; init; }
+    [JsonPropertyName("version_id")] public required string VersionId { get; init; }
+    [JsonPropertyName("bytes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? Bytes { get; init; }
+    [JsonPropertyName("sha256"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Sha256 { get; init; }
+    [JsonPropertyName("url")] public required string Url { get; init; }
+}
+
+/// <summary>Public view of a catalog book. Every field is always present.</summary>
+internal record CatalogBookView
+{
+    [JsonPropertyName("id")] public required string Id { get; init; }
+    [JsonPropertyName("title")] public required string Title { get; init; }
+    [JsonPropertyName("language")] public required string Language { get; init; }
+    [JsonPropertyName("author")] public required string Author { get; init; }
+    [JsonPropertyName("genres")] public required IReadOnlyList<string> Genres { get; init; }
+    [JsonPropertyName("shelves")] public required IReadOnlyList<string> Shelves { get; init; }
+    [JsonPropertyName("coverURL")] public required string? CoverUrl { get; init; }
+    [JsonPropertyName("duration")] public required string? Duration { get; init; }
+    [JsonPropertyName("excerpt")] public required string Excerpt { get; init; }
+    [JsonPropertyName("chapterCount")] public required int ChapterCount { get; init; }
+    [JsonPropertyName("parentID")] public required string? ParentId { get; init; }
+    [JsonPropertyName("parentTitle")] public required string? ParentTitle { get; init; }
+    [JsonPropertyName("sourceURL")] public required string SourceUrl { get; init; }
+    [JsonPropertyName("sourceVersion")] public required string SourceVersion { get; init; }
+
+    public static CatalogBookView From(CatalogBook book) => new()
+    {
+        Id = book.Id, Title = book.Title, Language = book.Language, Author = book.Author, Genres = book.Genres, Shelves = book.Shelves,
+        CoverUrl = book.CoverUrl, Duration = book.Duration, Excerpt = book.Excerpt, ChapterCount = book.ChapterCount, ParentId = book.ParentId,
+        ParentTitle = book.ParentTitle, SourceUrl = book.SourceUrl, SourceVersion = book.SourceVersion,
+    };
+}
+
+/// <summary><c>GET /v1/catalog/books/{id}</c>: the book and its chapter titles.</summary>
+internal sealed record CatalogBookDetail : CatalogBookView
+{
+    [JsonPropertyName("chapters"), JsonPropertyOrder(1)] public required IReadOnlyList<string?> Chapters { get; init; }
+}
+
+internal sealed record CatalogPage(
+    [property: JsonPropertyName("books")] IReadOnlyList<CatalogBookView> Books,
+    [property: JsonPropertyName("cursor")] string? Cursor);
+
+#endregion
+
+#region Queue and dispatch
+
+/// <summary>Book queue message: a pointer to a job and its pinned input. Read leniently by the worker, which rejects any mismatch.</summary>
+internal sealed record BookQueueMessage
+{
+    [JsonPropertyName("owner"), JsonConverter(typeof(LenientString))] public string? Owner { get; init; }
+    [JsonPropertyName("job_id"), JsonConverter(typeof(LenientString))] public string? JobId { get; init; }
+    [JsonPropertyName("bucket"), JsonConverter(typeof(LenientString))] public string? Bucket { get; init; }
+    [JsonPropertyName("key"), JsonConverter(typeof(LenientString))] public string? Key { get; init; }
+    [JsonPropertyName("version_id"), JsonConverter(typeof(LenientString))] public string? VersionId { get; init; }
+    [JsonPropertyName("kind"), JsonConverter(typeof(LenientString))] public string? Kind { get; init; }
+
+    public static BookQueueMessage Read(string body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Deserialize<BookQueueMessage>()! : new BookQueueMessage();
+    }
+}
+
+/// <summary>Input of the dispatch Lambda: the weekly refresh (<c>action</c>), the recovery schedule (<c>source=aws.events</c>) or a
+/// DynamoDB stream batch of the jobs table.</summary>
+internal sealed record BookDispatchEvent
+{
+    [JsonPropertyName("action"), JsonConverter(typeof(LenientString))] public string? Action { get; init; }
+    [JsonPropertyName("source"), JsonConverter(typeof(LenientString))] public string? Source { get; init; }
+    [JsonPropertyName("Records"), JsonConverter(typeof(LenientList<StreamRecord>))] public IReadOnlyList<StreamRecord?>? Records { get; init; }
+
+    public static BookDispatchEvent Read(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Object ? value.Deserialize<BookDispatchEvent>()! : new BookDispatchEvent();
+}
+
+internal sealed record StreamRecord
+{
+    [JsonPropertyName("dynamodb"), JsonConverter(typeof(LenientObject<StreamChange>))] public StreamChange? Change { get; init; }
+}
+
+internal sealed record StreamChange
+{
+    [JsonPropertyName("NewImage"), JsonConverter(typeof(LenientObject<StreamJobImage>))] public StreamJobImage? NewImage { get; init; }
+    [JsonPropertyName("OldImage"), JsonConverter(typeof(LenientObject<StreamJobImage>))] public StreamJobImage? OldImage { get; init; }
+    [JsonPropertyName("SequenceNumber"), JsonConverter(typeof(LenientString))] public string? SequenceNumber { get; init; }
+}
+
+/// <summary>The job attributes the dispatcher reads from a stream image, in DynamoDB JSON.</summary>
+internal sealed record StreamJobImage
+{
+    [JsonPropertyName("status"), JsonConverter(typeof(LenientObject<StreamString>))] public StreamString? Status { get; init; }
+    [JsonPropertyName("owner"), JsonConverter(typeof(LenientObject<StreamString>))] public StreamString? Owner { get; init; }
+    [JsonPropertyName("job_id"), JsonConverter(typeof(LenientObject<StreamString>))] public StreamString? JobId { get; init; }
+    [JsonPropertyName("input_version"), JsonConverter(typeof(LenientObject<StreamString>))] public StreamString? InputVersion { get; init; }
+    [JsonPropertyName("kind"), JsonConverter(typeof(LenientObject<StreamString>))] public StreamString? Kind { get; init; }
+}
+
+internal sealed record StreamString([property: JsonPropertyName("S"), JsonConverter(typeof(LenientString))] string? S);
+
+/// <summary>Lambda partial batch response; <see cref="Failures"/> is omitted for scheduled invocations.</summary>
+internal sealed record BatchResponse
+{
+    [JsonPropertyName("batchItemFailures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<BatchItemFailure>? Failures { get; init; }
+}
+
+internal sealed record BatchItemFailure(
+    [property: JsonPropertyName("itemIdentifier"), JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ItemIdentifier);
+
+#endregion
+
+#region Log lines
+
+internal sealed record CatalogRefreshScheduledLog([property: JsonPropertyName("status")] BookJobStatus Status)
+{
+    [JsonPropertyName("event"), JsonPropertyOrder(-1)] public string Event { get; init; } = "catalog_refresh_scheduled";
+}
+
+internal sealed record WorkerRetryLog([property: JsonPropertyName("error")] string Error, [property: JsonPropertyName("code")] string? Code)
+{
+    [JsonPropertyName("event"), JsonPropertyOrder(-1)] public string Event { get; init; } = "book_worker_retry";
+}
+
+internal sealed record CatalogRefreshLog(
+    [property: JsonPropertyName("event")] string Event,
+    [property: JsonPropertyName("reason"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null,
+    [property: JsonPropertyName("error"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null);
+
+/// <summary>One line per controller reconciliation.</summary>
+internal sealed record CapacityReport
+{
+    [JsonPropertyName("event")] public string Event { get; init; } = "book_capacity";
+    [JsonPropertyName("reason")] public required string Reason { get; init; }
+    [JsonPropertyName("applied")] public required bool Applied { get; init; }
+    [JsonPropertyName("paused")] public required bool Paused { get; init; }
+    [JsonPropertyName("failed_launches")] public required int FailedLaunches { get; init; }
+    [JsonPropertyName("desired")] public required int Desired { get; init; }
+    [JsonPropertyName("tasks")] public required int Tasks { get; init; }
+    [JsonPropertyName("runnable")] public required int Runnable { get; init; }
+    [JsonPropertyName("leased")] public required int Leased { get; init; }
+    [JsonPropertyName("idle_compute")] public required int IdleCompute { get; init; }
+    [JsonPropertyName("starved")] public required int Starved { get; init; }
+}
+
+#endregion
+
+#region Task protection
+
+/// <summary>ECS agent <c>PUT /task-protection/v1/state</c> body.</summary>
+internal sealed record TaskProtectionRequest(
+    [property: JsonPropertyName("ProtectionEnabled")] bool ProtectionEnabled,
+    [property: JsonPropertyName("ExpiresInMinutes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ExpiresInMinutes);
+
+/// <summary>ECS agent response; a non-null <c>failure</c> means the change was rejected.</summary>
+internal sealed record TaskProtectionResponse
+{
+    [JsonPropertyName("failure"), JsonConverter(typeof(Presence))] public bool Failed { get; init; }
+}
+
+#endregion
+
+#region Archive files
+
+/// <summary><c>input.json</c> of a book source archive.</summary>
+internal sealed record BookInputManifest
+{
+    [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("audio")] public required IReadOnlyList<string> Audio { get; init; }
+    [JsonPropertyName("text")] public required string Text { get; init; }
+}
+
+/// <summary><c>input.json</c> as read back from an uploaded archive: three fields, version 1, audio paths and a text path.</summary>
+internal sealed record BookInputView
+{
+    [JsonPropertyName("schemaVersion"), JsonConverter(typeof(LenientLong))] public long? SchemaVersion { get; init; }
+    [JsonPropertyName("audio"), JsonConverter(typeof(LenientStrings))] public IReadOnlyList<string>? Audio { get; init; }
+    [JsonPropertyName("text"), JsonConverter(typeof(LenientString))] public string? Text { get; init; }
+}
+
+/// <summary>An array of strings in which any other element reads as an empty string; any other value reads as absent.</summary>
+internal sealed class LenientStrings : JsonConverter<IReadOnlyList<string>?>
+{
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            reader.Skip();
+            return null;
+        }
+        var items = new List<string>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            items.Add(reader.TokenType == JsonTokenType.String ? reader.GetString()! : "");
+            reader.Skip();
+        }
+        return items;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string>? value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary><c>provenance.json</c> of a catalog import archive.</summary>
+internal sealed record BookProvenance
+{
+    [JsonPropertyName("provider")] public string Provider { get; init; } = "Wolne Lektury";
+    [JsonPropertyName("url")] public required string? Url { get; init; }
+    [JsonPropertyName("title")] public required string Title { get; init; }
+    [JsonPropertyName("author")] public required string Author { get; init; }
+    [JsonPropertyName("sourceVersion")] public required string SourceVersion { get; init; }
+    [JsonPropertyName("files")] public required IReadOnlyList<ProvenanceFile> Files { get; init; }
+    [JsonPropertyName("narration")] public required IReadOnlyList<CatalogTrack> Narration { get; init; }
+    [JsonPropertyName("licenseInfoURL")] public string LicenseInfoUrl { get; init; } = "https://wolnelektury.pl/info/zasady-wykorzystania/";
+    [JsonPropertyName("originalNotices"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginalNotices { get; set; }
+    [JsonPropertyName("originalTextURL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginalTextUrl { get; set; }
+}
+
+internal sealed record ProvenanceFile([property: JsonPropertyName("path")] string Path, [property: JsonPropertyName("sha256")] string Sha256);
+
+/// <summary><c>manifest.json</c> of a <c>.book</c> archive read by the app.</summary>
+internal sealed record BookPackageManifest
+{
+    [JsonPropertyName("format")] public string Format { get; init; } = "foreign-language-learner.book";
+    [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("title")] public required string? Title { get; init; }
+    [JsonPropertyName("sourceLanguage")] public required string? SourceLanguage { get; init; }
+    [JsonPropertyName("transcript")] public string Transcript { get; init; } = "transcript.txt";
+    [JsonPropertyName("tracks")] public required IReadOnlyList<PackageTrack> Tracks { get; init; }
+}
+
+/// <summary>A track of the package; the two kinds order their fields differently, as the app has always received them.</summary>
+[JsonPolymorphic]
+[JsonDerivedType(typeof(ChapterTrack))]
+[JsonDerivedType(typeof(WholeBookTrack))]
+internal abstract record PackageTrack;
+
+internal sealed record ChapterTrack : PackageTrack
+{
+    [JsonPropertyName("id")] public required string Id { get; init; }
+    [JsonPropertyName("title")] public required string Title { get; init; }
+    [JsonPropertyName("audio")] public required string Audio { get; init; }
+    [JsonPropertyName("alignmentStatus")] public required string AlignmentStatus { get; init; }
+    [JsonPropertyName("subtitle"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Subtitle { get; init; }
+    [JsonPropertyName("wordTimings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? WordTimings { get; init; }
+}
+
+internal sealed record WholeBookTrack : PackageTrack
+{
+    [JsonPropertyName("id")] public string Id { get; init; } = "book";
+    [JsonPropertyName("title")] public required string? Title { get; init; }
+    [JsonPropertyName("audio")] public string Audio { get; init; } = "audio.m4a";
+    [JsonPropertyName("subtitle")] public string Subtitle { get; init; } = "subtitles.srt";
+    [JsonPropertyName("wordTimings")] public string WordTimings { get; init; } = "words.json";
+    [JsonPropertyName("alignmentStatus")] public required string AlignmentStatus { get; init; }
+}
+
+#endregion
+
+#region Tools
+
+/// <summary><c>ffprobe -of json</c> output: the fields used to accept an audio file.</summary>
+internal sealed record AudioProbe
+{
+    [JsonPropertyName("streams"), JsonConverter(typeof(LenientList<AudioProbeStream>))] public IReadOnlyList<AudioProbeStream?>? Streams { get; init; }
+    [JsonPropertyName("format"), JsonConverter(typeof(LenientObject<AudioProbeFormat>))] public AudioProbeFormat? Format { get; init; }
+}
+
+internal sealed record AudioProbeStream
+{
+    [JsonPropertyName("codec_type"), JsonConverter(typeof(LenientString))] public string? CodecType { get; init; }
+    [JsonPropertyName("disposition"), JsonConverter(typeof(LenientObject<AudioProbeDisposition>))] public AudioProbeDisposition? Disposition { get; init; }
+}
+
+internal sealed record AudioProbeDisposition([property: JsonPropertyName("attached_pic"), JsonConverter(typeof(LenientLong))] long? AttachedPic);
+
+internal sealed record AudioProbeFormat([property: JsonPropertyName("duration"), JsonConverter(typeof(LenientString))] string? Duration);
+
+#endregion

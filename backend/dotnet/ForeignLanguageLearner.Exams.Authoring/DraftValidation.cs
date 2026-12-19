@@ -4,17 +4,20 @@ using ForeignLanguageLearner.Exams.Packages;
 
 namespace ForeignLanguageLearner.Exams.Authoring;
 
-/// <summary>Runs exam.schema.json and the import rules on draft content and reports problems by path.</summary>
+/// <summary>
+/// Runs exam.schema.json and the import rules on draft content and reports problems by path. The draft documents are of open shape
+/// (an edit may put anything anywhere), so paths are found by walking their JSON trees.
+/// </summary>
 public static partial class DraftValidation
 {
-    public static JsonObject Diagnose(JsonObject exam, JsonObject? audio)
+    public static DraftValidationReport Diagnose(JsonObject exam, JsonObject? audio)
     {
-        var errors = new JsonArray();
+        var errors = new List<ValidationIssue>();
         try
         {
-            ExamPackageValidation.Validate(exam);
+            ExamPackageValidation.Check(exam);
             if (PackageSummary.StringsOf(exam["interactive_section_ids"]).Contains("listening"))
-                ExamPackageValidation.ValidateAudio(audio ?? throw new InvalidDataException("Listening is interactive but audio.json is missing"), exam);
+                ExamPackageValidation.CheckAudio(audio ?? throw new InvalidDataException("Listening is interactive but audio.json is missing"), exam);
             if (ExamPackageValidation.Revision(exam, audio) != exam["revision"]?.ToString())
                 throw new InvalidDataException("Content revision differs from canonical exam/audio material");
         }
@@ -27,12 +30,12 @@ public static partial class DraftValidation
                 foreach (var part in message[schemaPrefix.Length..].Split(" | ", StringSplitOptions.RemoveEmptyEntries))
                 {
                     var colon = part.IndexOf(": ", StringComparison.Ordinal);
-                    errors.Add(new JsonObject { ["path"] = colon > 0 ? "/exam" + part[..colon].TrimStart('#') : null, ["message"] = colon > 0 ? part[(colon + 2)..] : part });
+                    errors.Add(new ValidationIssue(colon > 0 ? "/exam" + part[..colon].TrimStart('#') : null, colon > 0 ? part[(colon + 2)..] : part));
                 }
             }
-            else errors.Add(new JsonObject { ["path"] = Locate(exam, message), ["message"] = message });
+            else errors.Add(new ValidationIssue(Locate(exam, message), message));
         }
-        return new JsonObject { ["valid"] = errors.Count == 0, ["errors"] = errors };
+        return new DraftValidationReport(errors.Count == 0, errors);
     }
 
     /// <summary>Best-effort path for semantic errors that name an id ("… : reading-I").</summary>

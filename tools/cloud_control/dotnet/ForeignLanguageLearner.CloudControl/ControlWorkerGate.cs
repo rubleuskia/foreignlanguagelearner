@@ -1,4 +1,5 @@
-using System.Text.Json.Nodes;
+using System.Text.Json;
+using ForeignLanguageLearner.Release;
 using static ForeignLanguageLearner.CloudControl.ControlJson;
 
 namespace ForeignLanguageLearner.CloudControl;
@@ -16,8 +17,8 @@ internal sealed class ControlWorkerGate(ControlAws aws, string table, string clu
     {
         if (await aws.Stack(ControlConfig.OperatorAlignment) is null) return null;
         var resources = await aws.Resources(ControlConfig.OperatorAlignment);
-        string? Physical(string type, string prefix) => resources.FirstOrDefault(row => Maybe(row, "ResourceType") == type &&
-            Value(row, "LogicalResourceId").StartsWith(prefix, StringComparison.Ordinal)) is { } row ? Maybe(row, "PhysicalResourceId") : null;
+        string? Physical(string type, string prefix) => resources.FirstOrDefault(row => row.ResourceType == type &&
+            Required(row.LogicalResourceId, "LogicalResourceId").StartsWith(prefix, StringComparison.Ordinal)) is { } row ? row.PhysicalResourceId : null;
         var table = Physical("AWS::DynamoDB::Table", "BooksRequests");
         var cluster = Physical("AWS::ECS::Cluster", "WorkerCluster");
         var service = Physical("AWS::ECS::Service", "BooksWorkers");
@@ -32,19 +33,16 @@ internal sealed class ControlWorkerGate(ControlAws aws, string table, string clu
     private Task Admission(bool paused) => aws.Cli.Run("dynamodb", "update-item", "--table-name", table, "--key", Key,
         "--update-expression", paused ? "SET paused=:paused, revision=if_not_exists(revision, :zero) + :one"
             : "SET paused=:paused, failed_launches=:zero, revision=if_not_exists(revision, :zero) + :one",
-        "--expression-attribute-values", new JsonObject
-        {
-            [":paused"] = new JsonObject { ["BOOL"] = paused }, [":zero"] = new JsonObject { ["N"] = "0" }, [":one"] = new JsonObject { ["N"] = "1" },
-        }.ToJsonString());
+        "--expression-attribute-values", JsonSerializer.Serialize(new AdmissionValues(new DynamoValue { Bool = paused }, DynamoValue.Number(0), DynamoValue.Number(1))));
 
     /// <summary>Running plus pending tasks of the whole worker cluster, one-shot tasks included.</summary>
     public async Task<int> Tasks()
     {
-        var listed = await aws.Cli.Json("ecs", "list-tasks", "--cluster", cluster, "--desired-status", "RUNNING");
-        var described = await aws.Cli.Json("ecs", "describe-services", "--cluster", cluster, "--services", service);
-        var current = Objects(described, "services").Single();
-        var own = (current["runningCount"]?.GetValue<int>() ?? 0) + (current["pendingCount"]?.GetValue<int>() ?? 0);
-        return Math.Max(Array(listed, "taskArns").Count, own);
+        var listed = await aws.Cli.Json<EcsTaskList>("ecs", "list-tasks", "--cluster", cluster, "--desired-status", "RUNNING");
+        var described = await aws.Cli.Json<EcsServices>("ecs", "describe-services", "--cluster", cluster, "--services", service);
+        var current = (described.Services ?? []).Single();
+        var own = (current.RunningCount ?? 0) + (current.PendingCount ?? 0);
+        return Math.Max(listed.TaskArns?.Count ?? 0, own);
     }
 
     public async Task Drain(Action<string> log, CancellationToken cancellation)
@@ -75,8 +73,8 @@ internal sealed class ControlWorkerGate(ControlAws aws, string table, string clu
                 "--suspended-state", "DynamicScalingInSuspended=true,DynamicScalingOutSuspended=true,ScheduledScalingSuspended=true");
             corrected = true;
         }
-        var described = await aws.Cli.Json("ecs", "describe-services", "--cluster", cluster, "--services", service);
-        if ((Objects(described, "services").Single()["desiredCount"]?.GetValue<int>() ?? 0) > 0)
+        var described = await aws.Cli.Json<EcsServices>("ecs", "describe-services", "--cluster", cluster, "--services", service);
+        if (((described.Services ?? []).Single().DesiredCount ?? 0) > 0)
         {
             await aws.Cli.Run("ecs", "update-service", "--cluster", cluster, "--service", service, "--desired-count", "0");
             corrected = true;
@@ -88,8 +86,8 @@ internal sealed class ControlWorkerGate(ControlAws aws, string table, string clu
 
     private async Task<bool> StillExists()
     {
-        var response = await aws.Cli.Json("application-autoscaling", "describe-scalable-targets", "--service-namespace", "ecs",
+        var response = await aws.Cli.Json<ScalableTargets>("application-autoscaling", "describe-scalable-targets", "--service-namespace", "ecs",
             "--resource-ids", ResourceId);
-        return Array(response, "ScalableTargets").Count > 0;
+        return (response.Targets?.Count ?? 0) > 0;
     }
 }

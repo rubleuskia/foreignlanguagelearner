@@ -3,25 +3,30 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
 using static ForeignLanguageLearner.ExamDigitizer.AudioFiles;
-using static ForeignLanguageLearner.Exams.Packages.ExamPackageValidation;
+using ForeignLanguageLearner.Exams.Packages;
+using static ForeignLanguageLearner.Exams.Packages.PackageField;
 
 namespace ForeignLanguageLearner.ExamDigitizer;
 
 internal static partial class NativeGaps
 {
-    public static async Task<JsonObject> Convert(string profile, string output, CancellationToken cancellation)
+    /// <summary>Rewrites printed gap tasks of a reviewed exam profile as native gap fills. The profile is an exam document (read
+    /// through the package models of <c>ForeignLanguageLearner.Exams.Packages</c>) that is rewritten in place: every field it does not
+    /// convert is kept as authored, so its tasks are replaced in the JSON document.</summary>
+    public static async Task<NativeGapReport> Convert(string profile, string output, CancellationToken cancellation)
     {
         var result = Read<JsonObject>(profile);
-        var converted = new JsonArray();
-        var pending = new JsonArray();
-        foreach (var section in Objects(result, "sections").Where(section => Text(section, "id") is "listening" or "reading" or "grammar"))
+        var converted = new List<string>();
+        var pending = new List<PendingGapTask>();
+        var sections = (result["sections"] as JsonArray ?? []).Select(section => section!.AsObject());
+        foreach (var section in sections.Where(section => Text(Exams.ExamJson.Read<PackageSection>(section).Id, "id") is "listening" or "reading" or "grammar"))
         {
             var tasks = section["tasks"]!.AsArray();
             for (var index = 0; index < tasks.Count; index++)
             {
                 var task = tasks[index]!.AsObject();
-                if (PresentationAudit.Task(task)["requires_curation"]!.GetValue<bool>() != true) continue;
-                var id = Text(task, "id");
+                if (!PresentationAudit.Task(task).RequiresCuration) continue;
+                var id = Text(Exams.ExamJson.Read<PackageTask>(task).Id, "id");
                 try
                 {
                     tasks[index] = Numbered(task);
@@ -29,7 +34,7 @@ internal static partial class NativeGaps
                 }
                 catch (NeedsCuration error)
                 {
-                    pending.Add(new JsonObject { ["task_id"] = id, ["reason"] = error.Message });
+                    pending.Add(new PendingGapTask(id, error.Message));
                 }
             }
         }
@@ -40,24 +45,21 @@ internal static partial class NativeGaps
         await using var target = new FileStream(output, FileMode.CreateNew);
         await JsonSerializer.SerializeAsync(target, result, JsonOptions, cancellation);
         target.WriteByte((byte)'\n');
-        return new JsonObject
-        {
-            ["exam_id"] = Text(result, "id"), ["converted"] = converted, ["pending"] = pending,
-            ["semantic_review_performed"] = false, ["ready_for_publication"] = false,
-        };
+        return new NativeGapReport(Text(PackageExam.Read(result).Id, "id"), converted, pending);
     }
 
     internal static JsonObject Numbered(JsonObject task)
     {
-        var instruction = Text(task, "instruction");
+        var printed = Exams.ExamJson.Read<PackageTask>(task);
+        var instruction = Text(printed.Instruction, "instruction");
         if (!instruction.Contains("uzupełni", StringComparison.OrdinalIgnoreCase)) throw new NeedsCuration("Not an explicit fill-in instruction");
         if (new[] { "tabel", "podkreśl", "połącz" }.Any(word => instruction.Contains(word, StringComparison.OrdinalIgnoreCase)))
             throw new NeedsCuration("Spatial/selection layout needs separate curation");
-        var items = Objects(task, "items").ToArray();
-        if (items.Any(item => Text(item, "response_type") is not ("text" or "long_text"))) throw new NeedsCuration("Not a text-response task");
-        var raw = Optional(task, "source_text_raw") ?? "";
+        var items = Objects(printed.Items).ToArray();
+        if (items.Any(item => Text(item.ResponseType, "response_type") is not ("text" or "long_text"))) throw new NeedsCuration("Not a text-response task");
+        var raw = Optional(printed.SourceTextRaw) ?? "";
         var headings = PresentationAudit.Heading().Matches(raw);
-        var starts = headings.Where(match => match.Groups[1].Value == Text(task, "label")).ToArray();
+        var starts = headings.Where(match => match.Groups[1].Value == Text(printed.Label, "label")).ToArray();
         if (starts.Length != 1) throw new NeedsCuration("Task boundary is not unique");
         var start = starts[0].Index;
         var end = headings.FirstOrDefault(match => match.Index > start)?.Index ?? raw.Length;
@@ -68,8 +70,8 @@ internal static partial class NativeGaps
         var labels = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var item in items)
         {
-            var label = Text(item, "label");
-            if (label.Length == 0 || !label.All(char.IsDigit) || !labels.TryAdd(label, Text(item, "id")))
+            var label = Text(item.Label, "label");
+            if (label.Length == 0 || !label.All(char.IsDigit) || !labels.TryAdd(label, Text(item.Id, "id")))
                 throw new NeedsCuration("Labels must be unique printed integers");
         }
         var matches = PrintedGap().Matches(text);
@@ -92,12 +94,12 @@ internal static partial class NativeGaps
         result["presentation"] = new JsonObject { ["layout"] = "inline_text", ["source_refs"] = task["source_refs"]?.DeepClone() };
         result["blocks"] = new JsonArray(new JsonObject
         {
-            ["id"] = $"{Text(task, "id")}-native-text", ["type"] = "paragraph", ["text"] = native, ["source_refs"] = task["source_refs"]?.DeepClone(),
+            ["id"] = $"{Text(printed.Id, "id")}-native-text", ["type"] = "paragraph", ["text"] = native, ["source_refs"] = task["source_refs"]?.DeepClone(),
         });
-        foreach (var item in Objects(result, "items"))
+        foreach (var (item, label) in result["items"]!.AsArray().Select(item => item!.AsObject()).Zip(items.Select(item => Text(item.Label, "label"))))
         {
             item.Remove("prompt_origin");
-            item["prompt"] = $"Luka {Text(item, "label")}";
+            item["prompt"] = $"Luka {label}";
             item["context"] = native;
         }
         return result;

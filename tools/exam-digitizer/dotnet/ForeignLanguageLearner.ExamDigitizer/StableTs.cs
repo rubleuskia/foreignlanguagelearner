@@ -1,18 +1,19 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace ForeignLanguageLearner.ExamDigitizer;
 
 internal interface ITranscriptionEngine : IAsyncDisposable
 {
-    JsonObject Metadata { get; }
+    EngineMetadata Metadata { get; }
     Task<JsonObject> Transcribe(string path, string language, CancellationToken cancellation);
 }
 
-internal sealed class StableTs(Process process, JsonObject metadata) : ITranscriptionEngine
+internal sealed class StableTs(Process process, EngineMetadata metadata) : ITranscriptionEngine
 {
-    public JsonObject Metadata { get; } = metadata;
+    public EngineMetadata Metadata { get; } = metadata;
 
     public static async Task<ITranscriptionEngine> Start(string python, string model, int threads, bool cachedOnly, CancellationToken cancellation)
     {
@@ -41,7 +42,7 @@ internal sealed class StableTs(Process process, JsonObject metadata) : ITranscri
         process.BeginErrorReadLine();
         try
         {
-            return new StableTs(process, await ReadReply(process, cancellation));
+            return new StableTs(process, (await ReadReply(process, cancellation)).Deserialize<EngineMetadata>()!);
         }
         catch
         {
@@ -52,17 +53,15 @@ internal sealed class StableTs(Process process, JsonObject metadata) : ITranscri
 
     public async Task<JsonObject> Transcribe(string path, string language, CancellationToken cancellation)
     {
-        await process.StandardInput.WriteLineAsync(new JsonObject { ["path"] = path, ["language"] = language }
-            .ToJsonString().AsMemory(), cancellation);
-        var reply = await ReadReply(process, cancellation);
-        return reply["result"] as JsonObject
-            ?? throw new InvalidDataException(reply["error"]?.ToString() ?? "Stable-ts returned no recognition result");
+        await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new TranscriptionRequest(path, language)).AsMemory(), cancellation);
+        var reply = (await ReadReply(process, cancellation)).Deserialize<TranscriptionReply>()!;
+        return reply.Result ?? throw new InvalidDataException(reply.Error ?? "Stable-ts returned no recognition result");
     }
 
-    private static async Task<JsonObject> ReadReply(Process process, CancellationToken cancellation)
+    private static async Task<JsonElement> ReadReply(Process process, CancellationToken cancellation)
     {
         var line = await process.StandardOutput.ReadLineAsync(cancellation);
-        return line is not null && JsonNode.Parse(line) is JsonObject reply
+        return line is not null && JsonDocument.Parse(line).RootElement is { ValueKind: JsonValueKind.Object } reply
             ? reply : throw new IOException("Stable-ts exited before producing a response");
     }
 

@@ -34,9 +34,9 @@ public sealed class AudioBatchTests : IDisposable
         {
             var artifacts = Artifacts(job);
             var quality = Recognition.ValidateCache(artifacts, job.Sources.Audio, DefaultSettings);
-            Assert.False(quality["forced_alignment_executed"]!.GetValue<bool>());
-            Assert.False(quality["task_occurrences_verified"]!.GetValue<bool>());
-            Assert.False(quality["human_review_performed"]!.GetValue<bool>());
+            Assert.False(quality.ForcedAlignmentExecuted);
+            Assert.False(quality.TaskOccurrencesVerified);
+            Assert.False(quality.HumanReviewPerformed);
             Assert.Contains("Żółty", File.ReadAllText(Path.Combine(artifacts, Recognition.TextFile)));
             Assert.True(File.Exists(Path.Combine(artifacts, "rough-transcription.srt")));
             Assert.Empty(Directory.EnumerateDirectories(Path.GetDirectoryName(artifacts)!, ".stage-*"));
@@ -168,7 +168,7 @@ public sealed class AudioBatchTests : IDisposable
 
     private sealed class FakeEngine : ITranscriptionEngine
     {
-        public JsonObject Metadata { get; } = new() { ["producer"] = "test engine", ["torch_version"] = "none" };
+        public EngineMetadata Metadata { get; } = new("test engine", "none");
         public List<string> Calls { get; } = [];
         public Action<string>? Mutate { get; set; }
         public int End { get; set; } = 1;

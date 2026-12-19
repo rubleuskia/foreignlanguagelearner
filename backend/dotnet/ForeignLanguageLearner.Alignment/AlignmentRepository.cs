@@ -1,208 +1,245 @@
-using System.Text.Json.Nodes;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 using DynamoItem = System.Collections.Generic.Dictionary<string, Amazon.DynamoDBv2.Model.AttributeValue>;
 
 namespace ForeignLanguageLearner.Alignment;
 
+/// <summary>
+/// Single-table store of alignment jobs. Record kinds: <see cref="AlignmentJob"/> (<c>JOB#{id}</c>/<c>METADATA</c>),
+/// <see cref="IdempotencyRecord"/> (<c>IDEMP#{hash}</c>/<c>{key}</c>), <see cref="TokenBinding"/> (<c>TOKEN#{hash}</c>/<c>BINDING</c>),
+/// <see cref="AdmissionCounter"/> (<c>COUNTER#{name}</c>/<c>VALUE</c>) and the paid reconcile cursor (<c>MAINTENANCE#PAID</c>/<c>CURSOR</c>).
+/// Keys, attribute names and update expressions never leave this class.
+/// </summary>
 internal sealed partial class AlignmentRepository(IAmazonDynamoDB dynamo, string table, string? accounts, string? usage)
 {
+    private const long ResultLifetime = 86400;
+    private const long RecordLifetime = 604800;
+
     public bool IsPaid => !string.IsNullOrEmpty(usage) && !string.IsNullOrEmpty(accounts);
 
-    public Task<JsonObject?> Get(string id, CancellationToken cancellation) => GetItem(table, JobKey(id), cancellation);
+    public Task<AlignmentJob?> Get(string id, CancellationToken cancellation) => Read<AlignmentJob>(table, JobKey(id), cancellation);
 
-    public async Task<bool> IsOwnerDeleted(JsonObject job, CancellationToken cancellation) =>
-        IsPaid && job["owner_user_id"]?.ToString() is { Length: > 0 } owner &&
-        (await GetItem(accounts!, Attributes(new JsonObject { ["user_id"] = owner }), cancellation))?["state"]?.ToString() != "active";
+    public async Task<bool> IsOwnerDeleted(AlignmentJob job, CancellationToken cancellation) =>
+        IsPaid && job.OwnerUserId is { Length: > 0 } owner &&
+        (await Read<PaidAccount>(accounts!, AccountKey(owner), cancellation))?.IsActive != true;
 
-    public async Task<JsonObject> Finalize(JsonObject job, string status, long now, string? error, JsonObject? manifest, CancellationToken cancellation)
+    public async Task<AlignmentJob> Finalize(AlignmentJob job, JobStatus status, long now, string? error, JobResult? result, CancellationToken cancellation)
     {
-        if (!Active(job.Text("status"))) return job;
+        if (!job.Status.IsActive()) return job;
         if (await IsOwnerDeleted(job, cancellation))
         {
-            status = "cancelled";
-            manifest = null;
+            status = JobStatus.Cancelled;
+            result = null;
         }
-        var released = job["admission_released"]?.GetValue<bool>() ?? true;
-        var revision = job.Number("revision");
-        var fields = manifest?.DeepClone().AsObject() ?? new JsonObject();
-        fields["status"] = status;
-        fields["revision"] = revision + 1;
-        fields["updated_at"] = now;
-        fields["completed_at"] = now;
-        fields["result_expires_at"] = now + 86400;
-        fields["delete_after"] = now + 604800;
-        fields["admission_released"] = true;
-        fields["cleanup_pending"] = true;
-        if (error is not null) fields["error_code"] = error;
-        var values = new JsonObject { [":released"] = released };
-        var update = RevisionUpdate(job, fields, " AND admission_released=:released", values);
+        var released = job.AdmissionReleased ?? true;
+        var fields = result is null ? new List<(string, AttributeValue)>() : Fields(result);
+        fields.AddRange(
+        [
+            ("status", Status(status)), ("revision", N(job.Revision + 1)), ("updated_at", N(now)), ("completed_at", N(now)),
+            ("result_expires_at", N(now + ResultLifetime)), ("delete_after", N(now + RecordLifetime)), ("admission_released", B(true)),
+            ("cleanup_pending", B(true)),
+        ]);
+        if (error is not null) fields.Add(("error_code", S(error)));
+        var update = RevisionUpdate(job, fields, " AND admission_released=:released", [(":released", B(released))]);
         var transactions = new List<TransactWriteItem> { new() { Update = update } };
-        if (!released) transactions.Add(Counter(table, Key("COUNTER#ACTIVE", "VALUE"), "count"));
-        AddSettlement(job, transactions, update, status is "succeeded" or "succeeded_with_review");
+        if (!released) transactions.Add(Release(table, CounterKey(Counters.Active), "count"));
+        AddSettlement(job, transactions, update, status.IsSuccess());
         return await Commit(job, transactions, cancellation);
     }
 
-    public async Task<JsonObject> Expire(JsonObject job, long now, CancellationToken cancellation)
+    public async Task<AlignmentJob> Expire(AlignmentJob job, long now, CancellationToken cancellation)
     {
-        if (job.Text("status") != "awaiting_upload") return job;
-        var change = RevisionUpdate(job, new JsonObject
-        {
-            ["status"] = "expired", ["updated_at"] = now, ["completed_at"] = now, ["upload_slot_released"] = true,
-            ["cleanup_pending"] = true, ["revision"] = job.Number("revision") + 1,
-        }, " AND upload_slot_released=:not_released", new JsonObject { [":not_released"] = false });
-        var actions = new List<TransactWriteItem> { new() { Update = change }, Counter(table, Key("COUNTER#UPLOADS", "VALUE"), "count") };
+        if (job.Status != JobStatus.AwaitingUpload) return job;
+        var change = RevisionUpdate(job,
+        [
+            ("status", Status(JobStatus.Expired)), ("updated_at", N(now)), ("completed_at", N(now)), ("upload_slot_released", B(true)),
+            ("cleanup_pending", B(true)), ("revision", N(job.Revision + 1)),
+        ], " AND upload_slot_released=:not_released", [(":not_released", B(false))]);
+        var actions = new List<TransactWriteItem> { new() { Update = change }, Release(table, CounterKey(Counters.Uploads), "count") };
         AddSettlement(job, actions, change, charge: false);
         return await Commit(job, actions, cancellation);
     }
 
-    public async Task<JsonObject> RequestCancel(JsonObject job, long now, CancellationToken cancellation)
+    public async Task<AlignmentJob> RequestCancel(AlignmentJob job, long now, CancellationToken cancellation)
     {
-        var current = job.Text("status");
-        if (Terminal(current) || current == "cancelling") return job;
-        if (current is not ("awaiting_upload" or "starting" or "running")) throw new CloudException("INVALID_STATE", 409);
-        var fields = new JsonObject
+        var current = job.Status;
+        if (current.IsTerminal() || current == JobStatus.Cancelling) return job;
+        if (current is not (JobStatus.AwaitingUpload or JobStatus.Starting or JobStatus.Running)) throw new CloudException("INVALID_STATE", 409);
+        var fields = new List<(string, AttributeValue)>
         {
-            ["status"] = "cancelling", ["cancel_requested_at"] = now, ["updated_at"] = now, ["revision"] = job.Number("revision") + 1,
+            ("status", Status(JobStatus.Cancelling)), ("cancel_requested_at", N(now)), ("updated_at", N(now)), ("revision", N(job.Revision + 1)),
         };
         var actions = new List<TransactWriteItem>();
-        if (current == "awaiting_upload" && job["upload_slot_released"]?.GetValue<bool>() != true)
+        if (current == JobStatus.AwaitingUpload && job.UploadSlotReleased != true)
         {
-            fields["upload_slot_released"] = true;
-            actions.Add(Counter(table, Key("COUNTER#UPLOADS", "VALUE"), "count"));
+            fields.Add(("upload_slot_released", B(true)));
+            actions.Add(Release(table, CounterKey(Counters.Uploads), "count"));
         }
         actions.Insert(0, new TransactWriteItem { Update = RevisionUpdate(job, fields) });
         return await Commit(job, actions, cancellation);
     }
 
-    public Task SetExecutionArn(JsonObject job, string arn, long now, CancellationToken cancellation) =>
+    public Task SetExecutionArn(AlignmentJob job, string arn, long now, CancellationToken cancellation) =>
         dynamo.UpdateItemAsync(new UpdateItemRequest
         {
-            TableName = table, Key = JobKey(job.Text("job_id")),
+            TableName = table, Key = JobKey(job.JobId),
             UpdateExpression = "SET execution_arn=if_not_exists(execution_arn,:arn), updated_at=:now",
             ConditionExpression = "#s=:starting AND execution_name=:name",
             ExpressionAttributeNames = new() { ["#s"] = "status" },
-            ExpressionAttributeValues = Attributes(new JsonObject
+            ExpressionAttributeValues = new()
             {
-                [":arn"] = arn, [":now"] = now, [":starting"] = "starting", [":name"] = job.Text("execution_name"),
-            }),
+                [":arn"] = S(arn), [":now"] = N(now), [":starting"] = Status(JobStatus.Starting), [":name"] = S(job.ExecutionName),
+            },
         }, cancellation);
 
-    public Task MarkClean(JsonObject job, long now, CancellationToken cancellation) => dynamo.UpdateItemAsync(new UpdateItemRequest
+    public Task MarkClean(AlignmentJob job, long now, CancellationToken cancellation) => dynamo.UpdateItemAsync(new UpdateItemRequest
     {
-        TableName = table, Key = JobKey(job.Text("job_id")), UpdateExpression = "SET cleanup_pending=:no, updated_at=:now",
-        ConditionExpression = "cleanup_pending=:yes", ExpressionAttributeValues = Attributes(new JsonObject { [":no"] = false, [":now"] = now, [":yes"] = true }),
+        TableName = table, Key = JobKey(job.JobId), UpdateExpression = "SET cleanup_pending=:no, updated_at=:now",
+        ConditionExpression = "cleanup_pending=:yes", ExpressionAttributeValues = new() { [":no"] = B(false), [":now"] = N(now), [":yes"] = B(true) },
     }, cancellation);
 
-    public Task MarkDeleted(JsonObject job, long now, CancellationToken cancellation) => dynamo.UpdateItemAsync(new UpdateItemRequest
+    public Task MarkDeleted(AlignmentJob job, long now, CancellationToken cancellation) => dynamo.UpdateItemAsync(new UpdateItemRequest
     {
-        TableName = table, Key = JobKey(job.Text("job_id")), UpdateExpression = "SET retained_artifacts_deleted=:yes, updated_at=:now",
-        ExpressionAttributeValues = Attributes(new JsonObject { [":yes"] = true, [":now"] = now }),
+        TableName = table, Key = JobKey(job.JobId), UpdateExpression = "SET retained_artifacts_deleted=:yes, updated_at=:now",
+        ExpressionAttributeValues = new() { [":yes"] = B(true), [":now"] = N(now) },
     }, cancellation);
 
-    public async Task<IReadOnlyList<JsonObject>> ReconcilePage(long now, int limit, CancellationToken cancellation)
+    /// <summary>Returns up to <paramref name="limit"/> jobs that may need repair. Public jobs are filtered server-side; paid jobs are
+    /// scanned in full, resuming from the stored <c>MAINTENANCE#PAID</c> cursor.</summary>
+    public async Task<IReadOnlyList<AlignmentJob>> ReconcilePage(long now, int limit, CancellationToken cancellation)
     {
         var marker = Key("MAINTENANCE#PAID", "CURSOR");
-        var current = IsPaid ? await GetItem(table, marker, cancellation) : null;
+        var cursor = IsPaid ? await ReadCursor(marker, cancellation) : null;
         var request = new ScanRequest
         {
             TableName = table, Limit = limit, FilterExpression = "begins_with(pk,:job)",
-            ExpressionAttributeValues = Attributes(new JsonObject { [":job"] = "JOB#" }),
-            ExclusiveStartKey = current?["cursor"] is JsonObject cursor ? Attributes(cursor) : null,
+            ExpressionAttributeValues = new() { [":job"] = S("JOB#") }, ExclusiveStartKey = cursor,
         };
         if (!IsPaid)
         {
             request.FilterExpression += " AND (#status IN (:starting,:running,:cancelling) OR cleanup_pending=:yes OR (#status=:awaiting AND upload_expires_at<=:now) OR (result_expires_at<=:now AND (attribute_not_exists(retained_artifacts_deleted) OR retained_artifacts_deleted=:no)))";
             request.ExpressionAttributeNames = new() { ["#status"] = "status" };
-            foreach (var (key, value) in Attributes(new JsonObject
-            {
-                [":starting"] = "starting", [":running"] = "running", [":cancelling"] = "cancelling",
-                [":awaiting"] = "awaiting_upload", [":yes"] = true, [":no"] = false, [":now"] = now,
-            })) request.ExpressionAttributeValues[key] = value;
+            request.ExpressionAttributeValues[":starting"] = Status(JobStatus.Starting);
+            request.ExpressionAttributeValues[":running"] = Status(JobStatus.Running);
+            request.ExpressionAttributeValues[":cancelling"] = Status(JobStatus.Cancelling);
+            request.ExpressionAttributeValues[":awaiting"] = Status(JobStatus.AwaitingUpload);
+            request.ExpressionAttributeValues[":yes"] = B(true);
+            request.ExpressionAttributeValues[":no"] = B(false);
+            request.ExpressionAttributeValues[":now"] = N(now);
         }
-        var result = new List<JsonObject>(limit);
+        var result = new List<AlignmentJob>(limit);
         for (var index = 0; index < 10 && result.Count < limit; index++)
         {
             if (IsPaid) request.Limit = limit - result.Count;
             var page = await dynamo.ScanAsync(request, cancellation);
-            result.AddRange((page.Items ?? []).Select(Row));
+            result.AddRange((page.Items ?? []).Select(Entity<AlignmentJob>));
             request.ExclusiveStartKey = page.LastEvaluatedKey;
             if (page.LastEvaluatedKey is not { Count: > 0 }) break;
         }
         if (IsPaid)
         {
+            // The cursor is an opaque DynamoDB start key; NULL marks a completed pass.
             marker["cursor"] = request.ExclusiveStartKey is { Count: > 0 } next ? new AttributeValue { M = next } : new AttributeValue { NULL = true };
             await dynamo.PutItemAsync(table, marker, cancellation);
         }
         return result.Take(limit).ToArray();
     }
 
-    public static bool Active(string value) => value is "starting" or "running" or "cancelling";
-    public static bool Terminal(string value) => value is "succeeded" or "succeeded_with_review" or "failed" or "cancelled" or "expired";
-
-    private void AddSettlement(JsonObject job, List<TransactWriteItem> actions, Update update, bool charge)
+    private async Task<DynamoItem?> ReadCursor(DynamoItem marker, CancellationToken cancellation)
     {
-        if (!IsPaid || job["paid_reservation"] is not JsonObject reservation) return;
+        var stored = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, Key = marker, ConsistentRead = true }, cancellation);
+        return stored.Item?.GetValueOrDefault("cursor") is { M: { } cursor } ? cursor : null;
+    }
+
+    private void AddSettlement(AlignmentJob job, List<TransactWriteItem> actions, Update update, bool charge)
+    {
+        if (!IsPaid || job.PaidReservation is not { } reservation) return;
         update.UpdateExpression += ", paid_settled=:paid_true";
         update.ConditionExpression += " AND paid_settled=:paid_false";
-        update.ExpressionAttributeValues[":paid_true"] = new AttributeValue { BOOL = true };
-        update.ExpressionAttributeValues[":paid_false"] = new AttributeValue { BOOL = false };
-        var counters = reservation["release_keys"]!.AsArray().Select(value => value!.GetValue<string>());
-        if (!charge) counters = counters.Append(reservation.Text("quota_key"));
-        actions.AddRange(counters.Select(counter => Counter(usage!, Attributes(new JsonObject { ["counter_id"] = counter }), "value")));
+        update.ExpressionAttributeValues[":paid_true"] = B(true);
+        update.ExpressionAttributeValues[":paid_false"] = B(false);
+        var counters = reservation.ReleaseKeys.AsEnumerable();
+        if (!charge) counters = counters.Append(reservation.QuotaKey);
+        actions.AddRange(counters.Select(counter => Release(usage!, UsageKey(counter), "value")));
         if (charge) actions.Add(new TransactWriteItem { ConditionCheck = new ConditionCheck
         {
-            TableName = accounts!, Key = Attributes(new JsonObject { ["user_id"] = job.Text("owner_user_id") }),
+            TableName = accounts!, Key = AccountKey(job.OwnerUserId ?? throw new InvalidDataException("Paid job has no owner")),
             ConditionExpression = "#s=:active", ExpressionAttributeNames = new() { ["#s"] = "state" },
-            ExpressionAttributeValues = Attributes(new JsonObject { [":active"] = "active" }),
+            ExpressionAttributeValues = new() { [":active"] = S("active") },
         } });
     }
 
-    private Update RevisionUpdate(JsonObject job, JsonObject writes, string extraCondition = "", JsonObject? conditionValues = null)
+    /// <summary>Optimistic update of a job guarded by its current status and revision.</summary>
+    private Update RevisionUpdate(AlignmentJob job, IReadOnlyList<(string Name, AttributeValue Value)> writes, string extraCondition = "",
+        IReadOnlyList<(string Name, AttributeValue Value)>? conditionValues = null)
     {
         var names = new Dictionary<string, string> { ["#state"] = "status" };
-        var values = conditionValues ?? new JsonObject();
-        values[":current"] = job.Text("status");
-        values[":revision"] = job.Number("revision");
+        var values = (conditionValues ?? []).ToDictionary(pair => pair.Name, pair => pair.Value);
+        values[":current"] = Status(job.Status);
+        values[":revision"] = N(job.Revision);
         var set = new List<string>();
         foreach (var (name, value) in writes)
         {
             names[$"#f{set.Count}"] = name;
-            values[$":v{set.Count}"] = value?.DeepClone();
+            values[$":v{set.Count}"] = value;
             set.Add($"#f{set.Count}=:v{set.Count}");
         }
         return new Update
         {
-            TableName = table, Key = JobKey(job.Text("job_id")), UpdateExpression = "SET " + string.Join(", ", set),
+            TableName = table, Key = JobKey(job.JobId), UpdateExpression = "SET " + string.Join(", ", set),
             ConditionExpression = "#state=:current AND revision=:revision" + extraCondition,
-            ExpressionAttributeNames = names, ExpressionAttributeValues = Attributes(values),
+            ExpressionAttributeNames = names, ExpressionAttributeValues = values,
         };
     }
 
-    private async Task<JsonObject> Commit(JsonObject job, List<TransactWriteItem> actions, CancellationToken cancellation)
+    private async Task<AlignmentJob> Commit(AlignmentJob job, List<TransactWriteItem> actions, CancellationToken cancellation)
     {
         await dynamo.TransactWriteItemsAsync(new TransactWriteItemsRequest { TransactItems = actions }, cancellation);
-        return await Get(job.Text("job_id"), cancellation) ?? throw new InvalidDataException("Missing alignment job");
+        return await Get(job.JobId, cancellation) ?? throw new InvalidDataException("Missing alignment job");
     }
 
-    private async Task<JsonObject?> GetItem(string name, DynamoItem key, CancellationToken cancellation)
+    private async Task<T?> Read<T>(string name, DynamoItem key, CancellationToken cancellation) where T : class
     {
         var result = await dynamo.GetItemAsync(new GetItemRequest { TableName = name, Key = key, ConsistentRead = true }, cancellation);
-        return result.Item is { Count: > 0 } item ? Row(item) : null;
+        return result.Item is { Count: > 0 } item ? Entity<T>(item) : null;
     }
 
-    private static TransactWriteItem Counter(string table, DynamoItem key, string field) => new()
+    private static T Entity<T>(DynamoItem item) => CloudDynamo.Item<T>(item, AlignmentJson.Storage);
+
+    /// <summary>Encodes an entity for a conditional insert under the given key.</summary>
+    private static DynamoItem Record<T>(T entity, DynamoItem key)
+    {
+        var item = CloudDynamo.Item(entity, AlignmentJson.Storage);
+        foreach (var (name, value) in key) item[name] = value;
+        return item;
+    }
+
+    /// <summary>The non-null fields of a typed partial record, in declaration order.</summary>
+    private static List<(string, AttributeValue)> Fields<T>(T value) =>
+        CloudDynamo.Item(value, AlignmentJson.Storage).Select(pair => (pair.Key, pair.Value)).ToList();
+
+    private static TransactWriteItem Release(string table, DynamoItem key, string field) => new()
     {
         Update = new Update
         {
             TableName = table, Key = key, UpdateExpression = "ADD #counter :minus", ConditionExpression = "#counter>:zero",
             ExpressionAttributeNames = new() { ["#counter"] = field },
-            ExpressionAttributeValues = Attributes(new JsonObject { [":minus"] = -1, [":zero"] = 0 }),
+            ExpressionAttributeValues = new() { [":minus"] = N(-1), [":zero"] = N(0) },
         },
     };
 
     private static DynamoItem JobKey(string id) => Key($"JOB#{id}", "METADATA");
-    private static DynamoItem Key(string pk, string sk) => Attributes(new JsonObject { ["pk"] = pk, ["sk"] = sk });
+    private static DynamoItem IdempotencyKey(string hash, string key) => Key($"IDEMP#{hash}", key);
+    private static DynamoItem TokenKey(string hash) => Key($"TOKEN#{hash}", "BINDING");
+    private static DynamoItem CounterKey(string name) => Key($"COUNTER#{name}", "VALUE");
+    private static DynamoItem AccountKey(string owner) => new() { ["user_id"] = S(owner) };
+    private static DynamoItem UsageKey(string counter) => new() { ["counter_id"] = S(counter) };
+    private static DynamoItem Key(string pk, string sk) => new() { ["pk"] = S(pk), ["sk"] = S(sk) };
+
+    private static AttributeValue S(string value) => new() { S = value };
+    private static AttributeValue N(long value) => new() { N = value.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+    private static AttributeValue B(bool value) => new() { BOOL = value };
+    private static AttributeValue Status(JobStatus status) => S(status.Name());
+    private static AttributeValue Value<T>(T value) => CloudDynamo.Value(value, AlignmentJson.Storage);
 }

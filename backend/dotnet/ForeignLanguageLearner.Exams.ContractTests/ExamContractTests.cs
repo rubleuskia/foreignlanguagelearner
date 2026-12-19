@@ -1,6 +1,7 @@
 using ForeignLanguageLearner.Exams;
 using ForeignLanguageLearner.Exams.Admin;
 using ForeignLanguageLearner.Exams.Packages;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Xunit;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
@@ -32,26 +33,43 @@ public sealed class ExamContractTests : IDisposable
     [Fact]
     public void PythonReferenceGradingAndAssessmentArePreserved()
     {
-        Equal(reference["grade_empty"], ExamGrading.Grade(package.Exam, new JsonObject(), Sections));
-        var responses = reference["answers"]!.AsObject();
-        Equal(reference["grade_answered"], ExamGrading.Grade(package.Exam, responses, Sections));
-        Equal(reference["grade_assessed"], ExamGrading.Grade(package.Exam, responses, Sections,
-            new JsonObject { ["grammar-V"] = new JsonObject { ["task_id"] = "grammar-V", ["score_units"] = 25 } }));
-        Equal(reference["assessment_request"], AssessmentContract.BuildRequest(package.Exam, "grammar-V",
-            new JsonObject { ["grammar-V-1"] = "Komu?" }, "pl"));
+        var paper = ExamPaper.Read(package.Exam);
+        Equal(reference["grade_empty"], Node(ExamGrading.Grade(paper, new Dictionary<string, ExamAnswer>(), Sections)));
+        var responses = ExamJson.Read<Dictionary<string, ExamAnswer>>(reference["answers"]!);
+        Equal(reference["grade_answered"], Node(ExamGrading.Grade(paper, responses, Sections)));
+        // The reference records a bare {task_id, score_units} assessment; the stored record has more fields, so task
+        // assessments are compared by score and the rest of the result exactly.
+        var assessment = new TaskAssessment
+        {
+            ScoreUnits = 25, Rationale = "Reference", TaskId = "grammar-V", Origin = AssessmentOrigin.ClientPersonalKey, SourceRefs = null,
+            Provenance = new AssessmentProvenance { Provider = "openai", Mode = AssessmentMode.PersonalKey, Model = "model", ReasoningEffort = "low", Revision = null, ContractSha256 = null },
+        };
+        var assessed = Node(ExamGrading.Grade(paper, responses, Sections,
+            new Dictionary<string, TaskAssessment> { ["grammar-V"] = assessment }));
+        var expected = reference["grade_assessed"]!.DeepClone().AsObject();
+        foreach (var (left, right) in expected["sections"]!.AsArray().Zip(assessed["sections"]!.AsArray()))
+        {
+            Assert.Equal(left!["task_assessments"]!.AsArray().Select(row => row!["score_units"]!.GetValue<int>()),
+                right!["task_assessments"]!.AsArray().Select(row => row!["score_units"]!.GetValue<int>()));
+            left.AsObject().Remove("task_assessments");
+            right.AsObject().Remove("task_assessments");
+        }
+        Equal(expected, assessed);
+        Equal(reference["assessment_request"], Node(AssessmentContract.BuildRequest(AssessmentExamSource.Read(package.Exam), "grammar-V",
+            new Dictionary<string, ExamAnswer> { ["grammar-V-1"] = ExamAnswer.FromText("Komu?") }, "pl")));
     }
 
     [Fact]
     public void PythonReferenceAttemptCreationAndUnicodeGrading()
     {
-        Equal(reference["attempt"], AttemptTransitions.New("alice", "attempt-id", "device-a", package.Exam,
-            ["reading", "grammar"], "exam", "fingerprint", clock.GetUtcNow()));
+        Equal(reference["attempt"], Node(AttemptTransitions.New("alice", "attempt-id", "device-a", ExamPaper.Read(package.Exam),
+            ["reading", "grammar"], ExamMode.Exam, "fingerprint", clock.GetUtcNow())));
         var item = package.Exam["sections"]![1]!["tasks"]![0]!["items"]![0]!.AsObject();
         item["response_type"] = "text";
         item.Remove("option_ids");
         item["grading"] = JsonNode.Parse("""{"mode":"exact","accepted_answers":["Straße"],"ignore_case":true}""");
-        var result = ExamGrading.Grade(package.Exam, new JsonObject { ["reading-I-1"] = "STRASSE" }, ["reading"]);
-        Assert.Equal(50, result["sections"]![0]!["objective_score_units"]!.GetValue<int>());
+        var result = ExamGrading.Grade(ExamPaper.Read(package.Exam), new Dictionary<string, ExamAnswer> { ["reading-I-1"] = ExamAnswer.FromText("STRASSE") }, ["reading"]);
+        Assert.Equal(50, result.Sections[0].ObjectiveScoreUnits);
     }
 
     [Fact]
@@ -61,19 +79,19 @@ public sealed class ExamContractTests : IDisposable
         var prepared = store.Prepare("operator", package.Root);
         Assert.Empty(await store.GetActiveCatalog(default));
         store = new LocalExamStore(Storage);
-        var id = prepared["import_id"]!.ToString();
+        var id = prepared.ImportId!;
         var tx = Guid.NewGuid().ToString();
         Assert.Equal("EXAM_IMPORT_NOT_FOUND", Assert.Throws<ExamException>(() => store.Commit("unknown", id, tx, package.ManifestDigest)).Code);
         var result = store.Commit("operator", id, tx, package.ManifestDigest);
-        Equal(result, store.Commit("operator", id, tx, package.ManifestDigest));
+        Assert.Equal(result, store.Commit("operator", id, tx, package.ManifestDigest));
         Assert.Single(await store.GetActiveCatalog(default));
         Assert.Equal("IMPORT_TRANSACTION_CONFLICT", Assert.Throws<ExamException>(() => store.Commit("operator", id, tx, new string('d', 64))).Code);
         var repacked = store.Prepare("operator", package.Root);
-        Assert.Equal("unchanged", repacked["action"]!.ToString());
-        Assert.True(store.Commit("operator", repacked["import_id"]!.ToString(), Guid.NewGuid().ToString(), package.ManifestDigest)["content_unchanged"]!.GetValue<bool>());
+        Assert.Equal("unchanged", repacked.Action);
+        Assert.True(store.Commit("operator", repacked.ImportId!, Guid.NewGuid().ToString(), package.ManifestDigest).ContentUnchanged);
         var service = new ExamApplicationService(store, clock);
         var publicExam = await service.StudentPackage(package.ExamId, null);
-        Assert.All(publicExam["exam"]!["sources"]!.AsArray(), source => Assert.EndsWith("/content", source!["download_path"]!.ToString()));
+        Assert.All(publicExam.Exam["sources"]!.AsArray(), source => Assert.EndsWith("/content", source!["download_path"]!.ToString()));
         Assert.Equal("EXAM_SOURCE_NOT_FOUND", (await Assert.ThrowsAsync<ExamException>(() => service.PublicDownload(package.ExamId, package.Revision, "keys"))).Code);
     }
 
@@ -82,7 +100,7 @@ public sealed class ExamContractTests : IDisposable
     {
         var store = new LocalExamStore(Storage);
         var prepared = store.Prepare("operator", package.Root);
-        var id = prepared["import_id"]!.ToString();
+        var id = prepared.ImportId!;
         File.AppendAllText(Path.Combine(Storage, "imports", id, "exam.json"), " ");
         Assert.Equal("EXAM_ARTIFACT_MISMATCH", Assert.Throws<ExamException>(() =>
             store.Commit("operator", id, Guid.NewGuid().ToString(), package.ManifestDigest)).Code);
@@ -110,19 +128,78 @@ public sealed class ExamContractTests : IDisposable
             ["base_version"] = 1, ["change_id"] = Guid.NewGuid().ToString(), ["device_id"] = "device-a",
             ["responses"] = new JsonObject { ["reading-I-1"] = "reading-I-option-1-b" },
         };
-        var saved = await service.Mutate("alice", id, request, false);
+        var saved = await service.Mutate("alice", id, AttemptChangeRequest.Read(request), false);
         service = new ExamApplicationService(new LocalExamStore(Storage), clock);
-        Equal(saved["responses"], (await service.GetAttempt("alice", id))["responses"]);
-        Assert.Equal(2, (await service.Mutate("alice", id, request, false))["version"]!.GetValue<int>());
+        Assert.Equal(saved.Responses, (await service.GetAttempt("alice", id)).Responses);
+        Assert.Equal(2, (await service.Mutate("alice", id, AttemptChangeRequest.Read(request), false)).Version);
         Assert.Equal("EXAM_ATTEMPT_NOT_FOUND", (await Assert.ThrowsAsync<ExamException>(() => service.GetAttempt("bob", id))).Code);
         request["responses"]!["reading-I-1"] = "reading-I-option-1-a";
-        Assert.Equal("EXAM_CHANGE_ID_CONFLICT", (await Assert.ThrowsAsync<ExamException>(() => service.Mutate("alice", id, request, false))).Code);
+        Assert.Equal("EXAM_CHANGE_ID_CONFLICT", (await Assert.ThrowsAsync<ExamException>(() => service.Mutate("alice", id, AttemptChangeRequest.Read(request), false))).Code);
         clock.Now = clock.GetUtcNow().AddDays(1);
         var deadline = await service.GetAttempt("alice", id);
-        Assert.Equal(3, deadline["version"]!.GetValue<int>());
-        Assert.Equal("deadline", deadline["section_submission_reasons"]!["reading"]!.ToString());
-        Assert.Equal("reading-I-option-1-b", deadline["responses"]!["reading-I-1"]!.ToString());
-        Assert.Equal(1, initial["version"]!.GetValue<int>());
+        Assert.Equal(3, deadline.Version);
+        Assert.Equal(SubmissionReason.Deadline, deadline.SectionSubmissionReasons["reading"]);
+        Assert.Equal(ExamAnswer.FromText("reading-I-option-1-b"), deadline.Responses["reading-I-1"]);
+        Assert.Equal(1, initial.Version);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("true")]
+    [InlineData("[\"reading\"]")]
+    [InlineData("{}")]
+    [InlineData("null")]
+    public async Task SubmitWithANonStringSectionIsAnInvalidRequest(string section)
+    {
+        var service = new ExamApplicationService(Publish(), clock);
+        var id = Guid.NewGuid().ToString();
+        await service.CreateAttempt("alice", Create(id, "exam", "reading"));
+        var request = JsonNode.Parse($$"""{"base_version":1,"change_id":"{{Guid.NewGuid()}}","device_id":"device-a","section_id":{{section}}}""")!.AsObject();
+        var error = await Assert.ThrowsAsync<ExamException>(() => service.Mutate("alice", id, AttemptChangeRequest.Read(request), true));
+        Assert.Equal(("INVALID_EXAM_REQUEST", 400), (error.Code, error.Status));
+        Assert.Equal(1, (await service.GetAttempt("alice", id)).Version);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChangeWithALoneSurrogateIsAnInvalidRequest(bool submit)
+    {
+        var service = new ExamApplicationService(Publish(), clock);
+        var id = Guid.NewGuid().ToString();
+        await service.CreateAttempt("alice", Create(id, "exam", "reading"));
+        // The escape is kept as written, as it arrives in an HTTP body: the text is not valid Unicode.
+        var field = submit ? "\"section_id\":\"\\udc00\"" : "\"responses\":{\"reading-I-1\":\"\\ud800\"}";
+        var request = JsonSerializer.Deserialize<JsonObject>(
+            $$"""{"base_version":1,"change_id":"{{Guid.NewGuid()}}","device_id":"device-a",{{field}}}""")!;
+        var error = await Assert.ThrowsAsync<ExamException>(() => service.Mutate("alice", id, AttemptChangeRequest.Read(request), submit));
+        Assert.Equal(("INVALID_EXAM_REQUEST", 400), (error.Code, error.Status));
+        Assert.Equal(1, (await service.GetAttempt("alice", id)).Version);
+    }
+
+    [Theory]
+    [InlineData("\"device_id\":\"\\udc00\"")]
+    [InlineData("\"device_id\":\"device-a\",\"section_ids\":[\"\\ud800\"]")]
+    public async Task CreationWithALoneSurrogateIsAnInvalidRequest(string field)
+    {
+        var service = new ExamApplicationService(Publish(), clock);
+        var id = Guid.NewGuid().ToString();
+        // The escape is kept as written, as it arrives in an HTTP body: the text is not valid Unicode.
+        var request = JsonSerializer.Deserialize<JsonObject>(
+            $$"""{"attempt_id":"{{id}}","exam_id":"{{package.ExamId}}","revision":"{{package.Revision}}","mode":"exam",{{field}}}""")!;
+        var error = await Assert.ThrowsAsync<ExamException>(() => service.CreateAttempt("alice", CreateAttemptRequest.Read(request)));
+        Assert.Equal(("INVALID_EXAM_REQUEST", 400), (error.Code, error.Status));
+        Assert.Empty((await service.ListAttempts("alice")).Attempts);
+    }
+
+    [Theory]
+    [InlineData("\"result\":{\"score_units\":1,\"rationale\":\"\\ud800\"},\"provenance\":{}")]
+    [InlineData("\"result\":{\"score_units\":1,\"rationale\":\"ok\"},\"provenance\":{\"model\":\"\\udc00\"}")]
+    public void AssessmentWithALoneSurrogateIsAnInvalidRequest(string fields)
+    {
+        var request = JsonSerializer.Deserialize<JsonObject>($$"""{{{fields}}}""")!;
+        var error = Assert.Throws<ExamException>(() => AssessmentSubmission.Read(request));
+        Assert.Equal(("INVALID_EXAM_REQUEST", 400), (error.Code, error.Status));
     }
 
     [Fact]
@@ -133,13 +210,13 @@ public sealed class ExamContractTests : IDisposable
         var id = Guid.NewGuid().ToString();
         var attempt = await service.CreateAttempt("alice", Create(id, "training", "reading"));
         var first = await store.GetAttempt("alice", id, default) ?? throw new InvalidOperationException();
-        first["version"] = 2;
-        var second = first.DeepClone().AsObject();
+        first.Version = 2;
+        var second = first.Clone();
         var outcomes = await Task.WhenAll(Task.Run(() => store.TryCommitChange("alice", first, 1, "same", "one", default)),
             Task.Run(() => new LocalExamStore(Storage).TryCommitChange("alice", second, 1, "same", "two", default)));
         Assert.Single(outcomes, outcome => outcome);
         Assert.Contains(await store.GetChangeDigest("alice", id, "same", default), new[] { "one", "two" });
-        Assert.Equal(2, (await store.GetAttempt("alice", attempt["id"]!.ToString(), default))!["version"]!.GetValue<int>());
+        Assert.Equal(2, (await store.GetAttempt("alice", attempt.Id, default))!.Version);
     }
 
     [Fact]
@@ -156,15 +233,15 @@ public sealed class ExamContractTests : IDisposable
     {
         var store = new LocalExamStore(Storage);
         var prepared = store.Prepare("operator", package.Root);
-        store.Commit("operator", prepared["import_id"]!.ToString(), Guid.NewGuid().ToString(), package.ManifestDigest);
+        store.Commit("operator", prepared.ImportId!, Guid.NewGuid().ToString(), package.ManifestDigest);
         return store;
     }
 
-    private JsonObject Create(string id, string mode, params string[] sections) => new()
+    private CreateAttemptRequest Create(string id, string mode, params string[] sections) => CreateAttemptRequest.Read(new JsonObject
     {
         ["attempt_id"] = id, ["exam_id"] = package.ExamId, ["revision"] = package.Revision,
         ["mode"] = mode, ["device_id"] = "device-a", ["section_ids"] = new JsonArray(sections.Select(section => (JsonNode?)JsonValue.Create(section)).ToArray()),
-    };
+    });
 
     private string CopyPackage()
     {
@@ -177,6 +254,8 @@ public sealed class ExamContractTests : IDisposable
         }
         return folder;
     }
+
+    private static JsonObject Node<T>(T value) => System.Text.Json.JsonSerializer.SerializeToNode(value, ExamJson.Options)!.AsObject();
 
     private static void Equal(JsonNode? expected, JsonNode? actual) =>
         Assert.True(JsonNode.DeepEquals(expected, actual), $"Expected {expected}; received {actual}");

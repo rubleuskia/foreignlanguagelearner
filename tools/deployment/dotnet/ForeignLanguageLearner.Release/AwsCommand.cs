@@ -1,4 +1,5 @@
-using System.Text.Json.Nodes;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ForeignLanguageLearner.Release;
 
@@ -13,10 +14,12 @@ internal sealed class AwsCommand(string root, string profile, string region = Aw
         ["AWS_DEFAULT_REGION"] = region, ["AWS_PAGER"] = "", ["AWS_MAX_ATTEMPTS"] = fast ? "1" : null,
     };
 
-    public async Task<JsonObject> Json(params string[] args)
+    /// <summary>Runs an AWS CLI command and deserializes its JSON output; commands that print nothing yield an empty response.</summary>
+    public async Task<T> Json<T>(params string[] args)
     {
         var raw = await Run(args);
-        return string.IsNullOrWhiteSpace(raw) ? new JsonObject() : JsonNode.Parse(raw)!.AsObject();
+        return JsonSerializer.Deserialize<T>(string.IsNullOrWhiteSpace(raw) ? "{}" : raw)
+            ?? throw new JsonException("AWS CLI returned null instead of a JSON object");
     }
 
     public Task<string> Run(params string[] args) => ExternalCommand.Run(root, "aws",
@@ -25,7 +28,9 @@ internal sealed class AwsCommand(string root, string profile, string region = Aw
 
     public async Task Project(string expected)
     {
-        var value = await Json("sts", "get-caller-identity");
-        if (value["Account"]?.ToString() != expected) throw new InvalidOperationException("Selected AWS project does not match");
+        var value = await Json<CallerIdentity>("sts", "get-caller-identity");
+        if (value.Account != expected) throw new InvalidOperationException("Selected AWS project does not match");
     }
+
+    private sealed record CallerIdentity([property: JsonPropertyName("Account")] string? Account);
 }

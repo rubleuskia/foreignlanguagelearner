@@ -1,12 +1,9 @@
-using System.Text.Json.Nodes;
 using Amazon.CloudWatch;
 using Amazon.CloudWatch.Model;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Amazon.ECS;
 using Amazon.ECS.Model;
-using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
@@ -77,18 +74,15 @@ internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS 
 {
     public const string MetricNamespace = "FLL/BookWorker";
 
-    public const string ControlOwner = "control";
-    public const string ControlId = "book-worker";
-
-    public async Task<JsonObject> Reconcile(CancellationToken cancellation)
+    public async Task<CapacityReport> Reconcile(CancellationToken cancellation)
     {
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         var repository = new BookRepository(dynamo, table, clock);
-        var (control, exists) = await Load(dynamo, table, cancellation);
+        var (control, exists) = await repository.LoadControl(cancellation);
         var demand = await Demand(repository, now, cancellation);
         var fleet = await Fleet(cancellation);
         var decision = BookCapacity.Decide(demand, fleet, control, now);
-        if (!await Save(decision, exists, now, cancellation))
+        if (!await repository.SaveControl(decision, exists, now, cancellation))
         {
             await Publish(fleet, decision, cancellation);
             return Report(demand, fleet, decision, applied: false, "control_changed");
@@ -120,10 +114,10 @@ internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS 
         await foreach (var indexed in repository.Active(cancellation))
         {
             // The Recovery index is eventually consistent: confirm every candidate with a strongly consistent read.
-            var row = await repository.Find(indexed.Text("job_id"), cancellation);
-            if (row is null || row["dispatch_state"]?.ToString() != "active") continue;
-            if (row["lease_until"] is not null && row.Number("lease_until") > now) leased++;
-            else if (row.Number("attempts") >= BookRepository.MaxAttempts) await repository.Exhaust(row, cancellation);
+            var row = await repository.Find(indexed.JobId, cancellation);
+            if (row is null || row.DispatchState != DispatchState.Active) continue;
+            if (row.LeaseUntil > now) leased++;
+            else if (row.Attempts >= BookRepository.MaxAttempts) await repository.Exhaust(row, cancellation);
             else runnable++;
         }
         return new(runnable, leased);
@@ -152,55 +146,11 @@ internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS 
         return count;
     }
 
-    internal static async Task<(CapacityControl Control, bool Exists)> Load(IAmazonDynamoDB dynamo, string table, CancellationToken cancellation)
-    {
-        var response = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = Key() }, cancellation);
-        if (response.Item is not { Count: > 0 } item) return (CapacityControl.Initial, false);
-        var row = Row(item);
-        // An operator pause may create the item before the controller's first run, so every controller field is optional.
-        long Optional(string field) => row[field] is null ? 0 : row.Number(field);
-        return (new CapacityControl(row["paused"]?.GetValue<bool>() == true, Optional("idle_since"), (int)Optional("idle_checks"),
-            Optional("starved_since"), (int)Optional("failed_launches"), Optional("revision")), true);
-    }
-
-    private async Task<bool> Save(CapacityDecision decision, bool exists, long now, CancellationToken cancellation)
-    {
-        var next = decision.Control;
-        var values = new JsonObject
-        {
-            [":idle_since"] = next.IdleSince, [":idle_checks"] = next.IdleChecks, [":starved_since"] = next.StarvedSince,
-            [":failed"] = next.FailedLaunches, [":target"] = decision.Target, [":reason"] = decision.Reason, [":now"] = now,
-            [":next"] = next.Revision + 1, [":paused"] = next.Paused,
-        };
-        string condition;
-        if (exists)
-        {
-            condition = "revision=:revision";
-            values[":revision"] = next.Revision;
-        }
-        else condition = "attribute_not_exists(job_id)";
-        try
-        {
-            await dynamo.UpdateItemAsync(new UpdateItemRequest
-            {
-                TableName = table, Key = Key(), ConditionExpression = condition,
-                UpdateExpression = "SET idle_since=:idle_since, idle_checks=:idle_checks, starved_since=:starved_since, failed_launches=:failed, " +
-                    "target=:target, reason=:reason, decided_at=:now, revision=:next, paused=if_not_exists(paused, :paused)",
-                ExpressionAttributeValues = Attributes(values),
-            }, cancellation);
-            return true;
-        }
-        catch (ConditionalCheckFailedException) { return false; }
-    }
-
-    internal static Dictionary<string, AttributeValue> Key() => Attributes(new JsonObject { ["owner"] = ControlOwner, ["job_id"] = ControlId });
-
-    private static JsonObject Report(CapacityDemand demand, CapacityFleet fleet, CapacityDecision decision, bool applied, string reason) => new()
+    private static CapacityReport Report(CapacityDemand demand, CapacityFleet fleet, CapacityDecision decision, bool applied, string reason) => new()
     {
         // One JSON line per reconciliation; CloudWatch metric filters on the controller log group turn these fields into metrics.
-        ["event"] = "book_capacity", ["reason"] = reason, ["applied"] = applied, ["paused"] = decision.Control.Paused,
-        ["failed_launches"] = decision.Control.FailedLaunches, ["desired"] = applied ? decision.Target : fleet.Desired,
-        ["tasks"] = fleet.Tasks, ["runnable"] = demand.Runnable, ["leased"] = demand.Leased,
-        ["idle_compute"] = decision.IdleCompute ? 1 : 0, ["starved"] = decision.Starved ? 1 : 0,
+        Reason = reason, Applied = applied, Paused = decision.Control.Paused, FailedLaunches = decision.Control.FailedLaunches,
+        Desired = applied ? decision.Target : fleet.Desired, Tasks = fleet.Tasks, Runnable = demand.Runnable, Leased = demand.Leased,
+        IdleCompute = decision.IdleCompute ? 1 : 0, Starved = decision.Starved ? 1 : 0,
     };
 }

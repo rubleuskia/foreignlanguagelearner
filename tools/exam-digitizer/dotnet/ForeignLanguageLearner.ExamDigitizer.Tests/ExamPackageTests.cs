@@ -49,28 +49,30 @@ public sealed class ExamPackageTests : IDisposable
         var second = Path.Combine(area.FullName, "second");
         var one = await ExamPackageBuilder.Build(profile, source, first, null, false, true, default);
         var two = await ExamPackageBuilder.Build(profile, source, second, null, false, true, default);
-        Assert.True(JsonNode.DeepEquals(one, two));
+        Assert.Equal(ExamJson.Print(one), ExamJson.Print(two));
         var report = Read<JsonObject>(Path.Combine(first, "evidence/content-review.json"));
         Assert.Equal(new[] { "evidence/content-review/paper/page-001.png", "evidence/content-review/keys/page-001.png" },
             report["rendered_pages"]!.AsArray().Select(image => image!["path"]!.ToString()));
         Assert.Equal("paper", File.ReadAllText(Path.Combine(first, "evidence/content-review/paper/page-001.png")));
         Assert.Equal("keys", File.ReadAllText(Path.Combine(first, "evidence/content-review/keys/page-001.png")));
         var exam = Read<JsonObject>(Path.Combine(first, "exam.json"));
-        var grade = ExamPreview.Grade(exam, new JsonObject
+        var grade = ExamPreview.Grade(exam, GradeRequest(new JsonObject
         {
             ["revision"] = exam["revision"]!.DeepClone(), ["responses"] = new JsonObject { ["exact"] = "żółw", ["ai"] = "próba" },
-        });
-        var section = grade["sections"]![0]!.AsObject();
-        Assert.Equal(100, section["objective_score_units"]!.GetValue<int>());
-        Assert.Null(section["score_units"]);
-        Assert.Equal("pending_ai", section["items"]![1]!["status"]!.ToString());
-        Assert.Throws<ExamException>(() => ExamPreview.Grade(exam, new JsonObject
+        }));
+        var section = grade.Sections[0];
+        Assert.Equal(100, section.ObjectiveScoreUnits);
+        Assert.Null(section.ScoreUnits);
+        Assert.Equal(ItemGradeStatus.PendingAi, section.Items[1].Status);
+        Assert.Throws<ExamException>(() => ExamPreview.Grade(exam, GradeRequest(new JsonObject
         {
             ["revision"] = exam["revision"]!.DeepClone(), ["responses"] = new JsonObject { ["exact"] = new JsonArray("żółw") },
-        }));
+        })));
         File.AppendAllText(Path.Combine(first, "sources", "paper.pdf"), "changed");
-        Assert.Throws<InvalidDataException>(() => ExamPackageValidation.Validate(exam, first));
+        Assert.Throws<InvalidDataException>(() => ExamPackageValidation.Check(exam, first));
     }
+
+    private static PreviewGradeRequest GradeRequest(JsonObject body) => Exams.ExamJson.Read<PreviewGradeRequest>(body);
 
     private static JsonObject Profile() => JsonNode.Parse("""
         {"id":"test-exam","title":"Egzamin","language":"pl","level":"B1","audience":"adults",

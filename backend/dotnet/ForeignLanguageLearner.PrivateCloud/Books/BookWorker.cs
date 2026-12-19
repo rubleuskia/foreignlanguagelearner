@@ -1,14 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Amazon;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.SQS;
 using Amazon.SQS.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 using static ForeignLanguageLearner.PrivateCloud.OperatorFunctions;
 
 namespace ForeignLanguageLearner.PrivateCloud;
@@ -75,11 +72,8 @@ internal sealed class BookWorker
                         catch (Exception error) when (!stopped.IsCancellationRequested)
                         {
                             // The type only: messages can carry provider URLs or request details.
-                            Console.WriteLine(new System.Text.Json.Nodes.JsonObject
-                            {
-                                ["event"] = "book_worker_retry", ["error"] = error.GetType().Name,
-                                ["code"] = (error as Amazon.Runtime.AmazonServiceException)?.ErrorCode ?? (error as CloudException)?.Code,
-                            }.ToJsonString());
+                            Console.WriteLine(PrivateCloudJson.Serialize(new WorkerRetryLog(error.GetType().Name,
+                                (error as Amazon.Runtime.AmazonServiceException)?.ErrorCode ?? (error as CloudException)?.Code)));
                         }
                     }
                 }
@@ -96,25 +90,23 @@ internal sealed class BookWorker
     }
 
     private async Task<bool> Paused(CancellationToken cancellation) =>
-        (await BookCapacityController.Load(Dynamo, jobsTable, cancellation)).Control.Paused;
+        (await new BookRepository(Dynamo, jobsTable, Clock).LoadControl(cancellation)).Control.Paused;
 
     private async Task Handle(BookRepository repository, CatalogWorker catalog, IAmazonSQS sqs, TaskProtection protection, Message message,
         CancellationToken stopped)
     {
-        using var decoded = JsonDocument.Parse(message.Body);
-        var pointer = decoded.RootElement;
-        if (pointer.Text("owner") != BookRepository.Owner || pointer.Text("bucket") != bucket ||
-            pointer.Text("job_id") is not { } id || !BookRepository.IsHash(id))
+        var pointer = BookQueueMessage.Read(message.Body);
+        if (pointer.Owner != BookRepository.Owner || pointer.Bucket != bucket || pointer.JobId is not { } id || !BookRepository.IsHash(id))
             throw new InvalidDataException("Invalid queue pointer");
         var row = await repository.Get(id, stopped);
-        if (BookRepository.IsTerminal(row.Text("status")))
+        if (row.Status.IsTerminal())
         {
             await Acknowledge();
             return;
         }
-        var kind = row["kind"]?.ToString() ?? "upload";
-        if (pointer.Text("key") != BookRepository.InputKey(row) || pointer.Text("version_id") != row["input_version"]?.ToString() ||
-            (pointer.Text("kind") ?? "upload") != kind)
+        var kind = row.EffectiveKind;
+        if (pointer.Key != BookRepository.InputKey(row) || pointer.VersionId != row.InputVersion ||
+            (pointer.Kind ?? PrivateCloudJson.Name(BookJobKind.Upload)) != PrivateCloudJson.Name(kind))
             throw new InvalidDataException("Invalid queue input identity");
 
         if (await Paused(stopped))
@@ -133,34 +125,30 @@ internal sealed class BookWorker
         var scratch = Directory.CreateTempSubdirectory("book-alignment-");
         try
         {
-            if (kind == "catalog_refresh")
+            if (kind == BookJobKind.CatalogRefresh)
             {
-                var count = await catalog.Refresh(jobsTable, claim, Progress, cancellation);
-                await repository.Change(current, "succeeded", 100, new JsonObject { ["catalog_count"] = count, ["lease_until"] = 0 }, cancellation);
+                var count = await catalog.Refresh(repository, claim, Progress, cancellation);
+                await repository.CompleteRefresh(current, count, cancellation);
                 return;
             }
-            var source = kind == "catalog_import" ? await catalog.StageBook(claim["source_book"]!.AsObject(), scratch.FullName, Progress, cancellation)
+            var source = kind == BookJobKind.CatalogImport
+                ? await catalog.StageBook(claim.SourceBook ?? throw new InvalidDataException("Missing DynamoDB record field source_book"),
+                    scratch.FullName, Progress, cancellation)
                 : await DownloadInput(claim, scratch.FullName, cancellation);
-            var (file, review) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, current, kind, Progress, cancellation);
-            await Progress("publishing", 95);
+            var (file, review) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress, cancellation);
+            await Progress(BookJobStatus.Publishing, 95);
             var artifact = await Publish(current, kind, file, cancellation);
-            await repository.Change(current, review ? "succeeded_with_review" : "succeeded", 100, new JsonObject
-            {
-                ["result"] = artifact, ["requires_review"] = review, ["lease_until"] = 0,
-            }, cancellation);
+            await repository.Succeed(current, artifact, review, cancellation);
         }
         catch (CloudException error) when (TerminalErrors.Contains(error.Code) && !cancellation.IsCancellationRequested)
         {
-            await repository.Change(current, "failed", (int)current.Number("progress"),
-                new JsonObject { ["error_code"] = error.Code, ["lease_until"] = 0 }, cancellation);
-            if (kind == "catalog_import" && error.Code is "SOURCE_UNAVAILABLE" or "SOURCE_CHANGED")
+            await repository.Fail(current, error.Code, cancellation);
+            if (kind == BookJobKind.CatalogImport && error.Code is "SOURCE_UNAVAILABLE" or "SOURCE_CHANGED")
                 await RefreshStaleCatalog(repository, error.Code, cancellation);
         }
         catch (Exception) when (!cancellation.IsCancellationRequested)
         {
-            if (current.Number("attempts") >= 3)
-                await repository.Change(current, "failed", (int)current.Number("progress"),
-                    new JsonObject { ["error_code"] = "INFRASTRUCTURE_FAILURE", ["lease_until"] = 0 }, cancellation);
+            if (current.Attempts >= 3) await repository.Fail(current, "INFRASTRUCTURE_FAILURE", cancellation);
             throw;
         }
         finally
@@ -172,10 +160,9 @@ internal sealed class BookWorker
         }
 
         Task Acknowledge() => sqs.DeleteMessageAsync(queue, message.ReceiptHandle, stopped);
-        async Task Progress(string status, int percentage)
+        async Task Progress(BookJobStatus status, int percentage)
         {
-            if (current.Text("status") != status || current.Number("progress") != percentage)
-                current = await repository.Change(current, status, percentage, new JsonObject { ["lease_until"] = repository.Now + 180 }, cancellation);
+            if (current.Status != status || current.Progress != percentage) current = await repository.Advance(current, status, percentage, cancellation);
         }
     }
 
@@ -185,15 +172,15 @@ internal sealed class BookWorker
         try
         {
             if (await CatalogApi.RefreshStaleCatalog(repository, TimeSpan.FromHours(6), cancellation))
-                Console.WriteLine(new System.Text.Json.Nodes.JsonObject { ["event"] = "catalog_refresh_requested", ["reason"] = reason }.ToJsonString());
+                Console.WriteLine(PrivateCloudJson.Serialize(new CatalogRefreshLog("catalog_refresh_requested", Reason: reason)));
         }
         catch (Exception error) when (!cancellation.IsCancellationRequested)
         {
-            Console.WriteLine(new System.Text.Json.Nodes.JsonObject { ["event"] = "catalog_refresh_request_failed", ["error"] = error.GetType().Name }.ToJsonString());
+            Console.WriteLine(PrivateCloudJson.Serialize(new CatalogRefreshLog("catalog_refresh_request_failed", Error: error.GetType().Name)));
         }
     }
 
-    private static async Task MaintainLease(BookRepository repository, TaskProtection protection, JsonObject claim, CancellationTokenSource working)
+    private static async Task MaintainLease(BookRepository repository, TaskProtection protection, BookJob claim, CancellationTokenSource working)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
         var protectedAt = DateTimeOffset.UtcNow;
@@ -215,26 +202,26 @@ internal sealed class BookWorker
         }
     }
 
-    private async Task<string> DownloadInput(JsonObject row, string root, CancellationToken cancellation)
+    private async Task<string> DownloadInput(BookJob row, string root, CancellationToken cancellation)
     {
         var key = BookRepository.InputKey(row);
-        var version = row.Text("input_version");
+        var version = row.InputVersion ?? throw new InvalidDataException("Missing DynamoDB record field input_version");
         var stored = await S3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = bucket, Key = key, VersionId = version }, cancellation);
-        var expected = row.Number("size_bytes");
+        var expected = row.SizeBytes ?? throw new InvalidDataException("Missing DynamoDB record field size_bytes");
         if (stored.ContentLength is <= 0 or > BookRepository.ArchiveLimit || stored.ContentLength != expected)
             throw new CloudException("INPUT_TOO_LARGE", 413);
         using var incoming = await S3.GetObjectAsync(new GetObjectRequest { BucketName = bucket, Key = key, VersionId = version }, cancellation);
         var output = Path.Combine(root, "input.zip");
         var (bytes, hash) = await WolneLekturySource.Copy(incoming.ResponseStream, output, BookRepository.ArchiveLimit, null, cancellation);
-        if (bytes != expected || hash != row.Text("sha256")) throw new CloudException("CHECKSUM_MISMATCH", 409);
+        if (bytes != expected || hash != (row.Sha256 ?? throw new InvalidDataException("Missing DynamoDB record field sha256"))) throw new CloudException("CHECKSUM_MISMATCH", 409);
         return output;
     }
 
-    private async Task<JsonObject> Publish(JsonObject row, string kind, string file, CancellationToken cancellation)
+    private async Task<BookArtifact> Publish(BookJob row, BookJobKind kind, string file, CancellationToken cancellation)
     {
-        var id = row.Text("job_id");
-        var lease = row.Text("lease_token");
-        var fromCatalog = kind == "catalog_import";
+        var id = row.JobId;
+        var lease = row.LeaseToken ?? throw new InvalidDataException("Missing DynamoDB record field lease_token");
+        var fromCatalog = kind == BookJobKind.CatalogImport;
         var key = fromCatalog ? $"library/catalog-results/{id}/{lease}/book.book.zip" : $"books/{BookRepository.Owner}/{id}/{lease}/book.book.zip";
         await using var stream = File.OpenRead(file);
         var hash = await SHA256.HashDataAsync(stream, cancellation);
@@ -246,6 +233,6 @@ internal sealed class BookWorker
             ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256, InputStream = stream,
         }, cancellation);
         if (string.IsNullOrEmpty(result.VersionId) || result.VersionId == "null") throw new IOException("Book archive needs a version-pinned S3 object");
-        return new JsonObject { ["key"] = key, ["version_id"] = result.VersionId, ["bytes"] = bytes, ["sha256"] = Convert.ToHexStringLower(hash) };
+        return new BookArtifact { Key = key, VersionId = result.VersionId, Bytes = bytes, Sha256 = Convert.ToHexStringLower(hash) };
     }
 }

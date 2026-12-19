@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -20,22 +21,13 @@ public sealed class AppleIdentityTokens(HttpClient http, TimeProvider clock)
 
     public async Task<AppleIdentityEvent> VerifyEvent(string signed, IReadOnlyList<string> audiences, CancellationToken cancellation)
     {
-        var payload = await Verify(signed, audiences, requireExpiration: false, cancellation);
-        var item = payload.Child("events");
-        if (item.ValueKind == JsonValueKind.String)
-        {
-            try
-            {
-                using var json = JsonDocument.Parse(item.GetString()!);
-                item = json.RootElement.Clone();
-            }
-            catch (JsonException) { throw new CloudException("INVALID_APPLE_IDENTITY"); }
-        }
-        var type = item.Text("type");
+        var payload = await Verify<AppleEventToken>(signed, audiences, requireExpiration: false, cancellation);
+        var item = payload.Events ?? new AppleEventClaim();
+        var type = item.Type;
         if (type is null || !EventTypes.Contains(type)) throw new CloudException("UNSUPPORTED_IDENTITY_EVENT");
-        var subject = item.Text("sub");
-        var tokenId = payload.Text("jti");
-        var occurred = item.Integer("event_time");
+        var subject = item.Subject;
+        var tokenId = payload.TokenId;
+        var occurred = item.EventTime;
         if (string.IsNullOrEmpty(subject) || subject.EnumerateRunes().Count() > 256 ||
             string.IsNullOrEmpty(tokenId) || tokenId.EnumerateRunes().Count() > 512 ||
             occurred is not > 0 || occurred > clock.GetUtcNow().ToUnixTimeSeconds() + 60)
@@ -45,11 +37,12 @@ public sealed class AppleIdentityTokens(HttpClient http, TimeProvider clock)
 
     public async Task<string> VerifySubject(string signed, string audience, CancellationToken cancellation)
     {
-        var payload = await Verify(signed, [audience], requireExpiration: true, cancellation);
-        return payload.Text("sub") is { Length: > 0 } subject ? subject : throw new CloudException("INVALID_APPLE_IDENTITY");
+        var payload = await Verify<AppleSubjectToken>(signed, [audience], requireExpiration: true, cancellation);
+        return payload.Subject is { Length: > 0 } subject ? subject : throw new CloudException("INVALID_APPLE_IDENTITY");
     }
 
-    private async Task<JsonElement> Verify(string signed, IReadOnlyList<string> audiences, bool requireExpiration, CancellationToken cancellation)
+    private async Task<T> Verify<T>(string signed, IReadOnlyList<string> audiences, bool requireExpiration, CancellationToken cancellation)
+        where T : AppleIdentityToken
     {
         try
         {
@@ -70,10 +63,10 @@ public sealed class AppleIdentityTokens(HttpClient http, TimeProvider clock)
                     (!notBefore.HasValue || !expires.HasValue || notBefore <= expires),
             });
             if (!valid.IsValid) throw new CloudException("INVALID_APPLE_IDENTITY");
-            using var json = JsonDocument.Parse(Base64UrlEncoder.DecodeBytes(token.EncodedPayload));
-            if (json.RootElement.Integer("iat") is not { } issued || issued > now.ToUnixTimeSeconds() + 5)
+            var payload = JsonSerializer.Deserialize<T>(Base64UrlEncoder.DecodeBytes(token.EncodedPayload), CloudJsonOptions.Wire);
+            if (payload?.IssuedAt is not { } issued || issued > now.ToUnixTimeSeconds() + 5)
                 throw new CloudException("INVALID_APPLE_IDENTITY");
-            return json.RootElement.Clone();
+            return payload;
         }
         catch (Exception error) when (error is JsonException or FormatException or ArgumentException or SecurityTokenException)
         {
@@ -120,11 +113,11 @@ public sealed class AppleConsent(HttpClient http, AppleIdentityTokens tokens, Ti
         {
             ["client_id"] = clientId, ["client_secret"] = secret, ["grant_type"] = "authorization_code", ["code"] = code,
         }, cancellation);
-        var subject = await tokens.VerifySubject(value.Text("id_token") ?? "", clientId, cancellation);
+        var subject = await tokens.VerifySubject(value?.IdToken ?? "", clientId, cancellation);
         if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(subject), Encoding.UTF8.GetBytes(appleSubject)))
             throw new CloudException("APPLE_ACCOUNT_CONFLICT", 409);
-        var refresh = value.Text("refresh_token");
-        var token = string.IsNullOrEmpty(refresh) ? value.Text("access_token") : refresh;
+        var refresh = value?.RefreshToken;
+        var token = string.IsNullOrEmpty(refresh) ? value?.AccessToken : refresh;
         if (token is not { Length: > 0 and <= 8192 }) throw new CloudException("INVALID_APPLE_IDENTITY");
         return new Dictionary<string, string>
         {
@@ -140,15 +133,22 @@ public sealed class AppleConsent(HttpClient http, AppleIdentityTokens tokens, Ti
         using var key = ECDsa.Create();
         key.ImportFromPem(privateKey);
         var now = clock.GetUtcNow().UtcDateTime;
+        // The default CryptoProviderFactory caches signature providers by the key's thumbprint, so a provider holding this ECDsa would
+        // outlive it and be reused, already disposed, by the next secret signed with the same private key in a warm Lambda.
+        // A factory without that cache creates and releases the provider within CreateToken, while the key is still alive.
+        var signingKey = new ECDsaSecurityKey(key)
+        {
+            KeyId = keyId, CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false },
+        };
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = teamId, Audience = AppleIdentityTokens.Issuer, IssuedAt = now, Expires = now.AddMinutes(5),
             Claims = new Dictionary<string, object> { ["sub"] = clientId },
-            SigningCredentials = new SigningCredentials(new ECDsaSecurityKey(key) { KeyId = keyId }, SecurityAlgorithms.EcdsaSha256),
+            SigningCredentials = new SigningCredentials(signingKey, SecurityAlgorithms.EcdsaSha256),
         });
     }
 
-    private async Task<JsonElement> Post(string path, IReadOnlyDictionary<string, string> fields, CancellationToken cancellation)
+    private async Task<AppleTokenResponse?> Post(string path, IReadOnlyDictionary<string, string> fields, CancellationToken cancellation)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         deadline.CancelAfter(TimeSpan.FromSeconds(8));
@@ -160,9 +160,7 @@ public sealed class AppleConsent(HttpClient http, AppleIdentityTokens tokens, Ti
             if (path == "token" && response.StatusCode == HttpStatusCode.BadRequest) throw new CloudException("APPLE_REAUTH_REQUIRED");
             response.EnsureSuccessStatusCode();
             var raw = await CloudHttp.ReadBounded(response.Content, 32_768, deadline.Token);
-            if (raw.Length == 0) return default;
-            using var json = JsonDocument.Parse(raw);
-            return json.RootElement.Clone();
+            return raw.Length == 0 ? null : CloudJson.ReadObject<AppleTokenResponse>(raw);
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw AppleIdentityTokens.Unavailable(); }
         catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException or JsonException)
@@ -190,4 +188,56 @@ public static class CloudHttp
         }
         return output.ToArray();
     }
+}
+
+/// <summary>Claims of an Apple-signed identity token that every verification reads.</summary>
+internal abstract record AppleIdentityToken
+{
+    [JsonPropertyName("iat"), JsonConverter(typeof(LooseInt64Converter))] public long? IssuedAt { get; init; }
+}
+
+/// <summary>Sign in with Apple server-to-server notification token.</summary>
+internal sealed record AppleEventToken : AppleIdentityToken
+{
+    [JsonPropertyName("jti"), JsonConverter(typeof(LooseStringConverter))] public string? TokenId { get; init; }
+    /// <summary>The event, sent as an object or as a string holding its JSON.</summary>
+    [JsonPropertyName("events"), JsonConverter(typeof(AppleEventClaimConverter))] public AppleEventClaim? Events { get; init; }
+}
+
+/// <summary>Identity token returned by the Apple token endpoint.</summary>
+internal sealed record AppleSubjectToken : AppleIdentityToken
+{
+    [JsonPropertyName("sub"), JsonConverter(typeof(LooseStringConverter))] public string? Subject { get; init; }
+}
+
+internal sealed record AppleEventClaim
+{
+    [JsonPropertyName("type"), JsonConverter(typeof(LooseStringConverter))] public string? Type { get; init; }
+    [JsonPropertyName("sub"), JsonConverter(typeof(LooseStringConverter))] public string? Subject { get; init; }
+    [JsonPropertyName("event_time"), JsonConverter(typeof(LooseInt64Converter))] public long? EventTime { get; init; }
+}
+
+/// <summary>Reads the <c>events</c> claim: an object, or a string holding JSON (malformed JSON fails the token). Any other value
+/// reads as an empty event.</summary>
+internal sealed class AppleEventClaimConverter : JsonConverter<AppleEventClaim?>
+{
+    public override AppleEventClaim? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.StartObject) return JsonSerializer.Deserialize<AppleEventClaim>(ref reader, options);
+        if (reader.TokenType == JsonTokenType.String)
+            return CloudJson.ReadObject<AppleEventClaim>(Encoding.UTF8.GetBytes(reader.GetString()!), options) ?? new AppleEventClaim();
+        reader.Skip();
+        return new AppleEventClaim();
+    }
+
+    public override void Write(Utf8JsonWriter writer, AppleEventClaim? value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>Response of the Apple <c>/auth/token</c> endpoint.</summary>
+internal sealed record AppleTokenResponse
+{
+    [JsonPropertyName("id_token"), JsonConverter(typeof(LooseStringConverter))] public string? IdToken { get; init; }
+    [JsonPropertyName("refresh_token"), JsonConverter(typeof(LooseStringConverter))] public string? RefreshToken { get; init; }
+    [JsonPropertyName("access_token"), JsonConverter(typeof(LooseStringConverter))] public string? AccessToken { get; init; }
 }

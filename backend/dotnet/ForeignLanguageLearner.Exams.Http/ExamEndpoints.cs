@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using ForeignLanguageLearner.Exams;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -23,14 +24,18 @@ public static class ExamEndpoints
         routes.MapGet("/exams/{id}/revisions/{revision}", (string id, string revision, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, _ => service.StudentPackage(id, revision, ct)));
         routes.MapGet("/exams/{id}/revisions/{revision}/sources/{sourceId}/download", (string id, string revision, string sourceId, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, _ => service.PublicDownload(id, revision, sourceId, ct)));
         routes.MapGet("/exam-attempts", (ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.ListAttempts(owner, ct)));
-        routes.MapPost("/exam-attempts", (JsonObject body, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.CreateAttempt(owner, body, ct)));
+        routes.MapPost("/exam-attempts", (JsonObject body, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.CreateAttempt(owner, CreateAttemptRequest.Read(body), ct)));
         routes.MapGet("/exam-attempts/{id}", (string id, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.GetAttempt(owner, id, ct)));
-        routes.MapPut("/exam-attempts/{id}", (string id, JsonObject body, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.Mutate(owner, id, body, false, ct)));
-        routes.MapPost("/exam-attempts/{id}/submit", (string id, JsonObject body, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.Mutate(owner, id, body, true, ct)));
+        routes.MapPut("/exam-attempts/{id}", (string id, JsonObject body, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.Mutate(owner, id, AttemptChangeRequest.Read(body), false, ct)));
+        routes.MapPost("/exam-attempts/{id}/submit", (string id, JsonObject body, ExamApplicationService service, ClaimsPrincipal user, CancellationToken ct) => Run(user, owner => service.Mutate(owner, id, AttemptChangeRequest.Read(body), true, ct)));
         return routes;
     }
 
-    private static async Task<IResult> Run(ClaimsPrincipal user, Func<string, Task<JsonObject>> operation)
+    // Responses use the host's JSON options (relaxed escaping of non-ASCII text), which are part of the wire format; every
+    // response model names its fields explicitly, so the host's naming policy does not apply.
+    // Request bodies are bound as JsonObject: the change digest covers the client's exact payload, and binding failures keep the
+    // host's error handling. Each body is read into its typed request at once.
+    private static async Task<IResult> Run<T>(ClaimsPrincipal user, Func<string, Task<T>> operation)
     {
         try
         {
@@ -39,11 +44,10 @@ public static class ExamEndpoints
             if (string.IsNullOrWhiteSpace(owner)) throw new ExamException("UNAUTHORIZED", 401);
             return Results.Json(await operation(owner));
         }
-        catch (ExamException error)
-        {
-            var detail = new JsonObject { ["code"] = error.Code };
-            if (error.Details is not null && error.Details.Count != 0) detail["details"] = error.Details.DeepClone();
-            return Results.Json(new JsonObject { ["error"] = detail }, statusCode: error.Status);
-        }
+        catch (ExamException error) { return Error(error.Code, error.Status, error.Details); }
     }
+
+    /// <summary>The contract's error body (<see cref="ExamErrorBody"/>); absent details are omitted.</summary>
+    public static IResult Error(string code, int status, ExamErrorDetails? details = null) =>
+        Results.Json(ExamErrorBody.From(code, details), statusCode: status);
 }

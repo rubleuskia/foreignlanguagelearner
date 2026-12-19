@@ -1,0 +1,163 @@
+using System.Globalization;
+using Amazon.CDK;
+using Amazon.CDK.AWS.Apigatewayv2;
+using Amazon.CDK.AwsApigatewayv2Authorizers;
+using Amazon.CDK.AwsApigatewayv2Integrations;
+using Amazon.CDK.AWS.CloudWatch;
+using Amazon.CDK.AWS.Cognito;
+using Amazon.CDK.AWS.DynamoDB;
+using Amazon.CDK.AWS.Lambda;
+using Amazon.CDK.AWS.Logs;
+using Amazon.CDK.AWS.S3;
+using Amazon.CDK.AWS.SecretsManager;
+using Amazon.CDK.AWS.SNS;
+using HttpMethod = Amazon.CDK.AWS.Apigatewayv2.HttpMethod;
+
+namespace ForeignLanguageLearner.Infrastructure;
+
+// Plain builders creating resources in the stack scope with their original construct IDs, so logical IDs stay unchanged and the
+// retained user pool and table are not replaced.
+
+/// <summary>Admin-provisioned operator user pool with a strong password policy and an SRP/password client without OAuth.</summary>
+internal sealed class OperatorSignIn
+{
+    public UserPool Pool { get; }
+    public UserPoolClient Client { get; }
+
+    public OperatorSignIn(Stack scope)
+    {
+        Pool = new UserPool(scope, "OperatorPool", new UserPoolProps
+        {
+            SelfSignUpEnabled = false, SignInAliases = new SignInAliases { Username = true }, SignInCaseSensitive = true,
+            AccountRecovery = AccountRecovery.NONE, DeletionProtection = true, RemovalPolicy = RemovalPolicy.RETAIN,
+            PasswordPolicy = new PasswordPolicy
+            {
+                MinLength = 14, RequireDigits = true, RequireLowercase = true, RequireUppercase = true, RequireSymbols = true,
+            },
+        });
+        Client = Pool.AddClient("OperatorClient", new UserPoolClientOptions
+        {
+            GenerateSecret = false, PreventUserExistenceErrors = true, EnableTokenRevocation = true, DisableOAuth = true,
+            AuthFlows = new AuthFlow { UserSrp = true, UserPassword = true }, AccessTokenValidity = Duration.Minutes(15),
+            IdTokenValidity = Duration.Minutes(15),
+            // Cloud Control keeps an operator session for smoke checks; one sign-in per month. Access tokens stay 15 minutes.
+            RefreshTokenValidity = Duration.Days(30),
+        });
+    }
+}
+
+internal static class OperatorStorage
+{
+    /// <summary>Retained operator request table; entries expire through <c>delete_after</c>, so no point-in-time recovery.</summary>
+    public static Table Requests(Stack scope) => new(scope, "OperatorRequests", new TableProps
+    {
+        PartitionKey = new Amazon.CDK.AWS.DynamoDB.Attribute { Name = "id", Type = AttributeType.STRING },
+        BillingMode = BillingMode.PAY_PER_REQUEST, Encryption = TableEncryption.AWS_MANAGED, TimeToLiveAttribute = "delete_after",
+        RemovalPolicy = RemovalPolicy.RETAIN, PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = false },
+    });
+}
+
+internal static class OperatorEnvironment
+{
+    /// <summary>Environment shared by the operator Lambda and the operator alignment and book Lambdas.</summary>
+    public static Dictionary<string, string> Common(OperatorOptions options, OperatorSignIn signIn, Table table) => new()
+    {
+        ["JWT_ISSUER"] = signIn.Pool.UserPoolProviderUrl, ["JWT_CLIENT_ID"] = signIn.Client.UserPoolClientId,
+        ["OPERATOR_USERNAME"] = options.Username, ["OPERATOR_TABLE"] = table.TableName,
+        ["DAILY_MODEL_LIMIT"] = options.DailyModelLimit.ToString(CultureInfo.InvariantCulture),
+        ["OPERATOR_ALIGNMENT"] = options.AlignmentEnabled ? "true" : "false",
+    };
+}
+
+/// <summary>The operator HTTP API with its JWT authorizer, stage throttling and access logs, and the operator routes.</summary>
+internal sealed class OperatorHttpApi
+{
+    private static readonly (HttpMethod Method, string Path)[] Routes =
+    [
+        (HttpMethod.GET, "/v1/library/books"), (HttpMethod.GET, "/v1/library/books/{id}/download"), (HttpMethod.GET, "/v1/health"),
+        (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
+        (HttpMethod.GET, "/v1/requests/{id}"), (HttpMethod.GET, "/v1/requests/by-key/{key}"),
+    ];
+
+    public HttpApi Api { get; }
+    public HttpJwtAuthorizer Authorizer { get; }
+
+    public OperatorHttpApi(Stack scope, OperatorSignIn signIn)
+    {
+        Api = new HttpApi(scope, "OperatorApi");
+        Authorizer = new HttpJwtAuthorizer("OperatorJwt", signIn.Pool.UserPoolProviderUrl,
+            new HttpJwtAuthorizerProps { JwtAudience = [signIn.Client.UserPoolClientId] });
+        var stage = HttpApiStage.Throttle(Api, burst: 4, rate: 2);
+        HttpApiStage.LogAccess(stage, new LogGroup(scope, "AccessLogs", new LogGroupProps { Retention = RetentionDays.ONE_WEEK }));
+    }
+
+    public void AddRoutes(Function handler)
+    {
+        var integration = new HttpLambdaIntegration("OperatorIntegration", handler);
+        foreach (var (method, path) in ExamWebStack.Routes.Concat(CloudTranslationStack.AssessmentRoutes).Concat(Routes))
+            Api.AddRoutes(new AddRoutesOptions
+            {
+                Path = path, Methods = [method], Authorizer = Authorizer, AuthorizationScopes = [OperatorStack.ScopeName], Integration = integration,
+            });
+    }
+}
+
+internal sealed record OperatorHandlerProps
+{
+    public required Code Code { get; init; }
+    public required IReadOnlyDictionary<string, string> Environment { get; init; }
+    public required Table Table { get; init; }
+    public required OperatorOptions Options { get; init; }
+}
+
+/// <summary>The operator Lambda with its log group, read access to the persistent book library, exam storage, the request table
+/// and the model provider key.</summary>
+internal sealed class OperatorHandler
+{
+    public Function Function { get; }
+    public LogGroup Logs { get; }
+
+    public OperatorHandler(Stack scope, OperatorHandlerProps props)
+    {
+        Logs = new LogGroup(scope, "HandlerLogs", new LogGroupProps { Retention = RetentionDays.ONE_WEEK });
+        Function = new Function(scope, "OperatorHandler", new FunctionProps
+        {
+            Runtime = Runtime.PROVIDED_AL2023, Code = props.Code, Handler = "Operator", MemorySize = 256,
+            Timeout = Duration.Seconds(28), ReservedConcurrentExecutions = 2,
+            Environment = new Dictionary<string, string>(props.Environment), LogGroup = Logs,
+        });
+        var library = Bucket.FromBucketName(scope, "BookLibrary", $"fll-book-library-{scope.Account}-{scope.Region}");
+        Function.AddEnvironment("BOOK_LIBRARY_BUCKET", library.BucketName);
+        library.GrantRead(Function, "library/*");
+        new CfnOutput(scope, "BookLibraryBucket", new CfnOutputProps { Value = library.BucketName });
+        props.Table.GrantReadWriteData(Function);
+        new ExamStorage(scope, "Exams").Bind(Function);
+        Function.AddEnvironment("OPENAI_SECRET_ARN", props.Options.OpenAiSecretArn);
+        Secret.FromSecretCompleteArn(scope, "OpenAIKey", props.Options.OpenAiSecretArn).GrantRead(Function);
+    }
+}
+
+/// <summary>Operator alarm topic, model and API metric filters on the handler log, and the error, throttle and latency alarms.</summary>
+internal sealed class OperatorMonitoring
+{
+    public Topic Topic { get; }
+
+    public OperatorMonitoring(Stack scope, OperatorHandler handler, HttpApi api)
+    {
+        Topic = new Topic(scope, "OperatorAlarms");
+        var modelFailures = Filter("ModelFailures", "model_failed", "1");
+        var apiFailures = Filter("ApiFailures", "operator_api_error", "1");
+        var modelLatency = Filter("ModelLatency", "model_completed", "$.duration_ms", Unit.MILLISECONDS);
+        foreach (var field in new[] { "input_tokens", "output_tokens" }) Filter(field, "model_completed", $"$.{field}");
+        IMetric[] metrics = [handler.Function.MetricErrors(), handler.Function.MetricThrottles(), api.MetricServerError(),
+            modelFailures.Metric(), apiFailures.Metric()];
+        for (var index = 0; index < metrics.Length; index++) CloudResources.Alarm(scope, $"Alarm{index}", metrics[index], Topic);
+        CloudResources.Alarm(scope, "ModelLatencyAlarm", modelLatency.Metric(new MetricOptions { Statistic = "Maximum" }), Topic, 20000);
+
+        MetricFilter Filter(string name, string eventName, string value, Unit? unit = null) => new(scope, name, new MetricFilterProps
+        {
+            LogGroup = handler.Logs, FilterPattern = FilterPattern.StringValue("$.event", "=", eventName),
+            MetricNamespace = "FLL/Operator", MetricName = name, MetricValue = value, Unit = unit,
+        });
+    }
+}

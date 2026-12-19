@@ -1,6 +1,7 @@
 using ForeignLanguageLearner.Exams.Packages;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ForeignLanguageLearner.ExamDigitizer;
 using static ForeignLanguageLearner.Exams.Packages.PackageFiles;
@@ -39,7 +40,7 @@ try
     var command = args[0];
     if (args is ["audio-verify", "--alignment-directory", var alignmentDirectory])
     {
-        Console.WriteLine(AudioVerification.Audit(alignmentDirectory).ToJsonString(JsonOptions));
+        Console.WriteLine(ExamJson.Print(AudioVerification.Audit(alignmentDirectory)));
         return 0;
     }
     if (command == "audio-markup")
@@ -48,12 +49,12 @@ try
         var report = await AudioMarkup.Run(Require(flags, "--reference"), Require(flags, "--audio"), Require(flags, "--transcription"),
             Require(flags, "--output"), Require(flags, "--aligner"), flags.GetValueOrDefault("--python", "python3"),
             flags.GetValueOrDefault("--model", "base"), flags.ContainsKey("--locate-only"), cancellation.Token);
-        Console.WriteLine(report.ToJsonString(JsonOptions));
+        Console.WriteLine(ExamJson.Print(report));
         return 0;
     }
     if (args is ["native-gaps", var gapProfile, "--output", var gapOutput])
     {
-        Console.WriteLine((await NativeGaps.Convert(gapProfile, gapOutput, cancellation.Token)).ToJsonString(JsonOptions));
+        Console.WriteLine(ExamJson.Print(await NativeGaps.Convert(gapProfile, gapOutput, cancellation.Token)));
         return 0;
     }
     if (args is ["serve", var previewBundle, .. var previewArguments])
@@ -69,7 +70,7 @@ try
         var flags = Parse(args[1..], ["--profile", "--sources-root", "--output", "--audio-alignment", "--no-render", "--require-native"]);
         var report = await ExamPackageBuilder.Build(Require(flags, "--profile"), Require(flags, "--sources-root"), Require(flags, "--output"),
             flags.GetValueOrDefault("--audio-alignment"), !flags.ContainsKey("--no-render"), flags.ContainsKey("--require-native"), cancellation.Token);
-        Console.WriteLine(report.ToJsonString(JsonOptions));
+        Console.WriteLine(ExamJson.Print(report));
         return 0;
     }
     if (args is ["validate", var bundle, .. var validationArguments])
@@ -77,13 +78,13 @@ try
         var validation = Parse(validationArguments, ["--require-native"]);
         var root = RealPath(bundle);
         var exam = Read<JsonObject>(Inside(root, "exam.json"));
-        var report = ExamPackageValidation.Validate(exam, root);
-        report["presentation"] = PresentationAudit.Examine(exam);
-        if (validation.ContainsKey("--require-native") && report["presentation"]!["tasks_requiring_curation"]!.GetValue<int>() > 0)
+        var structure = ExamPackageValidation.Check(exam, root);
+        var presentation = PresentationAudit.Examine(exam);
+        if (validation.ContainsKey("--require-native") && presentation.TasksRequiringCuration > 0)
             throw new InvalidDataException("Native presentation still requires curation");
         var audioPath = Inside(root, "audio.json");
-        if (File.Exists(audioPath)) report["audio"] = ExamPackageValidation.ValidateAudio(Read<JsonObject>(audioPath), exam);
-        Console.WriteLine(report.ToJsonString(JsonOptions));
+        var alignment = File.Exists(audioPath) ? ExamPackageValidation.CheckAudio(Read<JsonObject>(audioPath), exam) : null;
+        Console.WriteLine(ExamJson.Print(PackageValidationReport.Of(structure, presentation, alignment)));
         return 0;
     }
     if (command == "presentation-audit")
@@ -91,13 +92,10 @@ try
         var flags = Parse(args[1..], ["--packages-root", "--output"]);
         var reportPath = Path.GetFullPath(Require(flags, "--output"));
         var audit = PresentationAudit.Inventory(RealPath(Require(flags, "--packages-root")));
-        WriteJson(reportPath, audit);
-        var minimum = audit["exams"]!.AsArray().Select(exam => exam!["minimum_remaining_tasks"]!.GetValue<int>()).ToArray();
-        Console.WriteLine(Node(new
-        {
-            exams = audit["exam_count"]!.GetValue<int>(), packages = audit["package_count"]!.GetValue<int>(),
-            exams_requiring_curation = minimum.Count(count => count > 0), minimum_remaining_tasks = minimum.Sum(), report = reportPath,
-        }).ToJsonString());
+        ExamJson.Write(reportPath, audit);
+        var minimum = audit.Exams.Select(exam => exam.MinimumRemainingTasks).ToArray();
+        Console.WriteLine(JsonSerializer.Serialize(new PresentationAuditSummary(
+            audit.ExamCount, audit.PackageCount, minimum.Count(count => count > 0), minimum.Sum(), reportPath)));
         return 0;
     }
     if (command is "evidence-init" or "evidence-run" or "evidence-status")
@@ -112,19 +110,18 @@ try
                 throw new ArgumentException("--workers must be between 1 and 4");
             return await batch.Run(workers, render: !evidence.ContainsKey("--no-render"), cancellation.Token);
         }
-        var status = command == "evidence-init" ? batch.Initialize() : batch.Status();
-        Console.WriteLine(status.ToJsonString(JsonOptions));
+        Console.WriteLine(command == "evidence-init" ? ExamJson.Print(batch.Initialize()) : ExamJson.Print(batch.Status()));
         return 0;
     }
     if (command == "extract")
     {
         var extract = Parse(args[1..], ["--sources-root", "--output", "--profile", "--year", "--session", "--level", "--no-render"]);
         var selection = extract.TryGetValue("--profile", out var profile)
-            ? Read<JsonObject>(profile)["source_selection"]?.AsObject() ?? throw new InvalidDataException("Missing source_selection")
-            : new JsonObject { ["year"] = Require(extract, "--year"), ["session"] = Require(extract, "--session"), ["level"] = Require(extract, "--level") };
+            ? Read<ProfileSelection>(profile).SourceSelection ?? throw new InvalidDataException("Missing source_selection")
+            : new SourceSelection(Require(extract, "--year"), Require(extract, "--session"), Require(extract, "--level"));
         var result = await PdfEvidence.Extract(Require(extract, "--sources-root"), selection, Require(extract, "--output"),
             render: !extract.ContainsKey("--no-render"), cancellation.Token);
-        Console.WriteLine(result.ToJsonString());
+        Console.WriteLine(JsonSerializer.Serialize(result));
         return 0;
     }
     var allowed = command switch
@@ -161,7 +158,7 @@ try
     var start = Stopwatch.GetTimestamp();
     await using var engine = await StableTs.Start(python, model, threads, cachedOnly: false, cancellation.Token);
     var recognition = new Recognition(await engine.Transcribe(audio, settings.Language, cancellation.Token));
-    if (recognition.Result["segments"] is not JsonArray { Count: > 0 })
+    if (recognition.Segments is not { Count: > 0 })
         throw new InvalidDataException("Recognition returned no segments");
     if (Digest(audio) != hash) throw new InvalidDataException("Original audio changed during recognition");
 
@@ -175,12 +172,12 @@ try
     {
         WriteJson(resultTemp, recognition.Result);
         var provenance = recognition.Provenance(settings, engine, audio, url, hash, Digest(resultTemp), Stopwatch.GetElapsedTime(start));
-        WriteJson(provenanceTemp, provenance);
+        ExamJson.Write(provenanceTemp, provenance);
         cancellation.Token.ThrowIfCancellationRequested();
         File.Move(resultTemp, output);
         try { File.Move(provenanceTemp, provenanceFile); }
         catch { File.Delete(output); throw; }
-        Console.WriteLine(provenance.ToJsonString(JsonOptions));
+        Console.WriteLine(ExamJson.Print(provenance));
         return 0;
     }
     finally

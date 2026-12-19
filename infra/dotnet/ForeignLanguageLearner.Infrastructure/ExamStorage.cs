@@ -4,10 +4,12 @@ using Amazon.CDK.AWS.IAM;
 using Amazon.CDK.AWS.Lambda;
 using Amazon.CDK.AWS.S3;
 using Constructs;
+using CorsRule = Amazon.CDK.AWS.S3.CorsRule;
 using DynamoAttribute = Amazon.CDK.AWS.DynamoDB.Attribute;
 
 namespace ForeignLanguageLearner.Infrastructure;
 
+/// <summary>Retained exam state table and versioned package bucket, bound to the Lambdas that serve exams.</summary>
 internal sealed class ExamStorage : Construct
 {
     public Table Table { get; }
@@ -37,6 +39,13 @@ internal sealed class ExamStorage : Construct
         _ = new CfnOutput(this, "TableName", new CfnOutputProps { Value = Table.TableName });
         _ = new CfnOutput(this, "BucketName", new CfnOutputProps { Value = Bucket.BucketName });
     }
+
+    /// <summary>Lets the exam website fetch package sources directly from the bucket with ranged GETs.</summary>
+    public void AllowBrowserDownloads(string siteOrigin) => Bucket.AddCorsRule(new CorsRule
+    {
+        AllowedOrigins = [siteOrigin], AllowedMethods = [HttpMethods.GET], AllowedHeaders = ["Range"],
+        ExposedHeaders = ["Accept-Ranges", "Content-Range", "Content-Length", "ETag"], MaxAge = 300,
+    });
 
     public void Bind(Function target)
     {

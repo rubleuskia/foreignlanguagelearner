@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ForeignLanguageLearner.Cloud;
 
@@ -46,7 +45,11 @@ internal static partial class AlignmentRequest
         return guid.ToString("D");
     }
 
-    public static JsonObject Create(JsonElement source, bool pilot)
+    // The request parsers below are the deserialization boundary of the HTTP API. They validate the raw body by hand instead of
+    // through JsonSerializer because the exact error messages (missing/unknown field lists, per-field messages) are part of the
+    // public error contract, and return typed requests; nothing untyped is passed on.
+
+    public static AlignmentCreateRequest Create(JsonElement source, bool pilot)
     {
         if (source.ValueKind != JsonValueKind.Object) throw Invalid("Request body must be a JSON object.");
         RequireFields(source, ["language", "profile_id", "allow_untimed_words", "audio", "text"], "request");
@@ -63,10 +66,15 @@ internal static partial class AlignmentRequest
         if (audio.Text("extension") is not ("mp3" or "m4a" or "wav")) throw Invalid("Unsupported audio extension.");
         if (audioSize > 1_000_000_000 || textSize > 10_000_000)
             throw new AlignmentError("INPUT_TOO_LARGE", "Declared input exceeds the public-test limit.", 413);
-        return JsonNode.Parse(source.GetRawText())!.AsObject();
+        return new AlignmentCreateRequest
+        {
+            Language = language!, ProfileId = source.Text("profile_id")!, AllowUntimedWords = source.Child("allow_untimed_words").GetBoolean(),
+            Audio = new DeclaredAudio { Extension = audio.Text("extension")!, SizeBytes = audioSize, Sha256 = audio.Text("sha256")! },
+            Text = new DeclaredText { SizeBytes = textSize, Sha256 = text.Text("sha256")! },
+        };
     }
 
-    public static (int[] Parts, bool IncludeText) PresignParts(JsonElement body, int count)
+    public static UploadUrlsRequest PresignParts(JsonElement body, int count)
     {
         if (body.ValueKind != JsonValueKind.Object) throw Invalid("Request body must be a JSON object.");
         if (!body.TryGetProperty("part_numbers", out var parts) || body.EnumerateObject().Any(field => field.Name is not ("part_numbers" or "include_text")))
@@ -84,10 +92,10 @@ internal static partial class AlignmentRequest
         var include = body.Child("include_text").ValueKind;
         if (include is not (JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False))
             throw Invalid("include_text must be a boolean.");
-        return (values.ToArray(), include == JsonValueKind.True);
+        return new UploadUrlsRequest(values.ToArray(), include == JsonValueKind.True);
     }
 
-    public static (int Number, string Etag)[] CompletedParts(JsonElement body, int count)
+    public static SubmittedPart[] CompletedParts(JsonElement body, int count)
     {
         if (body.ValueKind != JsonValueKind.Object || body.EnumerateObject().Count() != 1 || body.Child("parts").ValueKind != JsonValueKind.Array)
             throw Invalid("Expected a parts array.");
@@ -99,7 +107,7 @@ internal static partial class AlignmentRequest
                 throw Invalid("Each part requires part_number and etag.");
             if (item.Integer("part_number") != index + 1 || item.Text("etag")?.Trim() is not { Length: > 0 } etag)
                 throw Invalid("Parts must be sorted, complete, and have an ETag.");
-            return (index + 1, etag);
+            return new SubmittedPart(index + 1, etag);
         }).ToArray();
     }
 

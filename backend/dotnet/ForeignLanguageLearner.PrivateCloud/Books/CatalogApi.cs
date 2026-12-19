@@ -1,57 +1,58 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Amazon.DynamoDBv2;
-using Amazon.DynamoDBv2.Model;
 using Amazon.S3;
 using Amazon.S3.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
 internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library)
 {
     private const string Pipeline = "wl-chapters-v1";
-    private static readonly string[] PublicFields =
-        ["id", "title", "language", "author", "genres", "shelves", "coverURL", "duration", "excerpt", "chapterCount", "parentID", "parentTitle", "sourceURL", "sourceVersion"];
+    private readonly CatalogRepository catalog = new(dynamo, table);
 
-    public async Task<JsonObject> Handle(CloudRequest request, CancellationToken cancellation)
+    /// <summary>Handles a catalog route and returns its response document.</summary>
+    public async Task<object> Handle(CloudRequest request, CancellationToken cancellation)
     {
         if (request.Route == "POST /v1/catalog/refresh")
-            return BookRepository.Public(await AdmitRefresh(jobs, cancellation));
+            return BookJobView.From(await AdmitRefresh(jobs, cancellation));
         if (request.Route == "GET /v1/catalog/books") return await Page(request.Query("cursor"), cancellation);
         var id = request.Path("id") ?? "";
         if (!BookId().IsMatch(id)) throw new CloudException("NOT_FOUND", 404);
-        var generation = await ActiveGeneration(cancellation) ?? throw new CloudException("NOT_FOUND", 404);
-        var book = await Get(generation, id, cancellation) ?? throw new CloudException("NOT_FOUND", 404);
-        var version = book.Text("sourceVersion");
+        var generation = await catalog.ActiveGeneration(cancellation) ?? throw new CloudException("NOT_FOUND", 404);
+        var book = await catalog.Get(generation, id, cancellation) ?? throw new CloudException("NOT_FOUND", 404);
+        var version = book.SourceVersion;
         var jobId = Sha($"{id}:{version}:{Pipeline}");
         switch (request.Route)
         {
             case "GET /v1/catalog/books/{id}":
-                var published = Public(book);
-                published["chapters"] = new JsonArray(book["source"]!["tracks"]!.AsArray().Select(track => track?["title"]?.DeepClone()).ToArray());
-                return published;
+                return new CatalogBookDetail
+                {
+                    Id = book.Id, Title = book.Title, Language = book.Language, Author = book.Author, Genres = book.Genres, Shelves = book.Shelves,
+                    CoverUrl = book.CoverUrl, Duration = book.Duration, Excerpt = book.Excerpt, ChapterCount = book.ChapterCount,
+                    ParentId = book.ParentId, ParentTitle = book.ParentTitle, SourceUrl = book.SourceUrl, SourceVersion = book.SourceVersion,
+                    Chapters = book.Source.Tracks.Select(track => track.Title).ToArray(),
+                };
             case "GET /v1/catalog/books/{id}/import":
-                return await jobs.Find(jobId, cancellation) is { } result ? BookRepository.Public(result) : new JsonObject { ["job"] = null };
+                return await jobs.Find(jobId, cancellation) is { } result ? BookJobView.From(result) : new NoImportJob(null);
             case "POST /v1/catalog/books/{id}/import":
                 var previous = await jobs.Find(jobId, cancellation);
-                var restart = previous is not null && BookRepository.IsTerminal(previous.Text("status")) && !await HasResult(previous, cancellation);
-                var title = string.Concat(book.Text("title").EnumerateRunes().Take(200).Select(rune => rune.ToString()));
-                return BookRepository.Public(await jobs.AdmitCatalog(jobId, new JsonObject
+                var restart = previous is not null && previous.Status.IsTerminal() && !await HasResult(previous, cancellation);
+                var title = string.Concat(book.Title.EnumerateRunes().Take(200).Select(rune => rune.ToString()));
+                return BookJobView.From(await jobs.AdmitCatalog(jobId, new CatalogAdmission
                 {
-                    ["kind"] = "catalog_import", ["title"] = title, ["language"] = "pl", ["catalog_id"] = id,
-                    ["source_version"] = version, ["source_book"] = book, ["pipeline"] = Pipeline,
+                    Kind = BookJobKind.CatalogImport, Title = title, Language = "pl", CatalogId = id, SourceVersion = version, SourceBook = book,
+                    Pipeline = Pipeline,
                 }, restart, cancellation));
             default:
                 throw new CloudException("NOT_FOUND", 404);
         }
     }
 
-    private async Task<JsonObject> Page(string? cursor, CancellationToken cancellation)
+    private async Task<CatalogPage> Page(string? cursor, CancellationToken cancellation)
     {
         string? after = null;
         string? generation;
@@ -62,53 +63,28 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
             generation = match.Groups[1].Value;
             after = match.Groups[2].Value;
         }
-        else generation = await ActiveGeneration(cancellation);
-        if (generation is null) return new JsonObject { ["books"] = new JsonArray(), ["cursor"] = null };
-        var response = await dynamo.QueryAsync(new QueryRequest
-        {
-            TableName = table, Limit = 100, ConsistentRead = true, KeyConditionExpression = "generation=:g",
-            ExpressionAttributeValues = Attributes(new JsonObject { [":g"] = generation }), ExclusiveStartKey = after is null ? null : Key(generation, after),
-        }, cancellation);
-        var next = response.LastEvaluatedKey?.GetValueOrDefault("id")?.S;
-        return new JsonObject
-        {
-            ["books"] = new JsonArray((response.Items ?? []).Select(item => (JsonNode)Public(Row(item))).ToArray()),
-            ["cursor"] = next is null ? null : $"{generation}:{next}",
-        };
+        else generation = await catalog.ActiveGeneration(cancellation);
+        if (generation is null) return new CatalogPage([], null);
+        var (books, next) = await catalog.Page(generation, after, cancellation);
+        return new CatalogPage(books.Select(CatalogBookView.From).ToArray(), next is null ? null : $"{generation}:{next}");
     }
 
-    private async Task<bool> HasResult(JsonObject row, CancellationToken cancellation)
+    private async Task<bool> HasResult(BookJob row, CancellationToken cancellation)
     {
-        if (row.Text("status") is not ("succeeded" or "succeeded_with_review") ||
-            row["result"] is not JsonObject result || result["key"] is null || result["version_id"] is null) return false;
+        if (!row.Status.IsSuccess() || row.Result is not { Key: { } key, VersionId: { } version }) return false;
         try
         {
-            await s3.GetObjectMetadataAsync(new GetObjectMetadataRequest
-            {
-                BucketName = library, Key = result.Text("key"), VersionId = result.Text("version_id"),
-            }, cancellation);
+            await s3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = library, Key = key, VersionId = version }, cancellation);
             return true;
         }
         catch (AmazonS3Exception error) when (error.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) { return false; }
     }
 
-    private async Task<string?> ActiveGeneration(CancellationToken cancellation) =>
-        (await Get("control", "active", cancellation))?["value"]?.ToString();
-
-    private async Task<JsonObject?> Get(string generation, string id, CancellationToken cancellation)
-    {
-        var result = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, Key = Key(generation, id), ConsistentRead = true }, cancellation);
-        return result.Item is { Count: > 0 } item ? Row(item) : null;
-    }
-
-    private static JsonObject Public(JsonObject book) => new(PublicFields.Where(book.ContainsKey).Select(field =>
-        KeyValuePair.Create(field, field == "chapterCount" ? JsonValue.Create(book.Number(field)) : book.Copy(field))));
-    private static Dictionary<string, AttributeValue> Key(string generation, string id) => Attributes(new JsonObject { ["generation"] = generation, ["id"] = id });
     internal static readonly string RefreshId = Sha("catalog-refresh");
 
     /// <summary>The single shared refresh job: a running refresh is joined, a finished one is restarted.</summary>
-    internal static Task<JsonObject> AdmitRefresh(BookRepository jobs, CancellationToken cancellation) =>
-        jobs.AdmitCatalog(RefreshId, new JsonObject { ["kind"] = "catalog_refresh", ["title"] = "Wolne Lektury catalog", ["language"] = "pl" },
+    internal static Task<BookJob> AdmitRefresh(BookRepository jobs, CancellationToken cancellation) =>
+        jobs.AdmitCatalog(RefreshId, new CatalogAdmission { Kind = BookJobKind.CatalogRefresh, Title = "Wolne Lektury catalog", Language = "pl" },
             restart: true, cancellation);
 
     /// <summary>
@@ -119,7 +95,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
     internal static async Task<bool> RefreshStaleCatalog(BookRepository jobs, TimeSpan interval, CancellationToken cancellation)
     {
         if (await jobs.Find(RefreshId, cancellation) is { } previous &&
-            (!BookRepository.IsTerminal(previous.Text("status")) || jobs.Now - previous.Number("updated_at") < interval.TotalSeconds))
+            (!previous.Status.IsTerminal() || jobs.Now - previous.UpdatedAt < interval.TotalSeconds))
             return false;
         await AdmitRefresh(jobs, cancellation);
         return true;

@@ -1,11 +1,9 @@
 using System.Text.Json;
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Amazon.S3;
 using Amazon.S3.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.Cloud.CloudDynamo;
 
 namespace ForeignLanguageLearner.Alignment;
 
@@ -21,7 +19,7 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
         return result.UploadId;
     }
 
-    public async Task<JsonObject> PartUrl(string key, string upload, int part, long bytes, long now)
+    public async Task<PartUpload> PartUrl(string key, string upload, int part, long bytes, long now)
     {
         var request = new GetPreSignedUrlRequest
         {
@@ -29,14 +27,14 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
             Expires = DateTimeOffset.FromUnixTimeSeconds(now + AlignmentRequest.SignedLifetime).UtcDateTime,
         };
         request.Headers.ContentLength = bytes;
-        return new JsonObject
+        return new PartUpload
         {
-            ["part_number"] = part, ["url"] = await s3.GetPreSignedURLAsync(request),
-            ["headers"] = new JsonObject { ["content-length"] = bytes.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+            PartNumber = part, Url = await s3.GetPreSignedURLAsync(request),
+            Headers = new PartUploadHeaders(bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
         };
     }
 
-    public async Task<JsonObject> TextUrl(string key, string digest, long now)
+    public async Task<TextUpload> TextUrl(string key, string digest, long now)
     {
         var checksum = Convert.ToBase64String(Convert.FromHexString(digest));
         const string mime = "text/plain; charset=utf-8";
@@ -47,12 +45,10 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
         };
         request.Headers["x-amz-checksum-sha256"] = checksum;
         request.Headers["x-amz-server-side-encryption"] = "AES256";
-        return new JsonObject
+        return new TextUpload
         {
-            ["url"] = await s3.GetPreSignedURLAsync(request), ["headers"] = new JsonObject
-            {
-                ["content-type"] = mime, ["x-amz-checksum-sha256"] = checksum, ["x-amz-server-side-encryption"] = "AES256",
-            },
+            Url = await s3.GetPreSignedURLAsync(request),
+            Headers = new TextUploadHeaders { ContentType = mime, ChecksumSha256 = checksum, ServerSideEncryption = "AES256" },
         };
     }
 
@@ -71,7 +67,7 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
         return result;
     }
 
-    public async Task<string> FinishUpload(string key, string upload, (int Number, string Etag)[] parts, CancellationToken cancellation)
+    public async Task<string> FinishUpload(string key, string upload, IReadOnlyList<SubmittedPart> parts, CancellationToken cancellation)
     {
         var response = await s3.CompleteMultipartUploadAsync(new CompleteMultipartUploadRequest
         {
@@ -96,12 +92,13 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
     public static string Version(string? version) => string.IsNullOrEmpty(version) || version == "null"
         ? throw new AlignmentError("INFRASTRUCTURE_FAILURE", "Versioned input is required.", 500) : version;
 
-    public async Task Download(JsonObject input, string local, long limit, CancellationToken cancellation)
+    public async Task Download(ExecutionFile input, string local, long limit, CancellationToken cancellation)
     {
-        var expectedSize = input.Number("size_bytes");
+        var expectedSize = input.SizeBytes ?? throw new InvalidDataException("Missing execution input size");
         if (expectedSize <= 0 || expectedSize > limit) throw new WorkerError("INPUT_TOO_LARGE");
-        var version = Version(input.Text("version_id"));
-        using var response = await s3.GetObjectAsync(new GetObjectRequest { BucketName = bucket, Key = input.Text("key"), VersionId = version }, cancellation);
+        var version = Version(input.VersionId);
+        var key = input.Key ?? throw new InvalidDataException("Missing execution input key");
+        using var response = await s3.GetObjectAsync(new GetObjectRequest { BucketName = bucket, Key = key, VersionId = version }, cancellation);
         if (response.VersionId != version || response.ContentLength != expectedSize) throw new WorkerError("CHECKSUM_MISMATCH");
         await using var target = File.Create(local);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -116,11 +113,11 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
             hash.AppendData(buffer.AsSpan(0, read));
             await target.WriteAsync(buffer.AsMemory(0, read), cancellation);
         }
-        if (total != expectedSize || Convert.ToHexStringLower(hash.GetHashAndReset()) != input.Text("sha256"))
+        if (total != expectedSize || Convert.ToHexStringLower(hash.GetHashAndReset()) != (input.Sha256 ?? throw new InvalidDataException("Missing execution input checksum")))
             throw new WorkerError("CHECKSUM_MISMATCH");
     }
 
-    public async Task<JsonObject> PublishFile(string id, string name, string local, CancellationToken cancellation)
+    public async Task<StoredArtifact> PublishFile(string id, string name, string local, CancellationToken cancellation)
     {
         await using var source = File.OpenRead(local);
         if (source.Length == 0 || source.Length >= 10_000_000) throw new WorkerError("OUTPUT_TOO_LARGE");
@@ -133,59 +130,47 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
             BucketName = bucket, Key = key, InputStream = source, ChecksumSHA256 = Convert.ToBase64String(digest),
             ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256,
         }, cancellation);
-        return new JsonObject
-        {
-            ["key"] = key, ["version_id"] = Version(output.VersionId), ["size_bytes"] = size, ["sha256"] = Convert.ToHexStringLower(digest),
-        };
+        return new StoredArtifact { Key = key, VersionId = Version(output.VersionId), SizeBytes = size, Sha256 = Convert.ToHexStringLower(digest) };
     }
 
-    public async Task<(string Key, string Version)> PublishJson(string id, string name, JsonObject body, CancellationToken cancellation)
+    public async Task<(string Key, string Version)> PublishJson<T>(string id, string name, T body, CancellationToken cancellation)
     {
         var key = $"jobs/{id}/attempt/1/{name}";
         var output = await s3.PutObjectAsync(new PutObjectRequest
         {
-            BucketName = bucket, Key = key, ContentBody = body.ToJsonString() + "\n", ContentType = "application/json",
+            BucketName = bucket, Key = key, ContentBody = AlignmentJson.Serialize(body) + "\n", ContentType = "application/json",
             ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256,
         }, cancellation);
         return (key, Version(output.VersionId));
     }
 
-    public async Task<JsonObject> Read(string key, string version, CancellationToken cancellation)
+    /// <summary>Reads a pinned worker document (manifest or outcome) of at most 10 MB.</summary>
+    public async Task<T> Read<T>(string key, string version, CancellationToken cancellation)
     {
         using var response = await s3.GetObjectAsync(new GetObjectRequest { BucketName = bucket, Key = key, VersionId = version }, cancellation);
         if (response.VersionId != version || response.ContentLength is <= 0 or > 10_000_000) throw Invalid();
-        return (await JsonNode.ParseAsync(response.ResponseStream, cancellationToken: cancellation)) as JsonObject ?? throw Invalid();
+        return await JsonSerializer.DeserializeAsync<T>(response.ResponseStream, AlignmentJson.Strict, cancellation) ?? throw Invalid();
     }
 
-    public async Task<JsonObject> Validate(JsonObject job, string key, string version, CancellationToken cancellation)
+    /// <summary>Checks that the manifest belongs to this job and attempt, pins the job's inputs, and that every artifact exists with
+    /// the declared version, size and checksum; returns the result fields to store on the job.</summary>
+    public async Task<JobResult> Validate(AlignmentJob job, string key, string version, CancellationToken cancellation)
     {
-        var id = job.Text("job_id");
+        var id = job.JobId;
         var prefix = $"jobs/{id}/attempt/1/";
         if (!key.StartsWith(prefix, StringComparison.Ordinal) || string.IsNullOrEmpty(version) || version == "null") throw Invalid();
-        var manifest = await Read(key, version, cancellation);
-        string[] fields = ["schema_version", "job_id", "attempt", "profile_id", "image_digest", "inputs", "artifacts", "requires_review", "counts"];
-        if (manifest.ContainsKey("language")) fields = [.. fields, "language"];
-        if (!Fields(manifest, fields) || manifest.Number("schema_version") != 1 || manifest.Number("attempt") != 1 ||
-            manifest.Text("job_id") != id || manifest.Text("profile_id") != job.Text("profile_id") || string.IsNullOrEmpty(manifest.Text("image_digest")) ||
-            (manifest.ContainsKey("language") && manifest.Text("language") != job.Text("language")))
+        var manifest = await Read<WorkerManifest>(key, version, cancellation);
+        if (manifest.Extra is { Count: > 0 } || manifest.SchemaVersion != 1 || manifest.Attempt != 1 || manifest.JobId != id ||
+            manifest.ProfileId != job.ProfileId || string.IsNullOrEmpty(manifest.ImageDigest) || (manifest.HasLanguage && manifest.Language != job.Language))
             throw Invalid();
-        var expected = new JsonObject
+        if (manifest.Inputs is not { Extra: null or { Count: 0 } } inputs || !Pinned(inputs.Audio, job.AudioVersionId, job.ExpectedAudioSha256) ||
+            !Pinned(inputs.Text, job.TextVersionId, job.ExpectedTextSha256) || manifest.Artifacts is not { Count: 3 } artifacts ||
+            !new[] { "srt", "vtt", "json" }.All(artifacts.ContainsKey) || manifest.Counts is not { } counts || counts.Values.Any(count => count < 0) ||
+            manifest.RequiresReview is not { } review) throw Invalid();
+        foreach (var artifact in artifacts.Values)
         {
-            ["audio"] = new JsonObject { ["version_id"] = job.Copy("audio_version_id"), ["sha256"] = job.Copy("expected_audio_sha256") },
-            ["text"] = new JsonObject { ["version_id"] = job.Copy("text_version_id"), ["sha256"] = job.Copy("expected_text_sha256") },
-        };
-        if (!JsonNode.DeepEquals(manifest["inputs"], expected) || manifest["artifacts"] is not JsonObject artifacts ||
-            !Fields(artifacts, ["srt", "vtt", "json"]) || manifest["counts"] is not JsonObject counts ||
-            counts.Any(pair => pair.Value is not JsonValue value || !value.TryGetValue<long>(out var count) || count < 0) ||
-            manifest["requires_review"]?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)) throw Invalid();
-        foreach (var (_, entry) in artifacts)
-        {
-            if (entry is not JsonObject artifact || !Fields(artifact, ["key", "version_id", "size_bytes", "sha256"])) throw Invalid();
-            var path = artifact.Text("key");
-            var pin = artifact.Text("version_id");
-            var length = artifact.Number("size_bytes");
-            var sha = artifact.Text("sha256");
-            if (!path.StartsWith(prefix, StringComparison.Ordinal) || string.IsNullOrEmpty(pin) || pin == "null" ||
+            if (artifact is not { Extra: null or { Count: 0 }, Key: { } path, VersionId: { } pin, SizeBytes: { } length, Sha256: { } sha } ||
+                !path.StartsWith(prefix, StringComparison.Ordinal) || string.IsNullOrEmpty(pin) || pin == "null" ||
                 length is <= 0 or >= 10_000_000 || !Sha().IsMatch(sha)) throw Invalid();
             var metadata = await s3.GetObjectMetadataAsync(new GetObjectMetadataRequest
             {
@@ -194,11 +179,10 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
             if (metadata.VersionId != pin || metadata.ContentLength != length ||
                 metadata.ChecksumSHA256 != Convert.ToBase64String(Convert.FromHexString(sha))) throw Invalid();
         }
-        return new JsonObject
-        {
-            ["manifest_key"] = key, ["manifest_version_id"] = version, ["requires_review"] = manifest.Copy("requires_review"),
-            ["counts"] = counts.DeepClone(), ["artifacts"] = artifacts.DeepClone(),
-        };
+        return new JobResult { ManifestKey = key, ManifestVersionId = version, RequiresReview = review, Counts = counts, Artifacts = artifacts };
+
+        static bool Pinned(InputPin? pin, string? versionId, string sha256) =>
+            pin is { Extra: null or { Count: 0 } } && pin.VersionId == versionId && pin.Sha256 == sha256;
     }
 
     public async Task Delete(string prefix, IReadOnlySet<string>? preserved, CancellationToken cancellation)
@@ -224,7 +208,6 @@ internal sealed partial class AlignmentArtifacts(IAmazonS3 s3, string bucket)
     public Task Abort(string key, string uploadId, CancellationToken cancellation) =>
         s3.AbortMultipartUploadAsync(new AbortMultipartUploadRequest { BucketName = bucket, Key = key, UploadId = uploadId }, cancellation);
 
-    private static bool Fields(JsonObject value, string[] fields) => value.Count == fields.Length && fields.All(value.ContainsKey);
     private static CloudException Invalid() => new("INFRASTRUCTURE_FAILURE", 500);
     [GeneratedRegex(@"\A[0-9a-f]{64}\z")]
     private static partial Regex Sha();
