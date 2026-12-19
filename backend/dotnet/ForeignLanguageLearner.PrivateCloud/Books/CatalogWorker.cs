@@ -38,6 +38,29 @@ internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB d
         return books.Count;
     }
 
+    /// <summary>
+    /// Writes one batch until DynamoDB has stored every item. All records of a generation share one partition key, so a refresh
+    /// writes into a single partition (about 1000 WCU/s) and DynamoDB throttles whole requests, not only individual items. Throttled
+    /// requests and unprocessed items are retried with backoff for about two minutes before the refresh gives up.
+    /// </summary>
+    internal static async Task WriteAll(Func<Dictionary<string, List<WriteRequest>>, CancellationToken, Task<BatchWriteItemResponse>> write,
+        Dictionary<string, List<WriteRequest>> pending, Func<TimeSpan, CancellationToken, Task> wait, CancellationToken cancellation)
+    {
+        var delay = TimeSpan.FromMilliseconds(100);
+        for (var attempt = 0; pending.Count > 0; attempt++)
+        {
+            try { pending = (await write(pending, cancellation)).UnprocessedItems ?? []; }
+            catch (AmazonDynamoDBException error) when (Throttled(error) && attempt < 30) { }
+            if (pending.Count == 0) return;
+            if (attempt >= 30) throw new InvalidOperationException("DynamoDB kept throttling the catalog generation");
+            await wait(delay, cancellation);
+            delay = TimeSpan.FromMilliseconds(Math.Min(5000, delay.TotalMilliseconds * 2));
+        }
+    }
+
+    private static bool Throttled(AmazonDynamoDBException error) =>
+        error is ProvisionedThroughputExceededException or RequestLimitExceededException || error.ErrorCode is "ThrottlingException";
+
     private async Task Publish(IReadOnlyCollection<JsonObject> books, string jobsTable, JsonObject job, CancellationToken cancellation)
     {
         if (books.Count == 0 || books.Select(book => book.Text("id")).Distinct(StringComparer.Ordinal).Count() != books.Count)
@@ -56,16 +79,8 @@ internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB d
                 record["generation"] = generation;
                 return new WriteRequest { PutRequest = new PutRequest { Item = Attributes(record) } };
             }).ToList();
-            var pending = new Dictionary<string, List<WriteRequest>> { [catalogTable] = requests };
-            var delay = 100;
-            while (pending.Count > 0)
-            {
-                var response = await dynamo.BatchWriteItemAsync(new BatchWriteItemRequest { RequestItems = pending }, cancellation);
-                pending = response.UnprocessedItems ?? [];
-                if (pending.Count == 0) break;
-                await Task.Delay(delay, cancellation);
-                delay = Math.Min(2000, delay * 2);
-            }
+            await WriteAll((items, token) => dynamo.BatchWriteItemAsync(new BatchWriteItemRequest { RequestItems = items }, token),
+                new Dictionary<string, List<WriteRequest>> { [catalogTable] = requests }, Task.Delay, cancellation);
         }
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
         await dynamo.TransactWriteItemsAsync(new TransactWriteItemsRequest

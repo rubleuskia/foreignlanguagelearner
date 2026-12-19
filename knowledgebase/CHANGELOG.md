@@ -1,3 +1,15 @@
+## 2026-12-19 — Catalog refresh survives DynamoDB throttling
+
+- The first catalog refresh after the media-host fix failed twice while
+  publishing: every record of a generation shares one partition key, so the
+  batch writes hit the single-partition limit and DynamoDB rejected whole
+  `BatchWriteItem` requests (`WriteThrottleEvents` at both failures). The
+  worker only retried unprocessed items, so the whole 1565-book walk restarted.
+- Publishing now retries throttled requests and unprocessed items with
+  backoff (up to 5 s, about two minutes in total) before giving up.
+- `book_worker_retry` log lines now name the exception type and AWS or cloud
+  error code (never the message), so the next failure is diagnosable.
+
 ## 2026-12-18 — Cloud Control keeps a 30-day operator session
 
 - `operator-login --session-output` saves the operator client ID and refresh
