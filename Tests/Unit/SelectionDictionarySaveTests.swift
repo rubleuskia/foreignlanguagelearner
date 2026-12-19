@@ -42,19 +42,24 @@ final class SelectionDictionarySaveTests: XCTestCase {
         XCTFail("Analysis did not finish")
     }
 
-    func testDirectSaveRequestsAnalysisFirstAndPersistsBothResultsOnce() async throws {
+    func testSaveStoresPhraseAtOnceAndContextualResultFillsItOnce() async throws {
         let (container, _, preview) = try fixture()
         let context = container.mainContext
         let coordinator = SelectionTranslationCoordinator(preview: preview)
         let service = CountingAnalysisService()
         coordinator.saveToDictionary(context: context, service: service)
         coordinator.saveToDictionary(context: context, service: service)
-        XCTAssertEqual(try context.fetchCount(FetchDescriptor<DictionaryEntry>()), 0)
+        let saved = try context.fetch(FetchDescriptor<DictionaryEntry>())
+        XCTAssertEqual(saved.count, 1, "Saving must not wait for translation")
+        XCTAssertNil(saved.first?.translationText)
+        XCTAssertEqual(saved.first?.translationStatus, .pending)
+        XCTAssertEqual(saved.first?.contextText, preview.context?.text)
         try await waitUntilFinished(coordinator)
         coordinator.saveToDictionary(context: context, service: service)
         let entries = try context.fetch(FetchDescriptor<DictionaryEntry>())
         XCTAssertEqual(entries.count, 1)
         let entry = try XCTUnwrap(entries.first)
+        XCTAssertEqual(entry.id, coordinator.savedEntryID)
         XCTAssertEqual(entry.text, preview.selectedText)
         XCTAssertEqual(entry.translationText, "молния")
         XCTAssertEqual(entry.translationOrigin, .openAI)
@@ -99,30 +104,62 @@ final class SelectionDictionarySaveTests: XCTestCase {
         XCTAssertFalse(cache.coordinator(for: differentContext) === coordinator)
     }
 
-    func testFailureShowsErrorAndDoesNotSaveThenExplicitRetryCanSave() async throws {
+    func testUnconfiguredTranslationStillSavesWithoutAnyErrorAlert() async throws {
         let (container, _, preview) = try fixture()
         let coordinator = SelectionTranslationCoordinator(preview: preview)
         coordinator.saveToDictionary(context: container.mainContext,
-                                     service: CountingAnalysisService(error: .invalidOutput))
-        try await waitUntilFinished(coordinator)
-        XCTAssertEqual(coordinator.errorMessage, ContextAnalysisError.invalidOutput.userMessage)
-        XCTAssertFalse(coordinator.isSaving)
-        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<DictionaryEntry>()), 0)
-        coordinator.saveToDictionary(context: container.mainContext, service: CountingAnalysisService())
-        try await waitUntilFinished(coordinator)
+                                     service: CountingAnalysisService(error: .missingConfiguration))
         XCTAssertNotNil(coordinator.savedEntryID)
+        try await waitUntilFinished(coordinator)
+        XCTAssertEqual(coordinator.failureCode, .missingConfiguration)
+        XCTAssertEqual(coordinator.status, .failed(ContextAnalysisError.missingConfiguration.userMessage))
+        XCTAssertNil(coordinator.errorMessage, "Translation failures are shown inline, not as a second alert")
+        let entry = try XCTUnwrap(container.mainContext.fetch(FetchDescriptor<DictionaryEntry>()).first)
+        XCTAssertEqual(entry.text, preview.selectedText)
+        XCTAssertNil(entry.translationText)
+        XCTAssertEqual(entry.contextText, preview.context?.text)
     }
 
-    func testDismissedSaveCannotPersistLateResult() throws {
+    func testLateResultFillsSavedEntryAfterSheetCloses() throws {
         let (container, _, preview) = try fixture()
         let coordinator = SelectionTranslationCoordinator(preview: preview)
         coordinator.saveToDictionary(context: container.mainContext, service: CountingAnalysisService())
         let pending = try XCTUnwrap(coordinator.currentRequest())
         coordinator.dismiss()
+        XCTAssertNotNil(coordinator.currentRequest(), "A request that fills a saved entry survives closing the sheet")
+        coordinator.acceptResult(token: pending.token, previewID: preview.id,
+                                 result: .init(directTranslation: "late", contextExplanation: "late"))
+        let entry = try XCTUnwrap(container.mainContext.fetch(FetchDescriptor<DictionaryEntry>()).first)
+        XCTAssertEqual(entry.translationText, "late")
+    }
+
+    func testUnsavedRequestIsAbandonedOnDismiss() throws {
+        let (container, _, preview) = try fixture()
+        let coordinator = SelectionTranslationCoordinator(preview: preview)
+        coordinator.start(service: CountingAnalysisService())
+        let pending = try XCTUnwrap(coordinator.currentRequest())
+        coordinator.dismiss()
         coordinator.acceptResult(token: pending.token, previewID: preview.id,
                                  result: .init(directTranslation: "late", contextExplanation: "late"))
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<DictionaryEntry>()), 0)
-        XCTAssertFalse(coordinator.isSaving)
+        XCTAssertNil(coordinator.selectedTranslation)
+    }
+
+    func testUndoRemovesSavedEntryAndIgnoresLateResult() throws {
+        let (container, _, preview) = try fixture()
+        let coordinator = SelectionTranslationCoordinator(preview: preview)
+        coordinator.saveToDictionary(context: container.mainContext, service: CountingAnalysisService())
+        let pending = try XCTUnwrap(coordinator.currentRequest())
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<DictionaryEntry>()), 1)
+        coordinator.undoSave()
+        XCTAssertNil(coordinator.savedEntryID)
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<DictionaryEntry>()), 0)
+        coordinator.acceptResult(token: pending.token, previewID: preview.id,
+                                 result: .init(directTranslation: "late", contextExplanation: "late"))
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<DictionaryEntry>()), 0)
+        coordinator.saveToDictionary(context: container.mainContext, service: CountingAnalysisService())
+        let entry = try XCTUnwrap(container.mainContext.fetch(FetchDescriptor<DictionaryEntry>()).first)
+        XCTAssertEqual(entry.translationText, "late", "Saving again reuses the finished result")
     }
 
     func testFunctionWordOnlyResultCanBeSavedWithoutBreakdown() throws {

@@ -116,7 +116,7 @@ struct DictionaryView: View {
                     }
                 }
                 if entries.isEmpty {
-                    ContentUnavailableView("No saved phrases", systemImage: "text.book.closed", description: Text("Open a book in Library, touch and hold a word, then choose Add to Dictionary. Text without audio works too."))
+                    ContentUnavailableView("No saved phrases", systemImage: "text.book.closed", description: Text("Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too."))
                         .listRowBackground(Color.clear)
                 } else {
                     if !learningEntries.isEmpty || selectedLevel != nil || readyOnly {

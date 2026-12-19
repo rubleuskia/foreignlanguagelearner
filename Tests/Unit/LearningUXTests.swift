@@ -563,7 +563,7 @@ final class LearningUXTests: XCTestCase {
         })
         let representable = TranscriptTextView(
             document: document, activeSegment: 15, following: .constant(true),
-            followGeneration: 0, onSelectionBegan: {}, handleSelection: { _, _, _, _, _ in }
+            followGeneration: 0, onSelectionBegan: {}
         )
         let coordinator = representable.makeCoordinator()
         let storage = NSTextStorage()
@@ -610,8 +610,7 @@ final class LearningUXTests: XCTestCase {
         })
         let active = 1700
         let parent = TranscriptTextView(document: document, activeSegment: active,
-            following: .constant(true), followGeneration: 1, onSelectionBegan: {},
-            handleSelection: { _, _, _, _, _ in })
+            following: .constant(true), followGeneration: 1, onSelectionBegan: {})
         let coordinator = parent.makeCoordinator()
         final class ImmediateTextView: UITextView {
             override func setContentOffset(_ contentOffset: CGPoint, animated: Bool) {
@@ -653,8 +652,7 @@ final class LearningUXTests: XCTestCase {
             document: document, activeSegment: 0,
             following: Binding(get: { following }, set: { following = $0 }),
             followGeneration: 0,
-            onSelectionBegan: { pauseCount += 1 },
-            handleSelection: { _, _, _, _, _ in }
+            onSelectionBegan: { pauseCount += 1 }
         )
         let coordinator = representable.makeCoordinator()
         let textView = TranscriptTextView.LayoutAwareTextView(usingTextLayoutManager: false)

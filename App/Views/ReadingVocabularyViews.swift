@@ -139,7 +139,7 @@ struct VocabularyTranscriptView: View {
     var item: LearningItem? = nil
     var sourceScope = "main"
     var autoTranslation: BookAutoTranslationCoordinator? = nil
-    let handleSelection: (TranscriptSelectionAction, String, NSRange, Int?, SelectionContext?) -> Void
+    let selection: ReaderSelectionModel
     @State private var textIndex: VocabularyTextIndex?
     @State private var indexedText: String?
     @State private var error: String?
@@ -164,9 +164,14 @@ struct VocabularyTranscriptView: View {
                                            vocabulary: vocabulary, context: context, service: contextAnalysisService, newVisit: newVisit)
                                    }
                                },
-                               handleSelection: handleSelection), onFollowAudio: onFollowAudio)
+                               onSelectionChange: { selection.update($0.map(withSentence)) },
+                               selectionClearGeneration: selection.clearGeneration), onFollowAudio: onFollowAudio)
                 .id(ReaderSourceIdentity(text: document.text, scope: sourceScope, language: language))
         }
+        // A selection belongs to one document: chapter, mode and layout changes drop it.
+        .onAppear { selection.clear() }
+        .onDisappear { selection.clear() }
+        .onChange(of: document.text) { _, _ in selection.clear() }
         .onChange(of: vocabulary.revision) { _, _ in autoTranslation?.refresh() }
         .task(id: document.text) {
             let text = document.text
@@ -186,6 +191,24 @@ struct VocabularyTranscriptView: View {
             } catch is CancellationError { }
             catch { self.error = "Could not count words: \(error.localizedDescription)" }
         }
+    }
+}
+
+extension VocabularyTranscriptView {
+    /// Attach the saved auto-translation of the surrounding sentence, so the dock
+    /// can offer it without a tap-to-open gesture competing with tap-to-select.
+    private func withSentence(_ value: ReaderTextSelection) -> ReaderTextSelection {
+        guard let sentence = autoTranslation?.translations.first(where: {
+            NSIntersectionRange($0.range, value.range).length > 0
+                || NSLocationInRange(value.range.location, $0.range)
+        }) else { return value }
+        var result = value
+        let segment = document.ranges.firstIndex { NSIntersectionRange($0, sentence.range).length > 0 }
+        result.sentence = ReaderSentenceTranslation(
+            text: sentence.text, range: sentence.range, segment: segment,
+            context: TranscriptTextView.Coordinator.context(in: document.text, selection: sentence.range),
+            translation: sentence.translation)
+        return result
     }
 }
 

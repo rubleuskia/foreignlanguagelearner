@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import Translation
 
 enum SelectionTranslationStatus: Equatable {
     case idle
@@ -38,64 +39,126 @@ final class SelectionTranslationCoordinator {
     private var request: RequestSnapshot?
     private var task: Task<Void, Never>?
     private var revision = 0
+    /// Context of the saved entry; a late contextual result fills that entry in.
     private var saveContext: ModelContext?
+    private weak var translator: DictionaryTranslationCoordinator?
     private(set) var savedEntryID: UUID?
+    /// Why contextual translation failed, so the UI can offer the right fix.
+    private(set) var failureCode: ContextAnalysisError?
+    /// Persistence errors only. Translation failures are shown inline by `status`.
     var errorMessage: String?
-    var isSaving: Bool { saveContext != nil }
 
-    func saveToDictionary(context: ModelContext, service: any ContextAnalysisServing) {
-        guard savedEntryID == nil, saveContext == nil else { return }
-        saveContext = context
-        if status == .ready { persistResult() }
-        else if request == nil { begin(service: service) }
-    }
-
-    private func persistResult() {
-        guard let context = saveContext, let selectedTranslation, let contextExplanation else { return }
-        saveContext = nil
+    /// Saving never waits for translation. The phrase is stored at once with its
+    /// source sentence; a contextual result (already available, in flight, or
+    /// requested now) fills it in, and on-device translation is the fallback
+    /// when contextual translation is not configured or fails.
+    func saveToDictionary(context: ModelContext, service: any ContextAnalysisServing,
+                          translator: DictionaryTranslationCoordinator? = nil) {
+        guard savedEntryID == nil else { return }
+        errorMessage = nil
         let itemID = preview.sourceItemID
+        let entry: DictionaryEntry
         do {
             let descriptor = FetchDescriptor<LearningItem>(predicate: #Predicate { $0.id == itemID })
             guard let item = try context.fetch(descriptor).first else {
-                reportFailure(ContextAnalysisError.invalidContext.userMessage, code: .invalidContext)
+                errorMessage = ContextAnalysisError.invalidContext.userMessage
                 return
             }
-            let entry = DictionaryEntry(text: preview.selectedText, item: item,
-                                        segmentIndex: preview.segmentIndex, context: preview.context,
-                                        audioStart: preview.audioRange?.lowerBound,
-                                        audioEnd: preview.audioRange?.upperBound,
-                                        sourceTrackID: preview.sourceTrackID)
+            entry = DictionaryEntry(text: preview.selectedText, item: item,
+                                    segmentIndex: preview.segmentIndex, context: preview.context,
+                                    audioStart: preview.audioRange?.lowerBound,
+                                    audioEnd: preview.audioRange?.upperBound,
+                                    sourceTrackID: preview.sourceTrackID)
             entry.phraseAudioStart = preview.phraseAudioRange?.lowerBound
             entry.phraseAudioEnd = preview.phraseAudioRange?.upperBound
             entry.sourceLanguageCode = preview.sourceLanguageCode
             entry.targetLanguageCode = preview.targetLanguageCode
-            entry.translationText = selectedTranslation
-            entry.translationOrigin = .openAI
-            entry.translationStatus = .ready
-            entry.translationUpdatedAt = .now
-            entry.contextSelectedTranslationText = selectedTranslation
-            entry.contextTranslationText = contextExplanation
-            entry.contextAnalysisUpdatedAt = .now
+            if status == .ready { apply(to: entry) }
             context.insert(entry)
-            do {
-                try context.save()
-                savedEntryID = entry.id
-            } catch {
-                context.delete(entry)
-                throw error
-            }
+            do { try context.save() } catch { context.delete(entry); throw error }
         } catch {
-            // Keep the successful result so saving can be retried without another model request.
+            errorMessage = ContextAnalysisError.persistence.userMessage
+            Task { await DiagnosticLog.shared.record(.init(event: "dictionary_save_failed", error: .persistence)) }
+            return
+        }
+        saveContext = context
+        self.translator = translator
+        savedEntryID = entry.id
+        switch status {
+        case .ready, .preparing, .translating: break
+        case .failed: translateOnDevice()
+        case .idle: begin(service: service)
+        }
+    }
+
+    /// Remove the entry saved by this coordinator (toast "Undo").
+    func undoSave() {
+        guard let id = savedEntryID, let context = saveContext else { return }
+        savedEntryID = nil
+        saveContext = nil
+        translator?.cancel(id)
+        if let entry = Self.entry(id, in: context) {
+            context.delete(entry)
+            try? context.save()
+        }
+    }
+
+    private func apply(to entry: DictionaryEntry) {
+        guard let selectedTranslation, let contextExplanation else { return }
+        entry.translationText = selectedTranslation
+        entry.translationOrigin = .openAI
+        entry.translationStatus = .ready
+        entry.translationErrorCode = nil
+        entry.translationUpdatedAt = .now
+        entry.contextSelectedTranslationText = selectedTranslation
+        entry.contextTranslationText = contextExplanation
+        entry.contextAnalysisUpdatedAt = .now
+    }
+
+    /// Fill the already saved entry with the contextual result, unless the user
+    /// meanwhile removed it or typed a translation of their own.
+    private func fillSavedEntry() {
+        guard let id = savedEntryID, let context = saveContext,
+              let entry = Self.entry(id, in: context),
+              entry.translationOrigin != .manual, entry.translationOrigin != .imported else { return }
+        translator?.cancel(id)
+        apply(to: entry)
+        do { try context.save() } catch {
             errorMessage = ContextAnalysisError.persistence.userMessage
             Task { await DiagnosticLog.shared.record(.init(event: "dictionary_save_failed", error: .persistence)) }
         }
     }
 
+    /// Queue on-device translation for a saved entry when it is available
+    /// without a download; otherwise record why, as the Dictionary shows it.
+    private func translateOnDevice() {
+        guard let id = savedEntryID, let context = saveContext else { return }
+        let translator = translator
+        let source = preview.sourceLanguageCode, target = preview.targetLanguageCode
+        Task { @MainActor [weak self] in
+            let availability = await LanguageAvailability().status(from: Locale.Language(identifier: source),
+                                                                     to: Locale.Language(identifier: target))
+            guard self?.savedEntryID == id, let entry = Self.entry(id, in: context), !entry.hasTranslation else { return }
+            if availability == .installed, let translator {
+                translator.enqueue(entry, context: context)
+            } else {
+                entry.translationStatus = availability == .unsupported ? .unsupported : .needsDownload
+                try? context.save()
+            }
+        }
+    }
+
+    private static func entry(_ id: UUID, in context: ModelContext) -> DictionaryEntry? {
+        var descriptor = FetchDescriptor<DictionaryEntry>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
     private func reportFailure(_ message: String, code: ContextAnalysisError = .invalidOutput) {
-        saveContext = nil
         status = .failed(message)
-        errorMessage = message
+        failureCode = code
         Task { await DiagnosticLog.shared.record(.init(event: "selection_translation_failed", error: code)) }
+        if savedEntryID != nil { translateOnDevice() }
     }
 
 
@@ -106,14 +169,17 @@ final class SelectionTranslationCoordinator {
 
     func retry(service: any ContextAnalysisServing) {
         invalidateRequest(resetStatus: true)
+        failureCode = nil
         selectedTranslation = nil
         contextExplanation = nil
         begin(service: service)
     }
 
+    /// Closing the sheet abandons an unsaved request. A request that will fill a
+    /// saved entry keeps running, so the phrase still gets its translation.
     func dismiss() {
-        saveContext = nil
         errorMessage = nil
+        guard savedEntryID == nil else { return }
         invalidateRequest(resetStatus: status != .ready)
     }
 
@@ -138,7 +204,8 @@ final class SelectionTranslationCoordinator {
         task = nil
         activeToken = nil
         request = nil
-        persistResult()
+        failureCode = nil
+        fillSavedEntry()
     }
 
     func fail(token: UUID, previewID: UUID, message: String, code: ContextAnalysisError = .invalidOutput) {
@@ -151,7 +218,7 @@ final class SelectionTranslationCoordinator {
     }
 
     private func begin(service: any ContextAnalysisServing) {
-        errorMessage = nil
+        failureCode = nil
         guard let context = preview.context else {
             contextUnavailable = true
             reportFailure(ContextAnalysisError.invalidContext.userMessage, code: .invalidContext)
@@ -210,8 +277,8 @@ final class SelectionTranslationCoordinator {
         task = nil
         activeToken = nil
         request = nil
-        saveContext = nil
         status = .idle
+        if savedEntryID != nil { translateOnDevice() }
     }
 
     private func invalidateRequest(resetStatus: Bool) {

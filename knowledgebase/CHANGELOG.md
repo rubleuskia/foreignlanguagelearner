@@ -11,6 +11,24 @@
 - No decision or project overview changed: these implement the accepted P0
   items from `docs/MOBILE_UX_REDESIGN.md`.
 
+## 2026-12-19 — Reader selection dock
+
+- A short tap on a word selects it with handles and opens nothing. Taps on
+  neighbouring words extend the phrase, a tap on its first or last word shrinks
+  it, and a tap on empty space or the close button clears it. Whitespace and the
+  gap between paragraphs never become a selection. Page turns stay on swipes.
+- A bottom dock replaces the icon strip and the vertical-mode edit menu: the
+  selected text, a free quick translation, Add to Dictionary, Explain, Listen,
+  Sentence (when the sentence is auto-translated) and Copy. It covers the paused
+  player while a selection exists.
+- Add to Dictionary saves at once and shows "Added to Dictionary · Undo". Saving
+  no longer waits for or depends on contextual translation; when it is not set
+  up, the toast says so once and offers Settings.
+- The Translate in Context sheet: the title follows the action, Add is pinned to
+  the bottom, the provider line and Diagnostics are gone, and translation errors
+  are shown inline instead of an alert.
+- The selection tint is brighter in dark mode.
+
 ## 2026-12-19 — Mobile UX review, redesign options and UI playbook
 
 - Added `docs/MOBILE_UX_REDESIGN.md`: a per-screen ergonomics review of the iOS

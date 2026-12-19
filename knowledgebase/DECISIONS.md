@@ -12,6 +12,18 @@ card (swipe right = remembered, buttons pinned to the bottom) and the first-run
 flow (language, level, first book) are accepted. See
 [MOBILE_UX_REDESIGN.md](../docs/MOBILE_UX_REDESIGN.md).
 
+Implementation choices for the selection dock: the dock overlays the paused
+player instead of resizing the text, so selecting never repaginates; the player
+returns when the selection is cleared. A tap selects a word in both paged and
+vertical modes, which replaces "tap a translated sentence to open it": the
+sentence translation is a dock button instead. Page turns stay on swipes and the
+footer arrows, so taps never turn pages. The dock's quick translation uses only
+free sources (an existing dictionary entry, then Apple Translation when the
+language pair is already installed) and never calls the paid API on a selection
+change. Saving is decoupled from translating: the entry is stored at once, a
+contextual result fills it later, and on failure the on-device queue fills it
+only if the pair is installed. The fixed-expression suggestion is not built yet.
+
 ## Mandatory alignment scale-to-zero for .NET AWS rollout (2026-12-18)
 
 The production migration must not retain an idle ECS Fargate worker. No runnable

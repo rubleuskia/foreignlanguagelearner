@@ -360,3 +360,23 @@
 "Delete %d books?" = "Delete %d books?";
 "Dictionary phrases from this book will also be deleted: %d." = "Dictionary phrases from this book will also be deleted: %d.";
 "This book has no dictionary phrases." = "This book has no dictionary phrases.";
+
+// Reader selection dock
+"Tap a neighbouring word or drag a handle to extend." = "Tap a neighbouring word or drag a handle to extend.";
+"Clear selection" = "Clear selection";
+"In Dictionary" = "In Dictionary";
+"Explain" = "Explain";
+"Listen" = "Listen";
+"Sentence" = "Sentence";
+"Sentence translation" = "Sentence translation";
+"Contextual translation is not set up." = "Contextual translation is not set up.";
+"The phrase is saved. Its translation will be added later." = "The phrase is saved. Its translation will be added later.";
+"Set up translation" = "Set up translation";
+"Could not save or play" = "Could not save or play";
+"Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too." = "Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too.";
+"Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too." = "Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too.";
+"Added to Dictionary" = "Added to Dictionary";
+"Undo" = "Undo";
+"Pause" = "Pause";
+"Copy" = "Copy";
+"Translate in Context" = "Translate in Context";

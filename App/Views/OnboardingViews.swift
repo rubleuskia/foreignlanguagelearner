@@ -13,7 +13,7 @@ enum OnboardingStep: String, CaseIterable {
     }
     var message: String {
         switch self {
-        case .reading: return "Touch and hold a word, adjust the selection, then choose Add to Dictionary or Translate in Context. Text without synchronization works too."
+        case .reading: return "Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too."
         case .synchronization: return "Text follows the recording. Scrolling or selecting pauses following; tap Follow audio to return to the current passage. Selecting text also pauses playback."
         case .dictionary: return "Phrases you save while reading appear here. Add or check a Russian translation, then start a practice round. Studied words from reading and card learning levels are tracked separately."
         case .practice: return "Preview your phrases, then recall their original text from the translation. Check your answer and choose Right or Wrong. You can undo an answer for three seconds. Cards need a ready translation and may have a waiting period before the next round."
