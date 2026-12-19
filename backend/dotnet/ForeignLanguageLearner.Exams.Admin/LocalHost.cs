@@ -104,8 +104,9 @@ internal static class LocalHost
             return Results.File(file, mediaType, enableRangeProcessing: true);
         });
         app.MapGet("/", () => Results.Redirect("/admin/"));
-        app.MapGet("/admin", () => Results.Redirect("/admin/"));
-        app.MapGet("/admin/{**path}", (string? path) => Static(web, "admin", path, spa: true));
+        // Routing treats "/admin" and "/admin/" alike; only the bare form redirects.
+        app.MapGet("/admin/{**path}", (HttpContext http, string? path) =>
+            http.Request.Path.Value == "/admin" ? Results.Redirect("/admin/") : Static(web, "admin", path, spa: true));
         app.MapGet("/shared/{**path}", (string? path) => Static(web, "shared", path, spa: false));
         app.MapFallback(() => Results.Json(new { error = new { code = "NOT_FOUND" } }, statusCode: 404));
         await app.StartAsync(ct);
