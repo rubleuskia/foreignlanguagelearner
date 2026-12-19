@@ -78,6 +78,16 @@ internal sealed class BookAlignment : Construct
             StartingPosition = StartingPosition.TRIM_HORIZON, BatchSize = 20, BisectBatchOnError = true,
             ReportBatchItemFailures = true, RetryAttempts = 10, OnFailure = new SqsDlq(dead), Filters = [Queued()],
         }));
+        // Weekly catalog refresh through the dispatcher: it only admits the shared refresh job, the worker does the walk.
+        table.Grant(dispatcher, "dynamodb:PutItem");
+        new Rule(this, "CatalogRefreshSchedule", new RuleProps
+        {
+            Schedule = Amazon.CDK.AWS.Events.Schedule.Cron(new Amazon.CDK.AWS.Events.CronOptions { WeekDay = "MON", Hour = "3", Minute = "0" }),
+            Targets = [new LambdaTarget(dispatcher, new Amazon.CDK.AWS.Events.Targets.LambdaFunctionProps
+            {
+                Event = RuleTargetInput.FromObject(new Dictionary<string, object> { ["action"] = "catalog_refresh" }),
+            })],
+        });
         var recovery = new Rule(this, "RecoverySchedule", new RuleProps { Schedule = Amazon.CDK.AWS.Events.Schedule.Rate(Duration.Minutes(1)), Targets = [new LambdaTarget(dispatcher)] });
         var task = new Ecs.FargateTaskDefinition(this, "WorkerTask", new Ecs.FargateTaskDefinitionProps
         {

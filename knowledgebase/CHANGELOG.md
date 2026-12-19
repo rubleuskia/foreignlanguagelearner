@@ -1,3 +1,10 @@
+## 2026-12-19 — Catalog refreshes itself
+
+- The Wolne Lektury catalog refreshes every Monday at 03:00 UTC instead of only on
+  an operator request.
+- A catalog import that fails because the source is gone or changed queues a
+  refresh (at most once per six hours), so a provider media move heals itself.
+
 ## 2026-12-19 — Catalog refresh survives DynamoDB throttling
 
 - The first catalog refresh after the media-host fix failed twice while

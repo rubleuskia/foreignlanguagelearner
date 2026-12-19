@@ -1465,3 +1465,15 @@ the operator account, including paid model calls. Token revocation stays enabled
 or revocation ends them, and an expired session fails tests (admission stays paused) rather than
 falling back to anything else. A separate low-privilege test user was rejected as extra
 infrastructure for little gain while one operator exists.
+
+## 2026-12-19 — Catalog refresh on a schedule and after stale-source imports
+
+The catalog used to refresh only on an explicit operator request, so it went stale
+silently: when Wolne Lektury moved audio to object storage, imports failed with
+`SOURCE_UNAVAILABLE` until someone refreshed by hand. Refresh the catalog weekly
+(Monday 03:00 UTC) through the existing book dispatcher, which only admits the shared
+refresh job; the worker walks the catalog as before. A catalog import that fails with
+`SOURCE_UNAVAILABLE` or `SOURCE_CHANGED` also admits the refresh, unless one is running
+or finished in the last six hours, so a book the provider really removed cannot make
+every retry walk the whole catalog. The import itself still fails; the user retries
+after the refresh. The dispatcher gains `dynamodb:PutItem` on the jobs table only.

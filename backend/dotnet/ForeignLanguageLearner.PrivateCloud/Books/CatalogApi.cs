@@ -21,10 +21,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
     public async Task<JsonObject> Handle(CloudRequest request, CancellationToken cancellation)
     {
         if (request.Route == "POST /v1/catalog/refresh")
-            return BookRepository.Public(await jobs.AdmitCatalog(Sha("catalog-refresh"), new JsonObject
-            {
-                ["kind"] = "catalog_refresh", ["title"] = "Wolne Lektury catalog", ["language"] = "pl",
-            }, restart: true, cancellation));
+            return BookRepository.Public(await AdmitRefresh(jobs, cancellation));
         if (request.Route == "GET /v1/catalog/books") return await Page(request.Query("cursor"), cancellation);
         var id = request.Path("id") ?? "";
         if (!BookId().IsMatch(id)) throw new CloudException("NOT_FOUND", 404);
@@ -107,6 +104,27 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
     private static JsonObject Public(JsonObject book) => new(PublicFields.Where(book.ContainsKey).Select(field =>
         KeyValuePair.Create(field, field == "chapterCount" ? JsonValue.Create(book.Number(field)) : book.Copy(field))));
     private static Dictionary<string, AttributeValue> Key(string generation, string id) => Attributes(new JsonObject { ["generation"] = generation, ["id"] = id });
+    internal static readonly string RefreshId = Sha("catalog-refresh");
+
+    /// <summary>The single shared refresh job: a running refresh is joined, a finished one is restarted.</summary>
+    internal static Task<JsonObject> AdmitRefresh(BookRepository jobs, CancellationToken cancellation) =>
+        jobs.AdmitCatalog(RefreshId, new JsonObject { ["kind"] = "catalog_refresh", ["title"] = "Wolne Lektury catalog", ["language"] = "pl" },
+            restart: true, cancellation);
+
+    /// <summary>
+    /// An import found its source gone or changed, so the catalog is probably stale (the provider moved its media once already).
+    /// Queue a refresh unless one is running or finished within <paramref name="interval"/>: a book the provider really removed
+    /// must not make every retry walk the whole catalog again.
+    /// </summary>
+    internal static async Task<bool> RefreshStaleCatalog(BookRepository jobs, TimeSpan interval, CancellationToken cancellation)
+    {
+        if (await jobs.Find(RefreshId, cancellation) is { } previous &&
+            (!BookRepository.IsTerminal(previous.Text("status")) || jobs.Now - previous.Number("updated_at") < interval.TotalSeconds))
+            return false;
+        await AdmitRefresh(jobs, cancellation);
+        return true;
+    }
+
     private static string Sha(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
     [GeneratedRegex(@"\A[a-z0-9-]{1,120}\z")]
