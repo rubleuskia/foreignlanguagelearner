@@ -53,7 +53,7 @@ final class BookPaginationTests: XCTestCase {
             makePage: { _ in
                 TranscriptTextView(document: .init(segments: [.init(start: nil, end: nil, text: "Page")]),
                     activeSegment: nil, following: .constant(false), followGeneration: 0,
-                    onSelectionBegan: {}, handleSelection: { _, _, _, _, _ in })
+                    onSelectionBegan: {})
             }, onManualStart: { manualStarts += 1 },
             onSelection: { selected = $0 })
         let coordinator = StableBookPager.Coordinator(parent)

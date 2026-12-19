@@ -1,11 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Shared hierarchy across library, forms and practice. System controls supply
-/// Liquid Glass on iOS 26 and retain a native appearance on iOS 18.
+/// Shared hierarchy across library, forms and practice. Colours come from `Theme`;
+/// system controls supply Liquid Glass on iOS 26 and a native appearance on iOS 18.
 enum NativeDesign {
-    static let page = Color(uiColor: .systemGroupedBackground)
-    static let surface = Color(uiColor: .secondarySystemGroupedBackground)
+    static let page = Theme.background
+    static let surface = Theme.surface
     static let cornerRadius: CGFloat = 24
 }
 
@@ -29,11 +29,13 @@ private struct NativePrimaryAction: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content.font(.body.weight(.semibold))
+                .foregroundStyle(Theme.onAccent)
                 .controlSize(.large)
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.capsule)
         } else {
             content.font(.body.weight(.semibold))
+                .foregroundStyle(Theme.onAccent)
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
@@ -112,10 +114,10 @@ struct NativeTransportControls: View {
 
     @ViewBuilder private var playButton: some View {
         if #available(iOS 26.0, *) {
-            Button(action: toggle) { playLabel }
+            Button(action: toggle) { playLabel.foregroundStyle(Theme.onAccent) }
                 .buttonStyle(.glassProminent).buttonBorderShape(.circle)
         } else {
-            Button(action: toggle) { playLabel }
+            Button(action: toggle) { playLabel.foregroundStyle(Theme.onAccent) }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.circle)
         }
     }

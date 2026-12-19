@@ -21,7 +21,7 @@ struct PracticeHomeView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
-            List {
+            List { Group {
                 Section {
                     if languages.count > 1 {
                         Picker("Source language", selection: $activeLanguage) {
@@ -34,7 +34,7 @@ struct PracticeHomeView: View {
                             Text("Source language")
                             Spacer()
                             Text(languages.first?.flaggedName ?? SourceLanguage.polish.flaggedName)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.textSecondary)
                         }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("source-language.current")
@@ -47,7 +47,7 @@ struct PracticeHomeView: View {
                             .font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
                         Text("A little practice, every day").font(.title2.weight(.semibold))
                         Text("Revisit expressions from your books at your own pace.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                         let count = entries.count(where: \.isReadyForReview)
                         Text(AppLanguage.format("%d ready to repeat", count)).font(.headline)
                             .accessibilityIdentifier("practice.ready-count")
@@ -55,10 +55,10 @@ struct PracticeHomeView: View {
                             Text(AppLanguage.text(entries.isEmpty
                                 ? "Save a phrase from a book and add a Russian translation to start."
                                 : "Cards need a ready Russian translation and an expired waiting period. Check each card in Dictionary for its remaining time."))
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
                             if let next = entries.filter(\.isLearningEligible).compactMap({ LearningCooldown.remainingTime($0) }).filter({ $0 > 0 }).min() {
                                 Text(AppLanguage.format("Next phrase ready in %@", LearningCooldown.remainingDescription(seconds: next)))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Theme.textSecondary)
                             }
                         }
                         Button { launch = .quick } label: {
@@ -97,7 +97,7 @@ struct PracticeHomeView: View {
                 } footer: {
                     Text("Preview expressions first, then practise recalling them. Your progress is saved after every answer.")
                 }
-            }
+            }.themeRows() }
             .scrollContentBackground(.hidden)
             .background(NativeDesign.page)
         }

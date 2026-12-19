@@ -9,8 +9,7 @@ struct YouTubeReaderView: View {
     @State private var playback = YouTubePlayback()
     @State private var following = true
     @State private var followGeneration = 0
-    @State private var preview: SelectionTranslationPreview?
-    @State private var cache = SelectionTranslationCache()
+    @State private var selection = ReaderSelectionModel()
 
     init(item: LearningItem, videoID: String) {
         self.item = item
@@ -35,12 +34,7 @@ struct YouTubeReaderView: View {
                 onSelectionBegan: { playback.pause(); following = false },
                 onFollowAudio: { following = true; followGeneration += 1 },
                 initialReadingOffset: item.readingCharacterOffset,
-                onReadingOffsetChanged: { item.readingCharacterOffset = $0 }) { action, text, _, segment, selectionContext in
-                    playback.pause(); following = false
-                    preview = .init(selectedText: DictionaryEntry.normalized(text), sourceLanguageCode: item.sourceLanguageCode,
-                        context: selectionContext, sourceItemID: item.id, sourceTitle: item.title,
-                        audioRange: nil, segmentIndex: segment, saveOnOpen: action == .addToDictionary)
-                }
+                onReadingOffsetChanged: { item.readingCharacterOffset = $0 }, selection: selection)
                 .id(item.resourceRevision)
         }
         .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
@@ -51,7 +45,9 @@ struct YouTubeReaderView: View {
             YouTubeResourceMenu(item: item, beforeUpdate: { save(); playback.pause() })
         }
         .readingActivity(language: item.sourceLanguageCode, isPlaying: { playback.isPlaying })
-        .sheet(item: $preview) { SelectionTranslationView(coordinator: cache.coordinator(for: $0), saveOnOpen: $0.saveOnOpen) }
+        .safeAreaInset(edge: .bottom) {
+            Color.clear.frame(height: 0).readerSelectionDock(selection, makePreview: preview(for:))
+        }
         .onChange(of: playback.isPlaying) { _, playing in
             if playing { item.lastPlayedAt = .now; try? context.save() }
         }
@@ -63,11 +59,17 @@ struct YouTubeReaderView: View {
         }
         .onChange(of: phase) { _, phase in if phase != .active { save(); playback.pause() } }
         .onChange(of: item.resourceRevision) { _, _ in
-            preview = nil
-            cache = SelectionTranslationCache()
+            selection.reset()
             following = true
         }
         .onDisappear { save(); playback.pause() }
+    }
+
+    private func preview(for value: ReaderTextSelection) -> SelectionTranslationPreview? {
+        SelectionTranslationPreview(selectedText: DictionaryEntry.normalized(value.text),
+                                    sourceLanguageCode: item.sourceLanguageCode, context: value.context,
+                                    sourceItemID: item.id, sourceTitle: item.title,
+                                    audioRange: nil, segmentIndex: value.segment)
     }
 
     private func save() {

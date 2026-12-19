@@ -67,7 +67,7 @@ struct BuiltinLibraryView: View {
                     BookCoverImage(bundledName: book.metadata.coverName ?? "cover-books")
                         .frame(width: 76, height: 96).clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(book.title).font(.headline).foregroundStyle(.white)
+                        Text(book.title).font(Theme.serif(.headline)).foregroundStyle(Theme.textPrimary)
                         if let author = book.metadata.author { Text(author).font(.subheadline).foregroundStyle(.secondary) }
                         Text(metadata(book)).font(.caption).foregroundStyle(.secondary)
                         if let biography = book.metadata.biography {
@@ -95,7 +95,7 @@ struct BuiltinLibraryView: View {
             }
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
-        .background(BookLibraryDesign.background).preferredColorScheme(.dark).tint(.blue)
+        .background(Theme.background)
         .navigationDestination(item: $openingBook) { BookDetailView(item: $0) }
         .navigationTitle("Built-in library")
         .navigationBarTitleDisplayMode(.inline)

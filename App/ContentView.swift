@@ -41,7 +41,7 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { checkYouTubeInbox() } }
         .task { checkYouTubeInbox() }
-        .tint(.blue)
+        .tint(Theme.accent)
         .task {
             do {
                 let entries = try context.fetch(FetchDescriptor<DictionaryEntry>())
@@ -94,9 +94,8 @@ struct ContentView: View {
                                      resume: { featuredReader = $0 }, delete: deleteItems)
                 }
             }
-            .background(BookLibraryDesign.background)
+            .background(Theme.background)
             .safeAreaInset(edge: .top) { ReadingVocabularyStatus() }
-            .preferredColorScheme(.dark)
             .navigationTitle("Library")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {

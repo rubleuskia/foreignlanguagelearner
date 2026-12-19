@@ -20,7 +20,7 @@ namespace ForeignLanguageLearner.ExamDigitizer;
 internal static class ExamPreview
 {
     private const int BodyLimit = 1_000_000;
-    private static readonly HashSet<string> Web = ["index.html", "app.mjs", "logic.mjs", "styles.css"];
+    private static readonly HashSet<string> Web = ["index.html", "app.mjs", "logic.mjs", "exam-render.mjs", "exam-render.css", "styles.css"];
     private static readonly HashSet<string> Documents =
         ["exam.json", "audio.json", "ai-assessment.json", "quality-report.json", "artifact-manifest.json", "exam.schema.json"];
     private static readonly string[] Directories = ["sources/", "evidence/", "alignment/"];

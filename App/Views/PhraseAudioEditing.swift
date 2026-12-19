@@ -168,7 +168,7 @@ private struct PhraseAudioBoundaryEditor: View {
                         .disabled(shifted == nil)
                         .accessibilityIdentifier("audio-editor.apply")
                         Text("Choose a positive number of seconds. Boundaries must stay inside the track, with start before end.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Section {

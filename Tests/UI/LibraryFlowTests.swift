@@ -214,17 +214,45 @@ final class LibraryFlowTests: XCTestCase {
         translation.tap()
         XCTAssertFalse(app.staticTexts["learn.original"].exists)
         translation.tap()
-        translation.swipeRight()
+        // Swipe left means not remembered, matching the Wrong button on the left.
+        translation.swipeLeft()
+        XCTAssertTrue(app.staticTexts["Wrong attempts: 1"].waitForExistence(timeout: 2))
         app.buttons["learn.undo"].tap()
         XCTAssertTrue(app.staticTexts["learn.original"].exists)
         XCTAssertTrue(app.staticTexts["Wrong attempts: 0"].exists)
-        translation.swipeLeft()
+        // Swipe right means remembered, matching the Right button on the right.
+        translation.swipeRight()
         app.buttons["learn.undo"].tap()
         XCTAssertTrue(app.staticTexts["learn.original"].exists)
         XCTAssertFalse(app.staticTexts["Round complete"].exists)
-        translation.swipeLeft()
+        translation.swipeRight()
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.buttons["learn.undo"].waitForNonExistence(timeout: 4))
+    }
+
+    @MainActor
+    func testBookDeletionConfirmsDictionaryPhraseLoss() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
+        app.launch()
+        if app.buttons["Library"].waitForExistence(timeout: 2) { app.buttons["Library"].tap() }
+        let book = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.book.'")).firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
+        book.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        let warning = app.staticTexts["Dictionary phrases from this book will also be deleted: 2."]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(book.waitForExistence(timeout: 2))
+        book.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        let confirm = app.buttons["library.delete.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(book.waitForNonExistence(timeout: 5))
+        app.buttons["Dictionary"].tap()
+        XCTAssertFalse(app.buttons["dictionary.entry.dzień dobry"].waitForExistence(timeout: 2))
     }
 
     @MainActor

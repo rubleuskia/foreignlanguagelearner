@@ -38,6 +38,13 @@ interface and its backend transport are the foundation for a future web client.
 See [the utility guide](../tools/exam-digitizer/README.md).
 See [local API/app workflow](../docs/EXAMS.md).
 
+Exams are moving to the website. The iOS Exams tab shows catalog cards only and opens
+`/admin/exams/{id}` of the exam site; the native runner was removed. The private admin
+site (`web/admin/`, shared renderer in `web/shared/`) reviews every digitized exam with
+keys, markers for notes and data flags, drafts and publication of new revisions. It runs
+locally through `Exams.Admin local … serve`; the AWS stack code exists but is not
+deployed. See [admin API](../docs/EXAM_ADMIN_API.md) and [plan](../docs/EXAM_ADMIN_WEB_PLAN.md).
+
 The archive batch prepares all 44 downloaded sets without replacing the original pilot.
 The other 43 sets have source-bound PDF evidence and rough local ASR; these outputs are
 not inferred exam questions. Reviewed adult B1 packages include June 2024,
@@ -220,7 +227,7 @@ The interface defaults to Russian and can be switched to English in Settings wit
 
 - Progressive book onboarding: a unified import wizard accepts TXT-only, audio-only, raw audio ZIPs with optional external TXT, or complete packages. Books can be supplemented or updated through their resource menu with journaled file publication and database rollback. Unsynchronized books open full text directly; text position is independent of audio position. Contextual tutorial popovers, a guide, an isolated tutorial reset and a locally narrated original example support first use.
 
-- Image-led dark Library with blue controls and green progress, title search, reading filters and recent/title sorting. Opening a book shows an overview, read/new/studied word and saved-phrase statistics, and chapter/part progress before entering the reader. Continue preserves saved positions; chapter images inherit one book cover. Import accepts an uploaded image, a `cover` image in ZIP or one of six small bundled offline covers.
+- Editorial Library (warm palette following the system light/dark appearance, serif headings, accent progress) that opens with the book being read and a Continue reading action, title search, reading filters and recent/title sorting. Opening a book shows an overview, read/new/studied word and saved-phrase statistics, and chapter/part progress before entering the reader. Continue preserves saved positions; chapter images inherit one book cover. Import accepts an uploaded image, a `cover` image in ZIP or one of six small bundled offline covers.
 
 - Native Library / Dictionary / Practice navigation, a dedicated practice home and a featured unfinished book chosen by the most recent Play tap; shared native action hierarchy with Liquid Glass on iOS 26 and iOS 18 fallbacks. Both readers use scalable editorial serif typography and a comfortable iPad text measure, with floating playback controls and disclosed reading options.
 

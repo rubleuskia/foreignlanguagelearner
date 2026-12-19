@@ -1,5 +1,6 @@
 using Amazon.CDK;
 using Amazon.CDK.AWS.DynamoDB;
+using Amazon.CDK.AWS.IAM;
 using Amazon.CDK.AWS.Lambda;
 using Amazon.CDK.AWS.S3;
 using Constructs;
@@ -52,5 +53,21 @@ internal sealed class ExamStorage : Construct
         target.AddEnvironment("EXAMS_BUCKET", Bucket.BucketName);
         Table.GrantReadWriteData(target);
         Bucket.GrantRead(target, "exams/*");
+    }
+
+    // The exam website Lambda also publishes admin revisions: server-side copies of unchanged artifacts plus new
+    // exam.json/audio.json/manifest under exams/*. Admin data and drafts live in the table (grant comes from Bind).
+    public void GrantAdminWrites(Function target)
+    {
+        target.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject"],
+            Resources = [Bucket.ArnForObjects("exams/*")],
+        }));
+        // Unconditioned ListBucket lets missing keys return 404 instead of 403; the bucket only holds exam data.
+        target.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["s3:ListBucket"], Resources = [Bucket.BucketArn],
+        }));
     }
 }

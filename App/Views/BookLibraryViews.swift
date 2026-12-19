@@ -1,11 +1,11 @@
 import SwiftData
 import SwiftUI
 
-/// Image-led book surfaces share native blue actions and independent green reading progress.
+/// Book surfaces in the editorial theme: warm page, thin hairlines, accent progress.
 enum BookLibraryDesign {
-    static let background = Color.black
-    static let surface = Color(white: 0.09)
-    static let progress = Color.green
+    static let background = Theme.background
+    static let surface = Theme.surface
+    static let progress = Theme.accent
 
     static func time(_ value: Double) -> String {
         guard value.isFinite, value > 0, value < Double(Int.max) else { return "0:00" }
@@ -50,7 +50,7 @@ struct BookCoverImage: View {
                 if let image { Image(uiImage: image).resizable() }
                 else if let fallback = BookCoverImageCache.bundled(bundledName) {
                     Image(uiImage: fallback).resizable()
-                } else { Color(white: 0.16).overlay { Image(systemName: "book.closed").font(.largeTitle).foregroundStyle(.secondary) } }
+                } else { Theme.surface.overlay { Image(systemName: "book.closed").font(.largeTitle).foregroundStyle(Theme.textSecondary) } }
             }
             .scaledToFill().frame(width: proxy.size.width, height: proxy.size.height).clipped()
         }
@@ -77,11 +77,11 @@ struct BookProgressBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color(white: 0.22))
+                Capsule().fill(Theme.divider)
                 Capsule().fill(color).frame(width: proxy.size.width * (value.isFinite ? min(1, max(0, value)) : 0))
             }
         }
-        .frame(height: 5)
+        .frame(height: 3)
         .accessibilityHidden(true)
     }
 }
@@ -109,7 +109,11 @@ struct BookLibraryShelf: View {
     var body: some View {
         // The search field lives below this boundary, so typing does not regroup the dictionary.
         let phraseCounts = Dictionary(grouping: entries, by: \.sourceItemID).mapValues(\.count)
-        BookLibraryShelfContent(items: items, recent: recent, resume: resume, delete: delete, phraseCounts: phraseCounts)
+        BookLibraryShelfContent(items: items, recent: recent, resume: resume, delete: delete, phraseCounts: phraseCounts,
+                                deletedPhraseCount: { ids in
+                                    // Deleting a book removes the entries that still point at it locally.
+                                    entries.count(where: { $0.localSourceItemID.map(ids.contains) ?? false })
+                                })
     }
 }
 
@@ -119,7 +123,9 @@ private struct BookLibraryShelfContent: View {
     let resume: (LearningItem) -> Void
     let delete: (IndexSet) -> Void
     let phraseCounts: [UUID: Int]
+    let deletedPhraseCount: (Set<UUID>) -> Int
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var pendingDeletion: [LearningItem] = []
     @State private var search = ""
     @State private var filter = 0
     @State private var sortByTitle = false
@@ -140,52 +146,28 @@ private struct BookLibraryShelfContent: View {
         List {
             Section {
                 HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.textSecondary)
                     TextField("Search library", text: $search).accessibilityIdentifier("library.search")
                 }
-                .padding(12).background(BookLibraryDesign.surface, in: RoundedRectangle(cornerRadius: 12))
+                .padding(12)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.divider))
                 HStack(spacing: 8) {
                     ForEach(Array(["All books", "In progress", "Read"].enumerated()), id: \.offset) { index, title in
                         Button { filter = index } label: {
                             Text(AppLanguage.text(title)).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity).padding(.vertical, 11)
                         }
-                        .foregroundStyle(.white)
-                        .background(filter == index ? Color.blue : BookLibraryDesign.surface, in: RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(filter == index ? Theme.textPrimary : Theme.textSecondary)
+                        .background(filter == index ? Theme.surface : Color.clear, in: Capsule())
+                        .overlay(Capsule().stroke(filter == index ? Theme.divider : Color.clear))
                         .buttonStyle(.plain).accessibilityAddTraits(filter == index ? .isSelected : [])
                     }
                 }.accessibilityIdentifier("library.filter")
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
 
             if search.isEmpty, filter != 2, let recent {
-                Section {
-                    VStack(alignment: .leading, spacing: 14) {
-                        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-                        layout {
-                            Button { selectedBook = recent } label: {
-                                cover(recent).frame(width: 96, height: 132).clipShape(RoundedRectangle(cornerRadius: 12))
-                            }.buttonStyle(.plain).accessibilityLabel(recent.title)
-                            VStack(alignment: .leading, spacing: 10) {
-                                Button { selectedBook = recent } label: {
-                                    Text(recent.title).font(.title3.weight(.semibold)).foregroundStyle(.white)
-                                }.buttonStyle(.plain)
-                                metadata(recent)
-                                progress(recent)
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        Button { resume(recent) } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "play.fill").accessibilityHidden(true)
-                                Text("Continue").lineLimit(1).minimumScaleFactor(0.5)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .center)
-                        }
-                        .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.roundedRectangle(radius: 12))
-                        .accessibilityIdentifier("library.continue")
-                        BookResumeLabel(item: recent).font(.caption).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    }.padding(.vertical, 8)
-                } header: { Text("Continue reading").font(.title2.bold()).foregroundStyle(.white).textCase(nil) }
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                Section { continueReading(recent) }
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
 
             Section {
@@ -193,15 +175,15 @@ private struct BookLibraryShelfContent: View {
                     HStack(alignment: .top, spacing: 8) {
                         NavigationLink { BookDetailView(item: item) } label: {
                             HStack(alignment: .top, spacing: 14) {
-                                cover(item).frame(width: 76, height: 96).clipShape(RoundedRectangle(cornerRadius: 10))
+                                cover(item).frame(width: 64, height: 88).clipShape(RoundedRectangle(cornerRadius: 6))
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(item.title).font(.headline).foregroundStyle(.white)
+                                    Text(item.title).font(Theme.serif(.title3)).foregroundStyle(Theme.textPrimary)
                                     metadata(item)
                                     progress(item)
                                     HStack(spacing: 10) {
-                                        if item.hasText { BookVocabularyBadge(item: item).foregroundStyle(.blue) }
-                                        Text(AppLanguage.format("Phrases: %d", phraseCounts[item.id, default: 0])).foregroundStyle(.teal)
-                                    }.font(.caption2)
+                                        if item.hasText { BookVocabularyBadge(item: item) }
+                                        Text(AppLanguage.format("Phrases: %d", phraseCounts[item.id, default: 0]))
+                                    }.font(.caption2).foregroundStyle(Theme.textSecondary)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.padding(.vertical, 8)
                         }.accessibilityIdentifier("library.book.\(item.id)")
@@ -209,43 +191,105 @@ private struct BookLibraryShelfContent: View {
                         else { BookResourceMenu(item: item).buttonStyle(.borderless) }
                     }
                 }.onDelete { offsets in
-                    let ids = Set(offsets.map { filtered[$0].id })
-                    delete(IndexSet(items.indices.filter { ids.contains(items[$0].id) }))
+                    pendingDeletion = offsets.map { filtered[$0] }
                 }
-                if filtered.isEmpty { Text("No matching books").foregroundStyle(.secondary) }
+                if filtered.isEmpty { Text("No matching books").foregroundStyle(Theme.textSecondary) }
             } header: {
                 HStack {
-                    Text("All books").font(.title2.bold()).foregroundStyle(.white)
+                    Text("All books").font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
                     Spacer()
                     Menu {
                         Button("Recent") { sortByTitle = false }
                         Button("Title") { sortByTitle = true }
                     } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption) }
                 }.textCase(nil)
-            }.listRowBackground(Color.clear)
+            }.listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
         .background(BookLibraryDesign.background)
         .navigationDestination(item: $selectedBook) { BookDetailView(item: $0) }
+        // An alert keeps an explicit Cancel button next to the destructive action on iPhone.
+        .alert(deletionTitle, isPresented: Binding(
+            get: { !pendingDeletion.isEmpty },
+            set: { if !$0 { pendingDeletion = [] } }
+        ), presenting: pendingDeletion.isEmpty ? nil : pendingDeletion) { books in
+            Button("Delete", role: .destructive) {
+                let ids = Set(books.map(\.id))
+                delete(IndexSet(items.indices.filter { ids.contains(items[$0].id) }))
+            }
+            .accessibilityIdentifier("library.delete.confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: { books in
+            let count = deletedPhraseCount(Set(books.map(\.id)))
+            Text(count > 0
+                 ? AppLanguage.format("Dictionary phrases from this book will also be deleted: %d.", count)
+                 : AppLanguage.text("This book has no dictionary phrases."))
+        }
+    }
+
+    private var deletionTitle: String {
+        pendingDeletion.count == 1
+            ? AppLanguage.format("Delete “%@”?", pendingDeletion[0].title)
+            : AppLanguage.format("Delete %d books?", pendingDeletion.count)
+    }
+
+    /// The book being read is the first thing on the shelf: a serif title, where the
+    /// reader stopped, a thin progress line and one accent action.
+    private func continueReading(_ recent: LearningItem) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(metadataText(recent)).themeEyebrow()
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+            layout {
+                VStack(alignment: .leading, spacing: 8) {
+                    Button { selectedBook = recent } label: {
+                        Text(recent.title).font(Theme.serif(.largeTitle)).foregroundStyle(Theme.textPrimary)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    }.buttonStyle(.plain)
+                    .accessibilityAddTraits(.isHeader)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Button { selectedBook = recent } label: {
+                    cover(recent).frame(width: 72, height: 100).clipShape(RoundedRectangle(cornerRadius: 6))
+                }.buttonStyle(.plain).accessibilityLabel(recent.title)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                BookResumeLabel(item: recent).font(Theme.serif(.body)).foregroundStyle(Theme.readingText)
+                progress(recent)
+            }
+            .padding(.top, 14)
+            .themeHairline()
+            Button { resume(recent) } label: {
+                Label(AppLanguage.text("Continue reading"), systemImage: "book.fill")
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .padding(.horizontal, 8)
+            }
+            .nativePrimaryAction()
+            .accessibilityIdentifier("library.continue")
+        }
+        .padding(.vertical, 12)
     }
 
     private func cover(_ item: LearningItem) -> some View {
         BookCoverImage(filename: item.coverFilename, bundledName: item.bundledCoverName, itemID: item.id)
     }
-    private func metadata(_ item: LearningItem) -> some View {
-        let parts = [SourceLanguage.name(for: item.sourceLanguageCode)]
+    private func metadataText(_ item: LearningItem) -> String {
+        ([SourceLanguage.name(for: item.sourceLanguageCode)]
             + (item.tracks.isEmpty ? [] : [AppLanguage.format("%d chapters", item.tracks.count)])
-            + (item.hasAudio || item.isYouTube ? [BookLibraryDesign.time(item.duration)] : [])
-        return HStack(spacing: 6) {
+            + (item.hasAudio || item.isYouTube ? [BookLibraryDesign.time(item.duration)] : []))
+            .joined(separator: " · ")
+    }
+    private func metadata(_ item: LearningItem) -> some View {
+        HStack(spacing: 6) {
             if item.isYouTube { Label("YouTube", systemImage: "play.rectangle.fill").foregroundStyle(.red) }
-            Text(parts.joined(separator: " · "))
-        }.font(.caption).foregroundStyle(.secondary)
+            Text(metadataText(item))
+        }.font(.caption).foregroundStyle(Theme.textSecondary)
     }
     private func progress(_ item: LearningItem) -> some View {
         HStack(spacing: 10) {
             BookProgressBar(value: item.readingProgress)
             Text(item.readingProgress, format: .percent.precision(.fractionLength(0)))
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
         }.accessibilityElement(children: .ignore)
             .accessibilityLabel("Reading progress").accessibilityValue(item.readingProgress.formatted(.percent))
     }
@@ -287,21 +331,21 @@ struct BookWordStatistics: View {
                         Text(AppLanguage.format("Read words: %d", readWords))
                         Spacer()
                         Text(AppLanguage.format("Unread words: %d", max(0, summary.total - readWords)))
-                    }.font(.caption).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(Theme.textSecondary)
                 } else if readError { Button("Retry word count") { retry += 1 } }
                 else { ProgressView("Counting words…") }
-                BookStatisticBar(title: "New words", count: summary.new, total: summary.total, color: .blue)
+                BookStatisticBar(title: "New words", count: summary.new, total: summary.total, color: Theme.accent)
                 // Phrase bars show this book’s share of saved phrases in the same language.
-                BookStatisticBar(title: "Saved phrases", count: phrases, total: phraseTotal, color: .teal)
+                BookStatisticBar(title: "Saved phrases", count: phrases, total: phraseTotal, color: Theme.textSecondary)
                     .accessibilityHint("Share of saved phrases in this language")
-                BookStatisticBar(title: "Studied words", count: summary.total - summary.new, total: summary.total, color: .white)
-                Text(AppLanguage.format("%d unique words", summary.total)).font(.caption).foregroundStyle(.secondary)
+                BookStatisticBar(title: "Studied words", count: summary.total - summary.new, total: summary.total, color: Theme.textPrimary)
+                Text(AppLanguage.format("%d unique words", summary.total)).font(.caption).foregroundStyle(Theme.textSecondary)
             } else if vocabulary.bookErrors[item.id] != nil {
                 BookVocabularyBadge(item: item)
             } else if item.hasText { ProgressView("Counting words…") }
             else {
-                Text("Word statistics require book text.").font(.caption).foregroundStyle(.secondary)
-                BookStatisticBar(title: "Saved phrases", count: phrases, total: phraseTotal, color: .teal)
+                Text("Word statistics require book text.").font(.caption).foregroundStyle(Theme.textSecondary)
+                BookStatisticBar(title: "Saved phrases", count: phrases, total: phraseTotal, color: Theme.textSecondary)
                     .accessibilityHint("Share of saved phrases in this language")
             }
         }
@@ -333,8 +377,8 @@ struct BookDetailView: View {
                 ZStack(alignment: .bottomLeading) {
                     BookCoverImage(filename: item.coverFilename, bundledName: item.bundledCoverName, itemID: item.id)
                         .frame(height: 260)
-                    LinearGradient(colors: [.clear, .black.opacity(0.95)], startPoint: .center, endPoint: .bottom)
-                    Text(item.title).font(.largeTitle.bold()).padding(20)
+                    LinearGradient(colors: [.clear, Theme.background], startPoint: .center, endPoint: .bottom)
+                    Text(item.title).font(Theme.serif(.largeTitle)).foregroundStyle(Theme.textPrimary).padding(20)
                 }.frame(height: 260)
                 VStack(alignment: .leading, spacing: 24) {
                     HStack {
@@ -343,7 +387,7 @@ struct BookDetailView: View {
                         if !item.tracks.isEmpty { Text(AppLanguage.format("%d chapters", item.tracks.count)) }
                         if item.hasAudio { Label(BookLibraryDesign.time(item.duration), systemImage: "headphones") }
                         else if item.isYouTube { Label(BookLibraryDesign.time(item.duration), systemImage: "play.rectangle") }
-                    }.font(.caption).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(Theme.textSecondary)
                     VStack(spacing: 8) {
                         HStack { Text("Reading progress"); Spacer(); Text(item.readingProgress, format: .percent.precision(.fractionLength(0))) }.font(.subheadline)
                         BookProgressBar(value: item.readingProgress)
@@ -352,13 +396,13 @@ struct BookDetailView: View {
                     CatalogSourceInfoView(item: item)
                     VStack(spacing: 10) {
                         Button { reading = true } label: { Label("Continue", systemImage: "play.fill").lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.roundedRectangle(radius: 12))
+                            .nativePrimaryAction()
                             .accessibilityIdentifier("book.continue")
-                        BookResumeLabel(item: item).font(.caption).foregroundStyle(.secondary)
+                        BookResumeLabel(item: item).font(.caption).foregroundStyle(Theme.textSecondary)
                     }.frame(maxWidth: .infinity)
                     if !item.tracks.isEmpty || !item.parts.isEmpty {
                         HStack {
-                            Text("Chapters").font(.title2.bold())
+                            Text("Chapters").font(Theme.serif(.title2))
                             Spacer()
                             Menu {
                                 Button("Original order") { unreadFirst = false }
@@ -369,15 +413,14 @@ struct BookDetailView: View {
                             ForEach(chapters) { chapter in
                                 Button { open(chapter) } label: { chapterRow(chapter) }
                                     .buttonStyle(.plain).accessibilityIdentifier("book.chapter.\(chapter.id)")
-                                Divider().overlay(Color(white: 0.15))
+                                Divider().overlay(Theme.divider)
                             }
                         }
                     }
                 }.padding(.horizontal, 20).padding(.bottom, 24)
             }
         }
-        .background(BookLibraryDesign.background)
-        .preferredColorScheme(.dark).tint(.blue)
+        .background(Theme.background)
         .navigationTitle("About book").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -404,19 +447,19 @@ struct BookDetailView: View {
             BookCoverImage(filename: item.coverFilename, bundledName: item.bundledCoverName, itemID: item.id)
                 .frame(width: 66, height: 78).clipShape(RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 7) {
-                Text(chapter.title).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
+                Text(chapter.title).font(.headline).foregroundStyle(Theme.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
                 HStack {
                     Text(AppLanguage.text(chapter.completed ? "Read" : chapter.position > 0 ? "In progress" : "Not started"))
                     Spacer()
                     Text("\(BookLibraryDesign.time(chapter.completed ? chapter.duration : chapter.position)) / \(BookLibraryDesign.time(chapter.duration))").monospacedDigit()
-                }.font(.caption2).foregroundStyle(.secondary)
+                }.font(.caption2).foregroundStyle(Theme.textSecondary)
                 BookProgressBar(value: chapter.progress)
             }
             Image(systemName: chapter.completed ? "checkmark" : "chevron.right")
-                .foregroundStyle(chapter.completed ? .green : .secondary).font(.caption)
+                .foregroundStyle(chapter.completed ? Theme.accent : Theme.textSecondary).font(.caption)
         }
         .padding(.vertical, 14).padding(.horizontal, 10)
-        .background(chapter.current ? Color.blue.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
+        .background(chapter.current ? Theme.accentWash : .clear, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }
 

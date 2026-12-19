@@ -47,6 +47,7 @@ public sealed class CloudStackTests
         foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route")
             .Concat(OfType(billResources, "AWS::ApiGatewayV2::Route")).Concat(OfType(aiResources, "AWS::ApiGatewayV2::Route")))
         {
+            Assert.DoesNotContain("/v1/admin/", route["RouteKey"]!.ToString());
             var webhook = route["RouteKey"]!.ToString().StartsWith("POST /v1/webhooks/", StringComparison.Ordinal);
             Assert.Equal(webhook ? "NONE" : "JWT", route["AuthorizationType"]!.ToString());
             if (!webhook) Assert.Equal(["paid-cloud/access"], route["AuthorizationScopes"]!.Deserialize<string[]>()!);
@@ -108,6 +109,7 @@ public sealed class CloudStackTests
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
         foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route")))
         {
+            Assert.DoesNotContain("/v1/admin/", route["RouteKey"]!.ToString());
             Assert.Equal("JWT", route["AuthorizationType"]!.ToString());
             Assert.Equal([OperatorStack.ScopeName], route["AuthorizationScopes"]!.Deserialize<string[]>()!);
         }

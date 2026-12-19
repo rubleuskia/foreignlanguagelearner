@@ -21,6 +21,12 @@ public sealed class ExamException : Exception
 [JsonDerivedType(typeof(AttemptConflictDetails))]
 [JsonDerivedType(typeof(ArtifactErrorDetails))]
 [JsonDerivedType(typeof(PackageErrorDetails))]
+[JsonDerivedType(typeof(FieldErrorDetails))]
+[JsonDerivedType(typeof(FilterErrorDetails))]
+[JsonDerivedType(typeof(DraftVersionErrorDetails))]
+[JsonDerivedType(typeof(RetiredIdErrorDetails))]
+[JsonDerivedType(typeof(PatchErrorDetails))]
+[JsonDerivedType(typeof(DraftInvalidDetails))]
 public abstract record ExamErrorDetails;
 
 /// <summary>A package artifact that is missing or differs from its manifest entry.</summary>
@@ -28,6 +34,33 @@ public sealed record ArtifactErrorDetails([property: JsonPropertyName("path")] s
 
 /// <summary>Why a package could not be read (at most 500 characters).</summary>
 public sealed record PackageErrorDetails([property: JsonPropertyName("issue")] string Issue) : ExamErrorDetails;
+
+/// <summary>An admin request field that is missing its required string value.</summary>
+public sealed record FieldErrorDetails([property: JsonPropertyName("field")] string Field) : ExamErrorDetails;
+
+/// <summary>An admin index filter with a value other than true/false/1/0.</summary>
+public sealed record FilterErrorDetails([property: JsonPropertyName("filter")] string Filter) : ExamErrorDetails;
+
+/// <summary>The current version of a draft that was edited from another version.</summary>
+public sealed record DraftVersionErrorDetails([property: JsonPropertyName("version")] int Version) : ExamErrorDetails;
+
+/// <summary>An element ID that was retired by an earlier publication and cannot be reused.</summary>
+public sealed record RetiredIdErrorDetails([property: JsonPropertyName("id")] string Id) : ExamErrorDetails;
+
+/// <summary>The failing JSON Patch operation (its index, -1 for the whole list) and, for malformed operations, why.</summary>
+public sealed record PatchErrorDetails(
+    [property: JsonPropertyName("operation")] int Operation,
+    [property: JsonPropertyName("issue"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Issue = null) : ExamErrorDetails;
+
+/// <summary>Why a draft cannot be published; <c>valid</c> is present when the whole validation report is returned.</summary>
+public sealed record DraftInvalidDetails(
+    [property: JsonPropertyName("valid"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Valid,
+    [property: JsonPropertyName("errors")] IReadOnlyList<ValidationIssue>? Errors) : ExamErrorDetails;
+
+/// <summary>A draft validation problem; <c>path</c> is the JSON Pointer of the element when it is known.</summary>
+public sealed record ValidationIssue(
+    [property: JsonPropertyName("path")] string? Path,
+    [property: JsonPropertyName("message")] string Message);
 
 /// <summary>The contract's error body, <c>{"error":{"code":...,"details":...}}</c>; <c>details</c> is omitted when there are none.</summary>
 public sealed record ExamErrorBody([property: JsonPropertyName("error")] ExamError Error)

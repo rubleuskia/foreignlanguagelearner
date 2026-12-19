@@ -179,6 +179,30 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
             Directory.Delete(stage, recursive: true);
     }
 
+    /// <summary>Every committed revision: exam, revision, package directory and creation time.</summary>
+    public IReadOnlyList<StoredRevision> RevisionRows()
+    {
+        using var db = Open();
+        using var command = Command(db, null, "SELECT exam_id,revision,package_path,created_at FROM revisions ORDER BY exam_id,created_at");
+        using var reader = command.ExecuteReader();
+        var rows = new List<StoredRevision>();
+        while (reader.Read())
+            rows.Add(new StoredRevision(reader.GetString(0), reader.GetString(1), reader.GetString(2), DateTimeOffset.FromUnixTimeMilliseconds((long)(reader.GetDouble(3) * 1000))));
+        return rows;
+    }
+
+    /// <summary>Active catalog revision per exam.</summary>
+    public IReadOnlyDictionary<string, string> CatalogRevisions()
+    {
+        using var db = Open();
+        using var command = Command(db, null, "SELECT exam_id,revision FROM catalog");
+        using var reader = command.ExecuteReader();
+        var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+        while (reader.Read()) rows[reader.GetString(0)] = reader.GetString(1);
+        return rows;
+    }
+
+
     public Task<ActiveExam?> GetActiveCatalogEntry(string examId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -336,3 +360,6 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
     private static double Epoch(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture).ToUnixTimeMilliseconds() / 1000d;
     private static double Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000d;
 }
+
+/// <summary>A committed revision of the local store: exam, revision, package directory and creation time.</summary>
+public sealed record StoredRevision(string ExamId, string Revision, string PackagePath, DateTimeOffset CreatedAt);

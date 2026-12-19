@@ -142,15 +142,21 @@ struct BookPagedTranscriptView: View {
                         allowManualTurn: { reader.autoTranslation?.requestManualTurn() ?? true },
                         selectionDocument: reader.document, pageRanges: pages,
                         selectionDisplayText: displayedText,
-                        onTextSelection: { action, range in
-                            guard let selected = TranscriptTextView.Coordinator.validatedExpandedSelection(
-                                in: displayedText, selection: range, language: reader.wordStyleLanguage) else { return }
+                        onSelectionChange: { range in
+                            guard let report = reader.onSelectionChange else { return }
+                            guard let range, let selected = TranscriptTextView.Coordinator.validatedExpandedSelection(
+                                in: displayedText, selection: range, language: reader.wordStyleLanguage) else {
+                                report(nil)
+                                return
+                            }
                             let segment = reader.document.ranges.firstIndex {
                                 NSIntersectionRange($0, selected.range).length > 0
                             }
-                            reader.handleSelection(action, selected.text, selected.range, segment,
-                                TranscriptTextView.Coordinator.context(in: reader.document.text, selection: selected.range))
-                        })
+                            report(ReaderTextSelection(text: selected.text, range: selected.range, segment: segment,
+                                context: TranscriptTextView.Coordinator.context(in: reader.document.text,
+                                                                                selection: selected.range)))
+                        },
+                        selectionClearGeneration: reader.selectionClearGeneration)
                     .id(layoutRevision)
                     .frame(height: pageSize.height)
                     .accessibilityIdentifier("reader.pages")
@@ -171,7 +177,7 @@ struct BookPagedTranscriptView: View {
                             .disabled(page >= pages.count - 1)
                             .accessibilityLabel("Next page")
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
                     .padding(.horizontal, 24).frame(height: 24)
                     if showsFollow, verticalSizeClass != .compact {
                         followButton.frame(height: 44)
@@ -241,14 +247,7 @@ struct BookPagedTranscriptView: View {
                 guard overlap.length > 0 else { return nil }
                 return TranslatedBookSentence(range: NSRange(location: overlap.location - range.location, length: overlap.length),
                                               text: sentence.text, translation: sentence.translation)
-            }) { action, text, local, _, _ in
-                let full = NSRange(location: local.location + range.location, length: local.length)
-                let selected = action == .showSavedTranslation
-                    ? reader.translatedSentences.first(where: { NSIntersectionRange($0.range, full).length > 0 })?.range ?? full : full
-                let segment = reader.document.ranges.firstIndex { NSIntersectionRange($0, selected).length > 0 }
-                reader.handleSelection(action, text, selected, segment,
-                    TranscriptTextView.Coordinator.context(in: reader.document.text, selection: selected))
-            }
+            })
     }
 
     private func move(to destination: Int) {

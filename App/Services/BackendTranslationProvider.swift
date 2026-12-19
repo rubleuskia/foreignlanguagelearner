@@ -146,9 +146,6 @@ actor CloudRemoteRequestClient {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try await run(kind: kind, body: encoder.encode(payload))
     }
-    func runAssessment(body: Data) async throws -> CloudRequestEnvelope {
-        try await run(kind: "exam_assessment", body: body)
-    }
     private func run(kind: String, body: Data) async throws -> CloudRequestEnvelope {
         let lease = try await session.lease()
         struct Policy: Decodable { let policy_version: String }
@@ -167,7 +164,6 @@ actor CloudRemoteRequestClient {
         switch kind {
         case "context": path = "v1/context-analyses"
         case "word": path = "v1/word-explanations"
-        case "exam_assessment": path = "v1/exam-assessments"
         default: throw ContextAnalysisError.invalidOutput
         }
         guard CloudProviderMode.current == .subscription else { throw CloudAPIError(code: "ACCOUNT_CHANGED") }

@@ -24,7 +24,7 @@ public static class ExamJson
     /// Reads an HTTP request body. Text that is not valid Unicode (an escaped lone UTF-16 surrogate) cannot be read as a string;
     /// such a body is an invalid request, like any other malformed one.
     /// </summary>
-    internal static T ReadRequest<T>(JsonNode body)
+    public static T ReadRequest<T>(JsonNode body)
     {
         try { return Read<T>(body); }
         catch (InvalidOperationException) { throw new ExamException("INVALID_EXAM_REQUEST"); }

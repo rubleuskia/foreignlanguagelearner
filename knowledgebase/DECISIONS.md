@@ -12,6 +12,32 @@ logical IDs never change because of a refactor. Typed reads are strict: an
 unknown enum value or a missing required attribute fails instead of passing
 through, so data changes need matching model changes.
 
+## iOS reader selection, visual direction and first-run flow (2026-12-19)
+
+Reader selection separates selecting from acting: a tap selects a word without
+opening anything, taps on adjacent words and the handles extend or shrink the
+selection into a phrase (with a one-tap suggestion for fixed expressions), and
+only an explicit dock button acts. "Add to dictionary" saves at once with an
+undo toast and must succeed even when contextual translation is unavailable.
+The player and the selection actions share one bottom dock. The app adopts the
+editorial visual direction: the book being read is the centre of the home
+screen, without daily goals, streaks or phrase counters. The proposed training
+card (swipe right = remembered, buttons pinned to the bottom) and the first-run
+flow (language, level, first book) are accepted. See
+[MOBILE_UX_REDESIGN.md](../docs/MOBILE_UX_REDESIGN.md).
+
+Implementation choices for the selection dock: the dock overlays the paused
+player instead of resizing the text, so selecting never repaginates; the player
+returns when the selection is cleared. A tap selects a word in both paged and
+vertical modes, which replaces "tap a translated sentence to open it": the
+sentence translation is a dock button instead. Page turns stay on swipes and the
+footer arrows, so taps never turn pages. The dock's quick translation uses only
+free sources (an existing dictionary entry, then Apple Translation when the
+language pair is already installed) and never calls the paid API on a selection
+change. Saving is decoupled from translating: the entry is stored at once, a
+contextual result fills it later, and on failure the on-device queue fills it
+only if the pair is installed. The fixed-expression suggestion is not built yet.
+
 ## Mandatory alignment scale-to-zero for .NET AWS rollout (2026-12-18)
 
 The production migration must not retain an idle ECS Fargate worker. No runnable
@@ -1491,3 +1517,18 @@ refresh job; the worker walks the catalog as before. A catalog import that fails
 or finished in the last six hours, so a book the provider really removed cannot make
 every retry walk the whole catalog. The import itself still fails; the user retries
 after the refresh. The dispatcher gains `dynamodb:PutItem` on the jobs table only.
+
+## 2026-12-19 — Exam admin website and exams on the web
+
+The exam UI moves to the website; iOS keeps catalog cards that open
+`/admin/exams/{id}` in `SFSafariViewController` until a student mode exists. The first
+web scope is a private admin site for one owner (Cognito group `exam-admins`, user
+created by hand, self sign-up off). Revisions stay immutable: edits go to a draft
+(JSON Patch over stable `@id` paths, optimistic version) and publication builds a new
+revision through dry-run and explicit commit; old attempts keep their revision. Notes
+(`question`/`info`/`issue`), pins and drafts live only in the site database (SQLite
+locally, the exam DynamoDB table in AWS, drafts gzip-compressed in the item) and never
+in ExamSources. The canonical variant is the newest package unless pinned; an admin
+publication outranks every source package it was based on. Data-quality fields become
+system markers through one flag dictionary. Exam materials are copyrighted, so the site
+is private, `noindex` and uses signed file links. Full plan: `docs/EXAM_ADMIN_WEB_PLAN.md`.

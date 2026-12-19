@@ -8,8 +8,6 @@ final class TranscriptLayoutManager: NSLayoutManager {
     private var underlineWords = false
     private(set) var translatedRanges: [NSRange] = []
     private(set) var translatedWordRanges: [NSRange] = []
-    private var glyphTint: UIColor?
-    private let wordColor = UIColor { $0.userInterfaceStyle == .dark ? .systemYellow : .systemBrown }
 
     func setWords(_ ranges: [NSRange], underline: Bool) {
         guard ranges != unknownRanges || underline != underlineWords else { return }
@@ -56,7 +54,7 @@ final class TranscriptLayoutManager: NSLayoutManager {
             let glyphs = NSIntersectionRange(glyphRange(forCharacterRange: activeRange, actualCharacterRange: nil), glyphsToShow)
             if glyphs.length > 0 {
                 context.saveGState()
-                UIColor.systemYellow.withAlphaComponent(0.25).setFill()
+                Theme.UI.activeCue.setFill()
                 enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { rect, _ in
                     context.fill(rect.offsetBy(dx: origin.x, dy: origin.y))
                 }
@@ -66,57 +64,46 @@ final class TranscriptLayoutManager: NSLayoutManager {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
     }
 
+    /// New words get a quiet dotted underline in the secondary colour instead of a
+    /// coloured glyph fill, so a page full of new words still reads as text. New words
+    /// inside an automatically translated sentence get accent dots. With Differentiate
+    /// Without Color, new words use a solid line, so the two marks differ in shape too.
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
-        var cursor = glyphsToShow.location
-        let end = NSMaxRange(glyphsToShow)
-        for range in unknownRanges {
+        super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
+        guard let context = UIGraphicsGetCurrentContext(), !unknownRanges.isEmpty else { return }
+        let visibleCharacters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
+        context.saveGState()
+        for range in unknownRanges where NSIntersectionRange(range, visibleCharacters).length > 0 {
             let glyphs = NSIntersectionRange(glyphRange(forCharacterRange: range, actualCharacterRange: nil), glyphsToShow)
-            let start = max(cursor, glyphs.location)
-            guard glyphs.length > 0, NSMaxRange(glyphs) > start else { continue }
-            if start > cursor { super.drawGlyphs(forGlyphRange: NSRange(location: cursor, length: start - cursor), at: origin) }
-            let tinted = NSRange(location: start, length: NSMaxRange(glyphs) - start)
-            glyphTint = wordColor
-            super.drawGlyphs(forGlyphRange: tinted, at: origin)
-            glyphTint = nil
-            if underlineWords, !translatedWordRanges.contains(range), let context = UIGraphicsGetCurrentContext() {
-                context.saveGState(); wordColor.setFill(); wordColor.setStroke()
-                enumerateLineFragments(forGlyphRange: tinted) { rect, _, _, lineRange, _ in
-                    self.underlineGlyphRange(NSIntersectionRange(tinted, lineRange), underlineType: .single,
-                                             lineFragmentRect: rect, lineFragmentGlyphRange: lineRange, containerOrigin: origin)
-                }
-                context.restoreGState()
+            guard glyphs.length > 0 else { continue }
+            if translatedWordRanges.contains(range) {
+                underline(glyphs, color: Theme.UI.accent, dotted: true, at: origin, in: context)
+            } else {
+                underline(glyphs, color: Theme.UI.textSecondary, dotted: !underlineWords, at: origin, in: context)
             }
-            cursor = NSMaxRange(tinted)
         }
-        if cursor < end { super.drawGlyphs(forGlyphRange: NSRange(location: cursor, length: end - cursor), at: origin) }
-        if let context = UIGraphicsGetCurrentContext() {
-            context.saveGState()
-            UIColor.secondaryLabel.setFill(); UIColor.secondaryLabel.setStroke()
-            let visibleCharacters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
-            let style = NSUnderlineStyle(rawValue: NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue)
-            for range in translatedWordRanges where NSIntersectionRange(range, visibleCharacters).length > 0 {
-                let glyphs = NSIntersectionRange(glyphRange(forCharacterRange: range, actualCharacterRange: nil), glyphsToShow)
-                guard glyphs.length > 0 else { continue }
-                enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, lineRange, _ in
-                    self.underlineGlyphRange(NSIntersectionRange(glyphs, lineRange), underlineType: style,
-                        lineFragmentRect: rect, lineFragmentGlyphRange: lineRange, containerOrigin: origin)
-                }
-            }
-            context.restoreGState()
-        }
+        context.restoreGState()
     }
 
-    override func showCGGlyphs(_ glyphs: UnsafePointer<CGGlyph>, positions: UnsafePointer<CGPoint>, count glyphCount: Int,
-                               font: UIFont, textMatrix: CGAffineTransform,
-                               attributes: [NSAttributedString.Key: Any], in context: CGContext) {
-        guard let glyphTint else {
-            super.showCGGlyphs(glyphs, positions: positions, count: glyphCount, font: font, textMatrix: textMatrix, attributes: attributes, in: context)
-            return
+    /// Drawn from the exact glyph bounds, so marks never run through the spaces
+    /// between words or to the edge of a line.
+    private func underline(_ glyphs: NSRange, color: UIColor, dotted: Bool, at origin: CGPoint, in context: CGContext) {
+        guard let container = textContainers.first else { return }
+        let width: CGFloat = dotted ? 2 : 1.25
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(width)
+        context.setLineCap(dotted ? .round : .butt)
+        context.setLineDash(phase: 0, lengths: dotted ? [0.01, 4] : [])
+        enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, lineRange, _ in
+            let part = NSIntersectionRange(glyphs, lineRange)
+            guard part.length > 0 else { return }
+            let bounds = self.boundingRect(forGlyphRange: part, in: container)
+            let y = origin.y + rect.minY + self.location(forGlyphAt: part.location).y + 4
+            let inset = dotted ? width : 0
+            guard bounds.width > inset * 2 else { return }
+            context.move(to: CGPoint(x: origin.x + bounds.minX + inset, y: y))
+            context.addLine(to: CGPoint(x: origin.x + bounds.maxX - inset, y: y))
+            context.strokePath()
         }
-        context.saveGState()
-        context.setFillColor(glyphTint.cgColor)
-        var tinted = attributes; tinted[.foregroundColor] = glyphTint
-        super.showCGGlyphs(glyphs, positions: positions, count: glyphCount, font: font, textMatrix: textMatrix, attributes: tinted, in: context)
-        context.restoreGState()
     }
 }

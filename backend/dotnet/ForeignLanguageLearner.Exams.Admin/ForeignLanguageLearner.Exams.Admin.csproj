@@ -8,6 +8,7 @@
     <ProjectReference Include="../ForeignLanguageLearner.Exams.Packages/ForeignLanguageLearner.Exams.Packages.csproj" />
     <ProjectReference Include="../ForeignLanguageLearner.Exams.Storage/ForeignLanguageLearner.Exams.Storage.csproj" />
     <ProjectReference Include="../ForeignLanguageLearner.Exams.Http/ForeignLanguageLearner.Exams.Http.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Authoring/ForeignLanguageLearner.Exams.Authoring.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
 </Project>

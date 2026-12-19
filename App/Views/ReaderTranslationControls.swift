@@ -22,7 +22,7 @@ struct ReaderTranslationControls: View {
                 }
                 Button { highlights.toggle() } label: {
                     Image(systemName: "highlighter")
-                        .foregroundStyle(highlights ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(highlights ? Color.accentColor : Theme.textSecondary)
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel("New words")

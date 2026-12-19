@@ -1,12 +1,6 @@
 import SwiftUI
 import UIKit
 
-enum TranscriptSelectionAction {
-    case addToDictionary
-    case translateInContext
-    case showSavedTranslation
-}
-
 enum TranscriptFollowLayout {
     static func targetOffsetY(lineRect: CGRect, boundsHeight: CGFloat,
                               contentHeight: CGFloat, adjustedTop: CGFloat,
@@ -56,7 +50,10 @@ struct TranscriptTextView: UIViewRepresentable {
     var translatedSentences: [TranslatedBookSentence] = []
     var autoTranslation: BookAutoTranslationCoordinator? = nil
     var onPageVisible: ((NSRange, Bool) -> Void)? = nil
-    let handleSelection: (TranscriptSelectionAction, String, NSRange, Int?, SelectionContext?) -> Void
+    /// Selection is reported, not acted on: the reader's dock owns the actions.
+    var onSelectionChange: ((ReaderTextSelection?) -> Void)? = nil
+    /// Incremented by the reader to clear the current selection.
+    var selectionClearGeneration = 0
 
     static func makeTextView(frame: CGRect = .zero) -> LayoutAwareTextView {
         let storage = NSTextStorage()
@@ -91,17 +88,21 @@ struct TranscriptTextView: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         view.adjustsFontForContentSizeCategory = true
         view.font = ReadingTypography.font(compatibleWith: view.traitCollection)
-        view.textColor = .label
-        view.backgroundColor = .systemBackground
+        view.textColor = Theme.UI.readingText
+        view.backgroundColor = Theme.UI.background
         view.textContainerInset = UIEdgeInsets(top: 24, left: 24, bottom: isBookPage ? 8 : 48, right: 24)
         view.textContainer.widthTracksTextView = true
         view.accessibilityIdentifier = "reader.transcript"
         view.delegate = coordinator
-        let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.openSentence(_:)))
-        tap.cancelsTouchesInView = false
-        tap.delegate = coordinator
-        view.addGestureRecognizer(tap)
-        view.sentenceTap = tap
+        if !isBookPage {
+            // Book pages select through BookSelectionController; scrolling text
+            // uses the native selection with the same tap rules.
+            view.tintColor = ReaderTextHit.handleColor
+            let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.selectWord(_:)))
+            tap.cancelsTouchesInView = false
+            tap.delegate = coordinator
+            view.addGestureRecognizer(tap)
+        }
         coordinator.apply(to: view)
         view.didLayout = { [weak view, weak coordinator] in
             guard let view, let coordinator else { return }
@@ -125,8 +126,6 @@ struct TranscriptTextView: UIViewRepresentable {
     }
 
     final class LayoutAwareTextView: UITextView {
-        var sentenceTap: UITapGestureRecognizer?
-        var hasExternalSelection: () -> Bool = { false }
         var isBookPage = false
         var didLayout: (() -> Void)?
         override func layoutSubviews() {
@@ -176,6 +175,9 @@ struct TranscriptTextView: UIViewRepresentable {
         private var applyingFollow = false
         private var wasFollowing: Bool
         private var pendingReadingOffset: Int?
+        private var appliedClearGeneration: Int
+        private var reportedRange: NSRange?
+        private var selectionAtTouch: NSRange?
 
         func resetFollow(in view: UITextView) {
             if !view.isDragging && !view.isDecelerating {
@@ -188,6 +190,7 @@ struct TranscriptTextView: UIViewRepresentable {
             self.parent = parent
             self.lastFollowGeneration = parent.followGeneration
             self.wasFollowing = parent.following
+            self.appliedClearGeneration = parent.selectionClearGeneration
         }
 
         func apply(to view: UITextView) {
@@ -228,36 +231,74 @@ struct TranscriptTextView: UIViewRepresentable {
                 lastFollowGeneration = parent.followGeneration
             }
 
+            if parent.selectionClearGeneration != appliedClearGeneration {
+                appliedClearGeneration = parent.selectionClearGeneration
+                if view.selectedRange.length > 0 {
+                    isApplyingProgrammaticUpdate = true
+                    view.selectedRange = NSRange(location: view.selectedRange.location, length: 0)
+                    isApplyingProgrammaticUpdate = false
+                    hadNonemptySelection = false
+                }
+                reportedRange = nil
+            }
+
             guard view.selectedRange.length == 0 else { return }
             updateWordStyles(in: view)
             updateHighlight(in: view)
             view.setNeedsLayout()
         }
 
-        @objc func openSentence(_ gesture: UITapGestureRecognizer) {
-            guard gesture.state == .ended, let view = gesture.view as? UITextView,
-                  view.selectedRange.length == 0 else { return }
-            let point = gesture.location(in: view)
-            let containerPoint = CGPoint(x: point.x - view.textContainerInset.left, y: point.y - view.textContainerInset.top)
-            let glyph = view.layoutManager.glyphIndex(for: containerPoint, in: view.textContainer)
-            guard glyph < view.layoutManager.numberOfGlyphs else { return }
-            let rect = view.layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: view.textContainer)
-            guard rect.insetBy(dx: -3, dy: -3).contains(containerPoint) else { return }
-            let offset = view.layoutManager.characterIndexForGlyph(at: glyph)
-            guard let sentence = parent.translatedSentences.first(where: { NSLocationInRange(offset, $0.range) }) else { return }
-            parent.onSelectionBegan()
-            let segment = parent.document.ranges.firstIndex { NSIntersectionRange($0, sentence.range).length > 0 }
-            parent.handleSelection(.showSavedTranslation, sentence.text, sentence.range, segment,
-                                   Self.context(in: parent.document.text, selection: sentence.range))
+        @objc func selectWord(_ gesture: UITapGestureRecognizer) {
+            guard gesture.state == .ended, parent.onSelectionChange != nil,
+                  let view = gesture.view as? UITextView else { return }
+            let previous = selectionAtTouch
+            selectionAtTouch = nil
+            let text = view.text ?? ""
+            var next: NSRange?
+            if let offset = ReaderTextHit.offset(at: gesture.location(in: view), in: view) {
+                let word = CrossPageSelection.word(at: offset, text: text, language: parent.wordStyleLanguage)
+                if CrossPageSelection.isWord(word, text: text) {
+                    next = CrossPageSelection.tapped(current: previous, word: word, text: text)
+                }
+            }
+            // Apply after UIKit's own tap handling, which clears the selection first.
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let view else { return }
+                if let next {
+                    if !view.isFirstResponder { view.becomeFirstResponder() }
+                    view.selectedRange = next
+                } else if view.selectedRange.length > 0 {
+                    view.selectedRange = NSRange(location: view.selectedRange.location, length: 0)
+                }
+                self.reportSelection(in: view)
+            }
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard let view = gestureRecognizer.view as? UITextView else { return false }
-            return view.selectedRange.length == 0 && !parent.translatedSentences.isEmpty
-                && (view as? LayoutAwareTextView)?.hasExternalSelection() != true
+            guard let view = gestureRecognizer.view as? UITextView, parent.onSelectionChange != nil else { return false }
+            selectionAtTouch = view.selectedRange.length > 0 ? view.selectedRange : nil
+            return true
+        }
+
+        /// Report the word-aligned selection to the reader. Deferred, because
+        /// selection changes can happen while SwiftUI is updating the view.
+        func reportSelection(in view: UITextView) {
+            guard let callback = parent.onSelectionChange else { return }
+            let text = view.text ?? ""
+            var value: ReaderTextSelection?
+            if let selected = Self.validatedExpandedSelection(in: text, selection: view.selectedRange,
+                                                              language: parent.wordStyleLanguage),
+               CrossPageSelection.isWord(selected.range, text: text) {
+                value = ReaderTextSelection(text: selected.text, range: selected.range,
+                    segment: parent.document.ranges.firstIndex { NSIntersectionRange($0, selected.range).length > 0 },
+                    context: Self.context(in: text, selection: selected.range))
+            }
+            guard value?.range != reportedRange else { return }
+            reportedRange = value?.range
+            DispatchQueue.main.async { callback(value) }
         }
 
         func applyFollow(to view: UITextView) {
@@ -352,7 +393,15 @@ struct TranscriptTextView: UIViewRepresentable {
 
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard !isApplyingProgrammaticUpdate else { return }
-            let range = textView.selectedRange
+            var range = textView.selectedRange
+            if parent.onSelectionChange != nil, range.length > 0, range.location != NSNotFound,
+               !CrossPageSelection.isWord(range, text: textView.text) {
+                // A long press between paragraphs must not leave an empty highlight.
+                range = NSRange(location: range.location, length: 0)
+                isApplyingProgrammaticUpdate = true
+                textView.selectedRange = range
+                isApplyingProgrammaticUpdate = false
+            }
             let isNonempty = range.location != NSNotFound && range.length > 0
                 && NSMaxRange(range) <= (textView.text as NSString).length
             if isNonempty && !hadNonemptySelection {
@@ -364,30 +413,13 @@ struct TranscriptTextView: UIViewRepresentable {
                 hadNonemptySelection = false
                 apply(to: textView)
             }
+            reportSelection(in: textView)
         }
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
                       suggestedActions: [UIMenuElement]) -> UIMenu? {
-            guard let selection = Self.validatedExpandedSelection(in: textView.text, selection: range, language: parent.wordStyleLanguage) else {
-                return UIMenu(children: suggestedActions)
-            }
-            let segment = parent.document.ranges.firstIndex {
-                NSIntersectionRange($0, selection.range).length > 0
-            }
-            let selectionContext = Self.context(in: textView.text, selection: selection.range)
-            let add = UIAction(title: AppLanguage.text("Add to Dictionary"), image: UIImage(systemName: "text.badge.plus")) { [weak self] _ in
-                self?.parent.handleSelection(.addToDictionary, selection.text, selection.range,
-                                             segment, selectionContext)
-            }
-            let translate = UIAction(title: AppLanguage.text("Translate in Context"), image: UIImage(systemName: "character.book.closed")) { [weak self] _ in
-                self?.parent.handleSelection(.translateInContext, selection.text, selection.range,
-                                             segment, selectionContext)
-            }
-            let copiedText = (textView.text as NSString).substring(with: range)
-            let copy = UIAction(title: AppLanguage.text("Copy"), image: UIImage(systemName: "doc.on.doc")) { _ in
-                UIPasteboard.general.string = copiedText
-            }
-            return UIMenu(children: [translate, add, copy])
+            // The reader's selection dock replaces the edit menu.
+            parent.onSelectionChange == nil ? UIMenu(children: suggestedActions) : UIMenu(children: [])
         }
 
         nonisolated static func validatedExpandedSelection(in text: String, selection: NSRange, language: String? = nil)

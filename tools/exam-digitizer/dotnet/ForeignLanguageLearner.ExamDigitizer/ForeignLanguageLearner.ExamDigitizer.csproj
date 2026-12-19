@@ -10,7 +10,7 @@
     <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Exams/ForeignLanguageLearner.Exams.csproj" />
     <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Alignment/ForeignLanguageLearner.Alignment.csproj" />
     <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Exams.Packages/ForeignLanguageLearner.Exams.Packages.csproj" />
-    <None Include="../../web/index.html;../../web/styles.css;../../web/app.mjs;../../web/logic.mjs" Link="web/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../web/index.html;../../web/styles.css;../../web/app.mjs;../../web/logic.mjs;../../../../web/shared/exam-render.mjs;../../../../web/shared/exam-render.css" Link="web/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../../../docs/EXAM_IMPLEMENTATION_PLAN.md" Link="IMPLEMENTATION_PLAN.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../stable_ts_inference.py" Link="stable_ts_inference.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.ExamDigitizer.Tests" />

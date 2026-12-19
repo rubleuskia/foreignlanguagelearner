@@ -12,13 +12,12 @@ struct SelectionTranslationPreview: Identifiable, Equatable, Sendable {
     var phraseAudioRange: ClosedRange<Double>? = nil
     let sourceTrackID: String?
     let segmentIndex: Int?
-    let saveOnOpen: Bool
     var cachedTranslation: String? = nil
 
     init(id: UUID = UUID(), selectedText: String, sourceLanguageCode: String,
          targetLanguageCode: String = "ru", context: SelectionContext?,
          sourceItemID: UUID, sourceTitle: String, audioRange: ClosedRange<Double>?,
-         sourceTrackID: String? = nil, segmentIndex: Int? = nil, saveOnOpen: Bool = false) {
+         sourceTrackID: String? = nil, segmentIndex: Int? = nil) {
         self.id = id
         self.selectedText = selectedText
         self.sourceLanguageCode = sourceLanguageCode
@@ -29,6 +28,5 @@ struct SelectionTranslationPreview: Identifiable, Equatable, Sendable {
         self.audioRange = audioRange
         self.sourceTrackID = sourceTrackID
         self.segmentIndex = segmentIndex
-        self.saveOnOpen = saveOnOpen
     }
 }

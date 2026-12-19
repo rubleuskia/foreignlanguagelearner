@@ -43,6 +43,11 @@ public sealed record RevisionRecord
     [JsonPropertyName("created_at"), JsonRequired] public required string CreatedAt { get; init; }
     /// <summary>Only for packages with an audio alignment.</summary>
     [JsonPropertyName("audio_object")] public StoredObject? AudioObject { get; init; }
+    /// <summary>The package's variant name (its ExamSources directory, or the admin variant); absent on older revisions.</summary>
+    [JsonPropertyName("variant")] public string? Variant { get; init; }
+    /// <summary>The dashboard summary computed at publication; absent on older revisions.</summary>
+    [JsonPropertyName("admin_summary_json"), JsonConverter(typeof(JsonTextAttribute<Authoring.PackageSummaryDocument>))]
+    public Authoring.PackageSummaryDocument? AdminSummary { get; init; }
 }
 
 /// <summary>A version-pinned, checksummed S3 object.</summary>
@@ -105,6 +110,10 @@ public sealed class ExamTable(IAmazonDynamoDB dynamo, string tableName)
 
     public async Task<RevisionRecord?> GetRevision(string examId, string revision, CancellationToken ct) =>
         await Get(ExamPartition(examId), "REV#" + revision, ct) is { } row ? Read<RevisionRecord>(row) : null;
+
+    /// <summary>All revisions of an exam, in storage order.</summary>
+    public async Task<IReadOnlyList<RevisionRecord>> QueryRevisions(string examId, CancellationToken ct) =>
+        (await Query(ExamPartition(examId), "REV#", ct)).Select(Read<RevisionRecord>).ToArray();
 
     public async Task<ImportReceipt?> GetImportReceipt(string owner, string transactionId, CancellationToken ct) =>
         await Get(OwnerPartition(owner), "IMPORT_TX#" + transactionId, ct) is { } row ? Read<ImportReceipt>(row) : null;
