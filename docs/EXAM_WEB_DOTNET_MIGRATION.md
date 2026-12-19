@@ -38,14 +38,25 @@ including offline IndexedDB. Production iOS traffic uses the existing backend.
    the new student pool issue different `sub` values. Historical attempts cannot
    be silently reassigned based on an email address.
 
+## Admin website (2026-12-19)
+
+The first scope of the website changed: a private admin site at `/admin/` comes before
+the student mode (see [the plan](EXAM_ADMIN_WEB_PLAN.md)). The stack now also serves
+`web/admin` and `web/shared`, adds the 20 `/v1/admin/*` routes, the `exam-admins` group
+checked by the Lambda (`EXAMS_ADMIN_GROUP`) and a `noindex` response header, and turns
+self sign-up off. iOS opens exams on the website instead of running them natively, so
+the account-linking question in boundary 6 only blocks the future student mode.
+None of this has been deployed or verified in AWS.
+
 ## Test infrastructure
 
 The C# CDK entry point is `infra/dotnet/cdk.json`. The stack constrains
 regional resources to `eu-north-1`, creates a separate student pool and storage,
 uses CloudFront OAC for the website, and requires a JWT on each API route.
 Its generated `config.json` contains public endpoint/client identifiers only.
-The stack permits self-registration and must remain a test environment until
-the acceptance work above is complete.
+Self-registration is off; the only account is the administrator, created manually
+(see [EXAM_ADMIN_API.md](EXAM_ADMIN_API.md#развёртывание)). The stack must remain a
+test environment until the acceptance work above is complete.
 
 Build the Linux x64 Lambda package from the repository root, then synthesize
 locally with the CDK CLI and an explicit student domain prefix:
@@ -66,5 +77,5 @@ Local checks:
 
 ```sh
 dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- test-cloud
-node --test web/exams/*.test.mjs
+node --test web/*/*.test.mjs
 ```

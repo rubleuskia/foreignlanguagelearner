@@ -31,6 +31,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIBackgroundModes: [audio]
+        ExamWebBaseURL: $(EXAM_WEB_BASE_URL)
         CFBundleURLTypes:
           - CFBundleURLName: cloud-login
             CFBundleURLSchemes: [fll]
@@ -47,6 +48,8 @@ targets:
       base:
         CODE_SIGN_ENTITLEMENTS: App/ForeignLanguageLearner.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: com.rubleuskia.foreignlanguagelearner
+        # Exam website origin (https, or http for 127.0.0.1/localhost). Empty: exam cards are not tappable.
+        EXAM_WEB_BASE_URL: ''
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Language Learner
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

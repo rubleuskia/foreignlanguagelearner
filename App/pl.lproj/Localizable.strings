@@ -7,7 +7,10 @@
 "Children and teenagers" = "Dzieci i młodzież";
 "%d exams" = "Egzaminy: %d";
 "Search exams" = "Szukaj egzaminów";
-"Choose speakers: %d / %d" = "Wybierz osoby: %d / %d";
-"Previous task" = "Poprzednie zadanie";
-"Next task" = "Następne zadanie";
-"Unlock your device to access the saved exam session." = "Odblokuj urządzenie, aby uzyskać dostęp do zapisanej sesji egzaminu.";
+"Exams open on the website — not configured in this build." = "Egzaminy otwierają się na stronie — w tej wersji nie jest skonfigurowana.";
+"Opens on the exam website." = "Otwiera się na stronie egzaminów.";
+"Unlock your device to load the exam catalog." = "Odblokuj urządzenie, aby wczytać katalog egzaminów.";
+"The exam catalog uses an unsupported format." = "Katalog egzaminów ma nieobsługiwany format.";
+"The account changed. Refresh the exam catalog." = "Konto zostało zmienione. Odśwież katalog egzaminów.";
+"Sign in using the selected translation provider in Settings." = "Zaloguj się przez wybranego dostawcę tłumaczeń w Ustawieniach.";
+"Exam service unavailable (%@)." = "Usługa egzaminów jest niedostępna (%@).";

@@ -38,6 +38,13 @@ interface and its backend transport are the foundation for a future web client.
 See [the utility guide](../tools/exam-digitizer/README.md).
 See [local API/app workflow](../docs/EXAMS.md).
 
+Exams are moving to the website. The iOS Exams tab shows catalog cards only and opens
+`/admin/exams/{id}` of the exam site; the native runner was removed. The private admin
+site (`web/admin/`, shared renderer in `web/shared/`) reviews every digitized exam with
+keys, markers for notes and data flags, drafts and publication of new revisions. It runs
+locally through `Exams.Admin local … serve`; the AWS stack code exists but is not
+deployed. See [admin API](../docs/EXAM_ADMIN_API.md) and [plan](../docs/EXAM_ADMIN_WEB_PLAN.md).
+
 The archive batch prepares all 44 downloaded sets without replacing the original pilot.
 The other 43 sets have source-bound PDF evidence and rough local ASR; these outputs are
 not inferred exam questions. Reviewed adult B1 packages include June 2024,

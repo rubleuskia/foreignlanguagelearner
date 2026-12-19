@@ -10,5 +10,6 @@
     <PackageReference Include="AWSSDK.DynamoDBv2" Version="4.0.0.3" />
     <PackageReference Include="AWSSDK.S3" Version="4.0.2.1" />
     <ProjectReference Include="../ForeignLanguageLearner.Exams/ForeignLanguageLearner.Exams.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Authoring/ForeignLanguageLearner.Exams.Authoring.csproj" />
   </ItemGroup>
 </Project>

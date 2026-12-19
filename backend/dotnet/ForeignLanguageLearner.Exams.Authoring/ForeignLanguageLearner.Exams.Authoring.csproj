@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../ForeignLanguageLearner.Exams.Packages/ForeignLanguageLearner.Exams.Packages.csproj" />
+    <EmbeddedResource Include="flag-codes.json" LogicalName="flag-codes.json" />
+  </ItemGroup>
+</Project>

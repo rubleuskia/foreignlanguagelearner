@@ -70,6 +70,19 @@
   separated from actions (select, extend, then act), editorial visual direction,
   accepted training and first-run proposals. Documentation only: no app
   behaviour changed.
+## 2026-12-19 — Exam admin website (code only, not deployed)
+
+- New private admin site under `/admin/` of the exam website: a dashboard of all
+  exams with review state, flags, open notes and publication state; an exam screen
+  that renders tasks as students see them, with keys, `?`/`i`/`!` markers, notes,
+  drafts with JSON, illustration-region and audio-boundary editing, the original PDF
+  page, diff, dry-run and explicit publication of a new revision, and a student view.
+- Admin API `/v1/admin/*` runs in the local `Exams.Admin serve` host and in the
+  exam-web Lambda; access requires the `exam-admins` Cognito group.
+- The digitizer preview and the admin site share one renderer (`web/shared/`).
+- iOS Exams tab keeps only catalog cards; a card opens the exam on the website in
+  Safari View Controller. The native exam runner is removed.
+- `ExamWebStack` describes the admin site, routes and group; nothing is deployed.
 
 ## 2026-12-19 — Catalog no longer shows "cancelled" as an error
 
