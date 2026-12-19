@@ -25,7 +25,10 @@ struct StableBookPager: UIViewControllerRepresentable {
     var selectionDocument: TranscriptDocument? = nil
     var pageRanges: [NSRange] = []
     var selectionDisplayText = ""
-    var onTextSelection: ((TranscriptSelectionAction, NSRange) -> Void)? = nil
+    /// Reports the selected range in `selectionDisplayText` offsets, or `nil` when cleared.
+    var onSelectionChange: ((NSRange?) -> Void)? = nil
+    /// Incremented by the reader to clear the selection (dock close, action done).
+    var selectionClearGeneration = 0
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -97,9 +100,13 @@ struct StableBookPager: UIViewControllerRepresentable {
         private(set) var visible = 0
         private(set) var transitioning = false
         private var interactive = false
+        private var appliedClearGeneration: Int
         var selectionController: BookSelectionController?
 
-        init(_ parent: StableBookPager) { self.parent = parent }
+        init(_ parent: StableBookPager) {
+            self.parent = parent
+            appliedClearGeneration = parent.selectionClearGeneration
+        }
 
         @objc func blockedSwipe(_ gesture: UIPanGestureRecognizer) {}
 
@@ -131,6 +138,10 @@ struct StableBookPager: UIViewControllerRepresentable {
         }
 
         func update() {
+            if parent.selectionClearGeneration != appliedClearGeneration {
+                appliedClearGeneration = parent.selectionClearGeneration
+                selectionController?.clear()
+            }
             guard !transitioning, selectionController?.isDragging != true, let controller else { return }
             if parent.revision.following { selectionController?.clear() }
             refreshContent()

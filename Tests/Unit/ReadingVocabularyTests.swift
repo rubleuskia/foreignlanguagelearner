@@ -109,7 +109,7 @@ final class ReadingVocabularyTests: XCTestCase {
     @MainActor func testReaderFontResizePreservesTextAndDefersUntilSelectionEnds() throws {
         let document = TranscriptDocument(segments: [.init(start: 0, end: 10, text: "A long passage to read.")])
         var parent = TranscriptTextView(document: document, activeSegment: nil, following: .constant(false),
-            followGeneration: 0, onSelectionBegan: {}, handleSelection: { _, _, _, _, _ in })
+            followGeneration: 0, onSelectionBegan: {})
         let coordinator = parent.makeCoordinator()
         let view = TranscriptTextView.makeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
         coordinator.apply(to: view)
@@ -355,8 +355,7 @@ final class ReadingVocabularyTests: XCTestCase {
     @MainActor func testEditorialTypographySurvivesDocumentReplacementWithoutChangingRanges() throws {
         let first = TranscriptDocument(segments: [.init(start: 0, end: 2, text: "Zażółć 🌍 gęślą jaźń.")])
         var parent = TranscriptTextView(document: first, activeSegment: 0,
-            following: .constant(false), followGeneration: 0, onSelectionBegan: {},
-            handleSelection: { _, _, _, _, _ in })
+            following: .constant(false), followGeneration: 0, onSelectionBegan: {})
         let coordinator = parent.makeCoordinator()
         let view = TranscriptTextView.makeTextView(frame: CGRect(x: 0, y: 0, width: 1024, height: 700))
         coordinator.apply(to: view)
@@ -371,8 +370,7 @@ final class ReadingVocabularyTests: XCTestCase {
         XCTAssertEqual(view.bounds.width - view.textContainerInset.left - view.textContainerInset.right, 680, accuracy: 1)
         let second = TranscriptDocument(segments: [.init(start: 2, end: 4, text: "Nowy rozdział.")])
         parent = TranscriptTextView(document: second, activeSegment: 0,
-            following: .constant(false), followGeneration: 0, onSelectionBegan: {},
-            handleSelection: { _, _, _, _, _ in })
+            following: .constant(false), followGeneration: 0, onSelectionBegan: {})
         coordinator.parent = parent
         coordinator.apply(to: view)
         XCTAssertEqual(view.textStorage.attribute(.font, at: 0, effectiveRange: nil) as? UIFont, font)
@@ -392,8 +390,7 @@ final class ReadingVocabularyTests: XCTestCase {
     @MainActor func testWordForegroundSurvivesCueChangesAndSelectionDefersUpdates() throws {
         let document = TranscriptDocument(segments: [.init(start: 0, end: 2, text: "Kot pies"), .init(start: 2, end: 4, text: "śpi")])
         var parent = TranscriptTextView(document: document, activeSegment: 0, following: .constant(false), followGeneration: 0,
-            onSelectionBegan: {}, unknownWordRanges: [NSRange(location: 4, length: 4)], wordStyleRevision: 1,
-            handleSelection: { _, _, _, _, _ in })
+            onSelectionBegan: {}, unknownWordRanges: [NSRange(location: 4, length: 4)], wordStyleRevision: 1)
         let coordinator = parent.makeCoordinator()
         let view = TranscriptTextView.makeTextView()
         let renderer = try XCTUnwrap(view.layoutManager as? TranscriptLayoutManager)
@@ -401,7 +398,7 @@ final class ReadingVocabularyTests: XCTestCase {
         XCTAssertEqual(renderer.unknownRanges, [NSRange(location: 4, length: 4)])
         XCTAssertEqual(renderer.activeRange, document.ranges[0])
         parent = TranscriptTextView(document: document, activeSegment: 1, following: .constant(false), followGeneration: 0,
-            onSelectionBegan: {}, unknownWordRanges: [], wordStyleRevision: 2, handleSelection: { _, _, _, _, _ in })
+            onSelectionBegan: {}, unknownWordRanges: [], wordStyleRevision: 2)
         view.selectedRange = NSRange(location: 4, length: 4)
         coordinator.parent = parent; coordinator.apply(to: view)
         XCTAssertEqual(view.selectedRange, NSRange(location: 4, length: 4))
@@ -416,7 +413,7 @@ final class ReadingVocabularyTests: XCTestCase {
         })
         let index = try VocabularyTokenizer.textIndex(in: document.text)
         var parent = TranscriptTextView(document: document, activeSegment: 0, following: .constant(false), followGeneration: 0,
-            onSelectionBegan: {}, vocabularyIndex: index, handleSelection: { _, _, _, _, _ in })
+            onSelectionBegan: {}, vocabularyIndex: index)
         let view = TranscriptTextView.makeTextView(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
         let coordinator = parent.makeCoordinator()
         coordinator.apply(to: view)

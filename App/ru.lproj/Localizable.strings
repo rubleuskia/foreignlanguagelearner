@@ -74,7 +74,7 @@
 "Dictionary entry" = "Запись словаря";
 "Dictionary error" = "Ошибка словаря";
 "No saved phrases" = "Нет сохранённых фраз";
-"Open a book in Library, touch and hold a word, then choose Add to Dictionary. Text without audio works too." = "Откройте книгу, удерживайте слово и выберите «Добавить в словарь». Подойдёт и книга без аудио.";
+"Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too." = "Откройте книгу, коснитесь слова и выберите «Добавить в словарь». Подойдёт и книга без аудио.";
 "Learning progress" = "Прогресс обучения";
 "Ready to repeat" = "Готово к повторению";
 "Quick start" = "Быстрый старт";
@@ -500,7 +500,7 @@
 "Read along with audio" = "Читайте вместе с аудио";
 "Your personal dictionary" = "Ваш личный словарь";
 "Practise your phrases" = "Повторяйте свои фразы";
-"Touch and hold a word, adjust the selection, then choose Add to Dictionary or Translate in Context. Text without synchronization works too." = "Удерживайте слово, уточните выделение и выберите «Добавить в словарь» или «Перевести в контексте». Подойдёт и текст без синхронизации.";
+"Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too." = "Коснитесь слова, затем соседних слов, чтобы собрать фразу, и выберите «Добавить в словарь» или «Разбор». Подойдёт и текст без синхронизации.";
 "Text follows the recording. Scrolling or selecting pauses following; tap Follow audio to return to the current passage. Selecting text also pauses playback." = "Текст следует за записью. Прокрутка и выделение останавливают слежение; нажмите «Следовать за аудио», чтобы вернуться к текущему фрагменту. Выделение также приостанавливает воспроизведение.";
 "Phrases you save while reading appear here. Add or check a Russian translation, then start a practice round. Studied words from reading and card learning levels are tracked separately." = "Сохранённые при чтении фразы появляются здесь. Добавьте или проверьте русский перевод, затем начните тренировку. Изученные при чтении слова и уровни карточек учитываются отдельно.";
 "Preview your phrases, then recall their original text from the translation. Check your answer and choose Right or Wrong. You can undo an answer for three seconds. Cards need a ready translation and may have a waiting period before the next round." = "Просмотрите фразы, затем вспоминайте оригинал по переводу. Проверьте ответ и выберите «Верно» или «Неверно». Ответ можно отменить в течение трёх секунд. Карточкам нужен готовый перевод; перед следующим раундом может действовать пауза.";
@@ -987,3 +987,16 @@
 "Previous task" = "Предыдущее задание";
 "Next task" = "Следующее задание";
 "Unlock your device to access the saved exam session." = "Разблокируйте устройство для доступа к сохранённой сессии экзамена.";
+
+// Reader selection dock
+"Tap a neighbouring word or drag a handle to extend." = "Коснитесь соседнего слова или потяните за ручку, чтобы расширить.";
+"Clear selection" = "Снять выделение";
+"In Dictionary" = "В словаре";
+"Explain" = "Разбор";
+"Listen" = "Слушать";
+"Sentence" = "Предложение";
+"Sentence translation" = "Перевод предложения";
+"Contextual translation is not set up." = "Контекстный перевод не настроен.";
+"The phrase is saved. Its translation will be added later." = "Фраза сохранена. Перевод появится позже.";
+"Set up translation" = "Настроить перевод";
+"Could not save or play" = "Не удалось сохранить или воспроизвести";

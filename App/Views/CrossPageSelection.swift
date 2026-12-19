@@ -36,6 +36,73 @@ struct CrossPageSelection {
         let word = WordSelectionExpander.expandedRange(in: snippet, selection: character, language: language)
         return NSRange(location: word.location + window.location, length: word.length)
     }
+
+    /// A word must contain a letter or digit: whitespace, line ends and bare
+    /// punctuation between paragraphs never start a selection.
+    static func isWord(_ range: NSRange, text: String) -> Bool {
+        let source = text as NSString
+        guard range.location != NSNotFound, range.length > 0, NSMaxRange(range) <= source.length else { return false }
+        return source.substring(with: range).rangeOfCharacter(from: .alphanumerics) != nil
+    }
+
+    /// Tap rules for phrase building: the first tap selects a word; a tap on a
+    /// neighbouring word extends the selection; a tap on its first or last word
+    /// shrinks it (tapping the only word clears it); a tap on any other word
+    /// starts a new selection there. `nil` means "no selection".
+    static func tapped(current: NSRange?, word: NSRange, text: String) -> NSRange? {
+        let source = text as NSString
+        guard let current, current.length > 0, NSMaxRange(current) <= source.length else { return word }
+        func isAlphanumeric(_ index: Int) -> Bool {
+            (CharacterSet.alphanumerics as NSCharacterSet).characterIsMember(source.character(at: index))
+        }
+        if NSIntersectionRange(current, word).length > 0 {
+            if word.location <= current.location, NSMaxRange(word) >= NSMaxRange(current) { return nil }
+            if word.location <= current.location {
+                var start = NSMaxRange(word)
+                while start < NSMaxRange(current), !isAlphanumeric(start) { start += 1 }
+                return start < NSMaxRange(current) ? NSRange(location: start, length: NSMaxRange(current) - start) : nil
+            }
+            if NSMaxRange(word) >= NSMaxRange(current) {
+                var end = word.location
+                while end > current.location, !isAlphanumeric(end - 1) { end -= 1 }
+                return end > current.location ? NSRange(location: current.location, length: end - current.location) : nil
+            }
+            return word
+        }
+        let gap = word.location >= NSMaxRange(current)
+            ? NSRange(location: NSMaxRange(current), length: word.location - NSMaxRange(current))
+            : NSRange(location: NSMaxRange(word), length: max(0, current.location - NSMaxRange(word)))
+        let between = source.substring(with: gap)
+        let adjacent = gap.length <= 12 && between.rangeOfCharacter(from: .alphanumerics) == nil
+            && between.rangeOfCharacter(from: .newlines) == nil
+        return adjacent ? NSUnionRange(current, word) : word
+    }
+}
+
+enum ReaderTextHit {
+    /// Character offset of the glyph under `point`, or `nil` when the point is
+    /// in a margin, after a line end or between paragraphs.
+    @MainActor static func offset(at point: CGPoint, in view: UITextView) -> Int? {
+        let container = CGPoint(x: point.x - view.textContainerInset.left, y: point.y - view.textContainerInset.top)
+        let manager = view.layoutManager
+        guard manager.numberOfGlyphs > 0 else { return nil }
+        let glyph = manager.glyphIndex(for: container, in: view.textContainer)
+        guard glyph < manager.numberOfGlyphs else { return nil }
+        let rect = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: view.textContainer)
+        // A few points of slack for a fingertip, far less than a paragraph gap.
+        guard rect.insetBy(dx: -6, dy: -6).contains(container) else { return nil }
+        return manager.characterIndexForGlyph(at: glyph)
+    }
+
+    /// Reading selections stay visible on a black page as well as on white.
+    static let selectionColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.35, green: 0.62, blue: 1, alpha: 0.55)
+            : UIColor.systemBlue.withAlphaComponent(0.28)
+    }
+    static let handleColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.7, blue: 1, alpha: 1) : .systemBlue
+    }
 }
 
 @MainActor final class BookSelectionOverlay: UIView {
@@ -44,14 +111,13 @@ struct CrossPageSelection {
         override func accessibilityIncrement() { adjust?(1) }
         override func accessibilityDecrement() { adjust?(-1) }
         override func draw(_ rect: CGRect) {
-            tintColor.setFill()
+            ReaderTextHit.handleColor.resolvedColor(with: traitCollection).setFill()
             UIBezierPath(roundedRect: CGRect(x: 20, y: 3, width: 3, height: 27), cornerRadius: 1.5).fill()
             UIBezierPath(ovalIn: CGRect(x: 15, y: 27, width: 13, height: 13)).fill()
         }
     }
     let startHandle = Handle()
     let endHandle = Handle()
-    let actions = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
     var rectangles: [CGRect] = [] { didSet { setNeedsDisplay() } }
     var active = false {
         didSet { startHandle.isHidden = !active; endHandle.isHidden = !active; setNeedsDisplay() }
@@ -61,10 +127,6 @@ struct CrossPageSelection {
         super.init(frame: frame)
         backgroundColor = .clear
         isOpaque = false
-        actions.layer.cornerRadius = 12
-        actions.clipsToBounds = true
-        actions.isHidden = true
-        addSubview(actions)
         for (handle, name, identifier) in [(startHandle, "Selection start", "reader.selection.start"),
                                           (endHandle, "Selection end", "reader.selection.end")] {
             handle.backgroundColor = .clear
@@ -78,6 +140,9 @@ struct CrossPageSelection {
         }
         active = false
         startHandle.isHidden = true; endHandle.isHidden = true
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: BookSelectionOverlay, _) in
+            view.setNeedsDisplay(); view.startHandle.setNeedsDisplay(); view.endHandle.setNeedsDisplay()
+        }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -85,18 +150,19 @@ struct CrossPageSelection {
         for handle in [startHandle, endHandle] where handle.frame.insetBy(dx: -8, dy: -8).contains(point) {
             return handle
         }
-        if !actions.isHidden, actions.frame.contains(point) {
-            return actions.hitTest(convert(point, to: actions), with: event)
-        }
         return nil
     }
     override func draw(_ rect: CGRect) {
         guard active else { return }
-        tintColor.withAlphaComponent(0.24).setFill()
+        ReaderTextHit.selectionColor.resolvedColor(with: traitCollection).setFill()
         for rectangle in rectangles { UIBezierPath(rect: rectangle).fill() }
     }
 }
 
+/// Paged-mode selection. Selecting is separate from acting: a tap selects a
+/// word, taps on neighbouring words or the handles shape a phrase, and the
+/// reader's selection dock offers the actions. Page turns stay on swipes and
+/// the footer buttons; the pager has no tap-to-turn zones to conflict with.
 @MainActor final class BookSelectionController: NSObject, UIGestureRecognizerDelegate {
     weak var host: StableBookPager.Coordinator?
     let overlay = BookSelectionOverlay()
@@ -108,6 +174,7 @@ struct CrossPageSelection {
     private var edgeDirection = 0
     private var longPress: UILongPressGestureRecognizer?
     private var tap: UITapGestureRecognizer?
+    private var reported: NSRange?
 
     init(host: StableBookPager.Coordinator, view: UIView) {
         self.host = host
@@ -115,44 +182,22 @@ struct CrossPageSelection {
         overlay.frame = view.bounds
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(overlay)
-        let buttons = UIStackView()
-        buttons.axis = .horizontal
-        buttons.distribution = .fillEqually
-        for (title, icon, action) in [
-            ("Translate in Context", "character.book.closed", TranscriptSelectionAction.translateInContext),
-            ("Add to Dictionary", "text.badge.plus", TranscriptSelectionAction.addToDictionary)
-        ] {
-            let button = UIButton(type: .system)
-            button.setImage(UIImage(systemName: icon), for: .normal)
-            button.accessibilityLabel = AppLanguage.text(title)
-            button.addAction(UIAction { [weak self] _ in
-                guard let self, let range = self.selection?.range else { return }
-                self.perform(action, range: range)
-            }, for: .touchUpInside)
-            buttons.addArrangedSubview(button)
-        }
-        let copy = UIButton(type: .system)
-        copy.setImage(UIImage(systemName: "doc.on.doc"), for: .normal)
-        copy.accessibilityLabel = AppLanguage.text("Copy")
-        copy.addAction(UIAction { [weak self] _ in
-            guard let self, let range = self.selection?.range else { return }
-            UIPasteboard.general.string = (self.text as NSString).substring(with: range)
-        }, for: .touchUpInside)
-        buttons.addArrangedSubview(copy)
-        buttons.frame = CGRect(x: 0, y: 0, width: 144, height: 44)
-        overlay.actions.contentView.addSubview(buttons)
         let press = UILongPressGestureRecognizer(target: self, action: #selector(beginSelection(_:)))
         press.minimumPressDuration = 0.45
         press.delegate = self
         view.addGestureRecognizer(press)
         longPress = press
-        let tap = UITapGestureRecognizer(target: self, action: #selector(clearSelection))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapText(_:)))
         tap.cancelsTouchesInView = false
         tap.delegate = self
+        tap.require(toFail: press)
         view.addGestureRecognizer(tap)
         self.tap = tap
         for handle in [overlay.startHandle, overlay.endHandle] {
             handle.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragHandle(_:))))
+            // A handle covers part of the first or last word: a tap on it still
+            // means "this word", so shrinking the phrase works there too.
+            handle.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapHandle(_:))))
         }
         overlay.startHandle.adjust = { [weak self] delta in self?.adjust(.start, delta: delta) }
         overlay.endHandle.adjust = { [weak self] delta in self?.adjust(.end, delta: delta) }
@@ -160,8 +205,6 @@ struct CrossPageSelection {
 
     func configure(_ page: StableBookPager.Page) {
         page.textView.isSelectable = false
-        page.textView.hasExternalSelection = { [weak self] in self?.selection != nil }
-        if let press = longPress, let tap = page.textView.sentenceTap { tap.require(toFail: press) }
         let previous = page.textView.didLayout
         page.textView.didLayout = { [weak self] in previous?(); self?.refresh() }
     }
@@ -184,24 +227,51 @@ struct CrossPageSelection {
         return range.location + page.textView.offset(from: page.textView.beginningOfDocument, to: position)
     }
 
+    /// The word under the finger, or `nil` for margins, blank lines and punctuation.
+    private func word(at point: CGPoint) -> NSRange? {
+        guard let page = currentPage, let range = pageRange, !text.isEmpty,
+              let local = ReaderTextHit.offset(at: overlay.convert(point, to: page.textView), in: page.textView)
+        else { return nil }
+        let word = CrossPageSelection.word(at: range.location + local, text: text, language: language)
+        return CrossPageSelection.isWord(word, text: text) ? word : nil
+    }
+
+    private func select(_ range: NSRange) {
+        let began = selection == nil
+        selection = CrossPageSelection(range: range)
+        if began {
+            currentPage?.textCoordinator.parent.onSelectionBegan()
+            host?.parent.onManualStart()
+        }
+        refresh()
+        report()
+    }
+
     @objc private func beginSelection(_ gesture: UILongPressGestureRecognizer) {
         switch gesture.state {
         case .began:
-            guard let offset = offset(at: gesture.location(in: overlay)), !text.isEmpty,
-                  (text as NSString).length > 0
-            else { return }
-            selection = CrossPageSelection(range: CrossPageSelection.word(at: offset, text: text, language: language))
-            currentPage?.textCoordinator.parent.onSelectionBegan()
-            host?.parent.onManualStart()
-            refresh()
-        case .ended: presentMenu()
+            guard let word = word(at: gesture.location(in: overlay)) else { return }
+            select(word)
         default: break
         }
     }
 
-    @objc private func clearSelection() { clear() }
+    @objc private func tapText(_ gesture: UITapGestureRecognizer) {
+        guard gesture.state == .ended, host?.transitioning == false else { return }
+        guard let word = word(at: gesture.location(in: overlay)) else { clear(); return }
+        if let next = CrossPageSelection.tapped(current: selection?.range, word: word, text: text) { select(next) }
+        else { clear() }
+    }
+
+    @objc private func tapHandle(_ gesture: UITapGestureRecognizer) {
+        guard gesture.state == .ended, host?.transitioning == false,
+              let word = word(at: gesture.location(in: overlay)) else { return }
+        if let next = CrossPageSelection.tapped(current: selection?.range, word: word, text: text) { select(next) }
+        else { clear() }
+    }
+
     func invalidate() {
-        clear()
+        clear(report: false)
         if let longPress { longPress.view?.removeGestureRecognizer(longPress) }
         if let tap { tap.view?.removeGestureRecognizer(tap) }
         longPress = nil; tap = nil
@@ -212,14 +282,22 @@ struct CrossPageSelection {
         overlay.removeFromSuperview()
     }
 
-    func clear() {
+    func clear(report shouldReport: Bool = true) {
         guard selection != nil || isDragging || overlay.active else { return }
         edgeTimer?.invalidate(); edgeTimer = nil
         edgeEntered = nil; edgeDirection = 0
         selection = nil; isDragging = false
-        overlay.actions.isHidden = true
         overlay.active = false
         overlay.rectangles = []
+        if shouldReport { report() }
+    }
+
+    /// SwiftUI state changes are deferred: `clear()` can run inside a view update.
+    private func report() {
+        let range = selection?.range
+        guard range != reported else { return }
+        reported = range
+        DispatchQueue.main.async { [weak host] in host?.parent.onSelectionChange?(range) }
     }
 
     @objc private func dragHandle(_ gesture: UIPanGestureRecognizer) {
@@ -227,7 +305,6 @@ struct CrossPageSelection {
         finger = gesture.location(in: overlay)
         switch gesture.state {
         case .began:
-            overlay.actions.isHidden = true
             isDragging = true
             selection?.beginDragging(gesture.view === overlay.startHandle ? .start : .end)
             let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
@@ -246,7 +323,8 @@ struct CrossPageSelection {
             isDragging = false
             edgeTimer?.invalidate(); edgeTimer = nil
             edgeEntered = nil; edgeDirection = 0
-            if host?.transitioning == false { presentMenu() }
+            refresh()
+            report()
             host?.update()
         default: break
         }
@@ -267,7 +345,7 @@ struct CrossPageSelection {
                 self.selection?.extend(to: value, text: self.text, language: self.language)
             }
             self.refresh()
-            if !self.isDragging { self.presentMenu() }
+            if !self.isDragging { self.report() }
         }
     }
 
@@ -302,14 +380,6 @@ struct CrossPageSelection {
         overlay.endHandle.accessibilityValue = value
     }
 
-    func presentMenu() {
-        guard selection != nil else { return }
-        refresh()
-        overlay.actions.frame = CGRect(x: max(0, (overlay.bounds.width - 144) / 2),
-            y: max(0, overlay.bounds.height - 48), width: 144, height: 44)
-        overlay.actions.isHidden = false
-    }
-
     private func adjust(_ endpoint: CrossPageSelection.Endpoint, delta: Int) {
         guard var selection, let host else { return }
         selection.beginDragging(endpoint)
@@ -323,22 +393,14 @@ struct CrossPageSelection {
         let word = CrossPageSelection.word(at: probe, text: text, language: language)
         selection.extend(to: delta > 0 ? NSMaxRange(word) : word.location, text: text, language: language)
         self.selection = selection
+        report()
         let destination = BookTextPagination.page(containing: min((text as NSString).length - 1,
             endpoint == .start ? selection.range.location : NSMaxRange(selection.range) - 1), ranges: host.parent.pageRanges)
         if destination != host.visible { host.turnForSelection(to: destination) { [weak self] in self?.refresh() } }
         else { refresh() }
     }
 
-    private func perform(_ action: TranscriptSelectionAction, range: NSRange) {
-        let callback = host?.parent.onTextSelection
-        clear()
-        callback?(action, range)
-    }
-
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if touch.view is BookSelectionOverlay.Handle { return false }
-        if touch.view?.isDescendant(of: overlay.actions) == true { return false }
-        if gestureRecognizer === tap { return selection != nil }
-        return true
+        !(touch.view is BookSelectionOverlay.Handle)
     }
 }

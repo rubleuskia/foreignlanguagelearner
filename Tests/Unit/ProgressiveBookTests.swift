@@ -339,8 +339,7 @@ final class ProgressiveBookTests: XCTestCase {
         let text = String(repeating: "A small story with a new word.\n\n", count: 150)
         let document = TranscriptDocument(segments: [.init(start: nil, end: nil, text: text)])
         let parent = TranscriptTextView(document: document, activeSegment: nil, following: .constant(false),
-            followGeneration: 0, onSelectionBegan: {}, initialReadingOffset: 1_200,
-            handleSelection: { _, _, _, _, _ in })
+            followGeneration: 0, onSelectionBegan: {}, initialReadingOffset: 1_200)
         let coordinator = parent.makeCoordinator()
         let view = TranscriptTextView.makeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         coordinator.apply(to: view)

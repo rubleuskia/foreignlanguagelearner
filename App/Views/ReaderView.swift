@@ -26,9 +26,8 @@ private struct LocalReaderView: View {
     @State private var selectedPart = 0
     @State private var manualChapterGeneration = 0
     @State private var sourceLanguages = [SourceLanguage.polish]
-    @State private var translationPreview: SelectionTranslationPreview?
+    @State private var selection = ReaderSelectionModel()
     @State private var followGeneration = 0
-    @State private var translationCache = SelectionTranslationCache()
     @State private var autoTranslation = BookAutoTranslationCoordinator()
     @State private var openedRevision = ""
     @State private var selecting = false
@@ -70,38 +69,23 @@ private struct LocalReaderView: View {
                 initialReadingOffset: item.readingCharacterOffset,
                 onReadingOffsetChanged: { item.readingCharacterOffset = $0 },
                 item: item, sourceScope: currentPart.map { "part:\($0.id)" } ?? "main",
-                autoTranslation: autoTranslation) { action, text, selectionRange, segment, selectionContext in
-                let absoluteSegment = segment.flatMap { document.sourceIndices.indices.contains($0) ? document.sourceIndices[$0] : nil }
-                let audio = audioRange(for: selectionRange)
-                let normalized = DictionaryEntry.normalized(text)
-                guard !normalized.isEmpty else { return }
-                playback.pause()
-                following = false
-                translationPreview = .init(
-                    selectedText: normalized, sourceLanguageCode: item.sourceLanguageCode,
-                    context: selectionContext, sourceItemID: item.id, sourceTitle: item.title,
-                    audioRange: audio, segmentIndex: absoluteSegment,
-                    saveOnOpen: action == .addToDictionary
-                )
-                if action == .showSavedTranslation {
-                    translationPreview?.cachedTranslation = autoTranslation.translation(at: selectionRange)?.translation
-                }
-                if audio != nil {
-                    translationPreview?.phraseAudioRange = PhraseAudioTiming.sentenceRange(
-                        for: selectionRange, in: document, duration: item.duration)
-                }
-            }
+                autoTranslation: autoTranslation, selection: selection)
             .id(manualChapterGeneration)
             } else { ProgressView("Loading transcript…") }
             } else {
                 ContentUnavailableView("Listen to your book", systemImage: "headphones", description: Text("Add text from the ⋮ menu to read and save phrases."))
             }
         }
-        .safeAreaInset(edge: .bottom) { if item.hasAudio { playerBar } }
+        .safeAreaInset(edge: .bottom) {
+            Group {
+                if item.hasAudio { playerBar } else { Color.clear.frame(height: 0) }
+            }
+            .readerSelectionDock(selection, makePreview: preview(for:))
+        }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
                 if item.hasText { ReaderTranslationControls(coordinator: autoTranslation) }
-                OnboardingTip(step: .reading, allowed: !compactPlayer && item.hasText && !selecting && translationPreview == nil)
+                OnboardingTip(step: .reading, allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil)
             }
         }
         .readingActivity(language: item.sourceLanguageCode, isPlaying: { playback.player.timeControlStatus == .playing })
@@ -158,9 +142,6 @@ private struct LocalReaderView: View {
             ChapterPickerView(snapshot: snapshot) { id in
                 if let index = item.parts.firstIndex(where: { $0.id.uuidString == id }) { switchToPart(index) }
             }
-        }
-        .sheet(item: $translationPreview) {
-            SelectionTranslationView(coordinator: translationCache.coordinator(for: $0), saveOnOpen: $0.saveOnOpen)
         }
         .onChange(of: playback.position) { _, position in
             guard openedRevision == item.resourceRevision, playback.player.currentItem != nil else { return }
@@ -268,6 +249,24 @@ private struct LocalReaderView: View {
     private func time(_ value: Double) -> String {
         let seconds = Int(max(0, value))
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    private func preview(for value: ReaderTextSelection) -> SelectionTranslationPreview? {
+        guard let document, NSMaxRange(value.range) <= (document.text as NSString).length else { return nil }
+        let normalized = DictionaryEntry.normalized(value.text)
+        guard !normalized.isEmpty else { return nil }
+        let absoluteSegment = value.segment.flatMap {
+            document.sourceIndices.indices.contains($0) ? document.sourceIndices[$0] : nil
+        }
+        let audio = audioRange(for: value.range)
+        var preview = SelectionTranslationPreview(
+            selectedText: normalized, sourceLanguageCode: item.sourceLanguageCode,
+            context: value.context, sourceItemID: item.id, sourceTitle: item.title,
+            audioRange: audio, segmentIndex: absoluteSegment)
+        if audio != nil {
+            preview.phraseAudioRange = PhraseAudioTiming.sentenceRange(for: value.range, in: document, duration: item.duration)
+        }
+        return preview
     }
 
     private func audioRange(for selectionRange: NSRange) -> ClosedRange<Double>? {

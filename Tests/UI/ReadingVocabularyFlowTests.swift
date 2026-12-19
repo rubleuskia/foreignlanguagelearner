@@ -19,6 +19,9 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         screenshot.lifetime = .keepAlways; add(screenshot)
         app.textViews["reader.transcript"].firstMatch.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: 36, dy: 37)).tap()
+        let sentence = app.buttons["reader.selection.sentence"]
+        XCTAssertTrue(sentence.waitForExistence(timeout: 5), "A tap selects a word; its sentence translation is one dock button away")
+        sentence.tap()
         XCTAssertTrue(app.staticTexts["Leon począł biegać po pokoju i trząść rękoma."].waitForExistence(timeout: 5))
         let original = XCTAttachment(screenshot: app.screenshot())
         original.name = "Original — exactly one sentence"; original.lifetime = .keepAlways; add(original)
@@ -75,16 +78,22 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         screenshot.name = "Auto translation page"; screenshot.lifetime = .keepAlways
         add(screenshot)
         point.tap()
+        XCTAssertFalse(app.staticTexts["Overall translation"].waitForExistence(timeout: 1),
+                       "A tap selects a word instead of opening the saved sentence")
+        let sentence = app.buttons["reader.selection.sentence"]
+        XCTAssertTrue(sentence.waitForExistence(timeout: 5))
+        sentence.tap()
         let save = app.buttons["preview.add-to-dictionary"]
         XCTAssertTrue(app.staticTexts["Overall translation"].waitForExistence(timeout: 5))
-        for _ in 0..<4 where !save.exists || !save.isHittable { app.swipeUp() }
         XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertTrue(save.isHittable, "Add is pinned at the bottom of the sheet")
         save.tap()
         XCTAssertTrue(app.buttons["Added to Dictionary"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
-        // Long press still selects instead of opening the saved result.
+        // Long press selects as well and keeps the dock.
+        app.buttons["reader.selection.close"].tap()
         point.press(forDuration: 0.8)
-        XCTAssertTrue(app.buttons["Translate in Context"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["reader.selection.explain"].waitForExistence(timeout: 5))
     }
 
     @MainActor func testTextLayoutSwitchKeepsReadingPlaceAndSavedChoice() throws {
