@@ -61,7 +61,7 @@ struct BookReaderView: View {
         .safeAreaInset(edge: .bottom) { playerBar.readerSelectionDock(selection, makePreview: preview(for:)) }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
-                if item.hasText { ReaderTranslationControls(coordinator: autoTranslation) }
+                if item.hasText { ReaderTranslationStatus(coordinator: autoTranslation) }
                 OnboardingTip(step: showAudioTip ? .synchronization : .reading,
                     allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil && !updatingWordTimings)
                     .id(showAudioTip)
@@ -74,7 +74,8 @@ struct BookReaderView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 8) {
-                    ReaderFontSizeMenu()
+                    ReaderTranslationProgress(coordinator: autoTranslation)
+                    ReaderDisplayMenu(translation: item.hasText ? autoTranslation : nil)
                     ReadingActionsMenu(item: item, chapterScope: activeTrack.map { .track($0.id) })
                     BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() },
                         onUpdatePhraseAudio: { choosingWordTimings = true },

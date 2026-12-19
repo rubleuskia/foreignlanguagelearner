@@ -40,7 +40,7 @@ struct YouTubeReaderView: View {
         .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ReaderFontSizeMenu()
+            ReaderDisplayMenu()
             ReadingActionsMenu(item: item, chapterScope: nil)
             YouTubeResourceMenu(item: item, beforeUpdate: { save(); playback.pause() })
         }

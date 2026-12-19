@@ -48,8 +48,7 @@ final class NativeDesignFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["reader.chapter.one"].waitForExistence(timeout: 5))
         capture(app, "Native Glass — Chapters")
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["reader.new-words"].waitForExistence(timeout: 5))
-        app.buttons["reader.text-layout"].tap()
+        XCTAssertTrue(app.readerOption("reader.new-words").exists)
         capture(app, "Editorial — Reading options")
     }
 

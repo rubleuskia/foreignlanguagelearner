@@ -944,3 +944,5 @@
 "The account changed. Refresh the exam catalog." = "Аккаунт изменился. Обновите каталог экзаменов.";
 "Sign in using the selected translation provider in Settings." = "Войдите через выбранного провайдера перевода в настройках.";
 "Exam service unavailable (%@)." = "Сервис экзаменов недоступен (%@).";
+
+"Reading options" = "Настройки чтения";
