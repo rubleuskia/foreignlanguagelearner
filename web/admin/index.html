@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Экзамены — админка</title>
+  <link rel="stylesheet" href="/shared/exam-render.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script type="module" src="/admin/app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/admin/" data-link><span class="brand-mark">Е</span><span>Экзамены<span class="brand-caption">АДМИНКА · ПРИВАТНО</span></span></a>
+    <div class="topbar-right"><span id="user" class="muted small"></span><button type="button" class="link-button" id="sign-out" hidden>Выйти</button></div>
+  </header>
+  <div id="app" class="app"><p class="loading">Загрузка…</p></div>
+  <div class="player-bar" id="player-bar" hidden><span class="eyebrow">АУДИО</span><span id="player-time" class="small"></span><button type="button" class="button small secondary" id="player-stop">Стоп</button></div>
+  <audio id="admin-audio" preload="none"></audio>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

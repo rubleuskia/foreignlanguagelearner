@@ -5,6 +5,7 @@ using Amazon.Runtime.CredentialManagement;
 using Amazon.S3;
 using ForeignLanguageLearner.Exams;
 using ForeignLanguageLearner.Exams.Admin;
+using ForeignLanguageLearner.Exams.Authoring;
 using ForeignLanguageLearner.Exams.Aws;
 using ForeignLanguageLearner.Exams.Packages;
 using System.Diagnostics;
@@ -18,7 +19,9 @@ if (args.Length == 0 || args.Contains("--help"))
         exam admin
         local --storage-root DIR [--owner OWNER] dry-run PACKAGE
         local --storage-root DIR [--owner OWNER] commit --import-id UUID --transaction-id UUID --manifest-digest SHA256
-        local --storage-root DIR catalog|import PACKAGE|serve [--port 8774]|launch-simulator --device DEVICE --app APP [--port 8774]
+        local --storage-root DIR catalog|import PACKAGE|launch-simulator --device DEVICE --app APP [--port 8774] [--web-url URL]
+        local --storage-root DIR serve [--port 8774] [--sources-root EXAM_SOURCES] [--web-root REPO/web]
+        local --storage-root DIR admin-index --sources-root EXAM_SOURCES [--output FILE]
         cloud [--region eu-north-1] [--profile PROFILE] [--table TABLE] [--bucket BUCKET] [--owner OWNER] dry-run PACKAGE
         cloud ... commit PACKAGE --transaction-id UUID --manifest-digest SHA256 --report FILE
         cloud ... catalog|set-active EXAM_ID --active|--inactive
@@ -64,18 +67,35 @@ static async Task<JsonObject?> Local(AdminArgs cli, CancellationToken ct)
     switch (cli.Command)
     {
         case "serve":
+            var sources = cli.Optional("--sources-root");
+            var web = cli.Optional("--web-root") ?? DefaultWebRoot();
             cli.Complete(0);
-            await LocalHost.Serve(root, port, ct);
+            await LocalHost.Serve(root, port, sources, web, ct);
             return null;
+        case "admin-index":
+            var sourcesRoot = cli.Required("--sources-root");
+            var output = cli.Optional("--output") ?? Path.Combine(root, "exam-admin-index.json");
+            cli.Complete(0);
+            var index = await AdminIndexCommand.Build(root, sourcesRoot, ct);
+            var target = Path.GetFullPath(output);
+            if (target.StartsWith(PackageFiles.RealPath(sourcesRoot) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new ArgumentException("The admin index is never written into ExamSources");
+            WriteJson(target, index);
+            return new JsonObject { ["output"] = target, ["exams"] = index["exams"]!.AsArray().Count };
         case "launch-simulator":
             var device = cli.Required("--device");
             var application = Path.GetFullPath(cli.Required("--app"));
+            var webUrl = cli.Optional("--web-url") ?? $"http://127.0.0.1:{port}";
             cli.Complete(0);
             var token = LocalHost.Token(root, false);
             await Run(["simctl", "bootstatus", device, "-b"], null, ct);
             await Run(["simctl", "install", device, application], null, ct);
             await Run(["simctl", "launch", "--terminate-running-process", device, "com.rubleuskia.foreignlanguagelearner"],
-                new Dictionary<string, string> { ["SIMCTL_CHILD_EXAM_API_URL"] = $"http://127.0.0.1:{port}", ["SIMCTL_CHILD_EXAM_LOCAL_API_TOKEN"] = token }, ct);
+                new Dictionary<string, string>
+                {
+                    ["SIMCTL_CHILD_EXAM_API_URL"] = $"http://127.0.0.1:{port}", ["SIMCTL_CHILD_EXAM_LOCAL_API_TOKEN"] = token,
+                    ["SIMCTL_CHILD_EXAM_WEB_BASE_URL"] = webUrl,
+                }, ct);
             return null;
     }
     var store = new LocalExamStore(root);
@@ -150,9 +170,17 @@ static async Task<JsonObject> Cloud(AdminArgs cli, CancellationToken ct)
     var publication = new CloudPublication(dynamo, s3, table, bucket);
     if (cli.Command == "catalog") return await new ExamApplicationService(new DynamoExamStore(dynamo, s3, table, bucket), TimeProvider.System).Catalog(ct);
     if (cli.Command == "set-active") return await publication.SetActive(cli.Positionals[0], active, ct);
-    var result = await publication.Publish(owner, package!, transaction!, digest!, ct);
+    var result = await publication.Publish(owner, package!, transaction!, digest!, ct, VariantOrder.VariantName(package!.ExamId, Path.GetFileName(package.Root)));
     WriteJson(report!, new JsonObject { ["transaction_id"] = transaction, ["result"] = result.DeepClone() });
     return result;
+}
+
+static string? DefaultWebRoot()
+{
+    for (var directory = new DirectoryInfo(Directory.GetCurrentDirectory()); directory is not null; directory = directory.Parent)
+        if (File.Exists(Path.Combine(directory.FullName, "ForeignLanguageLearner.sln")) && Directory.Exists(Path.Combine(directory.FullName, "web", "admin")))
+            return Path.Combine(directory.FullName, "web");
+    return null;
 }
 
 static async Task Run(string[] arguments, Dictionary<string, string>? environment, CancellationToken ct)
@@ -169,7 +197,7 @@ static async Task Run(string[] arguments, Dictionary<string, string>? environmen
 internal sealed class AdminArgs
 {
     private readonly Dictionary<string, string?> options = new(StringComparer.Ordinal);
-    private static readonly HashSet<string> Commands = ["dry-run", "commit", "catalog", "set-active", "import", "serve", "launch-simulator"];
+    private static readonly HashSet<string> Commands = ["dry-run", "commit", "catalog", "set-active", "import", "serve", "launch-simulator", "admin-index"];
     public string Mode { get; }
     public string Command { get; }
     public List<string> Positionals { get; } = [];

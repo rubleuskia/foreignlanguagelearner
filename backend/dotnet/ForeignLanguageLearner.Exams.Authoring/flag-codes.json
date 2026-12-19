@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "severities": ["blocker", "warning", "info"],
+  "flags": {
+    "audio_actual_alignment_pending": {"section": "listening", "severity": "warning", "title": "Разметка аудио не проверена", "description": "Границы фрагментов аудио найдены автоматически и ещё не сверены с реальным звучанием."},
+    "audio-actual-alignment-pending": {"section": "listening", "severity": "warning", "title": "Разметка аудио не проверена", "description": "Границы фрагментов аудио найдены автоматически и ещё не сверены с реальным звучанием."},
+    "audio_alignment_missing": {"section": "listening", "severity": "blocker", "title": "Нет разметки аудио", "description": "Для заданий слушания нет границ фрагментов в оригинальном MP3: тренировочный плеер заданий недоступен."},
+    "human_audio_review_pending": {"section": "listening", "severity": "warning", "title": "Аудио не прослушано человеком", "description": "Фрагменты аудио ещё не проверены слухом."},
+    "oral_source_missing": {"section": "speaking", "severity": "info", "title": "Нет материалов устной части", "description": "В официальных материалах нет заданий устной части; раздел не оцифрован."},
+    "oral_prompts_missing": {"section": "speaking", "severity": "info", "title": "Нет заданий устной части", "description": "Оригинал называет устную часть, но её задания не опубликованы."},
+    "oral-source-not-supplied": {"section": "speaking", "severity": "info", "title": "Нет материалов устной части", "description": "В официальных материалах нет заданий устной части."},
+    "writing_shared_score_manual": {"section": "writing", "severity": "info", "title": "Письмо оценивается вручную", "description": "Баллы письма общие на задание и не делятся между пунктами; оценка — вручную или AI."},
+    "writing-shared-score-not-split-between-subtasks": {"section": "writing", "severity": "info", "title": "Общий балл письма", "description": "Балл письма не разделён между подзаданиями."},
+    "native_presentation_incomplete": {"severity": "warning", "title": "Нативная вёрстка не завершена", "description": "Часть заданий ещё показана как поля со страницы оригинала, а не нативным макетом."},
+    "native_ui_review_pending": {"severity": "warning", "title": "Вёрстка не проверена в UI", "description": "Содержание сверено с оригиналом, но вид заданий в интерфейсе ещё не проверен."},
+    "source_page_layout_full_visual_review_pending": {"severity": "warning", "title": "Нужна визуальная сверка страниц", "description": "Страницы оригинала ещё не сверены визуально с макетом заданий."},
+    "source_page_response_fields": {"severity": "warning", "title": "Поля ответа со страницы оригинала", "description": "Ответы вводятся в поля поверх страницы оригинала, без нативного макета."},
+    "source_page_response_fields_require_presentation_review": {"severity": "warning", "title": "Поля со страницы требуют ревью", "description": "Поля ответа со страницы оригинала требуют проверки представления."},
+    "grammar_V_4_9_conditional_key_manual": {"section": "grammar", "severity": "warning", "title": "Условный ключ грамматики V.4–9", "description": "Ключ пунктов V.4–9 зависит от условия и проверяется вручную."},
+    "grammar-I-8-and-9-coupled-official-answers-manual-pending": {"section": "grammar", "severity": "warning", "title": "Связанные ответы грамматики I.8–9", "description": "Официальные ответы пунктов I.8 и I.9 связаны; ручная проверка не завершена."},
+    "archive_may_paper_march_date_conflict": {"severity": "info", "title": "Расхождение даты сессии", "description": "Архив называет май, а в PDF напечатан март."},
+    "paper_cover_march_2022_but_keys_footer_march_2021": {"severity": "info", "title": "Расхождение года сессии", "description": "Обложка — март 2022, а колонтитул ключей — март 2021."},
+    "archive_session_may_but_source_prints_march_2021": {"severity": "info", "title": "Расхождение даты сессии", "description": "Архив называет май, а в оригинале напечатан март 2021."}
+  },
+  "patterns": [
+    {"match": "audio", "section": "listening", "severity": "warning", "title": "Вопрос по аудио"},
+    {"match": "listening", "section": "listening", "severity": "warning", "title": "Вопрос по слушанию"},
+    {"match": "partial", "severity": "warning", "title": "Неясный частичный балл"},
+    {"match": "ambigu", "severity": "warning", "title": "Неоднозначный ключ"},
+    {"match": "rubric", "section": "writing", "severity": "warning", "title": "Трактовка рубрики"},
+    {"match": "grading", "severity": "warning", "title": "Качество оценивания"},
+    {"match": "date", "severity": "info", "title": "Расхождение дат"},
+    {"match": "provenance", "severity": "info", "title": "Расхождение источников"},
+    {"match": "contradictory", "severity": "warning", "title": "Противоречие в оригинале"},
+    {"match": "grammar", "section": "grammar", "severity": "warning", "title": "Вопрос по грамматике"},
+    {"match": "reading", "section": "reading", "severity": "warning", "title": "Вопрос по чтению"},
+    {"match": "writing", "section": "writing", "severity": "warning", "title": "Вопрос по письму"},
+    {"match": "oral", "section": "speaking", "severity": "info", "title": "Устная часть"}
+  ],
+  "review_states": {
+    "partial_native_source_verified": "Частично сверено с оригиналом (нативная вёрстка)",
+    "native_source_verified_pending_ui_review": "Сверено с оригиналом, ждёт проверки UI",
+    "source_page_backed_candidate_with_explicit_review_scope": "Кандидат на страницах оригинала, объём ревью задан",
+    "official_key_tables_transcribed_source_page_backed": "Таблицы ключей перенесены, страницы оригинала",
+    "reviewed_profile_audio_pending": "Профиль проверен, аудио в работе",
+    "official_keys_source_structure_reviewed_audio_pending": "Ключи и структура проверены, аудио в работе",
+    "native_active_sections_source_reviewed": "Активные разделы сверены с оригиналом",
+    "source_content_reviewed": "Содержание сверено с оригиналом",
+    "source_content_reviewed_with_explicit_pending_grading_and_audio": "Содержание сверено; оценивание и аудио в работе",
+    "native_reading_grammar_source_reviewed": "Чтение и грамматика сверены",
+    "reviewed_pilot": "Проверенный пилот",
+    "needs_review": "Нужно ревью",
+    "content_review_in_progress": "Идёт ревью содержания"
+  },
+  "section_statuses": {
+    "source_missing": {"severity": "info", "title": "Раздела нет в оригинале", "description": "Официальные материалы не содержат этот раздел; задания не придумываются."},
+    "needs_review": {"severity": "blocker", "title": "Раздел требует ревью", "description": "Содержание раздела не подтверждено."},
+    "ai_stub": {"severity": "info", "title": "Оценка — заглушка AI", "description": "Раздел оценивается AI; сейчас вместо оценки — ожидание проверки."},
+    "ready": {"severity": "info", "title": "Раздел готов", "description": "Раздел готов к использованию."}
+  },
+  "max_score_source_statuses": {
+    "cover_known_prompts_missing": "Максимум известен с обложки, заданий нет",
+    "provided_on_original_cover": "Максимум указан на обложке оригинала",
+    "unknown_in_supplied_sources": "Максимум неизвестен по предоставленным материалам"
+  },
+  "interpretation_statuses": {
+    "needs_review": {"severity": "blocker", "title": "Ключ неоднозначен", "description": "Трактовка ключа или рубрики не решена и требует решения человека."},
+    "shared_task_score_no_invented_subtask_maxima": {"severity": "info", "title": "Общий балл задания", "description": "Балл общий на задание; максимумы пунктов не придумываются."},
+    "shared_task_score_not_split_into_item_maxima": {"severity": "info", "title": "Общий балл задания", "description": "Балл не разделён между пунктами."},
+    "official_full_answer_variants_no_invented_component_scores": {"severity": "info", "title": "Только полные варианты ответа", "description": "Ключ даёт полные варианты ответа без баллов за части."}
+  },
+  "audio_statuses": {
+    "requires_listening_review": {"severity": "warning", "title": "Нужна проверка слухом", "description": "Фрагменты аудио найдены машиной и требуют прослушивания."},
+    "human_reviewed": {"severity": "info", "title": "Аудио проверено", "description": "Фрагменты проверены слухом."}
+  }
+}

@@ -1,6 +1,6 @@
 import {activeTasks,createAttempt,examResumePosition,formatDuration,gradeSection,isAnswered,points,secondsElapsed,trainingAudioWindow} from './logic.mjs';
+import {createRenderer,esc,optionText} from './exam-render.mjs';
 const $=id=>document.getElementById(id);
-const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const ids=['listening','reading','grammar'];
 const descriptions={listening:'Posłuchaj nagrania i rozwiąż zadania zgodnie z oryginalnym arkuszem.',reading:'Przeczytaj teksty i uzupełnij odpowiedzi w arkuszu.',grammar:'Uzupełnij zdania i wybierz poprawne formy. Zachowaj polskie znaki.'};
 const icons={listening:'♫',reading:'▤',grammar:'Aa'};
@@ -12,9 +12,6 @@ const items=()=>tasks().flatMap(t=>t.items??[]);
 const state=(id=current)=>attempt.sections[id]??={elapsed_seconds:0,running_since:null,submitted_at:null};
 const isExam=()=>attempt.mode==='exam';
 const submitted=()=>Boolean(state().submitted_at);
-const layout=t=>t.presentation?.layout??(t.interaction_type==='true_false'?'true_false_table':'question_list');
-const option=(t,id)=>(t.options??[]).find(o=>o.id===id);
-const optionText=(t,id)=>{const o=option(t,id);return o?`${o.label?`${o.label}) `:''}${o.text??''}`:String(id);};
 
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true;},3500);}
 async function confirmAction(title,description,confirmLabel){
@@ -48,64 +45,8 @@ function feedback(item,task,compact=false){
   const score=r.score_units===null?'':` · ${points(r.score_units)}${r.max_score_units!==null?` / ${points(r.max_score_units)}`:''} pkt`;
   return `<div class="feedback ${esc(r.status)} ${compact?'compact-feedback':''}"><strong>${labels[r.status]??r.status}${score}</strong>${r.reason==='too_many_tokens'?'<div>Wpisano za dużo różnych odpowiedzi.</div>':''}${answer?`<div>${r.status==='pending'?'Przykładowa odpowiedź':'Odpowiedź w kluczu'}: ${esc(answer)}</div>`:''}${r.status==='pending'?'<div>Ocena AI jest w tym prototypie zastąpiona oczekiwaniem na sprawdzenie.</div>':''}${sourceLink(item.grading?.source_refs,'Klucz ↗',true)}</div>`;
 }
-function field(item,task,kind){
-  const value=attempt.answers[item.id]??'',disabled=submitted()?'disabled':'',label=`Odpowiedź ${item.label}, zadanie ${task.label}`;
-  if(kind==='inline_choices'&&item.response_type==='single_choice')return `<span class="inline-field-wrap word-choice-wrap" id="item-${esc(item.id)}"><sup>${esc(item.label)}</sup><span class="inline-choice-group" role="radiogroup" aria-label="${esc(label)}">(${(item.option_ids??[]).map(id=>`<label class="inline-word-option"><input type="radio" name="${esc(item.id)}" data-item="${esc(item.id)}" value="${esc(id)}" ${value===id?'checked':''} ${disabled}><span>${esc(option(task,id)?.text??id)}</span></label>`).join(', ')})</span></span>`;
-  const short=['letter','number'].includes(task.presentation?.input_format??task.presentation?.input_kind);
-  return `<span class="inline-field-wrap" id="item-${esc(item.id)}"><sup>${esc(item.label)}</sup><input class="inline-gap ${short?'short-gap':''}" data-item="${esc(item.id)}" type="text" value="${esc(value)}" placeholder="…" aria-label="${esc(label)}" autocomplete="off" spellcheck="false" ${short?'maxlength="2"':''} ${disabled}></span>`;
-}
-function content(text,task,underline,underlines=[]){
-  let html=esc(text).replace(/\{\{([^}]+)\}\}/gu,(_,id)=>{const item=(task.items??[]).find(i=>i.id===id);return item?field(item,task,layout(task)):'';}).replace(/\[PRZYKŁAD:\s*([A-Za-z0-9])\]/gu,(_,answer)=>`<span class="worked-inline-example"><span class="worked-example-value">${answer}</span><sup>przykład</sup></span>`).replace(/\[PRZYKŁAD:\s*([^\]]+)\]/gu,(_,text)=>`<span class="inline-example">Przykład: ${text}</span>`);
-  for(const fragment of [...underlines,...(underline?[underline]:[])]){if(fragment)html=html.replace(esc(fragment),`<u class="source-underline">${esc(fragment)}</u>`);}return html;
-}
-function block(b,t){
-  if(b.type==='image'){
-    const path=b.path??b.asset_path;
-    if(!path)return `<p>${sourceLink(b.source_refs,'Ilustracja w oryginale ↗')}</p>`;
-    const src=`/${String(path).split('/').map(encodeURIComponent).join('/')}`,label=esc(b.alt??b.text??'Ilustracja z arkusza');
-    const r=b.image_region;
-    const size=b.image_page_size;
-    if(Array.isArray(r)&&r.length===4&&r.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&r[2]>0&&r[3]>0&&r[0]+r[2]<=1&&r[1]+r[3]<=1&&Array.isArray(size)&&size.length===2&&size.every(v=>Number.isFinite(v)&&v>0)){
-      const view=[r[0]*size[0],r[1]*size[1],r[2]*size[0],r[3]*size[1]];
-      return `<figure><svg class="source-image" role="img" aria-label="${label}" viewBox="${view.join(' ')}"><image href="${src}" width="${size[0]}" height="${size[1]}" preserveAspectRatio="none"/></svg></figure>`;
-    }
-    return `<figure><img class="source-image" src="${src}" alt="${label}"><figcaption>${sourceLink(b.source_refs)}</figcaption></figure>`;
-  }
-  const tag=b.type==='heading'?'h3':'div';
-  return `<${tag} class="reading-block ${esc(b.type??'')} ${b.role==='attribution'?'attribution':''}">${content(b.text,t,b.underlined_text,b.underlined_texts)}${b.type==='example'&&b.answer!==undefined?`<div class="example-answer">Odpowiedź: <strong>${esc(b.answer)}</strong></div>`:''}</${tag}>`;
-}
-function bank(t,table=false){
-  if(!(t.options??[]).length)return '';
-  const examples=new Set(t.presentation?.example_option_ids??[]);
-  return table?`<table class="source-table option-table"><caption>Fragmenty do wyboru</caption><tbody>${t.options.map(o=>`<tr${examples.has(o.id)?' class="example-row"':''}><th scope="row">${esc(t.presentation?.display_codes?.[o.id]??o.label)}${examples.has(o.id)?'<span class="bank-example-tag">Przykład</span>':''}</th><td>${esc(o.text)}</td></tr>`).join('')}</tbody></table>`:`<div class="word-bank">${t.options.map(o=>`<span>${esc(o.text)}</span>`).join('')}</div>`;
-}
-function trueFalseTable(t){
-  const opts=t.options??[],example=(t.blocks??[]).find(b=>b.type==='example');
-  const e=example?`<tr class="example-row"><th scope="row"><span class="table-example-label">PRZYKŁAD</span>${esc(example.text)}</th>${opts.map(o=>`<td>${String(example.answer)===String(o.label)||String(example.answer)===String(o.text)?'<span aria-label="Zaznaczono">×</span>':''}</td>`).join('')}</tr>`:'';
-  return `<div class="table-scroll"><table class="source-table true-false-table"><thead><tr><th scope="col">Zdanie</th>${opts.map(o=>`<th scope="col">${esc(o.label)}</th>`).join('')}</tr></thead><tbody>${e}${t.items.map(i=>`<tr id="item-${esc(i.id)}"><th scope="row"><span class="table-item-label">${esc(i.label)}.</span>${esc(i.prompt)}${feedback(i,t,true)}</th>${opts.map(o=>`<td><label class="table-radio"><input type="radio" name="${esc(i.id)}" data-item="${esc(i.id)}" value="${esc(o.id)}" ${attempt.answers[i.id]===o.id?'checked':''} ${submitted()?'disabled':''} aria-label="${esc(`${i.label}. ${i.prompt} — ${o.label}`)}"><span aria-hidden="true"></span></label></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-}
-function tokenTable(t){
-  const e=(t.blocks??[]).find(b=>b.type==='example');
-  return `${(t.blocks??[]).filter(b=>b.type!=='example').map(b=>block(b,t)).join('')}${bank(t,true)}<div class="table-scroll"><table class="source-table token-table"><thead><tr><th scope="col">${esc(t.presentation?.prompt_header??'Opinia')}</th><th scope="col">${esc(t.presentation?.answer_header??'O tym mówi')}</th></tr></thead><tbody>${e?`<tr class="example-row"><th scope="row"><span class="table-example-label">PRZYKŁAD</span>${esc(e.text)}</th><td>${esc(e.answer)}</td></tr>`:''}${t.items.map(i=>`<tr id="item-${esc(i.id)}"><th scope="row"><span class="table-item-label">${esc(i.label)}</span>${esc(i.prompt)}${feedback(i,t,true)}</th><td><input class="table-input token-input" type="text" data-item="${esc(i.id)}" value="${esc(attempt.answers[i.id]??'')}" aria-label="${esc(`Odpowiedź ${i.label}`)}" autocomplete="off" placeholder="${(i.grading?.max_tokens??1)>1?'odpowiedzi':'odpowiedź'}" ${submitted()?'disabled':''}><span class="field-hint">${(i.grading?.max_tokens??1)>1?`${i.grading.max_tokens} odpowiedzi; dowolny separator`:'1 odpowiedź'}</span></td></tr>`).join('')}</tbody></table></div>`;
-}
-function matchingTable(t){
-  const e=(t.blocks??[]).find(b=>b.type==='example'),rows=t.presentation?.rows??[];
-  const table=`<div class="table-scroll"><table class="source-table matching-source-table"><thead><tr><th colspan="2" scope="colgroup">I</th><th colspan="2" scope="colgroup">II</th></tr></thead><tbody>${rows.map(r=>`<tr><th scope="row" class="matching-index">${esc(r.label??r.left_label??'')}</th><td>${esc(r.left??r.left_text??'')}</td><th scope="row" class="matching-index">${esc(r.right_label??'')}</th><td>${esc(r.right??r.right_text??'')}</td></tr>`).join('')}</tbody></table></div>`;
-  return `${(t.blocks??[]).filter(b=>b.type==='heading').map(b=>block(b,t)).join('')}${table}<div class="table-scroll"><table class="source-table answer-table"><caption>${t.presentation?.input_format==='letter'?'Wpisz litery odpowiedzi':'Wpisz numery odpowiedzi'}</caption><thead><tr><th scope="col">PRZYKŁAD</th>${t.items.map(i=>`<th scope="col">${esc(i.label)}.</th>`).join('')}</tr></thead><tbody><tr><td class="example-row">${esc(t.presentation?.example_answer??e?.answer??'')}</td>${t.items.map(i=>`<td id="item-${esc(i.id)}"><input class="table-input short-answer" type="text" data-item="${esc(i.id)}" value="${esc(attempt.answers[i.id]??'')}" aria-label="${esc(`Odpowiedź ${i.label}`)}" ${t.presentation?.input_format==='letter'?'':'inputmode="numeric"'} autocomplete="off" maxlength="2" ${submitted()?'disabled':''}></td>`).join('')}</tr></tbody></table></div>${submitted()?t.items.map(i=>`<div class="compact-review"><strong>${esc(i.label)}.</strong>${feedback(i,t,true)}</div>`).join(''):''}`;
-}
-function sourceForm(t){
-  return (t.presentation?.rows??[]).map(row=>{
-    const item=t.items.find(i=>i.id===row.item_id);if(!item)return '';
-    const question=row.question_template?content(row.question_template,t):field(item,t,'inline_text');
-    return `<div class="source-text-item" id="source-${esc(item.id)}"><span class="table-item-label">${esc(row.label??item.label)}.</span><div class="source-text-prompt"><div>${content(row.statement,t,row.underlined_text)}</div>${row.required_word?`<div class="required-word">(${esc(row.required_word)})</div>`:''}<div class="source-question">${question}</div>${row.answer_line?`<div>${esc(row.answer_line)}</div>`:''}</div>${feedback(item,t)}</div>`;
-  }).join('');
-}
-function question(i,t){
-  const value=attempt.answers[i.id];let input='';
-  if(i.response_type==='single_choice')input=`<div class="choice-grid">${i.option_ids.map(id=>{const o=option(t,id);return `<label class="choice"><input type="radio" name="${esc(i.id)}" data-item="${esc(i.id)}" value="${esc(id)}" ${value===id?'checked':''} ${submitted()?'disabled':''}><span class="choice-label">${esc(o.label)}</span><span class="choice-text">${esc(o.text)}</span></label>`;}).join('')}</div>`;
-  else input=`<input class="item-input" type="text" data-item="${esc(i.id)}" value="${esc(value??'')}" aria-label="${esc(`Odpowiedź ${i.label}`)}" autocomplete="off" ${submitted()?'disabled':''}>`;
-  return `<div class="item" id="item-${esc(i.id)}">${(t.blocks??[]).filter(b=>b.item_id===i.id).map(b=>block(b,t)).join('')}${i.context?`<div class="item-context">${content(i.context,t,i.underlined_text)}</div>`:''}<div class="item-heading"><span class="item-label">${esc(i.label)}.</span><h3 class="item-prompt">${content(i.prompt,t,i.underlined_text)}</h3><span class="item-weight">${points(i.max_score_units)} pkt</span></div>${input}${feedback(i,t)}</div>`;
-}
+const render=createRenderer({answers:()=>attempt.answers,submitted:()=>submitted(),feedback,sourceLink,taskAudio:t=>taskAudio(t)});
+const renderTask=t=>render.renderTask(t);
 
 function audioTask(t){
   if(!t)return null;const hash=audioData?.source?.sha256??audioData?.source_sha256;
@@ -117,22 +58,6 @@ function taskAudio(t){
   if(current!=='listening'||isExam())return '';const w=audioWindow(t);if(!w)return '<p class="alignment-note">Brak sprawdzonych znaczników tego zadania. Dostępny jest oryginał.</p>';
   const p=Math.max(w.start_ms,Math.min(w.end_ms,attempt.media.training_positions[t.id]??w.start_ms));
   return `<div class="task-player" data-player="${esc(t.id)}"><div class="task-player-main"><button class="task-play-button" data-task-play="${esc(t.id)}" type="button" aria-label="Odtwórz zadanie ${esc(t.label)}">▷</button><input class="task-seek" type="range" data-task-seek="${esc(t.id)}" min="0" max="${w.end_ms-w.start_ms}" step="100" value="${p-w.start_ms}" aria-label="Pozycja nagrania zadania ${esc(t.label)}"><span class="audio-time" data-task-clock="${esc(t.id)}">${formatDuration((p-w.start_ms)/1000)} / ${formatDuration((w.end_ms-w.start_ms)/1000)}</span></div><div class="task-player-caption"><span>Całe zadanie${w.occurrences.length>1?' z powtórzeniem':''}</span><span>${w.occurrences.map((o,n)=>`<button class="text-button occurrence-link" data-task-occurrence="${esc(t.id)}" data-occurrence="${n}" type="button">${n?'Powtórzenie':'Pierwszy odsłuch'}</button>`).join('')}</span></div></div>`;
-}
-function renderTask(t){
-  const kind=layout(t),blocks=t.blocks??[];let body='';
-  if(kind==='true_false_table')body=blocks.filter(b=>b.type!=='example').map(b=>block(b,t)).join('')+trueFalseTable(t);
-  else if(kind==='token_table')body=tokenTable(t);
-  else if(kind==='matching_table')body=matchingTable(t);
-  else if(kind==='source_form')body=blocks.map(b=>block(b,t)).join('')+sourceForm(t);
-  else if(kind.startsWith('inline_')){
-    const bankHtml=kind==='inline_bank'?bank(t,t.presentation?.option_bank==='table'):'';
-    const textHtml=blocks.filter(b=>!(t.presentation?.suppress_example_blocks&&b.type==='example')).map(b=>block(b,t)).join('');
-    body=t.presentation?.bank_position==='after_text'?textHtml+bankHtml:bankHtml+textHtml;
-    const inText=new Set(blocks.flatMap(b=>[...String(b.text??'').matchAll(/\{\{([^}]+)\}\}/gu)].map(m=>m[1])));
-    body+=t.items.filter(i=>!inText.has(i.id)).map(i=>question(i,t)).join('');
-    if(submitted())body+=`<div class="inline-review">${t.items.filter(i=>inText.has(i.id)).map(i=>`<div class="compact-review"><strong>${esc(i.label)}.</strong>${feedback(i,t,true)}</div>`).join('')}</div>`;
-  }else body=blocks.filter(b=>!b.item_id).map(b=>block(b,t)).join('')+t.items.map(i=>question(i,t)).join('');
-  return `<article class="task-card" id="task-${esc(t.id)}"><header class="task-header"><div class="task-title-row"><span class="task-number">${esc(t.label)}</span><div><h2>${esc(t.title||`Zadanie ${t.label}`)}</h2><span class="task-points">Maksymalnie ${points(t.max_score_units)} pkt</span></div></div>${sourceLink(t.source_refs)}</header><div class="task-body"><p class="instruction">${esc(t.instruction)}</p>${taskAudio(t)}${body}</div></article>`;
 }
 
 function renderNav(){
