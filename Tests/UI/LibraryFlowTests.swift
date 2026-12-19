@@ -32,15 +32,16 @@ final class LibraryFlowTests: XCTestCase {
         app.buttons["Dictionary"].tap()
         XCTAssertEqual(app.staticTexts["dictionary.stats.level.1"].label, "1")
         XCTAssertEqual(app.staticTexts["dictionary.stats.level.4"].label, "1")
-        XCTAssertEqual(app.staticTexts["dictionary.stats.level.2"].label, "0 (0)")
+        XCTAssertEqual(app.staticTexts["dictionary.stats.level.2"].label, "0")
         XCTAssertFalse(app.staticTexts["Translation available"].exists)
-        app.switches["dictionary.filter.ready"].coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertEqual(app.switches["dictionary.filter.ready"].value as? String, "1")
-        XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].exists)
+        app.dictionaryFilter(2)
+        XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["dictionary.entry.do widzenia"].exists)
-        app.buttons["dictionary.filter.level.2"].tap()
-        XCTAssertTrue(app.staticTexts["No phrases ready to repeat"].exists)
-        app.buttons["dictionary.quick-start"].tap()
+        app.dictionaryFilter(3)
+        XCTAssertTrue(app.buttons["dictionary.entry.do widzenia"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["dictionary.entry.dzień dobry"].exists)
+        app.dictionaryFilter(0)
+        app.startRound()
         XCTAssertTrue(app.buttons["learn.preview-learn"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["learn.start"].exists)
     }
@@ -49,7 +50,7 @@ final class LibraryFlowTests: XCTestCase {
     func testPracticeSettingsAreSeparateAndRequireExplicitSave() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting"]
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
         app.buttons["library.settings"].tap()
         XCTAssertFalse(app.textFields["settings.cooldown.level.1"].exists)
@@ -58,7 +59,7 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         app.navigationBars["Settings"].buttons.firstMatch.tap()
         app.tabBars.buttons["Dictionary"].tap()
-        app.buttons["dictionary.practice"].tap()
+        app.buttons["dictionary.repeat"].tap()
         app.buttons["practice.settings"].tap()
         let field = app.textFields["settings.cooldown.level.1"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -142,14 +143,7 @@ final class LibraryFlowTests: XCTestCase {
         app.launch()
 
         app.buttons["Dictionary"].tap()
-        let learn = app.buttons["dictionary.learn"]
-        XCTAssertTrue(learn.waitForExistence(timeout: 5))
-        learn.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["learn.ignore-cooldown"].firstMatch.waitForExistence(timeout: 5))
-        let start = app.buttons["learn.start"]
-        if !start.isHittable { app.swipeUp() }
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
+        app.startRound()
         XCTAssertTrue(app.staticTexts["learn.original"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["learn.check"].exists)
         app.buttons["learn.preview-learn"].tap()
@@ -166,7 +160,6 @@ final class LibraryFlowTests: XCTestCase {
         app.buttons["learn.right"].tap()
 
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Round results"].exists)
         let learntOriginals = app.staticTexts.matching(identifier: "learn.completion.original")
         XCTAssertEqual(learntOriginals.count, 1,
                        "Only entries from this round belong in the completion list")
@@ -180,14 +173,11 @@ final class LibraryFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
         app.buttons["Dictionary"].tap()
-        app.buttons["dictionary.learn"].tap()
-        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-        app.buttons["learn.start"].tap()
-        app.buttons["learn.preview-skip"].tap()
+        app.startRound()
+        app.previewMenuAction("learn.preview-skip")
         XCTAssertTrue(app.staticTexts["Preview complete"].waitForExistence(timeout: 5))
-        app.buttons["Repeat"].tap()
-        XCTAssertTrue(app.buttons["learn.preview-skip"].waitForExistence(timeout: 5))
+        app.buttons["learn.more"].tap()
+        XCTAssertTrue(app.buttons["learn.preview-more"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
         XCTAssertEqual(app.staticTexts["dictionary.stats.level.1"].label.components(separatedBy: " ").first, "1")
     }
@@ -199,10 +189,7 @@ final class LibraryFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
         app.buttons["Dictionary"].tap()
-        app.buttons["dictionary.learn"].tap()
-        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-        app.buttons["learn.start"].tap()
+        app.startRound()
         app.buttons["learn.preview-learn"].tap()
         let translation = app.buttons["learn.translation"]
         translation.swipeLeft()
@@ -216,10 +203,12 @@ final class LibraryFlowTests: XCTestCase {
         translation.tap()
         // Swipe left means not remembered, matching the Wrong button on the left.
         translation.swipeLeft()
-        XCTAssertTrue(app.staticTexts["Wrong attempts: 1"].waitForExistence(timeout: 2))
+        let progress = app.descendants(matching: .any)["learn.completed"].firstMatch
+        XCTAssertTrue(app.buttons["learn.undo"].waitForExistence(timeout: 2))
+        XCTAssertEqual(progress.value as? String, "Wrong attempts: 1")
         app.buttons["learn.undo"].tap()
         XCTAssertTrue(app.staticTexts["learn.original"].exists)
-        XCTAssertTrue(app.staticTexts["Wrong attempts: 0"].exists)
+        XCTAssertEqual(progress.value as? String, "Wrong attempts: 0")
         // Swipe right means remembered, matching the Right button on the right.
         translation.swipeRight()
         app.buttons["learn.undo"].tap()
@@ -262,11 +251,9 @@ final class LibraryFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--learning-ux-fixture", "--learning-context-fixture"]
         app.launch()
         app.buttons["Dictionary"].tap()
-        app.buttons["dictionary.learn"].tap()
-        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-        app.buttons["learn.start"].tap()
+        app.startRound()
         app.buttons["learn.preview-learn"].tap()
+        XCTAssertTrue(app.buttons["learn.check"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["learn.context-translation"].exists)
         XCTAssertFalse(app.buttons["learn.use-context-translation"].exists)
         app.buttons["learn.check"].tap()
@@ -278,11 +265,8 @@ final class LibraryFlowTests: XCTestCase {
         app.swipeDown()
         XCTAssertEqual(app.buttons["learn.translation"].label, "здравствуйте")
         XCTAssertFalse(useTranslation.exists)
-        app.buttons["Close"].tap()
-        app.buttons["dictionary.learn"].tap()
-        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-        app.buttons["learn.start"].tap()
+        app.buttons["learn.close"].tap()
+        app.startRound(includeResting: true)
         app.buttons["learn.preview-learn"].tap()
         XCTAssertEqual(app.buttons["learn.translation"].label, "здравствуйте")
     }
@@ -299,18 +283,26 @@ final class LibraryFlowTests: XCTestCase {
             XCTAssertTrue(count.waitForExistence(timeout: 5))
             XCTAssertEqual(count.label.components(separatedBy: " ").first, expected)
         }
-        XCTAssertTrue(app.staticTexts["In progress"].exists)
-        XCTAssertTrue(app.staticTexts["Learnt phrases"].exists)
         let learnt = app.buttons["dictionary.entry.do widzenia"]
         if !learnt.isHittable || learnt.frame.maxY > app.tabBars.firstMatch.frame.minY {
             app.swipeUp()
         }
+        // Deleting hides the row at once and offers Undo before anything is removed.
         learnt.swipeLeft()
         app.buttons["Delete"].tap()
-        let deleted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: learnt)
-        XCTAssertEqual(XCTWaiter.wait(for: [deleted], timeout: 10), .completed)
+        XCTAssertTrue(learnt.waitForNonExistence(timeout: 5))
+        let undo = app.buttons["dictionary.undo-delete"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        undo.tap()
+        XCTAssertTrue(learnt.waitForExistence(timeout: 5))
+        learnt.swipeLeft()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].exists)
+        app.dictionaryFilter(3)
         XCTAssertTrue(app.staticTexts["No learnt phrases yet"].waitForExistence(timeout: 5))
+        app.dictionaryFilter(0)
         app.swipeDown()
         XCTAssertEqual(app.staticTexts["dictionary.stats.level.4"].label.components(separatedBy: " ").first, "0")
     }
@@ -323,14 +315,11 @@ final class LibraryFlowTests: XCTestCase {
             app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
             app.launch()
             app.buttons["Dictionary"].tap()
-            app.buttons["dictionary.learn"].tap()
-            XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-            app.buttons["learn.start"].tap()
+            app.startRound()
             XCTAssertTrue(app.staticTexts["learn.original"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["learn.right"].exists)
             XCTAssertFalse(app.buttons["learn.check"].exists)
-            app.buttons[action].tap()
+            if action == "learn.preview-next-level" { app.previewMenuAction(action) } else { app.buttons[action].tap() }
             XCTAssertTrue(app.staticTexts["Preview complete"].waitForExistence(timeout: 5))
             app.buttons["Close"].tap()
             XCTAssertEqual(app.staticTexts["dictionary.stats.level.\(level)"].label.components(separatedBy: " ").first, count)
@@ -340,33 +329,28 @@ final class LibraryFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testLevelTwoPreviewRequiresCheckAndProgressRowsFilter() {
+    func testFamiliarPhrasesSkipPreviewAndFiltersNarrowTheList() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
         app.buttons["Dictionary"].tap()
-        app.buttons["dictionary.filter.level.2"].tap()
-        XCTAssertTrue(app.staticTexts["No phrases at this level"].exists)
+        app.dictionaryFilter(3)
+        XCTAssertTrue(app.buttons["dictionary.entry.do widzenia"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["dictionary.entry.dzień dobry"].exists)
-        app.buttons["dictionary.filter.reset"].tap()
-        XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].exists)
-        app.buttons["dictionary.learn"].tap()
-        app.switches["learn.ignore-cooldown"].coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-        app.buttons["learn.start"].tap()
-        app.buttons["learn.preview-next-level"].tap()
+        app.dictionaryFilter(0)
+        XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].waitForExistence(timeout: 5))
+        app.startRound(includeResting: true)
+        app.previewMenuAction("learn.preview-next-level")
         XCTAssertTrue(app.staticTexts["Preview complete"].waitForExistence(timeout: 5))
-        app.buttons["Repeat"].tap()
+        // Level 2 is no longer new: it goes straight to recall without the introduction.
+        app.buttons["learn.more"].tap()
         XCTAssertTrue(app.buttons["learn.check"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["learn.original"].exists)
         XCTAssertFalse(app.buttons["learn.preview-learn"].exists)
         app.buttons["learn.check"].tap()
         XCTAssertTrue(app.staticTexts["learn.original"].exists)
-        XCTAssertTrue(app.buttons["learn.preview-learn"].exists)
-        XCTAssertTrue(app.buttons["learn.preview-next-level"].exists)
-        XCTAssertTrue(app.buttons["learn.preview-known"].exists)
+        XCTAssertTrue(app.buttons["learn.right"].exists)
     }
 
     @MainActor
@@ -376,31 +360,24 @@ final class LibraryFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
         app.buttons["Dictionary"].tap()
-        app.buttons["dictionary.learn"].tap()
-        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-        app.buttons["learn.start"].tap()
+        app.startRound()
         app.buttons["learn.preview-learn"].tap()
         app.buttons["learn.check"].tap()
         app.buttons["learn.wrong"].tap()
-        app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "Learn")).firstMatch.swipeDown()
+        app.navigationBars.firstMatch.swipeDown()
         XCTAssertTrue(app.buttons["learn.check"].exists)
-        app.buttons["Close"].tap()
-        XCTAssertTrue(app.buttons["Save and close"].waitForExistence(timeout: 5))
-        app.buttons["Keep learning"].tap()
-        XCTAssertTrue(app.buttons["learn.check"].exists)
-        app.buttons["Close"].tap()
-        app.buttons["Save and close"].tap()
+        // Every answer is saved, so Close leaves at once and the round can be resumed.
+        app.buttons["learn.close"].tap()
         XCTAssertTrue(app.buttons["dictionary.resume"].waitForExistence(timeout: 5))
         app.buttons["dictionary.resume"].tap()
-        app.buttons["learn.resume"].tap()
-        XCTAssertTrue(app.staticTexts["Wrong attempts: 1"].exists)
+        XCTAssertTrue(app.buttons["learn.check"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.descendants(matching: .any)["learn.completed"].firstMatch.value as? String, "Wrong attempts: 1")
         XCTAssertFalse(app.staticTexts["learn.original"].exists)
         app.buttons["learn.check"].tap()
         app.buttons["learn.right"].tap()
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 5))
-        app.buttons["Close"].tap()
-        XCTAssertFalse(app.buttons["dictionary.resume"].exists)
+        app.buttons["learn.finish"].tap()
+        XCTAssertFalse(app.buttons["dictionary.resume"].waitForExistence(timeout: 2))
         XCTAssertEqual(app.staticTexts["dictionary.stats.level.2"].label.components(separatedBy: " ").first, "1")
     }
 

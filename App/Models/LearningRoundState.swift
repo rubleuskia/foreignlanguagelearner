@@ -13,7 +13,7 @@ enum LearningRoundSelection: String, CaseIterable, Identifiable, Codable, Sendab
         case .five: "5"
         case .ten: "10"
         case .twenty: "20"
-        case .all: "All available"
+        case .all: "All"
         }
     }
 
@@ -118,13 +118,14 @@ enum LearningAnswerTransaction {
         guard round.currentID == expectedEntryID,
               round.currentPresentationID == presentationID,
               entry.id == expectedEntryID,
-              entry.isLearningEligible,
+              entry.isReviewEligible,
               round.sourceLanguage == nil || SourceLanguage.canonical(entry.sourceLanguageCode) == round.sourceLanguage else { return false }
         let previousLevel = entry.learningLevel
         let previousDate = entry.levelChangedAt
         let promotionBlocked = right && (round.wrongAttemptsByEntry?[entry.id] ?? 0) >= 4
         entry.learningLevel = promotionBlocked ? previousLevel : LearningLevel.adjusted(previousLevel, correct: right)
-        if entry.learningLevel != previousLevel { entry.levelChangedAt = .now }
+        // A learnt phrase that is remembered stays learnt; its date restarts the 30-day check.
+        if entry.learningLevel != previousLevel || previousLevel == 4 { entry.levelChangedAt = .now }
         let activity = ActivityHistory.levelChange(entry: entry, from: previousLevel, origin: "practice")
         do {
             try save()
@@ -197,7 +198,7 @@ enum LearningPreviewTransaction {
                                  presentationID: UUID, action: LearningPreviewAction,
                                  save: () throws -> Void) throws -> Bool {
         guard preview.currentID == entry.id, preview.currentPresentationID == presentationID,
-              entry.isLearningEligible,
+              entry.isReviewEligible,
               preview.sourceLanguage == nil || SourceLanguage.canonical(entry.sourceLanguageCode) == preview.sourceLanguage else { return false }
         let oldLevel = entry.learningLevel
         let oldDate = entry.levelChangedAt
@@ -223,17 +224,64 @@ enum LearningPreviewTransaction {
     }
 }
 
-/// Fills a round from lower learning levels first, then uses higher levels as needed.
+/// Builds a round: phrases missed in listening first, then due reviews (lowest level first),
+/// new phrases capped at a third of the round while reviews remain, and at most two learnt
+/// phrases whose 30-day check is due. Leftover space is filled with whatever is still eligible.
 enum LearningRoundPool {
+    static let learntPerRound = 2
+
     @MainActor
     static func entries(from entries: [DictionaryEntry], limit: Int = .max,
                         ignoreCooldown: Bool = false, now: Date = .now,
                         defaults: UserDefaults = .standard) -> [DictionaryEntry] {
-        let eligible = entries.filter { $0.isLearningEligible && (ignoreCooldown || LearningCooldown.isReady($0, now: now, defaults: defaults)) }
+        let limit = max(0, limit)
         var seen = Set<UUID>()
-        return (1...3).flatMap { level in
-            eligible.filter { $0.learningLevel == level }.shuffled()
-        }.filter { seen.insert($0.id).inserted }.prefix(max(0, limit)).map { $0 }
+        let eligible = entries.filter { $0.isReviewEligible && seen.insert($0.id).inserted }
+        let missed = ListeningMisses.ids(defaults: defaults)
+        func ready(_ entry: DictionaryEntry) -> Bool {
+            ignoreCooldown || LearningCooldown.isReady(entry, now: now, defaults: defaults)
+        }
+        let misses = eligible.filter { missed.contains($0.id) && $0.learningLevel < 4 }.shuffled()
+        let rest = eligible.filter { !missed.contains($0.id) }
+        let reviews = (2...3).flatMap { level in rest.filter { $0.learningLevel == level && ready($0) }.shuffled() }
+        let new = rest.filter { $0.learningLevel == 1 && ready($0) }.shuffled()
+        // Learnt phrases always wait for their own interval, even when cooldown is ignored.
+        let learnt = rest.filter { $0.learningLevel == 4 && LearningCooldown.isReady($0, now: now, defaults: defaults) }
+            .shuffled().prefix(learntPerRound)
+        // About a third of the round goes to new phrases so reviews never crowd them out.
+        let newQuota = min(new.count, reviews.isEmpty && misses.isEmpty ? new.count : max(1, limit / 3))
+        let reviewRoom = max(0, limit - misses.count - newQuota)
+        let ordered = misses + reviews.prefix(reviewRoom) + new.prefix(newQuota) + learnt
+            + reviews.dropFirst(reviewRoom) + new.dropFirst(newQuota)
+        return Array(ordered.prefix(limit))
+    }
+
+    /// The number a round can hold now: everything ready below learnt plus the learnt quota.
+    @MainActor
+    static func availableCount(from entries: [DictionaryEntry], ignoreCooldown: Bool = false,
+                               now: Date = .now, defaults: UserDefaults = .standard) -> Int {
+        self.entries(from: entries, ignoreCooldown: ignoreCooldown, now: now, defaults: defaults).count
+    }
+}
+
+/// Phrases answered wrongly in listening practice; they open the next practice round.
+enum ListeningMisses {
+    static let key = "learning.listening-misses.v1"
+
+    static func ids(defaults: UserDefaults = .standard) -> Set<UUID> {
+        Set((defaults.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    static func add(_ id: UUID, defaults: UserDefaults = .standard) {
+        var values = ids(defaults: defaults)
+        values.insert(id)
+        defaults.set(values.map(\.uuidString).sorted(), forKey: key)
+    }
+
+    static func remove(_ id: UUID, defaults: UserDefaults = .standard) {
+        var values = ids(defaults: defaults)
+        guard values.remove(id) != nil else { return }
+        defaults.set(values.map(\.uuidString).sorted(), forKey: key)
     }
 }
 
@@ -359,8 +407,12 @@ enum LearningRoundCheckpoint {
 
 /// Cooldown applies when selecting a new round, never to retries inside an active round.
 enum LearningCooldown {
+    /// Learnt phrases come back for a check once a month.
+    static let learntHours: Double = 30 * 24
+
     static func hours(level: Int, defaults: UserDefaults = .standard) -> Double {
         let fallback: Double = level == 1 ? 24 : level == 2 ? 72 : 96
+        if level >= 4 { return learntHours }
         guard let value = defaults.object(forKey: "learning.cooldown.level.\(level)") as? Double,
               value.isFinite, value >= 0 else { return fallback }
         return value
@@ -400,4 +452,6 @@ enum LearningCooldown {
 // Shared by dictionary counts, filtering and the quick-start pool.
 extension DictionaryEntry {
     @MainActor var isReadyForReview: Bool { isLearningEligible && LearningCooldown.isReady(self) }
+    /// A learnt phrase whose monthly check is due.
+    @MainActor var isLearntCheckDue: Bool { isReviewEligible && learningLevel == 4 && LearningCooldown.isReady(self) }
 }

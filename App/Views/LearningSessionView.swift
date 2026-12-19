@@ -4,12 +4,20 @@ import SwiftUI
 struct LearningSessionView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var sourceLanguage: String
-    var quickStart = false
-    init(sourceLanguage: String = UserDefaults.standard.string(forKey: SourceLanguage.activeKey) ?? "pl", quickStart: Bool = false) {
+    let launch: LearningLaunch
+    init(sourceLanguage: String = UserDefaults.standard.string(forKey: SourceLanguage.activeKey) ?? "pl",
+         launch: LearningLaunch = .new(.ten, includeResting: false)) {
         _sourceLanguage = State(initialValue: SourceLanguage.canonical(sourceLanguage))
-        self.quickStart = quickStart
+        self.launch = launch
+        if case .new(let selection, let resting) = launch {
+            _selection = State(initialValue: selection)
+            _ignoreCooldown = State(initialValue: resting)
+        }
     }
-    @State private var didQuickStart = false
+    @State private var didLaunch = false
+    @State private var startedAt = Date.now
+    /// Phrases that skip the preview and go straight into the round (everything above level 1).
+    @State private var directIDs: [UUID] = []
     @State private var initialLevels: [UUID: Int] = [:]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -26,8 +34,6 @@ struct LearningSessionView: View {
     @State private var round: LearningRoundState?
     @State private var previewRound: LearningPreviewState?
     @State private var recoveryMessage: String?
-    @State private var savedRound: LearningRoundState?
-    @State private var confirmingClose = false
     @State private var revealed = false
     @State private var pendingUndo: LearningAnswerUndo?
     @State private var errorMessage: String?
@@ -38,7 +44,7 @@ struct LearningSessionView: View {
     @AppStorage(LearningSwipeHint.shownCountKey) private var swipeHintShownCount = 0
     @State private var swipeHintPresentationID: UUID?
 
-    private var eligibleEntries: [DictionaryEntry] { allEntries.filter { $0.isLearningEligible && (ignoreCooldown || LearningCooldown.isReady($0)) } }
+    private var eligibleEntries: [DictionaryEntry] { LearningRoundPool.entries(from: allEntries, ignoreCooldown: ignoreCooldown) }
     private var roundPool: [DictionaryEntry] {
         LearningRoundPool.entries(from: allEntries, limit: selection.count(available: eligibleEntries.count), ignoreCooldown: ignoreCooldown)
     }
@@ -51,7 +57,7 @@ struct LearningSessionView: View {
         NavigationStack {
             Group {
                 if let previewRound {
-                    if let current, current.isLearningEligible {
+                    if let current, current.isReviewEligible {
                         questionView(current, round: nil, preview: previewRound)
                     } else if let missingID = previewRound.currentID {
                         ProgressView().task(id: previewRound.currentPresentationID) {
@@ -61,25 +67,34 @@ struct LearningSessionView: View {
                 } else if let round, round.isComplete || round.selectedIDs.isEmpty {
                     completionView(round)
                 } else if let round {
-                    if let current, current.isLearningEligible {
+                    if let current, current.isReviewEligible {
                         questionView(current, round: round)
                     } else if let missingID = round.currentID {
                         ProgressView().task(id: round.currentPresentationID) {
                             skipCurrent(id: missingID, presentationID: round.currentPresentationID)
                         }
                     }
-                } else {
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in setupView }
+                } else if didLaunch {
+                    emptyView
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let pendingUndo {
-                    Button("Undo", systemImage: "arrow.uturn.backward", action: undoAnswer)
-                        .nativePrimaryAction()
-                        .accessibilityIdentifier("learn.undo")
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(.bar)
+                    HStack(spacing: 12) {
+                        Text("Answer saved")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button("Undo", systemImage: "arrow.uturn.backward", action: undoAnswer)
+                            .font(.subheadline.weight(.semibold))
+                            .tint(Theme.accent)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("learn.undo")
+                    }
+                    .padding(.horizontal, 16)
+                    .nativeFloatingSurface()
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 4)
                         .task(id: pendingUndo.id) {
                             do {
                                 try await Task.sleep(for: .seconds(max(0, pendingUndo.expiresAt.timeIntervalSinceNow)))
@@ -89,13 +104,27 @@ struct LearningSessionView: View {
                 }
             }
             .background(NativeDesign.page)
-            .navigationTitle("\(AppLanguage.text(previewRound == nil ? "Learn" : "Preview")) · \(SourceLanguage.name(for: sourceLanguage))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Progress is saved after every answer, so closing needs no confirmation.
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        if round?.canResume == true { confirmingClose = true }
-                        else { closeAndDismiss() }
+                    Button("Close") { closeAndDismiss() }
+                        .accessibilityIdentifier("learn.close")
+                }
+                ToolbarItem(placement: .principal) { progressHeader }
+                if let previewRound, let current {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button("Move to next level", systemImage: "arrow.up") {
+                                previewAction(current, preview: previewRound, action: .moveToNextLevel)
+                            }
+                            .accessibilityIdentifier("learn.preview-next-level")
+                            Button("Skip", systemImage: "forward") {
+                                previewAction(current, preview: previewRound, action: .skip)
+                            }
+                            .accessibilityIdentifier("learn.preview-skip")
+                        } label: { Label(AppLanguage.text("More"), systemImage: "ellipsis") }
+                        .accessibilityIdentifier("learn.preview-more")
                     }
                 }
             }
@@ -105,23 +134,23 @@ struct LearningSessionView: View {
             )) { Button("OK") {} } message: { Text(AppLanguage.text(errorMessage ?? "")) }
         }
         .task {
-            savedRound = LearningRoundCheckpoint.load(language: sourceLanguage, entries: storedEntries)
+            guard !didLaunch else { return }
+            let saved = LearningRoundCheckpoint.load(language: sourceLanguage, entries: storedEntries)
             recoveryMessage = UserDefaults.standard.string(forKey: LearningRoundCheckpoint.recoveryKey)
             UserDefaults.standard.removeObject(forKey: LearningRoundCheckpoint.recoveryKey)
             do { try LearningCooldown.backfill(allEntries, save: { try context.save() }) }
             catch { errorMessage = error.localizedDescription }
-            if quickStart && !didQuickStart {
-                didQuickStart = true
-                if !eligibleEntries.isEmpty { startRound() }
+            didLaunch = true
+            startedAt = .now
+            if launch == .resume, let saved {
+                selection = saved.selection
+                round = saved
+                revealed = false
+            } else if launch != .resume, !eligibleEntries.isEmpty {
+                startRound()
             }
         }
         .interactiveDismissDisabled()
-        .alert("Close training?", isPresented: $confirmingClose) {
-            Button("Save and close") { closeAndDismiss() }
-            Button("Keep learning", role: .cancel) {}
-        } message: {
-            Text("Your answers and word levels are saved. You can continue this round later.")
-        }
         .sheet(item: $detailEntry) { entry in DictionaryEntryDetailView(entry: entry) }
         .onChange(of: previewRound?.currentPresentationID ?? round?.currentPresentationID) { _, _ in contextual.cancelCurrentRequest() }
         .onChange(of: revealed) { _, isRevealed in
@@ -137,101 +166,51 @@ struct LearningSessionView: View {
         }
     }
 
-    private var setupView: some View {
-        Form { Group {
-            LabeledContent("Source language", value: SourceLanguage.name(for: sourceLanguage))
-            if let recoveryMessage { Text(AppLanguage.text(recoveryMessage)).foregroundStyle(Theme.textSecondary) }
-            if let savedRound {
-                Section("Unfinished round") {
-                    Text(AppLanguage.format("Completed %d of %d", savedRound.rightAttemptCount, savedRound.totalSelectedCount))
-                    Button("Continue learning") {
-                        selection = savedRound.selection
-                        round = savedRound
-                        self.savedRound = nil
-                        revealed = false
-                    }
-                    .accessibilityIdentifier("learn.resume")
-                    Text("Starting a new round replaces the saved round. Previously earned levels are kept.")
-                        .font(.caption).foregroundStyle(Theme.textSecondary)
-                }
+    private var emptyView: some View {
+        ContentUnavailableView {
+            Label(AppLanguage.text("Nothing to repeat now"), systemImage: "checkmark.circle")
+        } description: {
+            Text(AppLanguage.text(recoveryMessage ?? "Every phrase is resting. Come back later or add resting phrases when you start a round."))
+        } actions: {
+            Button("Close") { closeAndDismiss() }.nativePrimaryAction()
+        }
+        .accessibilityIdentifier("learn.empty")
+    }
+
+    /// One thin line and a count, in place of the old text block above the card.
+    @ViewBuilder private var progressHeader: some View {
+        if let previewRound {
+            HStack(spacing: 10) {
+                BookProgressBar(value: Double(previewRound.reviewedCount) / Double(max(1, previewRound.selectedIDs.count)))
+                    .frame(width: 120)
+                Text(AppLanguage.format("new %d of %d", previewRound.reviewedCount + 1, previewRound.selectedIDs.count))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("learn.preview-progress")
             }
-            Section("Round size") {
-                Picker("Phrases", selection: $selection) {
-                    ForEach(LearningRoundSelection.allCases) { option in
-                        Text(AppLanguage.text(option.title)).tag(option)
-                    }
-                }
-                .pickerStyle(.menu)
+        } else if let round, !round.isComplete {
+            HStack(spacing: 10) {
+                BookProgressBar(value: Double(round.rightAttemptCount) / Double(max(1, round.totalSelectedCount)))
+                    .frame(width: 120)
+                Text(AppLanguage.format("%d of %d", round.rightAttemptCount, round.totalSelectedCount))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
             }
-            Section("Phrase cooldown") {
-                Toggle(isOn: $ignoreCooldown) {
-                    Text("Ignore words cooldown")
-                }
-                    .toggleStyle(.switch)
-                    .accessibilityIdentifier("learn.ignore-cooldown")
-                Text("Cooldown intervals can be changed in Practice settings.")
-                    .font(.caption).foregroundStyle(Theme.textSecondary)
-            }
-            Section("Available") {
-                LabeledContent("Eligible phrases", value: "\(eligibleEntries.count)")
-                LabeledContent("This round", value: "\(selection.count(available: roundPool.count))")
-                if let level = roundPool.first?.learningLevel {
-                    LabeledContent("Current level", value: "\(level)")
-                }
-                DisclosureGroup("How practice works") {
-                    Text("Preview phrases first. Practice starts at the lowest available level; wrong answers return to the queue. Tap the card to reveal, then swipe right for Right or left for Wrong. Undo is available for 3 seconds.")
-                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            Section {
-                Button(action: startRound) {
-                    Label("Start round", systemImage: "play.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                }
-                .nativePrimaryAction()
-                .controlSize(.large)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .disabled(eligibleEntries.isEmpty)
-                .accessibilityIdentifier("learn.start")
-            } footer: {
-                if eligibleEntries.isEmpty {
-                    Text("No phrases are ready. Wait for cooldown, enable Ignore words cooldown, or add translated entries.")
-                }
-            }
-        }.themeRows() }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(AppLanguage.format("Wrong attempts: %d", round.wrongAttemptCount))
+            .accessibilityIdentifier("learn.completed")
+        }
     }
 
     private func questionView(_ entry: DictionaryEntry, round: LearningRoundState?,
                               preview: LearningPreviewState? = nil) -> some View {
         ScrollView {
             VStack(spacing: 24) {
-                if let preview {
-                    VStack(spacing: 4) {
-                        Text(AppLanguage.format("Preview %d of %d", preview.reviewedCount + 1, preview.selectedIDs.count))
-                            .font(.headline)
-                            .accessibilityIdentifier("learn.preview-progress")
-                        BookProgressBar(value: Double(preview.reviewedCount) / Double(max(1, preview.selectedIDs.count)))
-                            .padding(.vertical, 6)
-                        Text("Choose which phrases to practise before learning starts.")
-                            .font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
-                } else if let round {
-                    VStack(spacing: 4) {
-                        BookProgressBar(value: Double(round.rightAttemptCount) / Double(max(1, round.totalSelectedCount)))
-                            .padding(.bottom, 6)
-                        Text(AppLanguage.format("Completed %d of %d", round.rightAttemptCount, round.totalSelectedCount))
-                            .font(.subheadline)
-                            .accessibilityIdentifier("learn.completed")
-                        Text(AppLanguage.format("Wrong attempts: %d", round.wrongAttemptCount))
-                            .font(.caption).foregroundStyle(Theme.textSecondary)
-                        if !round.skippedIDs.isEmpty {
-                            Text(AppLanguage.format("Skipped: %d", round.skippedIDs.count))
-                                .font(.caption).foregroundStyle(Theme.textSecondary)
-                        }
-                    }
-                    .foregroundStyle(Theme.textSecondary)
+                if preview != nil {
+                    Text("New phrase · remember it")
+                        .themeEyebrow()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("learn.preview-label")
                 }
 
                 if preview == nil, revealed, let round, showsSwipeHint(for: round) {
@@ -271,7 +250,7 @@ struct LearningSessionView: View {
                     }
                 }
 
-                if revealed || (preview != nil && entry.learningLevel == 1) {
+                if revealed || preview != nil {
                     Divider().overlay(Theme.divider)
                     HStack(alignment: .center, spacing: 16) {
                         Text(entry.text)
@@ -296,8 +275,7 @@ struct LearningSessionView: View {
                     }
                     contextTranslation(for: entry)
                 }
-                if let preview, dynamicTypeSize.isAccessibilitySize,
-                   revealed || entry.learningLevel == 1 {
+                if let preview, dynamicTypeSize.isAccessibilitySize {
                     previewActions(entry, preview: preview)
                 }
             }
@@ -316,7 +294,7 @@ struct LearningSessionView: View {
         })
         .id(preview?.currentPresentationID ?? round?.currentPresentationID)
         .safeAreaInset(edge: .bottom) {
-            if let preview, revealed || entry.learningLevel == 1 {
+            if let preview {
                 if !dynamicTypeSize.isAccessibilitySize { previewActions(entry, preview: preview) }
             } else if !revealed {
                 Button { revealed = true } label: {
@@ -369,31 +347,21 @@ struct LearningSessionView: View {
             || swipeHintPresentationID == round.currentPresentationID
     }
 
+    /// Two answers for a new phrase. Moving it up a level and skipping live in the "•••" menu.
     private func previewActions(_ entry: DictionaryEntry, preview: LearningPreviewState) -> some View {
-        VStack(spacing: 10) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Button { previewAction(entry, preview: preview, action: .markAsKnown) } label: {
+                Text("I know it").frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .nativeSecondaryAction()
+            .accessibilityIdentifier("learn.preview-known")
             Button { previewAction(entry, preview: preview, action: .startLearning) } label: {
-                Text("Start learning").frame(maxWidth: .infinity)
+                Text("Learn").frame(maxWidth: .infinity, minHeight: 44)
             }
-                .nativePrimaryAction()
-                .accessibilityIdentifier("learn.preview-learn")
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                Button { previewAction(entry, preview: preview, action: .moveToNextLevel) } label: {
-                    Text("Move to next level").frame(maxWidth: .infinity)
-                }
-                .nativeSecondaryAction()
-                .accessibilityIdentifier("learn.preview-next-level")
-                Button { previewAction(entry, preview: preview, action: .markAsKnown) } label: {
-                    Text("Mark as known").frame(maxWidth: .infinity)
-                }
-                .nativeSecondaryAction()
-                .accessibilityIdentifier("learn.preview-known")
-            }
-            Button("Skip") { previewAction(entry, preview: preview, action: .skip) }
-                .buttonStyle(.borderless)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("learn.preview-skip")
+            .nativePrimaryAction()
+            .accessibilityIdentifier("learn.preview-learn")
         }
         .bottomActionBar()
     }
@@ -460,91 +428,112 @@ struct LearningSessionView: View {
         .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
     }
 
+    /// The result in one sentence, when to come back, then what to return to and what moved up.
     private func completionView(_ round: LearningRoundState) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 18) {
-                Image(systemName: round.skippedIDs.isEmpty ? "checkmark.circle.fill" : "flag.checkered")
-                    .font(.system(size: 54)).foregroundStyle(.tint)
-                Text(AppLanguage.text(round.selectedIDs.isEmpty ? "Preview complete" : (round.skippedIDs.isEmpty ? "Round complete" : "Round finished"))).font(.title)
-                if round.selectedIDs.isEmpty {
-                    Text("No phrases selected for learning. Your level changes have been saved.")
-                        .foregroundStyle(Theme.textSecondary)
+        let levels = round.initialLevels ?? [:]
+        let resultIDs = Set(round.selectedIDs).union(levels.keys)
+        let results = allEntries.filter { resultIDs.contains($0.id) }
+        let missed = Set((round.wrongAttemptsByEntry ?? [:]).filter { $0.value > 0 }.keys)
+        let again = results.filter { missed.contains($0.id) || ($0.learningLevel < (levels[$0.id] ?? $0.learningLevel)) }
+        let progressed = results.filter { entry in !again.contains(where: { $0.id == entry.id }) }
+        let firstTry = round.completedIDs.count(where: { !missed.contains($0) })
+        let minutes = max(1, Int((Date.now.timeIntervalSince(startedAt) / 60).rounded()))
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(AppLanguage.text(round.selectedIDs.isEmpty ? "Preview complete"
+                     : (round.skippedIDs.isEmpty ? "Round complete" : "Round finished")))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(round.selectedIDs.isEmpty
+                     ? AppLanguage.text("No phrases selected for learning. Your level changes have been saved.")
+                     : AppLanguage.format("%d of %d remembered on the first try", firstTry, round.totalSelectedCount))
+                    .font(Theme.serif(.largeTitle))
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("learn.completion.summary")
+                Text(nextReviewText(minutes: minutes, hadAnswers: !round.selectedIDs.isEmpty))
+                    .font(.body)
+                    .foregroundStyle(Theme.readingText)
+                    .padding(.top, 10)
+                    .accessibilityIdentifier("learn.completion.next")
+                if !again.isEmpty {
+                    completionSection(AppLanguage.format("Back to these · %d", again.count), entries: again, levels: levels)
                 }
-                VStack(spacing: 5) {
-                    LabeledContent("Selected size", value: round.selection.title)
-                    LabeledContent("Phrases selected", value: "\(round.totalSelectedCount)")
-                    LabeledContent("Completed", value: "\(round.rightAttemptCount)")
-                    LabeledContent("Wrong attempts", value: "\(round.wrongAttemptCount)")
-                    if !round.skippedIDs.isEmpty {
-                        LabeledContent("Skipped", value: "\(round.skippedIDs.count)")
-                    }
+                if !progressed.isEmpty {
+                    completionSection(AppLanguage.format("Moved on · %d", progressed.count), entries: progressed, levels: levels)
                 }
-                .frame(maxWidth: 500)
+            }
+            .frame(maxWidth: 620, alignment: .leading)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 12) {
+                Button {
+                    selection = .five
+                    startRound()
+                } label: { Text("5 more phrases").frame(maxWidth: .infinity, minHeight: 44) }
+                .nativeSecondaryAction()
+                .disabled(eligibleEntries.isEmpty)
+                .accessibilityIdentifier("learn.more")
+                Button { closeAndDismiss() } label: { Text("Done").frame(maxWidth: .infinity, minHeight: 44) }
+                    .nativePrimaryAction()
+                    .accessibilityIdentifier("learn.finish")
+            }
+            .bottomActionBar()
+        }
+    }
 
-                HStack {
-                    Button("Repeat") { startRound() }
-                        .nativeSecondaryAction()
-                        .disabled(eligibleEntries.isEmpty)
-                    Button("Change round size") {
-                        closeAudio()
-                        pendingUndo = nil
-                        self.round = nil
-                        revealed = false
-                    }
-                    .nativeSecondaryAction()
-                }
-
-                Divider().padding(.vertical, 4)
-                Text("Round results").font(.title2.bold())
-                let levels = round.initialLevels ?? [:]
-                let resultIDs = Set(round.selectedIDs).union(levels.keys)
-                let learnt = allEntries.filter { resultIDs.contains($0.id) }
-                if learnt.isEmpty {
-                    Text("No phrases in this round").foregroundStyle(Theme.textSecondary)
-                } else {
-                    ForEach(learnt) { entry in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Button {
-                                closeAudio()
-                                detailEntry = entry
-                            } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                if let previous = levels[entry.id] {
-                                    Text("\(previous) → \(entry.learningLevel)")
-                                        .font(.headline.monospacedDigit())
-                                        .foregroundStyle(previous == entry.learningLevel ? Theme.textSecondary : entry.learningLevel > previous ? Theme.Answer.positiveText : Theme.Answer.negativeText)
-                                        .padding(.horizontal, 10).padding(.vertical, 5)
-                                        .background(.quaternary, in: Capsule())
-                                        .accessibilityLabel(AppLanguage.format("Level %d to %d", previous, entry.learningLevel))
-                                        .accessibilityIdentifier("learn.completion.level-transition")
-                                }
-                                Text(entry.text)
-                                    .foregroundStyle(.primary)
-                                    .accessibilityIdentifier("learn.completion.original")
-                                Text(entry.translationText ?? "")
-                                    .foregroundStyle(Theme.textSecondary)
-                                    .accessibilityIdentifier("learn.completion.translation")
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                            HStack {
-                                CopyButton(value: entry.text, label: "Copy original",
-                                           identifier: "learn.completion.copy-original")
-                                CopyButton(value: entry.translationText ?? "",
-                                           label: "Copy translation",
-                                           identifier: "learn.completion.copy-translation")
+    private func completionSection(_ title: String, entries: [DictionaryEntry], levels: [UUID: Int]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).themeEyebrow().padding(.bottom, 6)
+            ForEach(entries) { entry in
+                Button {
+                    closeAudio()
+                    detailEntry = entry
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(entry.text)
+                                .font(Theme.serif(.title3))
+                                .foregroundStyle(Theme.textPrimary)
+                                .accessibilityIdentifier("learn.completion.original")
+                            Text(entry.translationText ?? "")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.textSecondary)
+                                .accessibilityIdentifier("learn.completion.translation")
+                        }
+                        Spacer()
+                        if let previous = levels[entry.id] {
+                            VStack(alignment: .trailing, spacing: 4) {
+                                LevelDots(level: entry.learningLevel)
+                                Text("\(previous) → \(entry.learningLevel)")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(previous == entry.learningLevel ? Theme.textSecondary
+                                        : entry.learningLevel > previous ? Theme.Answer.positiveText : Theme.Answer.negativeText)
+                                    .accessibilityLabel(AppLanguage.format("Level %d to %d", previous, entry.learningLevel))
+                                    .accessibilityIdentifier("learn.completion.level-transition")
                             }
                         }
-                        .padding()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
                     }
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
                 }
-                Button("Finish") { closeAndDismiss() }.nativePrimaryAction()
+                .buttonStyle(.plain)
+                .themeHairline(.bottom)
             }
-            .padding()
         }
+        .padding(.top, 26)
+    }
+
+    private func nextReviewText(minutes: Int, hadAnswers: Bool) -> String {
+        let duration = hadAnswers ? AppLanguage.format("%d min. ", minutes) : ""
+        let ready = LearningRoundPool.availableCount(from: allEntries)
+        if ready > 0 { return duration + AppLanguage.format("%d more phrases are ready now.", ready) }
+        let waits = allEntries.filter(\.isLearningEligible).compactMap { LearningCooldown.remainingTime($0) }.filter { $0 > 0 }
+        guard let next = waits.min() else { return duration + AppLanguage.text("Save new phrases while reading to keep practising.") }
+        return duration + AppLanguage.format("Next repeat in %@.", DueText.short(seconds: next))
     }
 
     private func phraseAudio(for entry: DictionaryEntry) -> some View {
@@ -613,15 +602,17 @@ struct LearningSessionView: View {
 
     private func startRound() {
         LearningRoundCheckpoint.save(nil, language: sourceLanguage)
-        savedRound = nil
         closeAudio()
         pendingUndo = nil
         let pool = roundPool
         initialLevels = Dictionary(uniqueKeysWithValues: pool.map { ($0.id, $0.learningLevel) })
-        let snapshot = pool.map(\.id)
+        // Only new phrases are introduced first; familiar ones go straight to recall.
+        directIDs = pool.filter { $0.learningLevel > 1 }.map(\.id)
+        let newIDs = pool.filter { $0.learningLevel == 1 }.map(\.id)
         round = nil
+        startedAt = .now
         updatePreview(LearningPreviewState(selection: selection,
-                                           selectedIDs: snapshot, sourceLanguage: sourceLanguage))
+                                           selectedIDs: newIDs, sourceLanguage: sourceLanguage))
         revealed = false
     }
 
@@ -648,7 +639,10 @@ struct LearningSessionView: View {
         contextual.cancelCurrentRequest()
         revealed = false
         if updated.isComplete {
-            round = LearningRoundState(selection: updated.selection, selectedIDs: updated.learningIDs, sourceLanguage: sourceLanguage)
+            let learning = Set(updated.learningIDs)
+            // Keep the pool order: reviews first, then the new phrases chosen for learning.
+            let ordered = directIDs + updated.selectedIDs.filter { learning.contains($0) }
+            round = LearningRoundState(selection: updated.selection, selectedIDs: ordered, sourceLanguage: sourceLanguage)
             round?.initialLevels = initialLevels
             previewRound = nil
         } else {
@@ -659,7 +653,7 @@ struct LearningSessionView: View {
     private func answer(_ entry: DictionaryEntry, presentationID: UUID, right: Bool) {
         guard previewRound == nil, revealed, var updatedRound = round else { return }
         closeAudio()
-        guard entry.isLearningEligible else {
+        guard entry.isReviewEligible else {
             skipCurrent(id: entry.id, presentationID: presentationID)
             return
         }
@@ -673,6 +667,7 @@ struct LearningSessionView: View {
                 right: right, save: { try context.save() }
             )
             guard accepted else { return }
+            ListeningMisses.remove(entry.id)
             pendingUndo = LearningAnswerUndo(entryID: entry.id, previousLevel: previousLevel,
                 savedLevel: entry.learningLevel, previousRound: previousRound,
                 answeredRound: updatedRound, expiresAt: .now.addingTimeInterval(3),

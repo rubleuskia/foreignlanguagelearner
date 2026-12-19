@@ -1,3 +1,37 @@
+## 2026-12-19 — Dictionary and exercises redesigned (decision recorded in DECISIONS.md)
+
+- Dictionary: search, a filter (All / Learning / Ready / Learnt), phrases grouped
+  by book with level dots and a short due word, level counts in the header.
+  Practice starts from one "Repeat N phrases" row (`dictionary.repeat`); the
+  Listening row and an unfinished-round row (`dictionary.resume`, resumes at once)
+  sit next to it. The separate Practice screen is removed.
+- Delete is a swipe with an Undo toast (`dictionary.undo-delete`); the phrase is
+  removed for good about four seconds later.
+- The phrase opens as a pushed page: phrase in serif with ▶, translation edited
+  in place, the quote with the phrase underlined, "Open the book" (opens the
+  book at the saved position, not at the phrase), a folded context breakdown,
+  autosaved meaning and note, four-segment progress. Rare actions are in "•••"
+  (translate again, set level, mark learnt, start again, share, delete). A
+  phrase without a translation shows "Translate now" / "Enter my own".
+- Round start is a sheet: summary, unfinished round, size 5 / 10 / 20 / All,
+  "Add resting phrases" (old ignore-cooldown switch), Start, Repeat intervals.
+- Rounds mix levels: listening misses first, then levels 2–3, about a third new
+  phrases, up to two learnt phrases due for their 30-day check. Only new phrases
+  get the introduction card, with "I know it" / "Learn"; "Move to next level"
+  and "Skip" are in "•••". Progress is one thin bar in the navigation bar.
+- Closing a round needs no confirmation; Undo is a toast.
+- Results: "N of M remembered on the first try", time spent and the next repeat,
+  then "Back to these" and "Moved on" lists with level dots, "5 more phrases" /
+  "Done".
+- Listening: warm answer colours with a mark and a word, slower playback, the
+  phrase shown after answering, and offline answer options from other
+  dictionary phrases when contextual analysis is not configured or fails. A
+  wrong answer puts the phrase at the start of the next round; levels are
+  unchanged.
+- Learnt phrases come back for a check every 30 days; a right answer keeps
+  level 4 and restarts the 30 days.
+- Russian strings for every new text. Unit and UI tests updated.
+
 ## 2026-12-19 — Worker image no longer contains the operator API and exams
 
 - `alignment-image` failed in `dotnet publish` (CS0234 for
@@ -14,6 +48,7 @@
 - A Release test requires the worker Dockerfile and `.dockerignore` to contain
   exactly the BookWorker reference closure, without exams or PrivateCloud.
 - Decision recorded in DECISIONS.md; PROJECT.md unchanged.
+
 ## 2026-12-19 — Reader top bar is one row with an "Aa" menu
 
 - The row under the reader's navigation bar (Auto translate switch, new-words

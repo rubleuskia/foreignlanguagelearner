@@ -18,7 +18,7 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Catalog"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.tabBars.buttons["Practice"].exists)
         app.tabBars.buttons["Dictionary"].tap()
-        app.buttons["dictionary.practice"].tap()
-        XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 5))
+        app.buttons["dictionary.repeat"].tap()
+        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
     }
 }

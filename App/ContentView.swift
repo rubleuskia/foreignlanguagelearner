@@ -224,6 +224,7 @@ struct ContentView: View {
         learnt.translationOrigin = .manual
         learnt.translationStatus = .ready
         learnt.learningLevel = 4
+        learnt.levelChangedAt = .now
         learnt.createdAt = Date(timeIntervalSince1970: 1)
         if ProcessInfo.processInfo.arguments.contains("--multilingual-fixture") {
             UserDefaults.standard.set("pl", forKey: SourceLanguage.activeKey)
