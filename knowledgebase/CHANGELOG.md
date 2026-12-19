@@ -1,3 +1,16 @@
+## 2026-12-19 — Training answers match swipe sides; book deletion asks first
+
+- Practice swipes now match the answer buttons: swipe right = Right
+  (remembered), swipe left = Wrong. The swipe hint says so and appears only on
+  the first three revealed cards (always shown under `--uitesting`).
+- The reveal button and the Wrong/Right buttons are pinned to the bottom of the
+  practice screen, so long context explanations no longer push them off-screen.
+  Wrong and Right are equal 64 pt tinted buttons.
+- Deleting a book from the library asks for confirmation and says how many
+  dictionary phrases will be deleted with it.
+- No decision or project overview changed: these implement the accepted P0
+  items from `docs/MOBILE_UX_REDESIGN.md`.
+
 ## 2026-12-19 — Mobile UX review, redesign options and UI playbook
 
 - Added `docs/MOBILE_UX_REDESIGN.md`: a per-screen ergonomics review of the iOS

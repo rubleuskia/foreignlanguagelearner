@@ -35,6 +35,8 @@ struct LearningSessionView: View {
     @State private var playback = PlaybackController()
     @State private var audioMode: PhraseAudioMode = .selection
     @State private var openedAudioIdentity: PhraseAudioSource.Identity?
+    @AppStorage(LearningSwipeHint.shownCountKey) private var swipeHintShownCount = 0
+    @State private var swipeHintPresentationID: UUID?
 
     private var eligibleEntries: [DictionaryEntry] { allEntries.filter { $0.isLearningEligible && (ignoreCooldown || LearningCooldown.isReady($0)) } }
     private var roundPool: [DictionaryEntry] {
@@ -122,6 +124,12 @@ struct LearningSessionView: View {
         }
         .sheet(item: $detailEntry) { entry in DictionaryEntryDetailView(entry: entry) }
         .onChange(of: previewRound?.currentPresentationID ?? round?.currentPresentationID) { _, _ in contextual.cancelCurrentRequest() }
+        .onChange(of: revealed) { _, isRevealed in
+            guard isRevealed, previewRound == nil, let id = round?.currentPresentationID,
+                  swipeHintPresentationID != id, swipeHintShownCount < LearningSwipeHint.limit else { return }
+            swipeHintPresentationID = id
+            swipeHintShownCount += 1
+        }
         .onDisappear {
             pendingUndo = nil
             closeAudio()
@@ -171,7 +179,7 @@ struct LearningSessionView: View {
                     LabeledContent("Current level", value: "\(level)")
                 }
                 DisclosureGroup("How practice works") {
-                    Text("Preview phrases first. Practice starts at the lowest available level; wrong answers return to the queue. Tap the card to reveal, then swipe left for Right or right for Wrong. Undo is available for 3 seconds.")
+                    Text("Preview phrases first. Practice starts at the lowest available level; wrong answers return to the queue. Tap the card to reveal, then swipe right for Right or left for Wrong. Undo is available for 3 seconds.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -222,16 +230,16 @@ struct LearningSessionView: View {
                     .foregroundStyle(.secondary)
                 }
 
-                if preview == nil, revealed, round != nil {
+                if preview == nil, revealed, let round, showsSwipeHint(for: round) {
                     ViewThatFits(in: .horizontal) {
                         HStack {
-                            Label("Swipe left: Right", systemImage: "arrow.left")
+                            Label("Swipe left: Wrong", systemImage: "arrow.left")
                             Spacer(minLength: 8)
-                            Label("Swipe right: Wrong", systemImage: "arrow.right")
+                            Label("Swipe right: Right", systemImage: "arrow.right")
                         }
                         VStack(alignment: .leading, spacing: 6) {
-                            Label("Swipe left: Right", systemImage: "arrow.left")
-                            Label("Swipe right: Wrong", systemImage: "arrow.right")
+                            Label("Swipe left: Wrong", systemImage: "arrow.left")
+                            Label("Swipe right: Right", systemImage: "arrow.right")
                         }
                     }
                     .font(.caption)
@@ -280,27 +288,6 @@ struct LearningSessionView: View {
                             .accessibilityIdentifier("learn.source-context")
                     }
                     contextTranslation(for: entry)
-                    if let round {
-                        HStack(spacing: 20) {
-                            Button("Wrong", systemImage: "xmark.circle") {
-                                answer(entry, presentationID: round.currentPresentationID, right: false)
-                            }
-                            .nativeSecondaryAction().tint(.red)
-                            .accessibilityIdentifier("learn.wrong")
-                            Button("Right", systemImage: "checkmark.circle") {
-                                answer(entry, presentationID: round.currentPresentationID, right: true)
-                            }
-                            .nativePrimaryAction()
-                            .accessibilityIdentifier("learn.right")
-                        }
-                    }
-                } else {
-                    Button { revealed = true } label: {
-                        Label("Tap the card to reveal", systemImage: "hand.tap")
-                            .frame(maxWidth: .infinity, minHeight: 64)
-                    }
-                        .nativeSecondaryAction()
-                        .accessibilityIdentifier("learn.check")
                 }
                 if let preview, dynamicTypeSize.isAccessibilitySize,
                    revealed || entry.learningLevel == 1 {
@@ -322,11 +309,53 @@ struct LearningSessionView: View {
         })
         .id(preview?.currentPresentationID ?? round?.currentPresentationID)
         .safeAreaInset(edge: .bottom) {
-            if let preview, !dynamicTypeSize.isAccessibilitySize,
-               revealed || entry.learningLevel == 1 {
-                previewActions(entry, preview: preview)
+            if let preview, revealed || entry.learningLevel == 1 {
+                if !dynamicTypeSize.isAccessibilitySize { previewActions(entry, preview: preview) }
+            } else if !revealed {
+                Button { revealed = true } label: {
+                    Label("Tap the card to reveal", systemImage: "hand.tap")
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                }
+                .nativeSecondaryAction()
+                .accessibilityIdentifier("learn.check")
+                .bottomActionBar()
+            } else if let round {
+                answerActions(entry, round: round)
             }
         }
+    }
+
+    /// Equal-weight answers whose sides match the swipe directions: left is Wrong, right is Right.
+    private func answerActions(_ entry: DictionaryEntry, round: LearningRoundState) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            answerButton("Wrong", systemImage: "xmark", tint: .red, identifier: "learn.wrong") {
+                answer(entry, presentationID: round.currentPresentationID, right: false)
+            }
+            answerButton("Right", systemImage: "checkmark", tint: .green, identifier: "learn.right") {
+                answer(entry, presentationID: round.currentPresentationID, right: true)
+            }
+        }
+        .bottomActionBar()
+    }
+
+    private func answerButton(_ title: LocalizedStringKey, systemImage: String, tint: Color,
+                              identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 64)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(tint)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func showsSwipeHint(for round: LearningRoundState) -> Bool {
+        ProcessInfo.processInfo.arguments.contains("--uitesting")
+            || swipeHintPresentationID == round.currentPresentationID
     }
 
     private func previewActions(_ entry: DictionaryEntry, preview: LearningPreviewState) -> some View {
@@ -355,11 +384,7 @@ struct LearningSessionView: View {
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("learn.preview-skip")
         }
-        .frame(maxWidth: .infinity)
-        .padding(16)
-        .nativeFloatingSurface()
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .bottomActionBar()
     }
 
     private func contextTranslation(for entry: DictionaryEntry) -> some View {
@@ -814,5 +839,22 @@ private struct LearningTranslationEditor: View {
             )) { Button("OK") {} } message: { Text(AppLanguage.text(errorMessage ?? "")) }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// The training swipe hint is shown on the first few revealed cards only.
+enum LearningSwipeHint {
+    static let shownCountKey = "learning.swipe-hint.shown-count"
+    static let limit = 3
+}
+
+private extension View {
+    /// Actions pinned above the bottom safe area, in the thumb zone.
+    func bottomActionBar() -> some View {
+        frame(maxWidth: .infinity)
+            .padding(16)
+            .nativeFloatingSurface()
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
     }
 }

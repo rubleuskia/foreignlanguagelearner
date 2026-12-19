@@ -44,8 +44,8 @@
 // Reader and practice controls
 "Tap to flip the card" = "Tap to flip the card";
 "Tap the card to reveal" = "Tap the card to reveal";
-"Swipe left: Right" = "Swipe left: Right";
-"Swipe right: Wrong" = "Swipe right: Wrong";
+"Swipe left: Wrong" = "Swipe left: Wrong";
+"Swipe right: Right" = "Swipe right: Right";
 "Smaller text" = "Smaller text";
 "Larger text" = "Larger text";
 "Default text size" = "Default text size";
@@ -353,3 +353,10 @@
 "Previous task" = "Previous task";
 "Next task" = "Next task";
 "Unlock your device to access the saved exam session." = "Unlock your device to access the saved exam session.";
+
+// Library deletion
+"Delete" = "Delete";
+"Delete “%@”?" = "Delete “%@”?";
+"Delete %d books?" = "Delete %d books?";
+"Dictionary phrases from this book will also be deleted: %d." = "Dictionary phrases from this book will also be deleted: %d.";
+"This book has no dictionary phrases." = "This book has no dictionary phrases.";

@@ -109,7 +109,11 @@ struct BookLibraryShelf: View {
     var body: some View {
         // The search field lives below this boundary, so typing does not regroup the dictionary.
         let phraseCounts = Dictionary(grouping: entries, by: \.sourceItemID).mapValues(\.count)
-        BookLibraryShelfContent(items: items, recent: recent, resume: resume, delete: delete, phraseCounts: phraseCounts)
+        BookLibraryShelfContent(items: items, recent: recent, resume: resume, delete: delete, phraseCounts: phraseCounts,
+                                deletedPhraseCount: { ids in
+                                    // Deleting a book removes the entries that still point at it locally.
+                                    entries.count(where: { $0.localSourceItemID.map(ids.contains) ?? false })
+                                })
     }
 }
 
@@ -119,7 +123,9 @@ private struct BookLibraryShelfContent: View {
     let resume: (LearningItem) -> Void
     let delete: (IndexSet) -> Void
     let phraseCounts: [UUID: Int]
+    let deletedPhraseCount: (Set<UUID>) -> Int
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var pendingDeletion: [LearningItem] = []
     @State private var search = ""
     @State private var filter = 0
     @State private var sortByTitle = false
@@ -209,8 +215,7 @@ private struct BookLibraryShelfContent: View {
                         else { BookResourceMenu(item: item).buttonStyle(.borderless) }
                     }
                 }.onDelete { offsets in
-                    let ids = Set(offsets.map { filtered[$0].id })
-                    delete(IndexSet(items.indices.filter { ids.contains(items[$0].id) }))
+                    pendingDeletion = offsets.map { filtered[$0] }
                 }
                 if filtered.isEmpty { Text("No matching books").foregroundStyle(.secondary) }
             } header: {
@@ -227,6 +232,29 @@ private struct BookLibraryShelfContent: View {
         .listStyle(.plain).scrollContentBackground(.hidden)
         .background(BookLibraryDesign.background)
         .navigationDestination(item: $selectedBook) { BookDetailView(item: $0) }
+        // An alert keeps an explicit Cancel button next to the destructive action on iPhone.
+        .alert(deletionTitle, isPresented: Binding(
+            get: { !pendingDeletion.isEmpty },
+            set: { if !$0 { pendingDeletion = [] } }
+        ), presenting: pendingDeletion.isEmpty ? nil : pendingDeletion) { books in
+            Button("Delete", role: .destructive) {
+                let ids = Set(books.map(\.id))
+                delete(IndexSet(items.indices.filter { ids.contains(items[$0].id) }))
+            }
+            .accessibilityIdentifier("library.delete.confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: { books in
+            let count = deletedPhraseCount(Set(books.map(\.id)))
+            Text(count > 0
+                 ? AppLanguage.format("Dictionary phrases from this book will also be deleted: %d.", count)
+                 : AppLanguage.text("This book has no dictionary phrases."))
+        }
+    }
+
+    private var deletionTitle: String {
+        pendingDeletion.count == 1
+            ? AppLanguage.format("Delete “%@”?", pendingDeletion[0].title)
+            : AppLanguage.format("Delete %d books?", pendingDeletion.count)
     }
 
     private func cover(_ item: LearningItem) -> some View {
