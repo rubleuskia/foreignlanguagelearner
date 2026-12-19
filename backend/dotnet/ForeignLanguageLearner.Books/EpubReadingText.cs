@@ -4,7 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 using ForeignLanguageLearner.Cloud;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 internal sealed record EpubSection(string Href, string[] Headings, string Text, string RawText);
 internal sealed record EpubSkipped(string Href, string Reason);

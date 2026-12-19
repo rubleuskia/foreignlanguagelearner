@@ -8,10 +8,9 @@ WORKDIR /app
 COPY global.json Directory.Build.props Directory.Build.targets ./
 COPY backend/dotnet/ForeignLanguageLearner.Alignment backend/dotnet/ForeignLanguageLearner.Alignment
 COPY backend/dotnet/ForeignLanguageLearner.Cloud backend/dotnet/ForeignLanguageLearner.Cloud
-COPY backend/dotnet/ForeignLanguageLearner.Exams backend/dotnet/ForeignLanguageLearner.Exams
-COPY backend/dotnet/ForeignLanguageLearner.Exams.Storage backend/dotnet/ForeignLanguageLearner.Exams.Storage
-COPY backend/dotnet/ForeignLanguageLearner.PrivateCloud backend/dotnet/ForeignLanguageLearner.PrivateCloud
-RUN dotnet publish backend/dotnet/ForeignLanguageLearner.PrivateCloud -c Release -r linux-x64 \
+COPY backend/dotnet/ForeignLanguageLearner.Books backend/dotnet/ForeignLanguageLearner.Books
+COPY backend/dotnet/ForeignLanguageLearner.BookWorker backend/dotnet/ForeignLanguageLearner.BookWorker
+RUN dotnet publish backend/dotnet/ForeignLanguageLearner.BookWorker -c Release -r linux-x64 \
     --self-contained -p:LambdaPackage=true -o /opt/book-worker
 
 FROM ${PYTHON_BASE_IMAGE}
@@ -40,5 +39,5 @@ LABEL io.fll.worker.contracts="alignment-input-v1,book-queue-v1,catalog-chapters
       org.opencontainers.image.revision="${SOURCE_REVISION}"
 ENV PYTHONPATH=/app MODEL_DIR=/opt/models PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 65532:65532
-ENTRYPOINT ["/opt/book-worker/ForeignLanguageLearner.PrivateCloud"]
+ENTRYPOINT ["/opt/book-worker/ForeignLanguageLearner.BookWorker"]
 CMD ["worker"]

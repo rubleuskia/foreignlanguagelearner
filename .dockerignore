@@ -6,12 +6,10 @@
 !backend/dotnet/ForeignLanguageLearner.Alignment/**
 !backend/dotnet/ForeignLanguageLearner.Cloud/
 !backend/dotnet/ForeignLanguageLearner.Cloud/**
-!backend/dotnet/ForeignLanguageLearner.Exams/
-!backend/dotnet/ForeignLanguageLearner.Exams/**
-!backend/dotnet/ForeignLanguageLearner.Exams.Storage/
-!backend/dotnet/ForeignLanguageLearner.Exams.Storage/**
-!backend/dotnet/ForeignLanguageLearner.PrivateCloud/
-!backend/dotnet/ForeignLanguageLearner.PrivateCloud/**
+!backend/dotnet/ForeignLanguageLearner.Books/
+!backend/dotnet/ForeignLanguageLearner.Books/**
+!backend/dotnet/ForeignLanguageLearner.BookWorker/
+!backend/dotnet/ForeignLanguageLearner.BookWorker/**
 !tools/
 !tools/subtitle-aligner/
 !tools/subtitle-aligner/align.py

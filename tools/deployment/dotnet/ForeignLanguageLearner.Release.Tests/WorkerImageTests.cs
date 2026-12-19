@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Xunit;
 
 namespace ForeignLanguageLearner.Release.Tests;
@@ -49,4 +51,36 @@ public sealed class WorkerImageTests
     [Fact]
     public void ContractReportRequiresItsFields() =>
         Assert.ThrowsAny<System.Text.Json.JsonException>(() => WorkerContractReport.Parse("""{"contracts":[]}"""));
+
+    [Fact]
+    public void DockerfileCopiesExactlyTheBookWorkerProjects()
+    {
+        var root = RepositoryRoot();
+        var dockerfile = File.ReadAllText(Path.Combine(root, "tools/subtitle-aligner/worker/Dockerfile"));
+        var ignore = File.ReadAllLines(Path.Combine(root, ".dockerignore"));
+        var pending = new Stack<string>([Path.Combine(root, "backend/dotnet/ForeignLanguageLearner.BookWorker/ForeignLanguageLearner.BookWorker.csproj")]);
+        var projects = new SortedSet<string>(StringComparer.Ordinal);
+        while (pending.TryPop(out var project))
+        {
+            var directory = Path.GetDirectoryName(project)!;
+            if (!projects.Add(Path.GetRelativePath(root, directory).Replace('\\', '/'))) continue;
+            var document = XDocument.Load(project);
+            foreach (var reference in document.Descendants("ProjectReference"))
+                pending.Push(Path.GetFullPath(Path.Combine(directory, reference.Attribute("Include")!.Value)));
+            Assert.DoesNotContain(document.Descendants().Select(item => item.Attribute("Include")?.Value),
+                include => include is not null && include.StartsWith("../../", StringComparison.Ordinal));
+        }
+        var copied = Regex.Matches(dockerfile, @"^COPY (backend/dotnet/\S+) \1$", RegexOptions.Multiline).Select(match => match.Groups[1].Value);
+        Assert.Equal(projects, new SortedSet<string>(copied, StringComparer.Ordinal));
+        foreach (var project in projects) Assert.Contains($"!{project}/**", ignore);
+        Assert.DoesNotContain(projects, project => project.Contains(".Exams", StringComparison.Ordinal) || project.EndsWith(".PrivateCloud", StringComparison.Ordinal));
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "global.json")) && Directory.Exists(Path.Combine(directory.FullName, "backend")))
+                return directory.FullName;
+        throw new DirectoryNotFoundException("Repository root not found");
+    }
 }

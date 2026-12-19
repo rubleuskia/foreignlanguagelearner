@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ForeignLanguageLearner.Cloud;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 internal sealed partial class WolneLekturySource(HttpClient http)
 {

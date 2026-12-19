@@ -3,7 +3,7 @@ using Amazon.DynamoDBv2.Model;
 using ForeignLanguageLearner.Cloud;
 using DynamoItem = System.Collections.Generic.Dictionary<string, Amazon.DynamoDBv2.Model.AttributeValue>;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 /// <summary>
 /// Catalog table: <see cref="CatalogBook"/> records under <c>generation={32 hex}</c>, <c>id={book id}</c>, and the
@@ -19,7 +19,7 @@ internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
         (await Read(ControlGeneration, ActiveId, cancellation))?.GetValueOrDefault("value")?.S;
 
     public async Task<CatalogBook?> Get(string generation, string id, CancellationToken cancellation) =>
-        await Read(generation, id, cancellation) is { } item ? CloudDynamo.Item<CatalogBook>(item, PrivateCloudJson.Storage) : null;
+        await Read(generation, id, cancellation) is { } item ? CloudDynamo.Item<CatalogBook>(item, BookJson.Storage) : null;
 
     /// <summary>Up to 100 books of a generation after <paramref name="after"/>, and the id to continue from.</summary>
     public async Task<(IReadOnlyList<CatalogBook> Books, string? Next)> Page(string generation, string? after, CancellationToken cancellation)
@@ -29,7 +29,7 @@ internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
             TableName = table, Limit = 100, ConsistentRead = true, KeyConditionExpression = "generation=:g",
             ExpressionAttributeValues = new() { [":g"] = S(generation) }, ExclusiveStartKey = after is null ? null : Key(generation, after),
         }, cancellation);
-        return ((response.Items ?? []).Select(item => CloudDynamo.Item<CatalogBook>(item, PrivateCloudJson.Storage)).ToArray(),
+        return ((response.Items ?? []).Select(item => CloudDynamo.Item<CatalogBook>(item, BookJson.Storage)).ToArray(),
             response.LastEvaluatedKey?.GetValueOrDefault("id")?.S);
     }
 
@@ -40,7 +40,7 @@ internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
         {
             var requests = chunk.Select(book => new WriteRequest
             {
-                PutRequest = new PutRequest { Item = CloudDynamo.Item(book with { Generation = generation }, PrivateCloudJson.Storage) },
+                PutRequest = new PutRequest { Item = CloudDynamo.Item(book with { Generation = generation }, BookJson.Storage) },
             }).ToList();
             await CatalogWorker.WriteAll((items, token) => dynamo.BatchWriteItemAsync(new BatchWriteItemRequest { RequestItems = items }, token),
                 new Dictionary<string, List<WriteRequest>> { [table] = requests }, Task.Delay, cancellation);
@@ -60,7 +60,7 @@ internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
                 new TransactWriteItem { Put = new Put
                 {
                     TableName = table,
-                    Item = new DynamoItem(CloudDynamo.Item(control, PrivateCloudJson.Storage)) { ["generation"] = S(ControlGeneration), ["id"] = S(ActiveId) },
+                    Item = new DynamoItem(CloudDynamo.Item(control, BookJson.Storage)) { ["generation"] = S(ControlGeneration), ["id"] = S(ActiveId) },
                     ConditionExpression = previous is null ? "attribute_not_exists(#v)" : "#v=:previous",
                     ExpressionAttributeNames = new() { ["#v"] = "value" },
                     ExpressionAttributeValues = previous is null ? null : new() { [":previous"] = S(previous) },

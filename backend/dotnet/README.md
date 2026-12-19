@@ -8,7 +8,10 @@ executables, infrastructure, tests and administrative tooling.
   assessment, shared package validation, local SQLite administrative/API host,
   DynamoDB/S3 persistence, HTTP and the isolated Cognito-authenticated web Lambda.
 - **Backend** — Billing, shared Cloud identity/policy, Translation,
-  Private Cloud, Catalog, Book Alignment and public, operator and paid Alignment.
+  Private Cloud (operator API Lambda), Books (catalog and book alignment jobs),
+  BookWorker (entry point of the audio worker image) and public, operator and
+  paid Alignment. The worker image builds only BookWorker and its references
+  (Books, Alignment, Cloud); it must not depend on Private Cloud or exams.
 - **Infrastructure** — C# CDK stacks for the isolated exam web site,
   subscription and operator backends, alignment and the private benchmark.
 - **Tools** — Exam Digitizer, local alignment/book utilities, Cloud Control,

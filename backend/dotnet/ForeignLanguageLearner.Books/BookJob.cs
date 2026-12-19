@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ForeignLanguageLearner.Alignment;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 /// <summary>Lifecycle state of a book job (<c>status</c> attribute, history entry and public field).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<BookJobStatus>))]

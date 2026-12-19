@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Entry point of the audio worker image (tools/subtitle-aligner/worker/Dockerfile). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ForeignLanguageLearner.Books/ForeignLanguageLearner.Books.csproj" />
+  </ItemGroup>
+</Project>

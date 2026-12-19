@@ -51,7 +51,7 @@ the amount has not been independently reconciled against AWS billing in this cha
 `Workers` with `DesiredCount = 1`, `MinCapacity = 1`, `MaxCapacity = 1`.
 The only scaling policy increases capacity on visible messages; it has no
 scale-in action. Even an empty queue therefore keeps a Fargate task running.
-`backend/dotnet/ForeignLanguageLearner.PrivateCloud/Books/BookWorker.cs` polls
+`backend/dotnet/ForeignLanguageLearner.Books/BookWorker.cs` polls
 continuously and acknowledges SQS **after acquiring a durable DynamoDB lease,
 before processing finishes**. Therefore neither the visible nor the in-flight
 SQS message count proves that the worker is idle.

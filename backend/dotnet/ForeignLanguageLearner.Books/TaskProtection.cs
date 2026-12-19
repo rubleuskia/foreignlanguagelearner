@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 /// <summary>
 /// ECS task scale-in protection through the container agent endpoint. The worker protects itself before it may consume work and

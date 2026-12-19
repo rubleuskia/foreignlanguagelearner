@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.PrivateCloud/ForeignLanguageLearner.PrivateCloud.csproj" />
+    <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Books/ForeignLanguageLearner.Books.csproj" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.AlignmentTools.Tests" />
   </ItemGroup>
 </Project>

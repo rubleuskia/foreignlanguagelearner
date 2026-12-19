@@ -4,6 +4,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Tests;
+using ForeignLanguageLearner.Books;
 using Xunit;
 
 namespace ForeignLanguageLearner.PrivateCloud.Tests;
@@ -20,14 +21,14 @@ public sealed class BookRepositoryTests
         var input = JsonSerializer.SerializeToElement(new { title = " Łódź ", language = "pl", size_bytes = 123, sha256 = new string('a', 64) });
         var row = await repository.Create(key, input, default);
         Assert.Equal("ab8241da12b138926a80c9240e7ea361ed6ae7d445e91c5a53ff631f5dfae62c", row.Fingerprint);
-        Assert.Equal(PrivateCloudJson.Serialize(row), PrivateCloudJson.Serialize(await repository.Create(key.ToUpperInvariant(), input, default)));
+        Assert.Equal(BookJson.Serialize(row), BookJson.Serialize(await repository.Create(key.ToUpperInvariant(), input, default)));
         var uploaded = await repository.MarkUploaded(row, "object-version", default);
         var queued = await repository.Queue(uploaded, default);
         Assert.Equal(DispatchState.Active, queued.DispatchState);
         Assert.Equal("object-version", queued.InputVersion);
         Assert.Equal("STATE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() => repository.Queue(uploaded, default))).Code);
         var page = await repository.Page(null, default);
-        var published = JsonDocument.Parse(PrivateCloudJson.Serialize(Assert.Single(page.Jobs))).RootElement;
+        var published = JsonDocument.Parse(BookJson.Serialize(Assert.Single(page.Jobs))).RootElement;
         Assert.False(published.TryGetProperty("input_version", out _));
         Assert.False(published.TryGetProperty("sha256", out _));
         Assert.Equal("queued", published.GetProperty("status").GetString());

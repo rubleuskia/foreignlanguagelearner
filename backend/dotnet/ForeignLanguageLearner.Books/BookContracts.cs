@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ForeignLanguageLearner.Alignment;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 // Wire contracts of the book alignment and catalog APIs, the book queue, the dispatch Lambda and the worker's archive files.
 // Property names, order and null handling are part of the contract with the iOS app and the worker image.

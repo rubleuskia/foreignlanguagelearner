@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Amazon.Lambda.Serialization.SystemTextJson;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Exams;
+using ForeignLanguageLearner.Books;
 using Xunit;
 
 namespace ForeignLanguageLearner.PrivateCloud.Tests;
@@ -50,7 +51,7 @@ public sealed class WireFormatTests
             Attempts = 1, History = [], Title = "Łódź", Language = "pl", Sha256 = "s", InputVersion = "v", RequiresReview = true,
         };
         Assert.Equal("""{"job_id":"j","title":"\u0141\u00F3d\u017A","language":"pl","status":"succeeded_with_review","progress":100,"created_at":1,"updated_at":2,"attempts":1,"requires_review":true}""",
-            PrivateCloudJson.Serialize(BookJobView.From(job)));
+            BookJson.Serialize(BookJobView.From(job)));
     }
 
     [Fact]
@@ -64,12 +65,12 @@ public sealed class WireFormatTests
                 Slug = "e", Text = "t", TextFormat = "epub", Tracks = [new CatalogTrack { Url = "a", Title = "1", Artist = "", Director = null }], Validators = [],
             },
         };
-        var item = CloudDynamo.Item(book with { Generation = "g" }, PrivateCloudJson.Storage);
+        var item = CloudDynamo.Item(book with { Generation = "g" }, BookJson.Storage);
         Assert.True(item["coverURL"].NULL);
         Assert.True(item["parentID"].NULL);
         Assert.True(item["source"].M["tracks"].L[0].M["director"].NULL);
         Assert.Equal("""{"id":"wl-e","title":"E","language":"pl","author":"","genres":[],"shelves":["other"],"coverURL":null,"duration":null,"excerpt":"","chapterCount":1,"parentID":null,"parentTitle":null,"sourceURL":"u","sourceVersion":"v"}""",
-            PrivateCloudJson.Serialize(CatalogBookView.From(book)));
+            BookJson.Serialize(CatalogBookView.From(book)));
     }
 
     [Fact]
@@ -85,7 +86,7 @@ public sealed class WireFormatTests
             ],
         };
         Assert.Equal("""{"format":"foreign-language-learner.book","schemaVersion":1,"title":"Book","sourceLanguage":"en","transcript":"transcript.txt","tracks":[{"id":"chapter-001","title":"One","audio":"chapter-001/audio.m4a","alignmentStatus":"untimed"},{"id":"book","title":null,"audio":"audio.m4a","subtitle":"subtitles.srt","wordTimings":"words.json","alignmentStatus":"aligned"}]}""",
-            PrivateCloudJson.Serialize(manifest));
+            BookJson.Serialize(manifest));
     }
 
     private static string Lambda<T>(T value)
