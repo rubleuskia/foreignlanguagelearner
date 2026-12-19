@@ -5,7 +5,7 @@ using Amazon.DynamoDBv2.Model;
 using Amazon.ECS;
 using Amazon.ECS.Model;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 /// <summary>Durable work the book worker still owes: jobs it may claim now and jobs it holds under a live lease.</summary>
 internal sealed record CapacityDemand(int Runnable, int Leased);

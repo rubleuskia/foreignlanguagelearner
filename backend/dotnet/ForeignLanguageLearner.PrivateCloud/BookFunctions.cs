@@ -6,6 +6,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using Amazon.SQS;
 using Amazon.SQS.Model;
+using ForeignLanguageLearner.Books;
 using ForeignLanguageLearner.Cloud;
 using static ForeignLanguageLearner.PrivateCloud.OperatorFunctions;
 
@@ -124,13 +125,13 @@ internal static class BookFunctions
         {
             // Weekly schedule: keeps provider media URLs and new books current without an operator request.
             var job = await CatalogApi.AdmitRefresh(Repository(), cancellation);
-            context.Logger.LogLine(PrivateCloudJson.Serialize(new CatalogRefreshScheduledLog(job.Status)));
+            context.Logger.LogLine(BookJson.Serialize(new CatalogRefreshScheduledLog(job.Status)));
             return new BatchResponse();
         }
         if (input.Source == "aws.events")
         {
             await foreach (var ready in Repository().Ready(cancellation))
-                await Send(ready.Owner, ready.JobId, ready.InputVersion, ready.Kind is { } kind ? PrivateCloudJson.Name(kind) : null, cancellation);
+                await Send(ready.Owner, ready.JobId, ready.InputVersion, ready.Kind is { } kind ? BookJson.Name(kind) : null, cancellation);
             return new BatchResponse();
         }
         var failures = new List<BatchItemFailure>();
@@ -157,7 +158,7 @@ internal static class BookFunctions
         using var deadline = Deadline(context);
         var report = await new BookCapacityController(Dynamo, Containers, Metrics, Required("BOOK_ALIGNMENT_TABLE"), Required("BOOK_WORKER_CLUSTER"),
             Required("BOOK_WORKER_SERVICE"), Clock).Reconcile(deadline.Token);
-        context.Logger.LogLine(PrivateCloudJson.Serialize(report));
+        context.Logger.LogLine(BookJson.Serialize(report));
         return new BatchResponse { Failures = [] };
     }
 
@@ -170,10 +171,10 @@ internal static class BookFunctions
         return Queue.SendMessageAsync(new SendMessageRequest
         {
             QueueUrl = queue,
-            MessageBody = PrivateCloudJson.Serialize(new BookQueueMessage
+            MessageBody = BookJson.Serialize(new BookQueueMessage
             {
                 Owner = owner, JobId = jobId, Bucket = Required("BOOK_ALIGNMENT_BUCKET"), Key = BookRepository.InputKey(owner, jobId),
-                VersionId = inputVersion, Kind = kind ?? PrivateCloudJson.Name(BookJobKind.Upload),
+                VersionId = inputVersion, Kind = kind ?? BookJson.Name(BookJobKind.Upload),
             }),
         }, cancellation);
     }

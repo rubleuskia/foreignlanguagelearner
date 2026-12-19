@@ -13,6 +13,9 @@ internal sealed class ControlAws(string root, ControlConfig config)
 {
     private static readonly HttpClient Download = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
     private const int ConfigLimit = 262144;
+    /// <summary>Entry points of .NET worker images: the own worker project, and the operator Lambda project in images built before it.</summary>
+    private static readonly string[][] WorkerEntrypoints =
+        [["/opt/book-worker/ForeignLanguageLearner.BookWorker"], ["/opt/book-worker/ForeignLanguageLearner.PrivateCloud"]];
     private static readonly HashSet<string> ImageTypes = ["application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"];
     private static readonly HashSet<string> IndexTypes = ["application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json"];
     private static readonly HashSet<string> DeployableStates =
@@ -169,7 +172,7 @@ internal sealed class ControlAws(string root, ControlConfig config)
         var entrypoint = settings.Entrypoint ?? [];
         var dotnet = contracts.Contains("alignment-worker-dotnet-v1");
         var validEntry = dotnet
-            ? entrypoint.SequenceEqual(["/opt/book-worker/ForeignLanguageLearner.PrivateCloud"]) && (settings.Cmd ?? []).SequenceEqual(["worker"])
+            ? WorkerEntrypoints.Any(entrypoint.SequenceEqual) && (settings.Cmd ?? []).SequenceEqual(["worker"])
             : entrypoint.SequenceEqual(["python", "tools/subtitle-aligner/worker/worker.py"]);
         if (imageConfig.Os != "linux" || imageConfig.Architecture != "amd64" || !validEntry ||
             !Regex.IsMatch(revision, @"\A[a-f0-9]{40}\z") || !contracts.Contains("alignment-input-v1") ||

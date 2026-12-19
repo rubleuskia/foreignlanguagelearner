@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Book alignment and catalog: jobs, media, Wolne Lektury import and the worker loop. Shared by the operator Lambda
+       (book API, dispatch, scaling) and the worker image; it must not depend on the operator API or exams. -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.CloudWatch" Version="4.0.1" />
+    <PackageReference Include="AWSSDK.SQS" Version="4.0.0.1" />
+    <!-- Alignment is itself an executable (its own Lambda): its apphost and runtime files come from the consuming executable's
+         own reference, built for that executable's runtime, not from this library. -->
+    <ProjectReference Include="../ForeignLanguageLearner.Alignment/ForeignLanguageLearner.Alignment.csproj" Private="false" />
+    <ProjectReference Include="../ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.PrivateCloud" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.BookWorker" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.PrivateCloud.Tests" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.AlignmentTools" />
+  </ItemGroup>
+</Project>

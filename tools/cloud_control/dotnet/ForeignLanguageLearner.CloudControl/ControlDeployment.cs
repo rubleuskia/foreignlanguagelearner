@@ -168,6 +168,7 @@ internal static class ControlDeployment
             if (!Commit(sha)) throw new ControlError("Некорректная ревизия версии.");
             var git = new Git(root);
             books = (await git.Run("ls-tree", "--name-only", sha, "backend/book_alignment/api.py",
+                "backend/dotnet/ForeignLanguageLearner.Books/BookWorker.cs",
                 "backend/dotnet/ForeignLanguageLearner.PrivateCloud/Books/BookWorker.cs")).Length > 0;
             foreach (var row in deployed)
             {

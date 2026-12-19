@@ -7,6 +7,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Tests;
+using ForeignLanguageLearner.Books;
 using Xunit;
 
 namespace ForeignLanguageLearner.PrivateCloud.Tests;

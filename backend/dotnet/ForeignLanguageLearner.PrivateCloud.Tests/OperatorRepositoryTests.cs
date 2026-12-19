@@ -50,4 +50,8 @@ public sealed class OperatorRepositoryTests
         Assert.Equal(OperatorRequestState.OutcomeUnknown, OperatorRepository.Public(row, 130).State);
         Assert.Equal("RESULT_EXPIRED", Assert.Throws<CloudException>(() => OperatorRepository.Public(row, 1000)).Code);
     }
+
+    [Fact]
+    public void BookJobIdsUseTheOperatorRequestIdForm() =>
+        Assert.Equal(OperatorRepository.RequestId("owner", "key"), ForeignLanguageLearner.Books.BookRepository.JobId("owner", "key"));
 }

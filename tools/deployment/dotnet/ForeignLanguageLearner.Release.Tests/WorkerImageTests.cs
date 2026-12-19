@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
@@ -52,30 +53,27 @@ public sealed class WorkerImageTests
         Assert.ThrowsAny<System.Text.Json.JsonException>(() => WorkerContractReport.Parse("""{"contracts":[]}"""));
 
     [Fact]
-    public void DockerfileCopiesEveryProjectTheBookWorkerReferences()
+    public void DockerfileCopiesExactlyTheBookWorkerProjects()
     {
         var root = RepositoryRoot();
         var dockerfile = File.ReadAllText(Path.Combine(root, "tools/subtitle-aligner/worker/Dockerfile"));
         var ignore = File.ReadAllLines(Path.Combine(root, ".dockerignore"));
-        var pending = new Stack<string>([Path.Combine(root, "backend/dotnet/ForeignLanguageLearner.PrivateCloud/ForeignLanguageLearner.PrivateCloud.csproj")]);
-        var seen = new HashSet<string>();
+        var pending = new Stack<string>([Path.Combine(root, "backend/dotnet/ForeignLanguageLearner.BookWorker/ForeignLanguageLearner.BookWorker.csproj")]);
+        var projects = new SortedSet<string>(StringComparer.Ordinal);
         while (pending.TryPop(out var project))
         {
-            if (!seen.Add(project)) continue;
             var directory = Path.GetDirectoryName(project)!;
-            var relative = Path.GetRelativePath(root, directory).Replace('\\', '/');
-            Assert.Contains($"COPY {relative} {relative}\n", dockerfile);
-            Assert.Contains($"!{relative}/**", ignore);
-            foreach (var reference in XDocument.Load(project).Descendants("ProjectReference"))
+            if (!projects.Add(Path.GetRelativePath(root, directory).Replace('\\', '/'))) continue;
+            var document = XDocument.Load(project);
+            foreach (var reference in document.Descendants("ProjectReference"))
                 pending.Push(Path.GetFullPath(Path.Combine(directory, reference.Attribute("Include")!.Value)));
-            foreach (var linked in XDocument.Load(project).Descendants("None").Select(item => item.Attribute("Include")!.Value)
-                         .Where(include => include.StartsWith("../", StringComparison.Ordinal)))
-            {
-                var file = Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(directory, linked))).Replace('\\', '/');
-                Assert.Contains($"COPY {file} {file}\n", dockerfile);
-                Assert.Contains($"!{file}", ignore);
-            }
+            Assert.DoesNotContain(document.Descendants().Select(item => item.Attribute("Include")?.Value),
+                include => include is not null && include.StartsWith("../../", StringComparison.Ordinal));
         }
+        var copied = Regex.Matches(dockerfile, @"^COPY (backend/dotnet/\S+) \1$", RegexOptions.Multiline).Select(match => match.Groups[1].Value);
+        Assert.Equal(projects, new SortedSet<string>(copied, StringComparer.Ordinal));
+        foreach (var project in projects) Assert.Contains($"!{project}/**", ignore);
+        Assert.DoesNotContain(projects, project => project.Contains(".Exams", StringComparison.Ordinal) || project.EndsWith(".PrivateCloud", StringComparison.Ordinal));
     }
 
     private static string RepositoryRoot()

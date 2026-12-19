@@ -1,3 +1,4 @@
+using ForeignLanguageLearner.Books;
 using Xunit;
 
 namespace ForeignLanguageLearner.PrivateCloud.Tests;

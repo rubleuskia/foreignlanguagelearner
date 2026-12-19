@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ForeignLanguageLearner.Cloud;
+using ForeignLanguageLearner.Books;
 using Xunit;
 
 namespace ForeignLanguageLearner.PrivateCloud.Tests;

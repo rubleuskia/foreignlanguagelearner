@@ -7,7 +7,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using ForeignLanguageLearner.Cloud;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB dynamo, string catalogTable, IAmazonS3 s3, string cacheBucket,
     TimeProvider clock)
@@ -124,8 +124,8 @@ internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB d
             try { await source.Download(cover, file, Math.Min(2_000_000, BookRepository.ArchiveLimit - used), null, cancellation); }
             catch (Exception error) when (error is CloudException or HttpRequestException or IOException) { File.Delete(file); }
         }
-        await File.WriteAllTextAsync(Path.Combine(input, "provenance.json"), PrivateCloudJson.Serialize(provenance), cancellation);
-        await File.WriteAllTextAsync(Path.Combine(input, "input.json"), PrivateCloudJson.Serialize(new BookInputManifest
+        await File.WriteAllTextAsync(Path.Combine(input, "provenance.json"), BookJson.Serialize(provenance), cancellation);
+        await File.WriteAllTextAsync(Path.Combine(input, "input.json"), BookJson.Serialize(new BookInputManifest
         {
             Audio = definitions.Skip(1).Select(item => item.Name).ToArray(), Text = text,
         }), cancellation);

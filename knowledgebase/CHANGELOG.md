@@ -1,14 +1,19 @@
-## 2026-12-19 — Worker image builds again after the exam admin projects
+## 2026-12-19 — Worker image no longer contains the operator API and exams
 
-- `alignment-image` failed in `dotnet publish` of the book worker (CS0234 for
-  `ForeignLanguageLearner.Exams.Authoring` / `.Packages`): since #126
-  `Exams.Storage` references both projects, but the worker Dockerfile and
-  `.dockerignore` did not copy them or the linked `backend/exams/exam.schema.json`.
-- Both projects and the schema are now in the worker build context. A Release
-  test walks the `ProjectReference` closure of `PrivateCloud` and fails when a
-  project or linked file is missing from the Dockerfile or `.dockerignore`.
-- No decision or project overview changed.
-
+- `alignment-image` failed in `dotnet publish` (CS0234 for
+  `ForeignLanguageLearner.Exams.Authoring` / `.Packages`): the image published the
+  whole operator Lambda project, which references exams since #126.
+- Book code moved from `PrivateCloud/Books` to the new `ForeignLanguageLearner.Books`
+  library; the image now publishes the new `ForeignLanguageLearner.BookWorker`
+  console project (`worker`, `worker-contract`, `benchmark-local`,
+  `benchmark-aws`). The operator Lambda keeps its handlers and references Books.
+  Book job ids keep the same SHA-256 `owner:key` form, pinned by a test.
+- New image entry point `/opt/book-worker/ForeignLanguageLearner.BookWorker`.
+  Cloud Control accepts it and the previous one, and recognises .NET book
+  worker releases by either source path.
+- A Release test requires the worker Dockerfile and `.dockerignore` to contain
+  exactly the BookWorker reference closure, without exams or PrivateCloud.
+- Decision recorded in DECISIONS.md; PROJECT.md unchanged.
 ## 2026-12-19 — Reader top bar is one row with an "Aa" menu
 
 - The row under the reader's navigation bar (Auto translate switch, new-words

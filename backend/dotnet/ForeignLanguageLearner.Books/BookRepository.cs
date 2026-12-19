@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Amazon.DynamoDBv2;
@@ -6,7 +8,7 @@ using Amazon.DynamoDBv2.Model;
 using ForeignLanguageLearner.Cloud;
 using DynamoItem = System.Collections.Generic.Dictionary<string, Amazon.DynamoDBv2.Model.AttributeValue>;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 /// <summary>
 /// Jobs table: <see cref="BookJob"/> records (<c>owner=system</c>, <c>job_id={hash}</c>) and the controller's
@@ -46,13 +48,17 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
             response.LastEvaluatedKey?.GetValueOrDefault("job_id")?.S);
     }
 
+    /// <summary>Job id for an owner and idempotency key: SHA-256 of <c>owner:key</c>, the same form as operator request ids.</summary>
+    internal static string JobId(string owner, string key) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{owner}:{key}")));
+
     /// <summary>Creates an upload job for an idempotency key, or returns the job the same declaration created before.</summary>
     public async Task<BookJob> Create(string? key, JsonElement body, CancellationToken cancellation)
     {
         var declaration = Validate(body);
         if (!Guid.TryParseExact(key, "D", out var guid) || !string.Equals(guid.ToString("D"), key, StringComparison.OrdinalIgnoreCase))
             throw new CloudException("INVALID_IDEMPOTENCY_KEY");
-        var id = OperatorRepository.RequestId(Owner, guid.ToString("D"));
+        var id = BookRepository.JobId(Owner, guid.ToString("D"));
         var digest = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(declaration), spaced: true);
         var candidate = New(id, BookJobStatus.AwaitingUpload, 0) with
         {
@@ -71,7 +77,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         var candidate = New(id, BookJobStatus.Queued, 5) with
         {
             Kind = fields.Kind, Title = fields.Title, Language = fields.Language, CatalogId = fields.CatalogId, SourceVersion = fields.SourceVersion,
-            SourceBook = fields.SourceBook, Pipeline = fields.Pipeline, DispatchState = PrivateCloud.DispatchState.Active, ReadyAt = 0,
+            SourceBook = fields.SourceBook, Pipeline = fields.Pipeline, DispatchState = DispatchState.Active, ReadyAt = 0,
         };
         if (await Insert(candidate, cancellation)) return candidate;
         var previous = await Get(id, cancellation);
@@ -117,7 +123,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         var now = Now;
         var next = (update?.Invoke(previous) ?? previous) with { Status = status, Progress = progress, UpdatedAt = now, Revision = previous.Revision + 1 };
         next = status.IsDispatched()
-            ? next with { DispatchState = PrivateCloud.DispatchState.Active, ReadyAt = next.LeaseUntil ?? 0 }
+            ? next with { DispatchState = DispatchState.Active, ReadyAt = next.LeaseUntil ?? 0 }
             : next with { DispatchState = null, ReadyAt = null };
         if (previous.Status != status)
             next = next with { History = next.History.Append(new BookJobEvent(status, now)).TakeLast(100).ToArray() };
@@ -219,7 +225,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     {
         var response = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = ControlKey() }, cancellation);
         if (response.Item is not { Count: > 0 } item) return (CapacityControl.Initial, false);
-        var row = CloudDynamo.Item<CapacityControlRecord>(item, PrivateCloudJson.Storage);
+        var row = CloudDynamo.Item<CapacityControlRecord>(item, BookJson.Storage);
         return (new CapacityControl(row.Paused == true, row.IdleSince ?? 0, row.IdleChecks ?? 0, row.StarvedSince ?? 0,
             row.FailedLaunches ?? 0, row.Revision ?? 0), true);
     }
@@ -285,7 +291,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     private static BookUploadDeclaration Validate(JsonElement body)
     {
         BookUploadRequest request;
-        try { request = body.Deserialize<BookUploadRequest>(PrivateCloudJson.Exact) ?? throw new CloudException("INVALID_PARAMETER"); }
+        try { request = body.Deserialize<BookUploadRequest>(BookJson.Exact) ?? throw new CloudException("INVALID_PARAMETER"); }
         catch (JsonException) { throw new CloudException("INVALID_PARAMETER"); }
         var title = request.Title?.Trim();
         if (string.IsNullOrEmpty(title) || title.EnumerateRunes().Count() > 200) throw new CloudException("INVALID_TITLE");
@@ -297,15 +303,15 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         return new BookUploadDeclaration(title, language, size, sha);
     }
 
-    private static BookJob Entity(DynamoItem item) => CloudDynamo.Item<BookJob>(item, PrivateCloudJson.Storage);
-    private static DynamoItem Record(BookJob job) => CloudDynamo.Item(job, PrivateCloudJson.Storage);
+    private static BookJob Entity(DynamoItem item) => CloudDynamo.Item<BookJob>(item, BookJson.Storage);
+    private static DynamoItem Record(BookJob job) => CloudDynamo.Item(job, BookJson.Storage);
     private static DynamoItem Key(string id) => Key(Owner, id);
     private static DynamoItem Key(string owner, string id) => new() { ["owner"] = S(owner), ["job_id"] = S(id) };
     private static DynamoItem ControlKey() => Key(ControlOwner, ControlId);
     private static AttributeValue S(string value) => new() { S = value };
     private static AttributeValue N(long value) => new() { N = value.ToString(CultureInfo.InvariantCulture) };
-    private static AttributeValue Status(BookJobStatus status) => S(PrivateCloudJson.Name(status));
-    private static AttributeValue Dispatch() => S(PrivateCloudJson.Name(PrivateCloud.DispatchState.Active));
+    private static AttributeValue Status(BookJobStatus status) => S(BookJson.Name(status));
+    private static AttributeValue Dispatch() => S(BookJson.Name(Books.DispatchState.Active));
 
     [GeneratedRegex(@"\A[0-9a-f]{64}\z")]
     private static partial Regex Hash();

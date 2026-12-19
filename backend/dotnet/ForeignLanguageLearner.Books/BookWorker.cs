@@ -6,9 +6,9 @@ using Amazon.S3.Model;
 using Amazon.SQS;
 using Amazon.SQS.Model;
 using ForeignLanguageLearner.Cloud;
-using static ForeignLanguageLearner.PrivateCloud.OperatorFunctions;
+using static ForeignLanguageLearner.Books.BookAws;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 internal sealed class BookWorker
 {
@@ -72,7 +72,7 @@ internal sealed class BookWorker
                         catch (Exception error) when (!stopped.IsCancellationRequested)
                         {
                             // The type only: messages can carry provider URLs or request details.
-                            Console.WriteLine(PrivateCloudJson.Serialize(new WorkerRetryLog(error.GetType().Name,
+                            Console.WriteLine(BookJson.Serialize(new WorkerRetryLog(error.GetType().Name,
                                 (error as Amazon.Runtime.AmazonServiceException)?.ErrorCode ?? (error as CloudException)?.Code)));
                         }
                     }
@@ -106,7 +106,7 @@ internal sealed class BookWorker
         }
         var kind = row.EffectiveKind;
         if (pointer.Key != BookRepository.InputKey(row) || pointer.VersionId != row.InputVersion ||
-            (pointer.Kind ?? PrivateCloudJson.Name(BookJobKind.Upload)) != PrivateCloudJson.Name(kind))
+            (pointer.Kind ?? BookJson.Name(BookJobKind.Upload)) != BookJson.Name(kind))
             throw new InvalidDataException("Invalid queue input identity");
 
         if (await Paused(stopped))
@@ -172,11 +172,11 @@ internal sealed class BookWorker
         try
         {
             if (await CatalogApi.RefreshStaleCatalog(repository, TimeSpan.FromHours(6), cancellation))
-                Console.WriteLine(PrivateCloudJson.Serialize(new CatalogRefreshLog("catalog_refresh_requested", Reason: reason)));
+                Console.WriteLine(BookJson.Serialize(new CatalogRefreshLog("catalog_refresh_requested", Reason: reason)));
         }
         catch (Exception error) when (!cancellation.IsCancellationRequested)
         {
-            Console.WriteLine(PrivateCloudJson.Serialize(new CatalogRefreshLog("catalog_refresh_request_failed", Error: error.GetType().Name)));
+            Console.WriteLine(BookJson.Serialize(new CatalogRefreshLog("catalog_refresh_request_failed", Error: error.GetType().Name)));
         }
     }
 

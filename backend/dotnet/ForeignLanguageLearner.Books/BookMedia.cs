@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json;
 using ForeignLanguageLearner.Cloud;
 
-namespace ForeignLanguageLearner.PrivateCloud;
+namespace ForeignLanguageLearner.Books;
 
 /// <summary>What the archive is built for: the job's title and language and, for a catalog import, one chapter per source track.</summary>
 internal sealed record BookPackage(string? Title, string Language, IReadOnlyList<string?>? ChapterTitles)
@@ -137,7 +137,7 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
             await BookTimings.WriteWords(Path.Combine(package, "words.json"), words, cues, "book", packagedAudio, audioDuration, cancellation);
             manifest.Add(new WholeBookTrack { Title = job.Title, AlignmentStatus = review ? "review-required" : "aligned" });
         }
-        await File.WriteAllTextAsync(Path.Combine(package, "manifest.json"), PrivateCloudJson.Serialize(new BookPackageManifest
+        await File.WriteAllTextAsync(Path.Combine(package, "manifest.json"), BookJson.Serialize(new BookPackageManifest
         {
             Title = job.Title, SourceLanguage = job.Language, Tracks = manifest,
         }), cancellation);

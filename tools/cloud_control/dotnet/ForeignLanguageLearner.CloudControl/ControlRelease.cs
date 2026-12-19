@@ -258,7 +258,9 @@ internal static class WorkerImageRequirement
     public static async Task Check(OperationRun run, ControlAws aws, ControlConfig config, PlanWorkspace workspace)
     {
         var current = workspace.Contains("backend/dotnet/ForeignLanguageLearner.Alignment/AlignmentWorker.cs");
-        var bookDotnet = workspace.Contains("backend/dotnet/ForeignLanguageLearner.PrivateCloud/Books/BookWorker.cs");
+        // Tags before the worker got its own project kept it in the operator Lambda project.
+        var bookDotnet = workspace.Contains("backend/dotnet/ForeignLanguageLearner.Books/BookWorker.cs") ||
+            workspace.Contains("backend/dotnet/ForeignLanguageLearner.PrivateCloud/Books/BookWorker.cs");
         var historicalBook = workspace.Contains("backend/book_alignment/api.py");
         if ((!config.AudioEnabled && !config.PaidAudioEnabled) || (!current && !bookDotnet && !historicalBook)) return;
         var image = await aws.Worker(config.AudioEnabled);
