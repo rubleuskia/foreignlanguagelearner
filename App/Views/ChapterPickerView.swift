@@ -29,12 +29,12 @@ struct ChapterPickerView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(chapter.title).font(.headline).foregroundStyle(.primary)
                             Text(AppLanguage.text(chapter.id == snapshot.selectedID ? "Current chapter" : chapter.completed ? "Read" : "Not read yet"))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Theme.textSecondary)
                         }
                         Spacer()
                         Text(Self.formattedDuration(chapter.duration))
                             .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                             .accessibilityLabel(AppLanguage.format("Audio duration %@", Self.formattedDuration(chapter.duration)))
                         if chapter.completed { Image(systemName: "checkmark.circle").accessibilityLabel("Read") }
                         if chapter.id == snapshot.selectedID { Image(systemName: "speaker.wave.2.fill").accessibilityLabel("Current chapter") }

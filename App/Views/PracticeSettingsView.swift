@@ -37,10 +37,10 @@ struct PracticeSettingsView: View {
                         .font(.caption).foregroundStyle(.red)
                 }
                 if let cooldownMessage {
-                    Text(AppLanguage.text(cooldownMessage)).font(.caption).foregroundStyle(.secondary)
+                    Text(AppLanguage.text(cooldownMessage)).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
                 Text("Global settings for new practice rounds. Set 0 to disable a level’s cooldown. Changes apply after Save cooldowns.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
             }
             .onChange(of: cooldownDrafts) { _, _ in cooldownMessage = nil }
         }

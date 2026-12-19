@@ -40,6 +40,7 @@ struct ForeignLanguageLearnerApp: App {
             UserDefaults.standard.set(true, forKey: "reader.highlight-new-words")
         }
         #endif
+        Theme.applyAppearance()
         if ProcessInfo.processInfo.arguments.contains("--reset-interface-language") {
             UserDefaults.standard.set("ru", forKey: AppLanguage.key)
         }

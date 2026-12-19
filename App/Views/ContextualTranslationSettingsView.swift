@@ -24,7 +24,7 @@ struct ContextualTranslationSettingsView: View {
     @State private var wordPromptMessage: String?
 
     var body: some View {
-        Form {
+        Form { Group {
             Section("Interface language") {
                 Picker("Interface language", selection: $interfaceLanguage) {
                     Text("Русский").tag("ru")
@@ -44,7 +44,7 @@ struct ContextualTranslationSettingsView: View {
                 .accessibilityIdentifier("settings.provider-mode")
                 if providerMode == CloudProviderMode.subscription.rawValue {
                     Text(AppLanguage.text("Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours. The selected model and reasoning effort are sent with each request. Personal prompts apply only to personal API key mode."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
                 }
                 Picker("Model", selection: selectedModelBinding) {
                     ForEach(OpenAITranslationModel.allCases) { model in
@@ -62,11 +62,11 @@ struct ContextualTranslationSettingsView: View {
                 .accessibilityIdentifier("settings.reasoning-effort")
                 .onChange(of: reasoningEffortRawValue) { _, _ in keyCheckMessage = nil }
                 Text("More reasoning can improve complex answers, but takes longer and uses more tokens.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
                 if providerMode == CloudProviderMode.personalKey.rawValue {
                 LabeledContent("Configuration") {
                     Text(AppLanguage.text(hasSavedAPIKey ? "API key saved" : "API key required"))
-                        .foregroundStyle(hasSavedAPIKey ? Color.secondary : Color.orange)
+                        .foregroundStyle(hasSavedAPIKey ? Theme.textSecondary : Color.orange)
                 }
                 SecureField("OpenAI API key", text: $apiKey)
                     .disabled(checkingKey)
@@ -86,7 +86,7 @@ struct ContextualTranslationSettingsView: View {
                         .foregroundStyle(keyCheckFailed ? Color.red : Color.green)
                 }
                 Text("Checks the entered key, or the saved key if the field is empty, with a small API request using the selected model.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
                 if hasSavedAPIKey {
                     Button("Delete API Key", role: .destructive) { deleteAPIKey() }.disabled(checkingKey)
                 }
@@ -95,7 +95,7 @@ struct ContextualTranslationSettingsView: View {
                 }
                 Text("The key is stored in this device's Keychain. When enabled, the selected phrase and limited surrounding context are sent directly to OpenAI. API usage is billed to the account that owns this key.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
             }
             }
             Section { DisclosureGroup("Diagnostics") { ExportLogsButton() } }
@@ -110,10 +110,10 @@ struct ContextualTranslationSettingsView: View {
                     HStack {
                         Text("\(prompt.utf16.count) / \(ContextAnalysisSettings.maximumPromptUTF16)")
                             .font(.caption)
-                            .foregroundStyle(promptIsValid ? Color.secondary : Color.red)
+                            .foregroundStyle(promptIsValid ? Theme.textSecondary : Color.red)
                         Spacer()
                         if hasCustomPrompt {
-                            Text("Customized").font(.caption).foregroundStyle(.secondary)
+                            Text("Customized").font(.caption).foregroundStyle(Theme.textSecondary)
                         }
                     }
                     Button("Save Prompt", systemImage: "checkmark") { savePrompt() }
@@ -124,16 +124,16 @@ struct ContextualTranslationSettingsView: View {
                     if let promptMessage {
                         Text(AppLanguage.text(promptMessage))
                             .font(.caption)
-                            .foregroundStyle(promptMessageIsError ? Color.red : Color.secondary)
+                            .foregroundStyle(promptMessageIsError ? Color.red : Theme.textSecondary)
                     }
                     Text("Changes apply to new requests. The structured-output and prompt-injection safety rules remain enforced by the app.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             wordPromptSection
             }
-        }
+        }.themeRows() }
         .nativeForm()
         .navigationTitle(AppLanguage.text("Settings"))
         .task {
@@ -147,7 +147,7 @@ struct ContextualTranslationSettingsView: View {
         Section {
             DisclosureGroup("Word explanation prompt") {
                 Text("Used when you tap a word in Meaning in context.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
                 TextEditor(text: $wordPrompt)
                     .font(.footnote.monospaced())
                     .frame(minHeight: 260)
@@ -158,10 +158,10 @@ struct ContextualTranslationSettingsView: View {
                 HStack {
                     Text("\(wordPrompt.utf16.count) / \(ContextAnalysisSettings.maximumPromptUTF16)")
                         .font(.caption)
-                        .foregroundStyle(wordPromptIsValid ? Color.secondary : Color.red)
+                        .foregroundStyle(wordPromptIsValid ? Theme.textSecondary : Color.red)
                     Spacer()
                     if hasCustomWordPrompt {
-                        Text("Customized").font(.caption).foregroundStyle(.secondary)
+                        Text("Customized").font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Button("Save Prompt", systemImage: "checkmark") {
@@ -182,10 +182,10 @@ struct ContextualTranslationSettingsView: View {
                 }
                 .accessibilityIdentifier("settings.word-prompt.reset")
                 if let wordPromptMessage {
-                    Text(AppLanguage.text(wordPromptMessage)).font(.caption).foregroundStyle(.secondary)
+                    Text(AppLanguage.text(wordPromptMessage)).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
                 Text("Save to use this prompt for new word explanations. Reset to Default restores the original prompt.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
             }
         }
     }

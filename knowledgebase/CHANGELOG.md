@@ -1,3 +1,75 @@
+## 2026-12-19 — Editorial theme on iOS
+
+- One set of semantic colour tokens (`App/Views/Theme.swift`): background,
+  surface, divider, primary/secondary/reading text, accent, on-accent,
+  selection and muted warm answer colours, each with a dark (#15130f page,
+  #e8b36a accent) and a warm-paper light variant. Increase Contrast strengthens
+  secondary text and dividers. The accent asset and app-wide tint use it.
+- The app follows the system appearance: the forced dark mode in Library, Book
+  details, Built-in library, Catalog, Import and Activity is removed.
+- Serif (system New York) for large navigation titles, book titles, the reading
+  text and practice phrases; interface text stays sans serif.
+- Library opens with the book being read: language and length, a large serif
+  title, where the reader stopped, a thin progress line and an accent
+  "Continue reading" button. Book rows use hairline dividers and muted badges.
+- Reader: warm page and reading text, accent selection and handles, themed
+  selection dock and "Added" toast. New words are marked with a dotted
+  secondary underline instead of yellow text; new words in an automatically
+  translated sentence get accent dots; with Differentiate Without Color new
+  words get a solid line. Words being learned are not underlined yet: the
+  reader has no per-word learning state to draw from.
+- Practice: serif phrase and context, a thin progress line, and equal-weight
+  muted warm Wrong/Right buttons. Translate in Context, Dictionary, Settings
+  and Activity take colours from the tokens without layout changes.
+- PROJECT.md's Library description is updated. No decision changed: this
+  implements direction 3 recorded on 2026-12-19.
+
+## 2026-12-19 — Training answers match swipe sides; book deletion asks first
+
+- Practice swipes now match the answer buttons: swipe right = Right
+  (remembered), swipe left = Wrong. The swipe hint says so and appears only on
+  the first three revealed cards (always shown under `--uitesting`).
+- The reveal button and the Wrong/Right buttons are pinned to the bottom of the
+  practice screen, so long context explanations no longer push them off-screen.
+  Wrong and Right are equal 64 pt tinted buttons.
+- Deleting a book from the library asks for confirmation and says how many
+  dictionary phrases will be deleted with it.
+- No decision or project overview changed: these implement the accepted P0
+  items from `docs/MOBILE_UX_REDESIGN.md`.
+
+## 2026-12-19 — Reader selection dock
+
+- A short tap on a word selects it with handles and opens nothing. Taps on
+  neighbouring words extend the phrase, a tap on its first or last word shrinks
+  it, and a tap on empty space or the close button clears it. Whitespace and the
+  gap between paragraphs never become a selection. Page turns stay on swipes.
+- A bottom dock replaces the icon strip and the vertical-mode edit menu: the
+  selected text, a free quick translation, Add to Dictionary, Explain, Listen,
+  Sentence (when the sentence is auto-translated) and Copy. It covers the paused
+  player while a selection exists.
+- Add to Dictionary saves at once and shows "Added to Dictionary · Undo". Saving
+  no longer waits for or depends on contextual translation; when it is not set
+  up, the toast says so once and offers Settings.
+- The Translate in Context sheet: the title follows the action, Add is pinned to
+  the bottom, the provider line and Diagnostics are gone, and translation errors
+  are shown inline instead of an alert.
+- The selection tint is brighter in dark mode.
+
+## 2026-12-19 — Mobile UX review, redesign options and UI playbook
+
+- Added `docs/MOBILE_UX_REDESIGN.md`: a per-screen ergonomics review of the iOS
+  app (reader selection and translation, dictionary, practice, onboarding),
+  three visual directions, reader-selection variants and a prioritised backlog.
+  Key findings: the paged reader's selection actions are three unlabeled icons at
+  the bottom of the page next to the player; learning swipes are inverted
+  relative to the Wrong/Right button order; answer buttons scroll off-screen.
+- Added `docs/UI_PLAYBOOK.md`: manual UI scenarios from first launch through
+  adding to the dictionary and practice, with accessibility identifiers,
+  fixtures and an ergonomics checklist.
+- Verified on the iOS simulator and recorded the decisions: reader selection
+  separated from actions (select, extend, then act), editorial visual direction,
+  accepted training and first-run proposals. Documentation only: no app
+  behaviour changed.
 ## 2026-12-19 — Exam admin website (code only, not deployed)
 
 - New private admin site under `/admin/` of the exam website: a dashboard of all

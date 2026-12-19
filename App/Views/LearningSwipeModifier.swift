@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Horizontal answers remain separate from the scroll view's vertical reading gesture.
+/// Swipe right means remembered (Right), swipe left means not remembered (Wrong), matching the answer buttons' sides.
 struct LearningSwipeModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let enabled: Bool
@@ -10,8 +11,8 @@ struct LearningSwipeModifier: ViewModifier {
     @State private var committing = false
     @State private var visible = false
 
-    private var right: Bool { translation < 0 }
-    private var tint: Color { right ? .green : .red }
+    private var right: Bool { translation > 0 }
+    private var tint: Color { right ? Theme.Answer.positiveText : Theme.Answer.negativeText }
 
     func body(content: Content) -> some View {
         content
@@ -48,10 +49,10 @@ struct LearningSwipeModifier: ViewModifier {
                             withAnimation(.easeOut(duration: 0.18)) { translation = 0 }
                             return
                         }
-                        let correct = delta.width < 0
+                        let correct = delta.width > 0
                         committing = true
                         withAnimation(.easeIn(duration: reduceMotion ? 0.12 : 0.24), completionCriteria: .removed) {
-                            translation = (correct ? -1 : 1) * max(width * 1.2, abs(delta.width))
+                            translation = (correct ? 1 : -1) * max(width * 1.2, abs(delta.width))
                         } completion: {
                             guard visible else { return }
                             answer(correct)

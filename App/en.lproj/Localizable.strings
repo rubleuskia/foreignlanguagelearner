@@ -44,8 +44,8 @@
 // Reader and practice controls
 "Tap to flip the card" = "Tap to flip the card";
 "Tap the card to reveal" = "Tap the card to reveal";
-"Swipe left: Right" = "Swipe left: Right";
-"Swipe right: Wrong" = "Swipe right: Wrong";
+"Swipe left: Wrong" = "Swipe left: Wrong";
+"Swipe right: Right" = "Swipe right: Right";
 "Smaller text" = "Smaller text";
 "Larger text" = "Larger text";
 "Default text size" = "Default text size";
@@ -279,6 +279,37 @@
 "Children and teenagers" = "Children and teenagers";
 "%d exams" = "%d exams";
 "Search exams" = "Search exams";
+"Choose speakers: %d / %d" = "Choose speakers: %d / %d";
+"Previous task" = "Previous task";
+"Next task" = "Next task";
+"Unlock your device to access the saved exam session." = "Unlock your device to access the saved exam session.";
+
+// Library deletion
+"Delete" = "Delete";
+"Delete “%@”?" = "Delete “%@”?";
+"Delete %d books?" = "Delete %d books?";
+"Dictionary phrases from this book will also be deleted: %d." = "Dictionary phrases from this book will also be deleted: %d.";
+"This book has no dictionary phrases." = "This book has no dictionary phrases.";
+
+// Reader selection dock
+"Tap a neighbouring word or drag a handle to extend." = "Tap a neighbouring word or drag a handle to extend.";
+"Clear selection" = "Clear selection";
+"In Dictionary" = "In Dictionary";
+"Explain" = "Explain";
+"Listen" = "Listen";
+"Sentence" = "Sentence";
+"Sentence translation" = "Sentence translation";
+"Contextual translation is not set up." = "Contextual translation is not set up.";
+"The phrase is saved. Its translation will be added later." = "The phrase is saved. Its translation will be added later.";
+"Set up translation" = "Set up translation";
+"Could not save or play" = "Could not save or play";
+"Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too." = "Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too.";
+"Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too." = "Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too.";
+"Added to Dictionary" = "Added to Dictionary";
+"Undo" = "Undo";
+"Pause" = "Pause";
+"Copy" = "Copy";
+"Translate in Context" = "Translate in Context";
 "Exams open on the website — not configured in this build." = "Exams open on the website — not configured in this build.";
 "Opens on the exam website." = "Opens on the exam website.";
 "Unlock your device to load the exam catalog." = "Unlock your device to load the exam catalog.";

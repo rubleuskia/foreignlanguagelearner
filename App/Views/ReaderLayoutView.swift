@@ -31,6 +31,10 @@ struct ReaderLayoutView: View {
     }
 
     var body: some View {
+        content.onChange(of: layout) { _, _ in reader.onSelectionChange?(nil) }
+    }
+
+    @ViewBuilder private var content: some View {
         if layout == ReaderTextLayout.vertical.rawValue {
             VStack(spacing: 0) {
                 configuredReader

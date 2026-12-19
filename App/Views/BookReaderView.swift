@@ -28,10 +28,9 @@ struct BookReaderView: View {
     @State private var transcriptError: String?
     @State private var fullTextError: String?
     @State private var message: String?
-    @State private var selectionPreview: SelectionTranslationPreview?
+    @State private var selection = ReaderSelectionModel()
     @State private var lastSavedPosition = 0.0
     @State private var followGeneration = 0
-    @State private var translationCache = SelectionTranslationCache()
     @State private var autoTranslation = BookAutoTranslationCoordinator()
     @State private var choosingWordTimings = false
     @State private var updatingWordTimings = false
@@ -54,16 +53,17 @@ struct BookReaderView: View {
         VStack(spacing: 0) {
             if !compactPlayer && item.hasText && activeTrack?.alignmentStatus.hasTimedTranscript != true {
                 Text("Read and listen independently. Add synchronization from the ⋮ menu to follow the recording.")
-                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.vertical, 8)
+                    .font(.caption).foregroundStyle(Theme.textSecondary).padding(.horizontal, 24).padding(.vertical, 8)
             }
             transcriptContent
         }
-        .safeAreaInset(edge: .bottom) { playerBar }
+        .background(Theme.background)
+        .safeAreaInset(edge: .bottom) { playerBar.readerSelectionDock(selection, makePreview: preview(for:)) }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
                 if item.hasText { ReaderTranslationControls(coordinator: autoTranslation) }
                 OnboardingTip(step: showAudioTip ? .synchronization : .reading,
-                    allowed: !compactPlayer && item.hasText && !selecting && selectionPreview == nil && !updatingWordTimings)
+                    allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil && !updatingWordTimings)
                     .id(showAudioTip)
             }
         }
@@ -129,7 +129,6 @@ struct BookReaderView: View {
                 following = true
             }
         }
-        .sheet(item: $selectionPreview) { SelectionTranslationView(coordinator: translationCache.coordinator(for: $0), saveOnOpen: $0.saveOnOpen) }
         .alert("Book", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
         } message: { Text(message ?? "") }
@@ -147,7 +146,6 @@ struct BookReaderView: View {
             ContentUnavailableView("No timed transcript for this track", systemImage: "text.badge.xmark",
                                    description: Text("Open Full text to read the book without synchronized timing."))
         } else if let document = displayedDocument {
-            let revision = documentRevision
             let trackID = mode == .track ? playback.activeTrackID : nil
             VocabularyTranscriptView(document: document, language: item.sourceLanguageCode,
                                activeSegment: mode == .track ? document.activeSegment(at: playback.localPosition) : nil,
@@ -162,29 +160,7 @@ struct BookReaderView: View {
                 initialReadingOffset: mode == .full ? item.readingCharacterOffset : nil,
                 onReadingOffsetChanged: { if mode == .full { item.readingCharacterOffset = $0 } },
                 item: item, sourceScope: mode == .full ? "full" : "track:\(trackID ?? "")",
-                autoTranslation: autoTranslation) { action, text, selectionRange, segment, selectionContext in
-                guard revision == documentRevision, trackID == (mode == .track ? playback.activeTrackID : nil) else {
-                    message = "The transcript changed. Select the text again."
-                    return
-                }
-                let audio = mode == .track ? audioRange(for: selectionRange, document: document) : nil
-                playback.pause()
-                following = false
-                selectionPreview = .init(
-                    selectedText: text, sourceLanguageCode: item.sourceLanguageCode,
-                    context: selectionContext, sourceItemID: item.id, sourceTitle: item.title,
-                    audioRange: audio, sourceTrackID: audio == nil ? nil : trackID,
-                    segmentIndex: mode == .track ? segment : nil,
-                    saveOnOpen: action == .addToDictionary
-                )
-                if action == .showSavedTranslation {
-                    selectionPreview?.cachedTranslation = autoTranslation.translation(at: selectionRange)?.translation
-                }
-                if audio != nil {
-                    selectionPreview?.phraseAudioRange = PhraseAudioTiming.sentenceRange(
-                        for: selectionRange, in: document, duration: activeTrack?.duration ?? 0)
-                }
-            }
+                autoTranslation: autoTranslation, selection: selection)
             .id(manualChapterGeneration)
         } else if let transcriptError = mode == .full ? fullTextError : transcriptError {
             ContentUnavailableView("Transcript unavailable", systemImage: "exclamationmark.triangle",
@@ -264,7 +240,7 @@ struct BookReaderView: View {
                         Spacer()
                         Text(time(activeTrack?.duration ?? 0))
                     }
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
                     transport
                 }
             }
@@ -278,13 +254,26 @@ struct BookReaderView: View {
         .accessibilityIdentifier("reader.player")
     }
 
-    private var documentRevision: String {
-        switch mode {
-        case .full: return "\(item.id.uuidString):full:\(item.transcriptFilename)"
-        case .track:
-            guard let track = activeTrack else { return "none" }
-            return "\(item.id.uuidString):\(track.id):\(track.subtitleFilename ?? "untimed")"
+    /// Built at action time from the current document; a selection from a
+    /// document that has since changed is rejected rather than misaligned.
+    private func preview(for value: ReaderTextSelection) -> SelectionTranslationPreview? {
+        guard let document = displayedDocument,
+              NSMaxRange(value.range) <= (document.text as NSString).length else {
+            message = "The transcript changed. Select the text again."
+            return nil
         }
+        let trackID = mode == .track ? playback.activeTrackID : nil
+        let audio = mode == .track ? audioRange(for: value.range, document: document) : nil
+        var preview = SelectionTranslationPreview(
+            selectedText: value.text, sourceLanguageCode: item.sourceLanguageCode,
+            context: value.context, sourceItemID: item.id, sourceTitle: item.title,
+            audioRange: audio, sourceTrackID: audio == nil ? nil : trackID,
+            segmentIndex: mode == .track ? value.segment : nil)
+        if audio != nil {
+            preview.phraseAudioRange = PhraseAudioTiming.sentenceRange(
+                for: value.range, in: document, duration: activeTrack?.duration ?? 0)
+        }
+        return preview
     }
 
     private func audioRange(for selectionRange: NSRange, document: TranscriptDocument) -> ClosedRange<Double>? {
@@ -349,7 +338,7 @@ struct BookReaderView: View {
                     let updated = try WordTimingUpdateCommit.apply(prepared, to: item, entries: entries) { try context.save() }
                     trackDocuments.removeAll()
                     await loadTrackTranscript()
-                    translationCache = SelectionTranslationCache()
+                    selection.reset()
                     message = "Phrase audio updated for \(prepared.filenames.count) tracks and \(updated) saved phrases. Words without usable timings still play their context."
                 } catch {
                     try? FileManager.default.removeItem(at: prepared.directory)
