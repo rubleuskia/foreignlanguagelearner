@@ -9,9 +9,7 @@ final class WordExplanationFlowTests: XCTestCase {
                                "--word-explanation-fixture"]
         app.launch()
         app.buttons["Dictionary"].tap()
-        app.buttons["dictionary.learn"].tap()
-        if !app.buttons["learn.start"].isHittable { app.swipeUp() }
-        app.buttons["learn.start"].tap()
+        app.startRound()
         app.buttons["learn.preview-learn"].tap()
         XCTAssertFalse(app.buttons["word-explanation.toggle.0"].exists)
         app.buttons["learn.check"].tap()

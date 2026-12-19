@@ -328,7 +328,9 @@ struct TranscriptDocument: Sendable {
     }
 
     var hasTranslation: Bool { translationText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
-    var isLearningEligible: Bool { targetLanguageCode == "ru" && hasTranslation && translationStatus == .ready && learningLevel < 4 }
+    var isLearningEligible: Bool { isReviewEligible && learningLevel < 4 }
+    /// Can appear in practice at all: learnt phrases return for a monthly check.
+    var isReviewEligible: Bool { targetLanguageCode == "ru" && hasTranslation && translationStatus == .ready }
 
     func invalidateGeneratedContextAnalysis() {
         contextAnalysisRevision += 1

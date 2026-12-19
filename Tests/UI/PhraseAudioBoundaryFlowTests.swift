@@ -96,13 +96,8 @@ final class PhraseAudioBoundaryFlowTests: XCTestCase {
         openEditor("dictionary.play-audio")
         XCTAssertTrue(app.staticTexts["audio-editor.range"].label.replacingOccurrences(of: ",", with: ".").contains("1.50"))
         app.buttons["Cancel"].tap()
-        app.buttons["Close"].tap()
-        app.buttons["dictionary.learn"].tap()
-        let start = app.buttons["learn.start"]
-        XCTAssertTrue(app.descendants(matching: .any)["learn.ignore-cooldown"].firstMatch.waitForExistence(timeout: 5))
-        if !start.isHittable { app.swipeUp() }
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.startRound()
         openEditor("learn.play-audio")
         if !app.buttons["audio-editor.apply"].exists { app.buttons["Move boundary"].tap() }
         app.buttons["audio-editor.apply"].tap()

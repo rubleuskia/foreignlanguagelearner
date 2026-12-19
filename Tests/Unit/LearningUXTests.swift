@@ -174,6 +174,7 @@ final class LearningUXTests: XCTestCase {
         let higher = trainingEntry(level: 2), highest = trainingEntry(level: 3)
         let known = trainingEntry(level: 4), untranslated = trainingEntry(level: 1)
         untranslated.translationText = nil
+        known.levelChangedAt = .now
         let entries = [highest, first, higher, second, known, untranslated, first]
         XCTAssertEqual(Set(LearningRoundPool.entries(from: entries, limit: 30).map(\.id)), [first.id, second.id, higher.id, highest.id])
         XCTAssertEqual(LearningRoundPool.entries(from: entries, limit: 2).count, 2)
@@ -186,6 +187,51 @@ final class LearningUXTests: XCTestCase {
         higher.learningLevel = 3
         XCTAssertEqual(LearningRoundPool.entries(from: entries).count, 4)
         XCTAssertTrue(LearningRoundPool.entries(from: [known, untranslated]).isEmpty)
+    }
+
+    @MainActor
+    func testLearntPhraseReturnsForCheckAfterThirtyDays() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "learnt-check-\(UUID())"))
+        let learnt = trainingEntry(level: 4)
+        let now = Date()
+        learnt.levelChangedAt = now.addingTimeInterval(-29 * 86_400)
+        XCTAssertTrue(LearningRoundPool.entries(from: [learnt], now: now, defaults: defaults).isEmpty)
+        learnt.levelChangedAt = now.addingTimeInterval(-31 * 86_400)
+        XCTAssertEqual(LearningRoundPool.entries(from: [learnt], now: now, defaults: defaults).map(\.id), [learnt.id])
+
+        let extra = (0..<3).map { _ in trainingEntry(level: 4) }
+        extra.forEach { $0.levelChangedAt = learnt.levelChangedAt }
+        XCTAssertEqual(LearningRoundPool.entries(from: [learnt] + extra, now: now, defaults: defaults).count,
+                       LearningRoundPool.learntPerRound)
+
+        var round = LearningRoundState(selection: .five, selectedIDs: [learnt.id])
+        XCTAssertTrue(try LearningAnswerTransaction.apply(entry: learnt, round: &round, expectedEntryID: learnt.id,
+            presentationID: round.currentPresentationID, right: true, save: {}))
+        XCTAssertEqual(learnt.learningLevel, 4)
+        XCTAssertGreaterThan(try XCTUnwrap(learnt.levelChangedAt), now.addingTimeInterval(-60))
+    }
+
+    @MainActor
+    func testListeningMissOpensNextRoundAndNewPhrasesShareTheRound() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "listening-miss-\(UUID())"))
+        let reviews = (0..<6).map { _ in trainingEntry(level: 2) }
+        let new = (0..<6).map { _ in trainingEntry(level: 1) }
+        let missed = trainingEntry(level: 3)
+        missed.levelChangedAt = .now
+        ListeningMisses.add(missed.id, defaults: defaults)
+        let pool = LearningRoundPool.entries(from: reviews + new + [missed], limit: 6, defaults: defaults)
+        XCTAssertEqual(pool.first?.id, missed.id)
+        XCTAssertEqual(pool.count, 6)
+        XCTAssertGreaterThanOrEqual(pool.count(where: { $0.learningLevel == 1 }), 1)
+        ListeningMisses.remove(missed.id, defaults: defaults)
+        XCTAssertFalse(LearningRoundPool.entries(from: [missed], defaults: defaults).contains { $0.id == missed.id })
+    }
+
+    func testOfflineListeningChoicesSkipTheAnswerAndRepeats() {
+        let choices = ListeningLocalChoices.distractors(for: "дом", from: ["Дом", "кот", "кот ", "лес", "", "море", "небо"])
+        XCTAssertEqual(choices.count, ListeningLocalChoices.count)
+        XCTAssertFalse(choices.contains { $0.lowercased() == "дом" })
+        XCTAssertEqual(Set(choices).count, choices.count)
     }
 
     @MainActor

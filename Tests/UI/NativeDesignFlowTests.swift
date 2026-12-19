@@ -12,10 +12,10 @@ final class NativeDesignFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].waitForExistence(timeout: 5))
         capture(app, "Native Glass — Dictionary")
         app.tabBars.buttons["Dictionary"].tap()
-        app.buttons["dictionary.practice"].tap()
-        XCTAssertTrue(app.buttons["practice.quick-start"].waitForExistence(timeout: 5))
-        capture(app, "Native Glass — Practice")
-        app.buttons["practice.quick-start"].tap()
+        app.buttons["dictionary.repeat"].tap()
+        XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
+        capture(app, "Editorial — Round sheet")
+        app.buttons["learn.start"].tap()
         XCTAssertTrue(app.buttons["learn.preview-learn"].waitForExistence(timeout: 5))
         capture(app, "Native Glass — Preview")
         app.buttons["learn.preview-learn"].tap()
@@ -59,11 +59,7 @@ final class NativeDesignFlowTests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         app.tabBars.buttons["Dictionary"].tap()
-        app.buttons["dictionary.practice"].tap()
-        let quick = app.buttons["practice.quick-start"]
-        XCTAssertTrue(quick.waitForExistence(timeout: 5))
-        if !quick.isHittable { app.swipeUp() }
-        quick.tap()
+        app.startRound()
         let learn = app.buttons["learn.preview-learn"]
         XCTAssertTrue(app.buttons["learn.translation"].waitForExistence(timeout: 5))
         for _ in 0..<8 {
@@ -84,8 +80,7 @@ final class NativeDesignFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
         app.tabBars.buttons["Dictionary"].tap()
-        app.buttons["dictionary.practice"].tap()
-        app.buttons["practice.quick-start"].tap()
+        app.startRound()
         app.buttons["learn.preview-learn"].tap()
         let translation = app.buttons["learn.translation"]
         let edit = app.buttons["learn.edit"]
@@ -116,8 +111,7 @@ final class NativeDesignFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--audio-boundary-fixture", "--dual-audio-fixture"]
         app.launch()
         app.tabBars.buttons["Dictionary"].tap()
-        app.buttons["dictionary.practice"].tap()
-        app.buttons["practice.quick-start"].tap()
+        app.startRound()
         let mode = app.buttons["learn.audio-mode"]
         let edit = app.buttons["learn.edit-audio"]
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
@@ -148,8 +142,7 @@ final class NativeDesignFlowTests: XCTestCase {
                                "--audio-boundary-fixture", "--dual-audio-fixture"]
         app.launch()
         app.tabBars.buttons["Dictionary"].tap()
-        app.buttons["dictionary.practice"].tap()
-        app.buttons["practice.quick-start"].tap()
+        app.startRound()
         XCTAssertTrue(app.buttons["learn.play-audio"].waitForExistence(timeout: 5))
         let translation = app.buttons["learn.translation"]
         let initial = translation.label
@@ -208,7 +201,7 @@ final class NativeDesignFlowTests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()
         XCTAssertTrue(app.buttons["dictionary.play-audio"].waitForExistence(timeout: 5))
-        app.buttons["Edit"].tap()
+        app.buttons["dictionary.edit-translation"].tap()
         let translation = app.textViews["dictionary.translation-editor"]
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
         translation.tap()
@@ -227,15 +220,13 @@ final class NativeDesignFlowTests: XCTestCase {
         XCTAssertTrue(meaning.isHittable)
         meaning.tap()
         meaning.typeText("preferred meaning")
-        let note = app.textFields["dictionary.note-editor"]
+        let note = app.descendants(matching: .any)["dictionary.note-editor"].firstMatch
         if !note.isHittable { app.swipeUp() }
         note.tap()
         note.typeText("personal note")
-        let saveNote = app.buttons["Save Meaning and Note"]
-        if !saveNote.isHittable { app.swipeUp() }
-        saveNote.tap()
-        XCTAssertFalse(saveNote.isEnabled)
-        app.buttons["Close"].tap()
+        // Notes save themselves when the page closes; there is no Save button.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
         card.tap()
         for _ in 0..<8 {
             if meaning.exists && meaning.isHittable { break }
@@ -279,15 +270,14 @@ extension NativeDesignFlowTests {
         XCTAssertTrue(app.buttons["dictionary.entry.English phrase 10"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["dictionary.entry.dzień dobry"].exists)
         XCTAssertEqual(app.staticTexts["dictionary.stats.level.1"].label, "10")
-        app.buttons["dictionary.practice"].tap()
+        app.buttons["dictionary.repeat"].tap()
         XCTAssertTrue(app.staticTexts["practice.ready-count"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["practice.ready-count"].label, "10 ready to repeat")
+        XCTAssertTrue(app.staticTexts["practice.ready-count"].label.hasPrefix("10 ready"))
+        app.buttons["Close"].tap()
         app.buttons["source-language.picker"].tap()
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Italian")).firstMatch.exists,
                        "Languages without books must not be selectable")
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Polish")).firstMatch.tap()
-        app.navigationBars["Practice"].buttons.firstMatch.tap()
-        choose("Polish")
         XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].waitForExistence(timeout: 5))
     }
 
@@ -296,8 +286,7 @@ extension NativeDesignFlowTests {
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
         app.tabBars.buttons["Dictionary"].tap()
-        for screen in ["Dictionary", "Practice"] {
-            if screen == "Practice" { app.buttons["dictionary.practice"].tap() }
+        for _ in ["Dictionary"] {
             let current = app.descendants(matching: .any)["source-language.current"]
             XCTAssertTrue(current.waitForExistence(timeout: 5))
             XCTAssertTrue(current.label.contains("🇵🇱"))

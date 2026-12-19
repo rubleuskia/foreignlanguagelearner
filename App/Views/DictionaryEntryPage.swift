@@ -1,0 +1,567 @@
+import SwiftUI
+import SwiftData
+import Translation
+
+/// A saved phrase as a page: phrase and sound, translation edited in place, the quote it came
+/// from, a folded context breakdown, notes that save themselves and the learning progress.
+/// Rare and service actions live in the "•••" menu.
+struct DictionaryEntryPage: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(\.contextAnalysisService) private var contextAnalysisService
+    @Environment(DictionaryTranslationCoordinator.self) private var coordinator
+    @Query private var sourceItems: [LearningItem]
+    @Bindable var entry: DictionaryEntry
+    var showsBookLink = true
+    var autoStartContext = false
+
+    @State private var playback = PlaybackController()
+    @State private var openedAudioIdentity: PhraseAudioSource.Identity?
+    @State private var audioMode: PhraseAudioMode = .selection
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var senseDraft = ""
+    @State private var noteDraft = ""
+    @State private var showsBreakdown = false
+    @State private var contextual = ContextualTranslationCoordinator()
+    @State private var hasAutoStarted = false
+    @State private var confirmingReplacement = false
+    @State private var confirmingDeletion = false
+    @State private var openedBook: LearningItem?
+    @State private var deleting = false
+    @State private var errorMessage: String?
+    @FocusState private var focusedField: Field?
+
+    private enum Field { case translation, sense, note }
+
+    private var sourceItem: LearningItem? {
+        let id = entry.localSourceItemID ?? entry.sourceItemID
+        return sourceItems.first { $0.id == id }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(AppLanguage.text("Phrase")) · \(entry.sourceTitle)").themeEyebrow().lineLimit(1)
+                phrase.padding(.top, 8)
+                translation.padding(.top, 4)
+                quote
+                breakdown
+                notes
+                progress.padding(.top, 24)
+            }
+            .frame(maxWidth: 620, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(NativeDesign.page)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { moreMenu }
+        }
+        .navigationDestination(item: $openedBook) { item in
+            if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
+            else { BookReaderView(item: item).id(item.resourceRevision) }
+        }
+        .task {
+            senseDraft = entry.selectedSenseText ?? ""
+            noteDraft = entry.userNote ?? ""
+            if autoStartContext, !hasAutoStarted {
+                hasAutoStarted = true
+                showsBreakdown = true
+                contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
+            }
+        }
+        .onChange(of: focusedField) { previous, _ in
+            if previous == .sense || previous == .note { saveInterpretation() }
+        }
+        .onDisappear {
+            if deleting { delete(); return }
+            saveInterpretation()
+            playback.close()
+            openedAudioIdentity = nil
+            contextual.cancelCurrentRequest()
+            if !entry.hasTranslation, entry.translationStatus == .pending {
+                coordinator.enqueue(entry, context: context)
+            }
+        }
+        .confirmationDialog("Replace saved translation?", isPresented: $confirmingReplacement, titleVisibility: .visible) {
+            Button("Translate Again", role: .destructive) { forceTranslation() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The current translation will be replaced with a new automatic translation.")
+        }
+        .confirmationDialog(AppLanguage.format("Delete “%@”?", entry.text), isPresented: $confirmingDeletion, titleVisibility: .visible) {
+            Button(AppLanguage.text("Delete from dictionary"), role: .destructive) {
+                // Leave the page first: the deleted model must not be read by this view again.
+                deleting = true
+                dismiss()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(AppLanguage.text("Its learning progress is deleted too."))
+        }
+        .alert("Could not save", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("OK") {}
+        } message: { Text(AppLanguage.text(errorMessage ?? "")) }
+        .translationTask(coordinator.configuration, action: coordinator.perform(session:))
+        .alert("Context translation failed", isPresented: Binding(
+            get: { if case .failed = contextual.status { true } else { false } },
+            set: { if !$0 { contextual.clearError() } }
+        )) {
+            Button("OK") { contextual.clearError() }
+        } message: {
+            if case .failed(let message) = contextual.status { Text(AppLanguage.text(message)) }
+        }
+    }
+
+    // MARK: Phrase and audio
+
+    private var audioRequestMode: PhraseAudioMode { entry.phraseAudioStart == nil ? .selection : audioMode }
+
+    private var phrase: some View {
+        ResolvedPhraseAudio(request: .init(entry: entry, items: sourceItems, mode: audioRequestMode)) { source in
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
+                    Text(entry.text)
+                        .font(Theme.serif(.largeTitle))
+                        .foregroundStyle(Theme.textPrimary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("dictionary.original")
+                    if let source {
+                        Button { toggleAudio(source) } label: {
+                            Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.body)
+                                .foregroundStyle(Theme.accent)
+                                .frame(width: 48, height: 48)
+                                .background(Theme.surface, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(AppLanguage.text(playback.isPlaying ? source.pauseLabel : source.playLabel))
+                        .accessibilityIdentifier("dictionary.play-audio")
+                        .modifier(PhraseAudioEditing(entry: entry, items: sourceItems, source: source,
+                                                     stopPlayback: { playback.pause() }, mode: audioRequestMode))
+                    }
+                }
+                if entry.phraseAudioStart != nil {
+                    Picker("Audio", selection: $audioMode) {
+                        ForEach(PhraseAudioMode.allCases) { mode in Text(AppLanguage.text(mode.title)).tag(mode) }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: audioMode) { _, _ in playback.close(); openedAudioIdentity = nil }
+                }
+            }
+        }
+    }
+
+    // MARK: Translation
+
+    @ViewBuilder private var translation: some View {
+        if editing {
+            VStack(alignment: .leading, spacing: 10) {
+                TextEditor(text: $draft)
+                    .focused($focusedField, equals: .translation)
+                    .scrollContentBackground(.hidden)
+                    .padding(8)
+                    .frame(minHeight: 88)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityIdentifier("dictionary.translation-editor")
+                HStack {
+                    Button("Cancel") { editing = false }
+                        .frame(minHeight: 44)
+                    Spacer()
+                    Button("Save") { saveTranslation() }
+                        .fontWeight(.semibold)
+                        .frame(minHeight: 44)
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("dictionary.save-translation")
+                }
+                .tint(Theme.accent)
+            }
+            .padding(.top, 8)
+        } else if let value = entry.translationText?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !value.isEmpty, entry.translationStatus == .ready {
+            HStack(alignment: .center, spacing: 4) {
+                Text(value)
+                    .font(.title3)
+                    .foregroundStyle(Theme.readingText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onTapGesture(perform: beginEditing)
+                    .accessibilityIdentifier("dictionary.detail-translation")
+                Button(action: beginEditing) {
+                    Image(systemName: "pencil")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(AppLanguage.text("Edit translation"))
+                .accessibilityIdentifier("dictionary.edit-translation")
+                Spacer(minLength: 0)
+                CopyButton(value: value, label: "Copy translation", identifier: "dictionary.copy-translation")
+            }
+        } else {
+            pendingTranslation.padding(.top, 10)
+        }
+    }
+
+    private var pendingTranslation: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TranslationStatusLabel(entry: entry)
+            Text(AppLanguage.text(pendingExplanation))
+                .font(.subheadline)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button {
+                    if entry.translationStatus == .failed || entry.translationStatus == .needsDownload {
+                        coordinator.retry(entry, context: context)
+                    } else { forceTranslation() }
+                } label: {
+                    Text("Translate now").frame(maxWidth: .infinity)
+                }
+                .nativePrimaryAction()
+                .disabled(entry.translationStatus == .translating)
+                .accessibilityIdentifier("dictionary.translate-now")
+                Button(action: beginEditing) {
+                    Text("Enter my own").frame(maxWidth: .infinity)
+                }
+                .nativeSecondaryAction()
+                .accessibilityIdentifier("dictionary.enter-translation")
+            }
+        }
+        .padding(16)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.divider))
+    }
+
+    private var pendingExplanation: String {
+        switch entry.translationStatus {
+        case .translating: "Translating now — this may take a moment."
+        case .needsDownload: "Download the language in Settings → Translate, or enter your own translation."
+        case .failed: "The automatic translation did not work. Try again or enter your own."
+        case .unsupported: "Automatic translation is not available for this language. Enter your own translation."
+        default: "The phrase is saved. It joins practice once it has a translation."
+        }
+    }
+
+    // MARK: Quote and breakdown
+
+    @ViewBuilder private var quote: some View {
+        if let contextText = entry.contextText {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(highlightedContext(contextText))
+                    .font(Theme.serif(.body))
+                    .lineSpacing(5)
+                    .foregroundStyle(Theme.readingText)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("dictionary.source-context")
+                HStack {
+                    Text(entry.sourceTitle).font(.footnote).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    Spacer()
+                    if showsBookLink, let sourceItem {
+                        Button(AppLanguage.text("Open the book")) { openedBook = sourceItem }
+                            .font(.subheadline)
+                            .tint(Theme.accent)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("dictionary.open-book")
+                    }
+                }
+            }
+            .padding(.top, 16)
+            .themeHairline()
+            .padding(.top, 16)
+        }
+    }
+
+    @ViewBuilder private var breakdown: some View {
+        if ContextSentenceExtractor.sentence(for: entry) != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                Button { withAnimation { showsBreakdown.toggle() } } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Context breakdown").foregroundStyle(Theme.textPrimary)
+                            Text(AppLanguage.text(breakdownSummary))
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .rotationEffect(.degrees(showsBreakdown ? 90 : 0))
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("dictionary.breakdown")
+                if showsBreakdown { breakdownContent.padding(.bottom, 12) }
+            }
+            .themeHairline()
+            .padding(.top, 8)
+        }
+    }
+
+    private var breakdownSummary: String {
+        if contextual.status == .translatingContext { return "Translating selection and sentence…" }
+        if let candidate = entry.contextSelectedTranslationText?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !candidate.isEmpty { return candidate }
+        return entry.contextTranslationText == nil ? "Explain each word in this sentence" : "Word explanations"
+    }
+
+    @ViewBuilder private var breakdownContent: some View {
+        if let explanation = entry.contextTranslationText?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !explanation.isEmpty {
+            Text("Word explanations").font(.caption).foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("dictionary.context-words")
+            ContextWordExplanationView(explanation: explanation, selectedText: entry.text,
+                context: entry.contextText.flatMap { text in
+                    guard let location = entry.contextSelectionLocation,
+                          let length = entry.contextSelectionLength else { return nil }
+                    return SelectionContext(text: text, selection: NSRange(location: location, length: length))
+                }, sourceLanguage: entry.sourceLanguageCode, targetLanguage: entry.targetLanguageCode)
+        }
+        if let candidate = entry.contextSelectedTranslationText {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Overall translation").font(.caption).foregroundStyle(Theme.textSecondary)
+                Text(candidate.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("dictionary.context-overall")
+            if candidate != entry.translationText {
+                Button("Use as Saved Translation", systemImage: "checkmark.circle") { useContextTranslation(candidate) }
+                    .tint(Theme.accent)
+                    .frame(minHeight: 44)
+            }
+        }
+        if contextual.status == .translatingContext {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack { ProgressView(); Text("Translating selection and sentence…") }
+                if let settings = contextual.execution { TranslationRequestRouteView(settings: settings) }
+            }
+        } else {
+            Button(AppLanguage.text(entry.contextTranslationText == nil ? "Translate in Context" : "Refresh Context Translation"),
+                   systemImage: "character.book.closed") {
+                contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
+            }
+            .tint(Theme.accent)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("dictionary.context-translate")
+        }
+    }
+
+    // MARK: Notes and progress
+
+    @ViewBuilder private var notes: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if ContextSentenceExtractor.sentence(for: entry) != nil {
+                TextField(AppLanguage.text("Preferred meaning"), text: $senseDraft)
+                    .focused($focusedField, equals: .sense)
+                    .submitLabel(.done)
+                    .onSubmit(saveInterpretation)
+                    .frame(minHeight: 52)
+                    .themeHairline()
+                    .accessibilityIdentifier("dictionary.meaning-editor")
+            }
+            TextField(AppLanguage.text("Add a note"), text: $noteDraft, axis: .vertical)
+                .lineLimit(1...5)
+                .focused($focusedField, equals: .note)
+                .padding(.vertical, 14)
+                .frame(minHeight: 52)
+                .themeHairline()
+                .themeHairline(.bottom)
+                .accessibilityIdentifier("dictionary.note-editor")
+        }
+        .padding(.top, 8)
+    }
+
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Progress").themeEyebrow()
+            HStack(spacing: 6) {
+                ForEach(1...4, id: \.self) { index in
+                    Capsule()
+                        .fill(index <= entry.learningLevel ? Theme.accent : Theme.divider)
+                        .frame(height: 4)
+                }
+            }
+            .accessibilityHidden(true)
+            HStack {
+                Text("\(AppLanguage.text(LearningLevel.title(entry.learningLevel))) · \(AppLanguage.format("%d of 4", entry.learningLevel))")
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("dictionary.level")
+                Spacer()
+                Text(progressDue).foregroundStyle(Theme.textSecondary)
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var progressDue: String {
+        guard entry.isReviewEligible else { return AppLanguage.text("waits for a translation") }
+        guard let remaining = LearningCooldown.remainingTime(entry) else { return "" }
+        if entry.learningLevel == 4 {
+            return remaining > 0 ? AppLanguage.format("check in %@", DueText.short(seconds: remaining)) : AppLanguage.text("check is due")
+        }
+        return remaining > 0 ? AppLanguage.format("repeat in %@", DueText.short(seconds: remaining)) : AppLanguage.text("ready to repeat")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Section(AppLanguage.text("Translation")) {
+                if entry.hasTranslation {
+                    Button("Translate Again", systemImage: "character.book.closed") { confirmingReplacement = true }
+                    Button(AppLanguage.text("Edit translation"), systemImage: "pencil", action: beginEditing)
+                }
+                if entry.translationStatus == .failed || entry.translationStatus == .needsDownload {
+                    Button("Retry Translation", systemImage: "arrow.clockwise") { coordinator.retry(entry, context: context) }
+                }
+            }
+            Section(AppLanguage.text("Progress")) {
+                Picker(AppLanguage.text("Level"), selection: Binding(get: { entry.learningLevel }, set: { saveLevel($0) })) {
+                    ForEach(1...4, id: \.self) { level in
+                        Text("\(level) · \(AppLanguage.text(LearningLevel.title(level)))").tag(level)
+                    }
+                }
+                .accessibilityIdentifier("dictionary.level-picker")
+                if entry.learningLevel < 4 {
+                    Button(AppLanguage.text("Mark as learnt"), systemImage: "checkmark.seal") { saveLevel(4) }
+                }
+                if entry.learningLevel > 1 {
+                    Button(AppLanguage.text("Start learning again"), systemImage: "arrow.counterclockwise") { saveLevel(1) }
+                }
+            }
+            Section {
+                ShareLink(item: shareText) { Label(AppLanguage.text("Share"), systemImage: "square.and.arrow.up") }
+                Button(AppLanguage.text("Delete from dictionary"), systemImage: "trash", role: .destructive) { confirmingDeletion = true }
+            }
+        } label: {
+            Label(AppLanguage.text("More"), systemImage: "ellipsis")
+        }
+        .accessibilityIdentifier("dictionary.more")
+    }
+
+    private var shareText: String {
+        [entry.text, entry.translationText].compactMap { $0 }.joined(separator: " — ")
+    }
+
+    // MARK: Actions
+
+    private func beginEditing() {
+        playback.close()
+        openedAudioIdentity = nil
+        draft = entry.translationText ?? ""
+        editing = true
+        focusedField = .translation
+    }
+
+    private func toggleAudio(_ source: PhraseAudioSource) {
+        if openedAudioIdentity == source.identity {
+            playback.toggle()
+        } else {
+            playback.open(url: source.identity.url, position: source.identity.range.lowerBound,
+                          range: source.identity.range)
+            playback.mediaTitle = entry.text
+            playback.mediaSubtitle = source.itemTitle
+            openedAudioIdentity = source.identity
+            playback.play()
+        }
+    }
+
+    private func highlightedContext(_ text: String) -> AttributedString {
+        var result = AttributedString(text)
+        guard let location = entry.contextSelectionLocation,
+              let length = entry.contextSelectionLength,
+              let stringRange = Range(NSRange(location: location, length: length), in: text),
+              let range = Range(stringRange, in: result) else { return result }
+        result[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Theme.accent)
+        result[range].foregroundColor = Theme.textPrimary
+        return result
+    }
+
+    private func saveTranslation() {
+        let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        apply(translation: value)
+        editing = false
+    }
+
+    private func useContextTranslation(_ value: String) { apply(translation: value) }
+
+    private func apply(translation value: String) {
+        coordinator.cancel(entry.id)
+        entry.translationRevision += 1
+        entry.translationText = value
+        entry.translationOrigin = .manual
+        entry.translationUpdatedAt = .now
+        entry.translationStatus = .ready
+        do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
+    }
+
+    private func forceTranslation() {
+        do { try coordinator.force(entry, context: context) }
+        catch { errorMessage = error.localizedDescription }
+    }
+
+    private func saveLevel(_ level: Int) {
+        guard (1...4).contains(level), level != entry.learningLevel else { return }
+        let previousLevel = entry.learningLevel
+        let previousDate = entry.levelChangedAt
+        entry.learningLevel = level
+        entry.levelChangedAt = .now
+        let activity = ActivityHistory.levelChange(entry: entry, from: previousLevel, origin: "manual")
+        do { try context.save() }
+        catch {
+            if let activity { context.delete(activity) }
+            entry.learningLevel = previousLevel
+            entry.levelChangedAt = previousDate
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func saveInterpretation() {
+        let sense = senseDraft.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        let note = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        guard entry.modelContext != nil, sense != entry.selectedSenseText || note != entry.userNote else { return }
+        entry.selectedSenseText = sense
+        entry.userNote = note
+        do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
+    }
+
+    private func delete() {
+        coordinator.cancel(entry.id)
+        ListeningMisses.remove(entry.id)
+        playback.close()
+        contextual.cancelCurrentRequest()
+        context.delete(entry)
+        do { try context.save() } catch { context.rollback() }
+    }
+}
+
+/// The phrase page in its own sheet, for places outside the dictionary such as round results.
+struct DictionaryEntryDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    let entry: DictionaryEntry
+    var autoStartContext = false
+
+    var body: some View {
+        NavigationStack {
+            DictionaryEntryPage(entry: entry, showsBookLink: false, autoStartContext: autoStartContext)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
