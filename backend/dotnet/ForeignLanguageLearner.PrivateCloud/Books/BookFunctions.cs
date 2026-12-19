@@ -125,6 +125,13 @@ internal static class BookFunctions
     {
         using var deadline = Deadline(context);
         var cancellation = deadline.Token;
+        if (source.Text("action") == "catalog_refresh")
+        {
+            // Weekly schedule: keeps provider media URLs and new books current without an operator request.
+            var job = await CatalogApi.AdmitRefresh(Repository(), cancellation);
+            context.Logger.LogLine(new JsonObject { ["event"] = "catalog_refresh_scheduled", ["status"] = job.Copy("status") }.ToJsonString());
+            return new JsonObject();
+        }
         if (source.Text("source") == "aws.events")
         {
             await foreach (var ready in Repository().Ready(cancellation)) await Send(ready, cancellation);

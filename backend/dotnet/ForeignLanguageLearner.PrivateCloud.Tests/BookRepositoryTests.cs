@@ -101,4 +101,21 @@ public sealed class BookRepositoryTests
         Assert.Equal("application/zip", response["headers"]!["content-type"]!.ToString());
         Assert.Equal("AES256", response["headers"]!["x-amz-server-side-encryption"]!.ToString());
     }
+
+    [LocalDynamoFact]
+    public async Task StaleCatalogRefreshRunsOnceAndThenWaitsForTheInterval()
+    {
+        await using var local = new LocalDynamo();
+        var table = await local.Create("books", "owner", "job_id");
+        var repository = new BookRepository(local.Client, table, TimeProvider.System);
+        Assert.True(await CatalogApi.RefreshStaleCatalog(repository, TimeSpan.FromHours(6), default));
+        var queued = await repository.Get(CatalogApi.RefreshId, default);
+        Assert.Equal("catalog_refresh", queued["kind"]!.ToString());
+        Assert.False(await CatalogApi.RefreshStaleCatalog(repository, TimeSpan.FromHours(6), default));
+        var finished = await repository.Change(queued, "succeeded", 100, null, default);
+        Assert.False(await CatalogApi.RefreshStaleCatalog(repository, TimeSpan.FromHours(6), default));
+        Assert.True(await CatalogApi.RefreshStaleCatalog(repository, TimeSpan.Zero, default));
+        Assert.Equal("queued", (await repository.Get(CatalogApi.RefreshId, default))["status"]!.ToString());
+        Assert.True(finished.Number("revision") < (await repository.Get(CatalogApi.RefreshId, default)).Number("revision"));
+    }
 }

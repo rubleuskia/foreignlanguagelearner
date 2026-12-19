@@ -153,6 +153,8 @@ internal sealed class BookWorker
         {
             await repository.Change(current, "failed", (int)current.Number("progress"),
                 new JsonObject { ["error_code"] = error.Code, ["lease_until"] = 0 }, cancellation);
+            if (kind == "catalog_import" && error.Code is "SOURCE_UNAVAILABLE" or "SOURCE_CHANGED")
+                await RefreshStaleCatalog(repository, error.Code, cancellation);
         }
         catch (Exception) when (!cancellation.IsCancellationRequested)
         {
@@ -174,6 +176,20 @@ internal sealed class BookWorker
         {
             if (current.Text("status") != status || current.Number("progress") != percentage)
                 current = await repository.Change(current, status, percentage, new JsonObject { ["lease_until"] = repository.Now + 180 }, cancellation);
+        }
+    }
+
+    private static async Task RefreshStaleCatalog(BookRepository repository, string reason, CancellationToken cancellation)
+    {
+        // Best effort: the import has already failed durably; a missed refresh only waits for the weekly schedule.
+        try
+        {
+            if (await CatalogApi.RefreshStaleCatalog(repository, TimeSpan.FromHours(6), cancellation))
+                Console.WriteLine(new System.Text.Json.Nodes.JsonObject { ["event"] = "catalog_refresh_requested", ["reason"] = reason }.ToJsonString());
+        }
+        catch (Exception error) when (!cancellation.IsCancellationRequested)
+        {
+            Console.WriteLine(new System.Text.Json.Nodes.JsonObject { ["event"] = "catalog_refresh_request_failed", ["error"] = error.GetType().Name }.ToJsonString());
         }
     }
 

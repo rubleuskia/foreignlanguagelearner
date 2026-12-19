@@ -149,6 +149,12 @@ public sealed class CloudStackTests
         Assert.All(mappings, mapping => Assert.Contains("queued", mapping["FilterCriteria"]!.ToJsonString()));
         var schedule = Assert.Single(OfType(resources, "AWS::Events::Rule"), rule => rule["ScheduleExpression"]?.ToString() == "rate(1 minute)");
         Assert.Equal(2, schedule["Targets"]!.AsArray().Count);
+        var refresh = Assert.Single(OfType(resources, "AWS::Events::Rule"), rule => rule["ScheduleExpression"]?.ToString() == "cron(0 3 ? * MON *)");
+        Assert.Contains("catalog_refresh", Assert.Single(refresh["Targets"]!.AsArray())!["Input"]!.ToJsonString());
+        var dispatcher = PolicyFor(resources, Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "BookDispatch")).ToJsonString();
+        Assert.Contains("dynamodb:PutItem", dispatcher);
+        Assert.DoesNotContain("dynamodb:DeleteItem", dispatcher);
+        Assert.DoesNotContain("dynamodb:UpdateItem", dispatcher);
 
         var protection = Assert.Single(OfType(resources, "AWS::IAM::Policy"),
             row => row["PolicyDocument"]!.ToJsonString().Contains("ecs:UpdateTaskProtection", StringComparison.Ordinal));
