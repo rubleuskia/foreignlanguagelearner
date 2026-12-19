@@ -1,3 +1,16 @@
+## 2026-12-19 — Mobile UX review, redesign options and UI playbook
+
+- Added `docs/MOBILE_UX_REDESIGN.md`: a per-screen ergonomics review of the iOS
+  app (reader selection and translation, dictionary, practice, onboarding),
+  three visual directions, reader-selection variants and a prioritised backlog.
+  Key findings: the paged reader's selection actions are three unlabeled icons at
+  the bottom of the page next to the player; learning swipes are inverted
+  relative to the Wrong/Right button order; answer buttons scroll off-screen.
+- Added `docs/UI_PLAYBOOK.md`: manual UI scenarios from first launch through
+  adding to the dictionary and practice, with accessibility identifiers,
+  fixtures and an ergonomics checklist.
+- Documentation only: no app behaviour, decision or project overview changed.
+
 ## 2026-12-19 — Catalog no longer shows "cancelled" as an error
 
 - A catalog screen showed the system text for a cancelled request
