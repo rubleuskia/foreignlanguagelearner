@@ -4,6 +4,8 @@ using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using Amazon.ECS;
 using Amazon.ECS.Model;
+using Amazon.SQS;
+using Amazon.SQS.Model;
 
 namespace ForeignLanguageLearner.Books;
 
@@ -68,9 +70,61 @@ internal static class BookCapacity
     }
 }
 
+/// <summary>
+/// Stale queue pointers. Dispatch is at least once: the stream outbox and the once-per-minute recovery replay can both send a
+/// pointer for a job before the worker claims it. A running worker acknowledges a pointer to a terminal job, but a copy it never
+/// polls (it finished paused, or scale-in came first) has nobody to read it: terminal jobs are not demand, so nothing wakes the
+/// worker. With the worker down and no job owed compute, the controller deletes such pointers itself instead of starting Fargate.
+/// </summary>
+internal static class BookQueueSweep
+{
+    public const int Batch = 10;
+    public const int VisibilitySeconds = 30;
+
+    /// <summary>Sweep only while no worker exists or is wanted and no durable job is runnable or leased: then no task reads the queue.</summary>
+    public static bool Due(CapacityDemand demand, CapacityFleet fleet, CapacityDecision decision) =>
+        decision.Target == 0 && fleet.Tasks == 0 && demand is { Runnable: 0, Leased: 0 };
+
+    /// <summary>
+    /// Deletes pointers to terminal jobs and releases every other message at once. A pointer to live work is left for the worker,
+    /// and a malformed one keeps counting receives until the redrive policy moves it to the dead-letter queue.
+    /// </summary>
+    public static async Task<int> Drain(IAmazonSQS sqs, string queue, BookRepository repository, CancellationToken cancellation)
+    {
+        var received = await sqs.ReceiveMessageAsync(new ReceiveMessageRequest
+        {
+            QueueUrl = queue, MaxNumberOfMessages = Batch, WaitTimeSeconds = 0, VisibilityTimeout = VisibilitySeconds,
+        }, cancellation);
+        var drained = 0;
+        foreach (var message in received.Messages ?? [])
+        {
+            if (await Terminal(repository, message.Body, cancellation))
+            {
+                await sqs.DeleteMessageAsync(queue, message.ReceiptHandle, cancellation);
+                drained++;
+            }
+            else
+                await sqs.ChangeMessageVisibilityAsync(new ChangeMessageVisibilityRequest
+                {
+                    QueueUrl = queue, ReceiptHandle = message.ReceiptHandle, VisibilityTimeout = 0,
+                }, cancellation);
+        }
+        return drained;
+    }
+
+    private static async Task<bool> Terminal(BookRepository repository, string body, CancellationToken cancellation)
+    {
+        BookQueueMessage pointer;
+        try { pointer = BookQueueMessage.Read(body); }
+        catch (System.Text.Json.JsonException) { return false; }
+        if (pointer.Owner != BookRepository.Owner || pointer.JobId is not { } id || !BookRepository.IsHash(id)) return false;
+        return (await repository.Find(id, cancellation))?.Status.IsTerminal() == true;
+    }
+}
+
 /// <summary>AWS side of the controller: one serialized reconciliation against DynamoDB and the ECS service.</summary>
-internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS ecs, IAmazonCloudWatch metrics, string table, string cluster,
-    string service, TimeProvider clock)
+internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS ecs, IAmazonCloudWatch metrics, IAmazonSQS sqs, string table,
+    string queue, string cluster, string service, TimeProvider clock)
 {
     public const string MetricNamespace = "FLL/BookWorker";
 
@@ -85,12 +139,13 @@ internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS 
         if (!await repository.SaveControl(decision, exists, now, cancellation))
         {
             await Publish(fleet, decision, cancellation);
-            return Report(demand, fleet, decision, applied: false, "control_changed");
+            return Report(demand, fleet, decision, applied: false, "control_changed", drained: 0);
         }
         if (decision.Target != fleet.Desired)
             await ecs.UpdateServiceAsync(new UpdateServiceRequest { Cluster = cluster, Service = service, DesiredCount = decision.Target }, cancellation);
         await Publish(fleet, decision, cancellation);
-        return Report(demand, fleet, decision, applied: true, decision.Reason);
+        var drained = BookQueueSweep.Due(demand, fleet, decision) ? await BookQueueSweep.Drain(sqs, queue, repository, cancellation) : 0;
+        return Report(demand, fleet, decision, applied: true, decision.Reason, drained);
     }
 
     /// <summary>
@@ -146,11 +201,12 @@ internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS 
         return count;
     }
 
-    private static CapacityReport Report(CapacityDemand demand, CapacityFleet fleet, CapacityDecision decision, bool applied, string reason) => new()
+    private static CapacityReport Report(CapacityDemand demand, CapacityFleet fleet, CapacityDecision decision, bool applied, string reason,
+        int drained) => new()
     {
         // One JSON line per reconciliation; CloudWatch metric filters on the controller log group turn these fields into metrics.
         Reason = reason, Applied = applied, Paused = decision.Control.Paused, FailedLaunches = decision.Control.FailedLaunches,
         Desired = applied ? decision.Target : fleet.Desired, Tasks = fleet.Tasks, Runnable = demand.Runnable, Leased = demand.Leased,
-        IdleCompute = decision.IdleCompute ? 1 : 0, Starved = decision.Starved ? 1 : 0,
+        IdleCompute = decision.IdleCompute ? 1 : 0, Starved = decision.Starved ? 1 : 0, Drained = drained,
     };
 }

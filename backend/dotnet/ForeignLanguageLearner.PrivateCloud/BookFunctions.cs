@@ -151,13 +151,13 @@ internal static class BookFunctions
 
     /// <summary>
     /// Scale-to-zero controller. Runs with reserved concurrency 1, so decisions are serialized; it is invoked by queued-job stream
-    /// records (wake) and by the once-per-minute recovery schedule (fallback wake and idle scale-in).
+    /// records (wake) and by the once-per-minute recovery schedule (fallback wake, idle scale-in and stale-pointer sweep).
     /// </summary>
     public static async Task<BatchResponse> BookScale(JsonElement source, ILambdaContext context)
     {
         using var deadline = Deadline(context);
-        var report = await new BookCapacityController(Dynamo, Containers, Metrics, Required("BOOK_ALIGNMENT_TABLE"), Required("BOOK_WORKER_CLUSTER"),
-            Required("BOOK_WORKER_SERVICE"), Clock).Reconcile(deadline.Token);
+        var report = await new BookCapacityController(Dynamo, Containers, Metrics, Queue, Required("BOOK_ALIGNMENT_TABLE"),
+            Required("BOOK_ALIGNMENT_QUEUE"), Required("BOOK_WORKER_CLUSTER"), Required("BOOK_WORKER_SERVICE"), Clock).Reconcile(deadline.Token);
         context.Logger.LogLine(BookJson.Serialize(report));
         return new BatchResponse { Failures = [] };
     }
