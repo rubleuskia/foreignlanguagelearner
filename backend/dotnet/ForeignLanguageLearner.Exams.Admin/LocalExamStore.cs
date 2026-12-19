@@ -181,6 +181,29 @@ CREATE INDEX IF NOT EXISTS attempts_owner_updated ON attempts(owner,updated_at D
             Directory.Delete(stage, recursive: true);
     }
 
+    /// <summary>Every committed revision: exam, revision, package directory and creation time.</summary>
+    public IReadOnlyList<(string ExamId, string Revision, string PackagePath, DateTimeOffset CreatedAt)> RevisionRows()
+    {
+        using var db = Open();
+        using var command = Command(db, null, "SELECT exam_id,revision,package_path,created_at FROM revisions ORDER BY exam_id,created_at");
+        using var reader = command.ExecuteReader();
+        var rows = new List<(string, string, string, DateTimeOffset)>();
+        while (reader.Read())
+            rows.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2), DateTimeOffset.FromUnixTimeMilliseconds((long)(reader.GetDouble(3) * 1000))));
+        return rows;
+    }
+
+    /// <summary>Active catalog revision per exam.</summary>
+    public IReadOnlyDictionary<string, string> CatalogRevisions()
+    {
+        using var db = Open();
+        using var command = Command(db, null, "SELECT exam_id,revision FROM catalog");
+        using var reader = command.ExecuteReader();
+        var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+        while (reader.Read()) rows[reader.GetString(0)] = reader.GetString(1);
+        return rows;
+    }
+
     public Task<JsonObject?> GetActiveCatalogEntry(string examId, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

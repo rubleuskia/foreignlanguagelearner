@@ -1,5 +1,7 @@
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Exams.Http;
+using ForeignLanguageLearner.Exams.Authoring;
+using ForeignLanguageLearner.Exams.Packages;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -16,7 +18,7 @@ internal static class LocalHost
 {
     internal const string Owner = "local-pilot";
 
-    public static async Task Serve(string root, int port, CancellationToken ct)
+    public static async Task Serve(string root, int port, string? sourcesRoot, string? webRoot, CancellationToken ct)
     {
         if (port is < 0 or > 65535) throw new ArgumentException("Invalid port");
         var store = new LocalExamStore(root);
@@ -29,6 +31,14 @@ internal static class LocalHost
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ExamApplicationService>();
         builder.Services.AddSingleton(new LocalAuthorization(token));
+        var files = new LocalPackageSource(store, root, sourcesRoot is null ? null : new ExamSourcesScanner(sourcesRoot),
+            SHA256.HashData(Encoding.UTF8.GetBytes("admin-files\n" + token)), TimeProvider.System);
+        builder.Services.AddSingleton(files);
+        builder.Services.AddSingleton<IExamAdminStore>(new LocalAdminStore(root));
+        builder.Services.AddSingleton<IAdminPackageSource>(files);
+        builder.Services.AddSingleton<AdminService>();
+        builder.Services.AddSingleton(new AdminAccess(user => user.Identity?.IsAuthenticated == true));
+        var web = webRoot is null ? null : PackageFiles.RealPath(webRoot);
         builder.Services.AddAuthentication("pilot").AddScheme<AuthenticationSchemeOptions, PilotAuthentication>("pilot", _ => { });
         builder.Services.AddAuthorization();
         var app = builder.Build();
@@ -37,11 +47,15 @@ internal static class LocalHost
             context.Response.Headers.CacheControl = "no-store";
             try
             {
-                if (!ValidToken(context.Request.Headers.Authorization.ToString(), token))
+                var path = context.Request.Path.Value ?? "";
+                var open = context.Request.Method == "GET" && (path is "/" or "/admin" || path.StartsWith("/admin/", StringComparison.Ordinal) ||
+                    path.StartsWith("/shared/", StringComparison.Ordinal) || path.StartsWith("/v1/admin-files/", StringComparison.Ordinal));
+                if (!open && !ValidToken(context.Request.Headers.Authorization.ToString(), token))
                     throw new ExamException("UNAUTHORIZED", 401);
-                if (context.Request.Headers.ContainsKey("Origin"))
+                // Browser requests are accepted only from the page served by this host itself.
+                if (context.Request.Headers.Origin is { Count: > 0 } origin && origin.ToString() != $"{context.Request.Scheme}://{context.Request.Host}")
                     throw new ExamException("ORIGIN_NOT_ALLOWED", 403);
-                if ((context.Request.Method is "POST" or "PUT") && context.Request.ContentLength is 0 or > 262_144)
+                if ((context.Request.Method is "POST" or "PUT" or "PATCH") && context.Request.ContentLength is 0 or > 262_144)
                     throw new ExamException("BODY_TOO_LARGE", 413);
                 await next(context);
             }
@@ -83,10 +97,39 @@ internal static class LocalHost
             return Results.File(path, metadata["media_type"]!.GetValue<string>(), enableRangeProcessing: true,
                 entityTag: new EntityTagHeaderValue("\"" + metadata["sha256"]!.GetValue<string>() + "\""));
         });
+        app.MapExamAdminEndpoints();
+        app.MapGet("/v1/admin-files/{id}/{revision}/{**path}", (string id, string revision, string path, string? expires, string? signature) =>
+        {
+            var (file, mediaType) = files.OpenSigned(id, revision, path, expires, signature);
+            return Results.File(file, mediaType, enableRangeProcessing: true);
+        });
+        app.MapGet("/", () => Results.Redirect("/admin/"));
+        app.MapGet("/admin", () => Results.Redirect("/admin/"));
+        app.MapGet("/admin/{**path}", (string? path) => Static(web, "admin", path, spa: true));
+        app.MapGet("/shared/{**path}", (string? path) => Static(web, "shared", path, spa: false));
         app.MapFallback(() => Results.Json(new { error = new { code = "NOT_FOUND" } }, statusCode: 404));
         await app.StartAsync(ct);
         Console.WriteLine($"Exam API: {app.Urls.Single()}; token file: {Path.Combine(Path.GetFullPath(root), ".local-api-token")}");
+        if (web is not null) Console.WriteLine($"Exam admin: {app.Urls.Single()}/admin/#token={token}");
         await app.WaitForShutdownAsync(ct);
+    }
+
+    /// <summary>Static admin UI (web/admin, web/shared). Admin routes without an extension get index.html.</summary>
+    private static IResult Static(string? web, string area, string? path, bool spa)
+    {
+        if (web is null) return Results.Json(new { error = new { code = "ADMIN_WEB_NOT_CONFIGURED" } }, statusCode: 404);
+        path = string.IsNullOrEmpty(path) ? "index.html" : path;
+        if (spa && !Path.GetFileName(path).Contains('.')) path = "index.html";
+        string file;
+        try { file = Packages.ImportPackage.RelativeFile(Path.Combine(web, area), path); }
+        catch (Exception error) when (error is ExamException or InvalidDataException or IOException) { return Results.Json(new { error = new { code = "NOT_FOUND" } }, statusCode: 404); }
+        if (!File.Exists(file) || file.EndsWith(".test.mjs", StringComparison.Ordinal)) return Results.Json(new { error = new { code = "NOT_FOUND" } }, statusCode: 404);
+        var type = Path.GetExtension(file) switch
+        {
+            ".html" => "text/html; charset=utf-8", ".mjs" or ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8",
+            ".json" => "application/json", ".svg" => "image/svg+xml", ".png" => "image/png", _ => "application/octet-stream",
+        };
+        return Results.File(file, type);
     }
 
     public static string Token(string root, bool create)
