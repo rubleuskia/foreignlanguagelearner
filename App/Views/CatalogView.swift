@@ -86,7 +86,7 @@ struct CatalogView: View {
                 }
             }.padding()
         }
-        .background(BookLibraryDesign.background).preferredColorScheme(.dark)
+        .background(Theme.background)
         .navigationTitle("Catalog")
         .searchable(text: $search, prompt: "Search by title or author")
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } }.disabled(model.loading) }
@@ -95,7 +95,7 @@ struct CatalogView: View {
     }
     private func chip(_ title: String, id: String?) -> some View {
         Button(AppLanguage.text(title)) { genre = id }
-            .buttonStyle(.bordered).tint(genre == id ? .blue : .gray)
+            .buttonStyle(.bordered).tint(genre == id ? Theme.accent : Theme.textSecondary)
     }
 }
 

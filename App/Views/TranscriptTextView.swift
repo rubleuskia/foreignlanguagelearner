@@ -88,8 +88,8 @@ struct TranscriptTextView: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         view.adjustsFontForContentSizeCategory = true
         view.font = ReadingTypography.font(compatibleWith: view.traitCollection)
-        view.textColor = .label
-        view.backgroundColor = .systemBackground
+        view.textColor = Theme.UI.readingText
+        view.backgroundColor = Theme.UI.background
         view.textContainerInset = UIEdgeInsets(top: 24, left: 24, bottom: isBookPage ? 8 : 48, right: 24)
         view.textContainer.widthTracksTextView = true
         view.accessibilityIdentifier = "reader.transcript"

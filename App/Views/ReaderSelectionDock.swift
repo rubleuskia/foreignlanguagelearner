@@ -134,18 +134,19 @@ private struct ReaderSelectionDock: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(selection.text)
                         .font(.headline)
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(2)
                         .accessibilityIdentifier("reader.selection.text")
                     if let quickTranslation {
                         Text(quickTranslation)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.readingText)
                             .lineLimit(2)
                             .accessibilityIdentifier("reader.selection.translation")
                     } else {
                         Text("Tap a neighbouring word or drag a handle to extend.")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,7 +159,7 @@ private struct ReaderSelectionDock: View {
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
                 .accessibilityLabel(Text("Clear selection"))
                 .accessibilityIdentifier("reader.selection.close")
             }
@@ -166,6 +167,7 @@ private struct ReaderSelectionDock: View {
                 Label(AppLanguage.text(inDictionary ? "In Dictionary" : "Add to Dictionary"),
                       systemImage: inDictionary ? "checkmark.circle.fill" : "text.badge.plus")
                     .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.borderedProminent)
@@ -180,7 +182,8 @@ private struct ReaderSelectionDock: View {
         .padding(.horizontal, 14)
         .padding(.top, 8)
         .padding(.bottom, 12)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
+        .overlay(RoundedRectangle(cornerRadius: NativeDesign.cornerRadius).stroke(Theme.divider))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reader.selection.dock")
@@ -343,15 +346,16 @@ private struct ReaderDictionaryToast: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: toast.coordinator == nil ? "exclamationmark.triangle" : "checkmark.circle.fill")
-                .foregroundStyle(toast.coordinator == nil ? Color.orange : Color.green)
+                .foregroundStyle(toast.coordinator == nil ? Theme.Answer.negativeText : Theme.accent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(AppLanguage.text(toast.message ?? "Added to Dictionary"))
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
                 if needsSetup {
                     Text("Contextual translation is not set up.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -375,7 +379,8 @@ private struct ReaderDictionaryToast: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.accent.opacity(0.4)))
         .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reader.toast")

@@ -34,7 +34,7 @@ struct StableBookPager: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIPageViewController {
         let controller = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
-        controller.view.backgroundColor = .systemBackground
+        controller.view.backgroundColor = Theme.UI.background
         controller.overrideUserInterfaceStyle = colorScheme == .dark ? .dark : .light
         controller.view.clipsToBounds = true
         controller.dataSource = context.coordinator
@@ -82,7 +82,7 @@ struct StableBookPager: UIViewControllerRepresentable {
             textView = content.makeConfiguredTextView(coordinator: textCoordinator)
             super.init(nibName: nil, bundle: nil)
             view = textView
-            view.backgroundColor = .systemBackground
+            view.backgroundColor = Theme.UI.background
             view.clipsToBounds = true
         }
         @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }

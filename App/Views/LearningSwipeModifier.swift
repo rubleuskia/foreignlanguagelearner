@@ -12,7 +12,7 @@ struct LearningSwipeModifier: ViewModifier {
     @State private var visible = false
 
     private var right: Bool { translation > 0 }
-    private var tint: Color { right ? .green : .red }
+    private var tint: Color { right ? Theme.Answer.positiveText : Theme.Answer.negativeText }
 
     func body(content: Content) -> some View {
         content

@@ -177,7 +177,7 @@ struct BookPagedTranscriptView: View {
                             .disabled(page >= pages.count - 1)
                             .accessibilityLabel("Next page")
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
                     .padding(.horizontal, 24).frame(height: 24)
                     if showsFollow, verticalSizeClass != .compact {
                         followButton.frame(height: 44)

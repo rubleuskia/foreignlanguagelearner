@@ -53,7 +53,7 @@ private struct LocalReaderView: View {
             }
             if item.hasAudio && item.hasText && item.segments.first?.start == nil {
                 Text("This transcript has no timestamps. You can read and save phrases; synchronized scrolling requires SRT or WebVTT.")
-                    .font(.caption).foregroundStyle(.secondary).padding()
+                    .font(.caption).foregroundStyle(Theme.textSecondary).padding()
             }
             if item.hasText {
             if let document {
@@ -76,6 +76,7 @@ private struct LocalReaderView: View {
                 ContentUnavailableView("Listen to your book", systemImage: "headphones", description: Text("Add text from the ⋮ menu to read and save phrases."))
             }
         }
+        .background(Theme.background)
         .safeAreaInset(edge: .bottom) {
             Group {
                 if item.hasAudio { playerBar } else { Color.clear.frame(height: 0) }
@@ -233,7 +234,7 @@ private struct LocalReaderView: View {
                         Spacer()
                         Text(time(upperBound - lowerBound))
                     }
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
                     transport
                 }
             }

@@ -91,14 +91,14 @@ struct VocabularyStatisticsView: View {
 
     var body: some View {
         Group {
-            if let error { Text(AppLanguage.text(error)).foregroundStyle(.secondary) }
+            if let error { Text(AppLanguage.text(error)).foregroundStyle(Theme.textSecondary) }
             else if vocabulary.ready, let stats, words != nil {
                 if showsBars {
                     VStack(alignment: .leading, spacing: 16) {
                         BookStatisticBar(title: "New words", count: stats.new, total: stats.total, color: .blue)
                         BookStatisticBar(title: "Saved phrases", count: 0, total: 0, color: .teal)
                         BookStatisticBar(title: "Studied words", count: stats.known, total: stats.total, color: .white)
-                        Text(AppLanguage.format("%d unique words", stats.total)).font(.caption).foregroundStyle(.secondary)
+                        Text(AppLanguage.format("%d unique words", stats.total)).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                     .accessibilityIdentifier("vocabulary.statistics")
                 } else {
@@ -108,7 +108,7 @@ struct VocabularyStatisticsView: View {
                         Text(AppLanguage.format("Studied from read texts (%@): %d", language, totalStudied))
                             .accessibilityIdentifier("vocabulary.total")
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             } else { ProgressView("Counting words…").font(.caption) }
         }
@@ -246,7 +246,7 @@ struct BookVocabularyBadge: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.textSecondary)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("library.vocabulary.\(item.id)")
     }

@@ -82,7 +82,7 @@ struct OnboardingTip: View {
             }
             .accessibilityIdentifier("onboarding.got-it")
             Button("Skip tutorial") { skipped = true; presented = false }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
         }.padding(24)
     }
 

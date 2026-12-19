@@ -53,10 +53,11 @@ struct BookReaderView: View {
         VStack(spacing: 0) {
             if !compactPlayer && item.hasText && activeTrack?.alignmentStatus.hasTimedTranscript != true {
                 Text("Read and listen independently. Add synchronization from the ⋮ menu to follow the recording.")
-                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.vertical, 8)
+                    .font(.caption).foregroundStyle(Theme.textSecondary).padding(.horizontal, 24).padding(.vertical, 8)
             }
             transcriptContent
         }
+        .background(Theme.background)
         .safeAreaInset(edge: .bottom) { playerBar.readerSelectionDock(selection, makePreview: preview(for:)) }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
@@ -239,7 +240,7 @@ struct BookReaderView: View {
                         Spacer()
                         Text(time(activeTrack?.duration ?? 0))
                     }
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.textSecondary)
                     transport
                 }
             }

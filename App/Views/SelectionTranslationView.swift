@@ -24,27 +24,29 @@ struct SelectionTranslationView: View {
                 Section("Original") {
                     CopyableContentRow(value: preview.selectedText, label: "Copy original",
                                        identifier: "preview.copy-original") {
-                        Text(preview.selectedText).font(.title2.weight(.semibold)).textSelection(.enabled)
+                        Text(preview.selectedText).font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
+                            .textSelection(.enabled)
                     }
                     audioContent
-                }
+                }.themeRows()
                 Section(preview.cachedTranslation == nil ? "Context explanation" : "Translation") {
                     analysisContent
-                }
+                }.themeRows()
                 if preview.cachedTranslation == nil, let sentence = coordinator.sourceSentence {
                     Section("Source sentence") {
                         CopyableContentRow(value: sentence, label: "Copy source sentence",
                                            identifier: "preview.copy-source-sentence") {
-                            Text(sentence).textSelection(.enabled)
+                            Text(sentence).font(Theme.serif(.body)).foregroundStyle(Theme.readingText)
+                                .textSelection(.enabled)
                         }
-                    }
+                    }.themeRows()
                 } else if coordinator.contextUnavailable {
                     Section("Source context") {
                         Label("Context is unavailable", systemImage: "text.badge.xmark")
-                            .foregroundStyle(.secondary)
-                    }
+                            .foregroundStyle(Theme.textSecondary)
+                    }.themeRows()
                 }
-                Section("Source") { Text(preview.sourceTitle) }
+                Section("Source") { Text(preview.sourceTitle).font(Theme.serif(.body)) }.themeRows()
             }
             .nativeForm()
             .navigationTitle(saved ? "Added to Dictionary" : "Translate in Context")
@@ -108,16 +110,16 @@ struct SelectionTranslationView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Overall translation")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                         Text(translation).textSelection(.enabled)
                     }
                 }
             }
         case .failed(let message):
-            Text(AppLanguage.text(message)).foregroundStyle(.secondary)
+            Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary)
             if saved {
                 Text("The phrase is saved. Its translation will be added later.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
             if coordinator.failureCode == .missingConfiguration {
                 NavigationLink {
@@ -150,7 +152,7 @@ struct SelectionTranslationView: View {
                 }
             } else {
                 Label("Audio unavailable on this device", systemImage: "speaker.slash")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
         }
     }

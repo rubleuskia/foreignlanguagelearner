@@ -38,7 +38,7 @@ struct ContextWordExplanationView: View {
                         .id(row.input)
                     }
                     Text("Tap a word to explore its meaning.")
-                        .font(.caption).foregroundStyle(.secondary).padding(.top, 10)
+                        .font(.caption).foregroundStyle(Theme.textSecondary).padding(.top, 10)
                 }
             } else {
                 Text(explanation).textSelection(.enabled)
@@ -95,7 +95,7 @@ private struct ContextWordDisclosure: View {
             if isExpanded {
                 VStack(alignment: .leading, spacing: 12) {
                     if row.sourceWord != row.lemma {
-                        Text("\(row.sourceWord) → \(row.lemma)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(row.sourceWord) → \(row.lemma)").font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                     if let execution { TranslationRequestRouteView(settings: execution) }
                     if let result {
@@ -106,14 +106,14 @@ private struct ContextWordDisclosure: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(result.examples[index].phrase)
                                 Text(result.examples[index].translation)
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
                             }
                             .textSelection(.enabled)
                             .padding(.leading, 12)
                             .overlay(alignment: .leading) { Rectangle().fill(.quaternary).frame(width: 2) }
                         }
                     } else if let error {
-                        Text(AppLanguage.text(error)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(AppLanguage.text(error)).font(.subheadline).foregroundStyle(Theme.textSecondary)
                         Button("Retry", systemImage: "arrow.clockwise") { retry += 1 }
                             .buttonStyle(.borderless)
                     } else {

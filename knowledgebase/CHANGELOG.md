@@ -1,3 +1,29 @@
+## 2026-12-19 — Editorial theme on iOS
+
+- One set of semantic colour tokens (`App/Views/Theme.swift`): background,
+  surface, divider, primary/secondary/reading text, accent, on-accent,
+  selection and muted warm answer colours, each with a dark (#15130f page,
+  #e8b36a accent) and a warm-paper light variant. Increase Contrast strengthens
+  secondary text and dividers. The accent asset and app-wide tint use it.
+- The app follows the system appearance: the forced dark mode in Library, Book
+  details, Built-in library, Catalog, Import and Activity is removed.
+- Serif (system New York) for large navigation titles, book titles, the reading
+  text and practice phrases; interface text stays sans serif.
+- Library opens with the book being read: language and length, a large serif
+  title, where the reader stopped, a thin progress line and an accent
+  "Continue reading" button. Book rows use hairline dividers and muted badges.
+- Reader: warm page and reading text, accent selection and handles, themed
+  selection dock and "Added" toast. New words are marked with a dotted
+  secondary underline instead of yellow text; new words in an automatically
+  translated sentence get accent dots; with Differentiate Without Color new
+  words get a solid line. Words being learned are not underlined yet: the
+  reader has no per-word learning state to draw from.
+- Practice: serif phrase and context, a thin progress line, and equal-weight
+  muted warm Wrong/Right buttons. Translate in Context, Dictionary, Settings
+  and Activity take colours from the tokens without layout changes.
+- PROJECT.md's Library description is updated. No decision changed: this
+  implements direction 3 recorded on 2026-12-19.
+
 ## 2026-12-19 — Training answers match swipe sides; book deletion asks first
 
 - Practice swipes now match the answer buttons: swipe right = Right

@@ -94,15 +94,9 @@ enum ReaderTextHit {
         return manager.characterIndexForGlyph(at: glyph)
     }
 
-    /// Reading selections stay visible on a black page as well as on white.
-    static let selectionColor = UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.35, green: 0.62, blue: 1, alpha: 0.55)
-            : UIColor.systemBlue.withAlphaComponent(0.28)
-    }
-    static let handleColor = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.7, blue: 1, alpha: 1) : .systemBlue
-    }
+    /// Reading selections stay visible on the warm dark page as well as on paper.
+    static let selectionColor = Theme.UI.selection
+    static let handleColor = Theme.UI.accent
 }
 
 @MainActor final class BookSelectionOverlay: UIView {

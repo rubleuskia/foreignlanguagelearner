@@ -38,7 +38,7 @@ struct DictionaryView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
-            List {
+            List { Group {
                 Section {
                     if languages.count > 1 {
                         Picker("Source language", selection: $activeLanguage) {
@@ -51,7 +51,7 @@ struct DictionaryView: View {
                             Text("Source language")
                             Spacer()
                             Text(languages.first?.flaggedName ?? SourceLanguage.polish.flaggedName)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.textSecondary)
                         }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("source-language.current")
@@ -71,7 +71,7 @@ struct DictionaryView: View {
                             Text(AppLanguage.format("%d ready to repeat", entries.count(where: \.isReadyForReview)))
                                 .font(.title3.weight(.semibold))
                             Text("A short round from your saved expressions.")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
                             Button { learningLaunch = .quickStart } label: {
                                 Text("Quick start")
                                     .frame(maxWidth: .infinity, alignment: .center)
@@ -89,7 +89,7 @@ struct DictionaryView: View {
                             Button { selectedLevel = level } label: {
                                 VStack(spacing: 6) {
                                     Text(AppLanguage.text(LearningLevel.title(level))).font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Theme.textSecondary)
                                     Text(level == 1 || level == 4
                                          ? "\(entries.count(where: { $0.learningLevel == level }))"
                                          : "\(entries.count(where: { $0.learningLevel == level })) (\(entries.count(where: { $0.learningLevel == level && $0.isReadyForReview })))")
@@ -99,7 +99,7 @@ struct DictionaryView: View {
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 64)
                                 .padding(6)
-                                .background(selectedLevel == level ? Color.accentColor.opacity(0.12) : Color(uiColor: .tertiarySystemGroupedBackground),
+                                .background(selectedLevel == level ? Theme.accentWash : Theme.background,
                                             in: RoundedRectangle(cornerRadius: 14))
                             }
                             .buttonStyle(.plain)
@@ -121,7 +121,7 @@ struct DictionaryView: View {
                 } else {
                     if !learningEntries.isEmpty || selectedLevel != nil || readyOnly {
                         Section(selectedLevel.map { AppLanguage.format("In progress · Level %d", $0) } ?? AppLanguage.text("In progress")) {
-                            if learningEntries.isEmpty { Text(AppLanguage.text(readyOnly ? "No phrases ready to repeat" : "No phrases at this level")).foregroundStyle(.secondary) }
+                            if learningEntries.isEmpty { Text(AppLanguage.text(readyOnly ? "No phrases ready to repeat" : "No phrases at this level")).foregroundStyle(Theme.textSecondary) }
                             ForEach(learningEntries) { entry in
                                 entryButton(entry)
                             }
@@ -131,7 +131,7 @@ struct DictionaryView: View {
                     if selectedLevel == nil && !readyOnly {
                         Section("Learnt phrases") {
                             if learntEntries.isEmpty {
-                                Text("No learnt phrases yet").foregroundStyle(.secondary)
+                                Text("No learnt phrases yet").foregroundStyle(Theme.textSecondary)
                             } else {
                                 ForEach(learntEntries) { entry in
                                     entryButton(entry)
@@ -141,7 +141,7 @@ struct DictionaryView: View {
                         }
                     }
                 }
-            }
+            }.themeRows() }
         }
         .scrollContentBackground(.hidden)
         .background(NativeDesign.page)
@@ -198,12 +198,12 @@ private struct DictionaryRow: View {
                    !translation.isEmpty {
                     Text(translation)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(2)
                         .accessibilityIdentifier("dictionary.row-translation")
                 }
                 PhraseCooldownLabel(entry: entry)
-                Text(entry.sourceTitle).font(.caption).foregroundStyle(.secondary)
+                Text(entry.sourceTitle).font(.caption).foregroundStyle(Theme.textSecondary)
                 if entry.translationStatus != .ready {
                     Label(AppLanguage.text(statusText), systemImage: statusIcon).font(.caption).foregroundStyle(statusColor)
                 }
@@ -225,7 +225,7 @@ private struct DictionaryRow: View {
     private var statusIcon: String {
         switch entry.translationStatus { case .ready: "checkmark.circle.fill"; case .failed, .unsupported: "exclamationmark.triangle"; case .needsDownload: "arrow.down.circle"; case .translating: "ellipsis.circle"; case .pending: "clock" }
     }
-    private var statusColor: Color { entry.translationStatus == .ready ? .green : entry.translationStatus == .failed ? .red : .secondary }
+    private var statusColor: Color { entry.translationStatus == .ready ? Theme.accent : entry.translationStatus == .failed ? Theme.Answer.negativeText : Theme.textSecondary }
 }
 
 struct DictionaryEntryDetailView: View {
@@ -255,7 +255,7 @@ struct DictionaryEntryDetailView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 Section("Source phrase") {
                     if entry.phraseAudioStart != nil {
                         Picker("Audio", selection: $audioMode) {
@@ -291,10 +291,10 @@ struct DictionaryEntryDetailView: View {
                         }
                         if let source {
                             Text("\(formatTime(source.identity.range.lowerBound))–\(formatTime(source.identity.range.upperBound)) · \(source.itemTitle)")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Theme.textSecondary)
                         } else {
                             Label("Audio unavailable on this device", systemImage: "speaker.slash")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.textSecondary)
                         }
                     }
                 }
@@ -312,7 +312,7 @@ struct DictionaryEntryDetailView: View {
                                        identifier: "dictionary.copy-translation")
                         }
                     } else {
-                        Text("Translation is not available yet.").foregroundStyle(.secondary)
+                        Text("Translation is not available yet.").foregroundStyle(Theme.textSecondary)
                     }
                 }
                 if ContextSentenceExtractor.sentence(for: entry) != nil {
@@ -321,7 +321,7 @@ struct DictionaryEntryDetailView: View {
                             if let explanation = entry.contextTranslationText?.trimmingCharacters(in: .whitespacesAndNewlines),
                                !explanation.isEmpty {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text("Word explanations").font(.caption).foregroundStyle(.secondary)
+                                    Text("Word explanations").font(.caption).foregroundStyle(Theme.textSecondary)
                                         .accessibilityIdentifier("dictionary.context-words")
                                     ContextWordExplanationView(explanation: explanation, selectedText: entry.text,
                                         context: entry.contextText.flatMap { text in
@@ -334,7 +334,7 @@ struct DictionaryEntryDetailView: View {
                             }
                             if let candidate = entry.contextSelectedTranslationText {
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text("Overall translation").font(.caption).foregroundStyle(.secondary)
+                                    Text("Overall translation").font(.caption).foregroundStyle(Theme.textSecondary)
                                     Text(candidate.trimmingCharacters(in: .whitespacesAndNewlines))
                                         .textSelection(.enabled)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -356,7 +356,7 @@ struct DictionaryEntryDetailView: View {
                         }
                         .accessibilityIdentifier("dictionary.context-translate")
                         Text("Content words are explained in context; common function words are omitted from the breakdown. The overall translation includes the complete phrase. Existing manual or imported translations are preserved.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
 
                 }
@@ -417,12 +417,12 @@ struct DictionaryEntryDetailView: View {
                     }
                     if entry.translationStatus == .translating {
                         Label("On device · Apple Translation", systemImage: "iphone")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
                         Label("Translating now — this may take a moment.", systemImage: "hourglass")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                     }
                 }
-            }
+            }.themeRows() }
             .nativeForm()
             .navigationTitle("Dictionary entry")
             .toolbar {
@@ -512,7 +512,7 @@ struct DictionaryEntryDetailView: View {
               let length = entry.contextSelectionLength,
               let stringRange = Range(NSRange(location: location, length: length), in: text),
               let range = Range(stringRange, in: result) else { return result }
-        result[range].backgroundColor = .yellow.opacity(0.35)
+        result[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Theme.accent)
         result[range].font = .body.bold()
         return result
     }
@@ -581,18 +581,18 @@ struct DictionaryImportPreviewView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 Section("Mode") {
                     Text(AppLanguage.text(preview.mode.rawValue))
                     if preview.mode == .restore {
                         Text("Restores saved details and learning progress for matching entries. Other entries stay in the dictionary.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                     Text("Audio files are not included. Saved audio links work only while the original source book is available on this device.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
                     if preview.document.schemaVersion == 1 {
                         Text("This older backup does not contain word explanations, personal notes or audio links.")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Section("Changes") {
@@ -615,8 +615,8 @@ struct DictionaryImportPreviewView: View {
                         }
                     }
                 }
-                if preview.conflicts > 0 { Text("Conflicting local translations and entry identities will be kept unchanged.").foregroundStyle(.secondary) }
-            }
+                if preview.conflicts > 0 { Text("Conflicting local translations and entry identities will be kept unchanged.").foregroundStyle(Theme.textSecondary) }
+            }.themeRows() }
             .nativeForm()
             .navigationTitle("Import Preview")
             .toolbar {
@@ -650,11 +650,11 @@ struct DictionaryImportPreviewView: View {
 struct LearningLevelBadge: View {
     let level: Int
     private var color: Color {
+        // One warm hue that deepens with the level instead of four unrelated colours.
         switch level {
-        case 1: .orange
-        case 2: .blue
-        case 3: .purple
-        default: .green
+        case 1: Theme.textSecondary
+        case 2, 3: Theme.Answer.positiveText
+        default: Theme.accent
         }
     }
     var body: some View {
@@ -679,11 +679,11 @@ private struct PhraseCooldownLabel: View {
                       : AppLanguage.text("Ready to repeat"),
                       systemImage: remaining > 0 ? "clock" : "checkmark.circle")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("dictionary.cooldown")
             } else {
                 Label("Cooldown pending", systemImage: "clock")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
             }
         }
     }
