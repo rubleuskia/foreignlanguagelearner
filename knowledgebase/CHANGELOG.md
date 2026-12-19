@@ -1,3 +1,14 @@
+## 2026-12-19 — Worker image builds again after the exam admin projects
+
+- `alignment-image` failed in `dotnet publish` of the book worker (CS0234 for
+  `ForeignLanguageLearner.Exams.Authoring` / `.Packages`): since #126
+  `Exams.Storage` references both projects, but the worker Dockerfile and
+  `.dockerignore` did not copy them or the linked `backend/exams/exam.schema.json`.
+- Both projects and the schema are now in the worker build context. A Release
+  test walks the `ProjectReference` closure of `PrivateCloud` and fails when a
+  project or linked file is missing from the Dockerfile or `.dockerignore`.
+- No decision or project overview changed.
+
 ## 2026-12-19 — Reader top bar is one row with an "Aa" menu
 
 - The row under the reader's navigation bar (Auto translate switch, new-words

@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Xunit;
 
 namespace ForeignLanguageLearner.Release.Tests;
@@ -49,4 +50,39 @@ public sealed class WorkerImageTests
     [Fact]
     public void ContractReportRequiresItsFields() =>
         Assert.ThrowsAny<System.Text.Json.JsonException>(() => WorkerContractReport.Parse("""{"contracts":[]}"""));
+
+    [Fact]
+    public void DockerfileCopiesEveryProjectTheBookWorkerReferences()
+    {
+        var root = RepositoryRoot();
+        var dockerfile = File.ReadAllText(Path.Combine(root, "tools/subtitle-aligner/worker/Dockerfile"));
+        var ignore = File.ReadAllLines(Path.Combine(root, ".dockerignore"));
+        var pending = new Stack<string>([Path.Combine(root, "backend/dotnet/ForeignLanguageLearner.PrivateCloud/ForeignLanguageLearner.PrivateCloud.csproj")]);
+        var seen = new HashSet<string>();
+        while (pending.TryPop(out var project))
+        {
+            if (!seen.Add(project)) continue;
+            var directory = Path.GetDirectoryName(project)!;
+            var relative = Path.GetRelativePath(root, directory).Replace('\\', '/');
+            Assert.Contains($"COPY {relative} {relative}\n", dockerfile);
+            Assert.Contains($"!{relative}/**", ignore);
+            foreach (var reference in XDocument.Load(project).Descendants("ProjectReference"))
+                pending.Push(Path.GetFullPath(Path.Combine(directory, reference.Attribute("Include")!.Value)));
+            foreach (var linked in XDocument.Load(project).Descendants("None").Select(item => item.Attribute("Include")!.Value)
+                         .Where(include => include.StartsWith("../", StringComparison.Ordinal)))
+            {
+                var file = Path.GetRelativePath(root, Path.GetFullPath(Path.Combine(directory, linked))).Replace('\\', '/');
+                Assert.Contains($"COPY {file} {file}\n", dockerfile);
+                Assert.Contains($"!{file}", ignore);
+            }
+        }
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "global.json")) && Directory.Exists(Path.Combine(directory.FullName, "backend")))
+                return directory.FullName;
+        throw new DirectoryNotFoundException("Repository root not found");
+    }
 }

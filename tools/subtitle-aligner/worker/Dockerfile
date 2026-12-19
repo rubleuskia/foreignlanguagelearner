@@ -9,7 +9,10 @@ COPY global.json Directory.Build.props Directory.Build.targets ./
 COPY backend/dotnet/ForeignLanguageLearner.Alignment backend/dotnet/ForeignLanguageLearner.Alignment
 COPY backend/dotnet/ForeignLanguageLearner.Cloud backend/dotnet/ForeignLanguageLearner.Cloud
 COPY backend/dotnet/ForeignLanguageLearner.Exams backend/dotnet/ForeignLanguageLearner.Exams
+COPY backend/dotnet/ForeignLanguageLearner.Exams.Authoring backend/dotnet/ForeignLanguageLearner.Exams.Authoring
+COPY backend/dotnet/ForeignLanguageLearner.Exams.Packages backend/dotnet/ForeignLanguageLearner.Exams.Packages
 COPY backend/dotnet/ForeignLanguageLearner.Exams.Storage backend/dotnet/ForeignLanguageLearner.Exams.Storage
+COPY backend/exams/exam.schema.json backend/exams/exam.schema.json
 COPY backend/dotnet/ForeignLanguageLearner.PrivateCloud backend/dotnet/ForeignLanguageLearner.PrivateCloud
 RUN dotnet publish backend/dotnet/ForeignLanguageLearner.PrivateCloud -c Release -r linux-x64 \
     --self-contained -p:LambdaPackage=true -o /opt/book-worker
