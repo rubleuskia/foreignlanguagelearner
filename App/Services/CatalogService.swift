@@ -43,6 +43,16 @@ extension CloudAlignmentService {
     }
 }
 
+extension Error {
+    /// Task cancellation surfaces from URLSession as `URLError(.cancelled)`, whose system text ("cancelled", "anulowane", …)
+    /// is not an error for the user: SwiftUI cancels `.task` work whenever a view disappears or re-renders.
+    var isCancellation: Bool {
+        if self is CancellationError { return true }
+        let error = self as NSError
+        return error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
+    }
+}
+
 @MainActor @Observable final class CatalogModel {
     static let shared = CatalogModel()
     struct Pending: Codable { let book: CatalogBook; var job: CloudAlignmentJob }
@@ -117,7 +127,7 @@ extension CloudAlignmentService {
             snapshot.catalog = collected; snapshot.catalogDate = date
             display()
             return true
-        } catch is CancellationError { return false }
+        } catch where error.isCancellation { return false }
         catch { if !Task.isCancelled { self.error = error.localizedDescription }; return false }
     }
     private func refreshReady(force: Bool, at date: Date) async -> Bool {
@@ -129,7 +139,7 @@ extension CloudAlignmentService {
             // Preserve already visible first-load pages while the catalog is still arriving.
             books = ready.map(CatalogBook.ready) + books.filter { $0.prepared == nil }
             return true
-        } catch is CancellationError { return false }
+        } catch where error.isCancellation { return false }
         catch { if !Task.isCancelled { legacyError = error.localizedDescription }; return false }
     }
     func start(_ book: CatalogBook) async {
@@ -140,6 +150,7 @@ extension CloudAlignmentService {
             pending[book.id] = .init(book: book, job: job)
             try save()
             automatic.insert(book.id)
+        } catch where error.isCancellation {
         } catch { self.error = error.localizedDescription }
     }
     func suspendAutomaticDownloads() { automatic.removeAll() }
@@ -158,7 +169,7 @@ extension CloudAlignmentService {
             do {
                 if !value.job.terminal { value.job = try await service.status(value.job.id); pending[id] = value; try save() }
                 if value.job.succeeded, automatic.contains(id) { await download(value.book, context: context) }
-            } catch is CancellationError { return }
+            } catch where error.isCancellation { return }
             catch { self.error = error.localizedDescription }
         }
     }
@@ -175,7 +186,7 @@ extension CloudAlignmentService {
             }
             defer { try? FileManager.default.removeItem(at: url) }
             _ = try await CatalogImporter.commit(url, book: book, context: context)
-        } catch is CancellationError { }
+        } catch where error.isCancellation { }
         catch { self.error = error.localizedDescription }
     }
 }
