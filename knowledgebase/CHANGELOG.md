@@ -1,3 +1,9 @@
+## 2026-12-19 — Catalog no longer shows "cancelled" as an error
+
+- A catalog screen showed the system text for a cancelled request
+  ("anulowane", "cancelled") in red when SwiftUI cancelled its polling.
+  URLSession cancellation is now treated like task cancellation.
+
 ## 2026-12-19 — Catalog refreshes itself
 
 - The Wolne Lektury catalog refreshes every Monday at 03:00 UTC instead of only on

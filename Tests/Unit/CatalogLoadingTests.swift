@@ -46,6 +46,17 @@ final class CatalogLoadingTests: XCTestCase {
         XCTAssertEqual(counts.0, 0); XCTAssertEqual(counts.1, 0)
         XCTAssertNil(model.error)
     }
+    @MainActor func testCancelledRequestIsNotShownAsAnError() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let model = CatalogModel(browser: Browser(pages: [.failure(URLError(.cancelled))], failReady: true),
+            cache: CatalogCache(directory: root), directory: root)
+        await model.reload()
+        XCTAssertNil(model.error)
+        XCTAssertTrue(URLError(.cancelled).isCancellation)
+        XCTAssertTrue(CancellationError().isCancellation)
+        XCTAssertFalse(URLError(.notConnectedToInternet).isCancellation)
+    }
+
     @MainActor func testStaleCacheRemainsVisibleWhenOffline() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
         let cache = CatalogCache(directory: root)
