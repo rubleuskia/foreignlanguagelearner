@@ -19,7 +19,7 @@ switch (args)
         _ = new ExamWebStack(app, "ForeignLanguageLearnerExamWebTest", new StackProps
         {
             Env = environment, Description = "Isolated test website and .NET exam API; does not modify operator resources",
-        }, Code.FromAsset(Path.GetFullPath(RequireContext("examWebLambdaZip"))), RequireContext("examWebDomainPrefix"), WorkspacePath("web", "exams"));
+        }, Code.FromAsset(Path.GetFullPath(RequireContext("examWebLambdaZip"))), RequireContext("examWebDomainPrefix"), WorkspacePath("web"));
         break;
     case ["alignment"]:
         var requestedRegion = Context("region") ?? System.Environment.GetEnvironmentVariable("CDK_DEFAULT_REGION") ?? environment.Region;
