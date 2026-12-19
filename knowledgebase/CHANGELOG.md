@@ -9,7 +9,10 @@
 - Added `docs/UI_PLAYBOOK.md`: manual UI scenarios from first launch through
   adding to the dictionary and practice, with accessibility identifiers,
   fixtures and an ergonomics checklist.
-- Documentation only: no app behaviour, decision or project overview changed.
+- Verified on the iOS simulator and recorded the decisions: reader selection
+  separated from actions (select, extend, then act), editorial visual direction,
+  accepted training and first-run proposals. Documentation only: no app
+  behaviour changed.
 
 ## 2026-12-19 — Catalog no longer shows "cancelled" as an error
 

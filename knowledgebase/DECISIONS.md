@@ -1,3 +1,17 @@
+## iOS reader selection, visual direction and first-run flow (2026-12-19)
+
+Reader selection separates selecting from acting: a tap selects a word without
+opening anything, taps on adjacent words and the handles extend or shrink the
+selection into a phrase (with a one-tap suggestion for fixed expressions), and
+only an explicit dock button acts. "Add to dictionary" saves at once with an
+undo toast and must succeed even when contextual translation is unavailable.
+The player and the selection actions share one bottom dock. The app adopts the
+editorial visual direction: the book being read is the centre of the home
+screen, without daily goals, streaks or phrase counters. The proposed training
+card (swipe right = remembered, buttons pinned to the bottom) and the first-run
+flow (language, level, first book) are accepted. See
+[MOBILE_UX_REDESIGN.md](../docs/MOBILE_UX_REDESIGN.md).
+
 ## Mandatory alignment scale-to-zero for .NET AWS rollout (2026-12-18)
 
 The production migration must not retain an idle ECS Fargate worker. No runnable
