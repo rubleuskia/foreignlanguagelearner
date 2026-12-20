@@ -78,9 +78,6 @@ struct CloudPKCE: Sendable {
     }
 }
 
-extension Data {
-    fileprivate var base64URLEncoded: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
-}
 
 actor CloudSession {
     static let shared = CloudSession()

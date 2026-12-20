@@ -11,7 +11,7 @@ struct BookVocabularySummary: Equatable, Sendable {
 /// All SQL, source I/O and tokenization are confined to this actor, never the UI executor.
 actor VocabularyIndex {
     nonisolated static var defaultURL: URL {
-        URL.applicationSupportDirectory.appending(path: "VocabularyIndex/index-v1.sqlite")
+        ProfileStorage.url(.vocabularyIndex).appending(path: "index-v1.sqlite")
     }
     private let url: URL?
     private var database: VocabularyDatabase?

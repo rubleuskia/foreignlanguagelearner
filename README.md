@@ -23,6 +23,8 @@ For a physical device, set your development team in Xcode and use a registered b
 
 Debug builds use `App/PersonalTeam.entitlements` (no restricted capabilities), so a free Personal Team can sign local device builds. Release builds retain Sign in with Apple and require an Apple Developer Program team. Native Apple reauthentication/recovery is available only in a build signed with that capability; use a paid team and the Release configuration when testing it. Browser-based cloud login still requires the separately configured Apple web service. After updating signing settings, run `bash scripts/bootstrap.sh`, reopen the project, select your team, and build again.
 
+Google sign-in and per-account local storage need an iOS OAuth client ID in `GOOGLE_OAUTH_CLIENT_ID` (`project.yml`); without it the app runs as guest only. See [accounts](docs/ACCOUNTS.md).
+
 If a newly added Swift type is reported as missing, regenerate the ignored Xcode project with `bash scripts/bootstrap.sh` before changing imports or access control. See [generated project drift prevention](docs/PREVENTING_GENERATED_PROJECT_DRIFT.md) for the diagnosis and workflow.
 
 ## Generate subtitles from a book and audio

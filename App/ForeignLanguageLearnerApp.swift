@@ -5,8 +5,7 @@ import SwiftData
 struct ForeignLanguageLearnerApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppLanguage.key) private var selectedLanguage = "ru"
-    @State private var readingVocabulary = ReadingVocabularyStore(indexURL: ProcessInfo.processInfo.arguments.contains("--uitesting") ? nil : VocabularyIndex.defaultURL)
-    @State private var translationCoordinator = DictionaryTranslationCoordinator()
+    @State private var account = AccountModel.shared
     private let liveContextAnalysisService = ContextAnalysisService()
     private var contextAnalysisService: any ContextAnalysisServing {
         #if DEBUG
@@ -48,18 +47,31 @@ struct ForeignLanguageLearnerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView().task { CloudAccountModel.shared.start() }.onChange(of: scenePhase) { _, phase in
+            profileContent.task { CloudAccountModel.shared.start() }.onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await CloudAccountModel.shared.checkIdentity() } }
             }.environment(\.locale, Locale(identifier:
                 ProcessInfo.processInfo.arguments.contains("--uitesting") &&
                 !ProcessInfo.processInfo.arguments.contains("--test-russian-ui")
                     ? "en" : AppLanguage.resolved(selectedLanguage)))
         }
-            .modelContainer(for: [LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self, ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self], inMemory: ProcessInfo.processInfo.arguments.contains("--uitesting"))
-            .environment(translationCoordinator)
-            .environment(readingVocabulary)
-            .environment(\.contextAnalysisService, contextAnalysisService)
-            .environment(\.wordExplanationService, wordExplanationService)
+    }
+
+    /// One profile at a time: switching accounts rebuilds the whole tree on the new profile's store.
+    @ViewBuilder private var profileContent: some View {
+        if let session = account.session {
+            ContentView()
+                .id(session.profileID)
+                .modelContainer(session.container)
+                .environment(session.translationCoordinator)
+                .environment(session.readingVocabulary)
+                .environment(\.contextAnalysisService, contextAnalysisService)
+                .environment(\.wordExplanationService, wordExplanationService)
+        } else if let error = account.openError {
+            ContentUnavailableView(AppLanguage.text("Could not open the library"), systemImage: "exclamationmark.triangle",
+                                   description: Text(error))
+        } else {
+            ProgressView(AppLanguage.text("Switching account…"))
+        }
     }
 }
 

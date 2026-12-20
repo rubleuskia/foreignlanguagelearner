@@ -13,7 +13,7 @@ actor MediaImportService {
     }
 
     static func directory(for id: UUID) -> URL {
-        URL.applicationSupportDirectory.appending(path: "Library/\(id.uuidString)", directoryHint: .isDirectory)
+        ProfileStorage.url(.library).appending(path: id.uuidString, directoryHint: .isDirectory)
     }
 
     func importFiles(media: URL, transcript: URL) async throws -> Imported {

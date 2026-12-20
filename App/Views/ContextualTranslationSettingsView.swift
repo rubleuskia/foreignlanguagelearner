@@ -25,6 +25,7 @@ struct ContextualTranslationSettingsView: View {
 
     var body: some View {
         Form { Group {
+            AccountSection()
             Section("Interface language") {
                 Picker("Interface language", selection: $interfaceLanguage) {
                     Text("Русский").tag("ru")

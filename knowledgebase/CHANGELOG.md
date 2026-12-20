@@ -1,3 +1,14 @@
+## 2026-12-20 — Google sign-in and per-account storage
+
+- Settings → Account: Sign in with Google, Switch Google account, Sign out. Google OAuth with PKCE in the
+  system sheet, no SDK or client secret, checked on the device; no Google tokens are stored. Configure with
+  `GOOGLE_OAUTH_CLIENT_ID` in `project.yml`; empty means guest only.
+- Each account has its own store, book files, vocabulary index, caches and learning preferences on the device;
+  the guest keeps the original layout, so existing data stays guest data.
+- On the first sign-in to an account without data, if the guest has learning data and no transfer happened on
+  the device yet, the app offers once to move guest data into the account (all-or-nothing).
+- Decision recorded in DECISIONS.md; PROJECT.md updated. See docs/ACCOUNTS.md.
+
 ## 2026-12-20 — Book queue: the idle controller deletes pointers to finished jobs (decision recorded in DECISIONS.md)
 
 - Prod incident: from 2026-12-19 10:24 UTC the `BooksQueueAge` alarm stayed in ALARM with one
@@ -17,7 +28,6 @@
   only; it still never sends messages, and scaling decisions still never read SQS.
 - After deploying, the stale message in prod is deleted by the first idle reconciliation; no
   manual queue cleanup is needed.
-
 ## 2026-12-19 — Dictionary and exercises redesigned (decision recorded in DECISIONS.md)
 
 - Dictionary: search, a filter (All / Learning / Ready / Learnt), phrases grouped
@@ -51,7 +61,6 @@
 - Learnt phrases come back for a check every 30 days; a right answer keeps
   level 4 and restarts the 30 days.
 - Russian strings for every new text. Unit and UI tests updated.
-
 ## 2026-12-19 — Worker image no longer contains the operator API and exams
 
 - `alignment-image` failed in `dotnet publish` (CS0234 for

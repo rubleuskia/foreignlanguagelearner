@@ -58,7 +58,7 @@ actor BookImportService {
     }
 
     static var stagingRoot: URL {
-        URL.applicationSupportDirectory.appending(path: "ImportStaging", directoryHint: .isDirectory)
+        ProfileStorage.url(.importStaging)
     }
 
     /// Stage independent resources using the same checked prepare/commit path as ZIP books.
@@ -597,6 +597,6 @@ struct ImportJournal: Codable, Sendable {
     let itemID: UUID
     let state: State
 
-    static var root: URL { URL.applicationSupportDirectory.appending(path: "ImportJournals", directoryHint: .isDirectory) }
+    static var root: URL { ProfileStorage.url(.importJournals) }
     static func url(for id: UUID) -> URL { root.appending(path: "\(id.uuidString).json") }
 }

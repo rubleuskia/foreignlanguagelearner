@@ -31,6 +31,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ExamWebBaseURL</key>
 	<string>$(EXAM_WEB_BASE_URL)</string>
+	<key>GoogleOAuthClientID</key>
+	<string>$(GOOGLE_OAUTH_CLIENT_ID)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

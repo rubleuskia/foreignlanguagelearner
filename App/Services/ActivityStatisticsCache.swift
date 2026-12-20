@@ -93,9 +93,13 @@ struct ActivityDashboardReport: Sendable {
 /// Existing snapshots stay unchanged until an explicit pull-to-refresh succeeds.
 actor ActivityStatisticsCache {
     typealias Loader = @Sendable (ModelContainer) async throws -> ActivitySnapshot
-    static let shared = ActivityStatisticsCache(cacheURL: ProcessInfo.processInfo.arguments.contains("--uitesting") ? nil : defaultURL)
+    static let shared: ActivityStatisticsCache = {
+        if ProcessInfo.processInfo.arguments.contains("--uitesting") { return ActivityStatisticsCache() }
+        return ActivityStatisticsCache(cacheURL: { ActivityStatisticsCache.defaultURL })
+    }()
+    /// Statistics derive from the active profile's store, so the cache lives in that profile's Caches root.
     static var defaultURL: URL {
-        URL.cachesDirectory.appending(path: "Activity/statistics-v1.json")
+        ProfileStorage.url(ProfileStorage.CacheItem.activity).appending(path: "statistics-v1.json")
     }
 
     private struct Stored: Codable, Sendable {
@@ -108,13 +112,13 @@ actor ActivityStatisticsCache {
         let force: Bool
         let task: Task<Stored, Error>
     }
-    private let cacheURL: URL?
+    private let cacheURL: (@Sendable () -> URL)?
     private let loader: Loader
     private var stored: Stored?
     private var flight: Flight?
     private var reports: [ActivityReportRequest: ActivityDashboardReport] = [:]
 
-    init(cacheURL: URL? = nil, loader: @escaping Loader = { try await ActivitySnapshot.load(container: $0) }) {
+    init(cacheURL: (@Sendable () -> URL)? = nil, loader: @escaping Loader = { try await ActivitySnapshot.load(container: $0) }) {
         self.cacheURL = cacheURL
         self.loader = loader
     }
@@ -130,6 +134,11 @@ actor ActivityStatisticsCache {
         if reports.count >= 96 { reports.removeAll(keepingCapacity: true) }
         reports[key] = report
         return report
+    }
+
+    /// Forgets the previous profile's statistics; a late in-flight result is ignored.
+    func reset() {
+        flight?.task.cancel(); flight = nil; stored = nil; reports.removeAll()
     }
 
     func languages() -> [String] { stored?.snapshot.languageCodes ?? [] }
@@ -148,7 +157,7 @@ actor ActivityStatisticsCache {
             if force && !flight.force { return try await data(container: container, force: true) }
             return value
         }
-        let cacheURL = self.cacheURL, loader = self.loader
+        let cacheURL = self.cacheURL?(), loader = self.loader
         let task = Task.detached {
             if !force, let cacheURL, let data = try? Data(contentsOf: cacheURL),
                let cached = try? JSONDecoder().decode(Stored.self, from: data), cached.version == 1 {

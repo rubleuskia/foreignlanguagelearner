@@ -5,8 +5,8 @@ struct LibraryDeleteTransaction: Codable, Sendable {
     let transactionID: UUID
     let itemID: UUID
 
-    static var trashRoot: URL { URL.applicationSupportDirectory.appending(path: "LibraryTrash", directoryHint: .isDirectory) }
-    static var journalRoot: URL { URL.applicationSupportDirectory.appending(path: "DeleteJournals", directoryHint: .isDirectory) }
+    static var trashRoot: URL { ProfileStorage.url(.libraryTrash) }
+    static var journalRoot: URL { ProfileStorage.url(.deleteJournals) }
     var trashURL: URL { Self.trashRoot.appending(path: transactionID.uuidString, directoryHint: .isDirectory) }
     var journalURL: URL { Self.journalRoot.appending(path: "\(transactionID.uuidString).json") }
 }
