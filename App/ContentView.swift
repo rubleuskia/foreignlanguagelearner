@@ -16,7 +16,7 @@ struct ContentView: View {
     @State private var showingBookImport = false
     @State private var showingCloudAlignment = false
     @State private var errorMessage: String?
-    @State private var makingExample = false
+    @State private var showingFreeLibrary = false
 
     var body: some View {
         TabView {
@@ -24,8 +24,7 @@ struct ContentView: View {
                 .tabItem { Label("Library", systemImage: "books.vertical") }
             CatalogNavigationView()
                 .tabItem { Label("Catalog", systemImage: "square.grid.2x2") }
-            ExamsNavigationView()
-                .tabItem { Label(AppLanguage.text("Exams"), systemImage: "doc.text") }
+            // The first release ships without Exams; ExamsNavigationView returns to the tab bar later.
             NavigationStack { DictionaryView() }
                 .tabItem { Label("Dictionary", systemImage: "book.closed") }
             NavigationStack { ActivityDashboardView() }
@@ -78,16 +77,14 @@ struct ContentView: View {
                     ContentUnavailableView {
                         Label("Your library is empty", systemImage: "books.vertical")
                     } description: {
-                        Text("Read a text, listen to audio, or bring an entire audiobook. Add missing files later.")
+                        Text("Start with The Little Prince: open the library, download Mały Książę and we will show you every button while you read.")
                     } actions: {
-                        Button("Add book", systemImage: "plus") { showingBookImport = true }
+                        Button("Open the library", systemImage: "books.vertical.fill") { showingFreeLibrary = true }
                             .nativePrimaryAction()
-                            .accessibilityIdentifier("library.upload")
-                        Button("Try an example", systemImage: "sparkles") { addExample() }
+                            .accessibilityIdentifier("library.start-tutorial")
+                        Button("Add your own book", systemImage: "plus") { showingBookImport = true }
                             .nativeSecondaryAction()
-                            .disabled(makingExample)
-                            .accessibilityIdentifier("library.example")
-                        if makingExample { ProgressView("Preparing example…") }
+                            .accessibilityIdentifier("library.upload")
                     }
                 } else {
                     BookLibraryShelf(items: items, recent: continueReadingItem,
@@ -122,6 +119,7 @@ struct ContentView: View {
                 }
             }
             .navigationDestination(item: $featuredReader) { reader(for: $0) }
+            .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
             .sheet(isPresented: $showingImport) { ImportItemView() }
             .sheet(isPresented: $showingBookImport) { BookImportView() }
             .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
@@ -189,15 +187,6 @@ struct ContentView: View {
                 : AppLanguage.format("%d parts · %d transcript segments", item.parts.count, item.segments.count)
         }
         return AppLanguage.format("%d tracks · %d min · %@", item.tracks.count, Int(item.duration / 60), AppLanguage.text(item.resourceStatus))
-    }
-
-    private func addExample() {
-        makingExample = true
-        Task {
-            defer { makingExample = false }
-            do { featuredReader = try await DemoBookService.add(context: context) }
-            catch { errorMessage = error.localizedDescription }
-        }
     }
 
     private func seedLearningUXFixtureIfNeeded() {

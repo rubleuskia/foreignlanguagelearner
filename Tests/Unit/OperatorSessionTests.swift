@@ -93,12 +93,22 @@ final class OperatorSessionTests: XCTestCase {
         let session = OperatorSession(clientID: "client", store: store, client: auth)
         let apiClient = LibraryHTTPClient([.success(try response([:], status: 401)),
             .success(try response(["books": []]))])
-        let books = try await BuiltinLibraryService(authentication: session, client: apiClient).books()
-        XCTAssertTrue(books.isEmpty)
+        let listing = try await BuiltinLibraryService(authentication: session, client: apiClient).books()
+        XCTAssertTrue(listing.books.isEmpty); XCTAssertTrue(listing.signedIn)
         let requests = await apiClient.requests
         XCTAssertEqual(requests.map { $0.value(forHTTPHeaderField: "Authorization") }, ["Bearer old-access", "Bearer new-access"])
         let refreshCount = await auth.requests.count
         XCTAssertEqual(refreshCount, 1)
+    }
+    func testSignedOutLibraryListsFreeBooksWithoutAuthorization() async throws {
+        let session = OperatorSession(clientID: "client", store: LibraryMemoryStore(nil), client: LibraryHTTPClient([]))
+        let apiClient = LibraryHTTPClient([.success(try response(["books": [[
+            "id": "saint-exupery-maly-ksiaze", "title": "Mały Książę", "language": "pl", "bytes": 1, "sha256": "x"]]]))])
+        let listing = try await BuiltinLibraryService(authentication: session, client: apiClient).books()
+        XCTAssertEqual(listing.books.map(\.id), ["saint-exupery-maly-ksiaze"]); XCTAssertFalse(listing.signedIn)
+        let requests = await apiClient.requests
+        XCTAssertEqual(requests.map { $0.url?.path() }, ["/v1/library/free-books"])
+        XCTAssertNil(requests.first?.value(forHTTPHeaderField: "Authorization"))
     }
     func testSecond401DoesNotLoopAnd403DoesNotRefresh() async throws {
         for status in [401, 403] {

@@ -67,7 +67,7 @@ the release pipeline are deferred in [DEFERRED_DECISIONS.md](DEFERRED_DECISIONS.
 
 ## Practice navigation
 
-The main tabs are Library, Catalog, Exams, Dictionary and Activity. Open Practice from
+The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Mały Książę, which runs a guided tour of every reader button. Open Practice from
 the Dictionary toolbar for listening, saved rounds, round setup and cooldown
 settings. Dictionary also retains its quick start and Learn actions.
 

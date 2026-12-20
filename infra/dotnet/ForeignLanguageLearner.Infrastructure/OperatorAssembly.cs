@@ -41,6 +41,9 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
             LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,
+            FreeLibraryBooks = context.Optional("freeLibraryBooks") is { } free
+                ? free.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                : OperatorOptions.DefaultFreeLibraryBooks,
         }, zones);
     }
 }

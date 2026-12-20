@@ -43,6 +43,15 @@ chapter counts and content fingerprints directly from the source packages. Unkno
 downloadable with a generic cover and their available metadata. Add verified author information to
 the metadata file when publishing new books; the app does not scrape web pages at runtime.
 
+## Free books without sign-in
+
+`GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download` have no JWT authorizer. They serve
+only the IDs in the operator Lambda's `FREE_LIBRARY_BOOKS` (CDK context `freeLibraryBooks`, comma-separated;
+default `saint-exupery-maly-ksiaze`), from the same catalog and with the same 15-minute presigned URLs. The
+app uses them when no operator is signed in, so the first-run tutorial book downloads without an account.
+The anonymous routes share the operator stage throttle (burst 4, rate 2) and the handler's reserved
+concurrency of 2.
+
 ## Storage and publishing
 
 `infra/book-library-storage.json` owns the independent retained storage stack

@@ -27,6 +27,7 @@ enum OnboardingPreferences {
     static let generationKey = "onboarding.generation"
     static func reset(_ defaults: UserDefaults = .standard) {
         for step in OnboardingStep.allCases { defaults.removeObject(forKey: step.key) }
+        for stage in GuidedTour.Stage.allCases { defaults.removeObject(forKey: stage.key) }
         defaults.removeObject(forKey: skippedKey)
         defaults.set(defaults.integer(forKey: generationKey) + 1, forKey: generationKey)
     }

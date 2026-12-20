@@ -24,15 +24,47 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertTrue(app.textViews["reader.transcript"].exists)
     }
 
-    @MainActor func testExampleOpensReaderWithoutCloudSetup() {
+    @MainActor func testEmptyLibraryLeadsToTheLittlePrinceWithoutExams() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting"]
+        app.launchArguments = ["--uitesting", "--builtin-library-fixture"]
         app.launch()
-        app.buttons["library.example"].tap()
-        XCTAssertTrue(app.textViews["reader.transcript"].waitForExistence(timeout: 30))
-        XCTAssertFalse(app.secureTextFields["OpenAI API key"].exists)
-        capture(app, name: "Example reading")
+        XCTAssertFalse(app.tabBars.buttons["Exams"].exists)
+        app.buttons["library.start-tutorial"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["builtin.featured"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Mały Książę"].exists)
+        capture(app, name: "Free library with the tutorial book")
+    }
+
+    @MainActor func testTutorialBookTourWalksThroughReaderButtons() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture", "--onboarding-fixture", "--tutorial-book-fixture"]
+        app.launch()
+        let book = app.staticTexts["Combined example"].firstMatch
+        for _ in 0..<8 where !book.exists || !book.isHittable { app.swipeUp() }
+        book.tap()
+        app.buttons["book.continue"].tap()
+        let next = app.buttons["tour.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        capture(app, name: "Tour first step")
+        var steps = 0
+        while next.waitForExistence(timeout: 3), steps < 12 {
+            next.tap(); steps += 1
+        }
+        XCTAssertEqual(steps, 8) // play, position, chapters, speed, Aa, ✓, ⋮, tap a word
+        XCTAssertFalse(app.buttons["onboarding.got-it"].exists)
+        let transcript = app.textViews["reader.transcript"]
+        XCTAssertTrue(transcript.exists)
+        // The second stage follows the first tapped word and walks through the selection dock.
+        // "day" on the first line of "A new day begins."
+        transcript.staticTexts.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 70, dy: 13)).tap()
+        XCTAssertTrue(app.staticTexts["reader.selection.text"].waitForExistence(timeout: 5))
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        capture(app, name: "Tour selection dock")
+        var dockSteps = 0
+        while next.waitForExistence(timeout: 3), dockSteps < 8 { next.tap(); dockSteps += 1 }
+        XCTAssertGreaterThanOrEqual(dockSteps, 4) // add, explain, copy, close; listen and sentence when available
     }
 
     @MainActor func testWizardExplainsFourInputsAndKeepsCommitUnavailableWithoutFiles() {

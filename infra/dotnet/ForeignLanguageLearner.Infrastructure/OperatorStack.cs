@@ -17,6 +17,9 @@ internal sealed record OperatorOptions
     public required int DailyModelLimit { get; init; }
     public required string OpenAiSecretArn { get; init; }
     public required bool AlignmentEnabled { get; init; }
+    /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
+    public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
+    public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["saint-exupery-maly-ksiaze"];
 }
 
 /// <summary>
@@ -43,6 +46,8 @@ internal sealed class OperatorStack : Stack
         if (options.DailyModelLimit is < 1 or > 1000) throw new ArgumentException("dailyModelLimit must be 1..1000");
         if (!Regex.IsMatch(options.OpenAiSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
             throw new ArgumentException("openaiSecretArn must be a complete secret ARN in the selected project and Region");
+        if (options.FreeLibraryBooks.Any(book => !Regex.IsMatch(book, @"\A[a-z0-9-]{1,120}\z")))
+            throw new ArgumentException("freeLibraryBooks must be comma-separated library book IDs");
         var signIn = new OperatorSignIn(this, options);
         Table = OperatorStorage.Requests(this);
         var syncReports = OperatorStorage.SyncReports(this);
