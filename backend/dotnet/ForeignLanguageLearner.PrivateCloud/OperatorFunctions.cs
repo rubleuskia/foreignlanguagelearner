@@ -51,6 +51,8 @@ internal static class OperatorFunctions
                 "POST /v1/context-analyses" => await Submit("context"),
                 "POST /v1/word-explanations" => await Submit("word"),
                 "POST /v1/exam-assessments" => await Submit("exam_assessment"),
+                "POST /v1/sync-reports" => Respond(201, await new SyncReportRepository(Dynamo, Required("SYNC_REPORTS_TABLE"))
+                    .Store(owner, SyncReportValidator.Read(request.Body(SyncReportValidator.MaximumBodyBytes)), Now(), cancellation)),
                 // The exam API (Exams.Storage) builds its own response documents.
                 { } route when IsExamRoute(route) => Respond(200, await ExamHttpApi.Route(Exams(), request, owner, cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),

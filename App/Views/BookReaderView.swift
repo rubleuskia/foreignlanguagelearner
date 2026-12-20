@@ -37,6 +37,7 @@ struct BookReaderView: View {
     @State private var openedRevision = ""
     @State private var selecting = false
     @State private var showAudioTip = false
+    @State private var syncReport: SyncReport?
     private let timingUpdates = WordTimingUpdateService()
 
     private var activeTrack: LearningTrack? { item.tracks.first { $0.id == playback.activeTrackID } }
@@ -119,6 +120,9 @@ struct BookReaderView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { savePosition() } }
         .onDisappear { savePosition(); playback.close(); autoTranslation.close() }
+        .sheet(item: $syncReport) { report in
+            SyncReportSheet(report: report, onSent: { message = AppLanguage.text("Thank you! The sync report was sent for review.") })
+        }
         .sheet(item: $chapterPicker) { snapshot in
             ChapterPickerView(snapshot: snapshot) { id in
                 guard item.tracks.contains(where: { $0.id == id }) else { return }
@@ -212,6 +216,23 @@ struct BookReaderView: View {
         })
     }
 
+    /// "Out of sync here": shown while a timed transcript follows the audio; captures this moment before the sheet opens.
+    @ViewBuilder private var syncReportButton: some View {
+        if mode == .track, let track = activeTrack, track.alignmentStatus.hasTimedTranscript, let document = trackDocuments[track.id] {
+            Button {
+                let playing = playback.wantsToPlay
+                let report = SyncReport.capture(item: item, track: track, document: document, position: playback.localPosition,
+                    rate: Double(playback.playback.selectedRate.rawValue), playing: playing, mode: "track", client: SyncReport.currentClient())
+                if playing { playback.pause() }
+                syncReport = report
+            } label: {
+                Image(systemName: "exclamationmark.bubble").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Report a sync issue")
+            .accessibilityIdentifier("reader.report-sync")
+        }
+    }
+
     private var playerBar: some View {
         Group {
             if compactPlayer {
@@ -227,12 +248,14 @@ struct BookReaderView: View {
                     }
                     transport
                     PlaybackRateMenu(playback: playback.playback, compact: true)
+                    syncReportButton
                 }
             } else {
                 VStack(spacing: 4) {
                     HStack {
                         chapterButton
                         Spacer()
+                        syncReportButton
                         PlaybackRateMenu(playback: playback.playback)
                     }
                     positionSlider
