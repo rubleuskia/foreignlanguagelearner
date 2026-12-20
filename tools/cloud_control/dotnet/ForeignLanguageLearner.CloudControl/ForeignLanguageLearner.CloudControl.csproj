@@ -10,4 +10,8 @@
     <ProjectReference Include="../../../deployment/dotnet/ForeignLanguageLearner.Release/ForeignLanguageLearner.Release.csproj" />
     <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Dashboard frontend, served from the checkout by Program.cs; linked only so it shows in the IDE. -->
+    <None Include="../../web/**" Exclude="../../web/vendor/**" LinkBase="web" />
+  </ItemGroup>
 </Project>

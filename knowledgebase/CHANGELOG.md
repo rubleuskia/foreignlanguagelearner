@@ -1,3 +1,10 @@
+## 2026-12-20 — Cloud Control frontend visible in the solution
+
+- The CloudControl project links the dashboard frontend (`tools/cloud_control/web`, without `vendor/`)
+  under a `web` folder, so it shows in the IDE. The files are still served from the checkout by
+  `Program.cs` and are not copied to the build output; new files are picked up without editing the `.sln`.
+- No decision or project overview changed.
+
 ## 2026-12-20 — Book queue: one pointer per queued job instead of one per minute (decision recorded in DECISIONS.md)
 
 - Root cause of the duplicate pointers behind the 2026-12-19 `BooksQueueAge` incident: the once-per-minute
