@@ -25,6 +25,39 @@ public sealed class ControlTests
     }
 
     [Fact]
+    public async Task OperationLogStreamsCommandOutputWhileRunningAndRecordsStages()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var directory = Directory.CreateTempSubdirectory("control-stream-test-");
+        try
+        {
+            var journal = new OperationJournal(directory.FullName);
+            var id = Guid.NewGuid().ToString("N");
+            journal.Create(new OperationQueued(id, "prepare", "running", Stamp(), null, null, null, ""));
+            var run = new OperationRun(journal, id, OperationCommands.OutputLimit);
+            run.Phase("verify");
+            run.Phase("synth");
+            var command = new OperationCommands(run).Execute(directory.FullName, ["/bin/sh", "-c", "echo al\"\"pha; echo be\"\"ta >&2; sleep 3; echo gam\"\"ma"]);
+            var streamed = false;
+            for (var attempt = 0; attempt < 40 && !command.IsCompleted; attempt++)
+            {
+                await Task.Delay(100);
+                var log = OperationHeader.Of(journal.Get(id)).Log!;
+                if (log.Contains("alpha") && log.Contains("beta") && !log.Contains("gamma")) streamed = true;
+            }
+            await command;
+            Assert.True(streamed, "Output must reach the log before the command exits");
+            var final = OperationHeader.Of(journal.Get(id)).Log!;
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(final, "alpha"));
+            Assert.Contains("gamma", final);
+            var phases = journal.Get(id).Deserialize<OperationPhases>()!.Phases!;
+            Assert.Equal(new[] { "verify", "synth" }, phases.Select(mark => mark.Id));
+            Assert.Null(journal.Get(id)["child_pid"]?.GetValue<int?>());
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
     public void ExpiredChangedAndTamperedPlansFailClosed()
     {
         var directory = Directory.CreateTempSubdirectory("control-plan-test-");

@@ -1,3 +1,21 @@
+## 2026-12-20 — Cloud Control dashboard redesign with live operation progress (decision recorded in DECISIONS.md)
+
+- The panel is reorganised around the release workflow: an overview with an overall verdict, KPI cards
+  (stacks, deployed version vs newest tag, API checks, CloudWatch alarms), a five-step release cycle
+  (tags → version → plan → deploy → checks) with the next action, recent operations, 5xx/alignment activity
+  and copyable client outputs; a Releases page with step cards, update/rollback comparison and plan summary
+  (+add ~modify −remove, time left); an Operations page with filters; and the existing diagnostics pages.
+- Operations show their progress everywhere: a sticky activity bar with the current stage, elapsed time and an
+  estimate from the median of recent successful runs; a drawer with the stage timeline, per-stack
+  CloudFormation progress, report, resource changes and a filterable, auto-following log; the browser tab
+  title (`▶ 5/7 Деплой`); a toast and an optional browser notification when an operation ends.
+- Server: every prepare/deploy/tests/refresh step writes a stage mark into the operation record's `phases`,
+  and command output (CDK synth/diff/deploy) is streamed into the log about once a second instead of only
+  after the command exits, so a 6-minute deployment is visible while it runs. Workflow, confirmations and
+  safety checks are unchanged. Records written before this change show no stage list.
+- Costs are still fetched only on request (Cost Explorer calls are paid); the overview shows them only once
+  fetched.
+
 ## 2026-12-20 — Library backup no longer freezes the app; Google client ID configured
 
 - "Backup Library" used to build the whole backup on the main thread (save, fetch every record, hash book

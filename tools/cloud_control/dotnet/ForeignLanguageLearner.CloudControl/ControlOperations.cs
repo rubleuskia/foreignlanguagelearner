@@ -69,6 +69,17 @@ internal sealed class OperationJournal(string operations)
         }
     }
 
+    /// <summary>Appends a stage mark to the record's <c>phases</c>, so the panel can show which stage of the operation is running
+    /// and how long each one took. A stage ends when the next one starts or the operation ends.</summary>
+    public void Phase(string id, string phase)
+    {
+        lock (disk)
+        {
+            var marks = Get(id).Deserialize<OperationPhases>()?.Phases ?? [];
+            Update(id, new OperationPhases([.. marks, new PhaseMark(phase, Stamp())]));
+        }
+    }
+
     private string File(string id) => Path.Combine(operations, $"{id}.json");
 }
 
@@ -78,6 +89,7 @@ internal sealed class OperationRun(OperationJournal journal, string id, int outp
     public string Id => id;
     public void Update<T>(T step) => journal.Update(id, step);
     public void Log(string text) => journal.Log(id, text, outputLimit);
+    public void Phase(string phase) => journal.Phase(id, phase);
 }
 
 #region Read views
@@ -149,6 +161,12 @@ internal sealed record OperationInterrupted(
     [property: JsonPropertyName("error")] string Error);
 
 internal sealed record OperationLog([property: JsonPropertyName("log")] string Log);
+
+/// <summary>The stages an operation has entered, in order; see <see cref="OperationJournal.Phase"/>. The stage names are the panel's
+/// progress vocabulary: refresh, verify, baseline, source, worker, package, synth, review, pause, deploy, checks, resume, probes.</summary>
+internal sealed record OperationPhases([property: JsonPropertyName("phases")] IReadOnlyList<PhaseMark>? Phases);
+
+internal sealed record PhaseMark([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("at")] string At);
 
 /// <summary>The running external command, or null once it exits.</summary>
 internal sealed record ChildProcess([property: JsonPropertyName("child_pid")] int? ChildPid);

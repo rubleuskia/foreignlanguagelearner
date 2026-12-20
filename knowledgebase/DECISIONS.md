@@ -1620,3 +1620,15 @@ regardless of timeouts. UI tests check only that the app presented the importer
 other checks so the picker does not have to be dismissed. Tests that switch tabs right after
 launch first wait for the startup task (`waitForLibraryStartup`) and use `selectTab`, which
 verifies the selection and repeats the tap only while the tab is still not selected.
+
+## 2026-12-20 — Cloud Control operation progress: stage marks and streamed output
+
+Operation records carry a `phases` list of `{id, at}` marks written by the server as each release step starts
+(prepare: verify, baseline, source, worker, package, synth, review; deploy: verify, baseline, worker, pause,
+deploy, checks, resume; tests: probes; refresh: refresh). The panel owns the stage names and weights and
+derives durations, the progress bar and the remaining-time estimate (median of the last five successful runs
+of the same action) from these marks; per-stack deployment progress is read from the CDK output in the log.
+External command output is streamed into the record's log in batches about once a second rather than
+appended after exit; the journal still keeps only the tail and redacts each chunk. The panel stays a static,
+dependency-free page under the same CSP (no inline scripts or styles); no new endpoints were added.
+

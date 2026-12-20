@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Formats.Tar;
 using System.Text;
@@ -27,8 +28,11 @@ internal sealed class OperationCommands(OperationRun run)
         run.Log($"→ {Path.GetFileName(arguments[0])} {string.Join(' ', arguments.Skip(1).Take(2))}");
         using var process = Process.Start(start) ?? throw new ControlError("Не удалось запустить команду.");
         run.Update(new ChildProcess(process.Id));
-        var output = Tail(process.StandardOutput);
-        var errors = Tail(process.StandardError);
+        var pending = new ConcurrentQueue<string>();
+        var output = Pump(process.StandardOutput, pending);
+        var errors = Pump(process.StandardError, pending);
+        using var streaming = new CancellationTokenSource();
+        var flusher = Stream(pending, streaming.Token);
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(timeout));
         var expired = false;
         try { await process.WaitForExitAsync(deadline.Token); }
@@ -40,28 +44,54 @@ internal sealed class OperationCommands(OperationRun run)
             await process.WaitForExitAsync();
         }
         finally { run.Update(new ChildProcess(null)); }
-        var left = await output;
-        var right = await errors;
-        var combined = left.Text + "\n" + right.Text;
-        run.Log(combined[^Math.Min(combined.Length, OutputLimit)..]);
+        var total = await output + await errors;
+        await streaming.CancelAsync();
+        await flusher;
+        Flush(pending);
         if (expired) throw new ControlError("Превышено время операции. Проверьте состояние AWS перед повтором.");
-        if (fullOutput && left.Total + right.Total > OutputLimit) throw new ControlError("Изменений слишком много для просмотра. План требует ручной проверки.");
+        if (fullOutput && total > OutputLimit) throw new ControlError("Изменений слишком много для просмотра. План требует ручной проверки.");
         if (process.ExitCode != 0) throw new ControlError("Команда завершилась с ошибкой. Подробности в журнале.");
     }
 
-    private static async Task<(string Text, long Total)> Tail(StreamReader source)
+    /// <summary>Queues the lines of one output stream for <see cref="Stream"/> and returns the number of characters read.</summary>
+    private static async Task<long> Pump(StreamReader source, ConcurrentQueue<string> pending)
     {
         var total = 0L;
-        var buffer = new char[16384];
-        var text = new StringBuilder();
-        int read;
-        while ((read = await source.ReadAsync(buffer)) > 0)
+        while (await source.ReadLineAsync() is { } line)
         {
-            total += read;
-            text.Append(buffer, 0, read);
-            if (text.Length > OutputLimit) text.Remove(0, text.Length - OutputLimit);
+            total += line.Length + 1;
+            pending.Enqueue(line);
         }
-        return (text.ToString(), total);
+        return total;
+    }
+
+    /// <summary>Writes queued output to the record's log about once a second while the command runs, so a long CDK deployment shows
+    /// its progress in the panel as it happens instead of after it exits. The journal keeps the tail of the log.</summary>
+    private async Task Stream(ConcurrentQueue<string> pending, CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try { await Task.Delay(TimeSpan.FromSeconds(1), stop); }
+            catch (OperationCanceledException) { }
+            Flush(pending);
+        }
+    }
+
+    /// <summary>Appends queued lines to the log in chunks below the redaction limit of <see cref="OperationJournal.Log"/>.</summary>
+    private void Flush(ConcurrentQueue<string> pending)
+    {
+        var chunk = new StringBuilder();
+        while (pending.TryDequeue(out var line))
+        {
+            if (chunk.Length > 0 && chunk.Length + line.Length + 1 > OutputLimit)
+            {
+                run.Log(chunk.ToString());
+                chunk.Clear();
+            }
+            if (chunk.Length > 0) chunk.Append('\n');
+            chunk.Append(line);
+        }
+        if (chunk.Length > 0) run.Log(chunk.ToString());
     }
 
     /// <summary>The environment of release tooling: only the configured profile, never ambient credentials.</summary>

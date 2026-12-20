@@ -93,11 +93,16 @@ internal sealed class ControlJobs
         try
         {
             run.Update(new OperationStarted("running", Stamp()));
-            if (action == "refresh") run.Update(new ReleasesRefreshed(await Releases.Refresh(), "passed"));
+            if (action == "refresh")
+            {
+                run.Phase("refresh");
+                run.Update(new ReleasesRefreshed(await Releases.Refresh(), "passed"));
+            }
             else if (action == "prepare") await Prepare(run, config!, body);
             else if (action == "deploy") await Deploy(run, config!, body);
             else
             {
+                run.Phase("probes");
                 var report = await ControlHealth.Run(config!, await new ControlAws(root, config!).Snapshot(), body.Mode.Value ?? "smoke",
                     value => run.Update(new HealthCheckpoint(value)));
                 run.Update(new OperationState(Required(report.State, "state")));
@@ -115,15 +120,22 @@ internal sealed class ControlJobs
     {
         var commands = new OperationCommands(run);
         var context = config.DeploymentContext();
+        run.Phase("verify");
         var release = await Releases.Verify(Required(body.Tag.Value, "tag"));
         run.Update(release);
         var aws = new ControlAws(root, config);
+        run.Phase("baseline");
         var baseline = await ReleaseBaseline.Capture(aws, config, context);
+        run.Phase("source");
         var workspace = await PlanWorkspace.Extract(commands, plans, run.Id, root, release.Sha);
+        run.Phase("worker");
         await WorkerImageRequirement.Check(run, aws, config, workspace);
+        run.Phase("package");
         await new ReleasePackager(commands, config, context, workspace).Package();
         var cdk = new CdkApp(commands, config, workspace);
+        run.Phase("synth");
         var stacks = await cdk.Synthesize(context);
+        run.Phase("review");
         var changes = await cdk.Review(aws, stacks, baseline);
         run.Update(new PlanReady
         {
@@ -137,14 +149,19 @@ internal sealed class ControlJobs
         var plan = journal.Plan(Required(body.PlanId.Value, "plan_id"));
         ControlDeployment.ValidatePlan(plans, plan, config, body, Now);
         var (planId, tag, sha) = (Required(plan.Id, "id"), Required(plan.Tag, "tag"), Required(plan.Sha, "sha"));
+        run.Phase("verify");
         if ((await Releases.Verify(tag)).Sha != sha) throw new ControlError("Ревизия тега изменилась.");
         var aws = new ControlAws(root, config);
+        run.Phase("baseline");
         var before = await ReleaseBaseline.Unchanged(aws, plan);
         var workspace = PlanWorkspace.Open(plans, planId);
+        run.Phase("worker");
         await WorkerImageRequirement.Check(run, aws, config, workspace);
         journal.Update(planId, new OperationState("consumed"));
         run.Update(new DeploymentStarted(tag, sha, planId, before));
+        run.Phase("pause");
         var window = await MaintenanceWindow.Open(run, aws, config);
+        run.Phase("deploy");
         await window.Around(() => new CdkApp(new OperationCommands(run), config, workspace)
             .Deploy(Path.Combine(operations, $"{run.Id}.outputs.json"), tag, sha, run.Id));
         run.Update(new StacksDeployed(true));
@@ -157,12 +174,14 @@ internal sealed class ControlJobs
     {
         try
         {
+            run.Phase("checks");
             var after = await aws.Snapshot();
             run.Update(new StacksAfterDeployment(after));
             var report = await ControlHealth.Run(config, after, "smoke", value => run.Update(new HealthCheckpoint(value)));
             var marked = after.Where(row => config.ExpectedStacks().Contains(row.Name))
                 .All(row => row.Tags.GetValueOrDefault("ControlRevision") == sha && row.Tags.GetValueOrDefault("ControlReleaseTag") == tag);
             var good = report.State == "passed" && marked;
+            run.Phase("resume");
             await window.Close(good);
             run.Update(new DeploymentOutcome(good ? "passed" : "warning", good ? null : "CDK завершил деплой, но проверки или метки версии требуют внимания."));
         }

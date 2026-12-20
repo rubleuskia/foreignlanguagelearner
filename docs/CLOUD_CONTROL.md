@@ -80,7 +80,13 @@ Tag latency depends on complete CI and runner availability, not a fixed ten-minu
 
 ## Prepare, deploy, roll back
 
-1. Select a tag in **Версии и деплой** and choose **Подготовить план**. The panel checks AWS identity
+The **Релизы** page shows the cycle tags → version → plan → deploy → checks and the next action; the
+**Обзор** page repeats it with the overall verdict. While an operation runs, a bar under the header shows its
+stage, elapsed time and an estimate from recent runs; **Подробнее** opens the stage timeline, per-stack
+CloudFormation progress and the live log (command output is streamed about once a second). The bell button
+enables a browser notification when an operation ends.
+
+1. Select a tag in **Релизы** (the newest one is preselected) and choose **Подготовить план**. The panel checks AWS identity
    and stack state, exports that exact tagged source, builds the hash-locked Linux asset, installs
    locked npm dependencies without install scripts, and synthesizes a prod assembly with explicit
    account/region and lookups disabled. Policy, roots and optional benchmark files are copied into it.
@@ -88,7 +94,7 @@ Tag latency depends on complete CI and runner availability, not a fixed ten-minu
    For book-queue releases, the pinned ECR image must advertise the checked `book-queue-v1`
    contract; old pilot images are rejected before asset building. Existing plans recheck image
    compatibility before deployment. See [worker image and recovery](CLOUD_BOOK_ALIGNMENT.md#release-and-validation).
-2. Read **Изменения**, including the CDK diff and IAM/deletion/replacement effects. Unexpected stacks,
+2. Open the plan (**Просмотреть изменения**), including the CDK diff and IAM/deletion/replacement effects. Unexpected stacks,
    environment or unauthenticated application routes block the plan. Oversized diffs that cannot be
    reviewed in the panel also block it. Already-deployed components cannot be silently omitted by
    changing cloudComponents/paidAlignment; removing a stack requires a separate manual migration.
