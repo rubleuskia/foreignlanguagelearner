@@ -13,7 +13,9 @@ namespace ForeignLanguageLearner.Books;
 /// <summary>
 /// Jobs table: <see cref="BookJob"/> records (<c>owner=system</c>, <c>job_id={hash}</c>) and the controller's
 /// <see cref="CapacityControlRecord"/> (<c>owner=control</c>, <c>job_id=book-worker</c>); the <c>Recovery</c> index
-/// (<c>dispatch_state</c>, <c>ready_at</c>) holds jobs owed compute. Keys, attribute names and expressions never leave this class.
+/// (<c>dispatch_state</c>, <c>ready_at</c>) holds jobs owed compute. <c>ready_at</c> is when a job is next owed a queue pointer:
+/// the lease expiry while a worker holds it, otherwise the end of the dispatch reservation taken by the last send (0 when none was
+/// sent yet). Keys, attribute names and expressions never leave this class.
 /// </summary>
 internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string table, TimeProvider clock)
 {
@@ -23,6 +25,13 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     private const string ControlOwner = "control";
     private const string ControlId = "book-worker";
     private const long LeaseSeconds = 180;
+
+    /// <summary>
+    /// How long a sent queue pointer is trusted before recovery sends another. A pointer that sits in the queue behind a long job is
+    /// not lost (14-day retention), so the window only bounds recovery from a send that crashed after its reservation or a pointer
+    /// that ended in the dead-letter queue; it is far above the 2-minute visibility timeout times the 5 receives before redrive.
+    /// </summary>
+    public const long RedispatchSeconds = 1800;
     public long Now => clock.GetUtcNow().ToUnixTimeSeconds();
 
     public async Task<BookJob?> Find(string id, CancellationToken cancellation)
@@ -191,6 +200,52 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         },
     };
 
+    /// <summary>
+    /// Reserves the next queue pointer for a job that is owed one: dispatched, unleased, with attempts left and no pointer sent
+    /// within <see cref="RedispatchSeconds"/>. Exactly one of the stream outbox and the recovery replay wins a reservation, and only
+    /// the winner sends. Returns the reserved job, or null when the job is not owed a pointer. The revision is untouched: a
+    /// reservation is dispatch bookkeeping, not a job state change, so it never fences a worker's claim.
+    /// </summary>
+    public async Task<BookJob?> ReserveDispatch(string owner, string id, CancellationToken cancellation)
+    {
+        var now = Now;
+        try
+        {
+            var response = await dynamo.UpdateItemAsync(new UpdateItemRequest
+            {
+                TableName = table, Key = Key(owner, id), UpdateExpression = "SET ready_at=:next", ReturnValues = ReturnValue.ALL_NEW,
+                ConditionExpression = "dispatch_state=:active AND ready_at<=:now AND attempts<:max AND " +
+                    "(attribute_not_exists(lease_until) OR lease_until<=:now)",
+                ExpressionAttributeValues = new()
+                {
+                    [":active"] = Dispatch(), [":now"] = N(now), [":next"] = N(now + RedispatchSeconds), [":max"] = N(MaxAttempts),
+                },
+            }, cancellation);
+            return Entity(response.Attributes);
+        }
+        catch (ConditionalCheckFailedException) { return null; }
+    }
+
+    /// <summary>
+    /// Gives up a dispatch reservation whose pointer is known not to reach a worker (the send failed, or a paused worker dropped
+    /// it), so the next recovery replay sends one instead of waiting out <see cref="RedispatchSeconds"/>. No-op once the job changed.
+    /// </summary>
+    public async Task ReleaseDispatch(BookJob job, CancellationToken cancellation)
+    {
+        var now = Now;
+        try
+        {
+            await dynamo.UpdateItemAsync(new UpdateItemRequest
+            {
+                TableName = table, Key = Key(job.Owner, job.JobId), UpdateExpression = "SET ready_at=:now",
+                ConditionExpression = "revision=:revision AND dispatch_state=:active AND ready_at>:now AND " +
+                    "(attribute_not_exists(lease_until) OR lease_until<=:now)",
+                ExpressionAttributeValues = new() { [":active"] = Dispatch(), [":now"] = N(now), [":revision"] = N(job.Revision) },
+            }, cancellation);
+        }
+        catch (ConditionalCheckFailedException) { }
+    }
+
     /// <summary>Fails a job whose lease expired after its last permitted attempt, so it never needs compute again.</summary>
     public async Task Exhaust(BookJob row, CancellationToken cancellation)
     {
@@ -202,6 +257,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     public IAsyncEnumerable<BookJob> Active(CancellationToken cancellation) => Recovery("dispatch_state=:active",
         new() { [":active"] = Dispatch() }, cancellation);
 
+    /// <summary>Candidates owed a queue pointer now; <see cref="ReserveDispatch"/> confirms each one against the table.</summary>
     public IAsyncEnumerable<BookJob> Ready(CancellationToken cancellation) => Recovery("dispatch_state=:active AND ready_at<=:now",
         new() { [":active"] = Dispatch(), [":now"] = N(Now) }, cancellation);
 

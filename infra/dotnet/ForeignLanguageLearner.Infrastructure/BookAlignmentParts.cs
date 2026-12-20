@@ -77,14 +77,31 @@ internal sealed class BookStorage
         Library = Bucket.FromBucketName(scope, "PersistentLibrary", $"fll-book-library-{stack.Account}-{stack.Region}");
     }
 
-    /// <summary>Only transitions into the queued state wake work; every other table write is noise for both consumers.</summary>
-    public static IDictionary<string, object> Queued() => FilterCriteria.Filter(new Dictionary<string, object>
-    {
-        ["dynamodb"] = new Dictionary<string, object>
+    /// <summary>
+    /// Only transitions into the queued state wake work: a queued insert, or a modify whose old image was not queued. Every other
+    /// table write is noise for both consumers, including the dispatch reservation that rewrites a queued job's <c>ready_at</c>.
+    /// </summary>
+    public static IDictionary<string, object>[] Queued() =>
+    [
+        FilterCriteria.Filter(new Dictionary<string, object>
         {
-            ["NewImage"] = new Dictionary<string, object> { ["status"] = new Dictionary<string, object> { ["S"] = FilterRule.IsEqual("queued") } },
-        },
-    });
+            ["eventName"] = FilterRule.IsEqual("INSERT"),
+            ["dynamodb"] = new Dictionary<string, object> { ["NewImage"] = Status(FilterRule.IsEqual("queued")) },
+        }),
+        FilterCriteria.Filter(new Dictionary<string, object>
+        {
+            ["eventName"] = FilterRule.IsEqual("MODIFY"),
+            ["dynamodb"] = new Dictionary<string, object>
+            {
+                ["NewImage"] = Status(FilterRule.IsEqual("queued")),
+                // FilterRule.NotEquals yields IDictionary<string, string[]>[], which jsii cannot marshal inside a pattern map.
+                ["OldImage"] = Status(new object[] { new Dictionary<string, object> { ["anything-but"] = new[] { "queued" } } }),
+            },
+        }),
+    ];
+
+    private static Dictionary<string, object> Status(object rule) =>
+        new() { ["status"] = new Dictionary<string, object> { ["S"] = rule } };
 
     private static Amazon.CDK.AWS.DynamoDB.Attribute Key(string name, AttributeType type = AttributeType.STRING) => new() { Name = name, Type = type };
 }
@@ -140,10 +157,11 @@ internal sealed class BookDispatcher
         Function.AddEventSource(new DynamoEventSource(storage.Requests, new DynamoEventSourceProps
         {
             StartingPosition = StartingPosition.TRIM_HORIZON, BatchSize = 20, BisectBatchOnError = true,
-            ReportBatchItemFailures = true, RetryAttempts = 10, OnFailure = new SqsDlq(storage.DeadLetters), Filters = [BookStorage.Queued()],
+            ReportBatchItemFailures = true, RetryAttempts = 10, OnFailure = new SqsDlq(storage.DeadLetters), Filters = BookStorage.Queued(),
         }));
         // Weekly catalog refresh through the dispatcher: it only admits the shared refresh job, the worker does the walk.
-        storage.Requests.Grant(Function, "dynamodb:PutItem");
+        // UpdateItem takes and releases the conditional dispatch reservation that lets one sender queue each pointer.
+        storage.Requests.Grant(Function, "dynamodb:PutItem", "dynamodb:UpdateItem");
         new Rule(scope, "CatalogRefreshSchedule", new RuleProps
         {
             Schedule = Schedule.Cron(new Amazon.CDK.AWS.Events.CronOptions { WeekDay = "MON", Hour = "3", Minute = "0" }),
@@ -242,7 +260,7 @@ internal sealed class BookCapacityController
         Function.AddEventSource(new DynamoEventSource(storage.Requests, new DynamoEventSourceProps
         {
             StartingPosition = StartingPosition.LATEST, BatchSize = 100, RetryAttempts = 2, MaxRecordAge = Duration.Minutes(5),
-            Filters = [BookStorage.Queued()],
+            Filters = BookStorage.Queued(),
         }));
         recovery.AddTarget(new LambdaTarget(Function));
         Function.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps

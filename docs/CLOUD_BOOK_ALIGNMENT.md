@@ -46,7 +46,13 @@ multi-user access. Jobs are private to this operator deployment, not publicly ac
 
 The job table is authoritative. Its stream is an outbox to standard SQS; a sparse Recovery index
 and a once-per-minute dispatcher replay queued jobs and expired worker leases even after a missed
-stream event. SQS deliveries may duplicate. Conditional revision/lease-token writes allow one
+stream event. Every send first takes a conditional dispatch reservation on the job: it moves the
+index key `ready_at` to now + 30 minutes only if the job is dispatched, unleased, has attempts left
+and is due. So the stream and the replay send one pointer between them on a cold start, and a job
+waiting behind a long book gets another pointer only every 30 minutes, not every minute. A failed
+send and a pointer dropped by a paused worker give the reservation back, so the next replay sends
+at once; any other loss is covered when the window ends. The stream consumers react only to
+transitions into `queued`, not to reservation writes. SQS deliveries may still duplicate. Conditional revision/lease-token writes allow one
 worker to claim a job and fence late output after recovery. The worker acknowledges the message
 after obtaining its durable lease; heartbeats refresh that lease every ≤20 seconds during compute.
 Recovery is independent of SQS's maximum visibility period. Infrastructure failures retry up to
@@ -67,7 +73,7 @@ Recovery index, each confirmed by a strongly consistent read), never from SQS de
 - any other task in the worker cluster (the operator one-shot workflow, which stays closed to new
   jobs in operator mode) occupies the single slot.
 - while no worker task exists or is wanted and no job is runnable or leased, it deletes queue
-  pointers to terminal jobs (duplicates the worker never polled) and releases every other message,
+  pointers to terminal jobs (a re-sent copy or SQS duplicate the worker never polled) and releases every other message,
   so a stale copy neither ages in the queue forever nor starts Fargate.
 
 The worker sets ECS task scale-in protection (10-minute expiry, renewed with the lease heartbeat)
