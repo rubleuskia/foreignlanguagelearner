@@ -8,9 +8,9 @@ final class CloudSettingsFlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 10))
         app.buttons["library.settings"].tap()
-        // Unconfigured build: guest only, no Google button.
+        // A fresh launch is the guest; Google sign-in is configured in project.yml.
         XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["account.google"].exists)
+        XCTAssertTrue(app.buttons["account.google"].exists)
         let disabled = app.staticTexts["cloud.not-configured"]
         XCTAssertTrue(disabled.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Restore purchases"].exists)

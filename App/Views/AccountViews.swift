@@ -35,13 +35,14 @@ struct AccountSection: View {
             Text(AppLanguage.text("This account's data stays on this device and returns when you sign in again. The app will show guest data."))
         }
         .confirmationDialog(AppLanguage.text("Move guest data to this account?"), isPresented: Binding(
-            get: { account.transferOffer != nil }, set: { if !$0 { account.cancelTransfer() } }), titleVisibility: .visible) {
-            Button(AppLanguage.text("Move to account")) { Task { await account.resolveTransfer(move: true) } }
-            Button(AppLanguage.text("Keep with guest")) { Task { await account.resolveTransfer(move: false) } }
+            get: { account.transferOffer != nil }, set: { if !$0 { account.cancelTransfer() } }), titleVisibility: .visible,
+            presenting: account.transferOffer) { offer in
+            Button(AppLanguage.text("Move to account")) { Task { await account.resolveTransfer(offer, move: true) } }
+            Button(AppLanguage.text("Keep with guest")) { Task { await account.resolveTransfer(offer, move: false) } }
             Button(AppLanguage.text("Cancel"), role: .cancel) { account.cancelTransfer() }
-        } message: {
+        } message: { offer in
             Text(AppLanguage.format("Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest.",
-                                    account.transferOffer?.email ?? "Google"))
+                                    offer.email ?? "Google"))
         }
     }
 }

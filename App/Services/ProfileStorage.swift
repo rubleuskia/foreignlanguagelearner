@@ -42,7 +42,9 @@ enum ProfileStorage {
     struct Roots: Sendable, Equatable {
         let applicationSupport: URL
         let caches: URL
-        static var system: Self { .init(applicationSupport: .applicationSupportDirectory, caches: .cachesDirectory) }
+        static var system: Self {
+            ProfileStorage.fixtureRoots.withLock { $0 } ?? .init(applicationSupport: .applicationSupportDirectory, caches: .cachesDirectory)
+        }
         func applicationSupport(for id: String) -> URL {
             id == AccountProfile.guest.id ? applicationSupport : applicationSupport.appending(path: "Profiles/\(id)", directoryHint: .isDirectory)
         }
@@ -52,6 +54,9 @@ enum ProfileStorage {
     }
 
     private static let active = OSAllocatedUnfairLock(initialState: AccountProfile.guest.id)
+    /// DEBUG UI tests only: profile data on disk under a throwaway root instead of the app's real directories.
+    fileprivate static let fixtureRoots = OSAllocatedUnfairLock<Roots?>(initialState: nil)
+    static func useFixtureRoots(_ roots: Roots) { fixtureRoots.withLock { $0 = roots } }
     static var currentID: String {
         get { active.withLock { $0 } }
         set { active.withLock { $0 = newValue } }

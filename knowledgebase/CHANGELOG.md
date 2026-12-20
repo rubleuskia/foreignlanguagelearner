@@ -1,3 +1,13 @@
+## 2026-12-20 — "Move to account" now signs in and moves guest data
+
+- Choosing "Move to account" (or "Keep with guest") closed the dialog and did nothing: dismissing the dialog
+  cleared the pending account before the button's action ran, so the app stayed signed out. The dialog now
+  passes the account to its buttons directly.
+- New UI test `AccountFlowTests` signs in with a DEBUG fixture identity (`--account-fixture`, on-disk profiles
+  under a throwaway root), moves guest data, signs out and signs in again without a second offer. The
+  settings UI test now expects the Google button, since the client ID is configured.
+- No decision or project overview changed.
+
 ## 2026-12-20 — Cloud Control dashboard redesign with live operation progress (decision recorded in DECISIONS.md)
 
 - The panel is reorganised around the release workflow: an overview with an overall verdict, KPI cards
@@ -15,7 +25,6 @@
   safety checks are unchanged. Records written before this change show no stage list.
 - Costs are still fetched only on request (Cost Explorer calls are paid); the overview shows them only once
   fetched.
-
 ## 2026-12-20 — Library backup no longer freezes the app; Google client ID configured
 
 - "Backup Library" used to build the whole backup on the main thread (save, fetch every record, hash book
