@@ -60,10 +60,10 @@ final class ActivityStatisticsCacheTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let url = root.appending(path: "activity.json")
         await probe.set(snapshot(24))
-        let first = ActivityStatisticsCache(cacheURL: url, loader: { _ in try await probe.load() })
+        let first = ActivityStatisticsCache(cacheURL: { url }, loader: { _ in try await probe.load() })
         _ = try await first.report(container: db, request: request)
         await probe.set(snapshot(80), fail: true)
-        let restarted = ActivityStatisticsCache(cacheURL: url, loader: { _ in try await probe.load() })
+        let restarted = ActivityStatisticsCache(cacheURL: { url }, loader: { _ in try await probe.load() })
         let cached = try await restarted.report(container: db, request: request)
         XCTAssertEqual(cached.words, 24)
         let reads = await probe.reads
@@ -83,7 +83,7 @@ final class ActivityStatisticsCacheTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         try Data("corrupt".utf8).write(to: url)
         await probe.set(snapshot(12), delay: true)
-        let cache = ActivityStatisticsCache(cacheURL: url, loader: { _ in try await probe.load() })
+        let cache = ActivityStatisticsCache(cacheURL: { url }, loader: { _ in try await probe.load() })
         let selection = request
         async let one = cache.report(container: db, request: selection)
         async let two = cache.report(container: db, request: selection)

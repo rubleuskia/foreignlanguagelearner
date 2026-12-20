@@ -319,3 +319,21 @@
 "Exam service unavailable (%@)." = "Exam service unavailable (%@).";
 
 "Reading options" = "Reading options";
+
+"Account" = "Account";
+"Guest" = "Guest";
+"Sign in with Google" = "Sign in with Google";
+"Switch Google account" = "Switch Google account";
+"Sign out?" = "Sign out?";
+"Google sign-in is not configured in this build." = "Google sign-in is not configured in this build.";
+"Google sign-in failed. Try again." = "Google sign-in failed. Try again.";
+"Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again.";
+"This account's data stays on this device and returns when you sign in again. The app will show guest data." = "This account's data stays on this device and returns when you sign in again. The app will show guest data.";
+"Move guest data to this account?" = "Move guest data to this account?";
+"Move to account" = "Move to account";
+"Keep with guest" = "Keep with guest";
+"Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest." = "Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest.";
+"This account already has data on this device. Guest data was not moved." = "This account already has data on this device. Guest data was not moved.";
+"Wait for catalog downloads to finish before changing the account." = "Wait for catalog downloads to finish before changing the account.";
+"Could not open the library" = "Could not open the library";
+"Switching account…" = "Switching account…";

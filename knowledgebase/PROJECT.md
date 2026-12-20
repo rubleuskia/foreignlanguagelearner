@@ -261,6 +261,14 @@ an independent image/benchmark gate; in-app alignment UI and real release accept
 The normal build has a configured private book-library backend endpoint but no analytics or
 configured subscription backend. Media, saved dictionary data and reading vocabulary remain local unless the user explicitly exports a dictionary file. Ordinary Apple Translation uses installed on-device language models for explicit translation, legacy pending recovery and untranslated imports. Contextual translation is opt-in. Personal-key mode sends only selected text and bounded context directly to OpenAI using the device Keychain key and that user's provider billing. Configured subscription mode sends the same bounded excerpt through our undeployed backend, with verified account/subscription and server allowance; it never falls back to a personal key. The app no longer ships the unreachable Wiktionary lookup or its exclusive SGJP morphology pack. Existing cached definitions and historical diagnostics remain readable and exportable; contextual lemmas use the existing OpenAI analysis. The private operator alignment backend is deployed but is not connected to iOS; the broader alignment variants retain their benchmark/deployment gates before public testing. Cloud sync, lock-screen controls, in-app alignment, arbitrary track editing after import, automatic TXT chapter detection, and gapless playback remain future work or are not yet established as shipped behavior. The resource menu supports replacing the complete audio set; synchronization attachment verifies current recordings rather than generating alignment.
 
+## Accounts and local profiles
+
+Learners can use the app as a guest or sign in with Google (Settings → Account). Each account has its own
+isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
+Signing out shows guest data; account data stays on the device. Guest data can move into a new account once per
+device after confirmation. Google identity is verified on the device only; there is no server account or sync
+for these profiles yet, and Sign in with Apple is future work. See [accounts](../docs/ACCOUNTS.md).
+
 ## Repository map
 
 - `App/` — SwiftUI UI, SwiftData models, playback, import, transcript, dictionary, and learning services.

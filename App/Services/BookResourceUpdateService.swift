@@ -15,7 +15,7 @@ struct BookResourceJournal: Codable {
     var stagingID: UUID? = nil
     var prefix: String { "resource-updates/\(id.uuidString)" }
     var directory: URL { MediaImportService.directory(for: itemID).appending(path: prefix) }
-    static var root: URL { URL.applicationSupportDirectory.appending(path: "ResourceJournals") }
+    static var root: URL { ProfileStorage.url(.resourceJournals) }
     var url: URL { Self.root.appending(path: "\(id.uuidString).json") }
 }
 

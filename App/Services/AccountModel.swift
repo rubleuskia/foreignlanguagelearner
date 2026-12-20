@@ -1,0 +1,143 @@
+import Foundation
+import Observation
+import SwiftData
+
+/// Everything opened for one profile. Dropping the session releases the profile's SwiftData store and vocabulary index.
+@MainActor
+final class ProfileSession {
+    static let schema: [any PersistentModel.Type] = [LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self,
+        ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self]
+    let profileID: String
+    let container: ModelContainer
+    let readingVocabulary: ReadingVocabularyStore
+    let translationCoordinator = DictionaryTranslationCoordinator()
+
+    init(profileID: String, inMemory: Bool) throws {
+        self.profileID = profileID
+        let store = ProfileStorage.url(.store, profile: profileID)
+        let configuration: ModelConfiguration
+        if inMemory { configuration = ModelConfiguration(isStoredInMemoryOnly: true) }
+        else {
+            try FileManager.default.createDirectory(at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+            configuration = ModelConfiguration(url: store)
+        }
+        container = try ModelContainer(for: Schema(Self.schema), configurations: configuration)
+        readingVocabulary = ReadingVocabularyStore(indexURL: inMemory ? nil : ProfileStorage.url(.vocabularyIndex, profile: profileID)
+            .appending(path: "index-v1.sqlite"))
+    }
+
+    /// Guest data worth offering to move: anything the learner created or read.
+    func hasLearningData() -> Bool {
+        let context = ModelContext(container)
+        return ((try? context.fetchCount(FetchDescriptor<LearningItem>())) ?? 0) > 0
+            || ((try? context.fetchCount(FetchDescriptor<DictionaryEntry>())) ?? 0) > 0
+            || ((try? context.fetchCount(FetchDescriptor<ReadVocabularyWord>())) ?? 0) > 0
+            || ((try? context.fetchCount(FetchDescriptor<UserActivityEvent>())) ?? 0) > 0
+    }
+}
+
+/// Device-level account state: which profile is active and the one-time guest transfer.
+@MainActor @Observable
+final class AccountModel {
+    static let shared = AccountModel()
+    static let activeKey = "account.active-profile.v1"
+    static let guestTransferredKey = "account.guest-transferred.v1"
+
+    private(set) var profile: AccountProfile
+    private(set) var session: ProfileSession?
+    private(set) var busy = false
+    private(set) var openError: String?
+    /// A new account waiting for the learner's decision about guest data.
+    private(set) var transferOffer: AccountProfile?
+    var message: String?
+
+    private let defaults: UserDefaults
+    private let inMemory: Bool
+    private let flow = GoogleSignInFlow()
+    var configuration: GoogleSignInConfiguration? { .bundled }
+
+    init(defaults: UserDefaults = .standard, inMemory: Bool = ProcessInfo.processInfo.arguments.contains("--uitesting")) {
+        self.defaults = defaults; self.inMemory = inMemory
+        let saved = defaults.data(forKey: Self.activeKey).flatMap { try? JSONDecoder().decode(AccountProfile.self, from: $0) }
+        profile = inMemory ? .guest : saved ?? .guest
+        ProfileStorage.currentID = profile.id
+        open()
+    }
+
+    private func open() {
+        do { session = try ProfileSession(profileID: profile.id, inMemory: inMemory); openError = nil }
+        catch { session = nil; openError = error.localizedDescription }
+    }
+
+    func signIn() async {
+        guard !busy else { return }
+        guard let configuration else { message = GoogleSignInError(code: "NOT_CONFIGURED").localizedDescription; return }
+        guard CatalogModel.shared.downloading.isEmpty else {
+            message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
+        }
+        busy = true; message = nil; defer { busy = false }
+        do {
+            let identity = try await flow.signIn(configuration: configuration)
+            let target = AccountProfile.google(subject: identity.subject, email: identity.email, name: identity.name)
+            if target.id == profile.id { save(target); profile = target; return }
+            if profile.isGuest, !defaults.bool(forKey: Self.guestTransferredKey), ProfileStorage.isEmpty(target.id),
+               session?.hasLearningData() == true {
+                transferOffer = target
+                return
+            }
+            await switchProfile(to: target, moveGuest: false)
+        } catch is CancellationError {
+        } catch { message = error.localizedDescription }
+    }
+
+    /// Answers the transfer offer: `true` moves guest data into the new account, `false` keeps it with the guest.
+    func resolveTransfer(move: Bool) async {
+        guard let target = transferOffer else { return }
+        transferOffer = nil
+        busy = true; defer { busy = false }
+        await switchProfile(to: target, moveGuest: move)
+    }
+
+    func cancelTransfer() { transferOffer = nil }
+
+    func signOut() async {
+        guard !busy, !profile.isGuest else { return }
+        guard CatalogModel.shared.downloading.isEmpty else {
+            message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
+        }
+        busy = true; message = nil; defer { busy = false }
+        await switchProfile(to: .guest, moveGuest: false)
+    }
+
+    private func switchProfile(to target: AccountProfile, moveGuest: Bool) async {
+        CatalogModel.shared.suspendAutomaticDownloads()
+        let previous = profile
+        // Tear down the UI and release the old store before touching its files.
+        session = nil
+        await Task.yield(); try? await Task.sleep(for: .milliseconds(300))
+        await ActivityStatisticsCache.shared.reset()
+        do {
+            if moveGuest {
+                // Standard defaults already hold the guest's values; they become the account's.
+                try ProfileStorage.moveGuest(to: target.id)
+                defaults.set(true, forKey: Self.guestTransferredKey)
+            } else {
+                try ProfileDefaults.capture(from: defaults, to: ProfileStorage.url(.defaults, profile: previous.id))
+                try ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: target.id))
+            }
+            profile = target
+            save(target)
+        } catch {
+            // Stay on the previous profile with its own values.
+            if !moveGuest { try? ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: previous.id)) }
+            message = error.localizedDescription
+        }
+        ProfileStorage.currentID = profile.id
+        open()
+    }
+
+    private func save(_ value: AccountProfile) {
+        if value.isGuest { defaults.removeObject(forKey: Self.activeKey) }
+        else { defaults.set(try? JSONEncoder().encode(value), forKey: Self.activeKey) }
+    }
+}

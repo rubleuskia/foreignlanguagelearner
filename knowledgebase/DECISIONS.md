@@ -1,3 +1,16 @@
+## Device-verified Google accounts with isolated local profiles (2026-12-20)
+
+Sign-in exists to keep several learners' data apart on one device; learning data stays local. Google is the
+first provider because it needs no paid Apple Developer team. The app runs Google OAuth (code + PKCE, nonce) itself
+and checks the ID token claims on the device; it stores no Google tokens. The profile id is
+`google-` + SHA-256 of the subject, so a later Cognito federation can map the same Google user to the same
+profile. Learning data (SwiftData store, book files, journals, vocabulary index, derived caches and the
+`source-language.`/`learning.`/`onboarding.` preferences) is per profile; interface, reader appearance, personal
+OpenAI key, translation settings, operator library and cloud sessions are per device. The guest keeps the
+original storage layout, so no migration runs for guests. Guest data moves into an account only once per device,
+only into an account without local data, only after the learner confirms, and never merges. Sign in with Apple,
+server accounts and sync remain future work; the existing paid-cloud Apple/Cognito account stays separate.
+
 ## iOS dictionary and exercises (2026-12-19)
 
 The dictionary is a reference and practice has one entry point. The list has
@@ -15,7 +28,6 @@ but must work without a network: when the AI options are unavailable it uses
 translations of other dictionary phrases. "Open the book" opens the book at the
 saved reading position, not at the phrase, so reading progress is never moved
 by the dictionary. See [MOBILE_UX_REDESIGN.md](../docs/MOBILE_UX_REDESIGN.md).
-
 ## The audio worker image builds its own project (2026-12-19)
 
 The worker image publishes `ForeignLanguageLearner.BookWorker`, a console

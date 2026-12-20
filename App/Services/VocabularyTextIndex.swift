@@ -85,7 +85,7 @@ final class VocabularyTextIndex: Sendable {
         return result
     }
 
-    static var defaultDirectory: URL { URL.cachesDirectory.appending(path: "VocabularyPositions-v1") }
+    static var defaultDirectory: URL { ProfileStorage.url(.vocabularyPositions) }
 
     private static func prune(_ directory: URL, keeping: URL) {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])) ?? []
