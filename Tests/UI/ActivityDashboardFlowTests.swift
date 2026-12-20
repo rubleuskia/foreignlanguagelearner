@@ -6,29 +6,53 @@ final class ActivityDashboardFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--activity-fixture"]
         app.launch()
-        app.buttons["Activity"].firstMatch.tap()
+        app.waitForLibraryStartup()
+        app.selectTab("Activity")
         XCTAssertTrue(app.segmentedControls["activity.period"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].waitForExistence(timeout: 10))
+        let words = app.descendants(matching: .any)["activity.card.words"]
+        let advanced = app.descendants(matching: .any)["activity.card.advanced"]
+        XCTAssertTrue(words.waitForExistence(timeout: 10))
         capture(app, "Activity — Week")
         app.segmentedControls.buttons["Day"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].label.contains("18"))
+        // Each period change hides the cards until its report is loaded, so wait for the new value.
+        waitForValue(words, "18")
         capture(app, "Activity — Day")
         app.buttons["activity.previous"].tap()
-        XCTAssertTrue(app.buttons["Today"].exists)
-        app.buttons["Today"].tap()
+        let today = app.buttons["Today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        today.tap()
+        XCTAssertTrue(today.waitForNonExistence(timeout: 5))
+        waitForValue(words, "18")
         app.segmentedControls.buttons["Month"].tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 10))
         capture(app, "Activity — Month")
-        app.buttons["activity.language"].tap()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'English'")).firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].label.contains("0"))
-        XCTAssertTrue(app.descendants(matching: .any)["activity.card.advanced"].label.contains("0"))
+        let language = app.buttons["activity.language"]
+        XCTAssertTrue(language.waitForExistence(timeout: 10))
+        language.tap()
+        let english = app.buttons.matching(NSPredicate(format: "label CONTAINS 'English'")).firstMatch
+        XCTAssertTrue(english.waitForExistence(timeout: 5))
+        english.tap()
+        waitForValue(words, "0")
+        waitForValue(advanced, "0")
+    }
+
+    /// Waits until a metric card shows `value`. The card's combined accessibility label starts
+    /// with the metric value, followed by its title.
+    @MainActor private func waitForValue(_ card: XCUIElement, _ value: String,
+                                         file: StaticString = #filePath, line: UInt = #line) {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label BEGINSWITH %@", value + ","),
+                                              object: card)
+        let result = XCTWaiter.wait(for: [shown], timeout: 10)
+        XCTAssertEqual(result, .completed, "Expected \(value), card shows: \(card.exists ? card.label : "nothing")",
+                       file: file, line: line)
     }
 
     @MainActor func testEmptyActivityHasRealZerosAndNoFutureNavigation() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
-        app.buttons["Activity"].firstMatch.tap()
+        app.waitForLibraryStartup()
+        app.selectTab("Activity")
         XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].label.contains("0"))
         XCTAssertFalse(app.buttons["activity.next"].isEnabled)
@@ -41,7 +65,8 @@ final class ActivityDashboardFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--activity-fixture", "--test-russian-ui",
                                "--reset-interface-language", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        app.buttons["Активность"].firstMatch.tap()
+        app.waitForLibraryStartup()
+        app.selectTab("Активность")
         XCTAssertTrue(app.segmentedControls["activity.period"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].waitForExistence(timeout: 10))
         capture(app, "Activity — Russian large text")
@@ -53,7 +78,8 @@ final class ActivityDashboardFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--activity-fixture", "--test-russian-ui", "--reset-interface-language"]
         app.launch()
-        app.buttons["Активность"].firstMatch.tap()
+        app.waitForLibraryStartup()
+        app.selectTab("Активность")
         XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].waitForExistence(timeout: 10))
         capture(app, "Активность — Неделя")
         app.segmentedControls.buttons["День"].tap()
@@ -76,7 +102,7 @@ final class ActivityDashboardFlowTests: XCTestCase {
         app.buttons["learn.right"].tap()
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
-        app.buttons["Activity"].firstMatch.tap()
+        app.selectTab("Activity")
         let card = app.descendants(matching: .any)["activity.card.advanced"]
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         XCTAssertTrue(card.label.contains("1"))
@@ -87,7 +113,8 @@ final class ActivityDashboardFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
-        app.buttons["Activity"].firstMatch.tap()
+        app.waitForLibraryStartup()
+        app.selectTab("Activity")
         let count = app.descendants(matching: .any)["activity.card.advanced"]
         XCTAssertTrue(count.waitForExistence(timeout: 10))
         XCTAssertTrue(count.label.contains("0"))
@@ -99,7 +126,7 @@ final class ActivityDashboardFlowTests: XCTestCase {
         app.buttons["learn.right"].tap()
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
-        app.buttons["Activity"].firstMatch.tap()
+        app.selectTab("Activity")
         XCTAssertTrue(count.waitForExistence(timeout: 10))
         XCTAssertTrue(count.label.contains("0"), "Returning to Activity must preserve its cached snapshot")
         let scroll = app.scrollViews["activity.scroll"]

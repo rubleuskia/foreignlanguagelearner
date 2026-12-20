@@ -16,7 +16,8 @@ final class WordAudioTimingFlowTests: XCTestCase {
         XCTAssertTrue(update.waitForExistence(timeout: 10))
         XCTAssertTrue(update.isHittable)
         update.tap()
-        XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout: 20))
+        // The system picker's own controls are not used: see assertFileImporterPresented.
+        app.assertFileImporterPresented(covering: resources, closedMenuItem: update)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Update phrase audio — book archive picker"
         screenshot.lifetime = .keepAlways

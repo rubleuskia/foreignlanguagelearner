@@ -7,20 +7,20 @@ final class LibraryFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
-        let backup = app.buttons["library.backup"]
-        XCTAssertTrue(backup.waitForExistence(timeout: 10))
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: backup)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
-        backup.tap()
-        XCTAssertTrue(app.buttons["Backup Library"].firstMatch.waitForExistence(timeout: 5))
-        let importButton = app.buttons["Import Library"]
-        XCTAssertTrue(importButton.exists)
-        importButton.tap()
-        XCTAssertTrue(app.buttons["Browse"].firstMatch.waitForExistence(timeout: 20))
-        app.buttons["Cancel"].firstMatch.tap()
-        app.buttons["Dictionary"].tap()
+        app.waitForLibraryStartup()
+        app.selectTab("Dictionary")
         XCTAssertFalse(app.buttons["library.backup"].exists)
         XCTAssertFalse(app.buttons["Transfer"].exists)
+        app.selectTab("Library")
+        let backup = app.buttons["library.backup"]
+        XCTAssertTrue(backup.waitForExistence(timeout: 10))
+        backup.tap()
+        let importButton = app.buttons["library.backup.import"]
+        XCTAssertTrue(importButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["library.backup.export"].exists)
+        importButton.tap()
+        // The system picker's own controls are not used: see assertFileImporterPresented.
+        app.assertFileImporterPresented(covering: app.tabBars.buttons["Library"], closedMenuItem: importButton)
     }
 
     @MainActor

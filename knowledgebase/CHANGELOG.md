@@ -12,6 +12,23 @@
   `BookScale`) now filter on real transitions into `queued` (queued INSERT, or MODIFY from another status),
   so a reservation write wakes neither. Needs a normal Cloud Control deploy; no data migration.
 
+## 2026-12-20 — Flaky UI tests: Activity tab and the library import picker (decision recorded in DECISIONS.md)
+
+- `ActivityDashboardFlowTests.testPeriodsNavigationAndLanguageIsolation` failed in CI with the
+  Activity tab never opened: the snapshot after the tap still had Library selected, and finding
+  the tab took 23 s because the app's startup work kept the main thread busy. Tests now wait for
+  the startup task to finish (`waitForLibraryStartup`: the library backup button becomes enabled)
+  and switch tabs with `selectTab`, which checks that the tab really became selected. Period and
+  language switches wait for the new card value instead of reading the label at once.
+- `LibraryFlowTests.testBackupMenuLivesOnLibraryAndOpensImportPicker` failed in two ways: the
+  system file picker sheet stayed blank for over 30 s (no Browse button), or Browse was found but
+  the picker's Cancel button was missing from the snapshot. The picker is a remote view from a
+  separate process. The test now checks the app side (`assertFileImporterPresented`: the menu
+  closed, a sheet covers the tab bar and stays, no alert) and checks the Dictionary tab before
+  opening the picker, so it never has to close it. `WordAudioTimingFlowTests` had the same Browse
+  wait and uses the same check.
+- App code is unchanged; PROJECT.md is unchanged.
+
 ## 2026-12-20 — Google sign-in and per-account storage
 
 - Settings → Account: Sign in with Google, Switch Google account, Sign out. Google OAuth with PKCE in the
