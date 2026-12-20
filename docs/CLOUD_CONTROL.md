@@ -148,7 +148,7 @@ real media uploads and alignment quality remain separate acceptance procedures.
 ## Validation and operator data
 
 The dashboard includes local Swagger/manual API tests, S3 file sizes, AWS costs/credits,
-alignment usage, 5xx/logs and prepared deployment changes. See
+alignment usage, sync reports from the book player, 5xx/logs and prepared deployment changes. See
 [diagnostics, permissions and coverage](CLOUD_CONTROL_OBSERVABILITY.md). Diagnostics are read-only;
 Swagger Execute can submit real API work and is never run automatically.
 
@@ -156,6 +156,7 @@ Swagger Execute can submit real API work and is never run automatically.
 dotnet test tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl.Tests
 node --check tools/cloud_control/web/app.js
 node --check tools/cloud_control/web/monitor.js
+node --check tools/cloud_control/web/sync.js
 node --check tools/cloud_control/web/swagger.js
 dotnet test tools/deployment/dotnet/ForeignLanguageLearner.Release.Tests
 ```

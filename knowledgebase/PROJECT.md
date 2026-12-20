@@ -74,7 +74,8 @@ settings. Dictionary also retains its quick start and Learn actions.
 ## Local Cloud Control diagnostics
 
 The loopback dashboard provides Swagger/manual API tests, S3 file sizes, AWS costs/credits,
-retained alignment usage/timing, 5xx/logs and actual prepared-deployment resource changes.
+retained alignment usage/timing, sync reports from the book player with local triage, 5xx/logs and
+actual prepared-deployment resource changes.
 Diagnostics use the configured project's existing permissions and disclose incomplete data;
 manual API submissions and deployment remain explicit operator actions. It supports the merged
 queue-based book workflow. See [usage and coverage](../docs/CLOUD_CONTROL_OBSERVABILITY.md).

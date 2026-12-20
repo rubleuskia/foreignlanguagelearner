@@ -38,7 +38,7 @@ internal static class ControlOpenApi
                 parameters.Add(new JsonObject { ["name"] = "Idempotency-Key", ["in"] = "header", ["required"] = true,
                     ["schema"] = new JsonObject { ["type"] = "string", ["format"] = "uuid" } });
             if (method == "GET" && path == "/v1/book-alignments") parameters.Add(new JsonObject { ["name"] = "cursor", ["in"] = "query", ["schema"] = Text() });
-            var title = path.Contains("book-alignments", StringComparison.Ordinal) ? "Книжный alignment" : path.Contains("alignments", StringComparison.Ordinal) ? "Alignment"
+            var title = path.Contains("sync-reports", StringComparison.Ordinal) ? "Отчёты о рассинхроне" : path.Contains("book-alignments", StringComparison.Ordinal) ? "Книжный alignment" : path.Contains("alignments", StringComparison.Ordinal) ? "Alignment"
                 : new[] { "analyses", "explanations", "requests" }.Any(part => path.Contains(part, StringComparison.Ordinal)) ? "Переводы" : "Профиль и библиотека";
             var responses = new JsonObject();
             foreach (var (code, description) in new[] { ("200", "Результат"), ("202", "Принято"), ("400", "Некорректный запрос"), ("401", "Нужен вход"),

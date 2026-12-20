@@ -26,6 +26,15 @@ existing local server; startup never deploys AWS or submits inference. Configure
   completion, including retries; missing timing remains unknown. Legacy TTL limits history.
   Scans stop after 50 pages/10,000 returned records per table; partial coverage is marked and
   only the newest 200 detail rows are displayed. This is operational usage, not a billing ledger.
+- **Sync reports** («Рассинхрон») lists the "out of sync here" reports the book player sends
+  (`POST /v1/sync-reports`, operator table `SyncReports`, kept 180 days) for 7/30/90/180 days by
+  arrival time. Each report shows the book and track, the position when the button was pressed,
+  up to seven cues around it with their timings (the highlighted one marked), up to 40 word timings
+  (zero-length words marked as untimed), playback speed, app version, device, OS and locale, and
+  the user's problem type and comment. The triage status (new/in progress/fixed/won't fix) and note
+  live only in the private `.cloud-control/sync-reports.json`; the panel never writes to AWS here.
+  Scans stop after 50 pages/5,000 reports; partial coverage is marked. Before the backend with the
+  table is deployed, the view says the table is missing.
 - **AWS costs** shows current-month UnblendedCost by service/day and the independent AWS plan,
   remaining credits and expiration. Dates come from the runtime clock; CE's end date is exclusive.
   Costs are scoped to the selected project, include credits/refunds, may be estimated/delayed,
@@ -59,6 +68,7 @@ selected project's resources; the panel does not grant them or alter IAM:
 | Identity/discovery | `sts:GetCallerIdentity`, `cloudformation:DescribeStacks`, `cloudformation:ListStackResources`, `cloudformation:GetTemplate` |
 | S3 | `s3:ListBucket` on discovered buckets |
 | Alignment records | `dynamodb:Scan` on discovered alignment request/job tables |
+| Sync reports | `dynamodb:Scan` on the operator `SyncReports` table |
 | API route descriptions | `apigateway:GET` for the selected HTTP API routes |
 | Metrics/logs | `cloudwatch:GetMetricStatistics`, `logs:FilterLogEvents` on discovered log groups |
 | Costs/plan | `ce:GetCostAndUsage`, `freetier:GetAccountPlanState` |

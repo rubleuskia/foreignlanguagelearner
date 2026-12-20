@@ -8,7 +8,9 @@ The existing subscription assembly remains the second-stage option.
 ## What is included
 
 - `ForeignLanguageLearnerOperator-prod`: Google-federated Cognito pool with the `operator` group, protected HTTP API, direct
-  OpenAI Responses API requests using GPT-5 mini, a DynamoDB request/idempotency table, logs and alarms/SNS.
+  OpenAI Responses API requests using GPT-5 mini, a DynamoDB request/idempotency table, a retained
+  `SyncReports` table for "out of sync here" reports from the book player (`POST /v1/sync-reports`,
+  180-day TTL, read by Cloud Control), logs and alarms/SNS.
 - `ForeignLanguageLearnerOperatorAlignment-prod`: the same protected API's alignment routes,
   private versioned S3 storage, job/admission table, immutable worker image, Fargate/Step Functions,
   finalizer/reconciliation and monitoring. This is included by default, with immutable worker-image
