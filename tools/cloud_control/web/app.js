@@ -131,12 +131,27 @@ function beginLoading(buttons = []) {
   };
 }
 function operationBlocked(control) { return !!state.active || control.dataset.blocked === 'true'; }
+/** Calls the panel server. A restarted server (for example from the IDE) cuts open requests short and rejects the old page's
+ * CSRF token, so empty, cut-off and non-JSON answers and a lost connection get an explanation instead of a JSON parse error. */
 async function api(path, body, {background = false, buttons = []} = {}) {
   const finish = background ? () => {} : beginLoading(buttons);
+  const where = path.split('?')[0];
   try {
-    const response = await fetch(path, {method: body ? 'POST' : 'GET', headers: body ? {'Content-Type': 'application/json', 'X-Control-Token': csrf} : {'X-Control-Token': csrf},
-      body: body ? JSON.stringify(body) : undefined});
-    const data = await response.json(); if (!response.ok) throw Error(data.error || 'Не удалось выполнить запрос.'); return data;
+    let response, text;
+    try {
+      response = await fetch(path, {method: body ? 'POST' : 'GET', headers: body ? {'Content-Type': 'application/json', 'X-Control-Token': csrf} : {'X-Control-Token': csrf},
+        body: body ? JSON.stringify(body) : undefined});
+      text = await response.text();
+    } catch {
+      throw Error(`Нет связи с панелью (${where}): сервер Cloud Control остановлен или перезапускается. Запустите его и обновите страницу.`);
+    }
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+    if (!data || typeof data !== 'object')
+      throw Error(`Панель вернула ${text ? 'неполный или некорректный' : 'пустой'} ответ (HTTP ${response.status}, ${where}). Обычно так бывает, когда сервер перезапускался во время запроса: обновите страницу и повторите.`);
+    if (response.status === 403 && body) throw Error((data.error || 'Запрос отклонён.') + ' Если панель перезапускалась, обновите страницу: у неё новый токен.');
+    if (!response.ok) throw Error(data.error || `Не удалось выполнить запрос (HTTP ${response.status}, ${where}).`);
+    return data;
   } finally { finish(); }
 }
 
