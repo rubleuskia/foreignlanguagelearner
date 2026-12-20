@@ -27,15 +27,6 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
         return result.Item is { Count: > 0 } item ? CloudDynamo.Item<OperatorRequest>(item, PrivateCloudJson.Storage) : null;
     }
 
-    public Task Pin(string subject, CancellationToken cancellation) => CognitoOperator.Pin(client, table, subject, cancellation);
-
-    /// <summary>The Cognito subject the operator is pinned to, if any.</summary>
-    public async Task<string?> PinnedSubject(CancellationToken cancellation)
-    {
-        var result = await client.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = Key("operator") }, cancellation);
-        return result.Item?.GetValueOrDefault("subject")?.S;
-    }
-
     public static string RequestId(string owner, string key) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{owner}:{key}")));
 

@@ -2,8 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct OperatorLibrarySettingsSection: View {
-    @State private var username = "operator"
-    @State private var password = ""
+    @State private var flow = CognitoLoginFlow()
     @State private var signedInAs: String?
     @State private var working = false
     @State private var message: String?
@@ -20,22 +19,21 @@ struct OperatorLibrarySettingsSection: View {
                     }
                 }
             } else {
-                TextField("Library username", text: $username)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.username)
-                SecureField("Library password", text: $password).textContentType(.password)
-                Button("Sign in") {
-                    let submittedPassword = password; password = ""; working = true; message = nil
+                Button("Sign in with Google") {
+                    working = true; message = nil
                     Task {
                         defer { working = false }
                         do {
-                            try await OperatorSession.shared.signIn(username: username, password: submittedPassword)
+                            let result = try await flow.signIn(OperatorSession.shared.login)
+                            try await OperatorSession.shared.signIn(code: result.code, verifier: result.verifier)
                             signedInAs = try await OperatorSession.shared.username()
+                        } catch is CancellationError {
                         } catch { message = error.localizedDescription }
                     }
-                }.disabled(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                }
             }
             if working { ProgressView() }
-            Text("Sign in once with your library username and password. The session renews automatically; your password is not saved.")
+            Text("Sign in with the Google account that has the library operator role. The session renews automatically.")
                 .font(.caption).foregroundStyle(.secondary)
             if let message { Text(message).foregroundStyle(.red) }
         }.disabled(working).task {

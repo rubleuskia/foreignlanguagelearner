@@ -112,8 +112,8 @@ See [YouTube import](../docs/YOUTUBE_IMPORT.md).
 
 ## Private-first cloud rollout (2026-11-09)
 
-The [two-stage rollout](../docs/CLOUD_ROLLOUT.md) prioritizes a private backend: one console-created
-Cognito username/password operator, protected API, direct translations/word explanations, audio
+The [two-stage rollout](../docs/CLOUD_ROLLOUT.md) prioritizes a private backend: an operator who signs
+in with Google through Cognito and holds the `operator` group, protected API, direct translations/word explanations, audio
 alignment and monitoring. Apple accounts, StoreKit subscriptions and customer quotas move to stage
 two. Stage one uses OpenAI Responses API with the app's default GPT-5 mini/minimal reasoning,
 strict JSON output and a server-owned Secrets Manager key. Release v0.0.1-backend.228 is deployed
@@ -126,9 +126,8 @@ explanation acceptance remains pending; no successful model inference is claimed
 The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
 113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot
 and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
-and the immutable worker image remain available. The built-in book library uses the operator backend with native username/password login and
-automatically renewed Keychain sessions in the next app release; existing access-token-only installs
-need one fresh sign-in. Private backend translations remain separate; the new native cloud-book
+and the immutable worker image remain available. The built-in book library uses the operator backend with a Google sign-in and
+automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
 alignment workflow above requires its next operator release. Apple/subscription and broader public alignment deployments remain pending.
 See [the operator guide](../docs/OPERATOR_CLOUD.md).
 

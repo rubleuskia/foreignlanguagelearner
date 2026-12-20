@@ -161,6 +161,8 @@ public sealed record GatewayJwtClaims
     [JsonPropertyName("token_use"), JsonConverter(typeof(LooseStringConverter))] public string? TokenUse { get; init; }
     /// <summary>Space-separated scopes.</summary>
     [JsonPropertyName("scope"), JsonConverter(typeof(LooseStringConverter))] public string? Scope { get; init; }
+    /// <summary>Cognito groups of the user when the token was issued.</summary>
+    [JsonPropertyName("cognito:groups"), JsonConverter(typeof(GatewayListClaimConverter))] public IReadOnlyList<string> Groups { get; init; } = [];
     /// <summary>Authentication time in Unix seconds; the authorizer passes claims as strings.</summary>
     [JsonPropertyName("auth_time")] public JsonScalar AuthTime { get; init; }
 }

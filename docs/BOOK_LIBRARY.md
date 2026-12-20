@@ -1,16 +1,15 @@
 # Curated book library
 
 The library shares the existing operator API and Cognito authorization. Sign in under Settings →
-Built-in library with the operator username and password. Access and rotating refresh tokens live
-in device-only Keychain entries; the session renews automatically and the password is not saved.
+Built-in library with the Google account that is in the operator group. Access and refresh tokens
+live in device-only Keychain entries; the session renews automatically.
 
 ## API
 
 - `GET /v1/library/books` → `{schema_version: 1, books: [{id, title, language, bytes, sha256, ...metadata}]}`.
 - `GET /v1/library/books/{id}/download` → `{schema_version: 1, url, expires_in: 900, bytes, sha256}`.
 
-Both routes require the existing Cognito JWT scope and the live `operator` identity check, including
-the pinned subject. Only catalog IDs can be downloaded. S3 is private; signed URLs are bearer
+Both routes require the existing Cognito JWT scope and the live `operator` group check. Only catalog IDs can be downloaded. S3 is private; signed URLs are bearer
 credentials usable for 15 minutes, even if the Cognito session is subsequently revoked. Do not log
 or share URLs. Downloads stream to disk, verify byte count and SHA-256, then open the existing
 complete ZIP import wizard. The ordinary manifest, synchronization, vocabulary, preview and commit

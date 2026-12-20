@@ -674,7 +674,7 @@ function renderStatus() {
   $('checked-at').textContent = 'Проверено ' + date(result.checked_at);
 
   const outputs = stacks.find(s => s.name === 'ForeignLanguageLearnerOperator-prod')?.outputs || {};
-  const outputNames = {ApiUrl: 'Адрес API', UserPoolId: 'Cognito User Pool', ClientId: 'Cognito Client ID', OperatorUsername: 'Логин оператора', OpenAIModelId: 'Модель OpenAI', BedrockModelId: 'Модель Bedrock (предыдущий деплой)', AlarmTopicArn: 'Тема оповещений SNS'};
+  const outputNames = {ApiUrl: 'Адрес API', UserPoolId: 'Cognito User Pool', ClientId: 'Cognito Client ID', LoginUrl: 'Вход оператора (Google)', OperatorGroupName: 'Группа оператора в Cognito', OpenAIModelId: 'Модель OpenAI', BedrockModelId: 'Модель Bedrock (предыдущий деплой)', AlarmTopicArn: 'Тема оповещений SNS'};
   rows('client-outputs', Object.entries(outputs).filter(([key]) => outputNames[key]), ([key, value]) => {
     const right = element('div', null, 'row-actions'); right.append(copyButton(value));
     return row(outputNames[key], element('code', value), right);
@@ -773,7 +773,7 @@ function fillConfig(c) {
   $('deployment-mode').value = c.deployment_mode || 'subscription';
   const ctx = c.context || {};
   $('openai-secret-arn').value = ctx.openaiSecretArn || '';
-  $('operator-username').value = ctx.operatorUsername || 'operator'; $('daily-model-limit').value = ctx.dailyModelLimit || '50';
+  $('google-client-id').value = ctx.googleClientId || ''; $('google-secret-arn').value = ctx.googleClientSecretArn || ''; $('daily-model-limit').value = ctx.dailyModelLimit || '50';
   $('operator-alignment').value = ctx.operatorAlignment || 'true'; $('worker-repository').value = ctx.workerRepositoryName || '';
   $('worker-digest').value = ctx.workerImageDigest || ''; updateMode();
   $('account-id').value = c.account_id; $('profile').value = c.profile; $('access-token-file').value = c.access_token_file || '';
@@ -786,7 +786,7 @@ $('config-form').onsubmit = async event => {
     const extra = JSON.parse($('deploy-config').value), c = {...extra, account_id: $('account-id').value.trim(), profile: $('profile').value.trim(), region: $('region').value};
     c.deployment_mode = $('deployment-mode').value;
     if (c.deployment_mode === 'operator') {
-      c.context = {openaiSecretArn: $('openai-secret-arn').value.trim(), operatorUsername: $('operator-username').value.trim(), dailyModelLimit: $('daily-model-limit').value, operatorAlignment: $('operator-alignment').value};
+      c.context = {openaiSecretArn: $('openai-secret-arn').value.trim(), googleClientId: $('google-client-id').value.trim(), googleClientSecretArn: $('google-secret-arn').value.trim(), dailyModelLimit: $('daily-model-limit').value, operatorAlignment: $('operator-alignment').value};
       if ($('worker-repository').value.trim()) c.context.workerRepositoryName = $('worker-repository').value.trim();
       if ($('worker-digest').value.trim()) c.context.workerImageDigest = $('worker-digest').value.trim();
       delete c.apple_roots; delete c.root_sha256; delete c.policy_file; delete c.alignment_benchmark_file;

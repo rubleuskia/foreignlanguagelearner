@@ -18,30 +18,52 @@ namespace ForeignLanguageLearner.Infrastructure;
 // Plain builders creating resources in the stack scope with their original construct IDs, so logical IDs stay unchanged and the
 // retained user pool and table are not replaced.
 
-/// <summary>Admin-provisioned operator user pool with a strong password policy and an SRP/password client without OAuth.</summary>
+/// <summary>Operator user pool federated with Google as its only sign-in: a public authorization-code + PKCE client for the app
+/// and the local operator login, a Cognito domain, and the <c>operator</c> group that grants the role.</summary>
 internal sealed class OperatorSignIn
 {
+    public const string GroupName = "operator";
+    public const string AppCallbackUrl = "fll://operator/callback";
+    public const string LocalCallbackUrl = "http://localhost:53180/callback";
     public UserPool Pool { get; }
     public UserPoolClient Client { get; }
+    public UserPoolDomain Domain { get; }
 
-    public OperatorSignIn(Stack scope)
+    public OperatorSignIn(Stack scope, OperatorOptions options)
     {
+        // Pool settings that Cognito cannot change in place (sign-in aliases, case sensitivity) keep their original values.
         Pool = new UserPool(scope, "OperatorPool", new UserPoolProps
         {
             SelfSignUpEnabled = false, SignInAliases = new SignInAliases { Username = true }, SignInCaseSensitive = true,
             AccountRecovery = AccountRecovery.NONE, DeletionProtection = true, RemovalPolicy = RemovalPolicy.RETAIN,
-            PasswordPolicy = new PasswordPolicy
-            {
-                MinLength = 14, RequireDigits = true, RequireLowercase = true, RequireUppercase = true, RequireSymbols = true,
-            },
+        });
+        var google = new UserPoolIdentityProviderGoogle(scope, "GoogleSignIn", new UserPoolIdentityProviderGoogleProps
+        {
+            UserPool = Pool, ClientId = options.GoogleClientId,
+            ClientSecretValue = SecretValue.SecretsManager(options.GoogleClientSecretArn, new SecretsManagerSecretOptions { JsonField = "client_secret" }),
+            Scopes = ["openid", "email", "profile"],
+            AttributeMapping = new AttributeMapping { Email = ProviderAttribute.GOOGLE_EMAIL, Fullname = ProviderAttribute.GOOGLE_NAME },
         });
         Client = Pool.AddClient("OperatorClient", new UserPoolClientOptions
         {
-            GenerateSecret = false, PreventUserExistenceErrors = true, EnableTokenRevocation = true, DisableOAuth = true,
-            AuthFlows = new AuthFlow { UserSrp = true, UserPassword = true }, AccessTokenValidity = Duration.Minutes(15),
-            IdTokenValidity = Duration.Minutes(15),
+            GenerateSecret = false, PreventUserExistenceErrors = true, EnableTokenRevocation = true,
+            SupportedIdentityProviders = [UserPoolClientIdentityProvider.GOOGLE],
+            AccessTokenValidity = Duration.Minutes(15), IdTokenValidity = Duration.Minutes(15),
             // Cloud Control keeps an operator session for smoke checks; one sign-in per month. Access tokens stay 15 minutes.
             RefreshTokenValidity = Duration.Days(30),
+            OAuth = new OAuthSettings
+            {
+                Flows = new OAuthFlows { AuthorizationCodeGrant = true }, CallbackUrls = [AppCallbackUrl, LocalCallbackUrl],
+                Scopes = [OAuthScope.OPENID, OAuthScope.EMAIL, OAuthScope.PROFILE, OAuthScope.COGNITO_ADMIN],
+            },
+        });
+        // Only the hosted Google sign-in issues sessions: no password or SRP flow, refresh only.
+        ((CfnUserPoolClient)Client.Node.DefaultChild!).ExplicitAuthFlows = ["ALLOW_REFRESH_TOKEN_AUTH"];
+        Client.Node.AddDependency(google);
+        Domain = Pool.AddDomain("Login", new UserPoolDomainOptions { CognitoDomain = new CognitoDomainOptions { DomainPrefix = options.LoginDomainPrefix } });
+        _ = new CfnUserPoolGroup(scope, "OperatorGroup", new CfnUserPoolGroupProps
+        {
+            UserPoolId = Pool.UserPoolId, GroupName = GroupName, Description = "Operators of the private library and model backend",
         });
     }
 }
@@ -63,7 +85,7 @@ internal static class OperatorEnvironment
     public static Dictionary<string, string> Common(OperatorOptions options, OperatorSignIn signIn, Table table) => new()
     {
         ["JWT_ISSUER"] = signIn.Pool.UserPoolProviderUrl, ["JWT_CLIENT_ID"] = signIn.Client.UserPoolClientId,
-        ["OPERATOR_USERNAME"] = options.Username, ["OPERATOR_TABLE"] = table.TableName,
+        ["OPERATOR_GROUP"] = OperatorSignIn.GroupName, ["OPERATOR_TABLE"] = table.TableName,
         ["DAILY_MODEL_LIMIT"] = options.DailyModelLimit.ToString(CultureInfo.InvariantCulture),
         ["OPERATOR_ALIGNMENT"] = options.AlignmentEnabled ? "true" : "false",
     };

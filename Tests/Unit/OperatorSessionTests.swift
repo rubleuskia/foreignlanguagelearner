@@ -12,7 +12,15 @@ final class OperatorSessionTests: XCTestCase {
             httpVersion: nil, headerFields: nil)!)
     }
     private func tokens() throws -> (Data, HTTPURLResponse) {
-        try response(["AuthenticationResult": ["AccessToken": "new-access", "ExpiresIn": 900]])
+        try response(["access_token": "new-access", "id_token": idToken(), "expires_in": 900])
+    }
+    private func idToken(email: String = "operator@example.com") -> String {
+        let payload = try! JSONSerialization.data(withJSONObject: ["email": email, "cognito:username": "google_1"])
+        return "e30.\(payload.base64URLEncoded).sig"
+    }
+    private func form(_ request: URLRequest) -> [String: String] {
+        let query = String(data: request.httpBody ?? Data(), encoding: .utf8)!
+        return Dictionary(uniqueKeysWithValues: URLComponents(string: "?" + query)!.queryItems!.map { ($0.name, $0.value ?? "") })
     }
     func testExpiredSessionRefreshesAndSurvivesRelaunchWithoutPassword() async throws {
         let store = LibraryMemoryStore(credentials())
@@ -21,9 +29,8 @@ final class OperatorSessionTests: XCTestCase {
         let lease = try await session.lease()
         XCTAssertEqual(lease.token, "new-access")
         let requests = await client.requests
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: requests[0].httpBody!) as? [String: Any])
-        XCTAssertEqual(body["AuthFlow"] as? String, "REFRESH_TOKEN_AUTH")
-        XCTAssertEqual((body["AuthParameters"] as? [String: String]), ["REFRESH_TOKEN": "refresh"])
+        XCTAssertEqual(requests[0].url?.path, "/oauth2/token")
+        XCTAssertEqual(form(requests[0]), ["grant_type": "refresh_token", "client_id": "client", "refresh_token": "refresh"])
         XCTAssertNil(requests[0].value(forHTTPHeaderField: "Authorization"))
         XCTAssertEqual(store.value?.refreshToken, "refresh")
         let relaunched = OperatorSession(clientID: "client", store: store, client: client)
@@ -32,32 +39,50 @@ final class OperatorSessionTests: XCTestCase {
         let count = await client.requests.count
         XCTAssertEqual(count, 1)
     }
+    func testLoginGoesStraightToGoogleWithPKCE() throws {
+        let session = OperatorSession(clientID: "client", store: LibraryMemoryStore(nil))
+        let pkce = try CloudPKCE()
+        let url = pkce.loginURL(session.login)
+        let query = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
+        XCTAssertEqual(url.path, "/oauth2/authorize")
+        XCTAssertEqual(query["identity_provider"], "Google")
+        XCTAssertEqual(query["redirect_uri"], "fll://operator/callback")
+        XCTAssertEqual(query["code_challenge_method"], "S256")
+        XCTAssertTrue(query["scope"]!.split(separator: " ").contains("aws.cognito.signin.user.admin"))
+        XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)")!, login: session.login), "C")
+        XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://cloud/callback?code=C&state=\(pkce.state)")!, login: session.login))
+    }
     func testLoginChecksOperatorProfileAndStoresOnlySessionCredentials() async throws {
         let store = LibraryMemoryStore(nil)
-        let client = LibraryHTTPClient([.success(try response(["AuthenticationResult": [
-            "AccessToken": "access", "RefreshToken": "new-refresh", "ExpiresIn": 900]])),
+        let client = LibraryHTTPClient([.success(try response(["access_token": "access", "refresh_token": "new-refresh",
+            "id_token": idToken(), "expires_in": 900])),
             .success(try response(["role": "operator"]))])
         let session = OperatorSession(clientID: "client", store: store, client: client)
-        try await session.signIn(username: "operator", password: "not-persisted")
+        try await session.signIn(code: "C", verifier: "V")
         XCTAssertEqual(store.value?.refreshToken, "new-refresh")
-        XCTAssertFalse(String(data: try JSONEncoder().encode(store.value), encoding: .utf8)!.contains("not-persisted"))
+        XCTAssertEqual(store.value?.username, "operator@example.com")
         let requests = await client.requests
+        XCTAssertEqual(form(requests[0]), ["grant_type": "authorization_code", "client_id": "client",
+            "redirect_uri": "fll://operator/callback", "code": "C", "code_verifier": "V"])
         XCTAssertEqual(requests[1].url?.path, "/v1/me")
         XCTAssertEqual(requests[1].value(forHTTPHeaderField: "Authorization"), "Bearer access")
     }
-    func testOtherPoolUserCannotSaveLibrarySession() async throws {
+    func testGoogleAccountWithoutOperatorRoleIsRevokedAndNotSaved() async throws {
         let store = LibraryMemoryStore(nil)
-        let client = LibraryHTTPClient([.success(try response(["AuthenticationResult": [
-            "AccessToken": "access", "RefreshToken": "refresh", "ExpiresIn": 900]])),
-            .success(try response([:], status: 403))])
+        let client = LibraryHTTPClient([.success(try response(["access_token": "access", "refresh_token": "refresh",
+            "id_token": idToken(email: "other@example.com"), "expires_in": 900])),
+            .success(try response([:], status: 403)), .success(try response([:]))])
         let session = OperatorSession(clientID: "client", store: store, client: client)
-        do { try await session.signIn(username: "other", password: "password"); XCTFail() }
-        catch { XCTAssertNil(store.value) }
+        do { try await session.signIn(code: "C", verifier: "V"); XCTFail() }
+        catch { XCTAssertEqual(error as? OperatorSessionError, .denied); XCTAssertNil(store.value) }
+        let requests = await client.requests
+        XCTAssertEqual(requests[2].url?.path, "/oauth2/revoke")
+        XCTAssertEqual(form(requests[2]), ["token": "refresh", "client_id": "client"])
     }
     func testTemporaryRefreshFailurePreservesSessionButRevocationClearsIt() async throws {
         let store = LibraryMemoryStore(credentials())
         let client = LibraryHTTPClient([.failure(URLError(.notConnectedToInternet)),
-            .success(try response(["__type": "NotAuthorizedException"], status: 400))])
+            .success(try response(["error": "invalid_grant"], status: 400))])
         let session = OperatorSession(clientID: "client", store: store, client: client)
         do { _ = try await session.lease(); XCTFail() } catch { XCTAssertNotNil(store.value) }
         do { _ = try await session.lease(); XCTFail() } catch { XCTAssertNil(store.value) }

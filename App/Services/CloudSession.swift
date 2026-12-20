@@ -45,6 +45,22 @@ struct KeychainCloudCredentialStore: CloudCredentialStoring {
     }
 }
 
+/// A Cognito hosted sign-in that goes straight to one federated identity provider.
+struct CognitoLogin: Sendable, Equatable {
+    let loginURL: URL
+    let clientID: String
+    let callbackURL: URL
+    let identityProvider: String
+    let scope: String
+}
+
+extension CloudConfiguration {
+    var login: CognitoLogin {
+        CognitoLogin(loginURL: loginURL, clientID: clientID, callbackURL: callbackURL, identityProvider: "SignInWithApple",
+            scope: "openid email aws.cognito.signin.user.admin paid-cloud/access")
+    }
+}
+
 struct CloudPKCE: Sendable {
     let verifier: String
     let state: String
@@ -57,18 +73,19 @@ struct CloudPKCE: Sendable {
         verifier = try random(); state = try random()
     }
     var challenge: String { Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncoded }
-    func loginURL(configuration: CloudConfiguration) -> URL {
-        var parts = URLComponents(url: configuration.loginURL.appendingPathComponent("oauth2/authorize"), resolvingAgainstBaseURL: false)!
-        parts.queryItems = [URLQueryItem(name: "response_type", value: "code"), .init(name: "client_id", value: configuration.clientID),
-            .init(name: "redirect_uri", value: configuration.callbackURL.absoluteString), .init(name: "state", value: state),
+    func loginURL(configuration: CloudConfiguration) -> URL { loginURL(configuration.login) }
+    func loginURL(_ login: CognitoLogin) -> URL {
+        var parts = URLComponents(url: login.loginURL.appendingPathComponent("oauth2/authorize"), resolvingAgainstBaseURL: false)!
+        parts.queryItems = [URLQueryItem(name: "response_type", value: "code"), .init(name: "client_id", value: login.clientID),
+            .init(name: "redirect_uri", value: login.callbackURL.absoluteString), .init(name: "state", value: state),
             .init(name: "code_challenge", value: challenge), .init(name: "code_challenge_method", value: "S256"),
-            .init(name: "identity_provider", value: "SignInWithApple"),
-            .init(name: "scope", value: "openid email aws.cognito.signin.user.admin paid-cloud/access")]
+            .init(name: "identity_provider", value: login.identityProvider), .init(name: "scope", value: login.scope)]
         return parts.url!
     }
-    func code(from callback: URL, configuration: CloudConfiguration) throws -> String {
-        guard callback.scheme == configuration.callbackURL.scheme, callback.host == configuration.callbackURL.host,
-              callback.path == configuration.callbackURL.path, callback.fragment == nil,
+    func code(from callback: URL, configuration: CloudConfiguration) throws -> String { try code(from: callback, login: configuration.login) }
+    func code(from callback: URL, login: CognitoLogin) throws -> String {
+        guard callback.scheme == login.callbackURL.scheme, callback.host == login.callbackURL.host,
+              callback.path == login.callbackURL.path, callback.fragment == nil,
               let query = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems,
               query.filter({ $0.name == "state" }).count == 1,
               query.first(where: { $0.name == "state" })?.value == state,

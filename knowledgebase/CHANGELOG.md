@@ -1,3 +1,19 @@
+## 2026-12-20 — Operator signs in with Google; the operator role is a Cognito group (decisions recorded in DECISIONS.md)
+
+- The operator pool has no password any more: Google is its only sign-in, through the Cognito hosted login
+  with PKCE. Membership in the Cognito group `operator` grants the role; the backend checks the group in the
+  access token instead of comparing the username, and the first-login subject pin is gone. Operator data
+  starts clean under the new Google user.
+- App: Settings → Built-in library now has "Sign in with Google" instead of username and password. An account
+  without the role is refused, its session revoked and nothing saved. The session moved to a new Keychain
+  entry, so the library needs one fresh sign-in.
+- `operator-login` opens the browser, receives the code on `http://localhost:53180/callback` and saves an
+  access token or a session file (`client_id`, `login_url`, `refresh_token`); Cloud Control refreshes it
+  through the Cognito token endpoint.
+- Cloud Control: the operator setup takes the Google OAuth web client ID and its secret ARN instead of the
+  operator username; overview outputs show the hosted login URL and the operator group.
+- `AGENTS.md`: the exam domain is out of scope for now.
+
 ## 2026-12-20 — "Move to account" now signs in and moves guest data
 
 - Choosing "Move to account" (or "Keep with guest") closed the dialog and did nothing: dismissing the dialog

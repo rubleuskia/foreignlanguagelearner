@@ -33,10 +33,12 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
         return new CloudIdentity(userId, user.Username, apple, authTime);
     }
 
-    public async Task<string> AuthenticateOperator(CloudRequest request, string username, CancellationToken cancellation)
+    /// <summary>Authenticates a live operator session: membership in the Cognito <paramref name="group"/> grants the role, and the
+    /// Cognito subject owns the operator's data.</summary>
+    public async Task<string> AuthenticateOperator(CloudRequest request, string group, CancellationToken cancellation)
     {
-        var (userId, user, attributes) = await GetLiveAccess(request, cancellation);
-        if (attributes.GetValueOrDefault("sub") != userId || user.Username != username)
+        var (userId, _, attributes) = await GetLiveAccess(request, cancellation);
+        if (attributes.GetValueOrDefault("sub") != userId || request.JwtClaims?.Groups.Contains(group, StringComparer.Ordinal) != true)
             throw new CloudException("OPERATOR_REQUIRED", 403);
         return userId;
     }

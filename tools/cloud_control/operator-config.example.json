@@ -4,7 +4,8 @@
   "region": "eu-north-1",
   "profile": "fll-control",
   "context": {
-    "operatorUsername": "operator",
+    "googleClientId": "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com",
+    "googleClientSecretArn": "arn:aws:secretsmanager:eu-north-1:123456789012:secret:fll/operator/google-oauth-AbCdEf",
     "dailyModelLimit": "50",
     "operatorAlignment": "true",
     "workerRepositoryName": "fll-alignment-worker",

@@ -1,16 +1,29 @@
+using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace ForeignLanguageLearner.Release;
 
+/// <summary>
+/// Operator sign-in for local tools: Google through the operator pool's hosted login (authorization code + PKCE) with the
+/// browser returning to a one-shot listener on <see cref="CallbackUrl"/>. Nothing is typed into the terminal.
+/// </summary>
 internal static class OperatorLogin
 {
+    /// <summary>Registered on the operator app client (<c>OperatorSignIn.LocalCallbackUrl</c>).</summary>
+    public const string CallbackUrl = "http://localhost:53180/callback";
+    internal const string Scope = "openid email profile aws.cognito.signin.user.admin";
+
     public static async Task<int> Run(string[] arguments)
     {
         var options = ReleaseArguments.Parse(arguments);
-        var client = options.Required("--client-id");
-        var username = options.Optional("--username") ?? "operator";
+        var client = ClientId(options.Required("--client-id"));
+        var login = LoginUrl(options.Required("--login-url"));
         // --output keeps a 15-minute access token; --session-output keeps the refresh token so Cloud Control can mint access tokens
         // itself until the refresh token expires (OperatorStack RefreshTokenValidity).
         var access = options.Optional("--output");
@@ -18,26 +31,17 @@ internal static class OperatorLogin
         if ((access is null) == (session is null)) throw new ArgumentException("Supply exactly one of --output or --session-output");
         var output = Path.GetFullPath(access ?? session!);
         options.RequireComplete();
-        if (File.Exists(output)) throw new IOException("Choose a new access-token file");
-        if (Console.IsInputRedirected) throw new InvalidOperationException("Run the login in an interactive terminal");
-        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
-        var value = await Call(http, "InitiateAuth", new
+        if (File.Exists(output)) throw new IOException("Choose a new file for the operator credentials");
+
+        var request = new OperatorAuthorization(login, client);
+        var code = await WaitForCode(request, TimeSpan.FromMinutes(5));
+        using var http = Http();
+        var tokens = await Token(http, login, new()
         {
-            ClientId = client, AuthFlow = "USER_PASSWORD_AUTH",
-            AuthParameters = new { USERNAME = username, PASSWORD = Secret("Password") },
+            ["grant_type"] = "authorization_code", ["client_id"] = client, ["redirect_uri"] = CallbackUrl,
+            ["code"] = code, ["code_verifier"] = request.Verifier,
         });
-        if (value.ChallengeName == "NEW_PASSWORD_REQUIRED")
-        {
-            var password = Secret("New permanent password");
-            if (password != Secret("Repeat new password")) throw new InvalidOperationException("Passwords do not match");
-            value = await Call(http, "RespondToAuthChallenge", new
-            {
-                ClientId = client, ChallengeName = "NEW_PASSWORD_REQUIRED", Session = value.Session,
-                ChallengeResponses = new { USERNAME = username, NEW_PASSWORD = password },
-            });
-        }
-        if (value.AuthenticationResult is not { } auth || auth.AccessToken is not { Length: > 0 } token)
-            throw new InvalidOperationException("Complete the required Cognito challenge in the configured login client");
+
         var file = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (OperatingSystem.IsWindows()) Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         else
@@ -49,96 +53,158 @@ internal static class OperatorLogin
         await using var writer = new StreamWriter(stream);
         if (session is null)
         {
-            await writer.WriteAsync(token);
+            await writer.WriteAsync(tokens.AccessToken!);
             Console.WriteLine($"Access token saved to {output}");
-            Console.WriteLine($"Expires in {auth.ExpiresIn ?? 900} seconds");
+            Console.WriteLine($"Expires in {tokens.ExpiresIn} seconds");
             return 0;
         }
-        if (auth.RefreshToken is not { Length: > 0 } refresh) throw new InvalidOperationException("Cognito returned no refresh token");
-        await writer.WriteAsync(Session(client, refresh));
+        if (tokens.RefreshToken is not { Length: > 0 } refresh) throw new InvalidOperationException("Cognito returned no refresh token");
+        await writer.WriteAsync(Session(client, login, refresh));
         Console.WriteLine($"Operator session saved to {output}");
         Console.WriteLine("Cloud Control refreshes access tokens from it until the refresh token expires");
         return 0;
     }
 
-    internal static string Session(string client, string refresh) =>
-        JsonSerializer.Serialize(new OperatorSession(client, refresh));
+    internal static string Session(string client, string login, string refresh) =>
+        JsonSerializer.Serialize(new OperatorSession(client, login, refresh));
 
     /// <summary>Exchanges a saved operator session for a fresh access token and its lifetime in seconds.</summary>
-    internal static async Task<(string Token, int Seconds)> Refresh(string client, string refresh, CancellationToken cancellation = default)
+    internal static async Task<(string Token, int Seconds)> Refresh(string login, string client, string refresh, CancellationToken cancellation = default)
     {
-        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
-        var value = await Call(http, "InitiateAuth", new { ClientId = client, AuthFlow = "REFRESH_TOKEN_AUTH", AuthParameters = new { REFRESH_TOKEN = refresh } });
-        if (value.AuthenticationResult is not { } auth || auth.AccessToken is not { Length: > 0 } token)
-            throw new InvalidOperationException("Cognito returned no access token for the saved session");
-        return (token, auth.ExpiresIn ?? 900);
+        using var http = Http();
+        var tokens = await Token(http, LoginUrl(login), new()
+        {
+            ["grant_type"] = "refresh_token", ["client_id"] = ClientId(client), ["refresh_token"] = refresh,
+        }, cancellation);
+        return (tokens.AccessToken!, tokens.ExpiresIn);
     }
 
-    private static async Task<CognitoAuthResponse> Call(HttpClient http, string method, object request)
+    internal static string ClientId(string value) => Regex.IsMatch(value, @"\A[A-Za-z0-9]{1,128}\z") ? value
+        : throw new ArgumentException("--client-id must be the operator app client ID (stack output ClientId)");
+
+    /// <summary>The hosted login base URL (stack output LoginUrl): https, a host and nothing else.</summary>
+    internal static string LoginUrl(string value) =>
+        Uri.TryCreate(value.TrimEnd('/'), UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort &&
+        url.AbsolutePath == "/" && url.Query.Length == 0 && url.Fragment.Length == 0 && url.UserInfo.Length == 0
+            ? $"https://{url.Host}"
+            : throw new ArgumentException("--login-url must be the operator hosted login URL (stack output LoginUrl)");
+
+    private static HttpClient Http() => new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+
+    /// <summary>Opens the browser on Google's sign-in and waits for the single callback that carries this request's state.</summary>
+    private static async Task<string> WaitForCode(OperatorAuthorization request, TimeSpan timeout)
+    {
+        using var listener = new HttpListener();
+        listener.Prefixes.Add(CallbackUrl[..CallbackUrl.LastIndexOf('/')] + "/");
+        try { listener.Start(); }
+        catch (HttpListenerException) { throw new InvalidOperationException("Port 53180 is busy: close the other operator-login and retry"); }
+        var url = request.Url();
+        Console.WriteLine("Sign in with the operator's Google account in the browser.");
+        Console.WriteLine($"If it did not open, visit: {url}");
+        OpenBrowser(url);
+        using var deadline = new CancellationTokenSource(timeout);
+        while (true)
+        {
+            HttpListenerContext context;
+            try { context = await listener.GetContextAsync().WaitAsync(deadline.Token); }
+            catch (OperationCanceledException) { throw new InvalidOperationException("Timed out waiting for the Google sign-in"); }
+            if (context.Request.Url?.AbsolutePath != "/callback") { Reply(context, 404, "Not found"); continue; }
+            try
+            {
+                var code = request.Code(context.Request.Url.Query);
+                Reply(context, 200, "Operator sign-in complete. You can close this tab.");
+                return code;
+            }
+            catch (InvalidOperationException error)
+            {
+                Reply(context, 400, "Operator sign-in failed. Return to the terminal.");
+                throw new InvalidOperationException(error.Message);
+            }
+        }
+    }
+
+    private static void Reply(HttpListenerContext context, int status, string text)
+    {
+        var body = Encoding.UTF8.GetBytes(text);
+        context.Response.StatusCode = status;
+        context.Response.ContentType = "text/plain; charset=utf-8";
+        context.Response.OutputStream.Write(body);
+        context.Response.Close();
+    }
+
+    private static void OpenBrowser(string url)
+    {
+        var command = OperatingSystem.IsMacOS() ? "open" : OperatingSystem.IsWindows() ? "explorer" : "xdg-open";
+        try { using var _ = Process.Start(new ProcessStartInfo(command) { ArgumentList = { url }, UseShellExecute = false }); }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    private static async Task<CognitoTokens> Token(HttpClient http, string login, Dictionary<string, string> fields,
+        CancellationToken cancellation = default)
     {
         try
         {
-            using var message = new HttpRequestMessage(HttpMethod.Post, "https://cognito-idp.eu-north-1.amazonaws.com")
-            {
-                Content = new StringContent(Body(request), System.Text.Encoding.UTF8, "application/x-amz-json-1.1"),
-            };
-            message.Headers.Add("X-Amz-Target", $"AWSCognitoIdentityProviderService.{method}");
-            using var reply = await http.SendAsync(message);
+            using var content = new FormUrlEncodedContent(fields);
+            using var reply = await http.PostAsync(login + "/oauth2/token", content, cancellation);
             if (!reply.IsSuccessStatusCode)
             {
-                // Cognito names the reason (NotAuthorizedException, PasswordResetRequiredException, ...); it never echoes the password.
-                var error = await reply.Content.ReadFromJsonAsync<CognitoError>();
-                var type = error?.Type?.Split('#').Last();
-                throw new InvalidOperationException(
-                    $"Cognito login failed with HTTP {(int)reply.StatusCode}: {type ?? "unknown error"} {error?.Message}".TrimEnd());
+                // The token endpoint names the reason (invalid_grant for an expired or revoked session); it never echoes tokens.
+                var error = await reply.Content.ReadFromJsonAsync<OAuthError>(cancellation);
+                throw new InvalidOperationException($"Cognito token request failed with HTTP {(int)reply.StatusCode}: {error?.Error ?? "unknown error"}");
             }
-            return (await reply.Content.ReadFromJsonAsync<CognitoAuthResponse>()) ?? throw new InvalidOperationException("Cognito returned an empty response");
+            var tokens = await reply.Content.ReadFromJsonAsync<CognitoTokens>(cancellation);
+            return tokens is { AccessToken.Length: > 0, ExpiresIn: > 0 } ? tokens
+                : throw new InvalidOperationException("Cognito returned no access token");
         }
         catch (Exception error) when (error is JsonException or HttpRequestException or TaskCanceledException)
         {
-            throw new InvalidOperationException("Could not complete the Cognito login request");
+            throw new InvalidOperationException("Could not complete the Cognito token request");
         }
     }
+}
 
-    // Cognito field names are PascalCase (ClientId, AuthFlow, AuthParameters.USERNAME); JsonContent's web defaults would camel-case them.
-    internal static string Body(object request) => JsonSerializer.Serialize(request);
+/// <summary>One authorization request: PKCE verifier and state, the Google-only authorize URL, and the callback check.</summary>
+internal sealed class OperatorAuthorization(string login, string client)
+{
+    public string Verifier { get; } = Random();
+    public string State { get; } = Random();
 
-    private static string Secret(string label)
+    public string Url() => login + "/oauth2/authorize?" + string.Join('&', new Dictionary<string, string>
     {
-        Console.Error.Write($"{label}: ");
-        var characters = new List<char>();
-        while (true)
-        {
-            var key = Console.ReadKey(intercept: true);
-            if (key.Key == ConsoleKey.Enter) break;
-            if (key.Key == ConsoleKey.Backspace && characters.Count > 0) characters.RemoveAt(characters.Count - 1);
-            else if (!char.IsControl(key.KeyChar)) characters.Add(key.KeyChar);
-        }
-        Console.Error.WriteLine();
-        return new string(characters.ToArray());
+        ["response_type"] = "code", ["client_id"] = client, ["redirect_uri"] = OperatorLogin.CallbackUrl,
+        ["identity_provider"] = "Google", ["scope"] = OperatorLogin.Scope, ["state"] = State,
+        ["code_challenge"] = Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier))), ["code_challenge_method"] = "S256",
+    }.Select(pair => $"{pair.Key}={Uri.EscapeDataString(pair.Value)}"));
+
+    /// <summary>The code from a callback query that carries exactly this request's state, one code and no error.</summary>
+    public string Code(string query)
+    {
+        var fields = query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Split('=', 2)).Select(pair => (Key: Uri.UnescapeDataString(pair[0]),
+                Value: pair.Length == 2 ? Uri.UnescapeDataString(pair[1].Replace('+', ' ')) : "")).ToArray();
+        string[] Values(string name) => fields.Where(field => field.Key == name).Select(field => field.Value).ToArray();
+        if (Values("error") is [var error, ..]) throw new InvalidOperationException($"Sign-in was refused: {error}");
+        if (Values("state") is not [var state] || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(state), Encoding.UTF8.GetBytes(State)))
+            throw new InvalidOperationException("The sign-in callback does not belong to this login");
+        return Values("code") is [{ Length: > 0 } code] ? code : throw new InvalidOperationException("The sign-in callback carries no code");
     }
+
+    private static string Random() => Base64Url(RandomNumberGenerator.GetBytes(32));
+    private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }
 
 /// <summary>Operator session file written by <c>operator-login --session-output</c> and read by Cloud Control.</summary>
 internal sealed record OperatorSession(
     [property: JsonPropertyName("client_id")] string? ClientId,
+    [property: JsonPropertyName("login_url")] string? LoginUrl,
     [property: JsonPropertyName("refresh_token")] string? RefreshToken);
 
-/// <summary>Cognito <c>InitiateAuth</c> / <c>RespondToAuthChallenge</c> response.</summary>
-internal sealed record CognitoAuthResponse
-{
-    [JsonPropertyName("ChallengeName")] public string? ChallengeName { get; init; }
-    [JsonPropertyName("Session")] public string? Session { get; init; }
-    [JsonPropertyName("AuthenticationResult")] public CognitoTokens? AuthenticationResult { get; init; }
-}
-
+/// <summary>Cognito <c>/oauth2/token</c> response.</summary>
 internal sealed record CognitoTokens
 {
-    [JsonPropertyName("AccessToken")] public string? AccessToken { get; init; }
-    [JsonPropertyName("RefreshToken")] public string? RefreshToken { get; init; }
-    [JsonPropertyName("ExpiresIn")] public int? ExpiresIn { get; init; }
+    [JsonPropertyName("access_token")] public string? AccessToken { get; init; }
+    [JsonPropertyName("refresh_token")] public string? RefreshToken { get; init; }
+    [JsonPropertyName("expires_in")] public int ExpiresIn { get; init; }
 }
 
-internal sealed record CognitoError(
-    [property: JsonPropertyName("__type")] string? Type,
-    [property: JsonPropertyName("message")] string? Message);
+internal sealed record OAuthError([property: JsonPropertyName("error")] string? Error);

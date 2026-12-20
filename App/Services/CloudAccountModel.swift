@@ -5,17 +5,17 @@ import StoreKit
 import UIKit
 
 @MainActor
-final class CloudLoginFlow: NSObject, ASWebAuthenticationPresentationContextProviding {
+final class CognitoLoginFlow: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var webSession: ASWebAuthenticationSession?
-    func signIn(configuration: CloudConfiguration) async throws -> (code: String, verifier: String) {
+    func signIn(_ login: CognitoLogin) async throws -> (code: String, verifier: String) {
         guard webSession == nil else { throw ContextAnalysisError.busy }
         let pkce = try CloudPKCE()
         let code = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
-            let session = ASWebAuthenticationSession(url: pkce.loginURL(configuration: configuration), callbackURLScheme: configuration.callbackURL.scheme) { [weak self] url, error in
+            let session = ASWebAuthenticationSession(url: pkce.loginURL(login), callbackURLScheme: login.callbackURL.scheme) { [weak self] url, error in
                 Task { @MainActor in
                     self?.webSession = nil
                     guard error == nil, let url else { continuation.resume(throwing: CancellationError()); return }
-                    do { continuation.resume(returning: try pkce.code(from: url, configuration: configuration)) }
+                    do { continuation.resume(returning: try pkce.code(from: url, login: login)) }
                     catch { continuation.resume(throwing: error) }
                 }
             }
@@ -117,7 +117,7 @@ final class CloudAccountModel {
     private var identityUpdates: Task<Void,Never>?
     var message: String?
     private let session = CloudSession.shared
-    private let login = CloudLoginFlow()
+    private let login = CognitoLoginFlow()
     private let reauthentication = CloudAppleReauthentication()
     private var updates: Task<Void, Never>?
     private var processing: Set<UInt64> = []
@@ -162,7 +162,7 @@ final class CloudAccountModel {
         guard !busy, let configuration else { return }
         busy = true; message = nil; defer { busy = false }
         do {
-            let result = try await login.signIn(configuration: configuration)
+            let result = try await login.signIn(configuration.login)
             try await session.exchange(code: result.code, verifier: result.verifier)
             await refresh()
             await recoverPurchases()

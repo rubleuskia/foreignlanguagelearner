@@ -14,7 +14,17 @@ public sealed class ControlTests
         var checkedConfig = ControlConfig.Validate(fixture);
         Assert.Equal(new[] { ControlConfig.Operator }, checkedConfig.ExpectedStacks());
         Assert.Equal("50", checkedConfig.DeploymentContext()["dailyModelLimit"]);
+        Assert.Equal("1-abc.apps.googleusercontent.com", checkedConfig.DeploymentContext()["googleClientId"]);
         fixture["context"]!["openaiSecretArn"] = "sk-private";
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+        fixture = Configuration();
+        fixture["context"]!["googleClientSecretArn"] = "GOCSPX-private";
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+        fixture = Configuration();
+        fixture["context"]!.AsObject().Remove("googleClientId");
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
+        fixture = Configuration();
+        fixture["context"]!["operatorUsername"] = "operator";
         Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
         fixture = Configuration();
         fixture["region"] = "us-east-1";
@@ -162,22 +172,27 @@ public sealed class ControlTests
 
     internal static JsonObject Configuration() => JsonNode.Parse("""
         {"account_id":"111111111111","region":"eu-north-1","profile":"fixture","deployment_mode":"operator",
-         "context":{"operatorAlignment":"false","openaiSecretArn":"arn:aws:secretsmanager:eu-north-1:111111111111:secret:openai-ABCDEF"}}
+         "context":{"operatorAlignment":"false","openaiSecretArn":"arn:aws:secretsmanager:eu-north-1:111111111111:secret:openai-ABCDEF",
+           "googleClientId":"1-abc.apps.googleusercontent.com","googleClientSecretArn":"arn:aws:secretsmanager:eu-north-1:111111111111:secret:google-ABCDEF"}}
         """)!.AsObject();
 
     [Fact]
     public void SavedSessionsAreRecognisedAndAccessTokensPassThrough()
     {
         var refresh = new string('r', 40);
-        Assert.Equal(("6lsol40jf4", refresh), ControlHealth.Session($$"""{"client_id":"6lsol40jf4","refresh_token":"{{refresh}}"}"""));
+        Assert.Equal(("6lsol40jf4", "https://fll-operator-1.auth.eu-north-1.amazoncognito.com", refresh),
+            ControlHealth.Session($$"""{"client_id":"6lsol40jf4","login_url":"https://fll-operator-1.auth.eu-north-1.amazoncognito.com","refresh_token":"{{refresh}}"}"""));
         Assert.Null(ControlHealth.Session("eyJraWQiOiJ.access.token"));
     }
 
     [Theory]
     [InlineData("""{"client_id":"abc"}""")]
-    [InlineData("""{"client_id":"a/b","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}""")]
-    [InlineData("""{"client_id":"abc","refresh_token":"short"}""")]
-    [InlineData("""{"client_id":"abc","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr","extra":1}""")]
+    [InlineData("""{"client_id":"abc","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}""")]
+    [InlineData("""{"client_id":"a/b","login_url":"https://fll-operator-1.auth.eu-north-1.amazoncognito.com","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}""")]
+    [InlineData("""{"client_id":"abc","login_url":"https://fll-operator-1.auth.eu-north-1.amazoncognito.com","refresh_token":"short"}""")]
+    [InlineData("""{"client_id":"abc","login_url":"http://fll.auth.eu-north-1.amazoncognito.com","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}""")]
+    [InlineData("""{"client_id":"abc","login_url":"https://fll-operator-1.auth.eu-north-1.amazoncognito.com/oauth2/token","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"}""")]
+    [InlineData("""{"client_id":"abc","login_url":"https://fll-operator-1.auth.eu-north-1.amazoncognito.com","refresh_token":"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr","extra":1}""")]
     [InlineData("{not json")]
     public void MalformedSessionsAreRejected(string text) =>
         Assert.Throws<ControlError>(() => ControlHealth.Session(text));

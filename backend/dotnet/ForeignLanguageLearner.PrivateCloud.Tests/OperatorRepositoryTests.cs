@@ -8,18 +8,6 @@ namespace ForeignLanguageLearner.PrivateCloud.Tests;
 public sealed class OperatorRepositoryTests
 {
     [LocalDynamoFact]
-    public async Task RecreatedOperatorCannotTakeOwnershipOfExistingRequests()
-    {
-        await using var local = new LocalDynamo();
-        var repository = new OperatorRepository(local.Client, await local.Create("operator", "id"));
-        await repository.Pin("original-sub", default);
-        await repository.Pin("original-sub", default);
-        var error = await Assert.ThrowsAsync<CloudException>(() => repository.Pin("recreated-sub", default));
-        Assert.Equal("OPERATOR_SUBJECT_CHANGED", error.Code);
-        Assert.Equal("original-sub", await repository.PinnedSubject(default));
-    }
-
-    [LocalDynamoFact]
     public async Task ConcurrentReplayAdmitsOnceAndKeepsTheDailyCapAtomic()
     {
         await using var local = new LocalDynamo();
