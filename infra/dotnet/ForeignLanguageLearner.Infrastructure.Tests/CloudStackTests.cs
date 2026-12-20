@@ -89,7 +89,7 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
         foundation.ResourceCountIs("AWS::DynamoDB::Table", 3);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 21);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 23);
         audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 12);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);
@@ -120,7 +120,11 @@ public sealed class CloudStackTests
         Assert.Contains("secretsmanager:GetSecretValue", PolicyFor(baseResources, api).ToJsonString());
         Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
-        foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route")))
+        Assert.Equal("saint-exupery-maly-ksiaze", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
+        var anonymous = OfType(baseResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
+        Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download"],
+            anonymous.Select(route => route["RouteKey"]!.ToString()).Order(StringComparer.Ordinal).ToArray());
+        foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Except(anonymous).Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route")))
         {
             Assert.DoesNotContain("/v1/admin/", route["RouteKey"]!.ToString());
             Assert.Equal("JWT", route["AuthorizationType"]!.ToString());

@@ -154,11 +154,21 @@ actor BuiltinLibraryService {
         guard response.statusCode == 200 else { throw failure(AppLanguage.format("Library unavailable (%d). Please try again.", response.statusCode)) }
         return try JSONDecoder().decode(T.self, from: data)
     }
-    func books() async throws -> [LibraryBook] {
-        try await request("v1/library/books", as: Catalog.self).books
+    /// Without an operator sign-in the API serves only the whitelisted free books, anonymously.
+    private func isSignedIn() async throws -> Bool { try await authentication.username() != nil }
+    private func anonymous<T: Decodable>(_ path: String, as: T.Type) async throws -> T {
+        let (data, response) = try await client.data(for: URLRequest(url: Self.baseURL.appending(path: path)))
+        guard response.statusCode == 200 else { throw failure(AppLanguage.format("Library unavailable (%d). Please try again.", response.statusCode)) }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+    func books() async throws -> (books: [LibraryBook], signedIn: Bool) {
+        if try await isSignedIn() { return (try await request("v1/library/books", as: Catalog.self).books, true) }
+        return (try await anonymous("v1/library/free-books", as: Catalog.self).books, false)
     }
     func download(_ book: LibraryBook) async throws -> URL {
-        let info = try await request("v1/library/books/\(book.id)/download", as: BookDownload.self)
+        let info = try await isSignedIn()
+            ? try await request("v1/library/books/\(book.id)/download", as: BookDownload.self)
+            : try await anonymous("v1/library/free-books/\(book.id)/download", as: BookDownload.self)
         guard info.bytes == book.bytes, info.sha256.lowercased() == book.sha256.lowercased() else {
             throw failure("The catalog changed. Refresh the book list.")
         }

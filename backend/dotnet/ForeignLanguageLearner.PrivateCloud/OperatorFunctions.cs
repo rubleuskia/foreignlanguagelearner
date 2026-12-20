@@ -34,6 +34,14 @@ internal static class OperatorFunctions
         var request = new CloudRequest(source);
         try
         {
+            // Whitelisted free books are the only anonymous routes: first-run users open them before any sign-in.
+            switch (request.Route)
+            {
+                case "GET /v1/library/free-books":
+                    return Respond(200, await Library().List(cancellation, FreeBooks()));
+                case "GET /v1/library/free-books/{id}/download":
+                    return Respond(200, await Library().Download(request.Path("id"), cancellation, FreeBooks()));
+            }
             var repository = new OperatorRepository(Dynamo, Required("OPERATOR_TABLE"));
             var owner = await Authenticate(request, repository, cancellation);
             return request.Route switch
@@ -59,6 +67,7 @@ internal static class OperatorFunctions
             };
 
             OperatorLibrary Library() => new(S3, Required("BOOK_LIBRARY_BUCKET"), Clock);
+            static IReadOnlySet<string> FreeBooks() => OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS"));
 
             async Task<OperatorRequestView> Status(string id)
             {

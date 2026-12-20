@@ -162,6 +162,7 @@ private struct ReaderSelectionDock: View {
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityLabel(Text("Clear selection"))
                 .accessibilityIdentifier("reader.selection.close")
+            .tourStep(.close)
             }
             Button(action: add) {
                 Label(AppLanguage.text(inDictionary ? "In Dictionary" : "Add to Dictionary"),
@@ -174,6 +175,7 @@ private struct ReaderSelectionDock: View {
             .buttonBorderShape(.capsule)
             .disabled(inDictionary || preview == nil)
             .accessibilityIdentifier("reader.selection.add")
+            .tourStep(.add)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { secondaryActions }
                 VStack(alignment: .leading, spacing: 8) { secondaryActions }
@@ -203,6 +205,7 @@ private struct ReaderSelectionDock: View {
         .disabled(preview == nil)
         .accessibilityHint(Text("Translate in Context"))
         .accessibilityIdentifier("reader.selection.explain")
+            .tourStep(.explain)
         if let audio {
             Button { toggleAudio(audio) } label: {
                 Label(AppLanguage.text(playback.isPlaying ? "Pause" : "Listen"),
@@ -210,6 +213,7 @@ private struct ReaderSelectionDock: View {
             }
             .nativeSecondaryAction()
             .accessibilityIdentifier("reader.selection.listen")
+            .tourStep(.listen)
         }
         if let sentence = selection.sentence {
             Button { openSentence(sentence) } label: {
@@ -218,6 +222,7 @@ private struct ReaderSelectionDock: View {
             .nativeSecondaryAction()
             .accessibilityLabel(Text("Sentence translation"))
             .accessibilityIdentifier("reader.selection.sentence")
+            .tourStep(.sentence)
         }
         Button {
             UIPasteboard.general.string = selection.text
@@ -227,6 +232,7 @@ private struct ReaderSelectionDock: View {
         .nativeSecondaryAction()
         .accessibilityLabel(Text("Copy"))
         .accessibilityIdentifier("reader.selection.copy")
+            .tourStep(.copy)
     }
 
     /// Everything here is local and free: an existing dictionary entry, then

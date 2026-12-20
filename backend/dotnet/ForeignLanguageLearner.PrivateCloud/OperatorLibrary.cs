@@ -9,12 +9,13 @@ namespace ForeignLanguageLearner.PrivateCloud;
 
 internal sealed partial class OperatorLibrary(IAmazonS3 s3, string bucket, TimeProvider clock)
 {
-    public async Task<LibraryListing> List(CancellationToken cancellation)
+    /// <param name="only">The free-book whitelist for anonymous callers; <c>null</c> for the signed-in operator, who sees every book.</param>
+    public async Task<LibraryListing> List(CancellationToken cancellation, IReadOnlySet<string>? only = null)
     {
         var books = await Catalog(cancellation);
         return new LibraryListing
         {
-            Books = books.Select(book =>
+            Books = books.Where(book => only is null || only.Contains(book["id"]?.GetValue<string>() ?? "")).Select(book =>
             {
                 var published = (JsonObject)book.DeepClone();
                 published.Remove("key");
@@ -23,9 +24,9 @@ internal sealed partial class OperatorLibrary(IAmazonS3 s3, string bucket, TimeP
         };
     }
 
-    public async Task<LibraryDownload> Download(string? id, CancellationToken cancellation)
+    public async Task<LibraryDownload> Download(string? id, CancellationToken cancellation, IReadOnlySet<string>? only = null)
     {
-        if (!BookId().IsMatch(id ?? "")) throw new CloudException("NOT_FOUND", 404);
+        if (!BookId().IsMatch(id ?? "") || (only is not null && !only.Contains(id!))) throw new CloudException("NOT_FOUND", 404);
         var entry = (await Catalog(cancellation)).Select(book => book.Deserialize<LibraryBook>()!).FirstOrDefault(book => book.Id == id)
             ?? throw new CloudException("NOT_FOUND", 404);
         var key = entry.Key ?? throw new InvalidDataException("Missing DynamoDB record field key");
@@ -47,6 +48,14 @@ internal sealed partial class OperatorLibrary(IAmazonS3 s3, string bucket, TimeP
         try { catalog = await JsonSerializer.DeserializeAsync<LibraryCatalog>(original.ResponseStream, cancellationToken: cancellation); }
         catch (JsonException) { throw new InvalidDataException("Invalid library catalog"); }
         return catalog?.Books ?? throw new InvalidDataException("Invalid library catalog");
+    }
+
+    /// <summary>Parses the comma-separated <c>FREE_LIBRARY_BOOKS</c> whitelist; malformed IDs are rejected.</summary>
+    public static IReadOnlySet<string> FreeBooks(string? value)
+    {
+        var ids = (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (ids.FirstOrDefault(id => !BookId().IsMatch(id)) is { } invalid) throw new InvalidDataException($"Invalid free book ID: {invalid}");
+        return ids.ToHashSet(StringComparer.Ordinal);
     }
 
     [GeneratedRegex(@"\A[a-z0-9-]{1,120}\z")]

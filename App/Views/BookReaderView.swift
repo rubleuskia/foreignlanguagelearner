@@ -38,6 +38,8 @@ struct BookReaderView: View {
     @State private var selecting = false
     @State private var showAudioTip = false
     @State private var syncReport: SyncReport?
+    @State private var tour = GuidedTour()
+    private var isTutorialBook: Bool { item.builtinLibraryID == GuidedTour.bookID && item.hasText }
     private let timingUpdates = WordTimingUpdateService()
 
     private var activeTrack: LearningTrack? { item.tracks.first { $0.id == playback.activeTrackID } }
@@ -57,6 +59,7 @@ struct BookReaderView: View {
                     .font(.caption).foregroundStyle(Theme.textSecondary).padding(.horizontal, 24).padding(.vertical, 8)
             }
             transcriptContent
+                .tourStep(.text)
         }
         .background(Theme.background)
         .safeAreaInset(edge: .bottom) { playerBar.readerSelectionDock(selection, makePreview: preview(for:)) }
@@ -64,7 +67,8 @@ struct BookReaderView: View {
             VStack(spacing: 0) {
                 if item.hasText { ReaderTranslationStatus(coordinator: autoTranslation) }
                 OnboardingTip(step: showAudioTip ? .synchronization : .reading,
-                    allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil && !updatingWordTimings)
+                    allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil && !updatingWordTimings
+                        && !tour.isRunning && !isTutorialBook)
                     .id(showAudioTip)
             }
         }
@@ -82,7 +86,14 @@ struct BookReaderView: View {
                         onUpdatePhraseAudio: { choosingWordTimings = true },
                         isUpdatingPhraseAudio: updatingWordTimings, showsReadingControls: false)
                 }
+                .tourSteps([.display, .complete, .resources])
             }
+        }
+        .environment(tour)
+        .onChange(of: selection.selection != nil) { _, selected in
+            // The selection stage follows the reader stage: first tap a word, then learn the dock.
+            if selected, isTutorialBook, tour.isCompleted(.reader) { tour.start(.selection) }
+            if !selected, tour.stage == .selection { tour.cancel() }
         }
         .fileImporter(isPresented: $choosingWordTimings, allowedContentTypes: [.zip]) { result in
             switch result {
@@ -97,6 +108,7 @@ struct BookReaderView: View {
             mode = initial?.alignmentStatus.hasTimedTranscript == true ? .track : .full
             playback.open(item: item)
             playback.didFinishTrack = { id in completeTrack(id) }
+            if isTutorialBook { tour.start(.reader) }
         }
         .task(id: transcriptTrack) { await loadTrackTranscript() }
         .task(id: item.transcriptFilename) { await loadFullText() }
@@ -119,7 +131,7 @@ struct BookReaderView: View {
             if value && mode == .track { showAudioTip = true }
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { savePosition() } }
-        .onDisappear { savePosition(); playback.close(); autoTranslation.close() }
+        .onDisappear { savePosition(); playback.close(); autoTranslation.close(); tour.cancel() }
         .sheet(item: $syncReport) { report in
             SyncReportSheet(report: report, onSent: { message = AppLanguage.text("Thank you! The sync report was sent for review.") })
         }
@@ -185,6 +197,7 @@ struct BookReaderView: View {
                 .lineLimit(1).frame(minHeight: 44)
         }
         .accessibilityIdentifier("reader.choose-chapter")
+        .tourStep(.chapters)
     }
 
     private var positionSlider: some View {
@@ -196,6 +209,7 @@ struct BookReaderView: View {
             if !editing { savePosition(); playback.seekLocal(scrubPosition); followGeneration += 1; following = true }
         }
         .accessibilityLabel("Track playback position")
+        .tourStep(.position)
     }
 
     private var transport: some View {
@@ -214,6 +228,7 @@ struct BookReaderView: View {
         }, forward: {
             playback.seekLocal(playback.localPosition + 10); followGeneration += 1; following = true
         })
+        .tourStep(.play)
     }
 
     /// "Out of sync here": shown while a timed transcript follows the audio; captures this moment before the sheet opens.
@@ -247,7 +262,7 @@ struct BookReaderView: View {
                         .font(.caption.monospacedDigit())
                     }
                     transport
-                    PlaybackRateMenu(playback: playback.playback, compact: true)
+                    PlaybackRateMenu(playback: playback.playback, compact: true).tourStep(.speed)
                     syncReportButton
                 }
             } else {
@@ -256,7 +271,7 @@ struct BookReaderView: View {
                         chapterButton
                         Spacer()
                         syncReportButton
-                        PlaybackRateMenu(playback: playback.playback)
+                        PlaybackRateMenu(playback: playback.playback).tourStep(.speed)
                     }
                     positionSlider
                     HStack {

@@ -55,16 +55,31 @@ struct BuiltinLibraryView: View {
     @State private var archive: Archive?
     @State private var downloadedURL: URL?
     @State private var openingBook: LearningItem?
+    @State private var signedIn = true
+    /// The first-run book: listed first and marked as the place to start the tutorial.
+    var featuredBookID: String? = nil
+    private var ordered: [LibraryBook] {
+        books.filter { $0.id == featuredBookID } + books.filter { $0.id != featuredBookID }
+    }
     var body: some View {
         List {
             if loading { ProgressView("Loading catalog…") }
             if let error { Text(error).foregroundStyle(.red) }
             if !loading && books.isEmpty { Text("No books available. Check your library sign-in in Settings.") }
-            ForEach(books) { book in
+            if !loading && !signedIn && !books.isEmpty {
+                Text("Free books are available without signing in. Sign in to the library in Settings to see every book.")
+                    .font(.caption).foregroundStyle(.secondary).listRowBackground(Color.clear)
+            }
+            ForEach(ordered) { book in
                 HStack(alignment: .top, spacing: 14) {
                     BookCoverImage(bundledName: book.metadata.coverName ?? "cover-books")
                         .frame(width: 76, height: 96).clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 8) {
+                        if book.id == featuredBookID {
+                            Label("Start here: a guided tour of every button", systemImage: "sparkles")
+                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                                .accessibilityIdentifier("builtin.featured")
+                        }
                         Text(book.title).font(Theme.serif(.headline)).foregroundStyle(Theme.textPrimary)
                         if let author = book.metadata.author { Text(author).font(.subheadline).foregroundStyle(.secondary) }
                         Text(metadata(book)).font(.caption).foregroundStyle(.secondary)
@@ -126,11 +141,12 @@ struct BuiltinLibraryView: View {
                ProcessInfo.processInfo.arguments.contains("--builtin-library-fixture") {
                 items.first?.builtinLibraryID = "lalka"
                 books = [.init(id: "lalka", title: "Lalka", language: "pl", bytes: 600_000_000, sha256: "fixture"),
-                         .init(id: "carroll-alicja-w-krainie-czarow", title: "Alicja w Krainie Czarów", language: "pl", bytes: 90_000_000, sha256: "fixture")]
+                         .init(id: "carroll-alicja-w-krainie-czarow", title: "Alicja w Krainie Czarów", language: "pl", bytes: 90_000_000, sha256: "fixture"),
+                         .init(id: GuidedTour.bookID, title: "Mały Książę", language: "pl", bytes: 60_000_000, sha256: "fixture")]
                 return
             }
             #endif
-            books = try await service.books()
+            (books, signedIn) = try await service.books()
             try await BuiltinLibraryIdentity.reconcile(books: books, items: items, context: context)
         }
         catch { self.error = error.localizedDescription }

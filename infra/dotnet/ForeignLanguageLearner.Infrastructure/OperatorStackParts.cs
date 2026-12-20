@@ -110,6 +110,12 @@ internal sealed class OperatorHttpApi
         (HttpMethod.GET, "/v1/requests/{id}"), (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
     ];
 
+    /// <summary>Anonymous routes. The handler serves only whitelisted free books on them.</summary>
+    private static readonly (HttpMethod Method, string Path)[] PublicRoutes =
+    [
+        (HttpMethod.GET, "/v1/library/free-books"), (HttpMethod.GET, "/v1/library/free-books/{id}/download"),
+    ];
+
     public HttpApi Api { get; }
     public HttpJwtAuthorizer Authorizer { get; }
 
@@ -130,6 +136,8 @@ internal sealed class OperatorHttpApi
             {
                 Path = path, Methods = [method], Authorizer = Authorizer, AuthorizationScopes = [OperatorStack.ScopeName], Integration = integration,
             });
+        foreach (var (method, path) in PublicRoutes)
+            Api.AddRoutes(new AddRoutesOptions { Path = path, Methods = [method], Integration = integration });
     }
 }
 
@@ -160,6 +168,7 @@ internal sealed class OperatorHandler
         });
         var library = Bucket.FromBucketName(scope, "BookLibrary", $"fll-book-library-{scope.Account}-{scope.Region}");
         Function.AddEnvironment("BOOK_LIBRARY_BUCKET", library.BucketName);
+        Function.AddEnvironment("FREE_LIBRARY_BOOKS", string.Join(',', props.Options.FreeLibraryBooks));
         library.GrantRead(Function, "library/*");
         new CfnOutput(scope, "BookLibraryBucket", new CfnOutputProps { Value = library.BucketName });
         props.Table.GrantReadWriteData(Function);

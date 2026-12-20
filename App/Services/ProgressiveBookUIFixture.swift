@@ -28,6 +28,10 @@ import SwiftData
                 transcriptFilename: kind == "Audio" ? "" : "text.txt", duration: kind == "Text" ? 0 : 2,
                 segments: kind == "Text" ? [.init(start: nil, end: nil, text: text)] : [], sourceLanguageCode: "en", tracks: tracks)
             item.readingVocabularyMigrationVersion = 1
+            // Stands in for the downloaded Mały Książę, so the first-run tour runs on it.
+            if kind == "Combined", ProcessInfo.processInfo.arguments.contains("--tutorial-book-fixture") {
+                item.builtinLibraryID = GuidedTour.bookID
+            }
             context.insert(item)
         }
         try context.save()

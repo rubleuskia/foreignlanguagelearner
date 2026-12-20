@@ -1,3 +1,16 @@
+## 2026-12-20 — First run starts with Mały Książę and a guided tour; no Exams tab; free books without sign-in (decision recorded in DECISIONS.md)
+
+- The English "A new day" example is removed. The empty library offers **Open the library** (and **Add your own
+  book**): the built-in library opens with Mały Książę first, marked "Start here".
+- Backend: anonymous `GET /v1/library/free-books` and `/v1/library/free-books/{id}/download` serve only the
+  whitelisted books (`FREE_LIBRARY_BOOKS`, default `saint-exupery-maly-ksiaze`). Signed out, the app lists and
+  downloads these; signed in, it sees the whole library as before. Needs an operator release to go live.
+- Opening the tutorial book starts a step-by-step tour as native popovers on the controls themselves: play and
+  ±10 s, position, chapters, speed, display/translation, mark read, book files, then "tap a word". After the
+  first tapped word a second stage covers the dock: add, explain, listen, sentence, copy, close. Missing
+  controls are skipped; Back/Next/Skip tutorial; Reset tips replays it.
+- The Exams tab is hidden from the tab bar for the first release; exam code is kept.
+
 ## 2026-12-20 — Cloud Control: "Получить теги" no longer fails with "Unexpected end of JSON input"
 
 - Root cause: `POST /api/refresh|prepare|deploy|tests` was an expression-bodied async lambda over `HttpContext`, which ASP.NET Core

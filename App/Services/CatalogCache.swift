@@ -14,7 +14,7 @@ struct CatalogBrowser: CatalogBrowsing {
     let service: CloudAlignmentService
     let library: BuiltinLibraryService
     func page(cursor: String?) async throws -> CatalogPage { try await service.catalogPage(cursor: cursor) }
-    func readyBooks() async throws -> [LibraryBook] { try await library.books() }
+    func readyBooks() async throws -> [LibraryBook] { try await library.books().books }
 }
 
 struct CatalogSnapshot: Codable, Sendable {
