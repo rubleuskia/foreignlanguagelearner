@@ -1,3 +1,15 @@
+## 2026-12-20 — Report out-of-sync moments from the book player (decision recorded in DECISIONS.md)
+
+- The book player shows a "Report a sync issue" button while a timed transcript follows the audio. Pressing it
+  captures that moment (pausing playback): book and track, position, speed, up to seven cues around it with
+  timings, up to 40 word timings, alignment status, app version, device, OS and locale. The user picks the
+  problem (highlight early, late, wrong text, stuck, other), may add a comment and sends it.
+- New operator route `POST /v1/sync-reports` validates the body (16 KiB, strict fields and limits) and stores it in
+  a new retained DynamoDB table `SyncReports` with a 180-day TTL. The client-generated `report_id` makes resending
+  idempotent; a different body with the same id is a conflict. Needs a backend deploy of the operator stack.
+- Cloud Control has a new "Рассинхрон" section: KPIs, a filterable list and a detail drawer with the cues, word
+  timings and the press marker. Triage status and notes are kept locally in `.cloud-control/sync-reports.json`.
+
 ## 2026-12-20 — Operator signs in with Google; the operator role is a Cognito group (decisions recorded in DECISIONS.md)
 
 - The operator pool has no password any more: Google is its only sign-in, through the Cognito hosted login
