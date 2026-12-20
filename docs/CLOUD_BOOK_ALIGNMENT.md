@@ -66,6 +66,9 @@ Recovery index, each confirmed by a strongly consistent read), never from SQS de
 - a job whose lease expired after its third attempt is failed without compute;
 - any other task in the worker cluster (the operator one-shot workflow, which stays closed to new
   jobs in operator mode) occupies the single slot.
+- while no worker task exists or is wanted and no job is runnable or leased, it deletes queue
+  pointers to terminal jobs (duplicates the worker never polled) and releases every other message,
+  so a stale copy neither ages in the queue forever nor starts Fargate.
 
 The worker sets ECS task scale-in protection (10-minute expiry, renewed with the lease heartbeat)
 before it can receive a message and clears it when idle, so scale-in never interrupts a claimed job.

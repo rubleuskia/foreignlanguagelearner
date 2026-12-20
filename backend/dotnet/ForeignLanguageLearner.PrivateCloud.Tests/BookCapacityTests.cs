@@ -1,4 +1,10 @@
+using System.Text.Json;
+using Amazon;
+using Amazon.Runtime;
+using Amazon.SQS;
+using Amazon.SQS.Model;
 using ForeignLanguageLearner.Books;
+using ForeignLanguageLearner.Tests;
 using Xunit;
 
 namespace ForeignLanguageLearner.PrivateCloud.Tests;
@@ -120,5 +126,85 @@ public sealed class BookCapacityTests
         var decision = BookCapacity.Decide(new(0, 0), One, Initial, Now);
         var data = BookCapacityController.Data(One, decision).ToDictionary(datum => datum.MetricName, datum => datum.Value);
         Assert.Equal(new Dictionary<string, double?> { ["WorkerTasks"] = 1, ["IdleCompute"] = 1, ["StarvedDemand"] = 0 }, data);
+    }
+
+    [Fact]
+    public void QueueIsSweptOnlyWhileNoWorkerExistsAndNoJobIsOwedCompute()
+    {
+        var idle = BookCapacity.Decide(new(0, 0), Zero, Initial, Now);
+        Assert.True(BookQueueSweep.Due(new(0, 0), Zero, idle));
+        // A paused controller with queued work keeps the pointers for the worker that resumes them.
+        var paused = BookCapacity.Decide(new(1, 0), Zero, Initial with { Paused = true }, Now);
+        Assert.False(BookQueueSweep.Due(new(1, 0), Zero, paused));
+        Assert.False(BookQueueSweep.Due(new(1, 0), Zero, BookCapacity.Decide(new(1, 0), Zero, Initial, Now)));
+        // A task that is still stopping may be polling: it drains terminal pointers itself.
+        var stopping = new CapacityFleet(0, 1, 0, 0);
+        Assert.False(BookQueueSweep.Due(new(0, 0), stopping, BookCapacity.Decide(new(0, 0), stopping, Initial, Now)));
+        var foreign = new CapacityFleet(0, 0, 0, 1);
+        Assert.False(BookQueueSweep.Due(new(0, 0), foreign, BookCapacity.Decide(new(0, 0), foreign, Initial, Now)));
+    }
+
+    [LocalDynamoFact]
+    public async Task IdleSweepDeletesPointersToTerminalJobsAndReleasesEveryOtherMessage()
+    {
+        await using var local = new LocalDynamo();
+        var table = await local.Create("books", "owner", "job_id", recovery: true);
+        var repository = new BookRepository(local.Client, table, TimeProvider.System);
+        var input = JsonSerializer.SerializeToElement(new { title = "Book", language = "pl", size_bytes = 1, sha256 = new string('a', 64) });
+        async Task<BookJob> Queued(string key)
+        {
+            var row = await repository.Create(key, input, default);
+            return await repository.Queue(await repository.MarkUploaded(row, "v", default), default);
+        }
+        var claimed = await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b01"), default);
+        var done = await repository.Succeed(claimed!, new BookArtifact(), review: true, default);
+        var failed = await repository.Fail((await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b02"), default))!, "INVALID_TEXT", default);
+        var waiting = await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b03");
+        var queue = new Messages(
+            Pointer(done.JobId), Pointer(failed.JobId), Pointer(waiting.JobId), Pointer(new string('f', 64)), "not json",
+            """{"owner":"someone","job_id":"x"}""");
+
+        var drained = await BookQueueSweep.Drain(queue, "queue", repository, default);
+
+        Assert.Equal(2, drained);
+        Assert.Equal(["m0", "m1"], queue.Deleted);
+        Assert.Equal(["m2", "m3", "m4", "m5"], queue.Released);
+        Assert.Equal(BookQueueSweep.Batch, queue.Requested?.MaxNumberOfMessages);
+        Assert.Equal(0, queue.Requested?.WaitTimeSeconds);
+    }
+
+    private static string Pointer(string id) => BookJson.Serialize(new BookQueueMessage
+    {
+        Owner = BookRepository.Owner, JobId = id, Bucket = "bucket", Key = BookRepository.InputKey(BookRepository.Owner, id), Kind = "upload",
+    });
+
+    private sealed class Messages(params string[] bodies) : AmazonSQSClient(new BasicAWSCredentials("test", "test"), RegionEndpoint.EUNorth1)
+    {
+        public ReceiveMessageRequest? Requested { get; private set; }
+        public List<string> Deleted { get; } = [];
+        public List<string> Released { get; } = [];
+
+        public override Task<ReceiveMessageResponse> ReceiveMessageAsync(ReceiveMessageRequest request, CancellationToken cancellationToken = default)
+        {
+            Requested = request;
+            return Task.FromResult(new ReceiveMessageResponse
+            {
+                Messages = bodies.Select((body, index) => new Message { Body = body, ReceiptHandle = $"m{index}" }).ToList(),
+            });
+        }
+
+        public override Task<DeleteMessageResponse> DeleteMessageAsync(string queueUrl, string receiptHandle, CancellationToken cancellationToken = default)
+        {
+            Deleted.Add(receiptHandle);
+            return Task.FromResult(new DeleteMessageResponse());
+        }
+
+        public override Task<ChangeMessageVisibilityResponse> ChangeMessageVisibilityAsync(ChangeMessageVisibilityRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            Assert.Equal(0, request.VisibilityTimeout);
+            Released.Add(request.ReceiptHandle);
+            return Task.FromResult(new ChangeMessageVisibilityResponse());
+        }
     }
 }

@@ -143,9 +143,13 @@ public sealed class CloudStackTests
         Assert.Contains("cloudwatch:PutMetricData", policy);
         Assert.Contains("FLL/BookWorker", policy);
         Assert.Empty(OfType(resources, "AWS::Logs::MetricFilter"));
-        Assert.DoesNotContain("sqs:", policy);
         Assert.DoesNotContain("iam:PassRole", policy);
         var statements = PolicyFor(resources, controller)["PolicyDocument"]!["Statement"]!.AsArray();
+        // The idle sweep deletes stale pointers from the book queue only; the controller never sends work.
+        Assert.DoesNotContain("sqs:SendMessage", policy);
+        var sweep = Assert.Single(statements, row => row!["Action"]!.ToJsonString().Contains("sqs:DeleteMessage", StringComparison.Ordinal));
+        Assert.Contains("BooksQueue", sweep!["Resource"]!.ToJsonString());
+        Assert.DoesNotContain("DeadLetters", sweep["Resource"]!.ToJsonString());
         var update = Assert.Single(statements, row => row!["Action"]!.ToJsonString().Contains("ecs:UpdateService", StringComparison.Ordinal));
         Assert.NotEqual("*", update!["Resource"]!.ToString());
 

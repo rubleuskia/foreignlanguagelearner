@@ -217,7 +217,7 @@ internal sealed class BookWorkerService
 }
 
 /// <summary>The capacity controller Lambda: the only actuator of the worker service's desired count, woken by queued requests and
-/// the recovery schedule, publishing its own capacity metrics.</summary>
+/// the recovery schedule, publishing its own capacity metrics and, while the worker is down, deleting queue pointers to terminal jobs.</summary>
 internal sealed class BookCapacityController
 {
     public Function Function { get; }
@@ -228,6 +228,8 @@ internal sealed class BookCapacityController
         Function.AddEnvironment("BOOK_WORKER_CLUSTER", worker.Cluster.ClusterName);
         Function.AddEnvironment("BOOK_WORKER_SERVICE", worker.Service.ServiceName);
         storage.Requests.GrantReadWriteData(Function);
+        // Idle sweep of pointers to terminal jobs that no worker will read.
+        storage.Queue.GrantConsumeMessages(Function);
         Function.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
         {
             Actions = ["ecs:DescribeServices", "ecs:UpdateService"], Resources = [worker.Service.ServiceArn],

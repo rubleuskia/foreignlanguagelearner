@@ -1,3 +1,23 @@
+## 2026-12-20 — Book queue: the idle controller deletes pointers to finished jobs (decision recorded in DECISIONS.md)
+
+- Prod incident: from 2026-12-19 10:24 UTC the `BooksQueueAge` alarm stayed in ALARM with one
+  visible message and the worker at 0. The message was a duplicate pointer to a catalog import
+  that had already finished (`succeeded_with_review`): on a cold start both the stream dispatch
+  and the once-per-minute recovery replay send a pointer for a queued job before the worker
+  claims it (SQS showed 2 sent, 1 received at 09:22). The import ran 80 minutes; a maintenance
+  pause from 09:44 to 10:50 kept the finished worker from polling, so it was scaled in with the
+  copy unread. Terminal jobs are not demand, so nothing woke the worker and the copy would have
+  stayed for the 14-day retention.
+- `BookScale` now sweeps the book queue when no worker task exists or is wanted and no job is
+  runnable or leased: it receives up to 10 messages without waiting, deletes pointers to
+  terminal jobs (no Fargate start, no inference) and releases every other message at once. A
+  malformed pointer keeps counting receives until the redrive policy moves it to the DLQ, where
+  the DLQ alarm reports it. The controller log line gains `drained`.
+- IAM: the controller gets consume rights (receive, change visibility, delete) on the book queue
+  only; it still never sends messages, and scaling decisions still never read SQS.
+- After deploying, the stale message in prod is deleted by the first idle reconciliation; no
+  manual queue cleanup is needed.
+
 ## 2026-12-19 — Dictionary and exercises redesigned (decision recorded in DECISIONS.md)
 
 - Dictionary: search, a filter (All / Learning / Ready / Learnt), phrases grouped

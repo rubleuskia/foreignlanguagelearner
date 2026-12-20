@@ -211,6 +211,8 @@ internal sealed record CapacityReport
     [JsonPropertyName("leased")] public required int Leased { get; init; }
     [JsonPropertyName("idle_compute")] public required int IdleCompute { get; init; }
     [JsonPropertyName("starved")] public required int Starved { get; init; }
+    /// <summary>Stale pointers to terminal jobs deleted from the queue while the worker was down.</summary>
+    [JsonPropertyName("drained")] public required int Drained { get; init; }
 }
 
 #endregion
