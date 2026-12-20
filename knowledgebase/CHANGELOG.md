@@ -1,9 +1,10 @@
-## 2026-12-20 — Cloud Control explains cut-off answers instead of "Unexpected end of JSON input"
+## 2026-12-20 — Cloud Control: "Получить теги" no longer fails with "Unexpected end of JSON input"
 
-- A panel server restarted while a request was open (for example from the IDE) answered with an empty body,
-  and the page showed the browser's JSON parse error. The page now reports an empty or cut-off answer with its
-  HTTP status and endpoint, a lost connection as "server stopped or restarting", and a rejected action after a
-  restart with a hint to reload the page for the new token.
+- Root cause: `POST /api/refresh|prepare|deploy|tests` was an expression-bodied async lambda over `HttpContext`, which ASP.NET Core
+  binds as a `RequestDelegate` and so discarded the returned result. The operation started, but the page received `200` with an
+  empty body and showed the JSON parse error. The handler now returns `202` with the queued operation.
+- The page also explains empty or cut-off answers (with HTTP status and endpoint), a lost connection to a stopped or restarting
+  panel, and a rejected action after a restart (reload for the new token), instead of the browser's JSON parse error.
 - No decision or project overview changed.
 
 ## 2026-12-20 — Report out-of-sync moments from the book player (decision recorded in DECISIONS.md)
