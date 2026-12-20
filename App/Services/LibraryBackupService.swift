@@ -96,12 +96,12 @@ enum LibraryBackupError: LocalizedError {
 }
 
 @MainActor enum LibraryBackupService {
-    static let format = "foreign-language-learner.library"
-    static let maximumBytes = 128 * 1_024 * 1_024
+    nonisolated static let format = "foreign-language-learner.library"
+    nonisolated static let maximumBytes = 128 * 1_024 * 1_024
 
     /// Titles and UUIDs can change on reimport. Match normalized source text and the ordered
     /// audio layout; no source text, subtitle, audio or word-timing file is exported here.
-    static func fingerprint(_ item: LearningItem) throws -> String {
+    nonisolated static func fingerprint(_ item: LearningItem) throws -> String {
         let text: String
         if !item.hasText {
             let root = MediaImportService.directory(for: item.id)
@@ -132,7 +132,9 @@ enum LibraryBackupError: LocalizedError {
         return SHA256.hash(data: try encoder.encode(identity)).map { String(format: "%02x", $0) }.joined()
     }
 
-    static func export(context: ModelContext, defaults: UserDefaults = .standard,
+    /// Hashes book text and audio and encodes the whole library, so callers run it off the main actor
+    /// on a context of its own (see `exportInBackground`).
+    nonisolated static func export(context: ModelContext, defaults: UserDefaults = .standard,
                        cacheURL: URL? = WordExplanationCache.defaultFile) throws -> DictionaryJSONFile {
         try context.save()
         let items = try context.fetch(FetchDescriptor<LearningItem>())
@@ -151,15 +153,16 @@ enum LibraryBackupError: LocalizedError {
                 lastPlayedAt: item.lastPlayedAt, bundledCoverName: item.bundledCoverName,
                 builtinLibraryID: item.builtinLibraryID)
         }
+        let languages = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0.sourceLanguageCode) })
         let savedRound = LearningRoundCheckpoint.load(defaults: defaults)
-        let round = savedRound.flatMap { LearningRoundCheckpoint.validated($0, entries: entries) }
+        let round = savedRound.flatMap { LearningRoundCheckpoint.validated($0, languagesByID: languages) }
         var document = LibraryBackupDocument(format: format, schemaVersion: 1, exportedAt: .now,
             dictionary: dictionary.data, books: books, settings: .init(defaults: defaults), round: round,
             wordExplanations: try WordExplanationCache.backupRecords(at: cacheURL))
         document.rounds = LearningRoundCheckpoint.all(defaults: defaults).compactMapValues {
-            LearningRoundCheckpoint.validated($0, entries: entries)
+            LearningRoundCheckpoint.validated($0, languagesByID: languages)
         }
-        if let legacy = savedRound.flatMap({ LearningRoundCheckpoint.validated($0, entries: entries) }), let code = legacy.sourceLanguage {
+        if let legacy = round, let code = legacy.sourceLanguage {
             document.rounds?[code] = legacy
         }
         document.activity = try context.fetch(FetchDescriptor<UserActivityEvent>()).map(\.record)
@@ -169,7 +172,16 @@ enum LibraryBackupError: LocalizedError {
         return .init(data: data)
     }
 
-    static func decode(_ data: Data) throws -> LibraryBackupDocument {
+    /// Saves pending edits on the caller's context, then builds the backup on a separate context in the background.
+    static func exportInBackground(context: ModelContext) async throws -> DictionaryJSONFile {
+        try context.save()
+        let container = context.container
+        return try await Task.detached(priority: .userInitiated) {
+            try LibraryBackupService.export(context: ModelContext(container))
+        }.value
+    }
+
+    nonisolated static func decode(_ data: Data) throws -> LibraryBackupDocument {
         guard data.count <= maximumBytes else { throw LibraryBackupError.invalid("Library backup exceeds 128 MiB.") }
         let document = try JSONDecoder().decode(LibraryBackupDocument.self, from: data)
         guard document.format == format, document.schemaVersion == 1 else {
@@ -231,11 +243,11 @@ enum LibraryBackupError: LocalizedError {
         return document
     }
 
-    private static func validHash(_ value: String) -> Bool {
+    nonisolated private static func validHash(_ value: String) -> Bool {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
-    private static func validPrompt(_ prompt: String) -> Bool {
+    nonisolated private static func validPrompt(_ prompt: String) -> Bool {
         !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && prompt.utf16.count <= ContextAnalysisSettings.maximumPromptUTF16
     }

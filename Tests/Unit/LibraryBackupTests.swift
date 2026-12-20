@@ -147,6 +147,22 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertEqual(try WordExplanationCache.backupRecords(at: targetCache).first?.value, explanation)
     }
 
+    @MainActor func testBackgroundExportIncludesUnsavedEditsAndRunsOffTheMainContext() async throws {
+        let db = try container()
+        let item = try book(); defer { cleanup(item) }
+        db.mainContext.insert(item)
+        db.mainContext.insert(entry(item))
+        XCTAssertTrue(db.mainContext.hasChanges)
+
+        let file = try await LibraryBackupService.exportInBackground(context: db.mainContext)
+
+        XCTAssertFalse(db.mainContext.hasChanges)
+        let document = try LibraryBackupService.decode(file.data)
+        XCTAssertEqual(document.books.map(\.id), [item.id])
+        XCTAssertEqual(document.books.first?.fingerprint, try LibraryBackupService.fingerprint(item))
+        XCTAssertEqual(try DictionaryTransferService.decode(document.dictionary).entries.map(\.text), ["zamek"])
+    }
+
     @MainActor func testMissingDifferentEditionAndAmbiguousBooksBlockRestore() throws {
         let source = try container(), target = try container()
         let original = try book(), wrongEdition = try book(text: "Different text with same title.")

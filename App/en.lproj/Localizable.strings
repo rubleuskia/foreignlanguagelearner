@@ -337,3 +337,5 @@
 "Wait for catalog downloads to finish before changing the account." = "Wait for catalog downloads to finish before changing the account.";
 "Could not open the library" = "Could not open the library";
 "Switching account…" = "Switching account…";
+
+"Preparing library backup…" = "Preparing library backup…";

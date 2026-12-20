@@ -24,6 +24,23 @@ final class LibraryFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testBackupExportIsPreparedInBackgroundAndOpensSaveSheet() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting"]
+        app.launch()
+        app.waitForLibraryStartup()
+        let backup = app.buttons["library.backup"]
+        XCTAssertTrue(backup.waitForExistence(timeout: 10))
+        backup.tap()
+        let export = app.buttons["library.backup.export"]
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
+        export.tap()
+        // The backup is built off the main actor, then the system save sheet covers the app.
+        app.assertFileImporterPresented(covering: app.tabBars.buttons["Library"], closedMenuItem: export)
+    }
+
+    @MainActor
     func testQuickStartAndReadyFilter() {
         continueAfterFailure = false
         let app = XCUIApplication()

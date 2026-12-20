@@ -1053,3 +1053,5 @@
 "Wait for catalog downloads to finish before changing the account." = "Дождитесь окончания загрузок из каталога, прежде чем менять аккаунт.";
 "Could not open the library" = "Не удалось открыть библиотеку";
 "Switching account…" = "Переключаем аккаунт…";
+
+"Preparing library backup…" = "Готовим копию библиотеки…";

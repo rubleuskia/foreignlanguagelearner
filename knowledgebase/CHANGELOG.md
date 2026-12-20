@@ -1,10 +1,18 @@
+## 2026-12-20 — Library backup no longer freezes the app; Google client ID configured
+
+- "Backup Library" used to build the whole backup on the main thread (save, fetch every record, hash book
+  text and audio, encode and re-validate the JSON), freezing the app for 10+ seconds on a large library.
+  It now saves pending edits, builds the backup on a separate SwiftData context in the background and shows
+  a spinner in place of the backup icon until the save sheet opens.
+- The Google iOS OAuth client ID is set in `project.yml` (it missed the merge of the sign-in PR), so normal
+  builds show Sign in with Google.
+- No decision or project overview changed.
+
 ## 2026-12-20 — Cloud Control frontend visible in the solution
 
 - The CloudControl project links the dashboard frontend (`tools/cloud_control/web`, without `vendor/`)
   under a `web` folder, so it shows in the IDE. The files are still served from the checkout by
   `Program.cs` and are not copied to the build output; new files are picked up without editing the `.sln`.
-- No decision or project overview changed.
-
 ## 2026-12-20 — Book queue: one pointer per queued job instead of one per minute (decision recorded in DECISIONS.md)
 
 - Root cause of the duplicate pointers behind the 2026-12-19 `BooksQueueAge` incident: the once-per-minute
