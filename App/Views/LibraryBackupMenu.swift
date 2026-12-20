@@ -12,23 +12,10 @@ struct LibraryBackupMenu: View {
     @State private var libraryPreview: LibraryBackupPreview?
     @State private var dictionaryPreview: DictionaryImportPreview?
     @State private var errorMessage: String?
+    @State private var preparing = false
 
     var body: some View {
-        Menu("Backup Library", systemImage: "arrow.up.arrow.down") {
-            Button("Backup Library", systemImage: "square.and.arrow.up") { export() }
-                .accessibilityIdentifier("library.backup.export")
-            Button("Import Library", systemImage: "square.and.arrow.down") {
-                legacyMode = .restore; importing = true
-            }
-            .accessibilityIdentifier("library.backup.import")
-            Menu("Import Dictionary JSON") {
-                ForEach(DictionaryImportMode.allCases) { mode in
-                    Button(AppLanguage.text(mode.rawValue)) { legacyMode = mode; importing = true }
-                }
-            }
-        }
-        .accessibilityIdentifier("library.backup")
-        .disabled(!vocabulary.ready)
+        menu
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json,
                       defaultFilename: "library-backup-\(Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash))).json") { result in
             if case .failure(let error) = result { errorMessage = error.localizedDescription }
@@ -42,12 +29,44 @@ struct LibraryBackupMenu: View {
         } message: { Text(AppLanguage.text(errorMessage ?? "")) }
     }
 
+    /// The menu stays in place while a backup is prepared (presentations are attached to it); only its icon
+    /// turns into a spinner.
+    private var menu: some View {
+        Menu {
+            Button("Backup Library", systemImage: "square.and.arrow.up") { export() }
+                .accessibilityIdentifier("library.backup.export")
+            Button("Import Library", systemImage: "square.and.arrow.down") {
+                legacyMode = .restore; importing = true
+            }
+            .accessibilityIdentifier("library.backup.import")
+            Menu("Import Dictionary JSON") {
+                ForEach(DictionaryImportMode.allCases) { mode in
+                    Button(AppLanguage.text(mode.rawValue)) { legacyMode = mode; importing = true }
+                }
+            }
+        } label: {
+            if preparing {
+                ProgressView()
+                    .accessibilityLabel(AppLanguage.text("Preparing library backup…"))
+            } else {
+                Label("Backup Library", systemImage: "arrow.up.arrow.down")
+            }
+        }
+        .accessibilityIdentifier("library.backup")
+        .disabled(!vocabulary.ready || preparing)
+    }
+
     private func export() {
-        do {
-            guard vocabulary.ready else { throw ReadingVocabularyError.notReady }
-            exportFile = try LibraryBackupService.export(context: context)
-            exporting = true
-        } catch { errorMessage = error.localizedDescription }
+        guard !preparing else { return }
+        guard vocabulary.ready else { errorMessage = ReadingVocabularyError.notReady.localizedDescription; return }
+        preparing = true
+        Task {
+            defer { preparing = false }
+            do {
+                exportFile = try await LibraryBackupService.exportInBackground(context: context)
+                exporting = true
+            } catch { errorMessage = error.localizedDescription }
+        }
     }
 
     private func readImport(_ result: Result<URL, Error>) {
