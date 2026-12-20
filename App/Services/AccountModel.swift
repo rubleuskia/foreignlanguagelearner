@@ -40,8 +40,8 @@ final class ProfileSession {
 @MainActor @Observable
 final class AccountModel {
     static let shared = AccountModel()
-    static let activeKey = "account.active-profile.v1"
-    static let guestTransferredKey = "account.guest-transferred.v1"
+    nonisolated static let activeKey = "account.active-profile.v1"
+    nonisolated static let guestTransferredKey = "account.guest-transferred.v1"
 
     private(set) var profile: AccountProfile
     private(set) var session: ProfileSession?
@@ -57,6 +57,14 @@ final class AccountModel {
     var configuration: GoogleSignInConfiguration? { .bundled }
 
     init(defaults: UserDefaults = .standard, inMemory: Bool = ProcessInfo.processInfo.arguments.contains("--uitesting")) {
+        var inMemory = inMemory
+        #if DEBUG
+        if AccountUIFixture.enabled {
+            // A real on-disk store under a throwaway root, so sign-in and guest transfer move real files.
+            AccountUIFixture.prepare(defaults: defaults)
+            inMemory = false
+        }
+        #endif
         self.defaults = defaults; self.inMemory = inMemory
         let saved = defaults.data(forKey: Self.activeKey).flatMap { try? JSONDecoder().decode(AccountProfile.self, from: $0) }
         profile = inMemory ? .guest : saved ?? .guest
@@ -70,6 +78,9 @@ final class AccountModel {
     }
 
     func signIn() async {
+        #if DEBUG
+        if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity); return }
+        #endif
         guard !busy else { return }
         guard let configuration else { message = GoogleSignInError(code: "NOT_CONFIGURED").localizedDescription; return }
         guard CatalogModel.shared.downloading.isEmpty else {
@@ -77,22 +88,35 @@ final class AccountModel {
         }
         busy = true; message = nil; defer { busy = false }
         do {
-            let identity = try await flow.signIn(configuration: configuration)
-            let target = AccountProfile.google(subject: identity.subject, email: identity.email, name: identity.name)
-            if target.id == profile.id { save(target); profile = target; return }
-            if profile.isGuest, !defaults.bool(forKey: Self.guestTransferredKey), ProfileStorage.isEmpty(target.id),
-               session?.hasLearningData() == true {
-                transferOffer = target
-                return
-            }
-            await switchProfile(to: target, moveGuest: false)
+            await open(identity: try await flow.signIn(configuration: configuration))
         } catch is CancellationError {
         } catch { message = error.localizedDescription }
     }
 
-    /// Answers the transfer offer: `true` moves guest data into the new account, `false` keeps it with the guest.
-    func resolveTransfer(move: Bool) async {
-        guard let target = transferOffer else { return }
+    #if DEBUG
+    private func signIn(identity: GoogleIdentity) async {
+        guard !busy else { return }
+        busy = true; message = nil; defer { busy = false }
+        await open(identity: identity)
+    }
+    #endif
+
+    /// Opens the account for a verified identity, first offering the one-time guest transfer when it applies.
+    private func open(identity: GoogleIdentity) async {
+        let target = AccountProfile.google(subject: identity.subject, email: identity.email, name: identity.name)
+        if target.id == profile.id { save(target); profile = target; return }
+        if profile.isGuest, !defaults.bool(forKey: Self.guestTransferredKey), ProfileStorage.isEmpty(target.id),
+           session?.hasLearningData() == true {
+            transferOffer = target
+            return
+        }
+        await switchProfile(to: target, moveGuest: false)
+    }
+
+    /// Answers the transfer offer for `target`: `true` moves guest data into it, `false` keeps it with the guest.
+    /// The target is passed in because dismissing the dialog clears `transferOffer` before the action's task runs.
+    func resolveTransfer(_ target: AccountProfile, move: Bool) async {
+        guard !busy, !target.isGuest, profile.isGuest else { return }
         transferOffer = nil
         busy = true; defer { busy = false }
         await switchProfile(to: target, moveGuest: move)
@@ -141,3 +165,21 @@ final class AccountModel {
         else { defaults.set(try? JSONEncoder().encode(value), forKey: Self.activeKey) }
     }
 }
+
+#if DEBUG
+enum AccountUIFixture {
+    static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("--account-fixture") }
+    static let identity = GoogleIdentity(subject: "ui-fixture", email: "fixture@example.com", name: "Fixture")
+
+    static func prepare(defaults: UserDefaults) {
+        let base = FileManager.default.temporaryDirectory.appending(path: "AccountUIFixture", directoryHint: .isDirectory)
+        try? FileManager.default.removeItem(at: base)
+        let roots = ProfileStorage.Roots(applicationSupport: base.appending(path: "Support"), caches: base.appending(path: "Caches"))
+        try? FileManager.default.createDirectory(at: roots.applicationSupport, withIntermediateDirectories: true)
+        ProfileStorage.useFixtureRoots(roots)
+        defaults.removeObject(forKey: AccountModel.activeKey)
+        defaults.removeObject(forKey: AccountModel.guestTransferredKey)
+        defaults.dictionaryRepresentation().keys.filter(ProfileDefaults.isScoped).forEach(defaults.removeObject(forKey:))
+    }
+}
+#endif
