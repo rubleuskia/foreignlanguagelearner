@@ -10,7 +10,7 @@ internal static class OperatorAssembly
     public static void Define(App app, Amazon.CDK.Environment environment)
     {
         var context = new CdkContext(app);
-        var options = OperatorAssemblyOptions.FromContext(context);
+        var options = OperatorAssemblyOptions.FromContext(context, environment.Account ?? throw new ArgumentException("Operator requires an explicit account"));
         // Alignment preparation must not look up availability zones, so the two verified zones are pinned in the context first.
         if (options.Operator.AlignmentEnabled)
             app.Node.SetContext($"availability-zones:account={environment.Account}:region={environment.Region}", options.Zones);
@@ -27,7 +27,7 @@ internal static class OperatorAssembly
 /// <summary>Validated operator deployment options read from the CDK context.</summary>
 internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[] Zones)
 {
-    public static OperatorAssemblyOptions FromContext(CdkContext context)
+    public static OperatorAssemblyOptions FromContext(CdkContext context, string account)
     {
         var alignmentEnabled = context.Optional("operatorAlignment") != "false";
         var zones = context.Optional("workerAvailabilityZones")?.Split(',') ?? [];
@@ -38,7 +38,8 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             throw new ArgumentException("dailyModelLimit must be an integer");
         return new OperatorAssemblyOptions(new OperatorOptions
         {
-            Username = context.Optional("operatorUsername") ?? "operator", DailyModelLimit = dailyLimit,
+            GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
+            LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,
         }, zones);
     }

@@ -11,6 +11,7 @@ struct OperatorKeychainError: Error, LocalizedError, Equatable {
 struct OperatorCredentials: Codable, Sendable, Equatable {
     let clientID: String
     let apiURL: URL
+    /// The Google account's email (or the Cognito user name when Google shares none), shown in Settings.
     let username: String
     var accessToken: String
     var refreshToken: String
@@ -30,7 +31,7 @@ struct KeychainOperatorCredentialStore: OperatorCredentialStoring {
     }
     private var lookup: [String: Any] { [kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "com.rubleuskia.foreignlanguagelearner.operator",
-        kSecAttrAccount as String: "operator-session-v1"] }
+        kSecAttrAccount as String: "operator-session-v2"] }
     func load() throws -> OperatorCredentials? {
         var query = lookup; query[kSecReturnData as String] = true; query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -60,27 +61,35 @@ struct KeychainOperatorCredentialStore: OperatorCredentialStoring {
 }
 
 enum OperatorSessionError: Error, LocalizedError {
-    case signInRequired, denied, temporaryPassword, unavailable, storage, changed
+    case signInRequired, denied, unavailable, storage, changed, notConfigured
     var errorDescription: String? {
         let message = switch self {
         case .signInRequired: "Sign in to the built-in library in Settings."
-        case .denied: "Incorrect library username or password, or access is denied."
-        case .temporaryPassword: "Set a permanent password for this user in Cognito, then sign in again."
+        case .denied: "This Google account does not have the library operator role."
         case .unavailable: "Library sign-in is temporarily unavailable. Please try again."
         case .storage: "Could not access the library session in Keychain."
         case .changed: "The library session changed. Refresh the catalog."
+        case .notConfigured: "Library sign-in is not configured in this build."
         }
         return AppLanguage.text(message)
     }
 }
 
-/// Private operator session, separate from Apple/subscription credentials and personal OpenAI keys.
+/// Private operator session, separate from Apple/subscription credentials and personal OpenAI keys. The operator signs in with
+/// Google through the operator Cognito pool; membership in its `operator` group grants the role, which the backend confirms.
 actor OperatorSession {
     static let shared = OperatorSession()
     struct Lease: Sendable { let token: String; let generation: Int }
     static let clientID = (Bundle.main.object(forInfoDictionaryKey: "BookLibraryClientID") as? String)
         ?? "6lsol40jf4jq189v89ar5o73cu"
+    static let loginURL: URL = {
+        if let value = Bundle.main.object(forInfoDictionaryKey: "BookLibraryLoginURL") as? String,
+           let url = URL(string: value), url.scheme == "https", url.host != nil, url.query == nil, url.fragment == nil { return url }
+        return URL(string: "https://fll-operator-558378327643.auth.eu-north-1.amazoncognito.com")!
+    }()
+    static let callbackURL = URL(string: "fll://operator/callback")!
     private let clientID: String
+    private let loginURL: URL
     private let apiURL: URL
     private let store: any OperatorCredentialStoring
     private let client: any ContextAnalysisHTTPClient
@@ -88,11 +97,16 @@ actor OperatorSession {
     private var refreshing: Task<OperatorCredentials, Error>?
     private var refreshID: UUID?
 
-    init(clientID: String = OperatorSession.clientID, apiURL: URL = BuiltinLibraryService.baseURL,
-         store: any OperatorCredentialStoring = KeychainOperatorCredentialStore(),
+    init(clientID: String = OperatorSession.clientID, loginURL: URL = OperatorSession.loginURL,
+         apiURL: URL = BuiltinLibraryService.baseURL, store: any OperatorCredentialStoring = KeychainOperatorCredentialStore(),
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(
             session: URLSession(configuration: .ephemeral))) {
-        self.clientID = clientID; self.apiURL = apiURL; self.store = store; self.client = client
+        self.clientID = clientID; self.loginURL = loginURL; self.apiURL = apiURL; self.store = store; self.client = client
+    }
+    /// The hosted sign-in that goes straight to Google's account chooser.
+    nonisolated var login: CognitoLogin {
+        CognitoLogin(loginURL: loginURL, clientID: clientID, callbackURL: Self.callbackURL, identityProvider: "Google",
+            scope: "openid email profile aws.cognito.signin.user.admin")
     }
     func username() throws -> String? { try saved()?.username }
     func credentialsSnapshot() throws -> OperatorCredentials? { try saved() }
@@ -104,33 +118,35 @@ actor OperatorSession {
         generation += 1; refreshing?.cancel(); refreshing = nil; refreshID = nil
         try store.save(nil)
     }
-    func signIn(username: String, password: String) async throws {
+    /// Completes a Google sign-in: exchanges the authorization code and keeps the session only for an operator.
+    func signIn(code: String, verifier: String) async throws {
         try clear()
         let expected = generation
-        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, !password.isEmpty else { throw OperatorSessionError.denied }
-        let credentials = try await Self.authenticate(client: client, clientID: clientID, apiURL: apiURL,
-            username: name, parameters: ["USERNAME": name, "PASSWORD": password], refreshToken: nil)
+        let credentials = try await Self.tokens(client: client, loginURL: loginURL, clientID: clientID, apiURL: apiURL, fields: [
+            "grant_type": "authorization_code", "client_id": clientID, "redirect_uri": Self.callbackURL.absoluteString,
+            "code": code, "code_verifier": verifier], previous: nil)
         guard generation == expected else { throw OperatorSessionError.changed }
-        // Confirm operator authority through the backend, not just successful pool authentication.
+        // Confirm operator authority through the backend, not just a successful Google sign-in.
         var request = URLRequest(url: apiURL.appending(path: "v1/me"))
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         let (data, response) = try await client.data(for: request)
         guard generation == expected else { throw OperatorSessionError.changed }
         let profile = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         guard response.statusCode == 200, profile?["role"] as? String == "operator" else {
-            throw OperatorSessionError.denied
+            try? await revoke(credentials.refreshToken)
+            throw response.statusCode == 401 || response.statusCode == 403 ? OperatorSessionError.denied : OperatorSessionError.unavailable
         }
         try store.save(credentials)
     }
     func signOut() async throws {
         let previous = try saved()
         try clear() // A late refresh cannot restore the signed-out session, even if revocation fails.
-        if let previous {
-            let (data, response) = try await client.data(for: Self.cognitoRequest("RevokeToken",
-                body: ["ClientId": clientID, "Token": previous.refreshToken]))
-            guard response.statusCode == 200 else { throw Self.error(data, status: response.statusCode) }
-        }
+        if let previous { try await revoke(previous.refreshToken) }
+    }
+    private func revoke(_ token: String) async throws {
+        let (_, response) = try await client.data(for: Self.form(loginURL.appending(path: "oauth2/revoke"),
+            ["token": token, "client_id": clientID]))
+        guard response.statusCode == 200 else { throw OperatorSessionError.unavailable }
     }
     func validate(_ lease: Lease) throws {
         guard generation == lease.generation else { throw OperatorSessionError.changed }
@@ -146,11 +162,10 @@ actor OperatorSession {
         let taskID: UUID
         if let refreshing, let refreshID { task = refreshing; taskID = refreshID }
         else {
-            let client = client, clientID = clientID, apiURL = apiURL
+            let client = client, clientID = clientID, apiURL = apiURL, loginURL = loginURL
             task = Task {
-                try await Self.authenticate(client: client, clientID: clientID, apiURL: apiURL,
-                    username: saved.username, parameters: ["REFRESH_TOKEN": saved.refreshToken],
-                    refreshToken: saved.refreshToken)
+                try await Self.tokens(client: client, loginURL: loginURL, clientID: clientID, apiURL: apiURL, fields: [
+                    "grant_type": "refresh_token", "client_id": clientID, "refresh_token": saved.refreshToken], previous: saved)
             }
             taskID = UUID(); refreshing = task; refreshID = taskID
         }
@@ -170,39 +185,42 @@ actor OperatorSession {
             throw error
         }
     }
-    private static func cognitoRequest(_ operation: String, body: [String: Any]) throws -> URLRequest {
-        var request = URLRequest(url: URL(string: "https://cognito-idp.eu-north-1.amazonaws.com/")!)
+    private static func form(_ url: URL, _ fields: [String: String]) -> URLRequest {
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"; request.timeoutInterval = 20
-        request.setValue("application/x-amz-json-1.1", forHTTPHeaderField: "Content-Type")
-        request.setValue("AWSCognitoIdentityProviderService.\(operation)", forHTTPHeaderField: "X-Amz-Target")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = CloudSession.form(fields)
         return request
     }
-    private static func error(_ data: Data, status: Int) -> OperatorSessionError {
-        let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let type = (body?["__type"] as? String)?.components(separatedBy: "#").last
-        if status == 400, ["NotAuthorizedException", "UserNotFoundException"].contains(type ?? "") {
-            return .signInRequired
+    /// Calls the Cognito token endpoint. A refresh keeps the previous refresh token and account name; a rejected grant means
+    /// the session ended (revoked, expired or the user was removed) and a new sign-in is required.
+    private static func tokens(client: any ContextAnalysisHTTPClient, loginURL: URL, clientID: String, apiURL: URL,
+        fields: [String: String], previous: OperatorCredentials?) async throws -> OperatorCredentials {
+        struct Tokens: Decodable {
+            let access_token: String; let refresh_token: String?; let id_token: String?; let expires_in: Double
         }
-        return .unavailable
-    }
-    private static func authenticate(client: any ContextAnalysisHTTPClient, clientID: String, apiURL: URL,
-        username: String, parameters: [String: String], refreshToken: String?) async throws -> OperatorCredentials {
-        let (data, response) = try await client.data(for: cognitoRequest("InitiateAuth", body: [
-            "ClientId": clientID, "AuthFlow": refreshToken == nil ? "USER_PASSWORD_AUTH" : "REFRESH_TOKEN_AUTH",
-            "AuthParameters": parameters]))
+        let (data, response) = try await client.data(for: form(loginURL.appending(path: "oauth2/token"), fields))
         guard response.statusCode == 200 else {
-            let failure = error(data, status: response.statusCode)
-            if refreshToken == nil, case .signInRequired = failure { throw OperatorSessionError.denied }
-            throw failure
+            let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            if response.statusCode == 400, ["invalid_grant", "unauthorized_client"].contains(body?["error"] as? String ?? "") {
+                throw previous == nil ? OperatorSessionError.denied : OperatorSessionError.signInRequired
+            }
+            throw OperatorSessionError.unavailable
         }
-        let body = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        if body?["ChallengeName"] as? String == "NEW_PASSWORD_REQUIRED" { throw OperatorSessionError.temporaryPassword }
-        guard let result = body?["AuthenticationResult"] as? [String: Any],
-              let access = result["AccessToken"] as? String, !access.isEmpty,
-              let refresh = result["RefreshToken"] as? String ?? refreshToken, !refresh.isEmpty,
-              let expires = result["ExpiresIn"] as? Double, expires > 0 else { throw OperatorSessionError.unavailable }
-        return OperatorCredentials(clientID: clientID, apiURL: apiURL, username: username,
-            accessToken: access, refreshToken: refresh, expiresAt: Date().addingTimeInterval(expires))
+        guard let tokens = try? JSONDecoder().decode(Tokens.self, from: data), !tokens.access_token.isEmpty, tokens.expires_in > 0,
+              let refresh = tokens.refresh_token ?? previous?.refreshToken, !refresh.isEmpty,
+              let name = previous?.username ?? tokens.id_token.flatMap(accountName) else { throw OperatorSessionError.unavailable }
+        return OperatorCredentials(clientID: clientID, apiURL: apiURL, username: name, accessToken: tokens.access_token,
+            refreshToken: refresh, expiresAt: Date().addingTimeInterval(tokens.expires_in))
+    }
+    /// The display name from the ID token, which came straight from the Cognito token endpoint over TLS. Authority never
+    /// depends on it: the backend checks the access token.
+    private static func accountName(_ idToken: String) -> String? {
+        struct Claims: Decodable { let email: String?; let username: String?; let cognitoUsername: String?
+            enum CodingKeys: String, CodingKey { case email, username, cognitoUsername = "cognito:username" } }
+        let segments = idToken.split(separator: ".", omittingEmptySubsequences: false)
+        guard segments.count == 3, let payload = Data(base64URLEncoded: String(segments[1])),
+              let claims = try? JSONDecoder().decode(Claims.self, from: payload) else { return nil }
+        return [claims.email, claims.cognitoUsername, claims.username].compactMap { $0 }.first { !$0.isEmpty }
     }
 }

@@ -16,7 +16,7 @@ internal sealed class ControlHealth
 
     /// <summary>
     /// The saved test token. The file holds either one Cognito access token or an operator session written by
-    /// `operator-login --session-output` ({"client_id", "refresh_token"}); a session is exchanged for a short-lived access token,
+    /// `operator-login --session-output` ({"client_id", "login_url", "refresh_token"}); a session is exchanged for a short-lived access token,
     /// cached in memory until a minute before it expires. Neither value is returned to the UI or written to reports.
     /// </summary>
     public static async Task<string?> Token(ControlConfig config)
@@ -25,7 +25,7 @@ internal sealed class ControlHealth
         if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(path) & (UnixFileMode)0x3f) != 0)
             throw new ControlError("Файл access token должен быть доступен только владельцу (chmod 600).");
         var text = File.ReadAllText(path).Trim();
-        if (Session(text) is not var (client, refresh))
+        if (Session(text) is not var (client, login, refresh))
         {
             if (text.Length is < 20 or > 16384 || text.Any(char.IsWhiteSpace)) throw new ControlError("В файле ожидается один Cognito access token.");
             return text;
@@ -37,37 +37,45 @@ internal sealed class ControlHealth
             if (minted is { } cached && cached.Key == key && cached.Until > DateTimeOffset.UtcNow) return cached.Token;
             try
             {
-                var (token, seconds) = await ForeignLanguageLearner.Release.OperatorLogin.Refresh(client, refresh);
+                var (token, seconds) = await ForeignLanguageLearner.Release.OperatorLogin.Refresh(login, client, refresh);
                 minted = (key, token, DateTimeOffset.UtcNow.AddSeconds(Math.Max(0, seconds - 60)));
                 return token;
             }
             catch (InvalidOperationException error)
             {
-                // The message names only the Cognito error type (e.g. NotAuthorizedException for an expired or revoked session).
+                // The message names only the OAuth error (e.g. invalid_grant for an expired or revoked session).
                 throw new ControlError($"Не удалось обновить сессию оператора: {error.Message}. Если она истекла, выполните operator-login --session-output заново.");
             }
         }
         finally { Refreshing.Release(); }
     }
 
-    internal static (string Client, string Refresh)? Session(string text)
+    internal static (string Client, string Login, string Refresh)? Session(string text)
     {
         if (!text.StartsWith('{')) return null;
         SessionFile? value;
         try { value = JsonSerializer.Deserialize<SessionFile>(text, Strict); }
         catch (JsonException) { value = null; }
         if (value?.ClientId is not { Length: > 0 and <= 128 } client || client.Any(character => !char.IsAsciiLetterOrDigit(character)) ||
-            value.RefreshToken is not { Length: > 20 and <= 16384 } refresh || refresh.Any(char.IsWhiteSpace))
+            value.RefreshToken is not { Length: > 20 and <= 16384 } refresh || refresh.Any(char.IsWhiteSpace) ||
+            value.LoginUrl is not { Length: <= 256 } raw || !ValidLogin(raw, out var login))
             throw new ControlError("В файле ожидается access token или сессия оператора от operator-login.");
-        return (client, refresh);
+        return (client, login, refresh);
+    }
+
+    private static bool ValidLogin(string raw, out string login)
+    {
+        try { login = ForeignLanguageLearner.Release.OperatorLogin.LoginUrl(raw); return login == raw; }
+        catch (ArgumentException) { login = ""; return false; }
     }
 
     private static readonly JsonSerializerOptions Strict = new() { AllowDuplicateProperties = false };
 
-    /// <summary>The file written by <c>operator-login --session-output</c>: exactly these two string fields.</summary>
+    /// <summary>The file written by <c>operator-login --session-output</c>: exactly these three string fields.</summary>
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record SessionFile(
         [property: JsonPropertyName("client_id"), JsonRequired] string? ClientId,
+        [property: JsonPropertyName("login_url"), JsonRequired] string? LoginUrl,
         [property: JsonPropertyName("refresh_token"), JsonRequired] string? RefreshToken);
 
     /// <summary>Calls the deployed API. The response stays an open document: the manual relay returns it to the panel verbatim, and the

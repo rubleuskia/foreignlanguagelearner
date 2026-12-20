@@ -71,8 +71,7 @@ switch (CloudLambda.Handler)
                     else if (pilot)
                     {
                         var identity = new CognitoIdentity(cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
-                        owner = await identity.AuthenticateOperator(request, Required("OPERATOR_USERNAME"), token);
-                        await CognitoOperator.Pin(dynamo, Required("OPERATOR_TABLE"), owner, token);
+                        owner = await identity.AuthenticateOperator(request, Required("OPERATOR_GROUP"), token);
                     }
                     var method = request.Method;
                     var path = request.RawPath;

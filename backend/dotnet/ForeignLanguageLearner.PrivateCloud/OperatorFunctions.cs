@@ -144,9 +144,7 @@ internal static class OperatorFunctions
     internal static async Task<string> Authenticate(CloudRequest request, OperatorRepository repository, CancellationToken cancellation)
     {
         var identity = new CognitoIdentity(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
-        var owner = await identity.AuthenticateOperator(request, Required("OPERATOR_USERNAME"), cancellation);
-        await repository.Pin(owner, cancellation);
-        return owner;
+        return await identity.AuthenticateOperator(request, Required("OPERATOR_GROUP"), cancellation);
     }
 
     internal static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value

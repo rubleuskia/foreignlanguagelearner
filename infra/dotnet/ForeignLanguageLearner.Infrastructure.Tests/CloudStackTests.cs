@@ -12,6 +12,7 @@ public sealed class CloudStackTests
     private const string Account = "123456789012";
     private const string Region = "eu-north-1";
     private const string OpenAi = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:openai-AbCdEf";
+    private const string GoogleSecret = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:google-operator-AbCdEf";
     private const string AppleKey = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:apple-AbCdEf";
     private static readonly string[] Zones = ["eu-north-1a", "eu-north-1b"];
     private static readonly StackProps Env = new() { Env = new Amazon.CDK.Environment { Account = Account, Region = Region } };
@@ -76,12 +77,16 @@ public sealed class CloudStackTests
         var app = fixture.App;
         var account = new OperatorStack(app, "Operator", Env, fixture.Code, new OperatorOptions
         {
-            Username = "operator", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
+            GoogleClientId = "123-abc.apps.googleusercontent.com", GoogleClientSecretArn = GoogleSecret,
+            LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
         });
         var alignment = new AlignmentStack(app, "OperatorAlignment", Env, fixture.Code, operatorStack: account, availabilityZones: Zones, bookCode: fixture.Code);
         var foundation = Template.FromStack(account);
         var audio = Template.FromStack(alignment);
-        foundation.ResourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
+        foundation.ResourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 1);
+        foundation.HasResourceProperties("AWS::Cognito::UserPoolIdentityProvider", new Dictionary<string, object> { ["ProviderType"] = "Google" });
+        foundation.HasResourceProperties("AWS::Cognito::UserPoolGroup", new Dictionary<string, object> { ["GroupName"] = "operator" });
+        foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
         foundation.ResourceCountIs("AWS::DynamoDB::Table", 2);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
         foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 20);
@@ -93,11 +98,12 @@ public sealed class CloudStackTests
         var audioResources = Resources(audio);
         var pool = Assert.Single(OfType(baseResources, "AWS::Cognito::UserPool"));
         Assert.True(pool["AdminCreateUserConfig"]!["AllowAdminCreateUserOnly"]!.GetValue<bool>());
-        Assert.Equal(14, pool["Policies"]!["PasswordPolicy"]!["MinimumLength"]!.GetValue<int>());
         var client = Assert.Single(OfType(baseResources, "AWS::Cognito::UserPoolClient"));
         Assert.False(client["GenerateSecret"]!.GetValue<bool>());
-        Assert.Null(client["AllowedOAuthFlows"]);
-        Assert.Equal(["ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"], client["ExplicitAuthFlows"]!.Deserialize<string[]>()!);
+        Assert.Equal(["code"], client["AllowedOAuthFlows"]!.Deserialize<string[]>()!);
+        Assert.Equal(["Google"], client["SupportedIdentityProviders"]!.Deserialize<string[]>()!);
+        Assert.Equal(["fll://operator/callback", "http://localhost:53180/callback"], client["CallbackURLs"]!.Deserialize<string[]>()!);
+        Assert.Equal(["ALLOW_REFRESH_TOKEN_AUTH"], client["ExplicitAuthFlows"]!.Deserialize<string[]>()!);
         var api = Assert.Single(OfType(baseResources, "AWS::Lambda::Function"));
         Assert.Equal("Operator", api["Handler"]!.ToString());
         Assert.Equal("provided.al2023", api["Runtime"]!.ToString());

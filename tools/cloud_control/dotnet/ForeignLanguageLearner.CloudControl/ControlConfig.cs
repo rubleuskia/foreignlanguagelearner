@@ -28,12 +28,14 @@ internal sealed class ControlConfig
     [
         "appleClientId", "appleTeamId", "appleSignInKeyId", "appleSignInSecretArn", "appleApiSecretArn", "openaiSecretArn",
         "callbackUrl", "loginDomainPrefix", "appleProducts", "appAppleId", "acceptTranslations", "paidAlignment", "cloudComponents",
-        "workerRepositoryName", "workerImageDigest", "operatorUsername", "dailyModelLimit", "operatorAlignment",
+        "workerRepositoryName", "workerImageDigest", "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix",
+        "dailyModelLimit", "operatorAlignment",
     ];
     private static readonly string[] SubscriptionFields =
         ["appleClientId", "appleTeamId", "appleSignInKeyId", "appleSignInSecretArn", "appleApiSecretArn", "callbackUrl", "loginDomainPrefix", "appleProducts", "appAppleId"];
     private static readonly string[] OperatorFields =
-        ["operatorUsername", "dailyModelLimit", "operatorAlignment", "workerRepositoryName", "workerImageDigest", "openaiSecretArn"];
+        ["googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "operatorAlignment",
+            "workerRepositoryName", "workerImageDigest", "openaiSecretArn"];
 
     private readonly ControlSettings settings;
 
@@ -71,11 +73,14 @@ internal sealed class ControlConfig
         if (IsOperator)
         {
             if (!context.ContainsKey("openaiSecretArn")) throw new ControlError("Для переводов укажите ARN секрета OpenAI в настройках первого этапа.");
-            context.TryAdd("operatorUsername", "operator");
             context.TryAdd("dailyModelLimit", "50");
             context.TryAdd("operatorAlignment", "true");
-            if (!Regex.IsMatch(context["operatorUsername"], @"\A[A-Za-z0-9_.@+-]{1,64}\z"))
-                throw new ControlError("Логин оператора: 1–64 латинских символа, цифры или _.@+-.");
+            if (!Regex.IsMatch(context.GetValueOrDefault("googleClientId") ?? "", @"\A[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com\z"))
+                throw new ControlError("Для входа оператора укажите client ID веб-клиента Google OAuth (…apps.googleusercontent.com).");
+            if (!context.ContainsKey("googleClientSecretArn"))
+                throw new ControlError("Для входа оператора укажите ARN секрета Google OAuth (поле client_secret).");
+            if (context.TryGetValue("operatorLoginDomainPrefix", out var prefix) && !Regex.IsMatch(prefix, @"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z"))
+                throw new ControlError("Префикс домена входа: строчные латинские буквы, цифры и дефис.");
             if (!Regex.IsMatch(context["dailyModelLimit"], @"\A[1-9][0-9]{0,3}\z") ||
                 int.Parse(context["dailyModelLimit"], CultureInfo.InvariantCulture) > 1000)
                 throw new ControlError("Дневной предел запросов к модели: от 1 до 1000.");
@@ -125,7 +130,7 @@ internal sealed class ControlConfig
         {
             if (!ContextFields.Contains(key) || node.Value is not { } text || text.Length > 2048 || text.Contains('\n'))
                 throw new ControlError("Допускаются только перечисленные параметры CDK.");
-            if (key is "appleSignInSecretArn" or "appleApiSecretArn" or "openaiSecretArn" &&
+            if (key is "appleSignInSecretArn" or "appleApiSecretArn" or "openaiSecretArn" or "googleClientSecretArn" &&
                 !Regex.IsMatch(text, $@"\Aarn:aws:secretsmanager:{Region}:{account}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
                 throw new ControlError($"Для {key} укажите полный ARN секрета в выбранном проекте.");
             if (key is "acceptTranslations" or "paidAlignment" or "operatorAlignment" && text is not ("true" or "false"))

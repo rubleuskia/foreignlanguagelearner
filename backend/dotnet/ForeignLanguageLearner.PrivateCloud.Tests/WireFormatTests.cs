@@ -12,6 +12,23 @@ namespace ForeignLanguageLearner.PrivateCloud.Tests;
 /// <summary>Byte-exact documents the app, API Gateway and Lambda event sources depend on.</summary>
 public sealed class WireFormatTests
 {
+    [Theory]
+    [InlineData("\"[operator]\"", new[] { "operator" })]
+    [InlineData("\"[readers operator]\"", new[] { "readers", "operator" })]
+    [InlineData("[\"operator\"]", new[] { "operator" })]
+    [InlineData("\"\"", new string[0])]
+    [InlineData("7", new string[0])]
+    public void GatewayReadsCognitoGroupsInEveryAuthorizerShape(string groups, string[] expected)
+    {
+        var request = new CloudRequest(JsonDocument.Parse(
+            """{"requestContext":{"authorizer":{"jwt":{"claims":{"sub":"s","cognito:groups":""" + groups + "}}}}}").RootElement);
+        Assert.Equal(expected, request.JwtClaims!.Groups);
+    }
+
+    [Fact]
+    public void GatewayReadsNoGroupsWhenTheClaimIsMissing() =>
+        Assert.Empty(new CloudRequest(JsonDocument.Parse("""{"requestContext":{"authorizer":{"jwt":{"claims":{"sub":"s"}}}}}""").RootElement).JwtClaims!.Groups);
+
     [Fact]
     public void GatewayErrorsCarryDetailsOnlyWhenThereAreAny()
     {

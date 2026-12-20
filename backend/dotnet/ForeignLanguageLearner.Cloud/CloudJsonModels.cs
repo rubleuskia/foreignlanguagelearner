@@ -39,6 +39,36 @@ public sealed class LooseStringConverter : JsonConverter<string?>
     }
 }
 
+/// <summary>Reads a list claim. The HTTP API JWT authorizer passes it as a string such as <c>[a b]</c>; a JSON array of strings is
+/// also accepted. Any other value reads as an empty list.</summary>
+public sealed class GatewayListClaimConverter : JsonConverter<IReadOnlyList<string>>
+{
+    public override IReadOnlyList<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            var text = reader.GetString()!.Trim();
+            if (text.StartsWith('[') && text.EndsWith(']')) text = text[1..^1];
+            return text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
+        if (reader.TokenType != JsonTokenType.StartArray) { reader.Skip(); return []; }
+        var values = new List<string>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) values.Add(reader.GetString()!);
+            else reader.Skip();
+        }
+        return values;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string> value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var item in value) writer.WriteStringValue(item);
+        writer.WriteEndArray();
+    }
+}
+
 /// <summary>Reads a JSON number that fits a 64-bit integer; any other value reads as <c>null</c>.</summary>
 public sealed class LooseInt64Converter : JsonConverter<long?>
 {

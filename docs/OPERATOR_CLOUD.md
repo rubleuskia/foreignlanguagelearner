@@ -7,19 +7,20 @@ The existing subscription assembly remains the second-stage option.
 
 ## What is included
 
-- `ForeignLanguageLearnerOperator-prod`: Cognito password/SRP client, protected HTTP API, direct
+- `ForeignLanguageLearnerOperator-prod`: Google-federated Cognito pool with the `operator` group, protected HTTP API, direct
   OpenAI Responses API requests using GPT-5 mini, a DynamoDB request/idempotency table, logs and alarms/SNS.
 - `ForeignLanguageLearnerOperatorAlignment-prod`: the same protected API's alignment routes,
   private versioned S3 storage, job/admission table, immutable worker image, Fargate/Step Functions,
   finalizer/reconciliation and monitoring. This is included by default, with immutable worker-image
   prerequisites. Explicitly deferring audio creates only the first stack; it is not full-stage acceptance.
 
-Self-registration and OAuth redirects/implicit flow are disabled. You create the named operator in
-Cognito manually. Access-token JWT issuer, client, scope and token type are checked; `GetUser`
-verifies the live session, username and subject. First valid login permanently pins the subject in
-the operator table. Other pool users and recreated usernames cannot adopt that authority/data.
-Changing the operator requires an explicit migration of this binding, never deleting it to bypass
-ownership checks. Runtime roles have resource-scoped access and do not receive AWS admin access.
+Google is the pool's only sign-in: the app client allows the authorization code grant with PKCE
+through the hosted login (`identity_provider=Google`), no password, SRP or implicit flow, and refresh
+only through the token endpoint. Self-registration is off; a Google account that signs in becomes a
+pool user without any role. Membership in the Cognito group `operator` grants the role: the access
+token's `cognito:groups` must contain it, and issuer, client, scope and token type are checked, with
+`GetUser` confirming the live session and subject. The Cognito subject owns the operator's requests
+and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
 The model path has no SQS: it makes one OpenAI Responses API POST using `gpt-5-mini`,
 `reasoning.effort: minimal`, `store: false`, strict JSON Schema and a 2048-token output cap,
@@ -51,10 +52,8 @@ latency, token counts and error categories are logged, not text/results/password
 
 The source language contract remains en/fr/es/de/it/pl → Russian; choosing a model that supports
 Russian → Polish does not itself add that direction to the application contract. This is a backend
-release. The built-in library has a separate native operator username/password login with automatic
-refresh; it does not connect subscription/translation/audio UI to the operator backend. Existing
-access-only app installations must sign in once in library settings. The local login helper still
-saves only an access token for dashboard acceptance, so that test file must be replaced after expiry.
+release. The built-in library has a separate operator sign-in with Google and automatic refresh; it
+does not connect subscription/translation/audio UI to the operator backend.
 
 ## Before preparation
 
@@ -127,8 +126,8 @@ saves only an access token for dashboard acceptance, so that test file must be r
 ## Publish from the dashboard
 
 1. Start `dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl` and open http://127.0.0.1:8767.
-2. In **Настройка**, select **Первый этап**. Enter the project ID/profile, operator username (default
-   `operator`), daily model limit and OpenAI secret ARN. Keep audio enabled and provide the
+2. In **Настройка**, select **Первый этап**. Enter the project ID/profile, the Google OAuth web client
+   ID and its secret ARN (see below), daily model limit and OpenAI secret ARN. Keep audio enabled and provide the
    ECR repository and sha256 digest. Apple settings are hidden and ignored for this assembly.
 3. Save, then **Версии и деплой → Проверить готовность**. It reads AWS identity, CDKToolkit, Secrets Manager
    secret/version metadata, image existence and worker compatibility; it does not invoke models, publish images
@@ -143,29 +142,51 @@ saves only an access token for dashboard acceptance, so that test file must be r
 Existing installed stacks cannot be silently excluded by changing modes/audio options. Moving from
 this stage to the subscription stage requires a reviewed migration, not a mode toggle and deletion.
 
+## Google OAuth client for the operator pool
+
+Cognito signs in to Google as a server, so it needs a Google OAuth client of type **Web application**
+(the iOS client of the app's account sign-in cannot be used). In Google Cloud Console → APIs & Services
+→ Credentials create it with the authorized redirect URI
+`https://fll-operator-ACCOUNT_ID.auth.eu-north-1.amazoncognito.com/oauth2/idpresponse` (the domain
+prefix defaults to `fll-operator-<account>`; context `operatorLoginDomainPrefix` overrides it). While
+the consent screen is in Testing, add the operator's Google account as a test user. Store the client
+secret in Secrets Manager as JSON `{"client_secret": "..."}`, for example with `aws secretsmanager
+create-secret --name fll/operator/google-oauth --secret-string file://...`, and enter only the ARN in
+the panel. Only Cognito uses Google's tokens, at sign-in; sessions then run on Cognito's own 30-day
+refresh token, so Google's 7-day refresh-token limit for Testing apps does not apply.
+
 ## Create and exercise the operator
 
-After deployment, the overview displays API URL, Cognito pool/client IDs, expected username, model
-and SNS topic. In Cognito → the displayed User Pool → Users → Create user, create that exact username
-manually. Use a strong password matching the deployed policy (14 characters, upper/lower/digit/symbol).
-If a temporary password is used, complete the initial password challenge during first login.
+After deployment, the overview displays API URL, Cognito pool/client IDs, the hosted login URL, the
+operator group, model and SNS topic. Sign in once with the operator's Google account (in the app's
+library settings or with the helper below); the attempt is refused because the new pool user has no
+role yet. Then grant it:
 
-The local helper prompts without echoing passwords and writes a new mode-600 file. It never stores the
-password or ID token. Prefer an operator session, so Cloud Control signs in once a month:
+```sh
+aws cognito-idp admin-add-user-to-group --region eu-north-1 --user-pool-id POOL_ID_FROM_OUTPUT \
+  --username google_GOOGLE_SUBJECT --group-name operator
+```
+
+The username is listed in Cognito → the displayed User Pool → Users. Sign in again. To revoke the role,
+remove the user from the group (`admin-remove-user-from-group`).
+
+The local helper opens Google's sign-in in the browser, receives the code on
+`http://localhost:53180/callback` and writes a new mode-600 file. Nothing is typed into the terminal
+and no ID token is stored. Prefer an operator session, so Cloud Control signs in once a month:
 
 ```sh
 dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- operator-login \
-  --client-id CLIENT_ID_FROM_OUTPUT --username operator \
+  --client-id CLIENT_ID_FROM_OUTPUT --login-url LOGIN_URL_FROM_OUTPUT \
   --session-output /absolute/private/path/operator-session.json
 ```
 
-The session file holds only the client ID and the refresh token (valid 30 days, `RefreshTokenValidity`
-in `OperatorStack`). Cloud Control exchanges it for a 15-minute access token when tests run and keeps
+The session file holds only the client ID, the hosted login URL and the refresh token (valid 30 days,
+`RefreshTokenValidity` in `OperatorStack`). Cloud Control exchanges it for a 15-minute access token when tests run and keeps
 that token in memory only. `--output /absolute/private/path/new-access-token.txt` instead saves one
 15-minute access token, as before.
 
 Set the file in dashboard **Настройка → Файл access token для проверки API**. When the session
-expires or is revoked (password change, token revocation), tests fail with the Cognito reason: re-run
+expires or is revoked (token revocation, user removed), tests fail with the OAuth error: re-run
 the helper with a new filename. Treat the session file as a credential for the operator account,
 including paid model calls. Basic checks cover protected routes/profile, invalid input
 and unknown-key access without model spend. The explicit inference suite performs at most two new

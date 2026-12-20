@@ -6,6 +6,12 @@
 - Until that publication is recorded, breaking changes are acceptable across the project. Prefer fixing the root cause and making a coherent redesign when needed; obsolete code may be removed and replaced.
 - Do not introduce temporary workarounds, compatibility layers for old test versions, or migrations solely to preserve pre-release behavior. Prioritize a clean, maintainable implementation.
 
+## Exam domain is out of scope for now
+
+- The exam domain is parked: `backend/dotnet/ForeignLanguageLearner.Exams*`, the exam admin web (`ExamWebStack`, `EXAM_*` docs), `tools/exam-digitizer`, and the app's exam screens and services (`Exam*` in `App/` and `Tests/`).
+- When working on other areas, ignore it: do not review, refactor, extend, migrate or document exam code, and do not plan changes around its behaviour or data. Exam data may be lost when shared storage or identities change.
+- Touch exam code only as far as is needed to keep the solution building and the existing tests passing after a change elsewhere, or when the user explicitly asks for exam work.
+
 ## Starting work in a new chat
 
 - At the start of a new chat, fetch the latest `origin/main` and create a new working branch from it before making changes. Use a descriptive branch name with the `codex/` prefix unless the user specifies another branch.

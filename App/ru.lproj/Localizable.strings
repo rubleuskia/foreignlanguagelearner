@@ -742,9 +742,7 @@
 
 "Sign in to the built-in library in Settings." = "Войдите во встроенную библиотеку в настройках.";
 
-"Incorrect library username or password, or access is denied." = "Неверный логин или пароль библиотеки либо доступ запрещён.";
 
-"Set a permanent password for this user in Cognito, then sign in again." = "Задайте постоянный пароль этому пользователю в Cognito и войдите снова.";
 
 "Library sign-in is temporarily unavailable. Please try again." = "Вход в библиотеку временно недоступен. Попробуйте ещё раз.";
 
@@ -754,11 +752,8 @@
 
 "Signed in as %@" = "Выполнен вход: %@";
 
-"Library username" = "Логин библиотеки";
 
-"Library password" = "Пароль библиотеки";
 
-"Sign in once with your library username and password. The session renews automatically; your password is not saved." = "Войдите с логином и паролем библиотеки. Сессия продлевается автоматически; пароль не сохраняется.";
 
 "No books available. Check your library sign-in in Settings." = "Книги недоступны. Проверьте вход в библиотеку в настройках.";
 
@@ -1055,3 +1050,6 @@
 "Switching account…" = "Переключаем аккаунт…";
 
 "Preparing library backup…" = "Готовим копию библиотеки…";
+"This Google account does not have the library operator role." = "У этого аккаунта Google нет роли оператора библиотеки.";
+"Library sign-in is not configured in this build." = "Вход в библиотеку не настроен в этой сборке.";
+"Sign in with the Google account that has the library operator role. The session renews automatically." = "Войдите аккаунтом Google с ролью оператора библиотеки. Сессия продлевается автоматически.";
