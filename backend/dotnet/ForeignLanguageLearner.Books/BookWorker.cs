@@ -111,7 +111,9 @@ internal sealed class BookWorker
 
         if (await Paused(stopped))
         {
-            // Maintenance pause: the job stays durable and active; recovery dispatches it again after admission resumes.
+            // Maintenance pause: the job stays durable and active. Giving back its dispatch reservation lets recovery queue a fresh
+            // pointer at once, which waits in the queue until admission resumes.
+            await repository.ReleaseDispatch(row, stopped);
             await Acknowledge();
             return;
         }

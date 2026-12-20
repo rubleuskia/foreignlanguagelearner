@@ -1,3 +1,17 @@
+## 2026-12-20 — Book queue: one pointer per queued job instead of one per minute (decision recorded in DECISIONS.md)
+
+- Root cause of the duplicate pointers behind the 2026-12-19 `BooksQueueAge` incident: the once-per-minute
+  recovery replay re-sent a pointer for every queued job until the worker claimed it (dozens behind an
+  80-minute import), and on a cold start the stream dispatch and recovery both sent one.
+- Every send now takes a conditional dispatch reservation on the job (`ready_at` = now + 30 minutes); only
+  the winner sends, so stream and recovery send one pointer between them, and recovery sends another only
+  after the window. An 80-minute import ahead of a queued job now costs 2 extra pointers, not ~80.
+- A failed send and a pointer dropped by a paused worker give the reservation back, so recovery re-sends
+  within a minute; scaling decisions are unchanged and still never read SQS.
+- Infra: the dispatcher gets `dynamodb:UpdateItem` on the jobs table; both stream consumers (dispatcher and
+  `BookScale`) now filter on real transitions into `queued` (queued INSERT, or MODIFY from another status),
+  so a reservation write wakes neither. Needs a normal Cloud Control deploy; no data migration.
+
 ## 2026-12-20 — Google sign-in and per-account storage
 
 - Settings → Account: Sign in with Google, Switch Google account, Sign out. Google OAuth with PKCE in the

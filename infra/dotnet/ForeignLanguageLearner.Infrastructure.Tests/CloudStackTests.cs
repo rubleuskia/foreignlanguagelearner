@@ -155,15 +155,26 @@ public sealed class CloudStackTests
 
         var mappings = OfType(resources, "AWS::Lambda::EventSourceMapping").ToArray();
         Assert.Equal(2, mappings.Length);
-        Assert.All(mappings, mapping => Assert.Contains("queued", mapping["FilterCriteria"]!.ToJsonString()));
+        foreach (var mapping in mappings)
+        {
+            // Only transitions into queued: a queued insert, or a modify away from another status (not a dispatch reservation).
+            var patterns = mapping["FilterCriteria"]!["Filters"]!.AsArray()
+                .Select(filter => System.Text.Json.Nodes.JsonNode.Parse(filter!["Pattern"]!.ToString())!).ToArray();
+            Assert.Equal(2, patterns.Length);
+            var insert = Assert.Single(patterns, pattern => pattern["eventName"]![0]!.ToString() == "INSERT");
+            Assert.Equal("queued", insert["dynamodb"]!["NewImage"]!["status"]!["S"]![0]!.ToString());
+            var modify = Assert.Single(patterns, pattern => pattern["eventName"]![0]!.ToString() == "MODIFY");
+            Assert.Equal("queued", modify["dynamodb"]!["NewImage"]!["status"]!["S"]![0]!.ToString());
+            Assert.Equal("""[{"anything-but":["queued"]}]""", modify["dynamodb"]!["OldImage"]!["status"]!["S"]!.ToJsonString());
+        }
         var schedule = Assert.Single(OfType(resources, "AWS::Events::Rule"), rule => rule["ScheduleExpression"]?.ToString() == "rate(1 minute)");
         Assert.Equal(2, schedule["Targets"]!.AsArray().Count);
         var refresh = Assert.Single(OfType(resources, "AWS::Events::Rule"), rule => rule["ScheduleExpression"]?.ToString() == "cron(0 3 ? * MON *)");
         Assert.Contains("catalog_refresh", Assert.Single(refresh["Targets"]!.AsArray())!["Input"]!.ToJsonString());
         var dispatcher = PolicyFor(resources, Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "BookDispatch")).ToJsonString();
         Assert.Contains("dynamodb:PutItem", dispatcher);
+        Assert.Contains("dynamodb:UpdateItem", dispatcher);
         Assert.DoesNotContain("dynamodb:DeleteItem", dispatcher);
-        Assert.DoesNotContain("dynamodb:UpdateItem", dispatcher);
 
         var protection = Assert.Single(OfType(resources, "AWS::IAM::Policy"),
             row => row["PolicyDocument"]!.ToJsonString().Contains("ecs:UpdateTaskProtection", StringComparison.Ordinal));

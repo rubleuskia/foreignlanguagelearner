@@ -71,8 +71,9 @@ internal static class BookCapacity
 }
 
 /// <summary>
-/// Stale queue pointers. Dispatch is at least once: the stream outbox and the once-per-minute recovery replay can both send a
-/// pointer for a job before the worker claims it. A running worker acknowledges a pointer to a terminal job, but a copy it never
+/// Stale queue pointers. Dispatch is at least once: a dispatch reservation lets only one of the stream outbox and the recovery replay
+/// send a pointer, but recovery sends another once the reservation window passes, and SQS itself may deliver a message twice. So a
+/// pointer can outlive its job. A running worker acknowledges a pointer to a terminal job, but a copy it never
 /// polls (it finished paused, or scale-in came first) has nobody to read it: terminal jobs are not demand, so nothing wakes the
 /// worker. With the worker down and no job owed compute, the controller deletes such pointers itself instead of starting Fargate.
 /// </summary>

@@ -128,10 +128,13 @@ internal static class BookFunctions
             context.Logger.LogLine(BookJson.Serialize(new CatalogRefreshScheduledLog(job.Status)));
             return new BatchResponse();
         }
+        var repository = Repository();
+        var queue = Required("BOOK_ALIGNMENT_QUEUE");
+        var bucket = Required("BOOK_ALIGNMENT_BUCKET");
         if (input.Source == "aws.events")
         {
-            await foreach (var ready in Repository().Ready(cancellation))
-                await Send(ready.Owner, ready.JobId, ready.InputVersion, ready.Kind is { } kind ? BookJson.Name(kind) : null, cancellation);
+            await foreach (var ready in repository.Ready(cancellation))
+                await Dispatch(repository, Queue, queue, bucket, ready.Owner, ready.JobId, cancellation);
             return new BatchResponse();
         }
         var failures = new List<BatchItemFailure>();
@@ -140,7 +143,7 @@ internal static class BookFunctions
             var data = record?.Change;
             var item = data?.NewImage;
             if (item?.Status?.S != "queued" || data?.OldImage?.Status?.S == "queued") continue;
-            try { await Send(item.Owner?.S, item.JobId?.S, item.InputVersion?.S, item.Kind?.S, cancellation); }
+            try { await Dispatch(repository, Queue, queue, bucket, item.Owner?.S, item.JobId?.S, cancellation); }
             catch (Exception error) when (error is not OperationCanceledException) { failures.Add(new BatchItemFailure(data?.SequenceNumber)); }
         }
         return new BatchResponse { Failures = failures };
@@ -162,21 +165,38 @@ internal static class BookFunctions
         return new BatchResponse { Failures = [] };
     }
 
-    /// <summary>Queues a pointer to a job and its pinned input; uploads carry the default kind.</summary>
-    private static Task Send(string? owner, string? jobId, string? inputVersion, string? kind, CancellationToken cancellation)
+    /// <summary>
+    /// Sends one queue pointer to a job owed one. The stream outbox and the recovery replay both land here; the conditional dispatch
+    /// reservation lets exactly one of them send, and keeps recovery from re-sending a pointer that is still waiting in the queue.
+    /// A failed send gives the reservation back, so a stream retry or the next replay sends again. Returns whether it sent.
+    /// </summary>
+    internal static async Task<bool> Dispatch(BookRepository repository, IAmazonSQS sqs, string queue, string bucket, string? owner,
+        string? jobId, CancellationToken cancellation)
     {
-        var queue = Required("BOOK_ALIGNMENT_QUEUE");
         if (owner is null) throw new InvalidDataException("Missing DynamoDB record field owner");
         if (jobId is null) throw new InvalidDataException("Missing DynamoDB record field job_id");
-        return Queue.SendMessageAsync(new SendMessageRequest
+        var job = await repository.ReserveDispatch(owner, jobId, cancellation);
+        if (job is null) return false;
+        try
         {
-            QueueUrl = queue,
-            MessageBody = BookJson.Serialize(new BookQueueMessage
+            await sqs.SendMessageAsync(new SendMessageRequest
             {
-                Owner = owner, JobId = jobId, Bucket = Required("BOOK_ALIGNMENT_BUCKET"), Key = BookRepository.InputKey(owner, jobId),
-                VersionId = inputVersion, Kind = kind ?? BookJson.Name(BookJobKind.Upload),
-            }),
-        }, cancellation);
+                QueueUrl = queue,
+                MessageBody = BookJson.Serialize(new BookQueueMessage
+                {
+                    Owner = job.Owner, JobId = job.JobId, Bucket = bucket, Key = BookRepository.InputKey(job), VersionId = job.InputVersion,
+                    Kind = BookJson.Name(job.EffectiveKind),
+                }),
+            }, cancellation);
+            return true;
+        }
+        catch (Exception)
+        {
+            // Best effort: a release that fails too leaves recovery to send after the reservation window.
+            try { await repository.ReleaseDispatch(job, CancellationToken.None); }
+            catch (Exception) { }
+            throw;
+        }
     }
 
     private static string Checksum(BookJob row) =>
