@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="control-token" content="{{CONTROL_TOKEN}}">
   <title>Cloud Control · FLL</title>
-  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/monitor.js" defer></script>
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/monitor.js" defer></script><script src="/sync.js" defer></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -24,6 +24,7 @@
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5Z"/><circle cx="8" cy="8.5" r="1.4"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M4 7h11M4 12h7M4 17h9"/><path d="m16 14 4 4m0-4-4 4"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
 </svg>
 
@@ -38,6 +39,7 @@
     <button data-tab="tests"><svg><use href="#i-check"/></svg><span>Проверки API</span></button>
     <button data-tab="errors"><svg><use href="#i-alert"/></svg><span>Ошибки и логи</span></button>
     <button data-tab="alignment"><svg><use href="#i-wave"/></svg><span>Alignment</span></button>
+    <button data-tab="sync"><svg><use href="#i-sync"/></svg><span>Рассинхрон</span><em id="nav-sync-badge" class="nav-badge" hidden></em></button>
     <button data-tab="storage"><svg><use href="#i-box"/></svg><span>Файлы S3</span></button>
     <button data-tab="costs"><svg><use href="#i-coin"/></svg><span>Расходы AWS</span></button>
     <div class="nav-label">Инструменты</div>
@@ -172,6 +174,11 @@
     </section>
 
     <!-- ФАЙЛЫ -->
+    <section id="sync" class="page" hidden>
+      <div class="page-heading"><div><h1>Отчёты о рассинхроне</h1><p>Кнопка «Не совпадает» в плеере книги: момент, реплики и тайминги слов вокруг него, устройство и версия приложения.</p></div><div class="heading-actions"><select id="sync-days" aria-label="Период отчётов"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option><option value="180">180 дней</option></select><button id="refresh-sync" class="secondary"><svg><use href="#i-refresh"/></svg>Обновить</button></div></div>
+      <div id="sync-metrics" class="kpis"></div>
+      <article class="panel"><div class="panel-heading"><h2>Отчёты</h2><div class="segmented" role="group" aria-label="Фильтр отчётов"><button data-sync-filter="open" aria-pressed="true">Не разобраны</button><button data-sync-filter="all" aria-pressed="false">Все</button><button data-sync-filter="fixed" aria-pressed="false">Исправлены</button></div></div><div class="panel-body sync-tools"><input id="sync-search" placeholder="Книга, глава, комментарий" aria-label="Поиск по отчётам"><span id="sync-time" class="muted"></span></div><p id="sync-note" class="hint panel-body"></p><div id="sync-reports" class="table-scroll empty">Нет данных из AWS.</div></article>
+    </section>
     <section id="storage" class="page" hidden>
       <div class="page-heading"><div><h1>Файлы в S3</h1><p>Bucket и файлы выбранного проекта AWS. Только чтение.</p></div><button id="refresh-storage" class="secondary"><svg><use href="#i-refresh"/></svg>Обновить</button></div>
       <article class="panel padded"><div class="inline-form"><label class="grow">Bucket<select id="storage-bucket"></select></label><label class="grow">Префикс файлов<input id="storage-prefix" maxlength="1024" placeholder="Например, books/"></label><button id="storage-search" class="primary">Показать</button></div><p id="storage-note" class="hint"></p><div id="storage-summary" class="metric-inline"></div><div id="storage-files" class="table-scroll empty">Выберите bucket.</div><button id="storage-more" class="secondary" hidden>Показать ещё 100 файлов</button></article>
@@ -229,6 +236,22 @@ aws sso login --profile fll-prod</pre><p class="hint">Для просмотра 
     <div id="operation-summary"></div>
     <div class="log-head"><h3>Журнал</h3><div class="log-tools"><input id="log-filter" placeholder="Фильтр строк" aria-label="Фильтр журнала"><label class="toggle"><input id="log-follow" type="checkbox" checked>Следить</label><button id="log-copy" class="icon-button small" title="Скопировать журнал"><svg><use href="#i-copy"/></svg></button></div></div>
     <pre id="operation-log" tabindex="0"></pre>
+  </div>
+</aside>
+
+<aside id="sync-detail" class="drawer" role="dialog" aria-modal="false" aria-labelledby="sync-title" hidden>
+  <div class="drawer-head">
+    <div class="grow"><span id="sync-kicker" class="eyebrow">Отчёт о рассинхроне</span><h2 id="sync-title">Отчёт</h2><div id="sync-meta" class="drawer-meta"></div></div>
+    <button id="sync-copy" class="icon-button" title="Скопировать JSON отчёта"><svg><use href="#i-copy"/></svg></button>
+    <button id="close-sync" class="icon-button" title="Закрыть"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <div id="sync-facts" class="facts"></div>
+    <p id="sync-comment" class="callout"></p>
+    <h3>Реплики вокруг момента</h3><div id="sync-timeline" class="sync-timeline"></div>
+    <h3>Тайминги слов</h3><div id="sync-words" class="sync-words"></div>
+    <h3>Разбор</h3>
+    <form id="sync-triage" class="sync-triage"><label>Статус<select id="sync-status"><option value="new">Новый</option><option value="investigating">В работе</option><option value="fixed">Исправлен</option><option value="wontfix">Не исправляем</option></select></label><label>Заметка<textarea id="sync-triage-note" maxlength="2000" rows="3" placeholder="Причина, что поправили, ссылка на PR"></textarea></label><div><button id="sync-save" class="primary" type="submit">Сохранить</button> <span class="hint">Хранится локально в .cloud-control/sync-reports.json</span></div></form>
   </div>
 </aside>
 

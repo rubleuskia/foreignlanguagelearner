@@ -1053,3 +1053,21 @@
 "This Google account does not have the library operator role." = "У этого аккаунта Google нет роли оператора библиотеки.";
 "Library sign-in is not configured in this build." = "Вход в библиотеку не настроен в этой сборке.";
 "Sign in with the Google account that has the library operator role. The session renews automatically." = "Войдите аккаунтом Google с ролью оператора библиотеки. Сессия продлевается автоматически.";
+
+"Highlight runs ahead of the audio" = "Подсветка опережает звук";
+"Highlight lags behind the audio" = "Подсветка отстаёт от звука";
+"Highlighted text is not what is spoken" = "Подсвечен не тот текст, что звучит";
+"Highlight is stuck or missing" = "Подсветка застряла или пропала";
+"Something else" = "Другое";
+"Captured moment" = "Момент, который отправим";
+"Position" = "Позиция";
+"The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions." = "В отчёт попадут книга и глава, эта позиция, соседние реплики и тайминги слов, скорость воспроизведения, версии приложения и устройства.";
+"What is wrong?" = "Что не так?";
+"Problem" = "Проблема";
+"Comment (optional)" = "Комментарий (необязательно)";
+"For example: the highlight is one sentence behind" = "Например: подсветка отстаёт на одно предложение";
+"Report a sync issue" = "Сообщить о рассинхроне";
+"Send" = "Отправить";
+"Thank you! The sync report was sent for review." = "Спасибо! Отчёт о рассинхроне отправлен на разбор.";
+"The report was not sent (%d). Please try again." = "Отчёт не отправлен (%d). Попробуйте ещё раз.";
+"Track" = "Глава";

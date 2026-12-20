@@ -87,9 +87,9 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolIdentityProvider", new Dictionary<string, object> { ["ProviderType"] = "Google" });
         foundation.HasResourceProperties("AWS::Cognito::UserPoolGroup", new Dictionary<string, object> { ["GroupName"] = "operator" });
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
-        foundation.ResourceCountIs("AWS::DynamoDB::Table", 2);
+        foundation.ResourceCountIs("AWS::DynamoDB::Table", 3);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 20);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 21);
         audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 12);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);
@@ -110,6 +110,13 @@ public sealed class CloudStackTests
         foreach (var name in new[] { "BookApi", "BookDispatch", "BookScale" })
             Assert.Equal("provided.al2023", Assert.Single(OfType(audioResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == name)["Runtime"]!.ToString());
         Assert.Equal(OpenAi, api["Environment"]!["Variables"]!["OPENAI_SECRET_ARN"]!.ToString());
+        // Sync reports: their own retained table with a TTL, reachable only from the operator handler.
+        Assert.NotNull(api["Environment"]!["Variables"]!["SYNC_REPORTS_TABLE"]);
+        var reports = Assert.Single(baseResources, entry => entry.Key.StartsWith("SyncReports", StringComparison.Ordinal)).Value!;
+        Assert.Equal("AWS::DynamoDB::Table", reports["Type"]!.ToString());
+        Assert.Equal("Retain", reports["DeletionPolicy"]!.ToString());
+        Assert.Equal("delete_after", reports["Properties"]!["TimeToLiveSpecification"]!["AttributeName"]!.ToString());
+        Assert.Contains(OfType(baseResources, "AWS::ApiGatewayV2::Route"), route => route["RouteKey"]!.ToString() == "POST /v1/sync-reports");
         Assert.Contains("secretsmanager:GetSecretValue", PolicyFor(baseResources, api).ToJsonString());
         Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));

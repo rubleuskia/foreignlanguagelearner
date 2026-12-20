@@ -17,6 +17,7 @@ internal sealed class ControlJobs
     private readonly OperationJournal journal;
     private readonly SemaphoreSlim busy = new(1, 1);
     public CloudReleases Releases { get; }
+    public SyncReportTriage Triage { get; }
     public volatile string? Active;
 
     public ControlJobs(string root, string directory)
@@ -27,6 +28,7 @@ internal sealed class ControlJobs
         plans = PrivateDirectory(Path.Combine(directory, "plans"));
         journal = new OperationJournal(operations);
         Releases = new CloudReleases(root);
+        Triage = new SyncReportTriage(directory);
         foreach (var job in journal.Headers(all: true))
             if (job.State is "queued" or "running")
                 journal.Update(Required(job.Id, "id"), new OperationInterrupted("interrupted", Stamp(),

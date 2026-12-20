@@ -20,7 +20,7 @@ internal sealed record OperatorOptions
 }
 
 /// <summary>
-/// Operator backend: the Google-federated operator user pool, request table, the throttled JWT-protected HTTP API, the operator Lambda with
+/// Operator backend: the Google-federated operator user pool, request and sync report tables, the throttled JWT-protected HTTP API, the operator Lambda with
 /// library, exam and model access, and its alarms. Each entity group is built in <c>OperatorStackParts.cs</c>.
 /// </summary>
 internal sealed class OperatorStack : Stack
@@ -45,10 +45,11 @@ internal sealed class OperatorStack : Stack
             throw new ArgumentException("openaiSecretArn must be a complete secret ARN in the selected project and Region");
         var signIn = new OperatorSignIn(this, options);
         Table = OperatorStorage.Requests(this);
+        var syncReports = OperatorStorage.SyncReports(this);
         var api = new OperatorHttpApi(this, signIn);
         (Api, Authorizer) = (api.Api, api.Authorizer);
         Common = OperatorEnvironment.Common(options, signIn, Table);
-        var handler = new OperatorHandler(this, new OperatorHandlerProps { Code = code, Environment = Common, Table = Table, Options = options });
+        var handler = new OperatorHandler(this, new OperatorHandlerProps { Code = code, Environment = Common, Table = Table, SyncReports = syncReports, Options = options });
         api.AddRoutes(handler.Function);
         Alarms = new OperatorMonitoring(this, handler, Api).Topic;
 

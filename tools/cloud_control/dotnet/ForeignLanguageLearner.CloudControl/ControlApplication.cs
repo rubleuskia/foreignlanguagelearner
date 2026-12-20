@@ -36,7 +36,7 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
     public async Task<object> Read(string kind, Dictionary<string, string> parameters)
     {
         var config = jobs.Configuration();
-        return await Cached<object>(kind + ":" + JsonSerializer.Serialize(parameters.OrderBy(field => field.Key)), config.Raw, async () =>
+        var result = await Cached<object>(kind + ":" + JsonSerializer.Serialize(parameters.OrderBy(field => field.Key)), config.Raw, async () =>
         {
             try
             {
@@ -49,6 +49,7 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
                     "storage" => await monitor.Storage(discovery, parameters.GetValueOrDefault("bucket"), parameters.GetValueOrDefault("cursor"), parameters.GetValueOrDefault("prefix") ?? ""),
                     "alignment" => await monitor.Alignment(discovery, Integer(parameters, "days", 30), now),
                     "errors" => await monitor.Errors(discovery, parameters.GetValueOrDefault("group"), parameters.GetValueOrDefault("cursor"), Integer(parameters, "hours", 24), now),
+                    "sync-reports" => await ControlSyncReports.Read(new ControlAws(root, config), discovery, Integer(parameters, "days", 30), now),
                     "deployment" => await ControlDeployment.Summary(root, config, discovery, jobs.List(), await Tags(jobs.List()), parameters.GetValueOrDefault("tag")),
                     _ => throw new ControlError("Неизвестный раздел диагностики."),
                 };
@@ -58,6 +59,8 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
                 return new SectionUnavailable(Stamp(), $"Данные недоступны: {ControlAws.Safe(error)}.");
             }
         }, kind == "costs" ? 900 : 15);
+        // Triage is local and changes with each click, so it is merged after the cached AWS read.
+        return result is SyncReportsView reports ? reports.WithTriage(jobs.Triage.Load()) : result;
     }
 
     public async Task<(ControlConfig Config, Discovery Discovery, IReadOnlyList<ApiRoute> Routes)> DescribeApi()

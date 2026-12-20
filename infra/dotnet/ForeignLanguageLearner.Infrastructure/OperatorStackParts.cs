@@ -77,6 +77,15 @@ internal static class OperatorStorage
         BillingMode = BillingMode.PAY_PER_REQUEST, Encryption = TableEncryption.AWS_MANAGED, TimeToLiveAttribute = "delete_after",
         RemovalPolicy = RemovalPolicy.RETAIN, PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = false },
     });
+
+    /// <summary>Retained "out of sync here" reports from the book player, kept 180 days through <c>delete_after</c>; Cloud Control
+    /// reads them for triage, so no point-in-time recovery.</summary>
+    public static Table SyncReports(Stack scope) => new(scope, "SyncReports", new TableProps
+    {
+        PartitionKey = new Amazon.CDK.AWS.DynamoDB.Attribute { Name = "id", Type = AttributeType.STRING },
+        BillingMode = BillingMode.PAY_PER_REQUEST, Encryption = TableEncryption.AWS_MANAGED, TimeToLiveAttribute = "delete_after",
+        RemovalPolicy = RemovalPolicy.RETAIN, PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = false },
+    });
 }
 
 internal static class OperatorEnvironment
@@ -98,7 +107,7 @@ internal sealed class OperatorHttpApi
     [
         (HttpMethod.GET, "/v1/library/books"), (HttpMethod.GET, "/v1/library/books/{id}/download"), (HttpMethod.GET, "/v1/health"),
         (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
-        (HttpMethod.GET, "/v1/requests/{id}"), (HttpMethod.GET, "/v1/requests/by-key/{key}"),
+        (HttpMethod.GET, "/v1/requests/{id}"), (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
     ];
 
     public HttpApi Api { get; }
@@ -129,6 +138,7 @@ internal sealed record OperatorHandlerProps
     public required Code Code { get; init; }
     public required IReadOnlyDictionary<string, string> Environment { get; init; }
     public required Table Table { get; init; }
+    public required Table SyncReports { get; init; }
     public required OperatorOptions Options { get; init; }
 }
 
@@ -153,6 +163,9 @@ internal sealed class OperatorHandler
         library.GrantRead(Function, "library/*");
         new CfnOutput(scope, "BookLibraryBucket", new CfnOutputProps { Value = library.BucketName });
         props.Table.GrantReadWriteData(Function);
+        Function.AddEnvironment("SYNC_REPORTS_TABLE", props.SyncReports.TableName);
+        props.SyncReports.GrantReadWriteData(Function);
+        new CfnOutput(scope, "SyncReportsTable", new CfnOutputProps { Value = props.SyncReports.TableName });
         new ExamStorage(scope, "Exams").Bind(Function);
         Function.AddEnvironment("OPENAI_SECRET_ARN", props.Options.OpenAiSecretArn);
         Secret.FromSecretCompleteArn(scope, "OpenAIKey", props.Options.OpenAiSecretArn).GrantRead(Function);

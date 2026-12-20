@@ -196,4 +196,32 @@ public sealed class ControlTests
     [InlineData("{not json")]
     public void MalformedSessionsAreRejected(string text) =>
         Assert.Throws<ControlError>(() => ControlHealth.Session(text));
+
+    [Fact]
+    public void SyncReportsAreReadFromStoredItemsAndTriagedLocally()
+    {
+        const string id = "0b6f6a1e-3f4c-4f7e-9b2a-6c1d2e3f4a5b";
+        var item = new Dictionary<string, DynamoValue>
+        {
+            ["id"] = new() { S = id }, ["received_at"] = DynamoValue.Number(1000), ["report_json"] = new() { S = """{"kind":"late","book":{"title":"Lalka"}}""" },
+        };
+        var row = Assert.IsType<SyncReportRow>(ControlSyncReports.Normalize(item));
+        Assert.Equal("late", row.Report.GetProperty("kind").GetString());
+        Assert.Null(ControlSyncReports.Normalize(new Dictionary<string, DynamoValue>(item) { ["report_json"] = new() { S = "{broken" } }));
+        var directory = Directory.CreateTempSubdirectory("sync-triage").FullName;
+        try
+        {
+            var triage = new SyncReportTriage(directory);
+            Assert.Empty(triage.Load());
+            triage.Save(new JsonObject { ["id"] = id, ["status"] = "fixed", ["note"] = "  Текст главы исправлен  " });
+            var mark = triage.Load()[id];
+            Assert.Equal(("fixed", "Текст главы исправлен"), (mark.Status, mark.Note));
+            var view = new SyncReportsView { Days = 30, Reports = [row], Warnings = [], Complete = true, CheckedAt = "now" }.WithTriage(triage.Load());
+            Assert.Equal("fixed", view.Reports[0].Triage?.Status);
+            Assert.Throws<ControlError>(() => triage.Save(new JsonObject { ["id"] = id, ["status"] = "done" }));
+            Assert.Throws<ControlError>(() => triage.Save(new JsonObject { ["id"] = "../config", ["status"] = "new" }));
+            Assert.Throws<ControlError>(() => triage.Save(new JsonObject { ["id"] = id, ["status"] = "new", ["note"] = new string('a', 2001) }));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
 }

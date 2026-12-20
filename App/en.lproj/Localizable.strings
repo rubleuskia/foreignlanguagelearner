@@ -337,3 +337,21 @@
 "This Google account does not have the library operator role." = "This Google account does not have the library operator role.";
 "Library sign-in is not configured in this build." = "Library sign-in is not configured in this build.";
 "Sign in with the Google account that has the library operator role. The session renews automatically." = "Sign in with the Google account that has the library operator role. The session renews automatically.";
+
+"Highlight runs ahead of the audio" = "Highlight runs ahead of the audio";
+"Highlight lags behind the audio" = "Highlight lags behind the audio";
+"Highlighted text is not what is spoken" = "Highlighted text is not what is spoken";
+"Highlight is stuck or missing" = "Highlight is stuck or missing";
+"Something else" = "Something else";
+"Captured moment" = "Captured moment";
+"Position" = "Position";
+"The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions." = "The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions.";
+"What is wrong?" = "What is wrong?";
+"Problem" = "Problem";
+"Comment (optional)" = "Comment (optional)";
+"For example: the highlight is one sentence behind" = "For example: the highlight is one sentence behind";
+"Report a sync issue" = "Report a sync issue";
+"Send" = "Send";
+"Thank you! The sync report was sent for review." = "Thank you! The sync report was sent for review.";
+"The report was not sent (%d). Please try again." = "The report was not sent (%d). Please try again.";
+"Track" = "Track";
