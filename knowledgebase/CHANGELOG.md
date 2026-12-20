@@ -1,3 +1,11 @@
+## 2026-12-20 — Cloud Control explains cut-off answers instead of "Unexpected end of JSON input"
+
+- A panel server restarted while a request was open (for example from the IDE) answered with an empty body,
+  and the page showed the browser's JSON parse error. The page now reports an empty or cut-off answer with its
+  HTTP status and endpoint, a lost connection as "server stopped or restarting", and a rejected action after a
+  restart with a hint to reload the page for the new token.
+- No decision or project overview changed.
+
 ## 2026-12-20 — Report out-of-sync moments from the book player (decision recorded in DECISIONS.md)
 
 - The book player shows a "Report a sync issue" button while a timed transcript follows the audio. Pressing it
