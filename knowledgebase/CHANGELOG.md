@@ -1,3 +1,10 @@
+## 2026-12-21 — Dictionary header is no longer clipped; catalog spinner is centred
+
+- Fix: the phrase count, level dots and language name at the top of Dictionary were cut by the rounded corners of
+  their list row; the row now has side insets.
+- Fix: the "Loading catalog…" indicator is centred in Catalog and in the built-in library.
+- No product decision or project overview change.
+
 ## 2026-12-21 — Remove the subscription backend and the app's subscription client (decision recorded in DECISIONS.md)
 
 - Backend: deleted the never-deployed `Translation` and `Billing` projects and tests, the subscription policy

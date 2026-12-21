@@ -46,7 +46,7 @@ struct CatalogView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                if model.loading { ProgressView("Loading catalog…") }
+                if model.loading { ProgressView("Loading catalog…").frame(maxWidth: .infinity) }
                 if let error = model.error { Text(error).foregroundStyle(.red); Button("Retry") { Task { await model.reload() } } }
                 if let error = model.legacyError { Text(error).font(.caption).foregroundStyle(.secondary) }
                 if !model.pending.isEmpty {

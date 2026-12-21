@@ -161,7 +161,8 @@ struct DictionaryView: View {
                 }
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
+            // The list clips each row to its rounded shape, so the text must stay clear of the corners.
+            .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
         }
     }
 
