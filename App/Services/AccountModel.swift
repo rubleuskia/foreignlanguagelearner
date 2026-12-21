@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import Observation
 import SwiftData
 
@@ -53,6 +54,7 @@ final class AccountModel {
 
     private let defaults: UserDefaults
     private let inMemory: Bool
+    private static let logger = Logger(subsystem: "ForeignLanguageLearner", category: "Login")
     private let flow = CognitoLoginFlow()
     private let cloud: AccountSession
 
@@ -91,7 +93,10 @@ final class AccountModel {
             let result = try await flow.signIn(cloud.login)
             await open(identity: try await cloud.signIn(code: result.code, verifier: result.verifier))
         } catch is CancellationError {
-        } catch { message = error.localizedDescription }
+        } catch {
+            Self.logger.error("Sign-in failed: \(String(reflecting: error), privacy: .public)")
+            message = error.localizedDescription
+        }
     }
 
     #if DEBUG

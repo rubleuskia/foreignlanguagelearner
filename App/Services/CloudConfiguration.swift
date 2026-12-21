@@ -51,7 +51,13 @@ enum CloudProviderMode: String, Codable, CaseIterable, Identifiable, Sendable {
 
 struct CloudAPIError: Error, LocalizedError, Sendable {
     let code: String
+    /// The sign-in provider's own error, shown as is because it names the cause (for example a refused attribute).
+    var detail: String? = nil
     var errorDescription: String? {
+        if code == "LOGIN_PROVIDER_ERROR" {
+            return AppLanguage.text("Sign-in failed") + (detail.map { ": " + $0 } ?? ".")
+        }
+        if code == "INVALID_LOGIN_CALLBACK" { return AppLanguage.text("Sign-in returned an unexpected response. Try again.") }
         let key = switch code {
         case "PURCHASES_UNAVAILABLE": "New subscriptions are currently unavailable. You can still restore purchases and recover existing results."
         case "NOT_CONFIGURED": "Cloud subscriptions are not configured in this build."

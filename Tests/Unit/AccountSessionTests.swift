@@ -52,6 +52,11 @@ final class AccountSessionTests: XCTestCase {
         XCTAssertTrue(query["scope"]!.split(separator: " ").contains("aws.cognito.signin.user.admin"))
         XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)")!, login: session.login), "C")
         XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://cloud/callback?code=C&state=\(pkce.state)")!, login: session.login))
+        // Cognito ends its redirect with an empty fragment; only a fragment with content is refused.
+        XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#")!, login: session.login), "C")
+        XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#x")!, login: session.login))
+        XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://operator/callback?error=access_denied&error_description=Denied&state=\(pkce.state)")!,
+            login: session.login)) { XCTAssertEqual(($0 as? CloudAPIError)?.detail, "access_denied: Denied") }
     }
     func testAnyGoogleAccountSignsInWithItsGoogleSubjectAndGroups() async throws {
         for groups in [["operator"], []] {

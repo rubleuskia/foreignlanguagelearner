@@ -204,6 +204,8 @@ actor AccountSession {
             let access_token: String; let refresh_token: String?; let id_token: String?; let expires_in: Double
         }
         let (data, response) = try await client.data(for: form(loginURL.appending(path: "oauth2/token"), fields))
+        Logger(subsystem: "ForeignLanguageLearner", category: "Login").info(
+            "Token \(fields["grant_type"] ?? "-", privacy: .public) status=\(response.statusCode, privacy: .public)")
         guard response.statusCode == 200 else {
             let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             if response.statusCode == 400, ["invalid_grant", "unauthorized_client"].contains(body?["error"] as? String ?? "") {
