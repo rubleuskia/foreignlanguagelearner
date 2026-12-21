@@ -113,8 +113,29 @@ public sealed class ControlTests
             template["Resources"]!["Route"]!["Properties"]!["AuthorizationType"] = "NONE";
             Write(path, template);
             Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
+            foreach (var route in new[] { "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download" })
+            {
+                template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = route;
+                Write(path, template);
+                Assert.Single(ControlDeployment.Assembly(config, area.FullName));
+            }
+            template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = "GET /v1/library/free-books/{id}";
+            Write(path, template);
+            Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
         }
         finally { area.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void AwsSignInUsesTheProfileKindAndReadsTheCliOutput()
+    {
+        Assert.Equal(["login", "--profile", "fll-prod", "--region", "eu-north-1"], ControlAwsLogin.Command("fll-prod", identityCenter: false));
+        Assert.Equal(["sso", "login", "--profile", "fll-prod"], ControlAwsLogin.Command("fll-prod", identityCenter: true));
+        Assert.Equal("https://device.sso.eu-north-1.amazonaws.com/?user_code=ABCD-EFGH",
+            ControlAwsLogin.SignInUrl("Then enter the code at: https://device.sso.eu-north-1.amazonaws.com/?user_code=ABCD-EFGH"));
+        Assert.Null(ControlAwsLogin.SignInUrl("Visit https://evil.example/aws to continue"));
+        Assert.Equal("Error: login was cancelled", ControlAwsLogin.LastLine("Opening browser\n\nError: login was cancelled\n"));
+        Assert.Equal(301, ControlAwsLogin.LastLine(new string('x', 500)).Length);
     }
 
     [Fact]

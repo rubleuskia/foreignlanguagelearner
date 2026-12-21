@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 const csrf = document.querySelector('meta[name="control-token"]').content;
 let state = {jobs: [], tags: [], active: null, configuration: null};
 let status = null;
+let awsLoginState = null, awsLoginTimer = null;
 let initialized = false, statusRequest = null, stateRequest = null, foregroundRequests = 0;
 let selectedOperation = null, operationFilter = 'all', currentTab = 'overview';
 let previousActive = null, dismissedActivity = null, stateTimer = null;
@@ -725,6 +726,8 @@ function renderOverviewPipeline() {
   const live = w.activeJob;
   if (live) add(jobTitle(live) + ': ' + stageLine(live, progressOf(live)), 'Следить за прогрессом', () => showOperation(live.id), false);
   else if (!state.configuration) add('Укажите аккаунт и профиль AWS.', 'Открыть настройки', () => tab('settings'));
+  else if (awsLoginState?.state === 'running') add('Идёт вход в AWS: подтвердите его в открывшемся браузере.');
+  else if (status && !status.stacks && status.configured) add(`Нет доступа к AWS. Войдите в профиль ${state.configuration.profile}: панель запустит AWS CLI и откроет страницу входа.`, 'Войти в AWS', event => awsLogin(event.currentTarget));
   else if (!w.tags.length) add('Получите проверенные теги main, чтобы выбрать версию.', 'Получить теги', () => { tab('releases'); $('refresh-tags').click(); });
   else if (w.plan && !planExpired(w.plan)) add(`План ${w.plan.tag} готов. Действует ещё ${spoken(planRemaining(w.plan))}.`, 'Развернуть', () => deploy(w.plan));
   else if (w.newer) add(`Доступна новая версия ${w.newest} (в продакшене ${w.current}).`, 'Подготовить план', () => { tab('releases'); $('release-tag').value = w.newest; $('release-tag').dispatchEvent(new Event('change')); });
@@ -736,7 +739,40 @@ function renderIdentity() {
   $('identity-account').textContent = c?.account_id ? 'AWS ' + c.account_id : 'AWS не подключён';
   $('identity-profile').textContent = c?.profile ? 'Профиль ' + c.profile + (c.deployment_mode === 'operator' ? ' · первый этап' : ' · второй этап') : 'Профиль не указан';
   $('identity-dot').className = 'dot ' + (status?.stacks ? 'good' : status && c ? 'bad' : 'neutral');
+  const running = awsLoginState?.state === 'running', box = $('aws-login-state');
+  $('aws-login').hidden = !c || running || !status || !!status.stacks;
+  box.hidden = !running; box.replaceChildren();
+  if (running) {
+    box.append('Подтвердите вход в браузере…');
+    if (awsLoginState.url) { const a = element('a', ' Открыть страницу входа'); a.href = awsLoginState.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; box.append(a); }
+  }
 }
+
+// ---------- AWS sign-in ----------
+
+async function awsLogin(trigger) {
+  try {
+    notice('');
+    awsLoginState = await api('/api/aws-login', {}, {buttons: trigger ? [trigger] : []});
+    renderIdentity(); renderOverviewPipeline();
+    toast('Вход в AWS', 'neutral', 'AWS CLI открывает страницу входа в браузере. Подтвердите вход там.');
+    watchAwsLogin();
+  } catch (e) { notice(e.message); }
+}
+function watchAwsLogin() {
+  clearTimeout(awsLoginTimer);
+  awsLoginTimer = setTimeout(async () => {
+    try {
+      awsLoginState = await api('/api/aws-login', undefined, {background: true});
+      renderIdentity(); renderOverviewPipeline();
+      if (awsLoginState.state === 'running') return watchAwsLogin();
+      if (awsLoginState.state === 'passed') { toast('Вход в AWS выполнен', 'good', awsLoginState.message); await refreshStatus(true, true); }
+      else if (awsLoginState.state === 'failed') notice('Вход в AWS не удался. ' + awsLoginState.message);
+    } catch (e) { notice(e.message); }
+  }, 2000);
+}
+$('aws-login').onclick = event => awsLogin(event.currentTarget);
+api('/api/aws-login', undefined, {background: true}).then(s => { awsLoginState = s; renderIdentity(); if (s.state === 'running') watchAwsLogin(); }).catch(() => {});
 
 // ---------- actions ----------
 

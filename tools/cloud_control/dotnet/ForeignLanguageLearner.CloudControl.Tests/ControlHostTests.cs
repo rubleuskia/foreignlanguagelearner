@@ -26,6 +26,8 @@ public sealed class ControlHostTests
                   *"cloudformation get-template"*) printf '%s\n' '{"TemplateBody":{"Resources":{}}}';;
                   *"cloudformation list-stack-resources"*) printf '%s\n' '{"StackResourceSummaries":[{"ResourceType":"AWS::S3::Bucket","PhysicalResourceId":"fixture-bucket","LogicalResourceId":"Bucket"},{"ResourceType":"AWS::ApiGatewayV2::Api","PhysicalResourceId":"fixture-api","LogicalResourceId":"Api"}]}';;
                   *"s3api list-objects-v2"*) printf '%s\n' '{"Contents":[{"Key":"books/fixture.zip","Size":42,"LastModified":"2026-11-15T00:00:00Z"}]}';;
+                  "configure get "*) exit 1;;
+                  "login --profile fixture --region eu-north-1") printf '%s\n' 'Open https://eu-north-1.signin.aws.amazon.com/v1/authorize?state=fixture to sign in';;
                   *"apigatewayv2 get-routes"*) printf '%s\n' '{"Items":[{"RouteKey":"GET /v1/me","AuthorizationType":"JWT"}]}';;
                   *) exit 20;;
                 esac
@@ -79,6 +81,17 @@ public sealed class ControlHostTests
                 Assert.Equal(42, storage!["files"]![0]!["bytes"]!.GetValue<int>());
                 var api = JsonNode.Parse(await client.GetStringAsync("/api/openapi"));
                 Assert.NotNull(api!["paths"]!["/v1/me"]);
+                using var login = new HttpRequestMessage(HttpMethod.Post, "/api/aws-login") { Content = JsonContent.Create(new JsonObject()) };
+                login.Headers.Add("Origin", address);
+                Assert.Equal(HttpStatusCode.Accepted, (await client.SendAsync(login)).StatusCode);
+                JsonNode? signIn = null;
+                for (var attempt = 0; attempt < 100 && signIn?["state"]?.ToString() is null or "running"; attempt++)
+                {
+                    await Task.Delay(100);
+                    signIn = JsonNode.Parse(await client.GetStringAsync("/api/aws-login"));
+                }
+                Assert.Equal("passed", signIn!["state"]!.ToString());
+                Assert.Equal("https://eu-north-1.signin.aws.amazon.com/v1/authorize?state=fixture", signIn["url"]!.ToString());
             }
             finally
             {

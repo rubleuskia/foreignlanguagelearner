@@ -1,3 +1,13 @@
+## 2026-12-21 — Cloud Control: sign in to AWS from the panel; plans accept the free-book routes
+
+- **Войти в AWS** in Cloud Control (sidebar and Обзор, shown when the panel has no AWS access) runs `aws login`
+  (or `aws sso login` for an IAM Identity Center profile) for the configured profile on this computer; the CLI
+  opens the browser and keeps the credentials, the panel shows the state and rechecks access after success.
+- Fix: preparing a plan for v0.0.1-backend.362 failed with "План содержит незащищённый API-маршрут." because the
+  plan check allowed only webhooks without JWT. It now also allows exactly the two anonymous free-book routes,
+  and the error names the offending route.
+- No decision or project overview changed.
+
 ## 2026-12-20 — First run starts with Mały Książę and a guided tour; no Exams tab; free books without sign-in (decision recorded in DECISIONS.md)
 
 - The English "A new day" example is removed. The empty library offers **Open the library** (and **Add your own
