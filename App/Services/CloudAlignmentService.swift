@@ -31,12 +31,12 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
 }
 
 actor CloudAlignmentService {
-    private let authentication: OperatorSession
+    private let authentication: AccountSession
     private let client: any ContextAnalysisHTTPClient
     private let session: URLSession
     private let downloads: BookDownloadService
     private let baseURL: URL
-    init(authentication: OperatorSession = .shared, baseURL: URL = BuiltinLibraryService.baseURL,
+    init(authentication: AccountSession = .shared, baseURL: URL = BuiltinLibraryService.baseURL,
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(
             session: URLSession(configuration: .ephemeral)), downloads: BookDownloadService = .shared) {
         self.authentication = authentication; self.client = client; self.baseURL = baseURL
@@ -68,8 +68,8 @@ actor CloudAlignmentService {
             (data, response) = try await send(lease.token)
             try await authentication.validate(lease)
         }
-        if response.statusCode == 401 { throw OperatorSessionError.signInRequired }
-        if response.statusCode == 403 { throw OperatorSessionError.denied }
+        if response.statusCode == 401 { throw AccountSessionError.signInRequired }
+        if response.statusCode == 403 { throw AccountSessionError.denied }
         guard response.statusCode == 200 else {
             let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let code = (value?["error"] as? [String: String])?["code"] ?? "HTTP_\(response.statusCode)"

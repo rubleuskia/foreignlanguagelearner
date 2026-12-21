@@ -1,21 +1,22 @@
 import XCTest
 @testable import ForeignLanguageLearner
 
-final class OperatorSessionTests: XCTestCase {
+final class AccountSessionTests: XCTestCase {
     private let api = BuiltinLibraryService.baseURL
-    private func credentials(expired: Bool = true) -> OperatorCredentials {
-        .init(clientID: "client", apiURL: api, username: "operator", accessToken: "old-access",
-              refreshToken: "refresh", expiresAt: Date().addingTimeInterval(expired ? -10 : 900))
+    private func credentials(expired: Bool = true, isOperator: Bool = true) -> AccountCredentials {
+        .init(clientID: "client", apiURL: api, subject: "107", email: "operator@example.com", name: nil, isOperator: isOperator,
+              accessToken: "old-access", refreshToken: "refresh", expiresAt: Date().addingTimeInterval(expired ? -10 : 900))
     }
     private func response(_ json: [String: Any], status: Int = 200) throws -> (Data, HTTPURLResponse) {
         (try JSONSerialization.data(withJSONObject: json), HTTPURLResponse(url: api, statusCode: status,
             httpVersion: nil, headerFields: nil)!)
     }
-    private func tokens() throws -> (Data, HTTPURLResponse) {
-        try response(["access_token": "new-access", "id_token": idToken(), "expires_in": 900])
+    private func tokens(groups: [String] = ["operator"]) throws -> (Data, HTTPURLResponse) {
+        try response(["access_token": "new-access", "id_token": idToken(groups: groups), "expires_in": 900])
     }
-    private func idToken(email: String = "operator@example.com") -> String {
-        let payload = try! JSONSerialization.data(withJSONObject: ["email": email, "cognito:username": "google_1"])
+    private func idToken(email: String = "operator@example.com", groups: [String] = ["operator"]) -> String {
+        let payload = try! JSONSerialization.data(withJSONObject: ["email": email, "name": "Op", "cognito:username": "Google_107",
+            "cognito:groups": groups, "identities": [["userId": "107", "providerName": "Google", "providerType": "Google"]]])
         return "e30.\(payload.base64URLEncoded).sig"
     }
     private func form(_ request: URLRequest) -> [String: String] {
@@ -25,7 +26,7 @@ final class OperatorSessionTests: XCTestCase {
     func testExpiredSessionRefreshesAndSurvivesRelaunchWithoutPassword() async throws {
         let store = LibraryMemoryStore(credentials())
         let client = LibraryHTTPClient([.success(try tokens())])
-        let session = OperatorSession(clientID: "client", store: store, client: client)
+        let session = AccountSession(clientID: "client", store: store, client: client)
         let lease = try await session.lease()
         XCTAssertEqual(lease.token, "new-access")
         let requests = await client.requests
@@ -33,14 +34,14 @@ final class OperatorSessionTests: XCTestCase {
         XCTAssertEqual(form(requests[0]), ["grant_type": "refresh_token", "client_id": "client", "refresh_token": "refresh"])
         XCTAssertNil(requests[0].value(forHTTPHeaderField: "Authorization"))
         XCTAssertEqual(store.value?.refreshToken, "refresh")
-        let relaunched = OperatorSession(clientID: "client", store: store, client: client)
+        let relaunched = AccountSession(clientID: "client", store: store, client: client)
         let next = try await relaunched.lease()
         XCTAssertEqual(next.token, lease.token)
         let count = await client.requests.count
         XCTAssertEqual(count, 1)
     }
     func testLoginGoesStraightToGoogleWithPKCE() throws {
-        let session = OperatorSession(clientID: "client", store: LibraryMemoryStore(nil))
+        let session = AccountSession(clientID: "client", store: LibraryMemoryStore(nil))
         let pkce = try CloudPKCE()
         let url = pkce.loginURL(session.login)
         let query = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
@@ -52,69 +53,77 @@ final class OperatorSessionTests: XCTestCase {
         XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)")!, login: session.login), "C")
         XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://cloud/callback?code=C&state=\(pkce.state)")!, login: session.login))
     }
-    func testLoginChecksOperatorProfileAndStoresOnlySessionCredentials() async throws {
-        let store = LibraryMemoryStore(nil)
-        let client = LibraryHTTPClient([.success(try response(["access_token": "access", "refresh_token": "new-refresh",
-            "id_token": idToken(), "expires_in": 900])),
-            .success(try response(["role": "operator"]))])
-        let session = OperatorSession(clientID: "client", store: store, client: client)
-        try await session.signIn(code: "C", verifier: "V")
-        XCTAssertEqual(store.value?.refreshToken, "new-refresh")
-        XCTAssertEqual(store.value?.username, "operator@example.com")
-        let requests = await client.requests
-        XCTAssertEqual(form(requests[0]), ["grant_type": "authorization_code", "client_id": "client",
-            "redirect_uri": "fll://operator/callback", "code": "C", "code_verifier": "V"])
-        XCTAssertEqual(requests[1].url?.path, "/v1/me")
-        XCTAssertEqual(requests[1].value(forHTTPHeaderField: "Authorization"), "Bearer access")
+    func testAnyGoogleAccountSignsInWithItsGoogleSubjectAndGroups() async throws {
+        for groups in [["operator"], []] {
+            let store = LibraryMemoryStore(nil)
+            let client = LibraryHTTPClient([.success(try response(["access_token": "access", "refresh_token": "new-refresh",
+                "id_token": idToken(groups: groups), "expires_in": 900]))])
+            let session = AccountSession(clientID: "client", store: store, client: client)
+            let identity = try await session.signIn(code: "C", verifier: "V")
+            XCTAssertEqual(identity, GoogleIdentity(subject: "107", email: "operator@example.com", name: "Op"))
+            XCTAssertEqual(store.value?.refreshToken, "new-refresh")
+            let isOperator = try await session.isOperator()
+            XCTAssertEqual(isOperator, !groups.isEmpty)
+            let requests = await client.requests
+            XCTAssertEqual(requests.count, 1) // No role probe: authority stays with the backend.
+            XCTAssertEqual(form(requests[0]), ["grant_type": "authorization_code", "client_id": "client",
+                "redirect_uri": "fll://operator/callback", "code": "C", "code_verifier": "V"])
+        }
     }
-    func testGoogleAccountWithoutOperatorRoleIsRevokedAndNotSaved() async throws {
+    func testSignInWithoutGoogleIdentityIsNotSaved() async throws {
         let store = LibraryMemoryStore(nil)
+        let payload = try JSONSerialization.data(withJSONObject: ["email": "a@example.com"])
         let client = LibraryHTTPClient([.success(try response(["access_token": "access", "refresh_token": "refresh",
-            "id_token": idToken(email: "other@example.com"), "expires_in": 900])),
-            .success(try response([:], status: 403)), .success(try response([:]))])
-        let session = OperatorSession(clientID: "client", store: store, client: client)
-        do { try await session.signIn(code: "C", verifier: "V"); XCTFail() }
-        catch { XCTAssertEqual(error as? OperatorSessionError, .denied); XCTAssertNil(store.value) }
-        let requests = await client.requests
-        XCTAssertEqual(requests[2].url?.path, "/oauth2/revoke")
-        XCTAssertEqual(form(requests[2]), ["token": "refresh", "client_id": "client"])
+            "id_token": "e30.\(payload.base64URLEncoded).sig", "expires_in": 900]))])
+        let session = AccountSession(clientID: "client", store: store, client: client)
+        do { _ = try await session.signIn(code: "C", verifier: "V"); XCTFail() }
+        catch { XCTAssertEqual(error as? AccountSessionError, .unavailable); XCTAssertNil(store.value) }
+    }
+    func testRefreshReadsGroupMembershipAgain() async throws {
+        let store = LibraryMemoryStore(credentials(isOperator: true))
+        let session = AccountSession(clientID: "client", store: store, client: LibraryHTTPClient([.success(try tokens(groups: []))]))
+        _ = try await session.lease()
+        XCTAssertEqual(store.value?.isOperator, false)
+        XCTAssertEqual(store.value?.subject, "107")
     }
     func testTemporaryRefreshFailurePreservesSessionButRevocationClearsIt() async throws {
         let store = LibraryMemoryStore(credentials())
         let client = LibraryHTTPClient([.failure(URLError(.notConnectedToInternet)),
             .success(try response(["error": "invalid_grant"], status: 400))])
-        let session = OperatorSession(clientID: "client", store: store, client: client)
+        let session = AccountSession(clientID: "client", store: store, client: client)
         do { _ = try await session.lease(); XCTFail() } catch { XCTAssertNotNil(store.value) }
         do { _ = try await session.lease(); XCTFail() } catch { XCTAssertNil(store.value) }
     }
     func testLibraryRefreshesAfter401AndRetriesOnlyOneGet() async throws {
         let store = LibraryMemoryStore(credentials(expired: false))
         let auth = LibraryHTTPClient([.success(try tokens())])
-        let session = OperatorSession(clientID: "client", store: store, client: auth)
+        let session = AccountSession(clientID: "client", store: store, client: auth)
         let apiClient = LibraryHTTPClient([.success(try response([:], status: 401)),
             .success(try response(["books": []]))])
         let listing = try await BuiltinLibraryService(authentication: session, client: apiClient).books()
-        XCTAssertTrue(listing.books.isEmpty); XCTAssertTrue(listing.signedIn)
+        XCTAssertTrue(listing.books.isEmpty); XCTAssertTrue(listing.full)
         let requests = await apiClient.requests
         XCTAssertEqual(requests.map { $0.value(forHTTPHeaderField: "Authorization") }, ["Bearer old-access", "Bearer new-access"])
         let refreshCount = await auth.requests.count
         XCTAssertEqual(refreshCount, 1)
     }
     func testSignedOutLibraryListsFreeBooksWithoutAuthorization() async throws {
-        let session = OperatorSession(clientID: "client", store: LibraryMemoryStore(nil), client: LibraryHTTPClient([]))
+        for stored in [nil, credentials(expired: false, isOperator: false)] {
+        let session = AccountSession(clientID: "client", store: LibraryMemoryStore(stored), client: LibraryHTTPClient([]))
         let apiClient = LibraryHTTPClient([.success(try response(["books": [[
             "id": "saint-exupery-maly-ksiaze", "title": "Mały Książę", "language": "pl", "bytes": 1, "sha256": "x"]]]))])
         let listing = try await BuiltinLibraryService(authentication: session, client: apiClient).books()
-        XCTAssertEqual(listing.books.map(\.id), ["saint-exupery-maly-ksiaze"]); XCTAssertFalse(listing.signedIn)
+        XCTAssertEqual(listing.books.map(\.id), ["saint-exupery-maly-ksiaze"]); XCTAssertFalse(listing.full)
         let requests = await apiClient.requests
         XCTAssertEqual(requests.map { $0.url?.path() }, ["/v1/library/free-books"])
         XCTAssertNil(requests.first?.value(forHTTPHeaderField: "Authorization"))
+        }
     }
     func testSecond401DoesNotLoopAnd403DoesNotRefresh() async throws {
         for status in [401, 403] {
             let store = LibraryMemoryStore(credentials(expired: false))
             let auth = LibraryHTTPClient([.success(try tokens())])
-            let session = OperatorSession(clientID: "client", store: store, client: auth)
+            let session = AccountSession(clientID: "client", store: store, client: auth)
             let apiClient = LibraryHTTPClient([.success(try response([:], status: status)),
                 .success(try response([:], status: status))])
             do { _ = try await BuiltinLibraryService(authentication: session, client: apiClient).books(); XCTFail() }
@@ -128,7 +137,7 @@ final class OperatorSessionTests: XCTestCase {
     func testConcurrentExpiredRequestsShareOneSuccessfulRefresh() async throws {
         let store = LibraryMemoryStore(credentials())
         let client = LibraryHTTPClient([.success(try tokens())], delayFirst: true)
-        let session = OperatorSession(clientID: "client", store: store, client: client)
+        let session = AccountSession(clientID: "client", store: store, client: client)
         async let first = session.lease()
         async let second = session.lease()
         let leases = try await [first, second]
@@ -139,7 +148,7 @@ final class OperatorSessionTests: XCTestCase {
     func testConcurrentExpiredRequestsShareRefreshAndLogoutCannotBeUndone() async throws {
         let store = LibraryMemoryStore(credentials())
         let client = LibraryHTTPClient([.success(try tokens()), .success(try response([:]))], delayFirst: true)
-        let session = OperatorSession(clientID: "client", store: store, client: client)
+        let session = AccountSession(clientID: "client", store: store, client: client)
         let first = Task { try await session.lease() }
         let second = Task { try await session.lease() }
         while await client.requests.isEmpty { await Task.yield() }
@@ -152,13 +161,13 @@ final class OperatorSessionTests: XCTestCase {
     }
 }
 
-private final class LibraryMemoryStore: OperatorCredentialStoring, @unchecked Sendable {
+private final class LibraryMemoryStore: AccountCredentialStoring, @unchecked Sendable {
     private let lock = NSLock()
-    private var stored: OperatorCredentials?
-    init(_ value: OperatorCredentials?) { stored = value }
-    var value: OperatorCredentials? { lock.withLock { stored } }
-    func load() throws -> OperatorCredentials? { value }
-    func save(_ value: OperatorCredentials?) throws { lock.withLock { stored = value } }
+    private var stored: AccountCredentials?
+    init(_ value: AccountCredentials?) { stored = value }
+    var value: AccountCredentials? { lock.withLock { stored } }
+    func load() throws -> AccountCredentials? { value }
+    func save(_ value: AccountCredentials?) throws { lock.withLock { stored = value } }
 }
 private actor LibraryHTTPClient: ContextAnalysisHTTPClient {
     var requests: [URLRequest] = []

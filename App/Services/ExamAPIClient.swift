@@ -22,12 +22,12 @@ struct ExamAPIError: LocalizedError, Sendable {
 
 /// Loads the exam catalog in the same identity domain as the translation provider.
 actor ExamAPIClient {
-    private let operatorSession: OperatorSession
+    private let operatorSession: AccountSession
     private let cloudSession: CloudSession
     private let client: any ContextAnalysisHTTPClient
     private let modeProvider: @Sendable () -> CloudProviderMode
 
-    init(operatorSession: OperatorSession = .shared, cloudSession: CloudSession = .shared,
+    init(operatorSession: AccountSession = .shared, cloudSession: CloudSession = .shared,
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral)),
          modeProvider: @escaping @Sendable () -> CloudProviderMode = { TranslationRequestSettings.current.mode }) {
         self.operatorSession = operatorSession; self.cloudSession = cloudSession
@@ -60,9 +60,9 @@ actor ExamAPIClient {
             let lease = try await cloudSession.lease()
             return ExamIdentity(scopeID: Self.digest("cloud|\(lease.scopeID)|\(lease.userID)"), mode: mode)
         }
-        guard let credentials = try await operatorSession.credentialsSnapshot(), !credentials.username.isEmpty,
+        guard let credentials = try await operatorSession.credentialsSnapshot(), !credentials.subject.isEmpty,
               let subject = Self.localSubject(credentials.accessToken) else { throw ExamAPIError(code: "SIGN_IN_REQUIRED") }
-        return ExamIdentity(scopeID: Self.digest("operator|\(BuiltinLibraryService.baseURL.absoluteString)|\(OperatorSession.clientID)|\(subject)"), mode: mode)
+        return ExamIdentity(scopeID: Self.digest("operator|\(BuiltinLibraryService.baseURL.absoluteString)|\(AccountSession.clientID)|\(subject)"), mode: mode)
     }
 
     /// Used only to tell accounts apart; the server remains the authority for authentication.

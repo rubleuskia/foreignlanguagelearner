@@ -4,7 +4,12 @@
 
 - Without signing in the app works as before: everything belongs to the **guest** profile.
 - Settings → **Account** → **Sign in with Google** opens Google's account chooser in a system sheet.
-  After sign-in the app reloads on that account's own data.
+  After sign-in the app reloads on that account's own data. This is the app's only sign-in: there is no separate
+  library or operator login.
+- An account in the Cognito group `operator` also sees the whole built-in library and can use the operator
+  backend (cloud alignment, sync reports); everyone else, signed in or not, gets the free books.
+- When the cloud session ends (revoked, or 30 days without use), the account stays on screen with its data and
+  the section offers **Sign in again**.
 - **Switch Google account** signs in with another account; **Sign out** returns to guest data.
   Account data is never deleted by signing out: it reappears on the next sign-in with the same account.
 
@@ -19,7 +24,7 @@ Per profile (guest and each Google account separately):
 - learning preferences in UserDefaults with prefixes `source-language.`, `learning.` and `onboarding.`.
 
 Shared by the device: interface language, reader appearance (`reader.*`), the personal OpenAI key, translation
-model/prompt settings, the operator library session, cloud alignment jobs, the Apple/subscription cloud session,
+model/prompt settings, the account's cloud session, cloud alignment jobs, the Apple/subscription cloud session,
 diagnostics and the content caches (catalog, word explanations).
 
 Layout: guest keeps the original locations (`Application Support/default.store`, `Application Support/Library`, …);
@@ -50,27 +55,28 @@ This is how the existing test phone moves its pre-account data into a Google acc
 
 ## Google sign-in
 
-- OAuth 2.0 authorization code with PKCE (`S256`), `state` and `nonce`, scopes `openid email profile`,
-  `prompt=select_account`, in an ephemeral `ASWebAuthenticationSession`. No Google SDK and no client secret.
-- The ID token comes straight from `https://oauth2.googleapis.com/token`; the app checks `iss`, `aud`, `exp`,
-  `nonce` and a non-empty `sub`, and ignores an unverified email. The signature is not checked on the device:
-  a backend that trusts this identity must verify the JWT against Google's keys itself.
-- No Google tokens are stored. The active profile (id, email, name) is kept in UserDefaults
-  (`account.active-profile.v1`).
+- Google through the Cognito pool of `ForeignLanguageLearnerOperator-prod`: hosted login with
+  `identity_provider=Google`, authorization code with PKCE (`S256`) and `state`, scopes
+  `openid email profile aws.cognito.signin.user.admin`, callback `fll://operator/callback`, in an ephemeral
+  `ASWebAuthenticationSession`. No Google SDK; the app never sees Google's own tokens.
+- Any Google account can sign in: Cognito creates a pool user `Google_<subject>` without a role. The profile is
+  keyed on the Google subject from the ID token's `identities` claim, so the profile directory does not depend on
+  the pool. `cognito:groups` decides only which library routes the app calls; the backend checks the group on
+  every request.
+- `AccountSession` keeps the Cognito session (access and refresh tokens, subject, email, name, operator flag) in
+  the Keychain (`com.rubleuskia.foreignlanguagelearner.account`), refreshes access tokens and re-reads the group
+  on each refresh. Sign-out revokes the refresh token. The active profile (id, email, name) is kept in
+  UserDefaults (`account.active-profile.v1`).
+- Cancelling at the "Move guest data" question ends the new account's cloud session, so the guest never runs
+  with another account's session.
 - Sign-in is refused while a catalog download is running, so a download cannot land in the wrong profile.
 - No Apple Developer Program membership is needed; a free Personal Team build works.
 
-### Configure the client ID
+### Google client
 
-1. In Google Cloud Console → APIs & Services → OAuth consent screen, configure the app (External, testing mode is
-   enough; add test users).
-2. Credentials → Create credentials → OAuth client ID → **iOS**, bundle ID `com.rubleuskia.foreignlanguagelearner`
-   (or the one you sign with).
-3. Put the client ID (`<number>-<suffix>.apps.googleusercontent.com`) into `GOOGLE_OAUTH_CLIENT_ID` in
-   `project.yml`, run `bash scripts/bootstrap.sh` and build. The client ID is public, not a secret.
-
-With an empty `GOOGLE_OAUTH_CLIENT_ID` the account section says Google sign-in is not configured and the app
-runs as guest only.
+The app needs no Google client ID of its own. The pool's Google identity provider uses the **Web application**
+client described in [the operator guide](OPERATOR_CLOUD.md#google-oauth-client-for-the-operator-pool); while its
+consent screen is in Testing, every Google account that signs in must be a test user.
 
 ## Not done yet
 

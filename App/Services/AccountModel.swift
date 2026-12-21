@@ -53,10 +53,11 @@ final class AccountModel {
 
     private let defaults: UserDefaults
     private let inMemory: Bool
-    private let flow = GoogleSignInFlow()
-    var configuration: GoogleSignInConfiguration? { .bundled }
+    private let flow = CognitoLoginFlow()
+    private let cloud: AccountSession
 
-    init(defaults: UserDefaults = .standard, inMemory: Bool = ProcessInfo.processInfo.arguments.contains("--uitesting")) {
+    init(defaults: UserDefaults = .standard, inMemory: Bool = ProcessInfo.processInfo.arguments.contains("--uitesting"),
+         cloud: AccountSession = .shared) {
         var inMemory = inMemory
         #if DEBUG
         if AccountUIFixture.enabled {
@@ -65,7 +66,7 @@ final class AccountModel {
             inMemory = false
         }
         #endif
-        self.defaults = defaults; self.inMemory = inMemory
+        self.defaults = defaults; self.inMemory = inMemory; self.cloud = cloud
         let saved = defaults.data(forKey: Self.activeKey).flatMap { try? JSONDecoder().decode(AccountProfile.self, from: $0) }
         profile = inMemory ? .guest : saved ?? .guest
         ProfileStorage.currentID = profile.id
@@ -82,13 +83,13 @@ final class AccountModel {
         if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity); return }
         #endif
         guard !busy else { return }
-        guard let configuration else { message = GoogleSignInError(code: "NOT_CONFIGURED").localizedDescription; return }
         guard CatalogModel.shared.downloading.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
         do {
-            await open(identity: try await flow.signIn(configuration: configuration))
+            let result = try await flow.signIn(cloud.login)
+            await open(identity: try await cloud.signIn(code: result.code, verifier: result.verifier))
         } catch is CancellationError {
         } catch { message = error.localizedDescription }
     }
@@ -124,12 +125,27 @@ final class AccountModel {
 
     func cancelTransfer() { transferOffer = nil }
 
+    /// Cancelling the sign-in at the transfer question keeps the guest on screen, so the new account's cloud session ends.
+    func cancelSignIn() async {
+        transferOffer = nil
+        guard profile.isGuest else { return }
+        do { try await cloud.signOut() } catch { message = error.localizedDescription }
+    }
+
+    /// False when the account is signed in locally but its cloud session ended (revoked or older than the refresh token).
+    func hasCloudSession() async -> Bool {
+        if profile.isGuest { return true }
+        return ((try? await cloud.credentialsSnapshot()) ?? nil) != nil
+    }
+
     func signOut() async {
         guard !busy, !profile.isGuest else { return }
         guard CatalogModel.shared.downloading.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
+        // The session is cleared even when revocation fails, so the profile switches to the guest either way.
+        do { try await cloud.signOut() } catch { message = error.localizedDescription }
         await switchProfile(to: .guest, moveGuest: false)
     }
 

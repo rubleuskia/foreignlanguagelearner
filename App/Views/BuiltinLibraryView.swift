@@ -1,48 +1,6 @@
 import SwiftUI
 import SwiftData
 
-struct OperatorLibrarySettingsSection: View {
-    @State private var flow = CognitoLoginFlow()
-    @State private var signedInAs: String?
-    @State private var working = false
-    @State private var message: String?
-    var body: some View {
-        Section("Built-in library") {
-            if let signedInAs {
-                Text(AppLanguage.format("Signed in as %@", signedInAs))
-                Button("Sign out", role: .destructive) {
-                    working = true
-                    Task {
-                        defer { working = false; self.signedInAs = nil }
-                        do { try await OperatorSession.shared.signOut(); message = nil }
-                        catch { message = error.localizedDescription }
-                    }
-                }
-            } else {
-                Button("Sign in with Google") {
-                    working = true; message = nil
-                    Task {
-                        defer { working = false }
-                        do {
-                            let result = try await flow.signIn(OperatorSession.shared.login)
-                            try await OperatorSession.shared.signIn(code: result.code, verifier: result.verifier)
-                            signedInAs = try await OperatorSession.shared.username()
-                        } catch is CancellationError {
-                        } catch { message = error.localizedDescription }
-                    }
-                }
-            }
-            if working { ProgressView() }
-            Text("Sign in with the Google account that has the library operator role. The session renews automatically.")
-                .font(.caption).foregroundStyle(.secondary)
-            if let message { Text(message).foregroundStyle(.red) }
-        }.disabled(working).task {
-            do { signedInAs = try await OperatorSession.shared.username() }
-            catch { message = error.localizedDescription }
-        }
-    }
-}
-
 struct BuiltinLibraryView: View {
     private struct Archive: Identifiable { let id = UUID(); let url: URL; let book: LibraryBook }
     @Environment(\.modelContext) private var context
@@ -55,7 +13,6 @@ struct BuiltinLibraryView: View {
     @State private var archive: Archive?
     @State private var downloadedURL: URL?
     @State private var openingBook: LearningItem?
-    @State private var signedIn = true
     /// The first-run book: listed first and marked as the place to start the tutorial.
     var featuredBookID: String? = nil
     private var ordered: [LibraryBook] {
@@ -65,11 +22,7 @@ struct BuiltinLibraryView: View {
         List {
             if loading { ProgressView("Loading catalog…") }
             if let error { Text(error).foregroundStyle(.red) }
-            if !loading && books.isEmpty { Text("No books available. Check your library sign-in in Settings.") }
-            if !loading && !signedIn && !books.isEmpty {
-                Text("Free books are available without signing in. Sign in to the library in Settings to see every book.")
-                    .font(.caption).foregroundStyle(.secondary).listRowBackground(Color.clear)
-            }
+            if !loading && books.isEmpty { Text("No books available. Please try again later.") }
             ForEach(ordered) { book in
                 HStack(alignment: .top, spacing: 14) {
                     BookCoverImage(bundledName: book.metadata.coverName ?? "cover-books")
@@ -146,7 +99,7 @@ struct BuiltinLibraryView: View {
                 return
             }
             #endif
-            (books, signedIn) = try await service.books()
+            books = try await service.books().books
             try await BuiltinLibraryIdentity.reconcile(books: books, items: items, context: context)
         }
         catch { self.error = error.localizedDescription }

@@ -4,23 +4,25 @@ import SwiftUI
 struct AccountSection: View {
     @State private var account = AccountModel.shared
     @State private var confirmSignOut = false
+    @State private var cloudSession = true
 
     var body: some View {
         Section {
             if account.profile.isGuest {
                 LabeledContent(AppLanguage.text("Account"), value: AppLanguage.text("Guest"))
                     .accessibilityIdentifier("account.guest")
-                if account.configuration != nil {
-                    Button(AppLanguage.text("Sign in with Google")) { Task { await account.signIn() } }
-                        .accessibilityIdentifier("account.google")
-                } else {
-                    Text(AppLanguage.text("Google sign-in is not configured in this build."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                Button(AppLanguage.text("Sign in with Google")) { Task { await account.signIn(); cloudSession = await account.hasCloudSession() } }
+                    .accessibilityIdentifier("account.google")
             } else {
                 LabeledContent(AppLanguage.text("Account"), value: account.profile.email ?? account.profile.name ?? "Google")
                     .accessibilityIdentifier("account.signed-in")
-                Button(AppLanguage.text("Switch Google account")) { Task { await account.signIn() } }
+                if !cloudSession {
+                    Text(AppLanguage.text("The Google session has ended. Sign in again to restore the full library."))
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                Button(AppLanguage.text(cloudSession ? "Switch Google account" : "Sign in again")) {
+                    Task { await account.signIn(); cloudSession = await account.hasCloudSession() }
+                }
                 Button(AppLanguage.text("Sign out"), role: .destructive) { confirmSignOut = true }
             }
             Text(AppLanguage.text("Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again."))
@@ -29,6 +31,7 @@ struct AccountSection: View {
             if account.busy { ProgressView() }
         } header: { Text(AppLanguage.text("Account")) }
         .disabled(account.busy)
+        .task(id: account.profile.id) { cloudSession = await account.hasCloudSession() }
         .confirmationDialog(AppLanguage.text("Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button(AppLanguage.text("Sign out"), role: .destructive) { Task { await account.signOut() } }
         } message: {
@@ -39,7 +42,7 @@ struct AccountSection: View {
             presenting: account.transferOffer) { offer in
             Button(AppLanguage.text("Move to account")) { Task { await account.resolveTransfer(offer, move: true) } }
             Button(AppLanguage.text("Keep with guest")) { Task { await account.resolveTransfer(offer, move: false) } }
-            Button(AppLanguage.text("Cancel"), role: .cancel) { account.cancelTransfer() }
+            Button(AppLanguage.text("Cancel"), role: .cancel) { Task { await account.cancelSignIn() } }
         } message: { offer in
             Text(AppLanguage.format("Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest.",
                                     offer.email ?? "Google"))

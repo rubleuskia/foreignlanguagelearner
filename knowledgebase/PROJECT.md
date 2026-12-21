@@ -127,8 +127,8 @@ explanation acceptance remains pending; no successful model inference is claimed
 The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
 113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot
 and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
-and the immutable worker image remain available. The built-in book library uses the operator backend with a Google sign-in and
-automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
+and the immutable worker image remain available. The app's single Google account sign-in goes through the operator Cognito pool; an account in the `operator`
+group sees the whole built-in library, with automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
 alignment workflow above requires its next operator release. Apple/subscription and broader public alignment deployments remain pending.
 See [the operator guide](../docs/OPERATOR_CLOUD.md).
 
@@ -157,8 +157,8 @@ Contextual translation and word explanation capture model/reasoning choices per 
 personal-key and configured subscription modes. Backend requests carry the selected pair and the
 server validates it against the app model allowlist; old clients retain default behavior. Server
 token/time/admission limits remain authoritative. Progress shows direct OpenAI versus cloud backend
-with the captured model/effort; ordinary Apple translation is labeled on-device. The operator library
-login does not itself route native translations to the private operator API.
+with the captured model/effort; ordinary Apple translation is labeled on-device. The account sign-in
+does not itself route native translations to the private operator API.
 
 ## Local cloud operations
 

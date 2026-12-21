@@ -166,42 +166,31 @@
 
 // Curated book library
 "Built-in library" = "Built-in library";
-"Cognito operator access token" = "Cognito operator access token";
 "Replace token" = "Replace token";
 "Save token" = "Save token";
 "Token saved in Keychain" = "Token saved in Keychain";
 "Delete token" = "Delete token";
-"Paste the operator access token. When it expires, obtain a new token and replace it here." = "Paste the operator access token. When it expires, obtain a new token and replace it here.";
 "Loading catalog…" = "Loading catalog…";
-"No books available. Check your token in Settings." = "No books available. Check your token in Settings.";
 "Downloading and verifying…" = "Downloading and verifying…";
 "Cancel" = "Cancel";
 "Download" = "Download";
 "Refresh" = "Refresh";
-"Add the operator access token in Settings." = "Add the operator access token in Settings.";
 "No response from the library." = "No response from the library.";
-"The token has expired or access is denied. Replace the operator access token in Settings." = "The token has expired or access is denied. Replace the operator access token in Settings.";
 "The catalog changed. Refresh the book list." = "The catalog changed. Refresh the book list.";
 "Could not download the book. Please try again." = "Could not download the book. Please try again.";
 "The file is damaged. Download the book again." = "The file is damaged. Download the book again.";
 "Library unavailable (%d). Please try again." = "Library unavailable (%d). Please try again.";
 
-"Sign in to the built-in library in Settings." = "Sign in to the built-in library in Settings.";
-
-
-
-"Library sign-in is temporarily unavailable. Please try again." = "Library sign-in is temporarily unavailable. Please try again.";
-
-"Could not access the library session in Keychain." = "Could not access the library session in Keychain.";
-
-"The library session changed. Refresh the catalog." = "The library session changed. Refresh the catalog.";
-
-"Signed in as %@" = "Signed in as %@";
 
 
 
 
-"No books available. Check your library sign-in in Settings." = "No books available. Check your library sign-in in Settings.";
+
+
+
+
+
+
 
 "Sign in" = "Sign in";
 
@@ -320,8 +309,6 @@
 "Sign in with Google" = "Sign in with Google";
 "Switch Google account" = "Switch Google account";
 "Sign out?" = "Sign out?";
-"Google sign-in is not configured in this build." = "Google sign-in is not configured in this build.";
-"Google sign-in failed. Try again." = "Google sign-in failed. Try again.";
 "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again.";
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "This account's data stays on this device and returns when you sign in again. The app will show guest data.";
 "Move guest data to this account?" = "Move guest data to this account?";
@@ -334,9 +321,6 @@
 "Switching account…" = "Switching account…";
 
 "Preparing library backup…" = "Preparing library backup…";
-"This Google account does not have the library operator role." = "This Google account does not have the library operator role.";
-"Library sign-in is not configured in this build." = "Library sign-in is not configured in this build.";
-"Sign in with the Google account that has the library operator role. The session renews automatically." = "Sign in with the Google account that has the library operator role. The session renews automatically.";
 
 "Highlight runs ahead of the audio" = "Highlight runs ahead of the audio";
 "Highlight lags behind the audio" = "Highlight lags behind the audio";
@@ -355,3 +339,11 @@
 "Thank you! The sync report was sent for review." = "Thank you! The sync report was sent for review.";
 "The report was not sent (%d). Please try again." = "The report was not sent (%d). Please try again.";
 "Track" = "Track";
+"Could not access the account session in Keychain." = "Could not access the account session in Keychain.";
+"Sign in with Google in Settings." = "Sign in with Google in Settings.";
+"This Google account has no access to this feature." = "This Google account has no access to this feature.";
+"Google sign-in is temporarily unavailable. Please try again." = "Google sign-in is temporarily unavailable. Please try again.";
+"The account changed. Refresh and try again." = "The account changed. Refresh and try again.";
+"The Google session has ended. Sign in again to restore the full library." = "The Google session has ended. Sign in again to restore the full library.";
+"Sign in again" = "Sign in again";
+"No books available. Please try again later." = "No books available. Please try again later.";

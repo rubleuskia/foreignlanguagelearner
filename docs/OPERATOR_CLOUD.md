@@ -54,8 +54,9 @@ latency, token counts and error categories are logged, not text/results/password
 
 The source language contract remains en/fr/es/de/it/pl → Russian; choosing a model that supports
 Russian → Polish does not itself add that direction to the application contract. This is a backend
-release. The built-in library has a separate operator sign-in with Google and automatic refresh; it
-does not connect subscription/translation/audio UI to the operator backend.
+release. The app's account sign-in (Settings → Account → Sign in with Google) is this pool's sign-in; an account in
+the `operator` group gets the whole built-in library. It does not connect subscription/translation/audio UI to the
+operator backend.
 
 ## Before preparation
 
@@ -147,7 +148,7 @@ this stage to the subscription stage requires a reviewed migration, not a mode t
 ## Google OAuth client for the operator pool
 
 Cognito signs in to Google as a server, so it needs a Google OAuth client of type **Web application**
-(the iOS client of the app's account sign-in cannot be used). In Google Cloud Console → APIs & Services
+(the app itself has no Google client of its own). In Google Cloud Console → APIs & Services
 → Credentials create it with the authorized redirect URI
 `https://fll-operator-ACCOUNT_ID.auth.eu-north-1.amazoncognito.com/oauth2/idpresponse` (the domain
 prefix defaults to `fll-operator-<account>`; context `operatorLoginDomainPrefix` overrides it). While
@@ -160,16 +161,16 @@ refresh token, so Google's 7-day refresh-token limit for Testing apps does not a
 ## Create and exercise the operator
 
 After deployment, the overview displays API URL, Cognito pool/client IDs, the hosted login URL, the
-operator group, model and SNS topic. Sign in once with the operator's Google account (in the app's
-library settings or with the helper below); the attempt is refused because the new pool user has no
-role yet. Then grant it:
+operator group, model and SNS topic. Sign in once with the operator's Google account (Settings → Account in the app, or the helper below); the
+new pool user has no role yet, so the app shows only the free books. Then grant the role:
 
 ```sh
 aws cognito-idp admin-add-user-to-group --region eu-north-1 --user-pool-id POOL_ID_FROM_OUTPUT \
   --username google_GOOGLE_SUBJECT --group-name operator
 ```
 
-The username is listed in Cognito → the displayed User Pool → Users. Sign in again. To revoke the role,
+The username is listed in Cognito → the displayed User Pool → Users. Sign in again (the app reads the group from the
+next token, at the latest within 15 minutes). To revoke the role,
 remove the user from the group (`admin-remove-user-from-group`).
 
 The local helper opens Google's sign-in in the browser, receives the code on
