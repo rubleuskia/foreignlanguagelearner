@@ -15,8 +15,7 @@ import Security
              "level":"B1","audience":"adults","session":{"label":"June 2024","start_date":"2024-06-01","end_date":"2024-06-02"},
              "sections":[{"id":"listening","title":"L","max_score_units":100},{"id":"writing","title":"W","max_score_units":100}]}]}
             """#)
-        let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: keychain), client: http,
-                                modeProvider: { .account })
+        let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: keychain), client: http)
         let store = ExamStore(api: api, canAccessCredentials: { true })
 
         await store.loadCatalog()
@@ -48,7 +47,7 @@ import Security
             expiresAt: Date().addingTimeInterval(900))
         let http = ExamCatalogHTTPClient(body: #"{"schema_version":"2.0","exams":[]}"#)
         let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: ExamOperatorFaultStore(credentials)),
-                                client: http, modeProvider: { .account })
+                                client: http)
         let identity = try await api.identity()
         do {
             _ = try await api.catalog(expectedScope: identity.scopeID)
@@ -60,7 +59,7 @@ import Security
 
     func testLockedDeviceDoesNotReadKeychain() async {
         let keychain = ExamOperatorFaultStore(nil)
-        let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: keychain), modeProvider: { .account })
+        let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: keychain))
         let locked = ExamStore(api: api, canAccessCredentials: { false })
         await locked.loadCatalog()
         XCTAssertEqual(keychain.readCount, 0)

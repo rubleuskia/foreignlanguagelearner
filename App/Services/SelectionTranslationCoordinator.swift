@@ -35,7 +35,6 @@ final class SelectionTranslationCoordinator {
     private(set) var sourceSentence: String?
     private(set) var contextUnavailable = false
     private(set) var activeToken: UUID?
-    private(set) var execution: CloudProviderMode?
     private var request: RequestSnapshot?
     private var task: Task<Void, Never>?
     private var revision = 0
@@ -244,8 +243,6 @@ final class SelectionTranslationCoordinator {
             reportFailure(ContextAnalysisError.unknown.userMessage, code: .unknown)
             return
         }
-        analysisRequest.execution = .current
-        execution = analysisRequest.execution
         let snapshot = RequestSnapshot(token: analysisRequest.requestID,
                                        previewID: preview.id, request: analysisRequest)
         activeToken = snapshot.token
@@ -298,8 +295,7 @@ final class SelectionTranslationCache {
     func coordinator(for preview: SelectionTranslationPreview) -> SelectionTranslationCoordinator {
         if let last {
             let previous = last.preview
-            if (last.execution == nil || last.execution == .current),
-               previous.selectedText == preview.selectedText,
+            if previous.selectedText == preview.selectedText,
                previous.cachedTranslation == preview.cachedTranslation,
                previous.context == preview.context,
                previous.sourceItemID == preview.sourceItemID,

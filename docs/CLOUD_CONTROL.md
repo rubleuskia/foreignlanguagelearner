@@ -1,10 +1,9 @@
 # Local AWS production control
 
-The [two-stage rollout plan](CLOUD_ROLLOUT.md) now targets a private operator backend before Apple
-and subscriptions. The operator assembly/dashboard mode is implemented: see [first-stage publication](OPERATOR_CLOUD.md).
-Choose the first stage in settings; no Apple parameters are required. Older verified tags do not
-contain that assembly and are filtered out. The subscription-specific procedure below applies to
-the second stage. Do not fill Apple fields with dummy values.
+The panel deploys the operator assembly of the [rollout plan](CLOUD_ROLLOUT.md): see
+[operator publication](OPERATOR_CLOUD.md). It needs no Apple parameters. Older verified tags that do
+not contain that assembly are filtered out. Saved settings may still carry `"deployment_mode": "operator"`;
+any other mode is rejected: the second-stage assembly was removed.
 
 From the repository root, run:
 
@@ -46,22 +45,21 @@ those credentials in their environment. `aws login` issues 15-minute credentials
 refreshed them itself, the sign-in service answered the burst with 429 ("Нет доступа к AWS: 429").
 
 Read-only status requires STS identity, CloudFormation DescribeStacks/GetTemplate/ListStackResources
-for the four named prod stacks and CloudWatch DescribeAlarms. CDK diff needs normal CDK read access.
+for the two named prod stacks (operator and operator alignment) and CloudWatch DescribeAlarms. CDK diff needs normal CDK read access.
 Deployment needs separately approved CDK deployment/file-publishing roles and an already bootstrapped
 environment. The panel never bootstraps AWS or grants permissions to itself.
 
 Settings are stored in ignored, owner-only `.cloud-control/config.json`. Account/profile alone permit
-status inspection. For deployment, expand the JSON settings and fill the public fields shown in
-[config.example.json](../tools/cloud_control/config.example.json), replacing every placeholder:
-grouped Apple IDs, numeric prod appAppleId, approved product IDs, complete same-account secret ARNs,
-reviewed Apple DER root directory/fingerprints, and absolute path to the reviewed product policy.
+status inspection. For deployment fill the operator fields shown in
+[operator-config.example.json](../tools/cloud_control/operator-config.example.json): complete
+same-account secret ARNs, the Google OAuth client and, with audio, the worker repository and digest.
 Older first-stage tags contain a Polish-only pilot with a 300-second duration limit. New tags
 containing [cloud book alignment](CLOUD_BOOK_ALIGNMENT.md) replace its HTTP routes with queue-only
 book jobs, a 100 MB input ZIP limit and no five-minute duration limit. Deploying that workflow
 requires a new immutable worker image. Manual benchmark reports are no longer a deployment
 gate; automated pipeline measurements are deferred in knowledgebase/DEFERRED_DECISIONS.md.
-Deployment does not prove long-book quality. [Paid-cloud launch gates](PAID_CLOUD_OPERATIONS.md) still apply; the panel does not
-approve budgets/benefits or automatically turn admissions on. Unknown/credential fields are rejected.
+Deployment does not prove long-book quality. The panel does not approve budgets or automatically turn
+admissions on. Unknown/credential fields are rejected.
 Configure account-level budget notifications separately before enabling paid work; the Stockholm
 regional templates omit the unsupported `AWS::Budgets::Budget` resource. No budget is provisioned by the panel.
 
@@ -101,7 +99,7 @@ enables a browser notification when an operation ends.
 1. Select a tag in **Релизы** (the newest one is preselected) and choose **Подготовить план**. The panel checks AWS identity
    and stack state, exports that exact tagged source, builds the hash-locked Linux asset, installs
    locked npm dependencies without install scripts, and synthesizes a prod assembly with explicit
-   account/region and lookups disabled. Policy, roots and optional benchmark files are copied into it.
+   account/region and lookups disabled. An optional benchmark file is copied into it.
    Preparation does not mutate AWS. The live stacks/templates/tags form its baseline.
    For book-queue releases, the pinned ECR image must advertise the checked `book-queue-v1`
    contract; old pilot images are rejected before asset building. Existing plans recheck image
@@ -109,9 +107,9 @@ enables a browser notification when an operation ends.
 2. Open the plan (**Просмотреть изменения**), including the CDK diff and IAM/deletion/replacement effects. Unexpected stacks,
    environment or unauthenticated application routes block the plan; the only routes allowed without the JWT authorizer
    are the anonymous free-book routes `GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download`
-   (exact keys, see [BOOK_LIBRARY.md](BOOK_LIBRARY.md#free-books-without-sign-in)) and `POST /v1/webhooks/*`. Oversized diffs that cannot be
+   (exact keys, see [BOOK_LIBRARY.md](BOOK_LIBRARY.md#free-books-without-sign-in)). Oversized diffs that cannot be
    reviewed in the panel also block it. Already-deployed components cannot be silently omitted by
-   changing cloudComponents/paidAlignment; removing a stack requires a separate manual migration.
+   changing operatorAlignment; removing a stack requires a separate manual migration.
 3. Choose **Развернуть**, confirming `<account ID>/<tag>`. A plan is single-use and expires after one
    hour. Configuration/file changes, changed live AWS baseline, moved/unapproved tag or busy/failed
    stack require fresh preparation. CDK deploys the **prepared assembly**, not the working checkout,
@@ -120,8 +118,8 @@ enables a browser notification when an operation ends.
    a warning, not a healthy verdict or automatic rollback.
 
 For rollback, prepare an **older verified tag** and follow the same flow. It deploys old code using
-current reviewed environment configuration; it does not restore databases, reverse purchases, reset
-quota or guarantee schema compatibility. CloudFormation failure rollback is a separate mechanism.
+current reviewed environment configuration; it does not restore databases, reset quota or guarantee
+schema compatibility. CloudFormation failure rollback is a separate mechanism.
 Follow the runbook for coordinated cross-table recovery. Never use a code rollback as a data restore.
 
 Multi-stack deployment is not atomic: later stack failure can leave mixed revisions, displayed per
@@ -134,30 +132,28 @@ conflicts but cannot prevent every external change between preflight and executi
 
 ## Real production API suites
 
-The target comes from the foundation CloudFormation output; arbitrary URLs are not accepted. Probes
+The target comes from the operator stack's CloudFormation output; arbitrary URLs are not accepted. Probes
 use normal TLS verification on the regional HTTPS API Gateway hostname, refuse redirects and bound
 timeouts/response sizes. CI does not run these against production.
 
 | Suite | Checks | Spend / coverage |
 |---|---|---|
-| Smoke without token | Account/entitlement/request/translation routes reject unauthenticated calls; unknown route is 404; enabled paid alignment rejects unauthenticated calls | No model calls. Authenticated coverage explicitly skipped; overall warning |
-| Smoke with token | Adds profile binding, entitlement/allowance/catalogue schema, nonexistent key isolation and malformed admission rejection | No valid inference; does not prove provider or real cross-account isolation |
+| Smoke without token | Account/request/translation routes and, with audio, the book-alignment route reject unauthenticated calls; unknown route is 404 | No model calls. Authenticated coverage explicitly skipped; overall warning |
+| Smoke with token | Adds operator profile binding, the protected health route, nonexistent key isolation and malformed admission rejection | No valid inference; does not prove provider or real cross-account isolation |
 | Explicit inference | Passing preflight; one context + one word request; durable result, schema and same-key replay | Two new operations plus idempotent repetitions. Confirmation `2`; spends test quota/provider budget |
 
-Use an existing **dedicated prod test subscriber** and a fresh Cognito access token from normal app
-login. Save only that token in a local file (`chmod 600 /absolute/path/to/access-token.txt`) and set
-access_token_file. In operator mode the file may instead hold an operator session from
+Use a fresh Cognito access token of the operator. Save only that token in a local file
+(`chmod 600 /absolute/path/to/access-token.txt`) and set access_token_file. The file may instead hold an operator session from
 `operator-login --session-output` (client ID, hosted login URL and refresh token); Cloud Control then mints a short-lived
 access token at test time and caches it in memory until a minute before expiry (see
 docs/OPERATOR_CLOUD.md). The file is read at test time, never returned to the UI or included in reports. No refresh
 token, AWS key, password or token value is accepted as a form field. Expired/foreign/revoked tokens
-fail tests. The panel neither creates a subscriber nor purchases a subscription automatically.
+fail tests. The panel never creates a user.
 
 Inference UUIDs are persisted **before POST**. Lost POST responses recover through GET by key, without
 a second submission. Only a known success is replayed to check idempotency. First inference failure
 stops the suite before the second feature; pending/unknown keys remain in the report. Restart never
-resubmits work. Each newly confirmed inference run is a separate paid intent. Payment/refund/deletion,
-real media uploads and alignment quality remain separate acceptance procedures.
+resubmits work. Each newly confirmed inference run is a separate paid intent. Deletion, real media uploads and alignment quality remain separate acceptance procedures.
 
 ## Validation and operator data
 

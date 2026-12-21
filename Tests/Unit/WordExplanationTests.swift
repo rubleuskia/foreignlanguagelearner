@@ -28,14 +28,11 @@ final class WordExplanationTests: XCTestCase {
         }
     }
 
-    func testCachePersistsAndSeparatesContextOccurrenceAndRoute() async throws {
+    func testCachePersistsAndSeparatesContextOccurrence() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let input = input()
-        let key = try WordExplanationCache.key(for: input, mode: .account)
-        XCTAssertNotEqual(key, try WordExplanationCache.key(for: input, mode: .subscription))
-        var routed = input; routed.execution = .subscription
-        XCTAssertEqual(key, try WordExplanationCache.key(for: routed, mode: .account), "The route snapshot is not part of the input")
+        let key = try WordExplanationCache.key(for: input)
         let cache = WordExplanationCache(directory: directory)
         let empty = await cache.value(for: key)
         XCTAssertNil(empty)
@@ -46,7 +43,7 @@ final class WordExplanationTests: XCTestCase {
         let different = WordExplanationInput(sourceWord: "agitację", lemma: "agitacja",
             context: "Inny tekst: agitację", selectionLocationUTF16: 12, selectionLengthUTF16: 8,
             sourceLanguage: "pl", targetLanguage: "ru")
-        XCTAssertNotEqual(key, try WordExplanationCache.key(for: different, mode: .account))
+        XCTAssertNotEqual(key, try WordExplanationCache.key(for: different))
     }
 
     func testInvalidExamplesAreRejected() {

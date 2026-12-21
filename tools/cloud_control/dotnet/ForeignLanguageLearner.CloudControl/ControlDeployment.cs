@@ -91,14 +91,13 @@ internal static class ControlDeployment
         return result;
     }
 
-    /// <summary>Routes deployed without the JWT authorizer on purpose: the anonymous free-book routes (docs/BOOK_LIBRARY.md) and webhooks.</summary>
+    /// <summary>Routes deployed without the JWT authorizer on purpose: the anonymous free-book routes (docs/BOOK_LIBRARY.md).</summary>
     internal static readonly IReadOnlySet<string> PublicRoutes = new HashSet<string>(StringComparer.Ordinal)
     {
         "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download",
     };
 
-    internal static bool IsPublicRoute(string routeKey) =>
-        PublicRoutes.Contains(routeKey) || routeKey.StartsWith("POST /v1/webhooks/", StringComparison.Ordinal);
+    internal static bool IsPublicRoute(string routeKey) => PublicRoutes.Contains(routeKey);
 
     internal static Dictionary<string, CdkArtifact> Assembly(ControlConfig config, string path)
     {
@@ -160,7 +159,7 @@ internal static class ControlDeployment
 
     public static async Task<DeploymentSummary> Summary(string root, ControlConfig config, Discovery discovery, JsonArray jobs, IReadOnlyList<ReleaseTag> tags, string? tag)
     {
-        var candidates = tags.Where(row => !config.IsOperator || row.OperatorSupported).ToArray();
+        var candidates = tags.Where(row => row.OperatorSupported).ToArray();
         var selected = string.IsNullOrEmpty(tag) ? candidates.FirstOrDefault() : candidates.FirstOrDefault(row => row.Tag == tag);
         if (!string.IsNullOrEmpty(tag) && selected is null) throw new ControlError("Выберите CI-тег из списка доступных версий.");
         var stacks = discovery.Stacks.Where(row => config.ExpectedStacks().Contains(row.Name)).ToArray();
@@ -191,7 +190,7 @@ internal static class ControlDeployment
                 }
                 changes.Add(new StackComparison(row.Name, row.Tag, selected.Tag, current == sha, files));
             }
-            if (!books && config.IsOperator) notes.Add("В выбранном теге ещё нет книжного alignment.");
+            if (!books) notes.Add("В выбранном теге ещё нет книжного alignment.");
         }
         else notes.Add("Нет совместимого CI-тега. Получите теги после успешного CI основной ветки.");
         var components = new List<BookComponent>();

@@ -84,7 +84,7 @@ enum AccountSessionError: Error, LocalizedError {
     }
 }
 
-/// The app's single sign-in: Google through the Cognito pool's hosted login, separate from Apple/subscription credentials.
+/// The app's single sign-in: Google through the Cognito pool's hosted login.
 /// Any Google account can sign in; membership in the pool's `operator` group additionally opens
 /// the full library and the operator backend, which the backend confirms on each call.
 actor AccountSession {
@@ -193,7 +193,7 @@ actor AccountSession {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"; request.timeoutInterval = 20
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = CloudSession.form(fields)
+        request.httpBody = CognitoLogin.form(fields)
         return request
     }
     /// Calls the Cognito token endpoint. A refresh keeps the previous refresh token and identity and re-reads the group
@@ -246,16 +246,5 @@ actor AccountSession {
         var googleSubject: String? {
             identities.first { $0.providerName == "Google" && !$0.userId.isEmpty }?.userId
         }
-    }
-}
-
-extension Data {
-    var base64URLEncoded: String {
-        base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-    }
-    init?(base64URLEncoded value: String) {
-        var base64 = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
-        self.init(base64Encoded: base64)
     }
 }

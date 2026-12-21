@@ -74,9 +74,6 @@ internal sealed class AlignmentCompletion(AlignmentRepository repository, Alignm
                 var job = original;
                 var id = job.JobId;
                 var prefix = $"jobs/{id}/";
-                var deleted = await repository.IsOwnerDeleted(job, cancellation);
-                if (deleted && job.Status is JobStatus.AwaitingUpload or JobStatus.Starting or JobStatus.Running)
-                    job = await repository.RequestCancel(job, now, cancellation);
                 if (job.Status == JobStatus.AwaitingUpload && job.UploadExpiresAt <= now)
                 {
                     job = await repository.Expire(job, now, cancellation);
@@ -141,12 +138,7 @@ internal sealed class AlignmentCompletion(AlignmentRepository repository, Alignm
                     await repository.MarkClean(job, now, cancellation);
                     repaired++;
                 }
-                if (deleted && job.Status.IsTerminal())
-                {
-                    await storage.Delete(prefix, null, cancellation);
-                    await repository.MarkDeleted(job, now, cancellation);
-                }
-                else if (job.RetainedArtifactsDeleted != true && job.ResultExpiresAt is { } expiry && expiry <= now)
+                if (job.RetainedArtifactsDeleted != true && job.ResultExpiresAt is { } expiry && expiry <= now)
                 {
                     await storage.Delete(prefix + "attempt/1/", null, cancellation);
                     await repository.MarkDeleted(job, now, cancellation);

@@ -1,7 +1,7 @@
 import XCTest
 
 final class CloudSettingsFlowTests: XCTestCase {
-    @MainActor func testUnconfiguredBuildCannotPurchaseAndProviderModeIsExplicit() {
+    @MainActor func testSettingsOfferOnlyTheGoogleAccount() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
@@ -11,9 +11,6 @@ final class CloudSettingsFlowTests: XCTestCase {
         // A fresh launch is the guest; Google sign-in is configured in project.yml.
         XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["account.google"].exists)
-        // The subscription account section (Apple sign-in, purchases) is not shown in Settings.
-        XCTAssertFalse(app.staticTexts["cloud.not-configured"].exists)
-        XCTAssertFalse(app.buttons["Restore purchases"].exists)
         // There is no translation service choice: requests go through the signed-in account.
         let description = app.staticTexts["settings.provider-description"]
         for _ in 0..<4 where !description.exists { app.swipeUp() }

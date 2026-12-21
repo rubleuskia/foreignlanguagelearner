@@ -134,7 +134,7 @@ internal sealed record DiagnosticsResponse : AlignmentResponse
     [JsonPropertyName("url_expires_at")] public required string? UrlExpiresAt { get; init; }
 }
 
-/// <summary>Error body. The paid API returns only <c>error.code</c>; the public API adds the message and job ID.</summary>
+/// <summary>Error body: the code, a human-readable message and the job ID when known.</summary>
 internal sealed record AlignmentErrorResponse : AlignmentResponse
 {
     [JsonPropertyName("error")] public required AlignmentErrorDetail Error { get; init; }
@@ -158,28 +158,19 @@ internal sealed record GatewayResponse
 internal sealed record GatewayHeaders
 {
     [JsonPropertyName("content-type")] public required string ContentType { get; init; }
-    [JsonPropertyName("cache-control"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CacheControl { get; init; }
     [JsonPropertyName("retry-after"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? RetryAfter { get; init; }
 }
 
-/// <summary>Builds API Gateway responses. The paid API adds <c>cache-control: no-store</c> and hides messages, job IDs and
-/// <c>retry-after</c>; the public API returns all three.</summary>
+/// <summary>Builds API Gateway responses; errors carry their message, job ID and <c>retry-after</c>.</summary>
 internal static class AlignmentGateway
 {
-    public static GatewayResponse Error(bool paid, string? id, string code, int status, string? explanation, int? retry = null) =>
-        Response(paid, status, new AlignmentErrorResponse
-        {
-            Error = new AlignmentErrorDetail { Code = code, Message = paid ? null : explanation }, JobId = paid ? null : id,
-        }, paid ? null : retry);
+    public static GatewayResponse Error(string? id, string code, int status, string? explanation, int? retry = null) =>
+        Response(status, new AlignmentErrorResponse { Error = new AlignmentErrorDetail { Code = code, Message = explanation }, JobId = id }, retry);
 
-    public static GatewayResponse Response(bool paid, int status, AlignmentResponse body, int? retry = null) => new()
+    public static GatewayResponse Response(int status, AlignmentResponse body, int? retry = null) => new()
     {
         StatusCode = status, Body = body.ToJson(),
-        Headers = new GatewayHeaders
-        {
-            ContentType = "application/json", CacheControl = paid ? "no-store" : null,
-            RetryAfter = retry?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        },
+        Headers = new GatewayHeaders { ContentType = "application/json", RetryAfter = retry?.ToString(System.Globalization.CultureInfo.InvariantCulture) },
     };
 }
 

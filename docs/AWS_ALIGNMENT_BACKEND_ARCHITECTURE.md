@@ -1,6 +1,6 @@
 # AWS backend for audio + TXT alignment
 
-Related proposal: [Paid cloud backend plan](PAID_CLOUD_BACKEND_PLAN.md) describes account identity, Apple subscription verification, server-proxied translations and a later paid alignment integration. It does not change this public-test contract or satisfy the alignment deployment gate.
+The earlier paid alignment integration (`/v2/alignments`) was removed unreleased; this public-test contract and the operator mode remain.
 
 ## Multilingual source contract (2026-10-27)
 

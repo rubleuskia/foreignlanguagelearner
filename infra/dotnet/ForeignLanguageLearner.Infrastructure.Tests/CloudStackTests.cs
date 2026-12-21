@@ -13,62 +13,9 @@ public sealed class CloudStackTests
     private const string Region = "eu-north-1";
     private const string OpenAi = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:openai-AbCdEf";
     private const string GoogleSecret = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:google-operator-AbCdEf";
-    private const string AppleKey = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:apple-AbCdEf";
     private static readonly string[] Zones = ["eu-north-1a", "eu-north-1b"];
     private static readonly StackProps Env = new() { Env = new Amazon.CDK.Environment { Account = Account, Region = Region } };
     private static readonly string Digest = $"sha256:{new string('a', 64)}";
-
-    [Theory]
-    [InlineData("dev", "Sandbox")]
-    [InlineData("prod", "Production")]
-    public void BillingAndTranslationRetainAuthorizationAndResourceBoundaries(string stage, string appleEnvironment)
-    {
-        using var fixture = new Fixture();
-        var (foundation, billing, translation) = Subscription(fixture, stage);
-        Assert.Equal(appleEnvironment, foundation.Common["APPLE_ENVIRONMENT"]);
-        Assert.Equal("false", foundation.Common["ACCEPT_TRANSLATIONS"]);
-        Assert.Equal("false", foundation.Common["ACCEPT_ALIGNMENTS"]);
-
-        var baseTemplate = Template.FromStack(foundation);
-        var billTemplate = Template.FromStack(billing);
-        var aiTemplate = Template.FromStack(translation);
-        baseTemplate.ResourceCountIs("AWS::Lambda::Function", 2);
-        billTemplate.ResourceCountIs("AWS::Lambda::Function", 5);
-        aiTemplate.ResourceCountIs("AWS::Lambda::Function", 4);
-        aiTemplate.ResourceCountIs("AWS::ApiGatewayV2::Route", 17);
-        aiTemplate.ResourceCountIs("AWS::EC2::NatGateway", 0);
-        aiTemplate.ResourceCountIs("AWS::ECS::TaskDefinition", 0);
-
-        var baseResources = Resources(baseTemplate);
-        var billResources = Resources(billTemplate);
-        var aiResources = Resources(aiTemplate);
-        foreach (var lambda in OfType(baseResources, "AWS::Lambda::Function")
-            .Concat(OfType(billResources, "AWS::Lambda::Function")).Concat(OfType(aiResources, "AWS::Lambda::Function")))
-            Assert.Equal("provided.al2023", lambda["Runtime"]?.ToString());
-        foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route")
-            .Concat(OfType(billResources, "AWS::ApiGatewayV2::Route")).Concat(OfType(aiResources, "AWS::ApiGatewayV2::Route")))
-        {
-            Assert.DoesNotContain("/v1/admin/", route["RouteKey"]!.ToString());
-            var webhook = route["RouteKey"]!.ToString().StartsWith("POST /v1/webhooks/", StringComparison.Ordinal);
-            Assert.Equal(webhook ? "NONE" : "JWT", route["AuthorizationType"]!.ToString());
-            if (!webhook) Assert.Equal(["paid-cloud/access"], route["AuthorizationScopes"]!.Deserialize<string[]>()!);
-        }
-        var web = Assert.Single(OfType(billResources, "AWS::Lambda::Function"), resource => resource["Handler"]?.ToString() == "Webhook");
-        Assert.Null(web["Environment"]!["Variables"]!["APPLE_API_SECRET_ARN"]);
-        var webhookPolicy = PolicyFor(billResources, web).ToJsonString();
-        Assert.Contains("dynamodb:PutItem", webhookPolicy);
-        Assert.DoesNotContain("dynamodb:UpdateItem", webhookPolicy);
-        Assert.DoesNotContain("secretsmanager:GetSecretValue", webhookPolicy);
-        var worker = Assert.Single(OfType(aiResources, "AWS::Lambda::Function"), resource => resource["Handler"]?.ToString() == "Inference");
-        var secret = Assert.Single(OfType(aiResources, "AWS::IAM::Policy"),
-            resource => resource["PolicyDocument"]!.ToJsonString().Contains("secretsmanager:GetSecretValue", StringComparison.Ordinal));
-        Assert.Same(secret, PolicyFor(aiResources, worker));
-        Assert.Contains(OfType(aiResources, "AWS::DynamoDB::Table"), table =>
-            table["DeletionProtectionEnabled"]?.GetValue<bool>() == true && table["PointInTimeRecoverySpecification"]?["PointInTimeRecoveryEnabled"]?.GetValue<bool>() == true);
-        Assert.Contains(OfType(aiResources, "AWS::DynamoDB::Table"), table =>
-            table["TimeToLiveSpecification"]?["AttributeName"]?.ToString() == "delete_after" &&
-            table["PointInTimeRecoverySpecification"]?["PointInTimeRecoveryEnabled"]?.GetValue<bool>() == false);
-    }
 
     [Fact]
     public void OperatorSeparatesItsModelCredentialsFromQueueWorkers()
@@ -224,42 +171,36 @@ public sealed class CloudStackTests
     }
 
     [Fact]
-    public void AlignmentKeepsItsWorkflowPoliciesAndPaidRoutes()
+    public void PublicAlignmentKeepsItsWorkflowPoliciesAndCapabilityRoutes()
     {
         using var fixture = new Fixture();
-        var (foundation, _, _) = Subscription(fixture, "dev");
-        var paid = new AlignmentStack(fixture.App, "Paid", Env, fixture.Code, foundation);
-        var publicTest = new AlignmentStack(fixture.App, "PublicTest", Env, fixture.Code);
+        var stack = new AlignmentStack(fixture.App, "PublicTest", Env, fixture.Code);
         Assert.Throws<ArgumentException>(() => new AlignmentStack(new App(), "WrongRegion",
             new StackProps { Env = new Amazon.CDK.Environment { Region = "eu-central-1" } }, fixture.Code));
-        foreach (var stack in new Stack[] { paid, publicTest })
+        var template = Template.FromStack(stack);
+        template.ResourceCountIs("AWS::EC2::NatGateway", 0);
+        template.ResourceCountIs("AWS::EC2::SecurityGroupIngress", 0);
+        template.ResourceCountIs("AWS::Budgets::Budget", 0);
+        template.ResourceCountIs("AWS::StepFunctions::StateMachineVersion", 1);
+        template.ResourceCountIs("AWS::ApiGatewayV2::Api", 1);
+        template.ResourceCountIs("AWS::ApiGatewayV2::Route", 9);
+        var resources = Resources(template);
+        foreach (var name in new[] { "Api", "Finalize", "Reconcile" })
+            Assert.Equal("provided.al2023", Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == name)["Runtime"]!.ToString());
+        var definition = Assert.Single(OfType(resources, "AWS::StepFunctions::StateMachine"))["DefinitionString"]!.ToJsonString();
+        Assert.Contains("ecs:runTask.sync", definition);
+        Assert.Contains("13500", definition);
+        Assert.Contains("AssignPublicIp", definition);
+        Assert.Contains("JobId", definition);
+        var task = Assert.Single(OfType(resources, "AWS::ECS::TaskDefinition"));
+        Assert.Equal("2048", task["Cpu"]!.ToString());
+        Assert.Equal("8192", task["Memory"]!.ToString());
+        Assert.Equal("X86_64", task["RuntimePlatform"]!["CpuArchitecture"]!.ToString());
+        Assert.True(Assert.Single(OfType(resources, "AWS::S3::Bucket"))["PublicAccessBlockConfiguration"]!["BlockPublicPolicy"]!.GetValue<bool>());
+        Assert.All(OfType(resources, "AWS::ApiGatewayV2::Route"), route =>
         {
-            var template = Template.FromStack(stack);
-            template.ResourceCountIs("AWS::EC2::NatGateway", 0);
-            template.ResourceCountIs("AWS::EC2::SecurityGroupIngress", 0);
-            template.ResourceCountIs("AWS::Budgets::Budget", 0);
-            template.ResourceCountIs("AWS::StepFunctions::StateMachineVersion", 1);
-            template.ResourceCountIs("AWS::ApiGatewayV2::Route", 9);
-            var resources = Resources(template);
-            foreach (var name in new[] { "Api", "Finalize", "Reconcile" })
-                Assert.Equal("provided.al2023", Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == name)["Runtime"]!.ToString());
-            var definition = Assert.Single(OfType(resources, "AWS::StepFunctions::StateMachine"))["DefinitionString"]!.ToJsonString();
-            Assert.Contains("ecs:runTask.sync", definition);
-            Assert.Contains("13500", definition);
-            Assert.Contains("AssignPublicIp", definition);
-            Assert.Contains("JobId", definition);
-            var task = Assert.Single(OfType(resources, "AWS::ECS::TaskDefinition"));
-            Assert.Equal("2048", task["Cpu"]!.ToString());
-            Assert.Equal("8192", task["Memory"]!.ToString());
-            Assert.Equal("X86_64", task["RuntimePlatform"]!["CpuArchitecture"]!.ToString());
-            Assert.True(Assert.Single(OfType(resources, "AWS::S3::Bucket"))["PublicAccessBlockConfiguration"]!["BlockPublicPolicy"]!.GetValue<bool>());
-        }
-        var paidTemplate = Template.FromStack(paid);
-        paidTemplate.ResourceCountIs("AWS::ApiGatewayV2::Api", 0);
-        Assert.All(OfType(Resources(paidTemplate), "AWS::ApiGatewayV2::Route"), route =>
-        {
-            Assert.Equal("JWT", route["AuthorizationType"]!.ToString());
-            Assert.Contains("/v2/alignments", route["RouteKey"]!.ToString());
+            Assert.Equal("NONE", route["AuthorizationType"]!.ToString());
+            Assert.Contains(" /v1/alignments", route["RouteKey"]!.ToString());
         });
     }
 
@@ -281,15 +222,6 @@ public sealed class CloudStackTests
         var task = Assert.Single(OfType(resources, "AWS::ECS::TaskDefinition"));
         Assert.Equal("2048", task["Cpu"]!.ToString());
         Assert.Equal("8192", task["Memory"]!.ToString());
-    }
-
-    private static (CloudFoundationStack, CloudBillingStack, CloudTranslationStack) Subscription(Fixture fixture, string stage)
-    {
-        var configuration = new CloudConfiguration(stage, "app", "team", "key", AppleKey, "fll://auth", "cloud-test", ["monthly"], null, false, false);
-        var foundation = new CloudFoundationStack(fixture.App, "Foundation", Env, fixture.Code, configuration);
-        return (foundation, new CloudBillingStack(fixture.App, "Billing", Env, foundation, fixture.Code,
-                new CloudBillingOptions { AppleApiSecretArn = AppleKey, Products = ["monthly"], AppAppleId = "12345" }),
-            new CloudTranslationStack(fixture.App, "Translation", Env, foundation, fixture.Code, OpenAi));
     }
 
     private static JsonObject Resources(Template template) => JsonSerializer.SerializeToNode(template.ToJSON())!["Resources"]!.AsObject();

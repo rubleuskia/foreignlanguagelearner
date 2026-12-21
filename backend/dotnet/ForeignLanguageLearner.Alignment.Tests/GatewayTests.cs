@@ -10,17 +10,16 @@ namespace ForeignLanguageLearner.Alignment.Tests;
 public sealed class GatewayTests
 {
     [Theory]
-    [InlineData(false, "job-1", "RESOURCE_EXPIRED", 410, "Upload <session> & \"expired\".", null)]
-    [InlineData(false, null, "DAILY_JOB_LIMIT", 429, "Daily job limit reached.", 3600)]
-    [InlineData(false, "job-1", "INVALID_JSON", 400, null, null)]
-    [InlineData(true, "job-1", "DAILY_JOB_LIMIT", 429, "Daily job limit reached.", 3600)]
-    public void ErrorEnvelopeMatchesTheLegacyFormat(bool paid, string? id, string code, int status, string? explanation, int? retry)
+    [InlineData("job-1", "RESOURCE_EXPIRED", 410, "Upload <session> & \"expired\".", null)]
+    [InlineData(null, "DAILY_JOB_LIMIT", 429, "Daily job limit reached.", 3600)]
+    [InlineData("job-1", "INVALID_JSON", 400, null, null)]
+    public void ErrorEnvelopeMatchesTheLegacyFormat(string? id, string code, int status, string? explanation, int? retry)
     {
         var error = new JsonObject { ["code"] = code };
         var body = new JsonObject { ["error"] = error };
-        if (!paid && explanation is not null) error["message"] = explanation;
-        if (!paid && id is not null) body["job_id"] = id;
-        Assert.Equal(Lambda(Legacy(paid, status, body, paid ? null : retry)), Lambda(AlignmentGateway.Error(paid, id, code, status, explanation, retry)));
+        if (explanation is not null) error["message"] = explanation;
+        if (id is not null) body["job_id"] = id;
+        Assert.Equal(Lambda(Legacy(status, body, retry)), Lambda(AlignmentGateway.Error(id, code, status, explanation, retry)));
     }
 
     [Fact]
@@ -38,7 +37,7 @@ public sealed class GatewayTests
             ["result_expires_at"] = null, ["result_available"] = false,
         };
         Assert.Equal(legacy.ToJsonString(), status.ToJson());
-        Assert.Equal(Lambda(Legacy(true, 202, legacy)), Lambda(AlignmentGateway.Response(true, 202, status)));
+        Assert.Equal(Lambda(Legacy(202, legacy)), Lambda(AlignmentGateway.Response(202, status)));
     }
 
     [Fact]
@@ -56,10 +55,9 @@ public sealed class GatewayTests
         Assert.Equal(137, input.ExitCode);
     }
 
-    private static JsonObject Legacy(bool paid, int status, JsonObject body, int? retry = null)
+    private static JsonObject Legacy(int status, JsonObject body, int? retry = null)
     {
         var headers = new JsonObject { ["content-type"] = "application/json" };
-        if (paid) headers["cache-control"] = "no-store";
         if (retry is { } after) headers["retry-after"] = after.ToString(CultureInfo.InvariantCulture);
         return new JsonObject { ["statusCode"] = status, ["headers"] = headers, ["body"] = body.ToJsonString() };
     }

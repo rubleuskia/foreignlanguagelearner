@@ -135,7 +135,7 @@ internal sealed class PlanWorkspace
     public static PlanWorkspace Open(string plans, string id) => new(ControlDeployment.Inside(plans, id));
 }
 
-/// <summary>Builds the deployment assets of a release (Lambda packages, Apple roots, policy) into the plan directory and records their
+/// <summary>Builds the deployment assets of a release (Lambda packages, benchmark report) into the plan directory and records their
 /// paths in the CDK context.</summary>
 internal sealed class ReleasePackager(OperationCommands commands, ControlConfig config, Dictionary<string, string> context, PlanWorkspace workspace)
 {
@@ -144,40 +144,24 @@ internal sealed class ReleasePackager(OperationCommands commands, ControlConfig 
     private readonly List<string> buildArgs = [];
     private readonly Dictionary<string, string?> environment = OperationCommands.EnvironmentFor(config);
 
-    private bool IncludesAlignment => config.AudioEnabled || config.PaidAudioEnabled;
+    private bool IncludesAlignment => config.AudioEnabled;
     private bool Component(string name) => workspace.Contains($"backend/dotnet/ForeignLanguageLearner.{name}/ForeignLanguageLearner.{name}.csproj");
 
     public async Task Package()
     {
         RequireSupportedTag();
         context["stage"] = "prod";
-        if (config.IsOperator) buildArgs.AddRange(["--mode", "operator"]);
-        else CopySubscriptionInputs();
+        buildArgs.AddRange(["--mode", "operator"]);
         CopyBenchmark();
         if (NeedsPythonBuild()) await PackagePython();
-        if (config.IsOperator && Component("PrivateCloud")) await Zip("operator");
-        if (!config.IsOperator && Component("Billing")) await Zip("billing", buildArgs);
-        if (config.IncludesTranslation && Component("Translation")) await Zip("translation");
+        if (Component("PrivateCloud")) await Zip("operator");
         if (IncludesAlignment && Component("Alignment")) await Zip("alignment");
     }
 
     private void RequireSupportedTag()
     {
-        var dotnetCdk = workspace.Contains($"{Infrastructure}/CloudAssembly.cs");
-        if (!dotnetCdk && !workspace.Contains("infra/alignment/bin/cloud.ts")) throw new ControlError("Этот тег не содержит поддерживаемый облачный бэкенд.");
-        if (config.IsOperator && !(dotnetCdk ? workspace.Contains($"{Infrastructure}/OperatorStack.cs") : workspace.Contains("infra/alignment/bin/operator.ts")))
-            throw new ControlError("Этот тег ещё не содержит первый этап.");
-    }
-
-    private void CopySubscriptionInputs()
-    {
-        var roots = ControlJobs.PrivateDirectory(Path.Combine(workspace.Area, "roots"));
-        foreach (var file in Directory.EnumerateFiles(config.AppleRoots!, "*.cer")) File.Copy(file, Path.Combine(roots, Path.GetFileName(file)));
-        var policy = Path.Combine(workspace.Area, "policy.json");
-        File.Copy(config.PolicyFile!, policy);
-        context["cloudPolicy"] = policy;
-        buildArgs.AddRange(["--apple-roots", roots]);
-        foreach (var hash in config.RootSha256) buildArgs.AddRange(["--root-sha256", hash]);
+        if (!workspace.Contains($"{Infrastructure}/OperatorStack.cs") && !workspace.Contains("infra/alignment/bin/operator.ts"))
+            throw new ControlError("Этот тег не содержит операторский бэкенд.");
     }
 
     private void CopyBenchmark()
@@ -191,7 +175,7 @@ internal sealed class ReleasePackager(OperationCommands commands, ControlConfig 
     /// <summary>Historical release archives must be built using the tooling recorded in that tag.</summary>
     private bool NeedsPythonBuild() =>
         (IncludesAlignment && !workspace.Contains("backend/dotnet/ForeignLanguageLearner.Alignment/AlignmentApi.cs")) ||
-        (config.IsOperator ? !Component("PrivateCloud") : !Component("Billing") || (config.IncludesTranslation && !Component("Translation")));
+        !Component("PrivateCloud");
 
     private async Task PackagePython()
     {
@@ -222,9 +206,8 @@ internal sealed class CdkApp(OperationCommands commands, ControlConfig config, P
     public async Task<Dictionary<string, CdkArtifact>> Synthesize(IReadOnlyDictionary<string, string> context)
     {
         await commands.Execute(workspace.CdkRoot, ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], environment);
-        var entry = config.IsOperator ? "operator" : "cloud";
-        var app = workspace.Contains("infra/dotnet/ForeignLanguageLearner.Infrastructure/CloudAssembly.cs")
-            ? $"dotnet run --project ../dotnet/ForeignLanguageLearner.Infrastructure -- {entry}" : $"node_modules/.bin/ts-node bin/{entry}.ts";
+        var app = workspace.Contains("infra/dotnet/ForeignLanguageLearner.Infrastructure/OperatorStack.cs")
+            ? "dotnet run --project ../dotnet/ForeignLanguageLearner.Infrastructure -- operator" : "node_modules/.bin/ts-node bin/operator.ts";
         await commands.Execute(workspace.CdkRoot, [Cdk, "--app", app, "synth", "--all", "--lookups=false", "--output", workspace.Assembly,
             .. context.OrderBy(field => field.Key, StringComparer.Ordinal).SelectMany(field => new[] { "--context", $"{field.Key}={field.Value}" })], environment);
         return ControlDeployment.Assembly(config, workspace.Assembly);
@@ -246,7 +229,7 @@ internal sealed class CdkApp(OperationCommands commands, ControlConfig config, P
             "--tags", $"ControlReleaseTag={tag}", "--tags", $"ControlRevision={sha}", "--tags", $"ControlOperation={operation}"], environment, timeout: 3600);
 }
 
-/// <summary>The account state a release is prepared against: the stacks must be deployable and, in operator mode, CDK must be
+/// <summary>The account state a release is prepared against: the stacks must be deployable, CDK must be
 /// bootstrapped and the audio worker gets two Stockholm availability zones.</summary>
 internal static class ReleaseBaseline
 {
@@ -254,11 +237,8 @@ internal static class ReleaseBaseline
     {
         var snapshot = await aws.Snapshot();
         ControlAws.RequireDeployable(snapshot);
-        if (config.IsOperator)
-        {
-            await aws.Bootstrap();
-            if (config.AudioEnabled) context["workerAvailabilityZones"] = string.Join(',', await WorkerZones(aws));
-        }
+        await aws.Bootstrap();
+        if (config.AudioEnabled) context["workerAvailabilityZones"] = string.Join(',', await WorkerZones(aws));
         if (snapshot.Any(row => row.Status != "NOT_DEPLOYED" && !config.ExpectedStacks().Contains(row.Name)))
             throw new ControlError("Конфигурация исключает уже развёрнутый стек. Верните его в состав релиза.");
         return snapshot;
@@ -292,7 +272,7 @@ internal static class WorkerImageRequirement
         var bookDotnet = workspace.Contains("backend/dotnet/ForeignLanguageLearner.Books/BookWorker.cs") ||
             workspace.Contains("backend/dotnet/ForeignLanguageLearner.PrivateCloud/Books/BookWorker.cs");
         var historicalBook = workspace.Contains("backend/book_alignment/api.py");
-        if ((!config.AudioEnabled && !config.PaidAudioEnabled) || (!current && !bookDotnet && !historicalBook)) return;
+        if (!config.AudioEnabled || (!current && !bookDotnet && !historicalBook)) return;
         var image = await aws.Worker(config.AudioEnabled);
         var contracts = image.Contracts.ToHashSet(StringComparer.Ordinal);
         if (config.AudioEnabled && bookDotnet && !contracts.Contains("book-worker-dotnet-v1") ||

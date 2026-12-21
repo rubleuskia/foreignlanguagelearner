@@ -437,8 +437,7 @@ function operationRow(job) {
   return r;
 }
 function stackName(name) {
-  return ({CloudFoundation: 'Аккаунты и API', CloudBilling: 'Подписки Apple', CloudTranslation: 'Облачные переводы', PaidAlignment: 'Обработка аудио',
-    Operator: 'API и OpenAI', OperatorAlignment: 'Аудио и книги'})[String(name).replace('ForeignLanguageLearner', '').replace('-prod', '')] || name;
+  return ({Operator: 'API и OpenAI', OperatorAlignment: 'Аудио и книги'})[String(name).replace('ForeignLanguageLearner', '').replace('-prod', '')] || name;
 }
 window.stackName = stackName;
 
@@ -447,8 +446,7 @@ window.stackName = stackName;
 function planExpired(job) { return !Number.isFinite(job.prepared_at) || Date.now() / 1000 - job.prepared_at > 3600; }
 function planRemaining(job) { return Math.max(0, job.prepared_at + 3600 - Date.now() / 1000); }
 function compatibleTags() {
-  const operator = state.configuration?.deployment_mode === 'operator';
-  return (operator ? state.tags.filter(r => r.operator_supported) : state.tags).slice().sort((a, b) => compareTags(b.tag, a.tag) || String(b.created_at).localeCompare(String(a.created_at)));
+  return state.tags.filter(r => r.operator_supported).sort((a, b) => compareTags(b.tag, a.tag) || String(b.created_at).localeCompare(String(a.created_at)));
 }
 function deployedTags() {
   const installed = (status?.stacks || []).filter(s => s.status !== 'NOT_DEPLOYED');
@@ -548,7 +546,7 @@ function renderReleases() {
   }));
   picker.value = w.tags.some(r => r.tag === selected) ? selected : picker.dataset.touched ? '' : w.newest || '';
   if (!selected && picker.value) { renderReleases(); window.dispatchEvent(new CustomEvent('release-tag-default')); return; }
-  $('release-count').textContent = state.configuration?.deployment_mode === 'operator' ? `Первый этап · совместимых тегов: ${w.tags.length}` : `Второй этап · тегов: ${w.tags.length}`;
+  $('release-count').textContent = `Совместимых тегов: ${w.tags.length}`;
   const badge = $('nav-release-badge'); badge.hidden = !w.newer; badge.textContent = 'новая';
 }
 function liveCard(job) {
@@ -694,7 +692,7 @@ function renderStatus() {
   rows('client-outputs', Object.entries(outputs).filter(([key]) => outputNames[key]), ([key, value]) => {
     const right = element('div', null, 'row-actions'); right.append(copyButton(value));
     return row(outputNames[key], element('code', value), right);
-  }, 'Реквизиты появятся после деплоя первого этапа.');
+  }, 'Реквизиты появятся после деплоя.');
   rows('stacks', stacks, s => {
     const ok = healthy.includes(s.status), missing = s.status === 'NOT_DEPLOYED';
     const tagText = s.tags.ControlReleaseTag || 'без метки версии';
@@ -737,7 +735,7 @@ function renderOverviewPipeline() {
 function renderIdentity() {
   const c = state.configuration;
   $('identity-account').textContent = c?.account_id ? 'AWS ' + c.account_id : 'AWS не подключён';
-  $('identity-profile').textContent = c?.profile ? 'Профиль ' + c.profile + (c.deployment_mode === 'operator' ? ' · первый этап' : ' · второй этап') : 'Профиль не указан';
+  $('identity-profile').textContent = c?.profile ? 'Профиль ' + c.profile : 'Профиль не указан';
   $('identity-dot').className = 'dot ' + (status?.stacks ? 'good' : status && c ? 'bad' : 'neutral');
   const running = awsLoginState?.state === 'running', box = $('aws-login-state');
   $('aws-login').hidden = !c || running || !status || !!status.stacks;
@@ -817,31 +815,22 @@ $('check-readiness').onclick = async event => {
 
 // ---------- settings ----------
 
-function updateMode() { const operator = $('deployment-mode').value === 'operator'; $('operator-settings').hidden = !operator; $('subscription-settings').hidden = operator; }
-$('deployment-mode').onchange = updateMode;
 function fillConfig(c) {
-  c = c || {account_id: '', profile: 'fll-prod', region: 'eu-north-1', context: {acceptTranslations: 'false', paidAlignment: 'false'}};
-  $('deployment-mode').value = c.deployment_mode || 'subscription';
+  c = c || {account_id: '', profile: 'fll-prod', region: 'eu-north-1', context: {}};
   const ctx = c.context || {};
   $('openai-secret-arn').value = ctx.openaiSecretArn || '';
   $('google-client-id').value = ctx.googleClientId || ''; $('google-secret-arn').value = ctx.googleClientSecretArn || ''; $('daily-model-limit').value = ctx.dailyModelLimit || '50';
   $('operator-alignment').value = ctx.operatorAlignment || 'true'; $('worker-repository').value = ctx.workerRepositoryName || '';
-  $('worker-digest').value = ctx.workerImageDigest || ''; updateMode();
+  $('worker-digest').value = ctx.workerImageDigest || '';
   $('account-id').value = c.account_id; $('profile').value = c.profile; $('access-token-file').value = c.access_token_file || '';
-  const extra = {...c}; delete extra.deployment_mode; delete extra.account_id; delete extra.profile; delete extra.region; delete extra.access_token_file;
-  $('deploy-config').value = JSON.stringify(extra, null, 2);
 }
 $('config-form').onsubmit = async event => {
   event.preventDefault(); const finish = beginLoading([event.currentTarget.querySelector('button[type="submit"]')]);
   try {
-    const extra = JSON.parse($('deploy-config').value), c = {...extra, account_id: $('account-id').value.trim(), profile: $('profile').value.trim(), region: $('region').value};
-    c.deployment_mode = $('deployment-mode').value;
-    if (c.deployment_mode === 'operator') {
-      c.context = {openaiSecretArn: $('openai-secret-arn').value.trim(), googleClientId: $('google-client-id').value.trim(), googleClientSecretArn: $('google-secret-arn').value.trim(), dailyModelLimit: $('daily-model-limit').value, operatorAlignment: $('operator-alignment').value};
-      if ($('worker-repository').value.trim()) c.context.workerRepositoryName = $('worker-repository').value.trim();
-      if ($('worker-digest').value.trim()) c.context.workerImageDigest = $('worker-digest').value.trim();
-      delete c.apple_roots; delete c.root_sha256; delete c.policy_file; delete c.alignment_benchmark_file;
-    }
+    const c = {account_id: $('account-id').value.trim(), profile: $('profile').value.trim(), region: $('region').value};
+    c.context = {openaiSecretArn: $('openai-secret-arn').value.trim(), googleClientId: $('google-client-id').value.trim(), googleClientSecretArn: $('google-secret-arn').value.trim(), dailyModelLimit: $('daily-model-limit').value, operatorAlignment: $('operator-alignment').value};
+    if ($('worker-repository').value.trim()) c.context.workerRepositoryName = $('worker-repository').value.trim();
+    if ($('worker-digest').value.trim()) c.context.workerImageDigest = $('worker-digest').value.trim();
     if ($('access-token-file').value.trim()) c.access_token_file = $('access-token-file').value.trim();
     await api('/api/config', c); toast('Настройки сохранены', 'good', 'Проверяю подключение к AWS.'); await refreshState(true); await refreshStatus(true, true);
   } catch (e) { notice(e.message); } finally { finish(); }

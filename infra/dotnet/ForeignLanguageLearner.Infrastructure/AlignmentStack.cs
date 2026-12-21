@@ -12,16 +12,15 @@ namespace ForeignLanguageLearner.Infrastructure;
 /// </summary>
 internal sealed class AlignmentStack : Stack
 {
-    public AlignmentStack(Construct scope, string id, StackProps props, Code alignmentCode, CloudFoundationStack? paid = null,
-        OperatorStack? operatorStack = null, string[]? availabilityZones = null, Code? bookCode = null) : base(scope, id, props)
+    public AlignmentStack(Construct scope, string id, StackProps props, Code alignmentCode, OperatorStack? operatorStack = null,
+        string[]? availabilityZones = null, Code? bookCode = null) : base(scope, id, props)
     {
         if (props.Env?.Region != ExamWebStack.DeploymentRegion) throw new ArgumentException("Alignment requires eu-north-1");
         var repositoryName = Node.TryGetContext("workerRepositoryName") as string;
         var digest = Node.TryGetContext("workerImageDigest") as string;
         if (string.IsNullOrWhiteSpace(repositoryName) || digest is null || !Regex.IsMatch(digest, @"\Asha256:[0-9a-f]{64}\z"))
             throw new ArgumentException("Supply workerRepositoryName and a SHA-256 workerImageDigest");
-        if (paid is not null && operatorStack is not null) throw new ArgumentException("Select one alignment authentication mode");
-        var mode = new AlignmentMode(paid, operatorStack);
+        var mode = new AlignmentMode(operatorStack);
 
         var storage = new AlignmentStorage(this);
         var network = new AlignmentNetwork(this, availabilityZones);

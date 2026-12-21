@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using ForeignLanguageLearner.Cloud;
 using Xunit;
 
-namespace ForeignLanguageLearner.Translation.Tests;
+namespace ForeignLanguageLearner.Cloud.Tests;
 
 public sealed class TranslationTextTests
 {

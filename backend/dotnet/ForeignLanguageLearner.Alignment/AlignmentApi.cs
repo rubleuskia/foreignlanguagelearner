@@ -12,24 +12,21 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
     private long Now => clock.GetUtcNow().ToUnixTimeSeconds();
 
     public async Task<(int Status, AlignmentResponse Body)> Handle(CloudRequest request, string route, string? owner,
-        PaidAlignmentAccess? access, CancellationToken cancellation)
+        CancellationToken cancellation)
     {
-        if (route is "POST /v1/alignments" or "POST /v2/alignments") return await Create(request, owner, access, cancellation);
+        if (route is "POST /v1/alignments") return await Create(request, owner, cancellation);
         var id = request.Path("id");
         if (string.IsNullOrEmpty(id)) throw AlignmentRequest.NotFound();
-        var job = await Authorize(request, id, owner, access, cancellation);
-        if (route is "GET /v1/alignments/{id}" or "GET /v2/alignments/{id}") return (200, Status(job));
+        var job = await Authorize(request, id, owner, cancellation);
+        if (route is "GET /v1/alignments/{id}") return (200, Status(job));
         if (route.EndsWith("/upload", StringComparison.Ordinal) && route.StartsWith("GET ", StringComparison.Ordinal)) return (200, await UploadStatus(job, cancellation));
         if (route.EndsWith("/upload-urls", StringComparison.Ordinal) && route.StartsWith("POST ", StringComparison.Ordinal))
-        {
-            if (access is not null) await access.Current(Now, cancellation);
             return (200, await UploadUrls(job, request.Body(16384, "null")));
-        }
         if (route.EndsWith("/complete-upload", StringComparison.Ordinal) && route.StartsWith("POST ", StringComparison.Ordinal))
             return (200, job.UploadComplete == true
                 ? await UploadStatus(job, cancellation) : await Complete(job, request.Body(16384, "null"), cancellation));
         if (route.EndsWith("/start", StringComparison.Ordinal) && route.StartsWith("POST ", StringComparison.Ordinal))
-            return (202, await Start(job, request.Body(16384, "null"), access, cancellation));
+            return (202, await Start(job, request.Body(16384, "null"), cancellation));
         if (route.EndsWith("/cancel", StringComparison.Ordinal) && route.StartsWith("POST ", StringComparison.Ordinal))
             return (202, await Cancel(job, request.Body(16384, "null"), cancellation));
         if (route.EndsWith("/result", StringComparison.Ordinal) && route.StartsWith("GET ", StringComparison.Ordinal))
@@ -39,12 +36,11 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
         throw AlignmentRequest.NotFound();
     }
 
-    private async Task<(int, AlignmentResponse)> Create(CloudRequest request, string? owner, PaidAlignmentAccess? access, CancellationToken cancellation)
+    private async Task<(int, AlignmentResponse)> Create(CloudRequest request, string? owner, CancellationToken cancellation)
     {
-        if (access is not null) await access.Current(Now, cancellation);
         Accepting();
         var idem = AlignmentRequest.Idempotency(request.Header("Idempotency-Key"));
-        var hash = access is not null ? $"account#{Hash($"{owner}:{idem}")}" : Authority(request, owner);
+        var hash = Authority(request, owner);
         var input = AlignmentRequest.Create(request.Body(16384, "null"), pilot);
         var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(input, AlignmentJson.Wire));
         if (await repo.Idempotency(hash, idem, cancellation) is { } replay) return (200, await Replay(replay));
@@ -58,26 +54,16 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
         {
             JobId = id, SchemaVersion = AlignmentJob.SchemaVersion1, AccessTokenHash = hash,
             CreatedAt = now, UpdatedAt = now, UploadExpiresAt = now + AlignmentRequest.UploadLifetime,
-            DeleteAfter = now + (access is null ? AlignmentRequest.RecordLifetime : 90 * 86400),
+            DeleteAfter = now + AlignmentRequest.RecordLifetime,
             Status = JobStatus.AwaitingUpload, Revision = 1, ProfileId = input.ProfileId, Language = input.Language,
             AllowUntimedWords = input.AllowUntimedWords, ExpectedAudioBytes = input.Audio.SizeBytes,
             ExpectedTextBytes = input.Text.SizeBytes, ExpectedAudioSha256 = input.Audio.Sha256, ExpectedTextSha256 = input.Text.Sha256,
             MultipartUploadId = upload, CompletedParts = [], AudioKey = audioKey, TextKey = textKey,
             ExecutionName = $"alignment-{id}", CleanupPending = false, AdmissionReleased = true,
             UploadSlotReleased = false, UploadComplete = false,
-            OperatorSubject = access is null ? owner : null, OwnerUserId = access is null ? null : owner,
+            OperatorSubject = owner,
         };
-        try
-        {
-            IReadOnlyList<Amazon.DynamoDBv2.Model.TransactWriteItem> reservation = [];
-            if (access is not null)
-            {
-                var (paid, actions) = await access.Reserve(now, cancellation);
-                job = job with { PaidReservation = paid, PaidSettled = false };
-                reservation = actions;
-            }
-            await repo.Create(job, idem, fingerprint, now, reservation, cancellation);
-        }
+        try { await repo.Create(job, idem, fingerprint, now, cancellation); }
         catch (Exception) when (!cancellation.IsCancellationRequested)
         {
             try { await storage.Abort(audioKey, upload, cancellation); }
@@ -175,7 +161,7 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
         return await UploadStatus(updated, cancellation);
     }
 
-    private async Task<JobStatusResponse> Start(AlignmentJob job, JsonElement body, PaidAlignmentAccess? paid, CancellationToken cancellation)
+    private async Task<JobStatusResponse> Start(AlignmentJob job, JsonElement body, CancellationToken cancellation)
     {
         Accepting();
         Empty(body, "Start request must have an empty JSON object.");
@@ -190,8 +176,7 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
             Audio = new ExecutionFile { Key = job.AudioKey, VersionId = job.AudioVersionId, SizeBytes = job.ExpectedAudioBytes, Sha256 = job.ExpectedAudioSha256 },
             Text = new ExecutionFile { Key = job.TextKey, VersionId = job.TextVersionId, SizeBytes = job.ExpectedTextBytes, Sha256 = job.ExpectedTextSha256 },
         }, AlignmentJson.Wire));
-        var checks = paid is null ? [] : paid.Checks((await paid.Current(now, cancellation)).Subscription, now);
-        var current = await repo.Start(job, canonical, machine, now, checks, cancellation);
+        var current = await repo.Start(job, canonical, machine, now, cancellation);
         if (current.Status == JobStatus.Starting && current.ExecutionArn is null)
         {
             var arn = await workflow.Start(current.ExecutionName, current.CanonicalExecutionInput!, cancellation);
@@ -260,20 +245,18 @@ internal sealed class AlignmentApi(AlignmentRepository repo, AlignmentArtifacts 
         ResultAvailable = job.Status.IsSuccess() && job.ResultExpiresAt is { } expiry && Now < expiry,
     };
 
-    private async Task<AlignmentJob> Authorize(CloudRequest request, string id, string? owner, PaidAlignmentAccess? access, CancellationToken cancellation)
+    private async Task<AlignmentJob> Authorize(CloudRequest request, string id, string? owner, CancellationToken cancellation)
     {
-        if (access is not null) await access.Account(cancellation);
-        var expected = access is null ? Authority(request, owner) : null;
+        var expected = Authority(request, owner);
         var job = await repo.Get(id, cancellation) ?? throw AlignmentRequest.NotFound();
-        if (expected is not null && !AlignmentRequest.Matches(expected, job.AccessTokenHash)) throw AlignmentRequest.NotFound();
-        if (owner is not null && job.Owner(paid: access is not null) != owner) throw AlignmentRequest.NotFound();
+        if (!AlignmentRequest.Matches(expected, job.AccessTokenHash)) throw AlignmentRequest.NotFound();
+        if (owner is not null && job.OperatorSubject != owner) throw AlignmentRequest.NotFound();
         return job;
     }
 
     private static string Authority(CloudRequest request, string? owner) => owner is null
         ? AlignmentRequest.Capability(request.Header("Authorization"))
         : Convert.ToHexStringLower(SHA256.HashData(SHA256.HashData(Encoding.UTF8.GetBytes($"operator:{owner}"))));
-    private static string Hash(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static UploadedPart[] PartResults(IEnumerable<(int Number, string Etag, long Size)> items) =>
         items.Select(part => new UploadedPart(part.Number, part.Etag, part.Size)).ToArray();
     private void Accepting()

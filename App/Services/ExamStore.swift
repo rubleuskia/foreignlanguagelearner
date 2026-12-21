@@ -40,7 +40,6 @@ import UIKit
     /// Another account must never see the previous account's catalog.
     private static func requiresReset(_ error: Error) -> Bool {
         if let error = error as? ExamAPIError { return ["SIGN_IN_REQUIRED", "ACCOUNT_CHANGED"].contains(error.code) }
-        if let error = error as? CloudAPIError { return ["SIGN_IN_REQUIRED", "ACCOUNT_CHANGED"].contains(error.code) }
         if let error = error as? AccountSessionError {
             switch error { case .signInRequired, .changed: return true; default: return false }
         }

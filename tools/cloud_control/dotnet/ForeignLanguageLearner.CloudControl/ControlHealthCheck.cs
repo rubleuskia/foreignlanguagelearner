@@ -42,39 +42,26 @@ internal sealed class HealthCheck
     {
         foreach (var (method, path) in new[]
         {
-            ("GET", "/v1/me"), ("GET", "/v1/me/entitlements"), ("POST", "/v1/context-analyses"), ("POST", "/v1/word-explanations"), ("GET", $"/v1/requests/{Guid.NewGuid():D}"),
+            ("GET", "/v1/me"), ("POST", "/v1/context-analyses"), ("POST", "/v1/word-explanations"), ("GET", $"/v1/requests/{Guid.NewGuid():D}"),
         })
-        {
-            if (config.IsOperator && path == "/v1/me/entitlements") continue;
             await Probe($"{method} {(path.StartsWith("/v1/requests/", StringComparison.Ordinal) ? "/v1/requests/{id}" : path)}: без входа",
                 path, 401, method, method == "POST" ? new EmptyRequest() : null);
-        }
         if (config.AudioEnabled) await Probe("Аудио оператора: без входа", "/v1/book-alignments", 401, "POST", new EmptyRequest());
-        if (config.PaidAudioEnabled) await Probe("Платное аудио: без входа", "/v2/alignments", 401, "POST", new EmptyRequest());
         await Probe("Неизвестный маршрут", $"/control-nonexistent-{Guid.NewGuid():D}", 404);
     }
 
-    /// <summary>With the saved test token: the account profile, its entitlements or the operator health route, and rejection paths.</summary>
+    /// <summary>With the saved test token: the operator profile, the protected health route and rejection paths.</summary>
     public async Task ProbeAuthenticated()
     {
         if (token is null)
         {
-            report.Cases.Add(new HealthCase { Name = "Профиль, подписка и каталог с авторизацией", State = "skipped", Detail = "Не задан файл access token." });
+            report.Cases.Add(new HealthCase { Name = "Профиль и проверка доступности с авторизацией", State = "skipped", Detail = "Не задан файл access token." });
             return;
         }
         report.Coverage = "authenticated";
         await Probe("Профиль тестового аккаунта", "/v1/me", 200, auth: true, check: Expect<ProfileReply>(item =>
-            item?.SchemaVersion == 1 && item.UserId is { Length: > 0 } &&
-            (config.IsOperator ? item.Role == "operator" : item.AppAccountToken is { Length: > 0 })));
-        if (config.IsOperator)
-            await Probe("Защищённая проверка доступности", "/v1/health", 200, auth: true, check: Expect<StatusReply>(item => item?.Status == "ok"));
-        else
-        {
-            await Probe("Подписка и остатки лимитов", "/v1/me/entitlements", 200, auth: true, check: Expect<EntitlementsReply>(item =>
-                item?.SchemaVersion == 1 && item.Features == JsonValueKind.Object && item.Allowance == JsonValueKind.Object));
-            await Probe("Каталог и доступность покупок", "/v1/products", 200, auth: true, check: Expect<ProductsReply>(item =>
-                item?.SchemaVersion == 1 && item.Products == JsonValueKind.Array && item.PurchasesEnabled is JsonValueKind.True or JsonValueKind.False));
-        }
+            item?.SchemaVersion == 1 && item.UserId is { Length: > 0 } && item.Role == "operator"));
+        await Probe("Защищённая проверка доступности", "/v1/health", 200, auth: true, check: Expect<StatusReply>(item => item?.Status == "ok"));
         await Probe("Чужой или несуществующий ключ запроса", $"/v1/requests/by-key/{Guid.NewGuid():D}", 404, auth: true);
         await Probe("Неверный запрос отклоняется до расхода квоты", "/v1/context-analyses", 400, "POST", new EmptyRequest(), auth: true);
     }
@@ -162,7 +149,7 @@ internal sealed class HealthCheck
         }
     }
 
-    private bool Accepted(int code) => code == 202 || (config.IsOperator && code == 200);
+    private static bool Accepted(int code) => code is 202 or 200;
 
     /// <summary>A response that is not an object fails here, as a malformed response.</summary>
     private static RequestReply? Reply(JsonNode? data) => data?.Deserialize<RequestReply>();
@@ -235,33 +222,18 @@ internal sealed class InferenceRequest
 #region API replies
 
 // The deployed API's responses, read only as far as the checks need. Fields are read leniently so that a check fails the same way
-// whatever the response shape: text fields accept any JSON value (see ReplyText), shape fields record only the JSON kind.
+// whatever the response shape: text fields accept any JSON value (see ReplyText).
 
 internal sealed record ProfileReply
 {
     [JsonPropertyName("schema_version")] public int? SchemaVersion { get; init; }
     [JsonPropertyName("user_id"), JsonConverter(typeof(ReplyText))] public string? UserId { get; init; }
     [JsonPropertyName("role"), JsonConverter(typeof(ReplyText))] public string? Role { get; init; }
-    [JsonPropertyName("app_account_token"), JsonConverter(typeof(ReplyText))] public string? AppAccountToken { get; init; }
 }
 
 internal sealed record StatusReply
 {
     [JsonPropertyName("status"), JsonConverter(typeof(ReplyText))] public string? Status { get; init; }
-}
-
-internal sealed record EntitlementsReply
-{
-    [JsonPropertyName("schema_version")] public int? SchemaVersion { get; init; }
-    [JsonPropertyName("features"), JsonConverter(typeof(ReplyKind))] public JsonValueKind Features { get; init; }
-    [JsonPropertyName("allowance"), JsonConverter(typeof(ReplyKind))] public JsonValueKind Allowance { get; init; }
-}
-
-internal sealed record ProductsReply
-{
-    [JsonPropertyName("schema_version")] public int? SchemaVersion { get; init; }
-    [JsonPropertyName("products"), JsonConverter(typeof(ReplyKind))] public JsonValueKind Products { get; init; }
-    [JsonPropertyName("purchases_enabled"), JsonConverter(typeof(ReplyKind))] public JsonValueKind PurchasesEnabled { get; init; }
 }
 
 /// <summary>A translation request as returned by submission, lookup by key and polling.</summary>
@@ -289,17 +261,6 @@ internal sealed class ReplyText : JsonConverter<string?>
     }
 
     public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options) => throw new NotSupportedException();
-}
-
-/// <summary>Only the JSON kind of a reply field; a missing field is <see cref="JsonValueKind.Undefined"/>.</summary>
-internal sealed class ReplyKind : JsonConverter<JsonValueKind>
-{
-    public override bool HandleNull => true;
-
-    public override JsonValueKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        JsonElement.ParseValue(ref reader).ValueKind;
-
-    public override void Write(Utf8JsonWriter writer, JsonValueKind value, JsonSerializerOptions options) => throw new NotSupportedException();
 }
 
 #endregion

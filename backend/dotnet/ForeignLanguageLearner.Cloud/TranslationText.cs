@@ -11,7 +11,7 @@ public static class TranslationText
         ["schema_version", "selected_text", "context", "selection_location_utf16", "selection_length_utf16", "source_language", "target_language"];
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    /// <summary>The model every translation, word explanation and listening request runs on unless a policy names another.</summary>
+    /// <summary>The model every translation, word explanation and listening request runs on unless the deployment names another (the trial model).</summary>
     public const string DefaultModel = "gpt-5-mini";
 
     /// <summary>The model and reasoning effort requested by a raw exam assessment body; absent fields take the defaults. Translation

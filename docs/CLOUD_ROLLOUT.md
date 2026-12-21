@@ -1,17 +1,15 @@
-# Cloud rollout in two stages
+# Cloud rollout
 
-Updated: 2026-11-11. Status: initial operator backend deployed; OpenAI replacement prepared for the next release.
+Updated: 2026-12-21. Status: operator backend deployed; the shared account backend (PR #148) serves app users.
 
-This rollout supersedes the Apple-first deployment order in PAID_CLOUD_BACKEND_PLAN.md.
-The existing subscription implementation remains available as stage-two code, not a prerequisite
-for the first usable backend. The dashboard now has a separate operator assembly; publishing requires a new verified CI-tag
-containing that implementation. Older tags still build the subscription configuration. See the
-[operator publication guide](OPERATOR_CLOUD.md) for implemented contracts and remaining prerequisites.
+The earlier Apple-first subscription backend (Billing, Translation and paid alignment stacks) was
+never deployed and has been removed from the code. The dashboard deploys only the operator assembly.
+See the [operator publication guide](OPERATOR_CLOUD.md) for implemented contracts and remaining prerequisites.
 
 ## Stage 1 — private operator backend
 
 One manually provisioned application user can use translations, word explanations and audio/text
-alignment without Apple registration, products, purchase verification or subscription allowances.
+alignment without Apple registration, products, purchase verification or paid allowances.
 All Regional resources stay in eu-north-1. This is application access, not AWS administrator access.
 
 | Component | Infrastructure | Responsibility |
@@ -19,7 +17,7 @@ All Regional resources stay in eu-north-1. This is application access, not AWS a
 | Login | Cognito User Pool and public native app client | Username/password login, access/refresh tokens; self-registration disabled. Operator manually creates the sole user in the AWS console and completes initial password setup. |
 | API | API Gateway HTTP API with JWT authorizer | Authenticate service routes, rate-limit traffic; validate access-token scope, audience and issuer. Handlers enforce the configured operator subject; another valid pool user is not automatically an operator. |
 | Translations and explanations | Python Lambda calling a configured model provider directly | Validate bounded text input, execute one model call and validate structured JSON output. No SQS, stream dispatcher or inference maintenance queue on this path. |
-| Request records | Small DynamoDB table with expiry | Record idempotency key, input fingerprint, submission state and bounded result. Persist the submission boundary before calling the model; return the known result on replay. An unknown outcome does not trigger automatic paid resubmission. No subscription tables or monthly allowance accounting. |
+| Request records | Small DynamoDB table with expiry | Record idempotency key, input fingerprint, submission state and bounded result. Persist the submission boundary before calling the model; return the known result on replay. An unknown outcome does not trigger automatic paid resubmission. No monthly allowance accounting. |
 | Alignment API | Python Lambda behind the same JWT authorizer | Create jobs, issue scoped temporary upload/download URLs, start, inspect and cancel jobs. No anonymous creation route. |
 | Alignment files/state | Private S3 and DynamoDB | Temporary audio/TXT, subtitles and diagnostics; job state, admission/concurrency counters and expiry. Files transfer directly to S3 through signed URLs. |
 | Alignment compute | Step Functions Standard, ECS Fargate CPU worker, ECR image, VPC | Run the long audio job once, finalize outputs, handle timeout/cancellation and reconcile interrupted jobs. No always-running worker or NAT gateway is required by the existing design. |
@@ -43,13 +41,12 @@ The existing OpenAI provider's 45-second network timeout cannot be reused unchan
 
 An idempotency record protects against repeated paid submission after client disconnect. Return
 completed results by request ID/key; an in-progress or outcome-unknown operation must not cause a
-second call. This lightweight recovery is separate from the stage-two paid reservation ledger.
+second call.
 If measured latency cannot fit, explicitly revise the API transport/job contract rather than
 silently keeping a 45-second call behind a 30-second gateway. SQS is not part of the initial target.
 
-The current SQS pipeline exists for durable asynchronous execution and subscription reservation
-settlement; a single external model call alone does not require a queue. Long alignment work still
-uses an asynchronous job API because it cannot finish within one HTTP request.
+A single external model call does not require a queue. Long alignment work still uses an
+asynchronous job API because it cannot finish within one HTTP request.
 
 ### Selected provider and model
 
@@ -64,8 +61,8 @@ on the personal-key iOS path do not automatically change server policy.
 
 Keep the synchronous one-submission path, 2048-token cap, 18-second HTTP timeout, server output
 validation, daily admission limit and uncertain-outcome/idempotency handling. No Bedrock quota,
-model access or cross-Region inference profile is required by the new assembly. Audio, Cognito
-and second-stage Apple/subscription work retain their existing boundaries.
+model access or cross-Region inference profile is required by the new assembly. Audio and Cognito
+retain their existing boundaries.
 
 This changes the next deployable release, not the already installed Bedrock release. A new
 verified main CI tag and dashboard plan/deployment are required, followed by separately authorized
@@ -74,38 +71,32 @@ live model access or translation quality.
 
 ### Implementation order and acceptance
 
-1. Separate stage-one CDK assembly/configuration and dashboard status from the Apple/billing
-   assembly. Preparation requires no Apple IDs, secrets, products or policy of subscription benefits.
-   Preserve verified-main-tag preparation/deployment and reviewable plans for the new assembly.
+1. Keep a separate stage-one CDK assembly/configuration and dashboard status. Preparation requires
+   no Apple IDs, secrets, products or benefit policy. Preserve verified-main-tag preparation/deployment and reviewable plans for the new assembly.
 2. Provision Cognito and protected API. Operator creates the user manually. Verify login, refresh,
    invalid/expired token rejection and rejection of a different authenticated subject.
 3. Adapt translations/explanations to direct requests and minimal request records. Validate the
    provider, schema, deadline, repeated-key recovery and disconnect/unknown-outcome behavior.
-4. Adapt alignment to operator authorization without subscription dependencies. Build and publish
+4. Adapt alignment to operator authorization without paid-service dependencies. Build and publish
    the immutable worker image; measure actual runtime/memory/cost and reviewed Polish quality for the first-stage 300-second pilot before
    enabling real jobs. Verify upload/start/result/cancel/expiry and interruption recovery.
 5. Connect alarms and operator notifications, configure retention and cost/concurrency bounds,
    run live smoke and explicitly bounded inference/audio acceptance, and connect the native client.
 
-Global rate/concurrency/cost controls remain in stage one despite the absence of subscription
+Global rate/concurrency/cost controls remain in stage one despite the absence of per-account
 quotas. Stage one is complete only when the operator can sign in, translate/explain and align real
 audio, inspect diagnostics and receive an exercised monitoring notification. Deployment alone is
 not acceptance. Keep created resources for use; cleanup remains an explicit operator choice.
 
-## Stage 2 — public accounts and paid service
+## Stage 2 — paid service (not implemented)
 
-- Add grouped Sign in with Apple, native account recovery and deletion/consent revocation handling.
-- Add App Store Connect products, StoreKit purchase/restore and server-side verification.
-- Add Apple purchase and identity webhooks, durable inbox/reconciliation and retry queues.
-- Add per-account ownership/isolation, entitlements, subscription periods and monthly allowances.
-- Restore the full usage reservation/settlement and support/refund/recovery rules for paid work.
-- Reassess asynchronous inference/SQS against measured latency and paid-service recovery needs.
-- Complete production policy, privacy/support pages, sandbox purchase and production release checks.
+Public accounts now go through the shared account backend on the operator stack (Google sign-in
+with a free trial, PR #148). A paid service is not in the code: the earlier subscription backend
+was removed unreleased. It has to be designed anew on top of the shared account backend, covering
+App Store products, purchase verification, per-account allowances and their support/refund rules.
 
-Keep the privileged operator identity separate from ordinary customers. Replacing auth must not
-expose operator data, grant global access to every Apple login, or silently remap stored ownership.
-Define the operator/data migration before enabling multi-user signup. Stage-two changes must not
-require destructive replacement of stage-one files or request history.
+Keep the privileged operator identity separate from ordinary customers. Paid-service changes must
+not expose operator data or require destructive replacement of stage-one files or request history.
 
 ## References
 

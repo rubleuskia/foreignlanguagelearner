@@ -1733,3 +1733,13 @@ year instead of a month, and the token carries `aws.cognito.signin.user.admin`. 
 revocation stays enabled, and removing or disabling the pool user ends it. If the operator's session file
 needs a shorter life again, give Cloud Control its own app client rather than shortening every learner's
 session.
+
+## 2026-12-21 — Remove the subscription backend instead of keeping it beside the account backend
+
+The subscription backend (Apple accounts, StoreKit, monthly allowances, async SQS translation, paid alignment)
+was never deployed, and the shared account backend replaced its role. Keeping both meant two auth models, two
+translation paths in the app and dead release tooling. Under the pre-release policy it is deleted outright,
+with no compatibility code; git history keeps it for reference. A paid plan will be designed on the account
+backend: entitlements in DynamoDB next to the trial counter, roles in Cognito groups, purchases verified by
+the same backend. Sign in with Apple will be added to the same Cognito pool.
+

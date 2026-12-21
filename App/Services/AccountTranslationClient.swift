@@ -18,6 +18,52 @@ actor URLSessionContextAnalysisHTTPClient: ContextAnalysisHTTPClient {
     }
 }
 
+/// Body of `v1/context-analyses` and `v1/word-explanations` on the account backend. The field set is the contract: the server
+/// chooses the model and prompts and rejects any other field.
+struct TranslationPayload: Encodable, Sendable {
+    let schemaVersion = 1
+    let selectedText: String
+    let context: String
+    let selectionLocationUTF16: Int
+    let selectionLengthUTF16: Int
+    let sourceLanguage: String
+    let targetLanguage: String
+    let wordsToExplain: [String]?
+    let lemma: String?
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version", selectedText = "selected_text", context
+        case selectionLocationUTF16 = "selection_location_utf16", selectionLengthUTF16 = "selection_length_utf16"
+        case sourceLanguage = "source_language", targetLanguage = "target_language", wordsToExplain = "words_to_explain", lemma
+    }
+    init(_ request: ContextAnalysisRequest) {
+        selectedText = request.selectedText; context = request.contextFragment
+        selectionLocationUTF16 = request.selectionLocationUTF16; selectionLengthUTF16 = request.selectionLengthUTF16
+        sourceLanguage = SourceLanguage.canonical(request.sourceLanguage); targetLanguage = request.targetLanguage
+        wordsToExplain = request.wordsToExplain; lemma = nil
+    }
+    init(_ input: WordExplanationInput) {
+        selectedText = input.sourceWord; context = input.context
+        selectionLocationUTF16 = input.selectionLocationUTF16; selectionLengthUTF16 = input.selectionLengthUTF16
+        sourceLanguage = SourceLanguage.canonical(input.sourceLanguage); targetLanguage = input.targetLanguage; lemma = input.lemma; wordsToExplain = nil
+    }
+    func validate(kind: String) throws {
+        guard SourceLanguage.supportedCodes.contains(sourceLanguage), targetLanguage == "ru" else { throw ContextAnalysisError.invalidLanguage }
+        guard !selectedText.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+              selectedText.utf16.count <= (kind == "context" && wordsToExplain?.isEmpty == true ? 1400 : 256),
+              !context.isEmpty, context.utf16.count <= 1400 else { throw ContextAnalysisError.inputTooLarge }
+        guard selectionLocationUTF16 >= 0, selectionLengthUTF16 == selectedText.utf16.count,
+              selectionLocationUTF16 <= context.utf16.count,
+              selectionLengthUTF16 <= context.utf16.count - selectionLocationUTF16,
+              let range = Range(NSRange(location:selectionLocationUTF16,length:selectionLengthUTF16),in:context),
+              String(context[range]) == selectedText else { throw ContextAnalysisError.invalidContext }
+        if kind == "word" {
+            guard let lemma, !lemma.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, lemma.utf16.count<=256 else { throw ContextAnalysisError.invalidContext }
+        } else {
+            guard kind == "context", let wordsToExplain, wordsToExplain.count<=128 else { throw ContextAnalysisError.invalidContext }
+        }
+    }
+}
+
 /// Body of `v1/listening-choices`. The field set is the contract: the server rejects any other field.
 struct ListeningPayload: Encodable, Sendable {
     let schemaVersion = 1
@@ -86,11 +132,11 @@ actor AccountTranslationClient {
     }
 
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
-        let payload = CloudTranslationPayload(request)
+        let payload = TranslationPayload(request)
         try payload.validate(kind: "context")
         struct Value: Decodable, Sendable {
             let phrase_translation: String
-            let word_explanations: [CloudRequestEnvelope.ResultValue.Word]
+            let word_explanations: [ContextAnalysisReply.Word]
         }
         let reply = try await run("v1/context-analyses", body: Self.encode(payload), as: Value.self)
         return try ContextAnalysisReply.result(translation: reply.result.phrase_translation,
@@ -98,7 +144,7 @@ actor AccountTranslationClient {
     }
 
     func explain(_ input: WordExplanationInput) async throws -> WordExplanation {
-        let payload = CloudTranslationPayload(input)
+        let payload = TranslationPayload(input)
         try payload.validate(kind: "word")
         return try await run("v1/word-explanations", body: Self.encode(payload), as: WordExplanation.self).result.validated()
     }
@@ -235,7 +281,8 @@ actor AccountTranslationClient {
 
 /// Turns a validated context-analysis result into the phrase translation and the word breakdown saved with a dictionary entry.
 enum ContextAnalysisReply {
-    static func result(translation: String, rows: [CloudRequestEnvelope.ResultValue.Word], request: ContextAnalysisRequest,
+    struct Word: Decodable, Sendable { let source_word: String; let lemma: String; let meaning: String }
+    static func result(translation: String, rows: [ContextAnalysisReply.Word], request: ContextAnalysisRequest,
                        requestID: String?) throws -> ContextualPhraseResult {
         let direct = translation.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = rows.map { row in

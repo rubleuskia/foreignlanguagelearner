@@ -8,7 +8,6 @@ actor ContextAnalysisService: ContextAnalysisServing {
     private struct Job {
         let request: ContextAnalysisRequest
         let provider: any ContextAnalysisProvider
-        let mode: CloudProviderMode
         let continuation: CheckedContinuation<ContextualPhraseResult, Error>
     }
 
@@ -37,12 +36,10 @@ actor ContextAnalysisService: ContextAnalysisServing {
         guard ContextAnalysisSettings.isCloudAnalysisEnabled() else {
             throw ContextAnalysisError.missingConfiguration
         }
-        let mode = request.execution ?? .current
-        let provider: any ContextAnalysisProvider = mode == .subscription
-            ? BackendContextAnalysisProvider() : AccountContextAnalysisProvider()
+        let provider: any ContextAnalysisProvider = AccountContextAnalysisProvider()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                enqueue(Job(request: request, provider: provider, mode: mode, continuation: continuation))
+                enqueue(Job(request: request, provider: provider, continuation: continuation))
             }
         } onCancel: {
             Task { await self.cancel(requestID: request.requestID) }
@@ -66,10 +63,7 @@ actor ContextAnalysisService: ContextAnalysisServing {
         let task = Task {
             let result: Result<ContextualPhraseResult, Error>
             do {
-                guard job.mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
-                let value = try await provider.analyze(job.request)
-                guard job.mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
-                result = .success(value)
+                result = .success(try await provider.analyze(job.request))
             } catch {
                 result = .failure(error)
             }

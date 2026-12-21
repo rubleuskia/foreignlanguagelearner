@@ -400,10 +400,7 @@ struct LearningSessionView: View {
                 }
             }
             if contextual.status == .translatingContext {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack { ProgressView(); Text("Generating context translation…") }
-                if let settings = contextual.execution { TranslationRequestRouteView(mode: settings) }
-            }
+            HStack { ProgressView(); Text("Generating context translation…") }
             } else {
                 if case .failed(let message) = contextual.status {
                     Text(AppLanguage.text(message)).foregroundStyle(.red)

@@ -47,12 +47,14 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] App Store metadata, screenshots, privacy disclosures (privacy nutrition label), age rating and
   export compliance. See [releasing](RELEASING.md#publish).
 - [ ] Privacy policy, terms and support pages reachable over https (also needed for the Google consent
-  screen). See [cloud rollout, stage 2](CLOUD_ROLLOUT.md#stage-2--public-accounts-and-paid-service).
+  screen).
 
 ## Backend and content
 
-- [ ] Paid service, if it ships in the first release: App Store Connect products, StoreKit purchase and
-  restore, server-side verification and the rest of stage 2. See [cloud rollout](CLOUD_ROLLOUT.md#stage-2--public-accounts-and-paid-service).
+- [ ] Paid service, if it ships in the first release: there is no paid service in the code any more
+  (the unreleased subscription backend was removed). Design it anew on the shared account backend:
+  App Store Connect products, StoreKit purchase and restore, server-side verification and per-account
+  allowances. See [cloud rollout](CLOUD_ROLLOUT.md#stage-2--paid-service-not-implemented).
 - [ ] Catalog items deferred before release: measured large-book limits, entitlement policy, mobile
   download policy, source update UX, cache cleanup, full localization, accessibility and production
   acceptance. See [catalog](CATALOG.md) and [future improvements](FUTURE_IMPROVEMENTS.md).
