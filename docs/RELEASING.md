@@ -1,5 +1,7 @@
 # Release setup
 
+Before the first publication, also work through [the production checklist](PRODUCTION_CHECKLIST.md).
+
 ## One-time Apple setup
 
 1. Enroll in the Apple Developer Program.

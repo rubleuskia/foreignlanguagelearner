@@ -1695,3 +1695,10 @@ when the primary was refused before doing work: 401/403, 429 (quota or rate limi
 fallback never duplicates paid work. Every failed attempt and fallback answer is a CloudWatch embedded metric
 in `FLL/Inference` (no metric filters or extra IAM), with alarms on the existing topics: any key, quota, model
 or secret failure, sustained rate limiting, any fallback failure and any fallback answer (degraded quality).
+
+## 2026-12-21 — One checklist for the move to production
+
+Actions needed for the release were scattered across docs ("Not done yet", "Deferred before release", stage 2 of the
+rollout, release setup) and some lived only in conversation, such as publishing the Google consent screen.
+`docs/PRODUCTION_CHECKLIST.md` is now the single list. Any change that reveals or leaves a release action adds it
+there in the same PR (rule in `AGENTS.md`); done items are ticked with a date, not deleted.

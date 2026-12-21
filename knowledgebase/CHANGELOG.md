@@ -1,3 +1,12 @@
+## 2026-12-21 — Production release checklist
+
+- New `docs/PRODUCTION_CHECKLIST.md` collects what must be done before the first App Store publication: publishing
+  the Google consent screen of the pool's OAuth client (in Testing only listed test users can sign in), Sign in with
+  Apple, in-app account deletion, Apple/App Store setup, legal pages, paid-service and catalog items deferred before
+  release, and recording the publication date.
+- `AGENTS.md` now requires every change that leaves a release action to add it to the checklist in the same PR
+  (decision recorded in DECISIONS.md).
+
 ## 2026-12-21 — Backend owns the model and prompts, listening choices route, OpenAI fallback key and provider alarms (decision recorded in DECISIONS.md)
 
 - First part of removing the OpenAI key and prompts from the app; the app change follows separately.

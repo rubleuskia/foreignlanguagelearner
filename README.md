@@ -49,7 +49,7 @@ Unit tests cover subtitle parsing, timing lookup, Unicode ranges, dictionary per
 - **Publish iOS:** manual runs from `main`, after tests pass; signed archive and upload to TestFlight or an App Store draft. App Store review submission and public release remain manual.
 - Dependabot checks GitHub Actions weekly.
 
-Workflows become available after these files are pushed to GitHub. See [release setup](docs/RELEASING.md) for Apple credentials, GitHub environment configuration, and first release steps.
+Workflows become available after these files are pushed to GitHub. See [release setup](docs/RELEASING.md) for Apple credentials, GitHub environment configuration, and first release steps, and [the production checklist](docs/PRODUCTION_CHECKLIST.md) for everything still needed before the first publication.
 
 ## Layout
 
