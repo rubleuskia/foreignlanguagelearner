@@ -39,14 +39,14 @@ actor WordExplanationCache {
         }
     }
 
-    /// Explanations depend on the route (each backend chooses its own model and prompt) and on the server contract version.
-    static let version = "word-explanation-v3"
+    /// The server chooses the model and prompt, so explanations depend on the server contract version.
+    static let version = "word-explanation-v4"
 
-    static func key(for input: WordExplanationInput, mode: CloudProviderMode) throws -> String {
+    static func key(for input: WordExplanationInput) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         var bytes = try encoder.encode(input)
-        bytes.append(contentsOf: "|\(mode.rawValue)|\(version)".utf8)
+        bytes.append(contentsOf: "|\(version)".utf8)
         return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -74,20 +74,12 @@ actor WordExplanationService: WordExplanationServing {
     private let cache = WordExplanationCache()
 
     func explain(_ input: WordExplanationInput) async throws -> WordExplanation {
-        let mode = input.execution ?? .current
-        guard mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
-        let key = try WordExplanationCache.key(for: input, mode: mode)
+        let key = try WordExplanationCache.key(for: input)
         try Task.checkCancellation()
-        if let cached = await cache.value(for: key) {
-            guard mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
-            return cached
-        }
+        if let cached = await cache.value(for: key) { return cached }
         guard ContextAnalysisSettings.isCloudAnalysisEnabled() else { throw ContextAnalysisError.missingConfiguration }
-        let result = mode == .subscription
-            ? try await BackendWordExplanationProvider().explain(input)
-            : try await AccountTranslationClient.shared.explain(input)
+        let result = try await AccountTranslationClient.shared.explain(input)
         try Task.checkCancellation()
-        guard mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
         try await cache.store(result, for: key)
         return result
     }

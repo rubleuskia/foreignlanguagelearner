@@ -29,7 +29,7 @@ internal static class AlignmentBenchmarkCommand
         var report = await Report(audio, text, allowUntimed) with
         {
             Image = image, Environment = "local-docker", HostArchitecture = architecture, Platform = "linux/amd64", Cpus = 2, MemoryLimitMiB = 8192,
-            Note = "Listening review and actual cloud billing require separate evidence.",
+            Note = "Listening review and actual AWS costs require separate evidence.",
         };
         for (var number = 1; number <= runs; number++)
         {

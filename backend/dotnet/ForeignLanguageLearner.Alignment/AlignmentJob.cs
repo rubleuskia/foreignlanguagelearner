@@ -91,11 +91,8 @@ internal sealed record AlignmentJob
     [JsonPropertyName("upload_slot_released")] public bool? UploadSlotReleased { get; init; }
     [JsonPropertyName("upload_complete")] public bool? UploadComplete { get; init; }
 
-    // Owner: the operator subject (operator pilot) or the paid account (paid mode); absent for capability jobs.
+    // Owner: the operator subject (operator pilot); absent for capability jobs.
     [JsonPropertyName("operator_subject")] public string? OperatorSubject { get; init; }
-    [JsonPropertyName("owner_user_id")] public string? OwnerUserId { get; init; }
-    [JsonPropertyName("paid_reservation")] public PaidReservation? PaidReservation { get; init; }
-    [JsonPropertyName("paid_settled")] public bool? PaidSettled { get; init; }
 
     // Upload completion.
     [JsonPropertyName("audio_version_id")] public string? AudioVersionId { get; init; }
@@ -129,9 +126,6 @@ internal sealed record AlignmentJob
 
     // Cleanup.
     [JsonPropertyName("retained_artifacts_deleted")] public bool? RetainedArtifactsDeleted { get; init; }
-
-    /// <summary>The authenticated owner field for the mode: <c>owner_user_id</c> when paid, otherwise <c>operator_subject</c>.</summary>
-    public string? Owner(bool paid) => paid ? OwnerUserId : OperatorSubject;
 }
 
 /// <summary>One completed multipart upload part (<c>completed_parts</c> entry and public <c>parts</c> entry).</summary>
@@ -150,19 +144,6 @@ internal sealed record StoredArtifact
 
     /// <summary>Unknown fields; the worker manifest contract allows none.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
-}
-
-/// <summary>Paid-mode usage reservation stored on the job (<c>paid_reservation</c>) and released or charged at finalization.</summary>
-internal sealed record PaidReservation
-{
-    [JsonPropertyName("user_id")] public string? UserId { get; init; }
-    [JsonPropertyName("feature")] public string? Feature { get; init; }
-    [JsonPropertyName("period_id")] public string? PeriodId { get; init; }
-    [JsonPropertyName("reset_at")] public long? ResetAt { get; init; }
-    [JsonPropertyName("policy_version")] public string? PolicyVersion { get; init; }
-    [JsonPropertyName("quota_key"), JsonRequired] public required string QuotaKey { get; init; }
-    [JsonPropertyName("release_keys"), JsonRequired] public required IReadOnlyList<string> ReleaseKeys { get; init; }
-    [JsonPropertyName("settled")] public bool? Settled { get; init; }
 }
 
 /// <summary>Idempotency record, <c>pk=IDEMP#{access_token_hash}</c>, <c>sk={idempotency key}</c>.</summary>
@@ -206,26 +187,4 @@ internal sealed record JobResult
     [JsonPropertyName("counts")] public IReadOnlyDictionary<string, long>? Counts { get; init; }
     [JsonPropertyName("artifacts")] public IReadOnlyDictionary<string, StoredArtifact>? Artifacts { get; init; }
     [JsonPropertyName("diagnostic_artifacts")] public IReadOnlyDictionary<string, StoredArtifact>? DiagnosticArtifacts { get; init; }
-}
-
-/// <summary>Projection of a paid account (billing <c>accounts</c> table) read by alignment.</summary>
-internal sealed record PaidAccount
-{
-    [JsonPropertyName("user_id")] public string? UserId { get; init; }
-    [JsonPropertyName("state")] public string? State { get; init; }
-    [JsonPropertyName("chain_ids")] public IReadOnlyList<string>? ChainIds { get; init; }
-    [JsonPropertyName("valid_after")] public long? ValidAfter { get; init; }
-    public bool IsActive => State == "active";
-}
-
-/// <summary>Projection of a verified subscription chain (billing <c>subscriptions</c> table) read by alignment.</summary>
-internal sealed record PaidSubscription
-{
-    [JsonPropertyName("chain_key"), JsonRequired] public required string ChainKey { get; init; }
-    [JsonPropertyName("user_id"), JsonRequired] public required string UserId { get; init; }
-    [JsonPropertyName("status"), JsonRequired] public required string Status { get; init; }
-    [JsonPropertyName("product_id"), JsonRequired] public required string ProductId { get; init; }
-    [JsonPropertyName("access_expires_at"), JsonRequired] public required long AccessExpiresAt { get; init; }
-    [JsonPropertyName("verified_at"), JsonRequired] public required long VerifiedAt { get; init; }
-    [JsonPropertyName("revision"), JsonRequired] public required long Revision { get; init; }
 }

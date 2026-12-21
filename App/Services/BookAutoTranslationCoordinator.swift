@@ -70,7 +70,6 @@ enum BookSentenceRanges {
         let range: NSRange
         let text: String
         let words: Set<String>
-        let settings: CloudProviderMode
         var cacheKey: String {
             SentenceTranslation.key(text: text, sourceLanguage: environment.source.language, targetLanguage: "ru")
         }
@@ -213,7 +212,7 @@ enum BookSentenceRanges {
                     documentDigest: environment.source.digest, range: range,
                     translationKey: SentenceTranslation.key(text: text, sourceLanguage: environment.source.language, targetLanguage: "ru"))
                 let job = Job(id: anchor.key, environment: environment, itemRevision: environment.item.resourceRevision,
-                              range: range, text: text, words: words, settings: .current)
+                              range: range, text: text, words: words)
                 guard !containsJob(job.id), !failures.contains(where: { $0.job.id == job.id }) else { continue }
                 queue.append(job)
             }
@@ -239,7 +238,7 @@ enum BookSentenceRanges {
                             subject: .preview(UUID()), revision: 1, expectedSelectedText: job.text,
                             context: .init(text: job.text, selection: NSRange(location: 0, length: job.text.utf16.count)),
                             sourceLanguage: job.environment.source.language, targetLanguage: "ru", translationOnly: true))
-                        request.translationOnly = true; request.execution = job.settings
+                        request.translationOnly = true
                         let result = try await job.environment.service.analyze(request)
                         translation = result.directTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
                     }

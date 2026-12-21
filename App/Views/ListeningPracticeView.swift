@@ -259,11 +259,9 @@ struct ListeningPracticeView: View {
         }
     }
 
-    /// Generated choices come from the account backend; the subscription backend has no listening route, and an
-    /// unsupported language pair keeps the offline choices.
+    /// Generated choices come from the account backend; an unsupported language pair keeps the offline choices.
     private static func usesAccountChoices(for input: ListeningInput) -> Bool {
-        CloudProviderMode.current == .account && ContextAnalysisSettings.isCloudAnalysisEnabled()
-            && ListeningPayload(input).isSupported
+        ContextAnalysisSettings.isCloudAnalysisEnabled() && ListeningPayload(input).isSupported
     }
 
     private func advance() {

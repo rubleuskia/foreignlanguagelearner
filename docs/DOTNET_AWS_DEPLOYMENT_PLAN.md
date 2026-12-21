@@ -189,11 +189,9 @@ CDK diff or a momentary desired count of zero alone is not acceptance.
   SQS/DLQ contents and lease state. Record physical IDs and live templates.
   Preserve data, IAM boundary and existing API/Cognito integrations.
 - Use existing .NET Release CLI package commands: `package-operator`,
-  `package-alignment`, `package-translation`, `package-billing`,
-  `package-exam-web` as applicable. Package Lambda self-contained Linux x64,
+  `package-alignment`, `package-exam-web` as applicable. Package Lambda self-contained Linux x64,
   `provided.al2023`, executable `bootstrap`, ICU, expected handler selectors;
-  inspect archive sizes, checksums and runtime startup. Billing requires reviewed
-  Apple root certificates/hashes and real product policy, not dummy placeholders.
+  inspect archive sizes, checksums and runtime startup.
 - From the exact verified clean tag, build with `alignment-image`; pin Python
   base image, FFmpeg and Whisper model hashes and verify offline worker contract.
   Publish immutable ECR digest in the existing repository. Verify Linux/amd64,
@@ -229,7 +227,7 @@ re-bootstrap without explicit need and approval.
 | A | Isolated test deployment in selected Region; no existing data mutation | Lambda startup/auth/storage, SQS/lease/Fargate lifecycle and scale-to-zero acceptance passed |
 | B | Operator: `ForeignLanguageLearnerOperator-prod` and `ForeignLanguageLearnerOperatorAlignment-prod` | Existing endpoints, identity and data unchanged; drain and verify old tasks stopped; reviewed Cloud Control deploy; actual task counts return to zero |
 | C | Exam website `ForeignLanguageLearnerExamWebTest` (separate Cognito/table/bucket) | Student sign-in, exam sync/attempts, reviewed packages, browser/offline acceptance; no silent reassignment of iOS identity |
-| D | Billing/paid cloud | Only when explicitly approved; Apple signing/webhooks/allowances/recovery/limits and global alignment concurrency verified |
+| D | Paid service | Not in the code: the unreleased subscription backend was removed; to be designed anew on the shared account backend |
 
 Only update the already deployed operator components in phase B; discover actual
 stack membership before deployment. Review the separate exam pilot before exposing

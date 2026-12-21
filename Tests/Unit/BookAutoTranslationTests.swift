@@ -323,7 +323,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertEqual(request.selectedText, text)
         XCTAssertEqual(try ContextAnalysisRequestBuilder.reducing(request).selectedText, text)
         XCTAssertTrue(request.wordsToExplain.isEmpty)
-        try CloudTranslationPayload(request).validate(kind: "context")
+        try TranslationPayload(request).validate(kind: "context")
     }
 
     func testRepaginationKeepsVisitHighlightsAndDoesNotRetranslateSavedSentences() async throws {

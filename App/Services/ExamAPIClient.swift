@@ -3,7 +3,6 @@ import CryptoKit
 
 struct ExamIdentity: Sendable {
     let scopeID: String
-    let mode: CloudProviderMode
 }
 
 struct ExamAPIError: LocalizedError, Sendable {
@@ -13,25 +12,21 @@ struct ExamAPIError: LocalizedError, Sendable {
         switch code {
         case "UNSUPPORTED_EXAM_SCHEMA": return AppLanguage.text("The exam catalog uses an unsupported format.")
         case "ACCOUNT_CHANGED": return AppLanguage.text("The account changed. Refresh the exam catalog.")
-        case "SIGN_IN_REQUIRED": return AppLanguage.text("Sign in using the selected translation provider in Settings.")
+        case "SIGN_IN_REQUIRED": return AppLanguage.text("Sign in with Google in Settings.")
         case "DEVICE_LOCKED": return AppLanguage.text("Unlock your device to load the exam catalog.")
         default: return AppLanguage.format("Exam service unavailable (%@).", code)
         }
     }
 }
 
-/// Loads the exam catalog in the same identity domain as the translation provider.
+/// Loads the exam catalog with the signed-in account.
 actor ExamAPIClient {
     private let operatorSession: AccountSession
-    private let cloudSession: CloudSession
     private let client: any ContextAnalysisHTTPClient
-    private let modeProvider: @Sendable () -> CloudProviderMode
 
-    init(operatorSession: AccountSession = .shared, cloudSession: CloudSession = .shared,
-         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral)),
-         modeProvider: @escaping @Sendable () -> CloudProviderMode = { CloudProviderMode.current }) {
-        self.operatorSession = operatorSession; self.cloudSession = cloudSession
-        self.client = client; self.modeProvider = modeProvider
+    init(operatorSession: AccountSession = .shared,
+         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral))) {
+        self.operatorSession = operatorSession; self.client = client
     }
 
     private static func digest(_ text: String) -> String {
@@ -50,19 +45,14 @@ actor ExamAPIClient {
     #endif
 
     func identity() async throws -> ExamIdentity {
-        let mode = modeProvider()
         #if DEBUG
         if let (url, _) = Self.localConfiguration {
-            return ExamIdentity(scopeID: Self.digest("local|\(mode.rawValue)|\(url.absoluteString)"), mode: mode)
+            return ExamIdentity(scopeID: Self.digest("local|\(url.absoluteString)"))
         }
         #endif
-        if mode == .subscription {
-            let lease = try await cloudSession.lease()
-            return ExamIdentity(scopeID: Self.digest("cloud|\(lease.scopeID)|\(lease.userID)"), mode: mode)
-        }
         guard let credentials = try await operatorSession.credentialsSnapshot(), !credentials.subject.isEmpty,
               let subject = Self.localSubject(credentials.accessToken) else { throw ExamAPIError(code: "SIGN_IN_REQUIRED") }
-        return ExamIdentity(scopeID: Self.digest("operator|\(BuiltinLibraryService.baseURL.absoluteString)|\(AccountSession.clientID)|\(subject)"), mode: mode)
+        return ExamIdentity(scopeID: Self.digest("operator|\(BuiltinLibraryService.baseURL.absoluteString)|\(AccountSession.clientID)|\(subject)"))
     }
 
     /// Used only to tell accounts apart; the server remains the authority for authentication.
@@ -86,14 +76,6 @@ actor ExamAPIClient {
             return data
         }
         #endif
-        if identity.mode == .subscription {
-            let lease = try await cloudSession.lease()
-            let bytes: Data
-            do { bytes = try await cloudSession.send(route, expected: lease) }
-            catch let error as CloudAPIError { throw ExamAPIError(code: error.code) }
-            guard try await self.identity().scopeID == identity.scopeID else { throw ExamAPIError(code: "ACCOUNT_CHANGED") }
-            return bytes
-        }
         var lease = try await operatorSession.lease()
         do {
             let bytes = try await direct(base: BuiltinLibraryService.baseURL, route: route, token: lease.token)

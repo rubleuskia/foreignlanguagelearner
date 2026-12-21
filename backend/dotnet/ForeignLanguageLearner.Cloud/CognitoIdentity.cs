@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Amazon.CognitoIdentityProvider;
@@ -6,38 +5,14 @@ using Amazon.CognitoIdentityProvider.Model;
 
 namespace ForeignLanguageLearner.Cloud;
 
-public sealed record CloudIdentity(string UserId, string Username, string? AppleSubject, long AuthTime);
-
-public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, string issuer, string clientId, string scope,
-    string? poolId = null, Func<string, CancellationToken, Task<long?>>? validAfter = null)
+/// <summary>Authenticates API Gateway requests that carry a Cognito access token, checking the session live against Cognito.</summary>
+public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, string issuer, string clientId, string scope)
 {
-    public async Task<CloudIdentity> Authenticate(CloudRequest request, CancellationToken cancellation)
-    {
-        var claims = request.JwtClaims;
-        var (userId, user, attributes) = await GetLiveAccess(request, cancellation);
-        if (attributes.GetValueOrDefault("sub") != userId) throw new CloudException("UNAUTHORIZED", 401);
-        if (!string.IsNullOrEmpty(poolId) && !attributes.ContainsKey("identities"))
-        {
-            var full = await cognito.AdminGetUserAsync(new AdminGetUserRequest { UserPoolId = poolId, Username = user.Username }, cancellation);
-            foreach (var field in full.UserAttributes ?? []) attributes[field.Name] = field.Value;
-        }
-        var apple = AppleSubject(attributes.GetValueOrDefault("identities"));
-        var authClaim = claims?.AuthTime ?? default;
-        var authTime = !authClaim.Present ? 0 :
-            long.TryParse(authClaim.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var time) ? time :
-            throw new CloudException("UNAUTHORIZED", 401);
-        if (!string.IsNullOrEmpty(poolId) && (string.IsNullOrEmpty(apple) || authTime <= 0))
-            throw new CloudException("APPLE_IDENTITY_UNAVAILABLE", 403);
-        if (validAfter is not null && await validAfter(userId, cancellation) is { } threshold && authTime <= threshold)
-            throw new CloudException("SESSION_REVOKED", 401);
-        return new CloudIdentity(userId, user.Username, apple, authTime);
-    }
-
     /// <summary>Authenticates a live operator session: membership in the Cognito <paramref name="group"/> grants the role, and the
     /// Cognito subject owns the operator's data.</summary>
     public async Task<string> AuthenticateOperator(CloudRequest request, string group, CancellationToken cancellation)
     {
-        var (userId, _, attributes) = await GetLiveAccess(request, cancellation);
+        var (userId, attributes) = await GetLiveAccess(request, cancellation);
         if (attributes.GetValueOrDefault("sub") != userId || request.JwtClaims?.Groups.Contains(group, StringComparer.Ordinal) != true)
             throw new CloudException("OPERATOR_REQUIRED", 403);
         return userId;
@@ -51,7 +26,7 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
     /// </summary>
     public async Task<AccountAccess> AuthenticateAccount(CloudRequest request, string operatorGroup, CancellationToken cancellation)
     {
-        var (userId, _, attributes) = await GetLiveAccess(request, cancellation);
+        var (userId, attributes) = await GetLiveAccess(request, cancellation);
         if (attributes.GetValueOrDefault("sub") != userId) throw new CloudException("UNAUTHORIZED", 401);
         var isOperator = request.JwtClaims?.Groups.Contains(operatorGroup, StringComparer.Ordinal) == true;
         var external = ExternalIdentity(attributes.GetValueOrDefault("identities"));
@@ -72,7 +47,7 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
         catch (JsonException) { return null; }
     }
 
-    private async Task<(string Subject, GetUserResponse User, Dictionary<string, string> Attributes)> GetLiveAccess(
+    private async Task<(string Subject, Dictionary<string, string> Attributes)> GetLiveAccess(
         CloudRequest request, CancellationToken cancellation)
     {
         var claims = request.JwtClaims;
@@ -91,19 +66,7 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
         }
         var attributes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var field in user.UserAttributes ?? []) attributes[field.Name] = field.Value;
-        return (userId, user, attributes);
-    }
-
-    private static string? AppleSubject(string? raw)
-    {
-        if (string.IsNullOrEmpty(raw)) return null;
-        try
-        {
-            // A value other than an array of identities links no Apple account.
-            return JsonSerializer.Deserialize<IReadOnlyList<LinkedIdentity?>>(raw, IdentityOptions)?
-                .FirstOrDefault(identity => identity?.ProviderName == "SignInWithApple")?.UserId;
-        }
-        catch (JsonException) { return null; }
+        return (userId, attributes);
     }
 
     private static readonly JsonSerializerOptions IdentityOptions = new() { Converters = { new LooseListConverter<LinkedIdentity>() } };

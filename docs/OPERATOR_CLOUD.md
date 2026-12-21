@@ -1,9 +1,9 @@
 # First-stage private backend: prepare and publish
 
 This is the implemented operator assembly. It does not require Apple IDs, App Store products,
-certificates or subscription policy. It requires a server OpenAI API key in Secrets Manager.
+certificates or benefit policy. It requires a server OpenAI API key in Secrets Manager.
 Regional AWS resources are fixed to eu-north-1; selected text is sent to the external OpenAI API.
-The existing subscription assembly remains the second-stage option.
+The earlier subscription assembly was removed unreleased; a paid service is to be designed anew.
 
 ## What is included
 
@@ -43,8 +43,7 @@ chooses the model and owns the prompts (`TranslationPrompts`): translation, word
 bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`) carry no `model` or
 `reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
 The server also validates the returned JSON against the existing contract. A configurable 18-second HTTP
-timeout fits within the 28-second Lambda/30-second integration; the subscription worker keeps its existing
-45-second provider timeout. A timeout or 5xx is an unknown outcome and is never retried; a known provider
+timeout fits within the 28-second Lambda/30-second integration. A timeout or 5xx is an unknown outcome and is never retried; a known provider
 rejection or invalid output fails the operation.
 
 **Fallback key.** When the primary key is refused (401/403), its project is out of credits or budget
@@ -81,7 +80,7 @@ latency, token counts and error categories are logged, not text/results/password
 The source language contract remains en/fr/es/de/it/pl → Russian; choosing a model that supports
 Russian → Polish does not itself add that direction to the application contract. This is a backend
 release. The app's account sign-in (Settings → Account → Sign in with Google) is this pool's sign-in; an account in
-the `operator` group gets the whole built-in library. It does not connect subscription/translation/audio UI to the
+the `operator` group gets the whole built-in library. It does not connect the translation/audio UI to the
 operator backend.
 
 ## Before preparation
@@ -156,21 +155,20 @@ operator backend.
 ## Publish from the dashboard
 
 1. Start `dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl` and open http://127.0.0.1:8767.
-2. In **Настройка**, select **Первый этап**. Enter the project ID/profile, the Google OAuth web client
+2. In **Настройка**, enter the project ID/profile, the Google OAuth web client
    ID and its secret ARN (see below), daily model limit and OpenAI secret ARN. Keep audio enabled and provide the
-   ECR repository and sha256 digest. Apple settings are hidden and ignored for this assembly.
+   ECR repository and sha256 digest.
 3. Save, then **Версии и деплой → Проверить готовность**. It reads AWS identity, CDKToolkit, Secrets Manager
    secret/version metadata, image existence and worker compatibility; it does not invoke models, publish images
    or provision infrastructure. Missing artifacts are explicit failures, not dummy defaults.
 4. **Получить теги**, select a compatible verified release and **Подготовить план**. The panel archives
-   that exact source, builds hash-locked Linux dependencies without Apple roots, synthesizes both
+   that exact source, builds hash-locked Linux dependencies, synthesizes both
    stacks, verifies the expected account/region and JWT routes, and runs a non-mutating diff.
 5. Review IAM/resource changes and **Развернуть** with the existing project/tag confirmation. Plans
    expire after one hour and cannot be reused/edited. Configuration, source artifacts or AWS baseline
    changes require a fresh plan. This does not create your user or subscribe an email to SNS.
 
-Existing installed stacks cannot be silently excluded by changing modes/audio options. Moving from
-this stage to the subscription stage requires a reviewed migration, not a mode toggle and deletion.
+Existing installed stacks cannot be silently excluded by changing the audio option.
 
 ## Google OAuth client for the operator pool
 

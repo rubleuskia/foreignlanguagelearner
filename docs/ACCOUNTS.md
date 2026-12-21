@@ -25,7 +25,7 @@ Per profile (guest and each Google account separately):
 - learning preferences in UserDefaults with prefixes `source-language.`, `learning.` and `onboarding.`.
 
 Shared by the device: interface language, reader appearance (`reader.*`), the personal OpenAI key, translation
-model/prompt settings, the account's cloud session, cloud alignment jobs, the Apple/subscription cloud session,
+model/prompt settings, the account's cloud session, cloud alignment jobs,
 diagnostics and the content caches (catalog, word explanations).
 
 Layout: guest keeps the original locations (`Application Support/default.store`, `Application Support/Library`, …);

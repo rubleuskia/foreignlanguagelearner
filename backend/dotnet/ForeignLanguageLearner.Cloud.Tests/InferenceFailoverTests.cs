@@ -3,7 +3,7 @@ using System.Text.Json;
 using ForeignLanguageLearner.Cloud;
 using Xunit;
 
-namespace ForeignLanguageLearner.Translation.Tests;
+namespace ForeignLanguageLearner.Cloud.Tests;
 
 public sealed class InferenceFailoverTests
 {

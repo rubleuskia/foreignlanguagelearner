@@ -23,15 +23,14 @@ namespace ForeignLanguageLearner.Infrastructure;
 // with the construct ID it had before the stack was split. A Construct would add a path segment and change every CloudFormation
 // logical ID, which would make CloudFormation replace the retained table, bucket and VPC on the next deploy.
 
-/// <summary>Authentication mode of an alignment deployment: public test, paid accounts or the single operator.</summary>
-internal sealed record AlignmentMode(CloudFoundationStack? Paid, OperatorStack? Operator)
+/// <summary>Authentication mode of an alignment deployment: the capability-authorized public test or the single operator.</summary>
+internal sealed record AlignmentMode(OperatorStack? Operator)
 {
-    public string BackendTag => Operator is not null ? "alignment-operator-v1" : Paid is not null ? "alignment-account-v2" : "alignment-v1";
+    public string BackendTag => Operator is not null ? "alignment-operator-v1" : "alignment-v1";
     public bool IsOperator => Operator is not null;
-    public bool IsPaid => Paid is not null;
-    public bool IsPublic => Paid is null && Operator is null;
-    public string AcceptNewJobs => Paid?.Common["ACCEPT_ALIGNMENTS"] ?? (Operator is null ? "true" : "false");
-    public IReadOnlyDictionary<string, string> Common => Paid?.Common ?? Operator?.Common ?? new Dictionary<string, string>();
+    public bool IsPublic => Operator is null;
+    public string AcceptNewJobs => Operator is null ? "true" : "false";
+    public IReadOnlyDictionary<string, string> Common => Operator?.Common ?? new Dictionary<string, string>();
     public Amazon.CDK.AWS.SNS.ITopic? AlarmTopic => Operator?.Alarms;
 }
 
@@ -190,7 +189,6 @@ internal sealed class AlignmentLambdaFactory(Stack scope, Code code, AlignmentMo
             ["ALIGNMENT_TABLE"] = storage.Table.TableName, ["ALIGNMENT_BUCKET"] = storage.Bucket.BucketName,
             ["ECS_CLUSTER_ARN"] = network.Cluster.ClusterArn, ["BACKEND_TAG"] = mode.BackendTag, ["ACCEPT_NEW_JOBS"] = mode.AcceptNewJobs,
         };
-        if (mode.IsPaid) environment["PAID_ALIGNMENT"] = "true";
         if (mode.IsOperator) environment["OPERATOR_ALIGNMENT_PILOT"] = "pl-300-v1";
         return environment;
     }
@@ -325,7 +323,7 @@ internal sealed record AlignmentFunctionsProps
     public required AlignmentMode Mode { get; init; }
 }
 
-/// <summary>The API and reconciler Lambdas with their permissions, the reconcile schedule and the paid-account grants.</summary>
+/// <summary>The API and reconciler Lambdas with their permissions and the reconcile schedule.</summary>
 internal sealed class AlignmentFunctions
 {
     public Function Api { get; }
@@ -339,7 +337,6 @@ internal sealed class AlignmentFunctions
         Finalizer = props.Finalizer;
 
         Api = props.Lambdas.Create("ApiHandler", "ApiLogs", "Api", 28, workflow.VersionArn);
-        if (mode.Paid is { } paid) Api.AddToRolePolicy(AlignmentPolicy.Statement(["cognito-idp:AdminGetUser"], [paid.Pool.UserPoolArn]));
         mode.Operator?.Table.GrantReadWriteData(Api);
         storage.GrantReadWrite(Api);
         Api.AddToRolePolicy(AlignmentPolicy.Statement(["states:StartExecution"], [workflow.VersionArn]));
@@ -355,21 +352,10 @@ internal sealed class AlignmentFunctions
         Reconciler.AddToRolePolicy(AlignmentPolicy.Statement(["ecs:DescribeTasks"],
             [$"arn:{scope.Partition}:ecs:{scope.Region}:{scope.Account}:task/{props.Network.Cluster.ClusterName}/*"]));
         new Rule(scope, "ReconcileSchedule", new RuleProps { Schedule = Schedule.Rate(Duration.Minutes(5)), Targets = [new LambdaTarget(Reconciler)] });
-
-        if (mode.Paid is { } account)
-            foreach (var target in All)
-            {
-                account.Accounts.GrantReadData(target);
-                account.Subscriptions.GrantReadData(target);
-                account.Usage.GrantReadWriteData(target);
-            }
     }
-
-    public IEnumerable<IFunction> All => [Api, Finalizer, Reconciler];
 }
 
-/// <summary>HTTP routes of the alignment API: a dedicated throttled API for the public test, JWT-protected <c>/v2</c> routes on
-/// the paid account API, and none in operator mode.</summary>
+/// <summary>HTTP routes of the alignment API: a dedicated throttled API for the public test and none in operator mode.</summary>
 internal sealed class AlignmentHttpRoutes
 {
     private static readonly (HttpMethod Method, string Path)[] Routes =
@@ -384,20 +370,13 @@ internal sealed class AlignmentHttpRoutes
 
     public AlignmentHttpRoutes(Stack scope, IFunction handler, AlignmentMode mode)
     {
-        Api = mode.Operator?.Api ?? mode.Paid?.Api ?? new HttpApi(scope, "HttpApi", new HttpApiProps { CreateDefaultStage = true });
+        Api = mode.Operator?.Api ?? new HttpApi(scope, "HttpApi", new HttpApiProps { CreateDefaultStage = true });
         if (mode.IsPublic && Api.DefaultStage?.Node.DefaultChild is CfnStage stage)
             stage.DefaultRouteSettings = new CfnStage.RouteSettingsProperty { ThrottlingBurstLimit = 20, ThrottlingRateLimit = 10 };
         var integration = new HttpLambdaIntegration("ApiIntegration", handler);
         if (mode.IsOperator) return;
         foreach (var (method, path) in Routes)
-        {
-            if (mode.Paid is not { } paid) Api.AddRoutes(new AddRoutesOptions { Path = path, Methods = [method], Integration = integration });
-            else new HttpRoute(scope, $"{method}{path}", new HttpRouteProps
-            {
-                HttpApi = Api, RouteKey = HttpRouteKey.With(path.Replace("/v1/", "/v2/", StringComparison.Ordinal), method),
-                Authorizer = paid.Authorizer, AuthorizationScopes = [CloudFoundationStack.ScopeName], Integration = integration,
-            });
-        }
+            Api.AddRoutes(new AddRoutesOptions { Path = path, Methods = [method], Integration = integration });
     }
 }
 

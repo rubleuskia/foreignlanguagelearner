@@ -2,7 +2,7 @@
 
 Implemented for the next operator release; this document does not claim an AWS deployment or
 long-book acoustic acceptance. Open Library → + → Cloud alignment. Sign in using the existing
-operator/library credentials in Settings. Apple subscription credentials remain separate.
+operator/library credentials in Settings.
 
 ## Files and wizard
 

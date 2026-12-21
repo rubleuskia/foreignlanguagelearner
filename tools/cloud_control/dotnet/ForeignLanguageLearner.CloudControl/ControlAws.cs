@@ -77,7 +77,7 @@ internal sealed class ControlAws(string root, ControlConfig config)
     public async Task<StackStatusReport> Status()
     {
         var snapshot = await Snapshot();
-        var selected = config.IsOperator ? config.ExpectedStacks() : ControlConfig.Stacks[..4];
+        var selected = config.ExpectedStacks();
         var alarms = new List<string>();
         foreach (var row in snapshot.Where(row => row.Status != "NOT_DEPLOYED"))
             alarms.AddRange((await Resources(row.Name)).Where(item => item.ResourceType == "AWS::CloudWatch::Alarm")
@@ -89,7 +89,7 @@ internal sealed class ControlAws(string root, ControlConfig config)
             foreach (var alarm in response.Alarms ?? [])
                 values.Add(new AlarmState(Required(alarm.AlarmName, "AlarmName"), Required(alarm.StateValue, "StateValue")));
         }
-        return new StackStatusReport(config.Account, ControlConfig.Region, config.Mode,
+        return new StackStatusReport(config.Account, ControlConfig.Region,
             snapshot.Where(stack => selected.Contains(stack.Name) || stack.Status != "NOT_DEPLOYED").ToArray(), values, Stamp());
     }
 
@@ -97,22 +97,19 @@ internal sealed class ControlAws(string root, ControlConfig config)
     {
         var cases = new List<IReadinessCase>();
         await Check("Доступ к проекту AWS", Identity);
-        await Check("Параметры выбранного этапа", () => { config.DeploymentContext(); return Task.FromResult("Настройки заполнены"); });
+        await Check("Параметры развёртывания", () => { config.DeploymentContext(); return Task.FromResult("Настройки заполнены"); });
         await Check("Подготовка AWS для CDK", Bootstrap);
-        if (config.IsOperator)
+        await Check("OpenAI: секрет для серверного API", async () =>
         {
-            await Check("OpenAI: секрет для серверного API", async () =>
-            {
-                await Identity();
-                var arn = config.Context.GetValueOrDefault("openaiSecretArn") ?? throw new ControlError("Укажите ARN секрета OpenAI.");
-                var response = await Cli.Json<SecretDescription>("secretsmanager", "describe-secret", "--secret-id", arn);
-                if (response.DeletedDate is not null || !(response.VersionIdsToStages ?? new Dictionary<string, IReadOnlyList<string>?>())
-                        .Any(field => field.Value?.Contains("AWSCURRENT") == true))
-                    throw new ControlError("У секрета OpenAI нет активной версии AWSCURRENT.");
-                return "Версия AWSCURRENT найдена.";
-            });
-        }
-        if (config.AudioEnabled || config.PaidAudioEnabled)
+            await Identity();
+            var arn = config.Context.GetValueOrDefault("openaiSecretArn") ?? throw new ControlError("Укажите ARN секрета OpenAI.");
+            var response = await Cli.Json<SecretDescription>("secretsmanager", "describe-secret", "--secret-id", arn);
+            if (response.DeletedDate is not null || !(response.VersionIdsToStages ?? new Dictionary<string, IReadOnlyList<string>?>())
+                    .Any(field => field.Value?.Contains("AWSCURRENT") == true))
+                throw new ControlError("У секрета OpenAI нет активной версии AWSCURRENT.");
+            return "Версия AWSCURRENT найдена.";
+        });
+        if (config.AudioEnabled)
             await Check("Образ обработчика аудио", async () =>
             {
                 var image = await Worker(config.AudioEnabled);
@@ -204,7 +201,7 @@ internal sealed class ControlAws(string root, ControlConfig config)
 
     public static string Endpoint(IEnumerable<StackSnapshot> snapshot)
     {
-        var output = snapshot.Where(row => row.Status != "NOT_DEPLOYED" && row.Name is ControlConfig.Operator or ControlConfig.Foundation)
+        var output = snapshot.Where(row => row.Status != "NOT_DEPLOYED" && row.Name == ControlConfig.Operator)
             .Select(row => row.Outputs.GetValueOrDefault("ApiUrl")).FirstOrDefault(uri => uri is not null);
         if (!Uri.TryCreate(output, UriKind.Absolute, out var url) || url.Scheme != "https" || url.Port != 443 ||
             url.UserInfo.Length != 0 || url.Query.Length != 0 || url.Fragment.Length != 0 || url.AbsolutePath != "/" ||
@@ -253,7 +250,6 @@ internal sealed record StackSnapshot
 internal sealed record StackStatusReport(
     [property: JsonPropertyName("account_id")] string AccountId,
     [property: JsonPropertyName("region")] string Region,
-    [property: JsonPropertyName("deployment_mode")] string DeploymentMode,
     [property: JsonPropertyName("stacks")] IReadOnlyList<StackSnapshot> Stacks,
     [property: JsonPropertyName("alarms")] IReadOnlyList<AlarmState> Alarms,
     [property: JsonPropertyName("checked_at")] string CheckedAt)

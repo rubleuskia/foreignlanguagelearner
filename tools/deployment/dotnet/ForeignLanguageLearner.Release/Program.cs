@@ -9,10 +9,6 @@ try
     {
         case ["package-exam-web"]:
             return await LambdaPackage.ExamWeb(root);
-        case ["package-billing", .. var options]:
-            return await LambdaPackage.Billing(root, options);
-        case ["package-translation", "--output", var archive]:
-            return await LambdaPackage.Translation(root, archive);
         case ["package-operator", "--output", var archive]:
             return await LambdaPackage.Operator(root, archive);
         case ["package-alignment", "--output", var archive]:
@@ -38,8 +34,6 @@ try
             return await OperatorLogin.Run(options);
         case ["prepare-book-library", var source, var destination]:
             return await BookLibrary.Prepare(source, destination, Path.Combine(root, "App/Resources/BookLibraryMetadata.json"));
-        case ["configure-cloud-ios", .. var options]:
-            return CloudIosConfiguration.Run(root, options);
         case ["ios-ci", var action, .. var options]:
             var iosArguments = new List<string>(options);
             var unitOnly = iosArguments.Remove("--unit-only");
@@ -73,9 +67,9 @@ try
             Console.Error.WriteLine("""
                 Usage: ForeignLanguageLearner.Release <command> [options]
                 Commands:
-                  package-exam-web, package-billing, package-translation, package-operator, package-alignment
+                  package-exam-web, package-operator, package-alignment
                   alignment-image, alignment-benchmark-local, alignment-benchmark-aws, cleanup-alignment-benchmark
-                  operator-login, prepare-book-library, configure-cloud-ios, cloud-releases
+                  operator-login, prepare-book-library, cloud-releases
                   test-cloud, ci-coverage, tag-verified-main, ios-ci, ios-ci-gate, ios-signing-install, ios-signing-clean
                 """);
             return 2;

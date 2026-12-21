@@ -609,65 +609,14 @@
 
 
 // Optional cloud account and subscriptions
-"Cloud account" = "Konto w chmurze";
-"Subscription" = "Subskrypcja";
-"Cloud subscriptions are not configured in this build." = "Subskrypcje w chmurze nie są skonfigurowane w tej wersji.";
-"Sign in to use your subscription." = "Zaloguj się, aby korzystać z subskrypcji.";
-"The cloud account changed. Open the request again after signing in." = "Konto w chmurze się zmieniło. Po zalogowaniu otwórz zapytanie ponownie.";
-"Confirm deletion with the Apple account used for cloud sign-in. If accounts do not match, contact support." = "Potwierdź usunięcie kontem Apple użytym do logowania. Jeśli konta się nie zgadzają, skontaktuj się z pomocą techniczną.";
-"An active subscription is required. Restore purchases or check your account." = "Wymagana jest aktywna subskrypcja. Przywróć zakupy lub sprawdź konto.";
-"This purchase belongs to another app account. Sign in to the original account or contact support." = "Ten zakup należy do innego konta w aplikacji. Zaloguj się na pierwotne konto lub skontaktuj się z pomocą techniczną.";
-"Your allowance or the service capacity is currently unavailable. Check your subscription and try later." = "Limit zapytań lub moc usługi są obecnie niedostępne. Sprawdź subskrypcję i spróbuj później.";
 "The provider may have processed this request. It will not be sent again automatically. Your allowance was released." = "Dostawca mógł już przetworzyć to zapytanie. Nie zostanie ono wysłane ponownie automatycznie. Zapytanie nie zostało odliczone od limitu.";
 "This cloud result has expired. Select the text again to make a new request." = "Wynik z chmury wygasł. Zaznacz tekst ponownie, aby utworzyć nowe zapytanie.";
-"The cloud request failed. Your allowance was released." = "Zapytanie do chmury nie powiodło się. Nie zostało odliczone od limitu.";
-"The request was cancelled before processing." = "Zapytanie anulowano przed przetworzeniem.";
-"Apple is waiting for purchase approval. You do not need to buy again." = "Apple czeka na zatwierdzenie zakupu. Nie musisz kupować ponownie.";
-"Your purchase is waiting for activation. Retry activation or restore purchases; do not buy again." = "Zakup czeka na aktywację. Ponów aktywację lub przywróć zakupy. Nie kupuj ponownie.";
-"The cloud service is temporarily unavailable. Try again later." = "Usługa w chmurze jest tymczasowo niedostępna. Spróbuj później.";
-"Check subscription" = "Sprawdź subskrypcję";
-"Available translations: %d of %d" = "Dostępne tłumaczenia: %d z %d";
-"Allowance resets" = "Odnowienie limitu";
-"Retry activation" = "Ponów aktywację";
-"Restore purchases" = "Przywróć zakupy";
-"Refresh subscription" = "Odśwież status subskrypcji";
-"Cloud requests" = "Zapytania do chmury";
-"Manage Apple subscription" = "Zarządzaj subskrypcją Apple";
 "Sign out" = "Wyloguj się";
-"Delete cloud account" = "Usuń konto w chmurze";
-"Sign in with Apple" = "Zaloguj się przez Apple";
-"Use subscription for translations" = "Używaj subskrypcji do tłumaczeń";
-"Privacy" = "Prywatność";
-"Terms" = "Warunki";
-"Support" = "Pomoc";
-"Delete cloud account?" = "Usunąć konto w chmurze?";
-"Delete and confirm with Apple" = "Usuń z potwierdzeniem Apple";
-"Delete and revoke Apple access manually" = "Usuń i ręcznie cofnij dostęp Apple";
-"Your local books and saved dictionary stay on this device. This does not cancel your Apple subscription. Confirm with Apple to revoke sign-in consent, or delete cloud data and revoke access manually using the provided instructions." = "Książki i zapisany słownik pozostaną na urządzeniu. Subskrypcja Apple nie zostanie anulowana. Potwierdź przez Apple, aby cofnąć zgodę na logowanie, lub usuń dane z chmury i cofnij dostęp ręcznie według instrukcji.";
-"Your cloud account was deleted. Use the Apple instructions below to revoke sign-in access manually." = "Konto w chmurze zostało usunięte. Cofnij ręcznie dostęp do logowania według poniższej instrukcji Apple.";
-"Revoke Apple sign-in manually" = "Instrukcja cofania dostępu Apple";
-"Waiting can be stopped without cancelling provider work. Refresh resumes the existing request. Results remain available for 24 hours. Starting a new request may use allowance again." = "Możesz przerwać czekanie, ale dostawca może kontynuować przetwarzanie. Odświeżenie wraca do tego samego zapytania. Wyniki są dostępne przez 24 godziny. Nowe zapytanie może ponownie wykorzystać limit.";
-"Word explanation" = "Objaśnienie słowa";
-"Cancel before processing" = "Anuluj przed przetworzeniem";
-"Refresh request" = "Odśwież zapytanie";
-"Allow a new request" = "Zezwól na nowe zapytanie";
-"Allow a new request?" = "Zezwolić na nowe zapytanie?";
-"The next translation of this input will have a new request key and may use allowance again. Existing saved dictionary content is unchanged." = "Następne tłumaczenie tego tekstu będzie nowym zapytaniem i może ponownie wykorzystać limit. Zapisane wpisy słownika się nie zmienią.";
-"accepted" = "Czeka na przetworzenie";
-"running" = "Przetwarzanie";
-"succeeded" = "Gotowe";
-"failed" = "Błąd";
-"outcome_unknown" = "Wynik nieznany";
-"cancelled" = "Anulowano";
-
-"The next translation of this text will be a new request and may use allowance again. Existing saved dictionary content is unchanged." = "Następne tłumaczenie tego tekstu będzie nowym zapytaniem i może ponownie wykorzystać limit. Zapisane wpisy słownika się nie zmienią.";
-
-"Monthly translation allowance: %d" = "Tłumaczenia na miesiąc: %d";
-
-"New subscriptions are currently unavailable. You can still restore purchases and recover existing results." = "Nowe subskrypcje są obecnie niedostępne. Nadal możesz przywrócić zakupy i odzyskać istniejące wyniki.";
 
 
-"Cloud sign-in could not be verified. Sign in again with the same Apple account or contact support." = "Nie udało się zweryfikować logowania do chmury. Zaloguj się ponownie tym samym kontem Apple lub skontaktuj się z pomocą techniczną.";
+
+
+
 
 "No dictionary phrases with available audio and a saved translation." = "W słowniku nie ma fraz z dostępnym audio i zapisanym tłumaczeniem.";
 
@@ -875,7 +824,6 @@
 "Unlock your device to load the exam catalog." = "Odblokuj urządzenie, aby wczytać katalog egzaminów.";
 "The exam catalog uses an unsupported format." = "Katalog egzaminów ma nieobsługiwany format.";
 "The account changed. Refresh the exam catalog." = "Konto się zmieniło. Odśwież katalog egzaminów.";
-"Sign in using the selected translation provider in Settings." = "Zaloguj się przez wybranego dostawcę tłumaczeń w Ustawieniach.";
 "Exam service unavailable (%@)." = "Usługa egzaminów jest niedostępna (%@).";
 
 "Reading options" = "Opcje czytania";
@@ -1047,14 +995,10 @@
 "Sign-in returned an unexpected response. Try again." = "Logowanie zwróciło nieoczekiwaną odpowiedź. Spróbuj ponownie.";
 
 // Contextual translation through the account backend
-"Via your account" = "Przez twoje konto";
-"Via subscription" = "Przez subskrypcję";
 "Google account" = "Konto Google";
-"Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours." = "Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI. Udany wynik można odzyskać przez 24 godziny.";
 "Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it." = "Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI. Aby z tego korzystać, zaloguj się przez Google na górze Ustawień.";
 "Sign in to your account in Settings to use contextual translation." = "Zaloguj się na konto w Ustawieniach, aby korzystać z tłumaczenia kontekstowego.";
 "This account does not have access to contextual translation." = "To konto nie ma dostępu do tłumaczenia kontekstowego.";
 "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Tekst książek, audio, napisy i synchronizacje nie są uwzględnione. Na nowym telefonie zaloguj się ponownie na konto.";
 "Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI." = "Zwykłe tłumaczenie na rosyjski korzysta z pakietów językowych Apple. Pierwsze żądanie może wymagać ich pobrania. Analiza kontekstu w chmurze jest opcjonalna, wymaga zalogowania na konto i przesyła zaznaczoną frazę z ograniczonym kontekstem przez nasz serwer do OpenAI.";
-"Subscriptions provide contextual translations and word explanations. Your local library remains on this device. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing." = "Subskrypcja zapewnia tłumaczenia kontekstowe i objaśnienia słów. Lokalna biblioteka pozostaje na tym urządzeniu. Płatność i automatyczne odnawianie obsługuje Apple, dopóki nie anulujesz subskrypcji w jej ustawieniach. Limit odnawia się na początku każdego miesiąca według UTC, także w planach rocznych, i obejmuje żądania w trakcie przetwarzania.";
 "You have used all free contextual translation requests." = "Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.";

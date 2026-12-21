@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Globalization;
 using Amazon;
 using Amazon.CognitoIdentityProvider;
 using Amazon.DynamoDBv2;
@@ -13,8 +12,7 @@ using ForeignLanguageLearner.Cloud;
 var region = RegionEndpoint.EUNorth1;
 using var dynamo = new AmazonDynamoDBClient(region);
 using var s3 = new AmazonS3Client(region);
-var paid = Environment.GetEnvironmentVariable("PAID_ALIGNMENT") == "true";
-var repository = new AlignmentRepository(dynamo, Required("ALIGNMENT_TABLE"), paid ? Required("ACCOUNTS_TABLE") : null, paid ? Required("USAGE_TABLE") : null);
+var repository = new AlignmentRepository(dynamo, Required("ALIGNMENT_TABLE"));
 var storage = new AlignmentArtifacts(s3, Required("ALIGNMENT_BUCKET"));
 var completion = new AlignmentCompletion(repository, storage, TimeProvider.System);
 switch (CloudLambda.Handler)
@@ -48,27 +46,7 @@ switch (CloudLambda.Handler)
                 try
                 {
                     string? owner = null;
-                    PaidAlignmentAccess? access = null;
-                    if (paid)
-                    {
-                        var accounts = Required("ACCOUNTS_TABLE");
-                        var identity = new CognitoIdentity(cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), Required("JWT_SCOPE"),
-                            Required("USER_POOL_ID"), async (subject, ct) =>
-                            {
-                                var row = await dynamo.GetItemAsync(new Amazon.DynamoDBv2.Model.GetItemRequest
-                                {
-                                    TableName = accounts, ConsistentRead = true,
-                                    Key = new() { ["user_id"] = new Amazon.DynamoDBv2.Model.AttributeValue { S = subject } },
-                                }, ct);
-                                return long.TryParse(row.Item?.GetValueOrDefault("valid_after")?.N, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-                                    ? value : null;
-                            });
-                        owner = (await identity.Authenticate(request, token)).UserId;
-                        var policy = CloudPolicy.Load(Required("CLOUD_POLICY"), enabled: false, alignmentEnabled: true);
-                        access = new PaidAlignmentAccess(dynamo, accounts, Required("SUBSCRIPTIONS_TABLE"), Required("USAGE_TABLE"),
-                            Required("APPLE_ENVIRONMENT"), policy, owner);
-                    }
-                    else if (pilot)
+                    if (pilot)
                     {
                         var identity = new CognitoIdentity(cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
                         owner = await identity.AuthenticateOperator(request, Required("OPERATOR_GROUP"), token);
@@ -77,24 +55,24 @@ switch (CloudLambda.Handler)
                     var path = request.RawPath;
                     var route = request.Route ?? (path is not null && id is not null
                         ? method + " " + path.Replace($"/alignments/{id}", "/alignments/{id}", StringComparison.Ordinal) : method + " " + path);
-                    var prefix = paid ? "/v2/alignments" : "/v1/alignments";
+                    const string prefix = "/v1/alignments";
                     var target = route.Split(' ', 2).Last();
                     if (!(target == prefix || target == prefix + "/{id}" || target.StartsWith(prefix + "/{id}/", StringComparison.Ordinal)))
                         throw AlignmentRequest.NotFound();
-                    var (status, body) = await api.Handle(request, route, owner, access, token);
+                    var (status, body) = await api.Handle(request, route, owner, token);
                     return Response(status, body);
                 }
                 catch (AlignmentError error) { return Error(error.Code, error.Status, error.Explanation, error.RetryAfter); }
                 catch (CloudException error) { return Error(error.Code, error.Status, error.Code == "INVALID_JSON" ? "Request body must be valid JSON." : null); }
                 catch (Exception) when (!token.IsCancellationRequested)
                 {
-                    return Error(paid ? "BILLING_TEMPORARILY_UNAVAILABLE" : "INFRASTRUCTURE_FAILURE", paid ? 503 : 500, "Alignment service failed.");
+                    return Error("INFRASTRUCTURE_FAILURE", 500, "Alignment service failed.");
                 }
 
                 GatewayResponse Error(string code, int status, string? explanation, int? retry = null) =>
-                    AlignmentGateway.Error(paid, id, code, status, explanation, retry);
+                    AlignmentGateway.Error(id, code, status, explanation, retry);
 
-                GatewayResponse Response(int status, AlignmentResponse body) => AlignmentGateway.Response(paid, status, body);
+                GatewayResponse Response(int status, AlignmentResponse body) => AlignmentGateway.Response(status, body);
             }));
         }
         break;

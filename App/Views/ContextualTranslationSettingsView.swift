@@ -4,7 +4,6 @@ struct ContextualTranslationSettingsView: View {
     @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey)
     private var cloudAnalysisEnabled = false
-    @AppStorage(CloudProviderMode.key) private var providerMode = CloudProviderMode.account.rawValue
 
     var body: some View {
         Form { Group {
@@ -21,9 +20,7 @@ struct ContextualTranslationSettingsView: View {
             Section("Contextual translation") {
                 Toggle("Enable cloud analysis", isOn: $cloudAnalysisEnabled)
                     .accessibilityIdentifier("settings.cloud-analysis")
-                Text(AppLanguage.text(providerMode == CloudProviderMode.subscription.rawValue
-                    ? "Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours."
-                    : "Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it."))
+                Text(AppLanguage.text("Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it."))
                     .font(.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("settings.provider-description")
             }

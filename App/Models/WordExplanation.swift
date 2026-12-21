@@ -29,8 +29,6 @@ struct WordExplanationInput: Codable, Hashable, Sendable {
     let selectionLengthUTF16: Int
     let sourceLanguage: String
     let targetLanguage: String
-    /// The route snapshot of a request; not part of the cache key's encoded input.
-    var execution: CloudProviderMode? = nil
 
     private enum CodingKeys: String, CodingKey {
         case sourceWord, lemma, context, selectionLocationUTF16, selectionLengthUTF16, sourceLanguage, targetLanguage

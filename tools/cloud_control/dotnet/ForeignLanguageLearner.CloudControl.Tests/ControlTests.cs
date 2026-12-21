@@ -32,6 +32,12 @@ public sealed class ControlTests
         fixture = Configuration();
         fixture["context"]!["openaiSecretArn"] = "arn:aws:secretsmanager:eu-north-1:222222222222:secret:foreign-ABCDEF";
         Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+        fixture = Configuration();
+        fixture["deployment_mode"] = "subscription";
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+        fixture = Configuration();
+        fixture["policy_file"] = "/tmp/policy.json";
+        Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
     }
 
     [Fact]

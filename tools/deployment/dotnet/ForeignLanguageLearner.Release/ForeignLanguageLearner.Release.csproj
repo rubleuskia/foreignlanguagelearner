@@ -10,7 +10,6 @@
     <PackageReference Include="AWSSDK.ECR" Version="4.0.1" />
     <!-- Resolves `aws login` (login_session) profiles; without it the SDK cannot load the default profile. -->
     <PackageReference Include="AWSSDK.Signin" Version="4.0.0.1" />
-    <Compile Include="../../../../backend/dotnet/ForeignLanguageLearner.Billing/AppleTrustRoots.cs" Link="AppleTrustRoots.cs" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.Release.Tests" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.CloudControl" />
   </ItemGroup>

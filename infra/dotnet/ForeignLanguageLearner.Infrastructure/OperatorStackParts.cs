@@ -114,6 +114,14 @@ internal sealed class OperatorHttpApi
         (HttpMethod.POST, "/v1/listening-choices"), (HttpMethod.GET, "/v1/requests/{id}"), (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
     ];
 
+    /// <summary>Exam assessment routes served by the operator handler next to the exam routes of <see cref="ExamWebStack.Routes"/>.</summary>
+    private static readonly (HttpMethod Method, string Path)[] AssessmentRoutes =
+    [
+        (HttpMethod.GET, "/v1/exam-attempts/{id}/assessment/{task_id}"),
+        (HttpMethod.POST, "/v1/exam-attempts/{id}/assessment/{task_id}"),
+        (HttpMethod.POST, "/v1/exam-assessments"),
+    ];
+
     /// <summary>Anonymous routes. The handler serves only whitelisted free books on them.</summary>
     private static readonly (HttpMethod Method, string Path)[] PublicRoutes =
     [
@@ -135,7 +143,7 @@ internal sealed class OperatorHttpApi
     public void AddRoutes(Function handler)
     {
         var integration = new HttpLambdaIntegration("OperatorIntegration", handler);
-        foreach (var (method, path) in ExamWebStack.Routes.Concat(CloudTranslationStack.AssessmentRoutes).Concat(Routes))
+        foreach (var (method, path) in ExamWebStack.Routes.Concat(AssessmentRoutes).Concat(Routes))
             Api.AddRoutes(new AddRoutesOptions
             {
                 Path = path, Methods = [method], Authorizer = Authorizer, AuthorizationScopes = [OperatorStack.ScopeName], Integration = integration,

@@ -1,3 +1,22 @@
+## 2026-12-21 — Remove the subscription backend and the app's subscription client (decision recorded in DECISIONS.md)
+
+- Backend: deleted the never-deployed `Translation` and `Billing` projects and tests, the subscription policy
+  (`policy.example.json`, `CloudPolicy`, products and allowances), Apple identity and webhook code and the paid
+  alignment routes (`/v2`, reservations, settlement). Shared code used by the account backend stays in `Cloud`
+  (prompts, `TranslationProtocol`, OpenAI failover, Cognito identity); its tests moved to `Cloud.Tests`.
+- Infra: deleted the `CloudFoundation`, `CloudTranslation`, `CloudBilling` stacks and `CloudAssembly`; alignment
+  keeps the operator and public modes; the exam assessment routes moved to the operator stack.
+- Tools: Release drops `package-billing`, `package-translation` and `configure-cloud-ios`; Cloud Control deploys
+  only the operator stacks (`deployment_mode` accepts only `operator`, `openaiSecretArn` is required).
+- App: deleted the subscription route, StoreKit purchases, Apple cloud sign-in, cloud request ledger and the
+  cloud account screens. Cognito sign-in moved to `CognitoLogin.swift` (`CognitoPKCE`, `CognitoLoginError`) and
+  keeps the empty-fragment fix. Word explanation cache version is `word-explanation-v4`.
+- Docs: removed `PAID_CLOUD_BACKEND_PLAN.md` and `PAID_CLOUD_OPERATIONS.md`; stage 2 in `CLOUD_ROLLOUT.md` and
+  the paid-service checklist item now say the paid service is to be designed again.
+- Verification: the solution builds without warnings; .NET tests pass with DynamoDB Local (ExamDigitizer's two
+  `pdfinfo` tests need poppler, unrelated); iOS unit tests and the cloud settings, library, account and word
+  explanation UI suites pass on the simulator; the device Debug build compiles. Nothing deployed.
+
 ## 2026-12-21 — Polish interface language
 
 - App: Settings → Interface language now offers Polski next to Русский and English. `pl.lproj` covers every

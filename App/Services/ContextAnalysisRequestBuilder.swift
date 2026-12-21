@@ -87,7 +87,6 @@ struct ContextAnalysisRequestBuilder {
             contextWasReduced: request.contextWasReduced || fragment.wasReduced,
             sourceLanguage: request.sourceLanguage,
             targetLanguage: request.targetLanguage,
-            execution: request.execution,
             translationOnly: request.translationOnly
         )
     }

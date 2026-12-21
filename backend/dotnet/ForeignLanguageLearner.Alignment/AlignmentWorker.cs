@@ -28,7 +28,7 @@ public static class AlignmentWorker
         });
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(225));
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancelled.Token);
-        var repo = new AlignmentRepository(dynamo, Required("ALIGNMENT_TABLE"), null, null);
+        var repo = new AlignmentRepository(dynamo, Required("ALIGNMENT_TABLE"));
         var storage = new AlignmentArtifacts(s3, Required("ALIGNMENT_BUCKET"));
         var worker = new AlignmentAttempt(repo, storage, Required("MODEL_DIR"), Required("WORKER_IMAGE_DIGEST"),
             Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT_PILOT") == "pl-300-v1", TimeProvider.System);

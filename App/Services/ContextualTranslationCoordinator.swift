@@ -83,7 +83,6 @@ final class ContextualTranslationCoordinator {
     }
 
     private(set) var status: ContextualTranslationStatus = .idle
-    private(set) var execution: CloudProviderMode?
     private var request: Request?
     private var modelContext: ModelContext?
     private var contextTask: Task<Void, Never>?
@@ -122,8 +121,6 @@ final class ContextualTranslationCoordinator {
             status = .failed(ContextAnalysisError.unknown.userMessage)
             return
         }
-        analysisRequest.execution = .current
-        execution = analysisRequest.execution
         request = snapshot
         status = .translatingContext
         contextTask = Task { [weak self] in

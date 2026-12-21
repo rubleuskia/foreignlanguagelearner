@@ -31,7 +31,7 @@ internal sealed partial class ExamWebStack : Stack
     public const string AdminGroupName = "exam-admins";
 
     // Admin-only routes: the Lambda additionally requires AdminGroupName in cognito:groups.
-    // CloudTranslationStack and OperatorStack reuse Routes, never AdminRoutes.
+    // OperatorStack reuses Routes, never AdminRoutes.
     internal static readonly (HttpMethod Method, string Path)[] AdminRoutes =
     [
         (HttpMethod.GET, "/v1/admin/session"),

@@ -11,9 +11,6 @@ var environment = new Amazon.CDK.Environment
 };
 switch (args)
 {
-    case ["cloud"]:
-        CloudAssembly.Define(app, new StackProps { Env = environment });
-        break;
     case ["exam-web"]:
         _ = new ExamWebStack(app, "ForeignLanguageLearnerExamWebTest", new StackProps
         {
@@ -35,7 +32,7 @@ switch (args)
         BenchmarkAssembly.Define(app);
         break;
     default:
-        throw new ArgumentException("Supply exam-web, cloud, alignment, operator or benchmark");
+        throw new ArgumentException("Supply exam-web, alignment, operator or benchmark");
 }
 app.Synth();
 

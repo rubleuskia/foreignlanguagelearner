@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Amazon;
 using Amazon.ECS;
 using Amazon.Runtime;
@@ -23,64 +22,6 @@ public sealed class AdmissionTests
     private static readonly string Digest = new('a', 64);
 
     [LocalDynamoFact]
-    public async Task PaidJobsAreOwnedAndAdmissionIsReservedOnceThenRefundedOnExpiry()
-    {
-        await using var local = new LocalDynamo();
-        using var s3 = new Uploads();
-        using var step = new WorkflowClient();
-        using var ecs = new AmazonECSClient(new BasicAWSCredentials("test", "test"), RegionEndpoint.EUNorth1);
-        var table = await local.Create("jobs", "pk", "sk");
-        var accounts = await local.Create("accounts", "user_id");
-        var subscriptions = await local.Create("subscriptions", "chain_key");
-        var usage = await local.Create("usage", "counter_id");
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await local.Client.PutItemAsync(accounts, Item(new { user_id = "alice", state = "active", chain_ids = new[] { "chain" } }, CloudJsonOptions.Wire));
-        await local.Client.PutItemAsync(accounts, Item(new { user_id = "bob", state = "active" }, CloudJsonOptions.Wire));
-        await local.Client.PutItemAsync(subscriptions, Item(new
-        {
-            chain_key = "Sandbox#chain", user_id = "alice", status = "subscribed", product_id = "example",
-            verified_at = now, access_expires_at = now + 3600, revision = 1,
-        }, CloudJsonOptions.Wire));
-        var policy = new CloudPolicy("v1", new Dictionary<string, ProductAllowance> { ["example"] = new(0, 1) },
-            20, 2, 1, 10, "gpt-5-nano", 64, false, true);
-        var owner = Access("alice");
-        var repo = new AlignmentRepository(local.Client, table, accounts, usage);
-        var api = new AlignmentApi(repo, new AlignmentArtifacts(s3, "test"), new AlignmentWorkflow(step, ecs, Machine, "test"),
-            Machine, acceptsWork: true, pilot: false, TimeProvider.System);
-        var key = Guid.NewGuid().ToString();
-        var created = await api.Handle(Request(key), "POST /v2/alignments", "alice", owner, default);
-        var id = Assert.IsType<AlignmentCreateResponse>(created.Body).JobId;
-        Assert.Equal(201, created.Status);
-        Assert.Equal(200, (await api.Handle(Request(key), "POST /v2/alignments", "alice", owner, default)).Status);
-        Assert.Equal(1, s3.Starts);
-        Assert.Equal("NOT_FOUND", (await Assert.ThrowsAsync<AlignmentError>(() => api.Handle(Request(key, id), "GET /v2/alignments/{id}", "bob", Access("bob"), default))).Code);
-        var capped = await Assert.ThrowsAsync<CloudException>(() => api.Handle(Request(Guid.NewGuid().ToString()), "POST /v2/alignments", "alice", owner, default));
-        Assert.Equal("ADMISSION_LIMIT", capped.Code);
-        var job = (await repo.Get(id, default))!;
-        var reservation = job.PaidReservation!;
-        Assert.Equal(1, await Value(reservation.QuotaKey));
-        var expired = await repo.Expire(job, now + 86401, default);
-        Assert.Equal(JobStatus.Expired, expired.Status);
-        Assert.Equal(JobStatus.Expired, (await repo.Expire(expired, now + 86402, default)).Status);
-        Assert.Equal(0, await Value(reservation.QuotaKey));
-
-        PaidAlignmentAccess Access(string subject) => new(local.Client, accounts, subscriptions, usage, "Sandbox", policy, subject);
-
-        CloudRequest Request(string idem, string? job = null) => new(JsonSerializer.SerializeToElement(new
-        {
-            headers = new Dictionary<string, string> { ["Idempotency-Key"] = idem },
-            pathParameters = new { id = job },
-            body = $$$"""{"language":"pl","profile_id":"base-guided-v1","allow_untimed_words":false,"audio":{"size_bytes":20,"extension":"wav","sha256":"{{{Digest}}}"},"text":{"size_bytes":6,"sha256":"{{{Digest}}}"}}""",
-        }));
-
-        async Task<long> Value(string counter)
-        {
-            var value = await local.Client.GetItemAsync(usage, Item(new UsageCounterKey(counter), CloudJsonOptions.Wire), consistentRead: true);
-            return Item<UsageCounter>(value.Item, CloudJsonOptions.Wire).Value;
-        }
-    }
-
-    [LocalDynamoFact]
     public async Task CapabilityReplaysAndCompletedUploadsPinTheInputsToTheWorkflow()
     {
         await using var local = new LocalDynamo();
@@ -88,7 +29,7 @@ public sealed class AdmissionTests
         using var step = new WorkflowClient();
         using var ecs = new AmazonECSClient(new BasicAWSCredentials("test", "test"), RegionEndpoint.EUNorth1);
         var table = await local.Create("jobs", "pk", "sk");
-        var repo = new AlignmentRepository(local.Client, table, null, null);
+        var repo = new AlignmentRepository(local.Client, table);
         var api = new AlignmentApi(repo, new AlignmentArtifacts(s3, "test"), new AlignmentWorkflow(step, ecs, Machine, "test"),
             Machine, acceptsWork: true, pilot: false, TimeProvider.System);
         var body = new AlignmentCreateRequest
@@ -129,7 +70,7 @@ public sealed class AdmissionTests
             {
                 pathParameters = new { id = job }, body,
                 headers = new Dictionary<string, string?> { ["Authorization"] = $"Bearer {token ?? Token}", ["Idempotency-Key"] = key },
-            })), route, null, null, default);
+            })), route, null, default);
             return (status, response);
         }
     }
@@ -140,7 +81,7 @@ public sealed class AdmissionTests
         await using var local = new LocalDynamo();
         using var s3 = new Uploads();
         var table = await local.Create("jobs", "pk", "sk");
-        var repo = new AlignmentRepository(local.Client, table, null, null);
+        var repo = new AlignmentRepository(local.Client, table);
         var id = Guid.NewGuid().ToString();
         await local.Client.PutItemAsync(table, Item(new { pk = $"JOB#{id}", sk = "METADATA", job_id = id, status = "starting", revision = 1 },
             CloudJsonOptions.Wire));
@@ -175,10 +116,6 @@ public sealed class AdmissionTests
         if (code is null) Assert.Equal(limit, AlignmentAttempt.ValidateProbe(probe, limit));
         else Assert.Equal(code, Assert.Throws<WorkerError>(() => AlignmentAttempt.ValidateProbe(probe, limit)).Message);
     }
-
-    private sealed record UsageCounterKey([property: JsonPropertyName("counter_id")] string CounterId);
-
-    private sealed record UsageCounter([property: JsonPropertyName("value")] long Value);
 
     private sealed class Uploads() : AmazonS3Client(new AmazonS3Config
     {

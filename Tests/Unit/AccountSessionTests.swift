@@ -42,7 +42,7 @@ final class AccountSessionTests: XCTestCase {
     }
     func testLoginGoesStraightToGoogleWithPKCE() throws {
         let session = AccountSession(clientID: "client", store: LibraryMemoryStore(nil))
-        let pkce = try CloudPKCE()
+        let pkce = try CognitoPKCE()
         let url = pkce.loginURL(session.login)
         let query = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
         XCTAssertEqual(url.path, "/oauth2/authorize")
@@ -56,7 +56,29 @@ final class AccountSessionTests: XCTestCase {
         XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#")!, login: session.login), "C")
         XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#x")!, login: session.login))
         XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://operator/callback?error=access_denied&error_description=Denied&state=\(pkce.state)")!,
-            login: session.login)) { XCTAssertEqual(($0 as? CloudAPIError)?.detail, "access_denied: Denied") }
+            login: session.login)) { XCTAssertEqual($0 as? CognitoLoginError, .provider("access_denied: Denied")) }
+    }
+    func testPKCECallbackRequiresExactOriginStateAndSingleCode() throws {
+        let login = AccountSession(clientID: "client", store: LibraryMemoryStore(nil)).login
+        let pkce = try CognitoPKCE()
+        XCTAssertEqual(43, pkce.verifier.count); XCTAssertEqual(43, pkce.challenge.count)
+        XCTAssertNotEqual(pkce.verifier, pkce.challenge)
+        let query = URLComponents(url: pkce.loginURL(login), resolvingAgainstBaseURL: false)!.queryItems!
+        XCTAssertEqual(pkce.challenge, query.first(where: { $0.name == "code_challenge" })?.value)
+        let valid = URL(string: "fll://operator/callback?state=\(pkce.state)&code=test%2Bcode")!
+        XCTAssertEqual("test+code", try pkce.code(from: valid, login: login))
+        for url in ["fll://other/callback?state=\(pkce.state)&code=x", "fll://operator/other?state=\(pkce.state)&code=x",
+                    "fll://operator/callback?state=wrong&code=x", "fll://operator/callback?code=x",
+                    "fll://operator/callback?state=\(pkce.state)&code=x&code=y", "fll://operator/callback?state=\(pkce.state)&code=",
+                    "fll://operator/callback?state=\(pkce.state)&state=\(pkce.state)&code=x"] {
+            XCTAssertThrowsError(try pkce.code(from: URL(string: url)!, login: login), url) {
+                XCTAssertEqual($0 as? CognitoLoginError, .invalidCallback, url)
+            }
+        }
+    }
+    func testFormBodyIsSortedAndPercentEncoded() {
+        let body = String(data: CognitoLogin.form(["redirect_uri": "fll://operator/callback", "code": "a+b c"]), encoding: .utf8)
+        XCTAssertEqual(body, "code=a%2Bb%20c&redirect%5Furi=fll%3A%2F%2Foperator%2Fcallback")
     }
     func testAnyGoogleAccountSignsInWithItsGoogleSubjectAndGroups() async throws {
         for groups in [["operator"], []] {

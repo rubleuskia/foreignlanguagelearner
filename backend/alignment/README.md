@@ -33,7 +33,7 @@ one job. Losing it makes that test job unrecoverable.
 
 ## Validation
 
-From the repository root, run the .NET release tool's `test-cloud` command for all backend tests including DynamoDB Local concurrency coverage. [Paid cloud operations](../../docs/PAID_CLOUD_OPERATIONS.md)
+From the repository root, run the .NET release tool's `test-cloud` command for all backend tests including DynamoDB Local concurrency coverage.
 
 ```sh
 dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- test-cloud
