@@ -1,3 +1,9 @@
+## 2026-12-21 — Activity no longer has its own source-language switcher
+
+- Change: removed the Polish / English picker from the Activity toolbar. Activity shows the source language that
+  is active in Dictionary; switch it there.
+- No product decision or project overview change.
+
 ## 2026-12-21 — Dictionary header is no longer clipped; catalog spinner is centred
 
 - Fix: the phrase count, level dots and language name at the top of Dictionary were cut by the rounded corners of
