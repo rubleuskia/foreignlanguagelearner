@@ -1,3 +1,15 @@
+## 2026-12-21 — Fix Google sign-in on the device: accept the empty fragment of Cognito's redirect
+
+- App: Cognito ends its redirect to `fll://operator/callback` with an empty `#`. The callback check required no
+  fragment at all, so every sign-in on a phone was refused before the code exchange, and the account showed
+  "The Google session has ended" with "The cloud service is temporarily unavailable". An empty fragment is now
+  accepted; a fragment with content is still refused.
+- App: an `error` from the provider in the redirect is shown with its description instead of the generic message;
+  the reason a callback is refused, the token endpoint status and a failed sign-in are logged (never the code,
+  state or tokens).
+- Verification: unit tests for the empty fragment, a non-empty fragment and a provider error; sign-in completed
+  on an iPhone against the production pool (token exchange 200).
+
 ## 2026-12-21 — One account backend for everyone: roles by Cognito group, free trial of 100 requests (decision recorded in DECISIONS.md)
 
 - Backend: the operator API now admits every signed-in Google user. The Cognito group `operator` is a role,

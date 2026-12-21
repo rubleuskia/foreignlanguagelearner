@@ -347,3 +347,5 @@
 "The Google session has ended. Sign in again to restore the full library." = "The Google session has ended. Sign in again to restore the full library.";
 "Sign in again" = "Sign in again";
 "No books available. Please try again later." = "No books available. Please try again later.";
+"Sign-in failed" = "Sign-in failed";
+"Sign-in returned an unexpected response. Try again." = "Sign-in returned an unexpected response. Try again.";

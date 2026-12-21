@@ -1,3 +1,4 @@
+import OSLog
 import Foundation
 import Security
 import CryptoKit
@@ -62,6 +63,7 @@ extension CloudConfiguration {
 }
 
 struct CloudPKCE: Sendable {
+    private static let logger = Logger(subsystem: "ForeignLanguageLearner", category: "Login")
     let verifier: String
     let state: String
     init() throws {
@@ -84,13 +86,29 @@ struct CloudPKCE: Sendable {
     }
     func code(from callback: URL, configuration: CloudConfiguration) throws -> String { try code(from: callback, login: configuration.login) }
     func code(from callback: URL, login: CognitoLogin) throws -> String {
-        guard callback.scheme == login.callbackURL.scheme, callback.host == login.callbackURL.host,
-              callback.path == login.callbackURL.path, callback.fragment == nil,
-              let query = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems,
-              query.filter({ $0.name == "state" }).count == 1,
-              query.first(where: { $0.name == "state" })?.value == state,
-              !query.contains(where: { $0.name == "error" }), query.filter({ $0.name == "code" }).count == 1,
-              let code = query.first(where: { $0.name == "code" })?.value, !code.isEmpty else { throw CloudAPIError(code: "INVALID_LOGIN_CALLBACK") }
+        let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        // Names and the provider's error only: the code and state are secrets and never logged.
+        let error = items.first(where: { $0.name == "error" })?.value
+        let description = items.first(where: { $0.name == "error_description" })?.value
+        Self.logger.info("""
+            Login callback \(callback.scheme ?? "-", privacy: .public)://\(callback.host ?? "-", privacy: .public)\(callback.path, privacy: .public) \
+            parameters=\(items.map(\.name).joined(separator: ","), privacy: .public) \
+            state_matches=\(items.first(where: { $0.name == "state" })?.value == state, privacy: .public) \
+            error=\(error ?? "-", privacy: .public) description=\(description ?? "-", privacy: .public)
+            """)
+        if let error { throw CloudAPIError(code: "LOGIN_PROVIDER_ERROR", detail: [error, description].compactMap { $0 }.joined(separator: ": ")) }
+        // An empty fragment ("...#") is what some providers append to a redirect; it carries nothing.
+        let checks: [(String, Bool)] = [
+            ("scheme", callback.scheme == login.callbackURL.scheme), ("host", callback.host == login.callbackURL.host),
+            ("path", callback.path == login.callbackURL.path), ("fragment", (callback.fragment ?? "").isEmpty),
+            ("state", items.filter({ $0.name == "state" }).count == 1 && items.first(where: { $0.name == "state" })?.value == state),
+            ("code", items.filter({ $0.name == "code" }).count == 1 && !(items.first(where: { $0.name == "code" })?.value ?? "").isEmpty),
+        ]
+        if let failed = checks.first(where: { !$0.1 })?.0 {
+            Self.logger.error("Login callback rejected: \(failed, privacy: .public) fragment_length=\(callback.fragment?.count ?? -1, privacy: .public)")
+            throw CloudAPIError(code: "INVALID_LOGIN_CALLBACK")
+        }
+        let code = items.first(where: { $0.name == "code" })!.value!
         return code
     }
 }
