@@ -611,7 +611,6 @@
 // Optional cloud account and subscriptions
 "Cloud account" = "Облачный аккаунт";
 "Subscription" = "Подписка";
-"Translation service" = "Сервис перевода";
 "Cloud subscriptions are not configured in this build." = "Облачные подписки не настроены в этой сборке.";
 "Sign in to use your subscription." = "Войдите в аккаунт, чтобы пользоваться подпиской.";
 "The cloud account changed. Open the request again after signing in." = "Облачный аккаунт изменился. После входа откройте запрос заново.";

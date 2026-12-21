@@ -11,18 +11,15 @@ final class CloudSettingsFlowTests: XCTestCase {
         // A fresh launch is the guest; Google sign-in is configured in project.yml.
         XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["account.google"].exists)
-        let disabled = app.staticTexts["cloud.not-configured"]
-        XCTAssertTrue(disabled.waitForExistence(timeout: 5))
+        // The subscription account section (Apple sign-in, purchases) is not shown in Settings.
+        XCTAssertFalse(app.staticTexts["cloud.not-configured"].exists)
         XCTAssertFalse(app.buttons["Restore purchases"].exists)
-        let mode = app.buttons["settings.provider-mode"]
-        for _ in 0..<4 where !mode.isHittable { app.swipeUp() }
-        XCTAssertTrue(mode.exists); mode.tap()
-        app.buttons["Subscription"].firstMatch.tap()
+        // There is no translation service choice: requests go through the signed-in account.
         let description = app.staticTexts["settings.provider-description"]
+        for _ in 0..<4 where !description.exists { app.swipeUp() }
         XCTAssertTrue(description.waitForExistence(timeout: 5))
-        XCTAssertTrue(description.label.contains("24 hours"))
-        mode.tap(); app.buttons["Google account"].firstMatch.tap()
         XCTAssertTrue(description.label.contains("Sign in with Google"))
+        XCTAssertFalse(app.buttons["settings.provider-mode"].exists)
         // The app holds no OpenAI key, model or prompt settings.
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertFalse(app.secureTextFields["OpenAI API key"].exists)

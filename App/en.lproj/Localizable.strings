@@ -89,7 +89,6 @@
 // Optional cloud account and subscriptions
 "Cloud account" = "Cloud account";
 "Subscription" = "Subscription";
-"Translation service" = "Translation service";
 "Cloud subscriptions are not configured in this build." = "Cloud subscriptions are not configured in this build.";
 "Sign in to use your subscription." = "Sign in to use your subscription.";
 "The cloud account changed. Open the request again after signing in." = "The cloud account changed. Open the request again after signing in.";

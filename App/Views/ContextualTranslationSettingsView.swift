@@ -17,15 +17,9 @@ struct ContextualTranslationSettingsView: View {
                 .accessibilityIdentifier("settings.interface-language")
             }
             OnboardingHelpSection()
-            CloudAccountSection()
             Section("Contextual translation") {
                 Toggle("Enable cloud analysis", isOn: $cloudAnalysisEnabled)
                     .accessibilityIdentifier("settings.cloud-analysis")
-                Picker("Translation service", selection: $providerMode) {
-                    Text(AppLanguage.text("Google account")).tag(CloudProviderMode.account.rawValue)
-                    Text(AppLanguage.text("Subscription")).tag(CloudProviderMode.subscription.rawValue)
-                }
-                .accessibilityIdentifier("settings.provider-mode")
                 Text(AppLanguage.text(providerMode == CloudProviderMode.subscription.rawValue
                     ? "Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours."
                     : "Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it."))
