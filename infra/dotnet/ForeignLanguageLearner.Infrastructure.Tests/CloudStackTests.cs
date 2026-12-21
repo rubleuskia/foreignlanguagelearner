@@ -114,7 +114,12 @@ public sealed class CloudStackTests
         Assert.Equal(["Google"], client["SupportedIdentityProviders"]!.Deserialize<string[]>()!);
         Assert.Equal(["fll://operator/callback", "http://localhost:53180/callback"], client["CallbackURLs"]!.Deserialize<string[]>()!);
         Assert.Equal(["ALLOW_REFRESH_TOKEN_AUTH"], client["ExplicitAuthFlows"]!.Deserialize<string[]>()!);
-        var api = Assert.Single(OfType(baseResources, "AWS::Lambda::Function"));
+        Assert.True(client["EnableTokenRevocation"]!.GetValue<bool>());
+        Assert.Equal((15, 15, 365 * 24 * 60), (client["AccessTokenValidity"]!.GetValue<int>(), client["IdTokenValidity"]!.GetValue<int>(),
+            client["RefreshTokenValidity"]!.GetValue<int>()));
+        Assert.Equal(("minutes", "minutes", "minutes"), (client["TokenValidityUnits"]!["AccessToken"]!.ToString(),
+            client["TokenValidityUnits"]!["IdToken"]!.ToString(), client["TokenValidityUnits"]!["RefreshToken"]!.ToString()));
+        var api =Assert.Single(OfType(baseResources, "AWS::Lambda::Function"));
         Assert.Equal("Operator", api["Handler"]!.ToString());
         Assert.Equal("provided.al2023", api["Runtime"]!.ToString());
         foreach (var name in new[] { "BookApi", "BookDispatch", "BookScale" })

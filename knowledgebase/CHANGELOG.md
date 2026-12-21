@@ -1,3 +1,13 @@
+## 2026-12-21 — Sign in with Google once a year instead of once a month (decision recorded in DECISIONS.md)
+
+- Infrastructure: the operator pool's app client, which is now the app's only sign-in, keeps refresh tokens for
+  365 days instead of 30. Access and ID tokens stay at 15 minutes. Cognito counts the refresh token from sign-in
+  and the client has no rotation, so before this a learner had to sign in again every 30 days even when using the
+  app daily (`docs/ACCOUNTS.md` wrongly said "30 days without use").
+- Takes effect after `OperatorStack` is deployed; tokens issued earlier keep 30 days (release checklist item).
+- The Cloud Control session file from `operator-login --session-output` now also lasts a year.
+- Verification: infrastructure tests pass; not deployed.
+
 ## 2026-12-21 — The app sends model requests only through the account backend; personal OpenAI key removed
 
 - App: personal-key (BYOK) mode, the OpenAI providers, the Keychain key store, model and reasoning choice and

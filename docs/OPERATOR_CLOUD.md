@@ -182,7 +182,7 @@ prefix defaults to `fll-operator-<account>`; context `operatorLoginDomainPrefix`
 the consent screen is in Testing, add the operator's Google account as a test user. Store the client
 secret in Secrets Manager as JSON `{"client_secret": "..."}`, for example with `aws secretsmanager
 create-secret --name fll/operator/google-oauth --secret-string file://...`, and enter only the ARN in
-the panel. Only Cognito uses Google's tokens, at sign-in; sessions then run on Cognito's own 30-day
+the panel. Only Cognito uses Google's tokens, at sign-in; sessions then run on Cognito's own 365-day
 refresh token, so Google's 7-day refresh-token limit for Testing apps does not apply.
 
 ## Create and exercise the operator
@@ -202,7 +202,7 @@ remove the user from the group (`admin-remove-user-from-group`).
 
 The local helper opens Google's sign-in in the browser, receives the code on
 `http://localhost:53180/callback` and writes a new mode-600 file. Nothing is typed into the terminal
-and no ID token is stored. Prefer an operator session, so Cloud Control signs in once a month:
+and no ID token is stored. Prefer an operator session, so Cloud Control signs in once a year:
 
 ```sh
 dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- operator-login \
@@ -210,7 +210,7 @@ dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- o
   --session-output /absolute/private/path/operator-session.json
 ```
 
-The session file holds only the client ID, the hosted login URL and the refresh token (valid 30 days,
+The session file holds only the client ID, the hosted login URL and the refresh token (valid 365 days,
 `RefreshTokenValidity` in `OperatorStack`). Cloud Control exchanges it for a 15-minute access token when tests run and keeps
 that token in memory only. `--output /absolute/private/path/new-access-token.txt` instead saves one
 15-minute access token, as before.
