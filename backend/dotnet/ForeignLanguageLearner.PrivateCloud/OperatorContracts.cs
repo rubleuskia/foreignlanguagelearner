@@ -94,8 +94,6 @@ internal sealed record OperatorSubmission(
     [property: JsonPropertyName("payload")] JsonElement Payload);
 
 /// <summary>OpenAI credential secret.</summary>
-internal sealed record OpenAiSecret([property: JsonPropertyName("api_key")] string? ApiKey);
-
 internal sealed record ModelCompletedLog
 {
     [JsonPropertyName("event")] public string Event { get; init; } = "model_completed";

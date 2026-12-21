@@ -24,7 +24,7 @@ internal static class OperatorFunctions
     private static readonly IAmazonSecretsManager Secrets = new AmazonSecretsManagerClient(new AmazonSecretsManagerConfig { RegionEndpoint = Region, MaxErrorRetry = 0 });
     internal static readonly IAmazonS3 S3 = new AmazonS3Client(Region);
     private static readonly HttpClient Http = CloudHttp.CreateClient();
-    private static OpenAiResponse? provider;
+    private static InferenceFailover? provider;
 
     public static async Task<GatewayResponse> Operator(JsonElement source, ILambdaContext context)
     {
@@ -58,6 +58,7 @@ internal static class OperatorFunctions
                 "GET /v1/requests/by-key/{key}" => Respond(200, await Status(OperatorRepository.RequestId(owner, request.Path("key") ?? ""))),
                 "POST /v1/context-analyses" => await Submit("context"),
                 "POST /v1/word-explanations" => await Submit("word"),
+                "POST /v1/listening-choices" => await Submit("listening"),
                 "POST /v1/exam-assessments" => await Submit("exam_assessment"),
                 "POST /v1/sync-reports" => Respond(201, await new SyncReportRepository(Dynamo, Required("SYNC_REPORTS_TABLE"))
                     .Store(owner, SyncReportValidator.Read(request.Body(SyncReportValidator.MaximumBodyBytes)), Now(), cancellation)),
@@ -80,9 +81,8 @@ internal static class OperatorFunctions
             {
                 var payload = request.Body(16384);
                 var assessment = kind == "exam_assessment" ? new ExamAssessmentAdapter(Exams, "operator") : null;
-                TranslationInput? translation = null;
                 if (assessment is not null) payload = ExamJson.ToElement(await assessment.Prepare(owner, payload, cancellation));
-                else translation = TranslationText.ParseInput(kind, payload);
+                else TranslationText.ValidateInput(kind, payload);
                 var rawKey = request.Header("Idempotency-Key");
                 if (!Guid.TryParseExact(rawKey, "D", out var key) || key.ToString("D") != rawKey)
                     throw new CloudException("INVALID_IDEMPOTENCY_KEY");
@@ -95,9 +95,12 @@ internal static class OperatorFunctions
                     var started = Stopwatch.GetTimestamp();
                     try
                     {
-                        var model = await Provider(cancellation);
-                        var (id, effort) = TranslationText.InferenceSettings(payload);
-                        object body = translation is null ? assessment!.ProviderBody(payload, id, 2048, effort) : TranslationText.ProviderBody(kind, translation, id, 2048, effort);
+                        var model = await Provider(context, cancellation);
+                        // The server chooses the model of translation kinds; exam assessments keep their contract's settings.
+                        var (id, effort) = assessment is null
+                            ? (TranslationText.DefaultModel, TranslationProtocol.DefaultEffort(TranslationText.DefaultModel))
+                            : TranslationText.InferenceSettings(payload);
+                        object body = assessment is null ? TranslationText.ProviderBody(kind, payload, id, 2048, effort) : assessment.ProviderBody(payload, id, 2048, effort);
                         var (result, tokens) = await model.Generate(body, value =>
                         {
                             if (assessment is not null) return ExamJson.ToElement(assessment.ValidateResult(value, payload));
@@ -114,6 +117,8 @@ internal static class OperatorFunctions
                     }
                     catch (InferenceFailure error)
                     {
+                        // A rotated or revoked key is read again on the next request instead of staying cached in a warm container.
+                        if (error.Reason is InferenceFailureReason.Unauthorized or InferenceFailureReason.CredentialUnavailable) provider = null;
                         var state = error.Uncertain ? OperatorRequestState.OutcomeUnknown : OperatorRequestState.Failed;
                         row = await repository.Finish(row, state, cancellation, tokens: error.Usage);
                         context.Logger.LogLine(PrivateCloudJson.Serialize(new ModelFailedLog { State = state, RequestId = row.RequestId }));
@@ -132,19 +137,27 @@ internal static class OperatorFunctions
         }
     }
 
-    private static async Task<OpenAiResponse> Provider(CancellationToken cancellation)
+    private static async Task<InferenceFailover> Provider(ILambdaContext context, CancellationToken cancellation)
     {
         if (provider is not null) return provider;
+        var telemetry = new InferenceTelemetry("operator", context.Logger.LogLine, Clock);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             var secret = await Secrets.GetSecretValueAsync(new GetSecretValueRequest { SecretId = Required("OPENAI_SECRET_ARN") }, timeout.Token);
-            var key = JsonSerializer.Deserialize<OpenAiSecret>(secret.SecretString)?.ApiKey;
-            if (string.IsNullOrWhiteSpace(key) || key.Trim() != key) throw new InvalidDataException("Invalid inference credential");
-            return provider = new OpenAiResponse(Http, key, TimeSpan.FromSeconds(18));
+            var credentials = InferenceCredentials.Parse(secret.SecretString);
+            // The fallback is tried only after an immediate refusal (401/403/404/429), so it still has its time within the handler deadline.
+            var fallback = credentials.FallbackApiKey is { } key ? new OpenAiResponse(Http, key, TimeSpan.FromSeconds(18)) : null;
+            return provider = new InferenceFailover(new OpenAiResponse(Http, credentials.ApiKey, TimeSpan.FromSeconds(18)), fallback,
+                credentials.FallbackModel, telemetry);
         }
-        catch (Exception) when (!cancellation.IsCancellationRequested) { throw new InferenceFailure(); }
+        catch (Exception) when (!cancellation.IsCancellationRequested)
+        {
+            var failure = new InferenceFailure(reason: InferenceFailureReason.CredentialUnavailable);
+            telemetry.Failure(failure, "primary", null);
+            throw failure;
+        }
     }
 
     private static bool IsExamRoute(string route) => route.Split(' ', 2) is [_, var path] &&

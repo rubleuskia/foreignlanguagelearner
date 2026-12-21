@@ -24,19 +24,32 @@ token's `cognito:groups` must contain it, and issuer, client, scope and token ty
 `GetUser` confirming the live session and subject. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
-The model path has no SQS: it makes one OpenAI Responses API POST using `gpt-5-mini`,
-`reasoning.effort: minimal`, `store: false`, strict JSON Schema and a 2048-token output cap,
-matching the app's default provider/model configuration for legacy clients. New clients may
-send paired `model` and `reasoning_effort` fields. Both are validated against the app model list
-and passed unchanged to OpenAI; they enter the idempotency fingerprint. The 2048-token cap and
-18-second timeout remain server-owned even for higher reasoning settings, so a request may fail
-or remain unknown if it cannot finish within those bounds. There is no automatic model fallback
-or paid retry. The server also validates the returned
-JSON against the existing contract. A configurable 18-second HTTP timeout fits within the
-28-second Lambda/30-second integration; the subscription worker keeps its existing 45-second
-provider timeout. No automatic inference retries or paid repair calls are made. A timeout or 5xx
-is an unknown outcome; a known provider rejection or invalid output fails the operation.
-The server key is loaded lazily from a JSON secret (`{"api_key":"YOUR_OPENAI_API_KEY"}`),
+The model path has no SQS: it makes one OpenAI Responses API POST per key using `gpt-5-mini`,
+`reasoning.effort: minimal`, `store: false`, strict JSON Schema and a 2048-token output cap. The server
+chooses the model and owns the prompts (`TranslationPrompts`): translation, word explanation and listening
+bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`) carry no `model` or
+`reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
+The server also validates the returned JSON against the existing contract. A configurable 18-second HTTP
+timeout fits within the 28-second Lambda/30-second integration; the subscription worker keeps its existing
+45-second provider timeout. A timeout or 5xx is an unknown outcome and is never retried; a known provider
+rejection or invalid output fails the operation.
+
+**Fallback key.** When the primary key is refused (401/403), its project is out of credits or budget
+(429 `insufficient_quota`), rate limited (other 429) or the model is unavailable (404/`model_not_found`),
+the request is repeated once on `fallback_api_key` with `fallback_model` (default `gpt-5-nano`, the cheapest
+model, at its cheapest reasoning effort). These failures are refusals, so the provider did no work and the
+retry cannot duplicate it. Put the fallback key in another OpenAI project so its budget and limits are
+independent. Without `fallback_api_key` the request simply fails as before.
+
+**Provider alarms.** Every failed attempt and every fallback answer is logged as a CloudWatch embedded
+metric in namespace `FLL/Inference` (`ProviderFailure` by `Service`+`Reason` and `Service`+`Slot`,
+`FallbackServed` by `Service`; `Service` is `operator` or `translation`). Alarms on the stack's topic fire on
+any `unauthorized`, `quota_exhausted`, `model_unavailable` or `credential_unavailable` failure, on 5
+`rate_limited` failures in 5 minutes, on any failure of the fallback key and on any request served by it.
+A refused key also drops the cached credential, so a rotated secret is read on the next request.
+
+The server keys are loaded lazily from a JSON secret
+(`{"api_key":"PRIMARY_KEY","fallback_api_key":"SPARE_KEY","fallback_model":"gpt-5-nano"}`; only `api_key` is required),
 cached only in the warm handler process and never fetched by health, login or audio routes.
 Only the translation API handler receives read permission for that exact secret. With a
 customer-managed KMS key, grant that handler decrypt permission separately before deployment;
@@ -115,7 +128,8 @@ operator backend.
    Representative long-book quality acceptance remains separate from deployment.
 
 5. In AWS Secrets Manager in **eu-north-1**, store a secret of type **Other type of secret**
-   with the key/value `api_key` and your OpenAI project API key. Use the Secrets Manager
+   with the key/value `api_key` and your OpenAI project API key, and preferably `fallback_api_key` with a key
+   of a second OpenAI project (optional `fallback_model`, default `gpt-5-nano`). Use the Secrets Manager
    AWS-managed encryption key (`aws/secretsmanager`) for this setup, and copy only the complete
    secret ARN into the dashboard's **ARN секрета OpenAI** field (`openaiSecretArn`). Never paste
    the key itself into dashboard settings, source files, deployment context or chat. Disable

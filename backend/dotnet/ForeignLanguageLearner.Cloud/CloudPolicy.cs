@@ -51,7 +51,8 @@ public sealed record CloudPolicy(string Version, IReadOnlyDictionary<string, Pro
         {
             policy = data, model_settings = TranslationProtocol.ModelReasoning, context_prompt = TranslationPrompts.Context,
             word_prompt = TranslationPrompts.Word, context_schema = TranslationProtocol.Schema("context"),
-            word_schema = TranslationProtocol.Schema("word"),
+            word_schema = TranslationProtocol.Schema("word"), listening_prompt = TranslationPrompts.Listening,
+            listening_schema = TranslationProtocol.Schema("listening"),
         });
         var suffix = CanonicalJson.Fingerprint(effective, asciiOnly: true)[..16];
         return new CloudPolicy($"{version}-{suffix}", products, daily, concurrent, perUser, perMinute, model, output, enabled, alignmentEnabled);
@@ -182,9 +183,17 @@ public static class TranslationProtocol
         ["gpt-6.1-sol"] = ["low", "medium", "high", "xhigh", "max"],
     };
 
-    /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, otherwise <c>word</c>.</summary>
+    /// <summary>The reasoning effort a server-chosen model runs with: the cheapest one it supports.</summary>
+    public static string DefaultEffort(string model) => model switch
+    {
+        "gpt-5-mini" or "gpt-5-nano" => "minimal", "gpt-6-luna" or "gpt-6.1-terra" => "none", _ => "low",
+    };
+
+    /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, <c>listening</c>, otherwise <c>word</c>.</summary>
     public static JsonSchemaNode Schema(string kind)
     {
+        if (kind == "listening")
+            return JsonSchemaNode.Object(("distractors", JsonSchemaNode.Array(JsonSchemaNode.String, minItems: 4, maxItems: 4)));
         if (kind == "context")
             return JsonSchemaNode.Object(
                 ("phrase_translation", JsonSchemaNode.String),

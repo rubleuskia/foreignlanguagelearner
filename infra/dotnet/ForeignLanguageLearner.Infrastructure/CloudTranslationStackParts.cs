@@ -120,7 +120,7 @@ internal static class TranslationRoutes
     }
 }
 
-/// <summary>Dead-letter, worker, queue-age and maintenance alarms on the foundation alarm topic.</summary>
+/// <summary>Dead-letter, worker, queue-age, maintenance and model provider alarms on the foundation alarm topic.</summary>
 internal static class TranslationMonitoring
 {
     public static void Add(Stack scope, CloudFoundationStack foundation, TranslationStorage storage, TranslationFunctions functions)
@@ -130,5 +130,6 @@ internal static class TranslationMonitoring
             storage.Maintenance.MetricApproximateAgeOfOldestMessage(), functions.Sweep.MetricErrors(), functions.Dispatch.MetricErrors()];
         for (var index = 0; index < metrics.Length; index++)
             CloudResources.Alarm(scope, $"Alarm{index}", metrics[index], foundation.Alarms, index is 3 or 4 ? 600 : 1);
+        CloudResources.InferenceAlarms(scope, "translation", foundation.Alarms);
     }
 }

@@ -104,9 +104,11 @@ public sealed class TranslationFunctions
     {
         using var deadline = Deadline(context);
         var secret = await Secrets.GetSecretValueAsync(new GetSecretValueRequest { SecretId = Required("OPENAI_SECRET_ARN") }, deadline.Token);
-        var apiKey = CloudJson.ReadObject<InferenceSecret>(Encoding.UTF8.GetBytes(secret.SecretString))?.ApiKey
-            ?? throw new InvalidDataException("Missing inference credential");
-        var service = Service(Repository(), new OpenAiResponse(ProviderHttp, apiKey));
+        var credentials = InferenceCredentials.Parse(secret.SecretString);
+        var fallback = credentials.FallbackApiKey is { } key ? new OpenAiResponse(ProviderHttp, key) : null;
+        var failover = new InferenceFailover(new OpenAiResponse(ProviderHttp, credentials.ApiKey), fallback, credentials.FallbackModel,
+            new InferenceTelemetry("translation", context.Logger.LogLine, Clock));
+        var service = Service(Repository(), failover);
         return await RunQueue<InferenceMessage>(source, context, async item => await service.Execute(
             item?.Id ?? throw new InvalidDataException("Missing request id"), deadline.Token));
     }
@@ -189,7 +191,7 @@ public sealed class TranslationFunctions
         Required("TRANSLATION_CONTENTS_TABLE"), Required("USAGE_TABLE"), Required("ACCOUNTS_TABLE"), Required("SUBSCRIPTIONS_TABLE")), Required("APPLE_ENVIRONMENT"));
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
 
-    private static TranslationService Service(TranslationRepository repository, OpenAiResponse? provider = null) => new(repository,
+    private static TranslationService Service(TranslationRepository repository, InferenceFailover? provider = null) => new(repository,
         CloudPolicy.Load(Required("CLOUD_POLICY"), Environment.GetEnvironmentVariable("ACCEPT_TRANSLATIONS") == "true",
             Environment.GetEnvironmentVariable("ACCEPT_ALIGNMENTS") == "true"), new ExamAssessmentAdapter(Exams, "subscription"), Clock,
         provider is null ? null : provider.Generate<object>);

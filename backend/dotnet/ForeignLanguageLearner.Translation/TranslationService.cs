@@ -25,13 +25,14 @@ internal sealed class TranslationService(TranslationRepository repository, Cloud
     {
         var account = await RequireActive(owner, cancellation);
         if (kind == TranslationKind.ExamAssessment) input = ExamJson.ToElement(await exams.Prepare(owner, input, cancellation));
-        var translation = Validate(kind, input);
+        Validate(kind, input);
         var id = RequestId(owner, key);
         var digest = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(new RequestFingerprint { Kind = kind.Name(), Input = input }));
         var existing = await repository.Request(id, cancellation);
         if (existing is not null) return await Replay(owner, existing, digest, cancellation);
         if (!policy.Enabled) throw new CloudException("NEW_TRANSLATIONS_DISABLED", 503);
-        var (model, effort) = translation is null ? TranslationText.InferenceSettings(input, policy.Model) : TranslationText.InferenceSettings(translation, policy.Model);
+        var (model, effort) = kind == TranslationKind.ExamAssessment
+            ? TranslationText.InferenceSettings(input, policy.Model) : (policy.Model, TranslationProtocol.DefaultEffort(policy.Model));
         var now = Now;
         var (subscription, allowance) = await repository.Access(account, policy, now, "translations", cancellation);
         var (period, reset) = CloudPolicy.Period(now);
@@ -113,9 +114,9 @@ internal sealed class TranslationService(TranslationRepository repository, Cloud
         AssessmentReceipt? receipt;
         try
         {
-            var translation = Validate(kind, input);
+            Validate(kind, input);
             var (model, tokens, effort) = (record.Model, record.OutputTokens, record.ReasoningEffort ?? "minimal");
-            body = translation is null ? (object)exams.ProviderBody(input, model, tokens, effort) : TranslationText.ProviderBody(kind.Name(), translation, model, tokens, effort);
+            body = assessment ? exams.ProviderBody(input, model, tokens, effort) : TranslationText.ProviderBody(kind.Name(), input, model, tokens, effort);
             receipt = assessment ? exams.Receipt(input) : null;
         }
         catch (Exception error) when (error is CloudException or JsonException or InvalidDataException)
@@ -181,12 +182,11 @@ internal sealed class TranslationService(TranslationRepository repository, Cloud
     private async Task<bool> IsActive(string owner, CancellationToken cancellation) =>
         (await repository.Account(owner, cancellation))?.IsActive == true;
 
-    /// <summary>Validates an input; returns the typed translation input, or <c>null</c> for a prepared exam assessment.</summary>
-    private TranslationInput? Validate(TranslationKind kind, JsonElement input)
+    /// <summary>Validates a translation input or a prepared exam assessment.</summary>
+    private void Validate(TranslationKind kind, JsonElement input)
     {
-        if (kind != TranslationKind.ExamAssessment) return TranslationText.ParseInput(kind.Name(), input);
-        exams.ValidatePrepared(input);
-        return null;
+        if (kind != TranslationKind.ExamAssessment) TranslationText.ValidateInput(kind.Name(), input);
+        else exams.ValidatePrepared(input);
     }
 
     private AssessmentReceipt AssessmentReceipt(TranslationContentRecord content)
