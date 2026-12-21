@@ -89,12 +89,6 @@ internal sealed record MaintenanceCursor
     [JsonPropertyName("request_id"), JsonConverter(typeof(LooseObjectConverter<DynamoStreamValue>))] public DynamoStreamValue? RequestId { get; init; }
 }
 
-/// <summary>The OpenAI credential secret.</summary>
-internal sealed record InferenceSecret
-{
-    [JsonPropertyName("api_key"), JsonConverter(typeof(LooseStringConverter))] public string? ApiKey { get; init; }
-}
-
 #endregion
 
 #region Stored records

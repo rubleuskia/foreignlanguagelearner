@@ -153,12 +153,13 @@ source/Xcode/architecture; per-shard reports expose failures and incomplete cove
 
 ## Translation request configuration
 
-Contextual translation and word explanation capture model/reasoning choices per request, in both
-personal-key and configured subscription modes. Backend requests carry the selected pair and the
-server validates it against the app model allowlist; old clients retain default behavior. Server
-token/time/admission limits remain authoritative. Progress shows direct OpenAI versus cloud backend
-with the captured model/effort; ordinary Apple translation is labeled on-device. The account sign-in
-does not itself route native translations to the private operator API.
+The backend chooses the model and owns the prompts for contextual translation, word explanations and listening
+answer choices, and rejects request bodies that name a model. Removing the app's personal-key mode, model picker
+and prompt editors, and routing these requests to the account (operator) backend, is in progress. Server
+token/time/admission limits remain authoritative. A refused primary OpenAI key, exhausted budget, rate limit
+or unavailable model is retried once on an optional fallback key with the cheapest model; provider failures
+and fallback answers raise CloudWatch alarms (`FLL/Inference`). Ordinary Apple translation is labeled
+on-device.
 
 ## Local cloud operations
 
@@ -253,13 +254,13 @@ The interface defaults to Russian and can be switched to English in Settings wit
 
 An optional, configuration-gated subscription workflow is implemented: Apple/Cognito cloud accounts,
 StoreKit purchase/restore, server-verified entitlement/allowance and durable contextual translation/word
-explanations. Personal-key mode remains separate. Without a generated cloud configuration resource,
+explanations. Personal-key mode remains separate until its removal lands. Without a generated cloud configuration resource,
 the normal app has no endpoint or purchasable subscription flow. The subscription stacks remain undeployed and
 subscription admissions default disabled; the separate private operator backend is deployed. The repository also implements account-only paid alignment routes behind
 an independent image/benchmark gate; in-app alignment UI and real release acceptance remain future work.
 
 The normal build has a configured private book-library backend endpoint but no analytics or
-configured subscription backend. Media, saved dictionary data and reading vocabulary remain local unless the user explicitly exports a dictionary file. Ordinary Apple Translation uses installed on-device language models for explicit translation, legacy pending recovery and untranslated imports. Contextual translation is opt-in. Personal-key mode sends only selected text and bounded context directly to OpenAI using the device Keychain key and that user's provider billing. Configured subscription mode sends the same bounded excerpt through our undeployed backend, with verified account/subscription and server allowance; it never falls back to a personal key. The app no longer ships the unreachable Wiktionary lookup or its exclusive SGJP morphology pack. Existing cached definitions and historical diagnostics remain readable and exportable; contextual lemmas use the existing OpenAI analysis. The private operator alignment backend is deployed but is not connected to iOS; the broader alignment variants retain their benchmark/deployment gates before public testing. Cloud sync, lock-screen controls, in-app alignment, arbitrary track editing after import, automatic TXT chapter detection, and gapless playback remain future work or are not yet established as shipped behavior. The resource menu supports replacing the complete audio set; synchronization attachment verifies current recordings rather than generating alignment.
+configured subscription backend. Media, saved dictionary data and reading vocabulary remain local unless the user explicitly exports a dictionary file. Ordinary Apple Translation uses installed on-device language models for explicit translation, legacy pending recovery and untranslated imports. Contextual translation is opt-in. Personal-key mode sends only selected text and bounded context directly to OpenAI using the device Keychain key and that user's provider billing (being removed). Configured subscription mode sends the same bounded excerpt through our undeployed backend, with verified account/subscription and server allowance; it never falls back to a personal key. The app no longer ships the unreachable Wiktionary lookup or its exclusive SGJP morphology pack. Existing cached definitions and historical diagnostics remain readable and exportable; contextual lemmas use the existing OpenAI analysis. The private operator alignment backend is deployed but is not connected to iOS; the broader alignment variants retain their benchmark/deployment gates before public testing. Cloud sync, lock-screen controls, in-app alignment, arbitrary track editing after import, automatic TXT chapter detection, and gapless playback remain future work or are not yet established as shipped behavior. The resource menu supports replacing the complete audio set; synchronization attachment verifies current recordings rather than generating alignment.
 
 ## Accounts and local profiles
 

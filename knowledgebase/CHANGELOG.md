@@ -1,3 +1,18 @@
+## 2026-12-21 — Backend owns the model and prompts, listening choices route, OpenAI fallback key and provider alarms (decision recorded in DECISIONS.md)
+
+- First part of removing the OpenAI key and prompts from the app; the app change follows separately.
+- Backend: the server chooses the model and owns all prompts; translation bodies with `model` or
+  `reasoning_effort` are rejected. New `POST /v1/listening-choices` (operator API) generates the four wrong
+  answers for listening practice, validated to be distinct and different from the dictionary answer.
+- Backend: OpenAI failures are classified (unauthorized, quota exhausted, rate limited, model unavailable,
+  rejected, provider error, invalid output). A refused key, an exhausted budget, a rate limit or a missing model
+  is retried once on `fallback_api_key` from the same secret with `fallback_model` (default `gpt-5-nano`).
+- Backend: each failed attempt and each fallback answer is written as a CloudWatch embedded metric
+  (`FLL/Inference`); seven alarms per stack report a revoked key, exhausted credits, an unavailable model, an
+  unreadable secret, sustained rate limiting, a failing fallback key and requests served by the fallback.
+- Needs an operator release; add `fallback_api_key` (a second OpenAI project) to the secret to enable the
+  fallback.
+
 ## 2026-12-21 — One Google sign-in: the separate operator library login is gone (decision recorded in DECISIONS.md)
 
 - Settings no longer has the **Built-in library** section with its own Google sign-in. **Account → Sign in with

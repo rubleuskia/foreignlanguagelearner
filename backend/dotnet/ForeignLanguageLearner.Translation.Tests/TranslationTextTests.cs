@@ -14,11 +14,9 @@ public sealed class TranslationTextTests
         var payload = Request();
         var input = JsonSerializer.SerializeToElement(payload);
         TranslationText.ValidateInput("context", input);
-        Assert.Equal(("gpt-6.1-terra", "high"), TranslationText.InferenceSettings(input));
-        var provider = TranslationText.ProviderBody("context", TranslationText.ParseInput("context", input), "gpt-6.1-terra", 2048, "high");
-        using var providerInput = JsonDocument.Parse(provider.Input);
-        Assert.False(providerInput.RootElement.TryGetProperty("model", out _));
-        Assert.False(providerInput.RootElement.TryGetProperty("reasoning_effort", out _));
+        var provider = TranslationText.ProviderBody("context", input, "gpt-5-mini", 2048, "minimal");
+        Assert.Equal("gpt-5-mini", provider.Model);
+        Assert.Equal(TranslationPrompts.Context, provider.Instructions);
         Assert.Equal("kot kot pies", JsonSerializer.Deserialize<TranslationInput>(provider.Input)!.SelectedText);
         Assert.False(provider.Store);
         payload["selection_location_utf16"] = 1;
@@ -26,6 +24,38 @@ public sealed class TranslationTextTests
         payload["selection_location_utf16"] = 3;
         payload["words_to_explain"] = new JsonArray("pies", "kot");
         Assert.Equal("INVALID_WORDS", Assert.Throws<CloudException>(() => TranslationText.ValidateInput("context", JsonSerializer.SerializeToElement(payload))).Code);
+    }
+
+    [Fact]
+    public void ClientCannotChooseTheModel()
+    {
+        var payload = Request();
+        payload["model"] = "gpt-6.1-sol";
+        payload["reasoning_effort"] = "max";
+        Assert.Equal("INVALID_REQUEST", Assert.Throws<CloudException>(() => TranslationText.ValidateInput("context", JsonSerializer.SerializeToElement(payload))).Code);
+    }
+
+    [Fact]
+    public void ListeningKeepsTheDictionaryAnswerAndRejectsDuplicateChoices()
+    {
+        var input = JsonSerializer.SerializeToElement(new
+        {
+            schema_version = 1, phrase = "Mały Książę", dictionary_translation = "Маленький принц", source_language = "pl", target_language = "ru",
+        });
+        TranslationText.ValidateInput("listening", input);
+        var provider = TranslationText.ProviderBody("listening", input, "gpt-5-mini", 2048, "minimal");
+        Assert.Equal(TranslationPrompts.Listening, provider.Instructions);
+        Assert.Equal("listening_choices", provider.Text.Format.Name);
+        TranslationText.ValidateOutput("listening", Choices("Большой принц", "Маленький король", "Большой король", "Маленький герцог"), input);
+        Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("listening", Choices("маленький  ПРИНЦ", "a", "b", "c"), input));
+        Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("listening", Choices("Ёлка", "ёлка", "b", "c"), input));
+        Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("listening", Choices("a", "b", "c"), input));
+        Assert.Equal("INVALID_LANGUAGE", Assert.Throws<CloudException>(() => TranslationText.ValidateInput("listening", JsonSerializer.SerializeToElement(new
+        {
+            schema_version = 1, phrase = "x", dictionary_translation = "y", source_language = "pl", target_language = "en",
+        }))).Code);
+
+        static JsonElement Choices(params string[] values) => JsonSerializer.SerializeToElement(new { distractors = values });
     }
 
     [Fact]
@@ -49,16 +79,24 @@ public sealed class TranslationTextTests
     }
 
     [Theory]
-    [InlineData(500, true)]
-    [InlineData(429, false)]
-    [InlineData(302, false)]
-    public async Task ProviderFailureClassificationUsesOneExternalRequest(int status, bool uncertain)
+    [InlineData(500, "{}", true, InferenceFailureReason.ProviderError)]
+    [InlineData(429, "{}", false, InferenceFailureReason.RateLimited)]
+    [InlineData(429, """{"error":{"type":"insufficient_quota","code":"insufficient_quota"}}""", false, InferenceFailureReason.QuotaExhausted)]
+    [InlineData(401, """{"error":{"code":"invalid_api_key"}}""", false, InferenceFailureReason.Unauthorized)]
+    [InlineData(403, "not json", false, InferenceFailureReason.Unauthorized)]
+    [InlineData(404, "{}", false, InferenceFailureReason.ModelUnavailable)]
+    [InlineData(400, """{"error":{"code":"model_not_found"}}""", false, InferenceFailureReason.ModelUnavailable)]
+    [InlineData(400, "{}", false, InferenceFailureReason.Rejected)]
+    [InlineData(302, "{}", false, InferenceFailureReason.Rejected)]
+    public async Task ProviderFailureClassificationUsesOneExternalRequest(int status, string body, bool uncertain, InferenceFailureReason reason)
     {
-        using var transport = new ResponseTransport((HttpStatusCode)status, "{}");
+        using var transport = new ResponseTransport((HttpStatusCode)status, body);
         using var client = new HttpClient(transport);
         var provider = new OpenAiResponse(client, "fake-key");
         var error = await Assert.ThrowsAsync<InferenceFailure>(() => provider.Generate(new { }, value => value, default));
         Assert.Equal(uncertain, error.Uncertain);
+        Assert.Equal(reason, error.Reason);
+        Assert.Equal(status, error.Status);
         Assert.Equal(1, transport.Requests);
     }
 
@@ -81,7 +119,7 @@ public sealed class TranslationTextTests
     {
         ["schema_version"] = 1, ["selected_text"] = "kot kot pies", ["context"] = "😀 kot kot pies!",
         ["selection_location_utf16"] = 3, ["selection_length_utf16"] = 12, ["source_language"] = "pl", ["target_language"] = "ru",
-        ["words_to_explain"] = new JsonArray("kot", "kot", "pies"), ["model"] = "gpt-6.1-terra", ["reasoning_effort"] = "high",
+        ["words_to_explain"] = new JsonArray("kot", "kot", "pies"),
     };
 
     private sealed class ResponseTransport(HttpStatusCode status, string body) : HttpMessageHandler

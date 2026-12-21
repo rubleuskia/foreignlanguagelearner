@@ -107,7 +107,7 @@ internal sealed class OperatorHttpApi
     [
         (HttpMethod.GET, "/v1/library/books"), (HttpMethod.GET, "/v1/library/books/{id}/download"), (HttpMethod.GET, "/v1/health"),
         (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
-        (HttpMethod.GET, "/v1/requests/{id}"), (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
+        (HttpMethod.POST, "/v1/listening-choices"), (HttpMethod.GET, "/v1/requests/{id}"), (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
     ];
 
     /// <summary>Anonymous routes. The handler serves only whitelisted free books on them.</summary>
@@ -197,6 +197,7 @@ internal sealed class OperatorMonitoring
             modelFailures.Metric(), apiFailures.Metric()];
         for (var index = 0; index < metrics.Length; index++) CloudResources.Alarm(scope, $"Alarm{index}", metrics[index], Topic);
         CloudResources.Alarm(scope, "ModelLatencyAlarm", modelLatency.Metric(new MetricOptions { Statistic = "Maximum" }), Topic, 20000);
+        CloudResources.InferenceAlarms(scope, "operator", Topic);
 
         MetricFilter Filter(string name, string eventName, string value, Unit? unit = null) => new(scope, name, new MetricFilterProps
         {
