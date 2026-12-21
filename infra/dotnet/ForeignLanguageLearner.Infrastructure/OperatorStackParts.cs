@@ -96,6 +96,9 @@ internal static class OperatorEnvironment
         ["JWT_ISSUER"] = signIn.Pool.UserPoolProviderUrl, ["JWT_CLIENT_ID"] = signIn.Client.UserPoolClientId,
         ["OPERATOR_GROUP"] = OperatorSignIn.GroupName, ["OPERATOR_TABLE"] = table.TableName,
         ["DAILY_MODEL_LIMIT"] = options.DailyModelLimit.ToString(CultureInfo.InvariantCulture),
+        ["TRIAL_REQUESTS"] = options.TrialRequests.ToString(CultureInfo.InvariantCulture),
+        ["TRIAL_DAILY_LIMIT"] = options.TrialDailyLimit.ToString(CultureInfo.InvariantCulture),
+        ["TRIAL_MODEL"] = options.TrialModel,
         ["OPERATOR_ALIGNMENT"] = options.AlignmentEnabled ? "true" : "false",
     };
 }

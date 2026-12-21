@@ -96,6 +96,10 @@ public sealed class CloudStackTests
         Assert.All(providerAlarms, alarm => Assert.Contains(alarm["Dimensions"]!.AsArray(),
             dimension => dimension!["Name"]!.ToString() == "Service" && dimension["Value"]!.ToString() == "operator"));
         Assert.Contains(providerAlarms, alarm => alarm["MetricName"]!.ToString() == "FallbackServed");
+        var operatorEnvironment = OfType(Resources(foundation), "AWS::Lambda::Function")
+            .Select(function => function["Environment"]?["Variables"]).Single(variables => variables?["DAILY_MODEL_LIMIT"] is not null)!;
+        Assert.Equal(("100", "1000", "gpt-5-nano"), (operatorEnvironment["TRIAL_REQUESTS"]!.ToString(),
+            operatorEnvironment["TRIAL_DAILY_LIMIT"]!.ToString(), operatorEnvironment["TRIAL_MODEL"]!.ToString()));
         audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 12);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);

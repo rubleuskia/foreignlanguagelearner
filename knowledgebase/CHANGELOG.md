@@ -1,3 +1,18 @@
+## 2026-12-21 — One account backend for everyone: roles by Cognito group, free trial of 100 requests (decision recorded in DECISIONS.md)
+
+- Backend: the operator API now admits every signed-in Google user. The Cognito group `operator` is a role,
+  not the entry condition: users get `/v1/me`, translation, word explanation and listening requests; library,
+  exams, sync reports and alignment stay operator-only (`403 OPERATOR_REQUIRED`).
+- Backend: a free trial of 100 model requests per person for life on `gpt-5-nano`, counted atomically with
+  admission and given back on failure or unknown outcome. The counter is keyed by a hash of the linked Google
+  identity and never expires, so a recreated account gets no new trial. Used up: `403 TRIAL_EXHAUSTED`.
+  `GET /v1/me` returns `role` and `trial {limit, used, remaining}`; a daily cap applies to all trial users together.
+- Infra: `trialRequests`, `trialDailyLimit`, `trialModel` context values (defaults 100, 1000, `gpt-5-nano`).
+- Not yet: the app's trial counter and exhaustion screen, the BYOK removal in the app, and deleting the
+  undeployed subscription backend (Translation and Billing), which the shared backend replaces.
+- Verification: the solution builds; PrivateCloud tests pass, including the trial test against DynamoDB Local;
+  Translation and infrastructure tests pass. Not deployed.
+
 ## 2026-12-21 — Production release checklist
 
 - New `docs/PRODUCTION_CHECKLIST.md` collects what must be done before the first App Store publication: publishing

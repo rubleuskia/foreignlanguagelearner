@@ -61,16 +61,24 @@ internal sealed record HealthResponse
 {
     [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
     [JsonPropertyName("status")] public string Status { get; init; } = "ok";
-    [JsonPropertyName("mode")] public string Mode { get; init; } = "operator";
+    [JsonPropertyName("mode")] public string Mode { get; init; } = "account";
 }
 
+/// <summary><c>GET /v1/me</c>: the role (<c>operator</c> or <c>user</c>), its features and, for a user, the trial.</summary>
 internal sealed record OperatorProfile
 {
     [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
     [JsonPropertyName("user_id")] public required string UserId { get; init; }
-    [JsonPropertyName("role")] public string Role { get; init; } = "operator";
+    [JsonPropertyName("role")] public required string Role { get; init; }
     [JsonPropertyName("features")] public required OperatorFeatures Features { get; init; }
+    [JsonPropertyName("trial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TrialStatus? Trial { get; init; }
 }
+
+/// <summary>Model requests of the free trial: the lifetime limit, those used (running ones included) and those left.</summary>
+internal sealed record TrialStatus(
+    [property: JsonPropertyName("limit")] int Limit,
+    [property: JsonPropertyName("used")] int Used,
+    [property: JsonPropertyName("remaining")] int Remaining);
 
 internal sealed record OperatorFeatures(
     [property: JsonPropertyName("translations")] bool Translations,
@@ -177,6 +185,8 @@ internal sealed record OperatorRequest
     /// <summary>The model result as JSON text; <c>"null"</c> when the request did not succeed.</summary>
     [JsonPropertyName("result_json")] public string? ResultJson { get; init; }
     [JsonPropertyName("token_usage")] public StoredTokenUsage? TokenUsage { get; init; }
+    /// <summary>The trial the request is counted against; absent for operators.</summary>
+    [JsonPropertyName("trial_key")] public string? TrialKey { get; init; }
 }
 
 /// <summary>Provider token usage; an empty map when the provider reported none.</summary>

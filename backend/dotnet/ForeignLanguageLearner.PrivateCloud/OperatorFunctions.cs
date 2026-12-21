@@ -43,31 +43,44 @@ internal static class OperatorFunctions
                     return Respond(200, await Library().Download(request.Path("id"), cancellation, FreeBooks()));
             }
             var repository = new OperatorRepository(Dynamo, Required("OPERATOR_TABLE"));
-            var owner = await Authenticate(request, repository, cancellation);
+            // Every signed-in user may translate, explain and practise listening within the free trial; the operator group adds the
+            // whole library, exams and sync reports and admits model requests against its own daily limit instead of a trial.
+            var access = await AuthenticateAccount(request, cancellation);
+            var owner = access.UserId;
+            var trial = access.IsOperator ? null : new TrialAllowance(access.TrialKey, Limit("TRIAL_REQUESTS", 100));
             return request.Route switch
             {
                 "GET /v1/health" => Respond(200, new HealthResponse()),
                 "GET /v1/me" => Respond(200, new OperatorProfile
                 {
-                    UserId = owner,
-                    Features = new OperatorFeatures(true, (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true"),
+                    UserId = owner, Role = access.IsOperator ? "operator" : "user",
+                    Features = new OperatorFeatures(true,
+                        access.IsOperator && (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true"),
+                    Trial = trial is null ? null : await TrialStatus(trial),
                 }),
-                "GET /v1/library/books" => Respond(200, await Library().List(cancellation)),
-                "GET /v1/library/books/{id}/download" => Respond(200, await Library().Download(request.Path("id"), cancellation)),
+                "GET /v1/library/books" => Respond(200, await RequireOperator(Library()).List(cancellation)),
+                "GET /v1/library/books/{id}/download" => Respond(200, await RequireOperator(Library()).Download(request.Path("id"), cancellation)),
                 "GET /v1/requests/{id}" => Respond(200, await Status(request.Path("id") ?? "")),
                 "GET /v1/requests/by-key/{key}" => Respond(200, await Status(OperatorRepository.RequestId(owner, request.Path("key") ?? ""))),
                 "POST /v1/context-analyses" => await Submit("context"),
                 "POST /v1/word-explanations" => await Submit("word"),
                 "POST /v1/listening-choices" => await Submit("listening"),
-                "POST /v1/exam-assessments" => await Submit("exam_assessment"),
+                "POST /v1/exam-assessments" => await Submit(RequireOperator("exam_assessment")),
                 "POST /v1/sync-reports" => Respond(201, await new SyncReportRepository(Dynamo, Required("SYNC_REPORTS_TABLE"))
-                    .Store(owner, SyncReportValidator.Read(request.Body(SyncReportValidator.MaximumBodyBytes)), Now(), cancellation)),
+                    .Store(RequireOperator(owner), SyncReportValidator.Read(request.Body(SyncReportValidator.MaximumBodyBytes)), Now(), cancellation)),
                 // The exam API (Exams.Storage) builds its own response documents.
-                { } route when IsExamRoute(route) => Respond(200, await ExamHttpApi.Route(Exams(), request, owner, cancellation)),
+                { } route when IsExamRoute(route) => Respond(200, await ExamHttpApi.Route(Exams(), request, RequireOperator(owner), cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
 
             OperatorLibrary Library() => new(S3, Required("BOOK_LIBRARY_BUCKET"), Clock);
+            T RequireOperator<T>(T value) => access.IsOperator ? value : throw new CloudException("OPERATOR_REQUIRED", 403);
+
+            async Task<TrialStatus> TrialStatus(TrialAllowance allowance)
+            {
+                var used = Math.Min(allowance.Limit, await repository.TrialUsed(allowance.Key, cancellation));
+                return new TrialStatus(allowance.Limit, used, allowance.Limit - used);
+            }
             static IReadOnlySet<string> FreeBooks() => OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS"));
 
             async Task<OperatorRequestView> Status(string id)
@@ -88,8 +101,8 @@ internal static class OperatorFunctions
                     throw new CloudException("INVALID_IDEMPOTENCY_KEY");
                 if (context.RemainingTime < TimeSpan.FromSeconds(22)) throw new CloudException("DEADLINE_TOO_CLOSE", 503);
                 var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(new OperatorSubmission(kind, payload)));
-                var (row, fresh) = await repository.Admit(owner, rawKey, fingerprint, Now(),
-                    int.Parse(Required("DAILY_MODEL_LIMIT"), CultureInfo.InvariantCulture), cancellation);
+                var admission = new ModelAdmission(trial is null ? Limit("DAILY_MODEL_LIMIT", 50) : Limit("TRIAL_DAILY_LIMIT", 1000), trial);
+                var (row, fresh) = await repository.Admit(owner, rawKey, fingerprint, Now(), admission, cancellation);
                 if (fresh)
                 {
                     var started = Stopwatch.GetTimestamp();
@@ -97,8 +110,10 @@ internal static class OperatorFunctions
                     {
                         var model = await Provider(context, cancellation);
                         // The server chooses the model of translation kinds; exam assessments keep their contract's settings.
+                        // Trial requests run on the trial model (default the cheapest, gpt-5-nano).
+                        var chosen = trial is null ? TranslationText.DefaultModel : TrialModel();
                         var (id, effort) = assessment is null
-                            ? (TranslationText.DefaultModel, TranslationProtocol.DefaultEffort(TranslationText.DefaultModel))
+                            ? (chosen, TranslationProtocol.DefaultEffort(chosen))
                             : TranslationText.InferenceSettings(payload);
                         object body = assessment is null ? TranslationText.ProviderBody(kind, payload, id, 2048, effort) : assessment.ProviderBody(payload, id, 2048, effort);
                         var (result, tokens) = await model.Generate(body, value =>
@@ -165,6 +180,20 @@ internal static class OperatorFunctions
 
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
     private static long Now() => Clock.GetUtcNow().ToUnixTimeSeconds();
+    private static async Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
+        await new CognitoIdentity(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope)
+            .AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);
+
+    /// <summary>A positive integer setting, <paramref name="fallback"/> when unset.</summary>
+    private static int Limit(string name, int fallback) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } raw
+        ? int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0 ? value
+            : throw new InvalidOperationException($"Invalid {name}")
+        : fallback;
+
+    private static string TrialModel() => Environment.GetEnvironmentVariable("TRIAL_MODEL") is { Length: > 0 } model
+        ? TranslationProtocol.ModelReasoning.ContainsKey(model) ? model : throw new InvalidOperationException("Invalid TRIAL_MODEL")
+        : "gpt-5-nano";
+
     internal static async Task<string> Authenticate(CloudRequest request, OperatorRepository repository, CancellationToken cancellation)
     {
         var identity = new CognitoIdentity(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);

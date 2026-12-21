@@ -18,10 +18,23 @@ The existing subscription assembly remains the second-stage option.
 
 Google is the pool's only sign-in: the app client allows the authorization code grant with PKCE
 through the hosted login (`identity_provider=Google`), no password, SRP or implicit flow, and refresh
-only through the token endpoint. Self-registration is off; a Google account that signs in becomes a
-pool user without any role. Membership in the Cognito group `operator` grants the role: the access
-token's `cognito:groups` must contain it, and issuer, client, scope and token type are checked, with
-`GetUser` confirming the live session and subject. The Cognito subject owns the operator's requests
+only through the token endpoint. Password self-registration is off; any Google account that signs in becomes a
+pool user with the `user` role. Issuer, client, scope and token type are checked, with `GetUser`
+confirming the live session and subject. Roles are Cognito groups, read from the access token's
+`cognito:groups`:
+
+| Role | Who | Routes |
+| --- | --- | --- |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation and listening requests and their status, within the free trial |
+| `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports and alignment, with model requests against `dailyModelLimit` instead of the trial |
+
+Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
+(default 100) model requests per person for life, run on `trialModel` (default `gpt-5-nano`); a request
+counts when admitted and is given back if it fails or its outcome is unknown. The counter is keyed by a
+SHA-256 of the linked Google identity (`trial:{hash}` in the request table, no TTL), so deleting the account
+and signing in again does not reset it. A used-up trial answers `403 TRIAL_EXHAUSTED`; `GET /v1/me` returns
+`role` and, for a user, `trial: {limit, used, remaining}`. All trial users together are capped at
+`trialDailyLimit` (default 1000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
 The model path has no SQS: it makes one OpenAI Responses API POST per key using `gpt-5-mini`,
