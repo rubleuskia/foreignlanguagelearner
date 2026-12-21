@@ -13,6 +13,7 @@ struct ContextualTranslationSettingsView: View {
                 Picker("Interface language", selection: $interfaceLanguage) {
                     Text("Русский").tag("ru")
                     Text("English").tag("en")
+                    Text("Polski").tag("pl")
                 }
                 .accessibilityIdentifier("settings.interface-language")
             }
