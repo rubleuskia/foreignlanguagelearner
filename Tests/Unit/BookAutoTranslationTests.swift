@@ -317,10 +317,9 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         let text = String(repeating: "hello ", count: 100) + "world."
         let selection = SelectionContext(text: text, selection: NSRange(location: 0, length: text.utf16.count))
         XCTAssertThrowsError(try ContextAnalysisRequestBuilder.build(.init(subject: .preview(UUID()), revision: 1,
-            expectedSelectedText: text, context: selection, sourceLanguage: "en", targetLanguage: "ru", promptVersion: "test")))
+            expectedSelectedText: text, context: selection, sourceLanguage: "en", targetLanguage: "ru")))
         let request = try ContextAnalysisRequestBuilder.build(.init(subject: .preview(UUID()), revision: 1,
-            expectedSelectedText: text, context: selection, sourceLanguage: "en", targetLanguage: "ru",
-            promptVersion: "test", translationOnly: true))
+            expectedSelectedText: text, context: selection, sourceLanguage: "en", targetLanguage: "ru", translationOnly: true))
         XCTAssertEqual(request.selectedText, text)
         XCTAssertEqual(try ContextAnalysisRequestBuilder.reducing(request).selectedText, text)
         XCTAssertTrue(request.wordsToExplain.isEmpty)

@@ -39,12 +39,14 @@ actor WordExplanationCache {
         }
     }
 
-    static func key(for input: WordExplanationInput, model: OpenAITranslationModel,
-                    prompt: String = OpenAIWordExplanationProvider.defaultPrompt, reasoningEffort: String? = nil) throws -> String {
+    /// Explanations depend on the route (each backend chooses its own model and prompt) and on the server contract version.
+    static let version = "word-explanation-v3"
+
+    static func key(for input: WordExplanationInput, mode: CloudProviderMode) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         var bytes = try encoder.encode(input)
-        bytes.append(contentsOf: "|byok|\(model.rawValue)|\(OpenAIWordExplanationProvider.promptVersion)|\(prompt)|\(model.resolvedReasoningEffort(reasoningEffort))".utf8)
+        bytes.append(contentsOf: "|\(mode.rawValue)|\(version)".utf8)
         return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -72,29 +74,20 @@ actor WordExplanationService: WordExplanationServing {
     private let cache = WordExplanationCache()
 
     func explain(_ input: WordExplanationInput) async throws -> WordExplanation {
-        let settings = input.execution ?? .current
-        guard settings.mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
-        if settings.mode == .subscription {
-            guard ContextAnalysisSettings.isCloudAnalysisEnabled() else { throw ContextAnalysisError.missingConfiguration }
-            return try await BackendWordExplanationProvider(settings: settings).explain(input)
-        }
-        let model = settings.model
-        let prompt = ContextAnalysisSettings.wordExplanationPrompt()
-        let effort = settings.reasoningEffort
-        let key = try WordExplanationCache.key(for: input, model: model, prompt: prompt, reasoningEffort: effort)
+        let mode = input.execution ?? .current
+        guard mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
+        let key = try WordExplanationCache.key(for: input, mode: mode)
         try Task.checkCancellation()
         if let cached = await cache.value(for: key) {
-            guard CloudProviderMode.current == .personalKey else { throw ContextAnalysisError.cancelled }
+            guard mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
             return cached
         }
-        guard CloudProviderMode.current == .personalKey else { throw ContextAnalysisError.cancelled }
-        guard ContextAnalysisSettings.isCloudAnalysisEnabled(),
-              let apiKey = try OpenAIAPIKeyStore.load(), !apiKey.isEmpty else {
-            throw ContextAnalysisError.missingConfiguration
-        }
-        let result = try await OpenAIWordExplanationProvider(apiKey: apiKey, model: model, reasoningEffort: effort, prompt: prompt).explain(input)
+        guard ContextAnalysisSettings.isCloudAnalysisEnabled() else { throw ContextAnalysisError.missingConfiguration }
+        let result = mode == .subscription
+            ? try await BackendWordExplanationProvider().explain(input)
+            : try await AccountTranslationClient.shared.explain(input)
         try Task.checkCancellation()
-        guard CloudProviderMode.current == .personalKey else { throw ContextAnalysisError.cancelled }
+        guard mode == CloudProviderMode.current else { throw ContextAnalysisError.cancelled }
         try await cache.store(result, for: key)
         return result
     }

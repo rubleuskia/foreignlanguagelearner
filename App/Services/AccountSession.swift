@@ -84,8 +84,8 @@ enum AccountSessionError: Error, LocalizedError {
     }
 }
 
-/// The app's single sign-in: Google through the Cognito pool's hosted login, separate from Apple/subscription credentials
-/// and personal OpenAI keys. Any Google account can sign in; membership in the pool's `operator` group additionally opens
+/// The app's single sign-in: Google through the Cognito pool's hosted login, separate from Apple/subscription credentials.
+/// Any Google account can sign in; membership in the pool's `operator` group additionally opens
 /// the full library and the operator backend, which the backend confirms on each call.
 actor AccountSession {
     static let shared = AccountSession()

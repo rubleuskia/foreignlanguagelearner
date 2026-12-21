@@ -16,8 +16,7 @@ struct ContextAnalysisRequest: Equatable, Sendable {
     let contextWasReduced: Bool
     let sourceLanguage: String
     let targetLanguage: String
-    let promptVersion: String
-    var execution: TranslationRequestSettings? = nil
+    var execution: CloudProviderMode? = nil
     var translationOnly = false
 
     var wordsToExplain: [String] {
@@ -47,65 +46,8 @@ protocol ContextAnalysisProvider: Sendable {
 }
 
 struct ContextAnalysisDiagnostics: Equatable, Sendable {
-    let model: OpenAITranslationModel
+    /// The backend's request ID, for matching a result with server logs.
     let providerRequestID: String?
-}
-
-enum OpenAITranslationModel: String, Codable, CaseIterable, Sendable, Identifiable {
-    case mini = "gpt-5-mini"
-    case nano = "gpt-5-nano"
-    case luna = "gpt-6-luna"
-    case terra = "gpt-6.1-terra"
-    case sol = "gpt-6.1-sol"
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .mini: "GPT-5 mini"
-        case .nano: "GPT-5 nano"
-        case .luna: "GPT-6 Luna"
-        case .terra: "GPT-6.1 Terra"
-        case .sol: "GPT-6.1 Sol"
-        }
-    }
-
-    var reasoningEffort: String {
-        switch self {
-        case .mini, .nano: "minimal"
-        case .luna: "none"
-        case .terra, .sol: "medium"
-        }
-    }
-
-    var supportedReasoningEfforts: [String] {
-        switch self {
-        case .mini, .nano: ["minimal", "low", "medium", "high"]
-        case .luna, .terra: ["none", "low", "medium", "high", "xhigh", "max"]
-        case .sol: ["low", "medium", "high", "xhigh", "max"]
-        }
-    }
-
-    func resolvedReasoningEffort(_ value: String?) -> String {
-        guard let value, supportedReasoningEfforts.contains(value) else { return reasoningEffort }
-        return value
-    }
-}
-
-/// Allow space for reasoning tokens as well as the structured answer.
-enum ReasoningRequestBudget {
-    static func outputTokens(effort: String, base: Int) -> Int {
-        switch effort {
-        case "none", "minimal": base
-        case "low": max(base, 4096)
-        case "medium": max(base, 8192)
-        default: max(base, 16384)
-        }
-    }
-    static func timeout(effort: String) -> TimeInterval {
-        ["none", "minimal"].contains(effort) ? 30 : 120
-    }
-
 }
 
 enum ContextAnalysisStatus: String, Codable, Equatable, Sendable {
@@ -124,7 +66,6 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
     case missingConfiguration
     case unauthorized
     case forbidden
-    case modelUnavailable
     case rateLimited
     case networkUnavailable
     case timeout
@@ -139,7 +80,7 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
     case cloudAllowanceUnavailable
     case cloudOutcomeUnknown
     case cloudResultExpired
-    case personalKeyRequired
+    case trialExhausted
 }
 
 extension ContextAnalysisError {
@@ -149,8 +90,8 @@ extension ContextAnalysisError {
         case .invalidLanguage: "The source or target language code is invalid."
         case .inputTooLarge: "Select a shorter phrase or use less surrounding context."
         case .missingConfiguration: "Contextual translation is not configured."
-        case .unauthorized, .forbidden: "Contextual translation authorization failed."
-        case .modelUnavailable: "The selected model is unavailable. Choose another model in Settings."
+        case .unauthorized: "Sign in to your account in Settings to use contextual translation."
+        case .forbidden: "This account does not have access to contextual translation."
         case .rateLimited: "Contextual translation is temporarily rate limited. Try again later."
         case .networkUnavailable: "A network connection is required for contextual translation."
         case .timeout: "Contextual translation timed out. Try again."
@@ -159,11 +100,11 @@ extension ContextAnalysisError {
         case .busy: "Another context analysis is already queued. Try again when it finishes."
         case .decodingFailure, .invalidOutput: "The service returned an unusable response."
         case .persistence: "The analysis could not be saved. Your previous result is unchanged."
-        case .personalKeyRequired: "Listening practice currently uses personal API key mode. Choose it in Settings to generate answer choices."
         case .subscriptionRequired: "An active subscription is required. Restore purchases or check your account."
         case .cloudAllowanceUnavailable: "Your allowance or the service capacity is currently unavailable. Check your subscription and try later."
         case .cloudOutcomeUnknown: "The provider may have processed this request. It will not be sent again automatically. Your allowance was released."
         case .cloudResultExpired: "This cloud result has expired. Select the text again to make a new request."
+        case .trialExhausted: "You have used all free contextual translation requests."
         case .unknown: "Context analysis failed for an unknown reason."
         }
     }
@@ -177,8 +118,6 @@ enum ContextAnalysisLimits {
     static let retryContextUTF16 = 700
     static let maximumDirectTranslationUTF16 = 512
     static let maximumContextExplanationUTF16 = 2_000
-    static let maximumResponseTokens = 1_024
-    static let tokenReserve = 256
 }
 
 enum ContextAnalysisText {

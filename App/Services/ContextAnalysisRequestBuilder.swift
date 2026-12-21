@@ -9,12 +9,11 @@ struct ContextAnalysisRequestBuilder {
         let context: SelectionContext?
         let sourceLanguage: String
         let targetLanguage: String
-        let promptVersion: String
         let translationOnly: Bool
 
         init(requestID: UUID = UUID(), subject: ContextAnalysisSubject, revision: Int,
              expectedSelectedText: String, context: SelectionContext?, sourceLanguage: String,
-             targetLanguage: String, promptVersion: String, translationOnly: Bool = false) {
+             targetLanguage: String, translationOnly: Bool = false) {
             self.requestID = requestID
             self.subject = subject
             self.revision = revision
@@ -22,7 +21,6 @@ struct ContextAnalysisRequestBuilder {
             self.context = context
             self.sourceLanguage = sourceLanguage
             self.targetLanguage = targetLanguage
-            self.promptVersion = promptVersion
             self.translationOnly = translationOnly
         }
     }
@@ -60,7 +58,6 @@ struct ContextAnalysisRequestBuilder {
             contextWasReduced: fragment.wasReduced,
             sourceLanguage: input.sourceLanguage,
             targetLanguage: input.targetLanguage,
-            promptVersion: input.promptVersion,
             translationOnly: input.translationOnly
         )
     }
@@ -90,7 +87,6 @@ struct ContextAnalysisRequestBuilder {
             contextWasReduced: request.contextWasReduced || fragment.wasReduced,
             sourceLanguage: request.sourceLanguage,
             targetLanguage: request.targetLanguage,
-            promptVersion: request.promptVersion,
             execution: request.execution,
             translationOnly: request.translationOnly
         )

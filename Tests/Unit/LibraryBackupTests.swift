@@ -75,9 +75,6 @@ final class LibraryBackupTests: XCTestCase {
         source.mainContext.insert(original); source.mainContext.insert(first); source.mainContext.insert(second)
         source.mainContext.insert(ReadVocabularyWord(languageCode: "pl", normalizedForm: "zamek", firstLearnedAt: .distantPast))
         ReadingKnowledge.insert(try ReadingKnowledge.encode(["dom"]), language: "pl", context: source.mainContext)
-        try ContextAnalysisSettings.setPrompt("Custom translation instructions", in: sourceDefaults)
-        try ContextAnalysisSettings.setWordExplanationPrompt("Custom examples", in: sourceDefaults)
-        ContextAnalysisSettings.setSelectedModel(.nano, in: sourceDefaults)
         ContextAnalysisSettings.setCloudAnalysisEnabled(true, in: sourceDefaults)
         sourceDefaults.set("en", forKey: AppLanguage.key)
         targetDefaults.set("ru", forKey: AppLanguage.key)
@@ -138,9 +135,6 @@ final class LibraryBackupTests: XCTestCase {
         let words = try ReadingKnowledge.words(context: reopened.mainContext)
         XCTAssertEqual(Set(words.map(\.normalizedForm)), ["zamek", "dom"])
         XCTAssertEqual(LearningRoundCheckpoint.load(defaults: targetDefaults), round)
-        XCTAssertEqual(ContextAnalysisSettings.prompt(in: targetDefaults), "Custom translation instructions")
-        XCTAssertEqual(ContextAnalysisSettings.wordExplanationPrompt(in: targetDefaults), "Custom examples")
-        XCTAssertEqual(ContextAnalysisSettings.selectedModel(in: targetDefaults), .nano)
         XCTAssertTrue(ContextAnalysisSettings.isCloudAnalysisEnabled(in: targetDefaults))
         XCTAssertEqual(targetDefaults.string(forKey: AppLanguage.key), "en")
         XCTAssertEqual(LearningCooldown.hours(level: 1, defaults: targetDefaults), 12.5)
@@ -200,7 +194,7 @@ final class LibraryBackupTests: XCTestCase {
         source.mainContext.insert(ReadVocabularyWord(languageCode: "pl", normalizedForm: "zamek"))
         let suite = "BackupFailure.\(UUID())", defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        try ContextAnalysisSettings.setWordExplanationPrompt("Local instructions", in: defaults)
+        defaults.set(7.5, forKey: "learning.cooldown.level.1")
         let document = try LibraryBackupService.decode(LibraryBackupService.export(context: source.mainContext, cacheURL: nil).data)
         target.mainContext.insert(replacement)
         let local = entry(replacement)
@@ -222,7 +216,7 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertFalse(replacement.tracks[0].isCompleted)
         XCTAssertEqual(replacement.lastPosition, 0)
         XCTAssertTrue(try ReadingKnowledge.words(context: target.mainContext).isEmpty)
-        XCTAssertEqual(ContextAnalysisSettings.wordExplanationPrompt(in: defaults), "Local instructions")
+        XCTAssertEqual(LearningCooldown.hours(level: 1, defaults: defaults), 7.5)
         XCTAssertEqual(try Data(contentsOf: cacheURL), previousCache)
         try target.mainContext.save()
     }
@@ -259,13 +253,24 @@ final class LibraryBackupTests: XCTestCase {
         var settings = try XCTUnwrap(object["settings"] as? [String: Any])
         settings["cooldowns"] = [-1, 2, 3]; object["settings"] = settings
         XCTAssertThrowsError(try LibraryBackupService.decode(JSONSerialization.data(withJSONObject: object)))
-        settings["cooldowns"] = [1, 2, 3]; settings["wordPrompt"] = "  "; object["settings"] = settings
-        XCTAssertThrowsError(try LibraryBackupService.decode(JSONSerialization.data(withJSONObject: object)))
-        settings["wordPrompt"] = OpenAIWordExplanationProvider.defaultPrompt
+        settings["cooldowns"] = [1, 2, 3]
         settings["interfaceLanguage"] = "de"; object["settings"] = settings
         XCTAssertThrowsError(try LibraryBackupService.decode(JSONSerialization.data(withJSONObject: object)))
         settings.removeValue(forKey: "interfaceLanguage"); object["settings"] = settings
         XCTAssertNoThrow(try LibraryBackupService.decode(JSONSerialization.data(withJSONObject: object)))
+    }
+
+    @MainActor func testOlderBackupWithModelAndPromptSettingsStillDecodes() throws {
+        let source = try container()
+        let data = try LibraryBackupService.export(context: source.mainContext, cacheURL: nil).data
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var settings = try XCTUnwrap(object["settings"] as? [String: Any])
+        XCTAssertEqual(Set(settings.keys).intersection(["model", "reasoningEffort", "translationPrompt", "wordPrompt"]), [])
+        settings["model"] = "gpt-5-mini"; settings["reasoningEffort"] = "minimal"
+        settings["translationPrompt"] = "Old prompt"; settings["wordPrompt"] = "Old word prompt"
+        settings["cloudEnabled"] = true; object["settings"] = settings
+        let document = try LibraryBackupService.decode(JSONSerialization.data(withJSONObject: object))
+        XCTAssertTrue(document.settings.cloudEnabled)
     }
 
     func testRunningCacheActorSeesImportedExplanations() async throws {

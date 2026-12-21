@@ -192,7 +192,7 @@ final class DiagnosticLogTests: XCTestCase {
         let url = directory.appending(path: "logs.json")
         let log = DiagnosticLog(fileURL: url, maximumEntries: 2)
         await log.record(.init(event: "first", error: .timeout))
-        await log.record(.init(event: "second", error: .decodingFailure, model: .mini, httpStatus: 200))
+        await log.record(.init(event: "second", error: .decodingFailure, httpStatus: 200, serverCode: "INVALID_OUTPUT"))
         await log.record(.init(event: "third", error: .invalidOutput))
         let reopened = DiagnosticLog(fileURL: url)
         let data = try await reopened.export()
@@ -201,7 +201,19 @@ final class DiagnosticLogTests: XCTestCase {
         XCTAssertEqual(entries.first?.error, .decodingFailure)
         XCTAssertEqual(entries.first?.httpStatus, 200)
         let objects = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
-        let allowed = Set(["timestamp", "event", "error", "model", "requestID", "httpStatus", "promptVersion"])
+        let allowed = Set(["timestamp", "event", "error", "requestID", "httpStatus", "serverCode"])
         XCTAssertTrue(objects.allSatisfy { Set($0.keys).isSubset(of: allowed) })
+    }
+
+    func testUnreadableLogFromAnotherBuildIsReplacedByNewEntries() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "logs.json")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(#"[{"timestamp":0,"event":"old","error":"personalKeyRequired"}]"#.utf8).write(to: url)
+        let log = DiagnosticLog(fileURL: url)
+        await log.record(.init(event: "new", error: .timeout))
+        let entries = try JSONDecoder().decode([DiagnosticLog.Entry].self, from: try await log.export())
+        XCTAssertEqual(entries.map(\.event), ["new"])
     }
 }

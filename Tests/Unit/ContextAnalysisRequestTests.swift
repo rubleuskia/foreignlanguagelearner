@@ -156,8 +156,7 @@ final class ContextAnalysisRequestTests: XCTestCase {
             expectedSelectedText: expected,
             context: context,
             sourceLanguage: sourceLanguage,
-            targetLanguage: "ru",
-            promptVersion: "context-analysis-v2"
+            targetLanguage: "ru"
         ))
     }
 

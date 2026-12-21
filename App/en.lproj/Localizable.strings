@@ -76,30 +76,19 @@
 "Book pages" = "Book pages";
 "Vertical scrolling" = "Vertical scrolling";
 
-"Reasoning effort" = "Reasoning effort";
 
-"More reasoning can improve complex answers, but takes longer and uses more tokens." = "More reasoning can improve complex answers, but takes longer and uses more tokens.";
 
-"Off" = "Off";
 
-"Minimal" = "Minimal";
 
-"Low" = "Low";
 
-"Medium" = "Medium";
 
-"High" = "High";
 
-"Extra high" = "Extra high";
 
-"Maximum" = "Maximum";
 
 
 // Optional cloud account and subscriptions
 "Cloud account" = "Cloud account";
 "Subscription" = "Subscription";
-"Personal API key" = "Personal API key";
-"Translation service" = "Translation service";
 "Cloud subscriptions are not configured in this build." = "Cloud subscriptions are not configured in this build.";
 "Sign in to use your subscription." = "Sign in to use your subscription.";
 "The cloud account changed. Open the request again after signing in." = "The cloud account changed. Open the request again after signing in.";
@@ -126,7 +115,6 @@
 "Delete cloud account" = "Delete cloud account";
 "Sign in with Apple" = "Sign in with Apple";
 "Use subscription for translations" = "Use subscription for translations";
-"Subscriptions provide contextual translations and word explanations. Your local library and personal API key remain separate. Payment and renewal are handled by Apple. Allowance includes requests currently processing." = "Subscriptions provide contextual translations and word explanations. Your local library and personal API key remain separate. Payment and renewal are handled by Apple. Allowance includes requests currently processing.";
 "Privacy" = "Privacy";
 "Terms" = "Terms";
 "Support" = "Support";
@@ -143,14 +131,12 @@
 "Allow a new request" = "Allow a new request";
 "Allow a new request?" = "Allow a new request?";
 "The next translation of this input will have a new request key and may use allowance again. Existing saved dictionary content is unchanged." = "The next translation of this input will have a new request key and may use allowance again. Existing saved dictionary content is unchanged.";
-"Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours. Personal prompts and model settings apply only to personal API key mode." = "Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours. Personal prompts and model settings apply only to personal API key mode.";
 "accepted" = "Waiting for processing";
 "running" = "Processing";
 "succeeded" = "Ready";
 "failed" = "Failed";
 "outcome_unknown" = "Outcome unknown";
 "cancelled" = "Cancelled";
-"Listening practice currently uses personal API key mode. Choose it in Settings to generate answer choices." = "Listening practice currently uses personal API key mode. Choose it in Settings to generate answer choices.";
 
 "The next translation of this text will be a new request and may use allowance again. Existing saved dictionary content is unchanged." = "The next translation of this text will be a new request and may use allowance again. Existing saved dictionary content is unchanged.";
 
@@ -158,7 +144,6 @@
 
 "New subscriptions are currently unavailable. You can still restore purchases and recover existing results." = "New subscriptions are currently unavailable. You can still restore purchases and recover existing results.";
 
-"Subscriptions provide contextual translations and word explanations. Your local library and personal API key remain separate. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing." = "Subscriptions provide contextual translations and word explanations. Your local library and personal API key remain separate. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing.";
 
 "Cloud sign-in could not be verified. Sign in again with the same Apple account or contact support." = "Cloud sign-in could not be verified. Sign in again with the same Apple account or contact support.";
 
@@ -194,13 +179,10 @@
 
 "Sign in" = "Sign in";
 
-"Direct to OpenAI" = "Direct to OpenAI";
 
-"Via cloud backend" = "Via cloud backend";
 
 "On device · Apple Translation" = "On device · Apple Translation";
 
-"Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours. The selected model and reasoning effort are sent with each request. Personal prompts apply only to personal API key mode." = "Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours. The selected model and reasoning effort are sent with each request. Personal prompts apply only to personal API key mode.";
 "Auto translate" = "Auto translate";
 "Reading layout" = "Reading layout";
 "Translations in progress" = "Translations in progress";
@@ -349,3 +331,16 @@
 "No books available. Please try again later." = "No books available. Please try again later.";
 "Sign-in failed" = "Sign-in failed";
 "Sign-in returned an unexpected response. Try again." = "Sign-in returned an unexpected response. Try again.";
+
+// Contextual translation through the account backend
+"Via your account" = "Via your account";
+"Via subscription" = "Via subscription";
+"Google account" = "Google account";
+"Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours." = "Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours.";
+"Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it." = "Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it.";
+"Sign in to your account in Settings to use contextual translation." = "Sign in to your account in Settings to use contextual translation.";
+"This account does not have access to contextual translation." = "This account does not have access to contextual translation.";
+"Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone.";
+"Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI." = "Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI.";
+"Subscriptions provide contextual translations and word explanations. Your local library remains on this device. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing." = "Subscriptions provide contextual translations and word explanations. Your local library remains on this device. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing.";
+"You have used all free contextual translation requests." = "You have used all free contextual translation requests.";

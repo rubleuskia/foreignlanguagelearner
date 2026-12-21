@@ -42,11 +42,17 @@ struct CloudConfiguration: Sendable, Equatable {
     var scopeID: String { SHA256.hash(data: Data("\(apiURL)|\(loginURL)|\(clientID)|\(environment)".utf8)).map { String(format: "%02x", $0) }.joined() }
 }
 
+/// Where LLM requests go. `account` is the shared backend behind the Google sign-in (`AccountSession`); `subscription` is the
+/// Apple-subscription backend (`CloudSession`). Both choose the model and prompts on the server. The value is also the immutable
+/// route snapshot of a request, so a request started in one mode is never finished in another.
 enum CloudProviderMode: String, Codable, CaseIterable, Identifiable, Sendable {
-    case personalKey, subscription
+    case account, subscription
     static let key = "cloud.providerMode.v1"
     var id: String { rawValue }
-    static var current: Self { Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .personalKey }
+    static var current: Self { current(in: .standard) }
+    static func current(in defaults: UserDefaults) -> Self { Self(rawValue: defaults.string(forKey: key) ?? "") ?? .account }
+    var routeTitle: String { self == .account ? "Via your account" : "Via subscription" }
+    var routeIcon: String { self == .account ? "person.crop.circle" : "cloud" }
 }
 
 struct CloudAPIError: Error, LocalizedError, Sendable {
@@ -83,9 +89,8 @@ struct CloudAPIError: Error, LocalizedError, Sendable {
         case "NOT_CONFIGURED": .missingConfiguration
         case "SIGN_IN_REQUIRED", "UNAUTHORIZED", "SESSION_REVOKED", "APPLE_IDENTITY_UNAVAILABLE": .unauthorized
         case "ACCOUNT_CHANGED": .cancelled
-        case "INVALID_MODEL", "INVALID_REASONING": .modelUnavailable
         case "INVALID_LANGUAGE": .invalidLanguage
-        case "INVALID_SELECTION", "INVALID_TEXT", "INVALID_UNICODE", "INVALID_REQUEST": .invalidContext
+        case "INVALID_SELECTION", "INVALID_TEXT", "INVALID_UNICODE", "INVALID_WORDS", "INVALID_REQUEST", "UNSUPPORTED_SCHEMA": .invalidContext
         case "ACCOUNT_DISABLED": .forbidden
         case "SUBSCRIPTION_REQUIRED": .subscriptionRequired
         case "ADMISSION_LIMIT": .cloudAllowanceUnavailable

@@ -1,16 +1,16 @@
 import Foundation
 import OSLog
 
-/// Only typed diagnostic metadata is accepted: never keys, prompts, selected text or responses.
+/// Only typed diagnostic metadata is accepted: never tokens, selected text or responses.
 actor DiagnosticLog {
     struct Entry: Codable, Sendable {
         var timestamp = Date()
         let event: String
         var error: ContextAnalysisError? = nil
-        var model: OpenAITranslationModel? = nil
         var requestID: UUID? = nil
         var httpStatus: Int? = nil
-        var promptVersion = OpenAIContextAnalysisProvider.promptVersion
+        /// The backend's error code, such as `ADMISSION_UNAVAILABLE`.
+        var serverCode: String? = nil
     }
 
     static let shared = DiagnosticLog()
@@ -41,7 +41,9 @@ actor DiagnosticLog {
 
     private func readEntries() throws -> [Entry] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
-        return try JSONDecoder().decode([Entry].self, from: Data(contentsOf: fileURL))
+        // A log written by another build (for example with an error code that no longer exists) is diagnostic data only:
+        // start a new one instead of losing every later entry.
+        return (try? JSONDecoder().decode([Entry].self, from: Data(contentsOf: fileURL))) ?? []
     }
 
     private func encoded(_ entries: [Entry]) throws -> Data {

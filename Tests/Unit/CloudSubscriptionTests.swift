@@ -67,7 +67,9 @@ final class CloudSubscriptionTests: XCTestCase {
         let old = UserDefaults.standard.object(forKey: CloudProviderMode.key)
         defer { UserDefaults.standard.set(old, forKey: CloudProviderMode.key) }
         UserDefaults.standard.removeObject(forKey: CloudProviderMode.key)
-        XCTAssertEqual(.personalKey, CloudProviderMode.current)
+        XCTAssertEqual(.account, CloudProviderMode.current)
+        UserDefaults.standard.set("personalKey", forKey: CloudProviderMode.key)
+        XCTAssertEqual(.account, CloudProviderMode.current)
     }
 
     func testPKCECallbackRequiresExactOriginStateAndSingleCode() throws {
@@ -270,7 +272,7 @@ final class CloudSubscriptionTests: XCTestCase {
         }
         let session=CloudSession(configuration:config,store:MemoryCloudCredentials(saved),client:http)
         let input=ContextAnalysisRequest(requestID:UUID(),subject:.preview(UUID()),revision:0,selectedText:"cat",contextFragment:"cat",
-            selectionLocationUTF16:0,selectionLengthUTF16:3,contextWasReduced:false,sourceLanguage:"en",targetLanguage:"ru",promptVersion:"custom-local-prompt")
+            selectionLocationUTF16:0,selectionLengthUTF16:3,contextWasReduced:false,sourceLanguage:"en",targetLanguage:"ru")
         let first=BackendContextAnalysisProvider(client:CloudRemoteRequestClient(session:session,ledger:CloudRequestLedger(file:file)))
         do { _=try await first.analyze(input); XCTFail("Expected lost response") }
         catch { XCTAssertEqual(.networkUnavailable,error as? ContextAnalysisError) }
@@ -284,7 +286,7 @@ final class CloudSubscriptionTests: XCTestCase {
         XCTAssertTrue(requests.allSatisfy { $0.url?.host == "api.example.invalid" })
     }
 
-    func testSubscriptionFailureHasNoPersonalKeyFallback() async throws {
+    func testSubscriptionFailureHasNoAccountFallback() async throws {
         let previous = UserDefaults.standard.string(forKey: CloudProviderMode.key)
         UserDefaults.standard.set(CloudProviderMode.subscription.rawValue, forKey: CloudProviderMode.key)
         defer { UserDefaults.standard.set(previous, forKey: CloudProviderMode.key) }
@@ -304,7 +306,7 @@ final class CloudSubscriptionTests: XCTestCase {
 
     func testModeChangeStopsBeforePaidBackendPOST() async throws {
         let previous = UserDefaults.standard.string(forKey: CloudProviderMode.key)
-        UserDefaults.standard.set(CloudProviderMode.personalKey.rawValue, forKey: CloudProviderMode.key)
+        UserDefaults.standard.set(CloudProviderMode.account.rawValue, forKey: CloudProviderMode.key)
         defer { UserDefaults.standard.set(previous, forKey: CloudProviderMode.key) }
         let config = try configuration()
         let http = CloudTestHTTP { request in
@@ -321,10 +323,11 @@ final class CloudSubscriptionTests: XCTestCase {
         XCTAssertEqual(requests.count, 1)
     }
 
-    func testSubscriptionPayloadCarriesSettingsWithoutPersonalKeyOrPrompt() throws {
+    func testSubscriptionPayloadLeavesModelAndPromptToServer() throws {
         let input=WordExplanationInput(sourceWord:"cat",lemma:"cat",context:"cat",selectionLocationUTF16:0,selectionLengthUTF16:3,sourceLanguage:"en",targetLanguage:"ru")
-        let object=try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(CloudTranslationPayload(input, settings: .init(mode: .subscription, model: .nano, reasoningEffort: "low")))) as? [String:Any])
+        let object=try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(CloudTranslationPayload(input))) as? [String:Any])
         XCTAssertEqual("cat",object["selected_text"] as? String)
-        XCTAssertEqual(object["model"] as? String, "gpt-5-nano"); XCTAssertEqual(object["reasoning_effort"] as? String, "low"); XCTAssertNil(object["api_key"]); XCTAssertNil(object["prompt"]); XCTAssertNil(object["words_to_explain"])
+        XCTAssertEqual(Set(object.keys), ["schema_version", "selected_text", "context", "selection_location_utf16",
+            "selection_length_utf16", "source_language", "target_language", "lemma"])
     }
 }

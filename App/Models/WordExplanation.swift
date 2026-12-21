@@ -29,7 +29,12 @@ struct WordExplanationInput: Codable, Hashable, Sendable {
     let selectionLengthUTF16: Int
     let sourceLanguage: String
     let targetLanguage: String
-    var execution: TranslationRequestSettings? = nil
+    /// The route snapshot of a request; not part of the cache key's encoded input.
+    var execution: CloudProviderMode? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case sourceWord, lemma, context, selectionLocationUTF16, selectionLengthUTF16, sourceLanguage, targetLanguage
+    }
 }
 
 struct ContextWordRow: Identifiable, Equatable, Sendable {
@@ -48,8 +53,7 @@ enum ContextWordRows {
             subject: .preview(UUID()), revision: 0, expectedSelectedText: selectedText,
             context: context ?? SelectionContext(text: selectedText,
                 selection: NSRange(location: 0, length: selectedText.utf16.count)),
-            sourceLanguage: sourceLanguage, targetLanguage: targetLanguage,
-            promptVersion: OpenAIWordExplanationProvider.promptVersion
+            sourceLanguage: sourceLanguage, targetLanguage: targetLanguage
         )), let phraseRange = Range(NSRange(location: phrase.selectionLocationUTF16,
                                             length: phrase.selectionLengthUTF16), in: phrase.contextFragment)
         else { return nil }

@@ -237,10 +237,10 @@ struct ListeningPracticeView: View {
         guard prepared, index < cards.count else { return }
         let card = cards[index]
         error = nil
-        if let provider = Self.configuredProvider() {
+        if Self.usesAccountChoices(for: card.input) {
             loading = true
             do {
-                let result = try await provider.generate(card.input)
+                let result = try await AccountTranslationClient.shared.listeningChoices(card.input)
                 try Task.checkCancellation()
                 correct = result.correct
                 options = ([result.correct] + result.distractors).shuffled()
@@ -259,12 +259,11 @@ struct ListeningPracticeView: View {
         }
     }
 
-    private static func configuredProvider() -> OpenAIListeningProvider? {
-        guard CloudProviderMode.current == .personalKey, ContextAnalysisSettings.isCloudAnalysisEnabled(),
-              let key = try? OpenAIAPIKeyStore.load(), !key.isEmpty else { return nil }
-        let model = ContextAnalysisSettings.selectedModel()
-        return OpenAIListeningProvider(apiKey: key, model: model,
-                                       reasoningEffort: ContextAnalysisSettings.reasoningEffort(for: model))
+    /// Generated choices come from the account backend; the subscription backend has no listening route, and an
+    /// unsupported language pair keeps the offline choices.
+    private static func usesAccountChoices(for input: ListeningInput) -> Bool {
+        CloudProviderMode.current == .account && ContextAnalysisSettings.isCloudAnalysisEnabled()
+            && ListeningPayload(input).isSupported
     }
 
     private func advance() {

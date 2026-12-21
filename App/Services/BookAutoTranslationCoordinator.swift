@@ -70,7 +70,7 @@ enum BookSentenceRanges {
         let range: NSRange
         let text: String
         let words: Set<String>
-        let settings: TranslationRequestSettings
+        let settings: CloudProviderMode
         var cacheKey: String {
             SentenceTranslation.key(text: text, sourceLanguage: environment.source.language, targetLanguage: "ru")
         }
@@ -238,8 +238,7 @@ enum BookSentenceRanges {
                         var request = try ContextAnalysisRequestBuilder.build(.init(
                             subject: .preview(UUID()), revision: 1, expectedSelectedText: job.text,
                             context: .init(text: job.text, selection: NSRange(location: 0, length: job.text.utf16.count)),
-                            sourceLanguage: job.environment.source.language, targetLanguage: "ru",
-                            promptVersion: OpenAIContextAnalysisProvider.promptVersion, translationOnly: true))
+                            sourceLanguage: job.environment.source.language, targetLanguage: "ru", translationOnly: true))
                         request.translationOnly = true; request.execution = job.settings
                         let result = try await job.environment.service.analyze(request)
                         translation = result.directTranslation.trimmingCharacters(in: .whitespacesAndNewlines)

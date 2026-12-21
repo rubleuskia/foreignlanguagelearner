@@ -35,7 +35,7 @@ final class SelectionTranslationCoordinator {
     private(set) var sourceSentence: String?
     private(set) var contextUnavailable = false
     private(set) var activeToken: UUID?
-    private(set) var execution: TranslationRequestSettings?
+    private(set) var execution: CloudProviderMode?
     private var request: RequestSnapshot?
     private var task: Task<Void, Never>?
     private var revision = 0
@@ -235,8 +235,7 @@ final class SelectionTranslationCoordinator {
                 subject: .preview(preview.id), revision: revision,
                 expectedSelectedText: preview.selectedText, context: context,
                 sourceLanguage: preview.sourceLanguageCode,
-                targetLanguage: preview.targetLanguageCode,
-                promptVersion: OpenAIContextAnalysisProvider.promptVersion
+                targetLanguage: preview.targetLanguageCode
             ))
         } catch let error as ContextAnalysisError {
             reportFailure(error.userMessage, code: error)

@@ -22,7 +22,7 @@ struct AccountProfile: Codable, Sendable, Equatable, Identifiable {
 
 /// Locations of per-profile learning data. Guest data keeps the original Application Support / Caches layout;
 /// each account lives in `Profiles/<id>/` under both roots. Device-level data (diagnostics, operator library and
-/// cloud alignment jobs, personal API key, reader appearance) stays outside every profile.
+/// cloud alignment jobs, reader appearance) stays outside every profile.
 enum ProfileStorage {
     /// Profile-owned entries under the profile's Application Support root.
     enum Item: String, CaseIterable, Sendable {
