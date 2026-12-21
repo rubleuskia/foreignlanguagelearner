@@ -20,7 +20,7 @@ struct BuiltinLibraryView: View {
     }
     var body: some View {
         List {
-            if loading { ProgressView("Loading catalog…") }
+            if loading { ProgressView("Loading catalog…").frame(maxWidth: .infinity) }
             if let error { Text(error).foregroundStyle(.red) }
             if !loading && books.isEmpty { Text("No books available. Please try again later.") }
             ForEach(ordered) { book in
