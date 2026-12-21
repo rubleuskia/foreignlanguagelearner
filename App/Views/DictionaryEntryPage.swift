@@ -343,7 +343,7 @@ struct DictionaryEntryPage: View {
         if contextual.status == .translatingContext {
             VStack(alignment: .leading, spacing: 6) {
                 HStack { ProgressView(); Text("Translating selection and sentence…") }
-                if let settings = contextual.execution { TranslationRequestRouteView(settings: settings) }
+                if let settings = contextual.execution { TranslationRequestRouteView(mode: settings) }
             }
         } else {
             Button(AppLanguage.text(entry.contextTranslationText == nil ? "Translate in Context" : "Refresh Context Translation"),

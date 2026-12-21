@@ -4,7 +4,7 @@ import StoreKit
 struct CloudAccountSection: View {
     @State private var account = CloudAccountModel.shared
     @State private var confirmDeletion = false
-    @AppStorage(CloudProviderMode.key) private var providerMode = CloudProviderMode.personalKey.rawValue
+    @AppStorage(CloudProviderMode.key) private var providerMode = CloudProviderMode.account.rawValue
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey) private var analysisEnabled = false
     var body: some View {
         Section {
@@ -48,7 +48,7 @@ struct CloudAccountSection: View {
                 } else {
                     Button("Sign in with Apple") { Task { await account.signIn() } }
                 }
-                Text(AppLanguage.text("Subscriptions provide contextual translations and word explanations. Your local library and personal API key remain separate. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing."))
+                Text(AppLanguage.text("Subscriptions provide contextual translations and word explanations. Your local library remains on this device. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing."))
                     .font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Link("Privacy", destination: configuration.privacyURL)

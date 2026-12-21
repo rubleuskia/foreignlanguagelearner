@@ -1,0 +1,266 @@
+import XCTest
+@testable import ForeignLanguageLearner
+
+final class AccountTranslationClientTests: XCTestCase {
+    private let api = URL(string: "https://account.example.invalid")!
+
+    // MARK: Context analysis
+
+    func testContextBodyIsExactContractWithLowercaseIdempotencyKey() async throws {
+        let http = AccountTestHTTP([.reply(200, succeeded(context()))])
+        let result = try await client(http).analyze(try request())
+        XCTAssertEqual(result.directTranslation, "Он вёл предвыборную агитацию.")
+        XCTAssertEqual(result.contextExplanation, "agitację — agitacja — агитация\n\nwyborczą — wyborczy — предвыборный")
+        XCTAssertEqual(result.diagnostics?.providerRequestID, "request-1")
+        let sentRequests = await http.requests
+        let sent = try XCTUnwrap(sentRequests.first)
+        XCTAssertEqual(sent.httpMethod, "POST")
+        XCTAssertEqual(sent.url, api.appending(path: "v1/context-analyses"))
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "Authorization"), "Bearer access")
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let key = try XCTUnwrap(sent.value(forHTTPHeaderField: "Idempotency-Key"))
+        XCTAssertEqual(UUID(uuidString: key)?.uuidString.lowercased(), key, "The server requires Guid.ToString(\"D\")")
+        let body = try json(sent)
+        XCTAssertEqual(Set(body.keys), ["schema_version", "selected_text", "context", "selection_location_utf16",
+            "selection_length_utf16", "source_language", "target_language", "words_to_explain"])
+        XCTAssertEqual(body["schema_version"] as? Int, 1)
+        XCTAssertEqual(body["words_to_explain"] as? [String], ["agitację", "wyborczą"])
+        XCTAssertEqual(body["source_language"] as? String, "pl")
+        XCTAssertEqual(body["target_language"] as? String, "ru")
+    }
+
+    func testRunningRequestIsPolledByTheSameKeyUntilItSucceeds() async throws {
+        let sleeps = SleepRecorder()
+        let http = AccountTestHTTP([.reply(202, state("running")), .reply(200, state("running")), .reply(200, succeeded(context()))])
+        let client = AccountTranslationClient(session: session(http), baseURL: api, client: http,
+                                              sleep: { await sleeps.record($0) })
+        _ = try await client.analyze(try request())
+        let requests = await http.requests
+        XCTAssertEqual(requests.count, 3)
+        let key = try XCTUnwrap(requests[0].value(forHTTPHeaderField: "Idempotency-Key"))
+        for poll in requests.dropFirst() {
+            XCTAssertEqual(poll.httpMethod, "GET")
+            XCTAssertEqual(poll.url, api.appending(path: "v1/requests/by-key/\(key)"))
+            XCTAssertNil(poll.httpBody)
+            XCTAssertEqual(poll.value(forHTTPHeaderField: "Authorization"), "Bearer access")
+        }
+        let delays = await sleeps.values
+        XCTAssertEqual(delays, [.milliseconds(500), .seconds(1)])
+    }
+
+    func testPollingGivesUpAfterItsBudget() async throws {
+        let http = AccountTestHTTP([.reply(202, state("running")), .reply(200, state("running")), .reply(200, state("running"))])
+        let client = AccountTranslationClient(session: session(http), baseURL: api, client: http,
+                                              pollingBudget: .milliseconds(1_600), sleep: { _ in })
+        await assertError(.timeout) { _ = try await client.analyze(try self.request()) }
+        let count = await http.requests.count
+        XCTAssertEqual(count, 3) // The POST and two polls (0.5 s + 1 s fit the budget; the next 2 s wait does not).
+    }
+
+    func testFailedAndUnknownOutcomesAreNotResults() async throws {
+        for (value, expected) in [("failed", ContextAnalysisError.serverError), ("outcome_unknown", .cloudOutcomeUnknown)] {
+            let http = AccountTestHTTP([.reply(202, state(value))])
+            await assertError(expected) { _ = try await self.client(http).analyze(try self.request()) }
+        }
+    }
+
+    func testMismatchedWordBreakdownIsRejected() async throws {
+        let http = AccountTestHTTP([.reply(200, succeeded(["phrase_translation": "Агитация",
+            "word_explanations": [["source_word": "other", "lemma": "other", "meaning": "другое"]]]))])
+        await assertError(.invalidOutput) { _ = try await self.client(http).analyze(try self.request()) }
+    }
+
+    // MARK: Authorization, limits and retries
+
+    func testRejectedTokenIsRefreshedOnceAndResentWithTheSameKey() async throws {
+        let http = AccountTestHTTP([.reply(401, error("UNAUTHORIZED")), .reply(200, tokens()), .reply(200, succeeded(context()))])
+        _ = try await client(http).analyze(try request())
+        let requests = await http.requests
+        XCTAssertEqual(requests.map { $0.url?.path }, ["/v1/context-analyses", "/oauth2/token", "/v1/context-analyses"])
+        XCTAssertEqual(requests[2].value(forHTTPHeaderField: "Authorization"), "Bearer new-access")
+        XCTAssertEqual(requests[0].value(forHTTPHeaderField: "Idempotency-Key"), requests[2].value(forHTTPHeaderField: "Idempotency-Key"))
+        XCTAssertEqual(requests[0].httpBody, requests[2].httpBody)
+    }
+
+    func testSecondRejectionIsUnauthorized() async throws {
+        let http = AccountTestHTTP([.reply(401, error("UNAUTHORIZED")), .reply(200, tokens()), .reply(401, error("UNAUTHORIZED"))])
+        await assertError(.unauthorized) { _ = try await self.client(http).analyze(try self.request()) }
+        let count = await http.requests.count
+        XCTAssertEqual(count, 3)
+    }
+
+    func testSignedOutAccountSendsNothing() async throws {
+        let http = AccountTestHTTP([])
+        let client = AccountTranslationClient(session: session(http, credentials: .some(nil)), baseURL: api, client: http, sleep: { _ in })
+        await assertError(.unauthorized) { _ = try await client.analyze(try self.request()) }
+        let count = await http.requests.count
+        XCTAssertEqual(count, 0)
+    }
+
+    func testForbiddenAndLimitResponsesMapToTheirErrors() async throws {
+        let cases: [(Int, String, ContextAnalysisError)] = [
+            (403, "OPERATOR_REQUIRED", .forbidden), (403, "TRIAL_EXHAUSTED", .trialExhausted), (429, "ADMISSION_UNAVAILABLE", .rateLimited), (429, "", .rateLimited),
+            (409, "IDEMPOTENCY_CONFLICT", .invalidOutput), (400, "INVALID_LANGUAGE", .invalidLanguage),
+            (400, "INVALID_SELECTION", .invalidContext), (400, "INVALID_REQUEST", .invalidContext), (413, "BODY_TOO_LARGE", .inputTooLarge),
+            (500, "INFRASTRUCTURE_FAILURE", .serverError), (503, "", .serverError)]
+        for (status, code, expected) in cases {
+            let http = AccountTestHTTP([.reply(status, code.isEmpty ? Data("{\"message\":\"Too Many Requests\"}".utf8) : error(code))])
+            await assertError(expected, "\(status) \(code)") { _ = try await self.client(http).analyze(try self.request()) }
+            let count = await http.requests.count
+            XCTAssertEqual(count, 1, "\(status) \(code) must not be retried")
+        }
+    }
+
+    func testTooCloseDeadlineAndLostResponseAreResentWithTheSameKey() async throws {
+        let http = AccountTestHTTP([.reply(503, error("DEADLINE_TOO_CLOSE")), .failure(URLError(.networkConnectionLost)),
+                                    .reply(200, succeeded(context()))])
+        _ = try await client(http).analyze(try request())
+        let keys = await http.requests.map { $0.value(forHTTPHeaderField: "Idempotency-Key") }
+        XCTAssertEqual(keys.count, 3)
+        XCTAssertEqual(Set(keys).count, 1)
+    }
+
+    func testRepeatedNetworkFailureIsReported() async throws {
+        let http = AccountTestHTTP([.failure(URLError(.notConnectedToInternet)), .failure(URLError(.notConnectedToInternet))])
+        await assertError(.networkUnavailable) { _ = try await self.client(http).analyze(try self.request()) }
+    }
+
+    // MARK: Word explanation
+
+    func testWordExplanationContractAndValidation() async throws {
+        let value: [String: Any] = ["definition": "Действия, убеждающие поддержать идею.", "meaningInContext": "Здесь речь о выборах.",
+            "examples": [["phrase": "Studenci prowadzili agitację na kampusie.", "translation": "Студенты вели агитацию в кампусе."]]]
+        let http = AccountTestHTTP([.reply(200, succeeded(value))])
+        let result = try await client(http).explain(word())
+        XCTAssertEqual(result.meaningInContext, "Здесь речь о выборах.")
+        let sentRequests = await http.requests
+        let sent = try XCTUnwrap(sentRequests.first)
+        XCTAssertEqual(sent.url, api.appending(path: "v1/word-explanations"))
+        let body = try json(sent)
+        XCTAssertEqual(Set(body.keys), ["schema_version", "selected_text", "context", "selection_location_utf16",
+            "selection_length_utf16", "source_language", "target_language", "lemma"])
+        XCTAssertEqual(body["lemma"] as? String, "agitacja")
+
+        var invalid = value; invalid["examples"] = [[String: String]]()
+        await assertError(.invalidOutput) {
+            _ = try await self.client(AccountTestHTTP([.reply(200, self.succeeded(invalid))])).explain(self.word())
+        }
+    }
+
+    func testInvalidWordSelectionSendsNothing() async throws {
+        let http = AccountTestHTTP([])
+        let bad = WordExplanationInput(sourceWord: "agitację", lemma: "agitacja", context: "word",
+            selectionLocationUTF16: 0, selectionLengthUTF16: 8, sourceLanguage: "pl", targetLanguage: "ru")
+        do { _ = try await client(http).explain(bad); XCTFail("Expected a local validation error") }
+        catch { XCTAssertTrue(error is ContextAnalysisError) }
+        let count = await http.requests.count
+        XCTAssertEqual(count, 0)
+    }
+
+    // MARK: Listening
+
+    func testListeningKeepsDictionaryAnswerAndSendsExactContract() async throws {
+        let distractors = ["Он отказался.", "Он предложил.", "Он признался.", "Он попросил."]
+        let http = AccountTestHTTP([.reply(200, succeeded(["distractors": distractors]))])
+        let input = ListeningInput(phrase: "He agreed.", dictionaryTranslation: "Он согласился.", sourceLanguage: "en", targetLanguage: "ru")
+        let choices = try await client(http).listeningChoices(input)
+        XCTAssertEqual(choices, ListeningChoices(correct: "Он согласился.", distractors: distractors))
+        let sentRequests = await http.requests
+        let sent = try XCTUnwrap(sentRequests.first)
+        XCTAssertEqual(sent.url, api.appending(path: "v1/listening-choices"))
+        let body = try json(sent)
+        XCTAssertEqual(Set(body.keys), ["schema_version", "phrase", "dictionary_translation", "source_language", "target_language"])
+        XCTAssertEqual(body["dictionary_translation"] as? String, "Он согласился.")
+    }
+
+    func testListeningRejectsDistractorMatchingTheAnswer() async throws {
+        let http = AccountTestHTTP([.reply(200, succeeded(["distractors": [" он согласился. ", "Он предложил.", "Он признался.", "Он попросил."]]))])
+        let input = ListeningInput(phrase: "He agreed.", dictionaryTranslation: "Он согласился.", sourceLanguage: "en", targetLanguage: "ru")
+        await assertError(.invalidOutput) { _ = try await self.client(http).listeningChoices(input) }
+    }
+
+    func testListeningOutsideServedLanguagesOrLimitsSendsNothing() async throws {
+        let http = AccountTestHTTP([])
+        let other = ListeningInput(phrase: "He agreed.", dictionaryTranslation: "Il a accepté.", sourceLanguage: "en", targetLanguage: "fr")
+        XCTAssertFalse(ListeningPayload(other).isSupported)
+        await assertError(.invalidLanguage) { _ = try await self.client(http).listeningChoices(other) }
+        let long = ListeningInput(phrase: String(repeating: "a", count: 1_401), dictionaryTranslation: "да",
+                                  sourceLanguage: "en", targetLanguage: "ru")
+        await assertError(.inputTooLarge) { _ = try await self.client(http).listeningChoices(long) }
+        let count = await http.requests.count
+        XCTAssertEqual(count, 0)
+    }
+
+    // MARK: Helpers
+
+    private func session(_ http: AccountTestHTTP, credentials: AccountCredentials?? = .none) -> AccountSession {
+        let saved = credentials ?? AccountCredentials(clientID: "client", apiURL: BuiltinLibraryService.baseURL,
+            subject: "subject", email: "user@example.com", name: nil, isOperator: true, accessToken: "access", refreshToken: "refresh",
+            expiresAt: Date().addingTimeInterval(900))
+        return AccountSession(clientID: "client", store: AccountMemoryStore(saved), client: http)
+    }
+    private func client(_ http: AccountTestHTTP) -> AccountTranslationClient {
+        AccountTranslationClient(session: session(http), baseURL: api, client: http, sleep: { _ in })
+    }
+    private func request() throws -> ContextAnalysisRequest {
+        let text = "Prowadził agitację wyborczą."
+        return try ContextAnalysisRequestBuilder.build(.init(subject: .preview(UUID()), revision: 1,
+            expectedSelectedText: "agitację wyborczą", context: .init(text: text, selection: NSRange(location: 10, length: 17)),
+            sourceLanguage: "pl", targetLanguage: "ru"))
+    }
+    private func word() -> WordExplanationInput {
+        .init(sourceWord: "agitację", lemma: "agitacja", context: "Prowadził agitację wyborczą.",
+              selectionLocationUTF16: 10, selectionLengthUTF16: 8, sourceLanguage: "pl", targetLanguage: "ru")
+    }
+    private func context() -> [String: Any] {
+        ["phrase_translation": "Он вёл предвыборную агитацию.", "word_explanations": [
+            ["source_word": "agitację", "lemma": "agitacja", "meaning": "агитация"],
+            ["source_word": "wyborczą", "lemma": "wyborczy", "meaning": "предвыборный"]]]
+    }
+    private func state(_ value: String) -> Data {
+        bytes(["schema_version": 1, "request_id": "request-1", "state": value])
+    }
+    private func succeeded(_ result: [String: Any]) -> Data {
+        bytes(["schema_version": 1, "request_id": "request-1", "state": "succeeded", "result": result])
+    }
+    private func error(_ code: String) -> Data { bytes(["error": ["code": code]]) }
+    private func tokens() -> Data { bytes(["access_token": "new-access", "expires_in": 900]) }
+    private func bytes(_ value: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: value) }
+    private func json(_ request: URLRequest) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(request.httpBody)) as? [String: Any])
+    }
+    private func assertError(_ expected: ContextAnalysisError, _ message: String = "", file: StaticString = #filePath,
+                             line: UInt = #line, _ body: () async throws -> Void) async {
+        do { try await body(); XCTFail("Expected \(expected) \(message)", file: file, line: line) }
+        catch { XCTAssertEqual(error as? ContextAnalysisError, expected, message, file: file, line: line) }
+    }
+}
+
+private actor SleepRecorder {
+    var values: [Duration] = []
+    func record(_ value: Duration) { values.append(value) }
+}
+
+private final class AccountMemoryStore: AccountCredentialStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: AccountCredentials?
+    init(_ value: AccountCredentials?) { stored = value }
+    func load() throws -> AccountCredentials? { lock.withLock { stored } }
+    func save(_ value: AccountCredentials?) throws { lock.withLock { stored = value } }
+}
+
+private actor AccountTestHTTP: ContextAnalysisHTTPClient {
+    enum Step: Sendable { case reply(Int, Data), failure(URLError) }
+    private(set) var requests: [URLRequest] = []
+    private var script: [Step]
+    init(_ script: [Step]) { self.script = script }
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        requests.append(request)
+        guard !script.isEmpty else { throw URLError(.badServerResponse) }
+        switch script.removeFirst() {
+        case .reply(let status, let data):
+            return (data, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        case .failure(let error): throw error
+        }
+    }
+}

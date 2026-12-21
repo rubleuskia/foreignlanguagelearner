@@ -29,7 +29,7 @@ actor ExamAPIClient {
 
     init(operatorSession: AccountSession = .shared, cloudSession: CloudSession = .shared,
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral)),
-         modeProvider: @escaping @Sendable () -> CloudProviderMode = { TranslationRequestSettings.current.mode }) {
+         modeProvider: @escaping @Sendable () -> CloudProviderMode = { CloudProviderMode.current }) {
         self.operatorSession = operatorSession; self.cloudSession = cloudSession
         self.client = client; self.modeProvider = modeProvider
     }

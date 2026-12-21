@@ -1,3 +1,17 @@
+## 2026-12-21 — The app sends model requests only through the account backend; personal OpenAI key removed
+
+- App: personal-key (BYOK) mode, the OpenAI providers, the Keychain key store, model and reasoning choice and
+  prompt editors are removed. Contextual translation, word explanations and listening choices go to the account
+  backend (`v1/context-analyses`, `v1/word-explanations`, `v1/listening-choices`) with an idempotency key,
+  polling `v1/requests/by-key/{key}` while running; the route is `.account` (default) or `.subscription`.
+- App: `403 TRIAL_EXHAUSTED` shows that the free requests are used up; other 403s say the account has no access.
+- App: backups no longer carry model or prompt fields (older backups still restore); diagnostics record the
+  server error code instead of the model.
+- Not yet: a trial counter in Settings, context shortening on oversized input, listening choices in the
+  subscription route. An old key stays in the Keychain of devices that had one (pre-release, no migration).
+- Verification: unit tests and the cloud settings, library, word explanation and account UI suites pass on the
+  iOS 26.5 iPhone 17 Pro simulator; not checked against the live backend.
+
 ## 2026-12-21 — Fix Google sign-in on the device: accept the empty fragment of Cognito's redirect
 
 - App: Cognito ends its redirect to `fll://operator/callback` with an empty `#`. The callback check required no

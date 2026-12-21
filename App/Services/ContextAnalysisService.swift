@@ -37,19 +37,9 @@ actor ContextAnalysisService: ContextAnalysisServing {
         guard ContextAnalysisSettings.isCloudAnalysisEnabled() else {
             throw ContextAnalysisError.missingConfiguration
         }
-        let settings = request.execution ?? .current
-        let mode = settings.mode
-        let provider: any ContextAnalysisProvider
-        if mode == .subscription {
-            provider = BackendContextAnalysisProvider(settings: settings)
-        } else {
-            guard let apiKey = try OpenAIAPIKeyStore.load(), !apiKey.isEmpty else {
-                throw ContextAnalysisError.missingConfiguration
-            }
-            let model = settings.model
-            provider = OpenAIContextAnalysisProvider(apiKey: apiKey, model: model, prompt: ContextAnalysisSettings.prompt(),
-                reasoningEffort: settings.reasoningEffort)
-        }
+        let mode = request.execution ?? .current
+        let provider: any ContextAnalysisProvider = mode == .subscription
+            ? BackendContextAnalysisProvider() : AccountContextAnalysisProvider()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 enqueue(Job(request: request, provider: provider, mode: mode, continuation: continuation))

@@ -71,9 +71,9 @@ final class LibraryFlowTests: XCTestCase {
         app.launch()
         app.buttons["library.settings"].tap()
         XCTAssertFalse(app.textFields["settings.cooldown.level.1"].exists)
-        let key = app.secureTextFields["OpenAI API key"]
-        for _ in 0..<6 where !key.exists { app.swipeUp() }
-        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        let mode = app.buttons["settings.provider-mode"]
+        for _ in 0..<6 where !mode.exists { app.swipeUp() }
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
         app.navigationBars["Settings"].buttons.firstMatch.tap()
         app.tabBars.buttons["Dictionary"].tap()
         app.buttons["dictionary.repeat"].tap()

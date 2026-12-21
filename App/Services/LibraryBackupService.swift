@@ -41,22 +41,14 @@ struct LibraryBackupDocument: Codable {
         var interfaceLanguage: String? = nil
         var activeSourceLanguage: String? = nil
         var newBookSourceLanguage: String? = nil
-        var reasoningEffort: String? = nil
-        let model: String
         let cloudEnabled: Bool
-        let translationPrompt: String
-        let wordPrompt: String
         let cooldowns: [Double]
 
         init(defaults: UserDefaults) {
             interfaceLanguage = AppLanguage.resolved(defaults.string(forKey: AppLanguage.key))
             activeSourceLanguage = defaults.string(forKey: SourceLanguage.activeKey)
             newBookSourceLanguage = defaults.string(forKey: SourceLanguage.importKey)
-            model = ContextAnalysisSettings.selectedModel(in: defaults).rawValue
-            reasoningEffort = ContextAnalysisSettings.reasoningEffort(for: ContextAnalysisSettings.selectedModel(in: defaults), in: defaults)
             cloudEnabled = ContextAnalysisSettings.isCloudAnalysisEnabled(in: defaults)
-            translationPrompt = ContextAnalysisSettings.prompt(in: defaults)
-            wordPrompt = ContextAnalysisSettings.wordExplanationPrompt(in: defaults)
             cooldowns = (1...3).map { LearningCooldown.hours(level: $0, defaults: defaults) }
         }
 
@@ -66,11 +58,7 @@ struct LibraryBackupDocument: Codable {
             }
             if let activeSourceLanguage { defaults.set(SourceLanguage.canonical(activeSourceLanguage), forKey: SourceLanguage.activeKey) }
             if let newBookSourceLanguage, SourceLanguage.isSupported(newBookSourceLanguage) { defaults.set(SourceLanguage.canonical(newBookSourceLanguage), forKey: SourceLanguage.importKey) }
-            try ContextAnalysisSettings.setPrompt(translationPrompt, in: defaults)
-            try ContextAnalysisSettings.setWordExplanationPrompt(wordPrompt, in: defaults)
-            defaults.set(model, forKey: ContextAnalysisSettings.modelKey)
-            defaults.set(reasoningEffort, forKey: ContextAnalysisSettings.reasoningEffortKey)
-            defaults.set(cloudEnabled, forKey: ContextAnalysisSettings.cloudAnalysisEnabledKey)
+            ContextAnalysisSettings.setCloudAnalysisEnabled(cloudEnabled, in: defaults)
             for (index, hours) in cooldowns.enumerated() {
                 defaults.set(hours, forKey: "learning.cooldown.level.\(index + 1)")
             }
@@ -190,11 +178,8 @@ enum LibraryBackupError: LocalizedError {
         _ = try DictionaryTransferService.decode(document.dictionary)
         guard document.books.count <= 10_000,
               Set(document.books.map(\.id)).count == document.books.count,
-              OpenAITranslationModel(rawValue: document.settings.model) != nil,
-              (document.settings.reasoningEffort == nil || OpenAITranslationModel(rawValue: document.settings.model)?.supportedReasoningEfforts.contains(document.settings.reasoningEffort!) == true),
               document.settings.cooldowns.count == 3,
               document.settings.cooldowns.allSatisfy({ $0.isFinite && $0 >= 0 }),
-              validPrompt(document.settings.translationPrompt), validPrompt(document.settings.wordPrompt),
               document.wordExplanations.count <= 200,
               Set(document.wordExplanations.map(\.key)).count == document.wordExplanations.count else {
             throw LibraryBackupError.invalid("Invalid library backup settings or identities.")
@@ -245,11 +230,6 @@ enum LibraryBackupError: LocalizedError {
 
     nonisolated private static func validHash(_ value: String) -> Bool {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
-    }
-
-    nonisolated private static func validPrompt(_ prompt: String) -> Bool {
-        !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && prompt.utf16.count <= ContextAnalysisSettings.maximumPromptUTF16
     }
 
     static func preview(_ document: LibraryBackupDocument, context: ModelContext) throws -> LibraryBackupPreview {

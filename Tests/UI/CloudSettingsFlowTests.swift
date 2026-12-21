@@ -18,10 +18,14 @@ final class CloudSettingsFlowTests: XCTestCase {
         for _ in 0..<4 where !mode.isHittable { app.swipeUp() }
         XCTAssertTrue(mode.exists); mode.tap()
         app.buttons["Subscription"].firstMatch.tap()
+        let description = app.staticTexts["settings.provider-description"]
+        XCTAssertTrue(description.waitForExistence(timeout: 5))
+        XCTAssertTrue(description.label.contains("24 hours"))
+        mode.tap(); app.buttons["Google account"].firstMatch.tap()
+        XCTAssertTrue(description.label.contains("Sign in with Google"))
+        // The app holds no OpenAI key, model or prompt settings.
+        for _ in 0..<4 { app.swipeUp() }
         XCTAssertFalse(app.secureTextFields["OpenAI API key"].exists)
-        mode.tap(); app.buttons["Personal API key"].firstMatch.tap()
-        let personalKey = app.secureTextFields["OpenAI API key"]
-        for _ in 0..<6 where !personalKey.exists { app.swipeUp() }
-        XCTAssertTrue(personalKey.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["settings.reasoning-effort"].exists)
     }
 }

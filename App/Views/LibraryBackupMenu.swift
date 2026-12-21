@@ -117,7 +117,7 @@ private struct LibraryBackupPreviewView: View {
                 }
                 Section("Book files") {
                     Text("Import the same books on this phone first, then import this backup. Books are matched by their text and audio layout, even if their title changed.")
-                    Text("Book text, audio, subtitles and alignments are not included. The API key stays in Keychain; enter it separately on a new phone.")
+                    Text("Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if !preview.issues.isEmpty {

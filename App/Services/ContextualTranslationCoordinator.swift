@@ -83,7 +83,7 @@ final class ContextualTranslationCoordinator {
     }
 
     private(set) var status: ContextualTranslationStatus = .idle
-    private(set) var execution: TranslationRequestSettings?
+    private(set) var execution: CloudProviderMode?
     private var request: Request?
     private var modelContext: ModelContext?
     private var contextTask: Task<Void, Never>?
@@ -113,8 +113,7 @@ final class ContextualTranslationCoordinator {
                 context: SelectionContext(text: contextText,
                                           selection: NSRange(location: location, length: length)),
                 sourceLanguage: entry.sourceLanguageCode,
-                targetLanguage: entry.targetLanguageCode,
-                promptVersion: OpenAIContextAnalysisProvider.promptVersion
+                targetLanguage: entry.targetLanguageCode
             ))
         } catch let error as ContextAnalysisError {
             status = .failed(error.userMessage)

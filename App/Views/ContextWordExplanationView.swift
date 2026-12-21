@@ -68,7 +68,7 @@ private struct ContextWordDisclosure: View {
     @State private var result: WordExplanation?
     @State private var error: String?
     @State private var retry = 0
-    @State private var execution: TranslationRequestSettings?
+    @State private var execution: CloudProviderMode?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -97,7 +97,7 @@ private struct ContextWordDisclosure: View {
                     if row.sourceWord != row.lemma {
                         Text("\(row.sourceWord) → \(row.lemma)").font(.caption).foregroundStyle(Theme.textSecondary)
                     }
-                    if let execution { TranslationRequestRouteView(settings: execution) }
+                    if let execution { TranslationRequestRouteView(mode: execution) }
                     if let result {
                         block("Простыми словами", text: result.definition)
                         block("Здесь", text: result.meaningInContext)

@@ -200,7 +200,6 @@
 "Library backup" = "Резервная копия библиотеки";
 "Includes unfinished training." = "Содержит незавершённую тренировку.";
 "Import the same books on this phone first, then import this backup. Books are matched by their text and audio layout, even if their title changed." = "Сначала импортируйте те же книги на это устройство, затем восстановите копию. Книги сопоставляются по тексту и структуре аудио, даже если название изменилось.";
-"Book text, audio, subtitles and alignments are not included. The API key stays in Keychain; enter it separately on a new phone." = "Текст книг, аудио, субтитры и синхронизация не включены. API-ключ остаётся в Связке ключей; на новом устройстве введите его отдельно.";
 "Restores book and chapter progress, playback positions, dictionary details, learning levels, settings and prompts. Matching saved states are replaced; unrelated books and dictionary entries are kept." = "Восстанавливает прогресс книг и глав, позиции воспроизведения, словарь, уровни обучения, настройки и запросы. Совпадающие данные заменятся; остальные книги и записи останутся.";
 "Diagnostics" = "Диагностика";
 "Export logs" = "Экспортировать журнал";
@@ -215,26 +214,6 @@
 "Your data" = "Ваши данные";
 "Contextual translation" = "Перевод с учётом контекста";
 "Enable cloud analysis" = "Включить облачный анализ";
-"Model" = "Модель";
-"Configuration" = "Конфигурация";
-"API key saved" = "API-ключ сохранён";
-"API key required" = "Нужен API-ключ";
-"OpenAI API key" = "API-ключ OpenAI";
-"Replace API Key" = "Заменить API-ключ";
-"Save API Key" = "Сохранить API-ключ";
-"Check API Key" = "Проверить API-ключ";
-"Checking…" = "Проверка…";
-"Delete API Key" = "Удалить API-ключ";
-"Translation prompt" = "Запрос для перевода";
-"Word explanation prompt" = "Запрос для пояснения слов";
-"Save Prompt" = "Сохранить запрос";
-"Reset to Default" = "Сбросить к исходному";
-"Customized" = "Изменено";
-"Used when you tap a word in Meaning in context." = "Используется при нажатии на слово в разделе «Значение в контексте».";
-"Save to use this prompt for new word explanations. Reset to Default restores the original prompt." = "Сохраните запрос, чтобы применять его к новым пояснениям слов. Сброс вернёт исходный текст.";
-"Checks the entered key, or the saved key if the field is empty, with a small API request using the selected model." = "Проверяет введённый или сохранённый ключ небольшим запросом к выбранной модели.";
-"The key is stored in this device's Keychain. When enabled, the selected phrase and limited surrounding context are sent directly to OpenAI. API usage is billed to the account that owns this key." = "Ключ хранится в Связке ключей устройства. При включении выбранная фраза и короткий контекст отправляются напрямую в OpenAI. Использование API оплачивает владелец ключа.";
-"Changes apply to new requests. The structured-output and prompt-injection safety rules remain enforced by the app." = "Изменения действуют для новых запросов. Приложение по-прежнему требует структурированный ответ и защищает запрос от инструкций внутри текста.";
 "Audio fragment" = "Фрагмент аудио";
 "Phrase audio" = "Аудио фразы";
 "Audio source" = "Источник аудио";
@@ -264,7 +243,6 @@
 "Hours" = "Часы";
 "How practice works" = "Как проходит тренировка";
 "Loading transcript…" = "Загрузка текста записи…";
-"Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires your OpenAI API key and sends the selected phrase and limited context directly to OpenAI." = "Обычный перевод на русский использует языковые пакеты Apple. При первом запросе может потребоваться их загрузка. Облачный анализ контекста включается отдельно, требует вашего API-ключа OpenAI и отправляет выбранную фразу с коротким контекстом напрямую в OpenAI.";
 "Phrase" = "Фраза";
 "Phrases" = "Фразы";
 "Restores saved details and learning progress for matching entries. Other entries stay in the dictionary." = "Восстанавливает сведения и прогресс совпадающих записей. Остальные записи словаря сохраняются.";
@@ -413,14 +391,7 @@
 "Mark chapter read?" = "Отметить главу прочитанной?";
 "Mark whole book read?" = "Отметить всю книгу прочитанной?";
 "Book read" = "Книга прочитана";
-"Custom prompt saved." = "Свой запрос сохранён.";
-"Default prompt is active." = "Используется исходный запрос.";
-"Default prompt restored." = "Исходный запрос восстановлен.";
 "Cooldown settings saved." = "Интервалы повторения сохранены.";
-"OK — API key and selected model are available." = "ОК — API-ключ и выбранная модель доступны.";
-"The API key could not be saved." = "Не удалось сохранить API-ключ.";
-"The API key could not be deleted." = "Не удалось удалить API-ключ.";
-"The Keychain is unavailable." = "Связка ключей недоступна.";
 "The language is locked after marking a text read." = "После отметки текста прочитанным язык книги менять нельзя.";
 "The transcript changed. Select the text again." = "Текст записи изменился. Выберите фразу ещё раз.";
 "Could not save audio boundaries. Please try again." = "Не удалось сохранить границы аудио. Повторите попытку.";
@@ -434,8 +405,6 @@
 "The source or target language code is invalid." = "Неверный код исходного языка или языка перевода.";
 "Select a shorter phrase or use less surrounding context." = "Выберите более короткую фразу или уменьшите контекст.";
 "Contextual translation is not configured." = "Перевод с учётом контекста не настроен.";
-"Contextual translation authorization failed." = "Не удалось авторизоваться для перевода с контекстом.";
-"The selected model is unavailable. Choose another model in Settings." = "Выбранная модель недоступна. Выберите другую в настройках.";
 "Contextual translation is temporarily rate limited. Try again later." = "Лимит запросов на перевод временно достигнут. Повторите позже.";
 "A network connection is required for contextual translation." = "Для перевода с контекстом нужно подключение к сети.";
 "Contextual translation timed out. Try again." = "Время ожидания перевода истекло. Повторите попытку.";
@@ -629,29 +598,19 @@
 "Book pages" = "Книжное перелистывание";
 "Vertical scrolling" = "Вертикальная прокрутка";
 
-"Reasoning effort" = "Уровень рассуждения";
 
-"More reasoning can improve complex answers, but takes longer and uses more tokens." = "Более глубокое рассуждение может улучшить сложные ответы, но требует больше времени и токенов.";
 
-"Off" = "Выключено";
 
-"Minimal" = "Минимальный";
 
-"Low" = "Низкий";
 
-"Medium" = "Средний";
 
-"High" = "Высокий";
 
-"Extra high" = "Очень высокий";
 
-"Maximum" = "Максимальный";
 
 
 // Optional cloud account and subscriptions
 "Cloud account" = "Облачный аккаунт";
 "Subscription" = "Подписка";
-"Personal API key" = "Личный API-ключ";
 "Translation service" = "Сервис перевода";
 "Cloud subscriptions are not configured in this build." = "Облачные подписки не настроены в этой сборке.";
 "Sign in to use your subscription." = "Войдите в аккаунт, чтобы пользоваться подпиской.";
@@ -679,7 +638,6 @@
 "Delete cloud account" = "Удалить облачный аккаунт";
 "Sign in with Apple" = "Войти с Apple";
 "Use subscription for translations" = "Использовать подписку для переводов";
-"Subscriptions provide contextual translations and word explanations. Your local library and personal API key remain separate. Payment and renewal are handled by Apple. Allowance includes requests currently processing." = "Подписка даёт контекстные переводы и объяснения слов. Локальная библиотека и личный API-ключ остаются отдельными. Оплата и продление — через Apple. Лимит учитывает запросы в обработке.";
 "Privacy" = "Конфиденциальность";
 "Terms" = "Условия";
 "Support" = "Поддержка";
@@ -696,14 +654,12 @@
 "Allow a new request" = "Разрешить новый запрос";
 "Allow a new request?" = "Разрешить новый запрос?";
 "The next translation of this input will have a new request key and may use allowance again. Existing saved dictionary content is unchanged." = "Следующий перевод этого текста станет новым запросом и может снова использовать лимит. Сохранённые записи словаря не изменятся.";
-"Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours. Personal prompts and model settings apply only to personal API key mode." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Успешный результат можно восстановить в течение 24 часов. Личные промпты и выбор модели действуют только в режиме личного API-ключа.";
 "accepted" = "Ожидает обработки";
 "running" = "Обрабатывается";
 "succeeded" = "Готово";
 "failed" = "Ошибка";
 "outcome_unknown" = "Результат неизвестен";
 "cancelled" = "Отменён";
-"Listening practice currently uses personal API key mode. Choose it in Settings to generate answer choices." = "Варианты ответов для аудирования сейчас создаются в режиме личного API-ключа. Выберите этот режим в настройках.";
 
 "The next translation of this text will be a new request and may use allowance again. Existing saved dictionary content is unchanged." = "Следующий перевод этого текста станет новым запросом и может снова использовать лимит. Сохранённые записи словаря не изменятся.";
 
@@ -711,7 +667,6 @@
 
 "New subscriptions are currently unavailable. You can still restore purchases and recover existing results." = "Новые подписки сейчас недоступны. Можно восстановить покупки и получить существующие результаты.";
 
-"Subscriptions provide contextual translations and word explanations. Your local library and personal API key remain separate. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing." = "Подписка даёт контекстные переводы и объяснения слов. Локальная библиотека и личный API-ключ остаются отдельными. Apple принимает оплату и автоматически продлевает подписку до её отмены в настройках подписок. Лимит обновляется в начале каждого месяца по UTC, в том числе для годовых планов, и учитывает запросы в обработке.";
 
 "Cloud sign-in could not be verified. Sign in again with the same Apple account or contact support." = "Не удалось проверить вход в облачный аккаунт. Войдите заново с тем же Apple-аккаунтом или обратитесь в поддержку.";
 
@@ -845,13 +800,10 @@
 "The request changed. Refresh its status." = "Задача изменилась. Обновите её статус.";
 "Cloud alignment is temporarily unavailable. Please try again." = "Облачная синхронизация временно недоступна. Повторите попытку.";
 
-"Direct to OpenAI" = "Напрямую OpenAI";
 
-"Via cloud backend" = "Через сервер";
 
 "On device · Apple Translation" = "На устройстве · Apple Translation";
 
-"Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours. The selected model and reasoning effort are sent with each request. Personal prompts apply only to personal API key mode." = "Выбранный текст и ограниченный контекст отправляются через наш сервер в OpenAI. Успешные результаты доступны 24 часа. Выбранные модель и уровень рассуждения передаются с каждым запросом. Пользовательские промпты применяются только в режиме личного API-ключа.";
 "Auto translate" = "Автоперевод";
 "Reading layout" = "Режим чтения";
 "Translations in progress" = "Переводы выполняются";
@@ -1094,3 +1046,16 @@
 "No books available. Please try again later." = "Книг пока нет. Попробуйте позже.";
 "Sign-in failed" = "Вход не выполнен";
 "Sign-in returned an unexpected response. Try again." = "Вход вернул неожиданный ответ. Попробуйте ещё раз.";
+
+// Contextual translation through the account backend
+"Via your account" = "Через ваш аккаунт";
+"Via subscription" = "Через подписку";
+"Google account" = "Аккаунт Google";
+"Selected text and bounded context are sent through our backend to OpenAI. Successful results remain recoverable for 24 hours." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Успешный результат можно восстановить в течение 24 часов.";
+"Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Чтобы пользоваться переводом, войдите через Google в начале настроек.";
+"Sign in to your account in Settings to use contextual translation." = "Чтобы пользоваться переводом с контекстом, войдите в аккаунт в настройках.";
+"This account does not have access to contextual translation." = "У этого аккаунта нет доступа к переводу с контекстом.";
+"Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Текст книг, аудио, субтитры и синхронизация не включены. На новом устройстве снова войдите в аккаунт.";
+"Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI." = "Обычный перевод на русский использует языковые пакеты Apple. При первом запросе может потребоваться их загрузка. Облачный анализ контекста включается отдельно, требует входа в аккаунт и отправляет выбранную фразу с коротким контекстом через наш сервер в OpenAI.";
+"Subscriptions provide contextual translations and word explanations. Your local library remains on this device. Payment and automatic renewal are handled by Apple until you cancel in subscription settings. Allowance resets at the start of each UTC month, including annual plans, and includes requests currently processing." = "Подписка даёт контекстные переводы и объяснения слов. Локальная библиотека остаётся на этом устройстве. Apple принимает оплату и автоматически продлевает подписку до её отмены в настройках подписок. Лимит обновляется в начале каждого месяца по UTC, в том числе для годовых планов, и учитывает запросы в обработке.";
+"You have used all free contextual translation requests." = "Бесплатные запросы перевода с контекстом закончились.";
