@@ -1,3 +1,16 @@
+## 2026-12-21 — Polish interface language
+
+- App: Settings → Interface language now offers Polski next to Русский and English. `pl.lproj` covers every
+  string of the Russian localization (previously only the parked exam strings); built-in author descriptions
+  already had Polish text and now show it. Dictionary translations still target Russian: only the interface changes.
+- App: the Google account block at the top of Settings and the cloud account block kept the previous language
+  after a switch (seen when switching to Polish). They read strings through `AppLanguage.text`, which SwiftUI
+  does not track; they now observe the interface language key and re-render.
+- App: an unknown stored language still falls back to Russian; backups accept `pl` as the interface language.
+- Tests: a unit test requires every Russian string to exist in Polish with the same format arguments; the
+  interface language UI test switches through Russian, English and Polish and checks the account block.
+- No decision or project overview changed.
+
 ## 2026-12-21 — Sign in with Google once a year instead of once a month (decision recorded in DECISIONS.md)
 
 - Infrastructure: the operator pool's app client, which is now the app's only sign-in, keeps refresh tokens for

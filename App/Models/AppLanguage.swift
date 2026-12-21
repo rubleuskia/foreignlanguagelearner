@@ -2,10 +2,11 @@ import Foundation
 
 enum AppLanguage {
     static let key = "interface.language.v1"
-    static let supported = ["ru", "en"]
+    static let supported = ["ru", "en", "pl"]
 
     static func resolved(_ value: String?) -> String {
-        value == "en" ? "en" : "ru"
+        guard let value, supported.contains(value) else { return "ru" }
+        return value
     }
 
     static var current: String {

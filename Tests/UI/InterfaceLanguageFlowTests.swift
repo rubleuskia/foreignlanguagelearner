@@ -9,6 +9,17 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         app.buttons["library.settings"].tap()
         let picker = app.buttons["settings.interface-language"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let signIn = app.buttons["account.google"]
+        XCTAssertEqual(signIn.label, "Войти через Google")
+        picker.tap()
+        app.buttons["English"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertEqual(signIn.label, "Sign in with Google")
+        picker.tap()
+        app.buttons["Polski"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Ustawienia"].waitForExistence(timeout: 5))
+        XCTAssertEqual(signIn.label, "Zaloguj się przez Google")
+        XCTAssertTrue(app.tabBars.buttons["Biblioteka"].exists)
         picker.tap()
         app.buttons["English"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))

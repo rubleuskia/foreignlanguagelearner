@@ -2,6 +2,8 @@ import SwiftUI
 import StoreKit
 
 struct CloudAccountSection: View {
+    /// `AppLanguage.text` reads UserDefaults, which SwiftUI does not track: observing the key re-renders the section when the interface language changes.
+    @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
     @State private var account = CloudAccountModel.shared
     @State private var confirmDeletion = false
     @AppStorage(CloudProviderMode.key) private var providerMode = CloudProviderMode.account.rawValue
