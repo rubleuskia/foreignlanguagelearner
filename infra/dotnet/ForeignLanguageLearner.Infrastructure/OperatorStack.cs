@@ -17,6 +17,11 @@ internal sealed record OperatorOptions
     public required int DailyModelLimit { get; init; }
     public required string OpenAiSecretArn { get; init; }
     public required bool AlignmentEnabled { get; init; }
+    /// <summary>Lifetime model requests of a signed-in user without the operator group.</summary>
+    public int TrialRequests { get; init; } = 100;
+    /// <summary>Model requests of all trial users together per UTC day: a cost ceiling against a flood of new accounts.</summary>
+    public int TrialDailyLimit { get; init; } = 1000;
+    public string TrialModel { get; init; } = "gpt-5-nano";
     /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
     public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
     public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["saint-exupery-maly-ksiaze"];
@@ -44,6 +49,11 @@ internal sealed class OperatorStack : Stack
             throw new ArgumentException("googleClientSecretArn must be a complete secret ARN in the selected project and Region");
         if (!Regex.IsMatch(options.LoginDomainPrefix, @"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z")) throw new ArgumentException("Invalid operatorLoginDomainPrefix");
         if (options.DailyModelLimit is < 1 or > 1000) throw new ArgumentException("dailyModelLimit must be 1..1000");
+        if (options.TrialRequests is < 1 or > 10000) throw new ArgumentException("trialRequests must be 1..10000");
+        if (options.TrialDailyLimit is < 1 or > 100000) throw new ArgumentException("trialDailyLimit must be 1..100000");
+        // Kept in step with TranslationProtocol.ModelReasoning; the Lambda rejects any other model at start too.
+        if (options.TrialModel is not ("gpt-5-nano" or "gpt-5-mini" or "gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
+            throw new ArgumentException("trialModel must be a supported model");
         if (!Regex.IsMatch(options.OpenAiSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
             throw new ArgumentException("openaiSecretArn must be a complete secret ARN in the selected project and Region");
         if (options.FreeLibraryBooks.Any(book => !Regex.IsMatch(book, @"\A[a-z0-9-]{1,120}\z")))

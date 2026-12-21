@@ -36,8 +36,13 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             throw new ArgumentException("Supply two verified Stockholm workerAvailabilityZones for lookup-free preparation");
         if (!int.TryParse(context.Optional("dailyModelLimit") ?? "50", NumberStyles.None, CultureInfo.InvariantCulture, out var dailyLimit))
             throw new ArgumentException("dailyModelLimit must be an integer");
+        static int Number(CdkContext context, string name, int fallback) =>
+            int.TryParse(context.Optional(name) ?? fallback.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                ? value : throw new ArgumentException($"{name} must be an integer");
         return new OperatorAssemblyOptions(new OperatorOptions
         {
+            TrialRequests = Number(context, "trialRequests", 100), TrialDailyLimit = Number(context, "trialDailyLimit", 1000),
+            TrialModel = context.Optional("trialModel") ?? "gpt-5-nano",
             GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
             LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,

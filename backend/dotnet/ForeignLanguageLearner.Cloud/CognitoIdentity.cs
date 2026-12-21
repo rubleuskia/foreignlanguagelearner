@@ -43,6 +43,35 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
         return userId;
     }
 
+    /// <summary>
+    /// Authenticates any signed-in user of the pool. The role comes from Cognito groups: membership in <paramref name="operatorGroup"/>
+    /// makes the user an operator. <see cref="AccountAccess.TrialKey"/> identifies the person behind the account for the free trial: it
+    /// is derived from the linked external identity (provider and its stable subject), so deleting and recreating the Cognito user does
+    /// not grant a new trial, and it is a hash, so the stored key does not reveal that subject.
+    /// </summary>
+    public async Task<AccountAccess> AuthenticateAccount(CloudRequest request, string operatorGroup, CancellationToken cancellation)
+    {
+        var (userId, _, attributes) = await GetLiveAccess(request, cancellation);
+        if (attributes.GetValueOrDefault("sub") != userId) throw new CloudException("UNAUTHORIZED", 401);
+        var isOperator = request.JwtClaims?.Groups.Contains(operatorGroup, StringComparer.Ordinal) == true;
+        var external = ExternalIdentity(attributes.GetValueOrDefault("identities"));
+        var basis = external is { } identity ? $"{identity.Provider}:{identity.Subject}" : $"cognito:{userId}";
+        var trialKey = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"trial-v1|{basis}")));
+        return new AccountAccess(userId, isOperator, trialKey);
+    }
+
+    private static (string Provider, string Subject)? ExternalIdentity(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return null;
+        try
+        {
+            var identity = JsonSerializer.Deserialize<IReadOnlyList<LinkedIdentity?>>(raw, IdentityOptions)?
+                .FirstOrDefault(item => !string.IsNullOrEmpty(item?.ProviderName) && !string.IsNullOrEmpty(item.UserId));
+            return identity is null ? null : (identity.ProviderName!, identity.UserId!);
+        }
+        catch (JsonException) { return null; }
+    }
+
     private async Task<(string Subject, GetUserResponse User, Dictionary<string, string> Attributes)> GetLiveAccess(
         CloudRequest request, CancellationToken cancellation)
     {
@@ -86,3 +115,6 @@ public sealed class CognitoIdentity(IAmazonCognitoIdentityProvider cognito, stri
         [JsonPropertyName("userId"), JsonConverter(typeof(LooseStringConverter))] public string? UserId { get; init; }
     }
 }
+
+/// <summary>A signed-in user of the account API: its Cognito subject, whether it holds the operator role, and its trial key.</summary>
+public sealed record AccountAccess(string UserId, bool IsOperator, string TrialKey);

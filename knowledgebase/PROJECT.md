@@ -257,7 +257,10 @@ An optional, configuration-gated subscription workflow is implemented: Apple/Cog
 StoreKit purchase/restore, server-verified entitlement/allowance and durable contextual translation/word
 explanations. Personal-key mode remains separate until its removal lands. Without a generated cloud configuration resource,
 the normal app has no endpoint or purchasable subscription flow. The subscription stacks remain undeployed and
-subscription admissions default disabled; the separate private operator backend is deployed. The repository also implements account-only paid alignment routes behind
+subscription admissions default disabled; the separate private operator backend is deployed. The operator backend is becoming the one account
+backend: any Google sign-in is a `user` with a free trial of 100 model requests per person for life on
+`gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up), and the Cognito group `operator` adds library, exams,
+sync reports and alignment. The subscription stacks are to be removed in its favour. The repository also implements account-only paid alignment routes behind
 an independent image/benchmark gate; in-app alignment UI and real release acceptance remain future work.
 
 The normal build has a configured private book-library backend endpoint but no analytics or

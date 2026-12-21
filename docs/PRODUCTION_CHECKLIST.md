@@ -25,6 +25,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Check the hosted login domain.** The pool's login page is `fll-operator-<account>.auth.eu-north-1.amazoncognito.com`;
   decide whether ordinary users should see an "operator" domain or a custom domain.
 
+- [ ] **Decide what follows the free trial.** Since the shared account backend, every Google user gets
+  `trialRequests` (100) model requests on `gpt-5-nano`; after that only operators can translate. A paid plan
+  or a larger allowance must exist before release, or users hit `TRIAL_EXHAUSTED` with nothing to buy.
+- [ ] **Measure trial cost and set `trialDailyLimit`.** The default of 1000 requests per day for all trial users
+  together is a guess; set it from measured token usage and the OpenAI project budget. Keep prepaid credits
+  without auto-recharge on the provider project. See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
+
 ## Apple and App Store
 
 - [ ] Enroll in the Apple Developer Program, register the final bundle identifier, create the App Store
