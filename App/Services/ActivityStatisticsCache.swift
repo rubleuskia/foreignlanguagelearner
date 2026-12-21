@@ -141,8 +141,6 @@ actor ActivityStatisticsCache {
         flight?.task.cancel(); flight = nil; stored = nil; reports.removeAll()
     }
 
-    func languages() -> [String] { stored?.snapshot.languageCodes ?? [] }
-
     private func resolvedLanguage(_ requested: String, snapshot: ActivitySnapshot) -> String {
         let codes = snapshot.languageCodes
         guard !codes.isEmpty, !codes.contains(requested) else { return requested }

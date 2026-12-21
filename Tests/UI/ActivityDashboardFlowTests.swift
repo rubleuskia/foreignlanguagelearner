@@ -1,7 +1,7 @@
 import XCTest
 
 final class ActivityDashboardFlowTests: XCTestCase {
-    @MainActor func testPeriodsNavigationAndLanguageIsolation() {
+    @MainActor func testPeriodsAndNavigation() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--activity-fixture"]
@@ -10,7 +10,6 @@ final class ActivityDashboardFlowTests: XCTestCase {
         app.selectTab("Activity")
         XCTAssertTrue(app.segmentedControls["activity.period"].waitForExistence(timeout: 10))
         let words = app.descendants(matching: .any)["activity.card.words"]
-        let advanced = app.descendants(matching: .any)["activity.card.advanced"]
         XCTAssertTrue(words.waitForExistence(timeout: 10))
         capture(app, "Activity — Week")
         app.segmentedControls.buttons["Day"].tap()
@@ -26,14 +25,7 @@ final class ActivityDashboardFlowTests: XCTestCase {
         app.segmentedControls.buttons["Month"].tap()
         XCTAssertTrue(words.waitForExistence(timeout: 10))
         capture(app, "Activity — Month")
-        let language = app.buttons["activity.language"]
-        XCTAssertTrue(language.waitForExistence(timeout: 10))
-        language.tap()
-        let english = app.buttons.matching(NSPredicate(format: "label CONTAINS 'English'")).firstMatch
-        XCTAssertTrue(english.waitForExistence(timeout: 5))
-        english.tap()
-        waitForValue(words, "0")
-        waitForValue(advanced, "0")
+        XCTAssertFalse(app.buttons["activity.language"].exists)
     }
 
     /// Waits until a metric card shows `value`. The card's combined accessibility label starts

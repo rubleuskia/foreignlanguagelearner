@@ -9,7 +9,6 @@ struct ActivityDashboardView: View {
     @State private var period = ActivityPeriod.week
     @State private var anchor = Date.now
     @State private var report = ActivityDashboardReport.empty
-    @State private var languageCodes: [String] = []
     @State private var preparedRequest: ActivityReportRequest?
     @State private var refreshing = false
     @State private var loading = true
@@ -31,10 +30,6 @@ struct ActivityDashboardView: View {
     }
     private var now: Date { report.updatedAt }
 
-    private var languages: [SourceLanguage] {
-        SourceLanguage.filterGroups(bookCodes: [], entryCodes: languageCodes)
-    }
-    private var language: String { SourceLanguage.resolvedActive(activeLanguage, available: languages) }
     private var dateLocale: Locale { Locale(identifier: AppLanguage.current) }
 
     var body: some View {
@@ -82,18 +77,6 @@ struct ActivityDashboardView: View {
         }
         .tint(green)
         .navigationTitle("Activity")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if languages.count > 1 {
-                    Picker("Source language", selection: $activeLanguage) {
-                        ForEach(languages) { Text($0.flaggedName).tag($0.code) }
-                    }.accessibilityIdentifier("activity.language")
-                } else {
-                    Text(SourceLanguage(code: language, name: SourceLanguage.name(for: language)).flaggedName)
-                        .font(.subheadline)
-                }
-            }
-        }
         .task(id: request) { await loadCached(request) }
         .onChange(of: period) { _, _ in selectedDate = nil }
         .onChange(of: anchor) { _, _ in selectedDate = nil }
@@ -338,10 +321,9 @@ struct ActivityDashboardView: View {
     @MainActor private func loadCached(_ selection: ActivityReportRequest) async {
         do {
             let loaded = try await ActivityStatisticsCache.shared.report(container: context.container, request: selection)
-            let codes = await ActivityStatisticsCache.shared.languages()
             try Task.checkCancellation()
             guard selection == request else { return }
-            report = loaded; languageCodes = codes; preparedRequest = selection
+            report = loaded; preparedRequest = selection
             error = nil; loading = false
         } catch is CancellationError { } catch {
             guard selection == request else { return }
@@ -356,11 +338,10 @@ struct ActivityDashboardView: View {
         do {
             let selection = request
             let loaded = try await ActivityStatisticsCache.shared.report(container: context.container, request: selection, refresh: true)
-            let codes = await ActivityStatisticsCache.shared.languages()
             // UIKit may cancel the refresh task as its gesture/control finishes. A successful
             // explicit load still replaces the cache and the visible results for this selection.
             if selection == request {
-                report = loaded; languageCodes = codes; preparedRequest = selection
+                report = loaded; preparedRequest = selection
                 error = nil; loading = false
             } else { await loadCached(request) }
         } catch is CancellationError { } catch { self.error = error.localizedDescription; loading = false }
