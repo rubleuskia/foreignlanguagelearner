@@ -1,3 +1,13 @@
+## 2026-12-21 — One Google sign-in: the separate operator library login is gone (decision recorded in DECISIONS.md)
+
+- Settings no longer has the **Built-in library** section with its own Google sign-in. **Account → Sign in with
+  Google** now signs in through the operator Cognito pool; an account in the `operator` group sees the whole
+  library and can use cloud alignment and sync reports, every other account and the guest get the free books.
+- Profiles stay keyed on the Google subject (from the ID token's `identities`), so existing account data is found
+  again. Accounts signed in before this change show **Sign in again** until they sign in once more.
+- Removed: the direct Google OAuth flow and its iOS client ID (`GOOGLE_OAUTH_CLIENT_ID`), the leftover manual
+  operator token store and the unused operator token/library-login strings. No backend or infrastructure change.
+
 ## 2026-12-21 — Cloud Control: no more "Нет доступа к AWS: 429" after the sign-in session renews
 
 - Fix: every 15 minutes, when `aws login` credentials expired, each of the panel's parallel AWS CLI calls

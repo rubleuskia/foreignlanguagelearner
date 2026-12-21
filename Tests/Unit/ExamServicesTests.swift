@@ -4,10 +4,10 @@ import Security
 @testable import ForeignLanguageLearner
 
 @MainActor final class ExamServicesTests: XCTestCase {
-    func testCatalogLoadsWithOperatorSessionAndIsClearedAfterSignOut() async throws {
+    func testCatalogLoadsWithAccountSessionAndIsClearedAfterSignOut() async throws {
         let tokenPayload = Data(#"{"sub":"operator-subject"}"#.utf8).base64EncodedString()
-        let credentials = OperatorCredentials(clientID: "client", apiURL: BuiltinLibraryService.baseURL,
-            username: "operator", accessToken: "header.\(tokenPayload).signature", refreshToken: "refresh",
+        let credentials = AccountCredentials(clientID: "client", apiURL: BuiltinLibraryService.baseURL,
+            subject: "operator", email: nil, name: nil, isOperator: true, accessToken: "header.\(tokenPayload).signature", refreshToken: "refresh",
             expiresAt: Date().addingTimeInterval(900))
         let keychain = ExamOperatorFaultStore(credentials)
         let http = ExamCatalogHTTPClient(body: #"""
@@ -15,7 +15,7 @@ import Security
              "level":"B1","audience":"adults","session":{"label":"June 2024","start_date":"2024-06-01","end_date":"2024-06-02"},
              "sections":[{"id":"listening","title":"L","max_score_units":100},{"id":"writing","title":"W","max_score_units":100}]}]}
             """#)
-        let api = ExamAPIClient(operatorSession: OperatorSession(clientID: "client", store: keychain), client: http,
+        let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: keychain), client: http,
                                 modeProvider: { .personalKey })
         let store = ExamStore(api: api, canAccessCredentials: { true })
 
@@ -29,7 +29,7 @@ import Security
         XCTAssertEqual(request.url?.path, "/v1/exams")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer header.\(tokenPayload).signature")
 
-        keychain.failure = OperatorKeychainError(operation: "read", status: errSecInteractionNotAllowed)
+        keychain.failure = AccountKeychainError(operation: "read", status: errSecInteractionNotAllowed)
         await store.loadCatalog()
         XCTAssertNotNil(store.errorMessage)
         XCTAssertEqual(store.catalog.map(\.id), ["b1-2024"], "A temporary keychain failure keeps the visible catalog")
@@ -43,11 +43,11 @@ import Security
 
     func testUnsupportedCatalogSchemaIsRejected() async throws {
         let tokenPayload = Data(#"{"sub":"operator-subject"}"#.utf8).base64EncodedString()
-        let credentials = OperatorCredentials(clientID: "client", apiURL: BuiltinLibraryService.baseURL,
-            username: "operator", accessToken: "header.\(tokenPayload).signature", refreshToken: "refresh",
+        let credentials = AccountCredentials(clientID: "client", apiURL: BuiltinLibraryService.baseURL,
+            subject: "operator", email: nil, name: nil, isOperator: true, accessToken: "header.\(tokenPayload).signature", refreshToken: "refresh",
             expiresAt: Date().addingTimeInterval(900))
         let http = ExamCatalogHTTPClient(body: #"{"schema_version":"2.0","exams":[]}"#)
-        let api = ExamAPIClient(operatorSession: OperatorSession(clientID: "client", store: ExamOperatorFaultStore(credentials)),
+        let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: ExamOperatorFaultStore(credentials)),
                                 client: http, modeProvider: { .personalKey })
         let identity = try await api.identity()
         do {
@@ -60,7 +60,7 @@ import Security
 
     func testLockedDeviceDoesNotReadKeychain() async {
         let keychain = ExamOperatorFaultStore(nil)
-        let api = ExamAPIClient(operatorSession: OperatorSession(clientID: "client", store: keychain), modeProvider: { .personalKey })
+        let api = ExamAPIClient(operatorSession: AccountSession(clientID: "client", store: keychain), modeProvider: { .personalKey })
         let locked = ExamStore(api: api, canAccessCredentials: { false })
         await locked.loadCatalog()
         XCTAssertEqual(keychain.readCount, 0)
@@ -114,25 +114,25 @@ import Security
     }
 }
 
-private final class ExamOperatorFaultStore: OperatorCredentialStoring, @unchecked Sendable {
+private final class ExamOperatorFaultStore: AccountCredentialStoring, @unchecked Sendable {
     private let lock = NSLock()
-    private var credentials: OperatorCredentials?
+    private var credentials: AccountCredentials?
     private var storedFailure: Error?
     private var reads = 0
-    init(_ credentials: OperatorCredentials?) { self.credentials = credentials }
+    init(_ credentials: AccountCredentials?) { self.credentials = credentials }
     var failure: Error? {
         get { lock.withLock { storedFailure } }
         set { lock.withLock { storedFailure = newValue } }
     }
     var readCount: Int { lock.withLock { reads } }
-    func load() throws -> OperatorCredentials? {
+    func load() throws -> AccountCredentials? {
         try lock.withLock {
             reads += 1
             if let storedFailure { throw storedFailure }
             return credentials
         }
     }
-    func save(_ value: OperatorCredentials?) throws { lock.withLock { credentials = value } }
+    func save(_ value: AccountCredentials?) throws { lock.withLock { credentials = value } }
 }
 
 private actor ExamCatalogHTTPClient: ContextAnalysisHTTPClient {

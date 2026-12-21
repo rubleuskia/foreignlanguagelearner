@@ -127,9 +127,9 @@ actor BuiltinLibraryService {
     private let downloads: BookDownloadService
     private struct Catalog: Decodable { let books: [LibraryBook] }
 
-    private let authentication: OperatorSession
+    private let authentication: AccountSession
     private let client: any ContextAnalysisHTTPClient
-    init(authentication: OperatorSession = .shared,
+    init(authentication: AccountSession = .shared,
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(
             session: URLSession(configuration: .ephemeral)), downloads: BookDownloadService = .shared) {
         self.authentication = authentication; self.client = client
@@ -149,24 +149,24 @@ actor BuiltinLibraryService {
             (data, response) = try await send(lease.token) // GET only; refresh/retry at most once.
             try await authentication.validate(lease)
         }
-        if response.statusCode == 401 { throw OperatorSessionError.signInRequired }
-        if response.statusCode == 403 { throw OperatorSessionError.denied }
+        if response.statusCode == 401 { throw AccountSessionError.signInRequired }
+        if response.statusCode == 403 { throw AccountSessionError.denied }
         guard response.statusCode == 200 else { throw failure(AppLanguage.format("Library unavailable (%d). Please try again.", response.statusCode)) }
         return try JSONDecoder().decode(T.self, from: data)
     }
-    /// Without an operator sign-in the API serves only the whitelisted free books, anonymously.
-    private func isSignedIn() async throws -> Bool { try await authentication.username() != nil }
+    /// Only an operator account gets the whole catalog; everyone else, signed in or not, gets the free books anonymously.
+    private func isOperator() async throws -> Bool { try await authentication.isOperator() }
     private func anonymous<T: Decodable>(_ path: String, as: T.Type) async throws -> T {
         let (data, response) = try await client.data(for: URLRequest(url: Self.baseURL.appending(path: path)))
         guard response.statusCode == 200 else { throw failure(AppLanguage.format("Library unavailable (%d). Please try again.", response.statusCode)) }
         return try JSONDecoder().decode(T.self, from: data)
     }
-    func books() async throws -> (books: [LibraryBook], signedIn: Bool) {
-        if try await isSignedIn() { return (try await request("v1/library/books", as: Catalog.self).books, true) }
+    func books() async throws -> (books: [LibraryBook], full: Bool) {
+        if try await isOperator() { return (try await request("v1/library/books", as: Catalog.self).books, true) }
         return (try await anonymous("v1/library/free-books", as: Catalog.self).books, false)
     }
     func download(_ book: LibraryBook) async throws -> URL {
-        let info = try await isSignedIn()
+        let info = try await isOperator()
             ? try await request("v1/library/books/\(book.id)/download", as: BookDownload.self)
             : try await anonymous("v1/library/free-books/\(book.id)/download", as: BookDownload.self)
         guard info.bytes == book.bytes, info.sha256.lowercased() == book.sha256.lowercased() else {

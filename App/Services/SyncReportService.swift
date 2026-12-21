@@ -101,9 +101,9 @@ struct SyncReport: Encodable, Sendable, Equatable, Identifiable {
 
 /// Sends sync reports to the operator API; the same report can be resent safely after a network error.
 actor SyncReportService {
-    private let authentication: OperatorSession
+    private let authentication: AccountSession
     private let client: any ContextAnalysisHTTPClient
-    init(authentication: OperatorSession = .shared,
+    init(authentication: AccountSession = .shared,
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral))) {
         self.authentication = authentication; self.client = client
     }
@@ -129,8 +129,8 @@ actor SyncReportService {
         }
         switch response.statusCode {
         case 200, 201: return
-        case 401: throw OperatorSessionError.signInRequired
-        case 403: throw OperatorSessionError.denied
+        case 401: throw AccountSessionError.signInRequired
+        case 403: throw AccountSessionError.denied
         default:
             throw NSError(domain: "SyncReport", code: response.statusCode, userInfo: [NSLocalizedDescriptionKey:
                 AppLanguage.format("The report was not sent (%d). Please try again.", response.statusCode)])

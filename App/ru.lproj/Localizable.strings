@@ -719,41 +719,30 @@
 
 // Curated book library
 "Built-in library" = "Встроенная библиотека";
-"Cognito operator access token" = "Access token operator Cognito";
 "Replace token" = "Заменить токен";
 "Save token" = "Сохранить токен";
 "Token saved in Keychain" = "Токен сохранён в Keychain";
 "Delete token" = "Удалить токен";
-"Paste the operator access token. When it expires, obtain a new token and replace it here." = "Вставьте access token пользователя operator. После истечения срока действия получите новый токен и замените его здесь.";
 "Loading catalog…" = "Загрузка каталога…";
-"No books available. Check your token in Settings." = "Нет доступных книг. Проверьте токен в настройках.";
 "Downloading and verifying…" = "Скачивание и проверка…";
 "Download" = "Скачать";
 "Refresh" = "Обновить";
-"Add the operator access token in Settings." = "Добавьте access token operator в настройках.";
 "No response from the library." = "Нет ответа от библиотеки.";
-"The token has expired or access is denied. Replace the operator access token in Settings." = "Токен истёк или доступ запрещён. Обновите access token operator в настройках.";
 "The catalog changed. Refresh the book list." = "Каталог изменился. Обновите список книг.";
 "Could not download the book. Please try again." = "Не удалось скачать книгу. Повторите попытку.";
 "The file is damaged. Download the book again." = "Файл повреждён. Скачайте книгу ещё раз.";
 "Library unavailable (%d). Please try again." = "Библиотека недоступна (%d). Повторите попытку.";
 
-"Sign in to the built-in library in Settings." = "Войдите во встроенную библиотеку в настройках.";
-
-
-
-"Library sign-in is temporarily unavailable. Please try again." = "Вход в библиотеку временно недоступен. Попробуйте ещё раз.";
-
-"Could not access the library session in Keychain." = "Не удалось открыть сессию библиотеки в Keychain.";
-
-"The library session changed. Refresh the catalog." = "Сессия библиотеки изменилась. Обновите каталог.";
-
-"Signed in as %@" = "Выполнен вход: %@";
 
 
 
 
-"No books available. Check your library sign-in in Settings." = "Книги недоступны. Проверьте вход в библиотеку в настройках.";
+
+
+
+
+
+
 
 "Sign in" = "Войти";
 "YouTube video" = "Видео YouTube";
@@ -1034,8 +1023,6 @@
 "Sign in with Google" = "Войти через Google";
 "Switch Google account" = "Сменить аккаунт Google";
 "Sign out?" = "Выйти из аккаунта?";
-"Google sign-in is not configured in this build." = "Вход через Google не настроен в этой сборке.";
-"Google sign-in failed. Try again." = "Не удалось войти через Google. Попробуйте ещё раз.";
 "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "У каждого аккаунта на этом устройстве свои книги, словарь, прогресс и статистика. После выхода показываются гостевые данные, а данные аккаунта остаются на устройстве до следующего входа.";
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "Данные этого аккаунта останутся на устройстве и вернутся при следующем входе. Приложение покажет гостевые данные.";
 "Move guest data to this account?" = "Перенести гостевые данные в этот аккаунт?";
@@ -1048,9 +1035,6 @@
 "Switching account…" = "Переключаем аккаунт…";
 
 "Preparing library backup…" = "Готовим копию библиотеки…";
-"This Google account does not have the library operator role." = "У этого аккаунта Google нет роли оператора библиотеки.";
-"Library sign-in is not configured in this build." = "Вход в библиотеку не настроен в этой сборке.";
-"Sign in with the Google account that has the library operator role. The session renews automatically." = "Войдите аккаунтом Google с ролью оператора библиотеки. Сессия продлевается автоматически.";
 
 "Highlight runs ahead of the audio" = "Подсветка опережает звук";
 "Highlight lags behind the audio" = "Подсветка отстаёт от звука";
@@ -1073,7 +1057,6 @@
 "Start with The Little Prince: open the library, download Mały Książę and we will show you every button while you read." = "Начните с «Маленького принца»: откройте библиотеку, скачайте Mały Książę, и мы покажем все кнопки прямо во время чтения.";
 "Open the library" = "Открыть библиотеку";
 "Add your own book" = "Добавить свою книгу";
-"Free books are available without signing in. Sign in to the library in Settings to see every book." = "Бесплатные книги доступны без входа. Чтобы видеть все книги, войдите в библиотеку в настройках.";
 "Start here: a guided tour of every button" = "Начните отсюда: тур по всем кнопкам";
 "Step %d of %d" = "Шаг %d из %d";
 "Play and follow the voice" = "Слушайте и следите за текстом";
@@ -1101,3 +1084,11 @@
 "Translate the whole sentence around your selection." = "Переведите всё предложение вокруг выделения.";
 "Copy the selected text." = "Скопируйте выделенный текст.";
 "Close the panel when you are done and keep reading." = "Закройте панель и продолжайте читать.";
+"Could not access the account session in Keychain." = "Не удалось получить доступ к сессии аккаунта в Связке ключей.";
+"Sign in with Google in Settings." = "Войдите через Google в настройках.";
+"This Google account has no access to this feature." = "У этого аккаунта Google нет доступа к этой функции.";
+"Google sign-in is temporarily unavailable. Please try again." = "Вход через Google временно недоступен. Попробуйте ещё раз.";
+"The account changed. Refresh and try again." = "Аккаунт сменился. Обновите и попробуйте ещё раз.";
+"The Google session has ended. Sign in again to restore the full library." = "Сессия Google закончилась. Войдите снова, чтобы вернуть полную библиотеку.";
+"Sign in again" = "Войти снова";
+"No books available. Please try again later." = "Книг пока нет. Попробуйте позже.";
