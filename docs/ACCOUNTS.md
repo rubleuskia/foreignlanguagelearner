@@ -8,7 +8,8 @@
   library or operator login.
 - An account in the Cognito group `operator` also sees the whole built-in library and can use the operator
   backend (cloud alignment, sync reports); everyone else, signed in or not, gets the free books.
-- When the cloud session ends (revoked, or 30 days without use), the account stays on screen with its data and
+- When the cloud session ends (revoked, or 365 days after sign-in, however often the app is used), the account
+  stays on screen with its data and
   the section offers **Sign in again**.
 - **Switch Google account** signs in with another account; **Sign out** returns to guest data.
   Account data is never deleted by signing out: it reappears on the next sign-in with the same account.
@@ -65,7 +66,8 @@ This is how the existing test phone moves its pre-account data into a Google acc
   every request.
 - `AccountSession` keeps the Cognito session (access and refresh tokens, subject, email, name, operator flag) in
   the Keychain (`com.rubleuskia.foreignlanguagelearner.account`), refreshes access tokens and re-reads the group
-  on each refresh. Sign-out revokes the refresh token. The active profile (id, email, name) is kept in
+  on each refresh. The refresh token lives 365 days from sign-in (`RefreshTokenValidity` in `OperatorStack`); a
+  refresh does not extend it, because the client has no refresh token rotation. Sign-out revokes the refresh token. The active profile (id, email, name) is kept in
   UserDefaults (`account.active-profile.v1`).
 - Cancelling at the "Move guest data" question ends the new account's cloud session, so the guest never runs
   with another account's session.

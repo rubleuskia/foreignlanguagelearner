@@ -16,6 +16,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   Publish app. Scopes are only `openid email profile` (non-sensitive), but a public app needs an app
   name, home page, privacy policy link and authorized domains, and brand verification if a name and
   logo are shown. See [accounts](ACCOUNTS.md) and [the operator guide](OPERATOR_CLOUD.md#google-oauth-client-for-the-operator-pool).
+- [ ] **Deploy the operator stack with the 365-day refresh token.** The pool client's refresh token was
+  30 days from sign-in, so every learner had to sign in again each month however often they used the app.
+  The CDK now sets 365 days; it takes effect only after `OperatorStack` is deployed (Cloud Control plan
+  and deploy), and refresh tokens issued before that keep their 30 days, so signed-in devices and the
+  Cloud Control session file need one more sign-in. See [accounts](ACCOUNTS.md) and the decision of
+  2026-12-21 in `knowledgebase/DECISIONS.md`.
 - [ ] **Add Sign in with Apple next to Google.** App Store Review Guideline 4.8 requires an equivalent
   privacy-focused login when a third-party login is offered. Needs a paid Apple Developer team and an
   Apple identity provider in the pool. See [accounts](ACCOUNTS.md#not-done-yet).

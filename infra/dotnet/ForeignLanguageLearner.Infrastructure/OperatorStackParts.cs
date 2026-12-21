@@ -49,8 +49,9 @@ internal sealed class OperatorSignIn
             GenerateSecret = false, PreventUserExistenceErrors = true, EnableTokenRevocation = true,
             SupportedIdentityProviders = [UserPoolClientIdentityProvider.GOOGLE],
             AccessTokenValidity = Duration.Minutes(15), IdTokenValidity = Duration.Minutes(15),
-            // Cloud Control keeps an operator session for smoke checks; one sign-in per month. Access tokens stay 15 minutes.
-            RefreshTokenValidity = Duration.Days(30),
+            // The app's only sign-in: a learner signs in with Google once a year. Without rotation the refresh token counts
+            // from sign-in, not from last use. Access and ID tokens stay 15 minutes.
+            RefreshTokenValidity = Duration.Days(365),
             OAuth = new OAuthSettings
             {
                 Flows = new OAuthFlows { AuthorizationCodeGrant = true }, CallbackUrls = [AppCallbackUrl, LocalCallbackUrl],
