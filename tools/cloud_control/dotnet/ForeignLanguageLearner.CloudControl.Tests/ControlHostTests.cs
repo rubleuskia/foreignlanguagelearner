@@ -26,6 +26,7 @@ public sealed class ControlHostTests
                   *"cloudformation get-template"*) printf '%s\n' '{"TemplateBody":{"Resources":{}}}';;
                   *"cloudformation list-stack-resources"*) printf '%s\n' '{"StackResourceSummaries":[{"ResourceType":"AWS::S3::Bucket","PhysicalResourceId":"fixture-bucket","LogicalResourceId":"Bucket"},{"ResourceType":"AWS::ApiGatewayV2::Api","PhysicalResourceId":"fixture-api","LogicalResourceId":"Api"}]}';;
                   *"s3api list-objects-v2"*) printf '%s\n' '{"Contents":[{"Key":"books/fixture.zip","Size":42,"LastModified":"2026-11-15T00:00:00Z"}]}';;
+                  "configure export-credentials --profile fixture --format process") printf '%s\n' '{"Version":1,"AccessKeyId":"AKIAFIXTURE","SecretAccessKey":"fixture"}';;
                   "configure get "*) exit 1;;
                   "login --profile fixture --region eu-north-1") printf '%s\n' 'Open https://eu-north-1.signin.aws.amazon.com/v1/authorize?state=fixture to sign in';;
                   *"apigatewayv2 get-routes"*) printf '%s\n' '{"Items":[{"RouteKey":"GET /v1/me","AuthorizationType":"JWT"}]}';;
