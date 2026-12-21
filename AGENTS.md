@@ -6,6 +6,12 @@
 - Until that publication is recorded, breaking changes are acceptable across the project. Prefer fixing the root cause and making a coherent redesign when needed; obsolete code may be removed and replaced.
 - Do not introduce temporary workarounds, compatibility layers for old test versions, or migrations solely to preserve pre-release behavior. Prioritize a clean, maintainable implementation.
 
+## Production release checklist
+
+- `docs/PRODUCTION_CHECKLIST.md` lists every action needed to move to production (the first App Store publication and the public backend).
+- Whenever work reveals or leaves an action required for the release — a setting in an external console (Google Cloud, App Store Connect, AWS), a store form, a secret, a deployment step, a legal page, a limit to measure, a review guideline to satisfy — add it to the checklist in the same PR, with why it is needed and where the details are. Do this even when the action is outside the current task or not yours to do.
+- When an item is done, tick it with the date and what was done instead of deleting it.
+
 ## Exam domain is out of scope for now
 
 - The exam domain is parked: `backend/dotnet/ForeignLanguageLearner.Exams*`, the exam admin web (`ExamWebStack`, `EXAM_*` docs), `tools/exam-digitizer`, and the app's exam screens and services (`Exam*` in `App/` and `Tests/`).
