@@ -1,3 +1,13 @@
+## 2026-12-21 — Cloud Control: no more "Нет доступа к AWS: 429" after the sign-in session renews
+
+- Fix: every 15 minutes, when `aws login` credentials expired, each of the panel's parallel AWS CLI calls
+  refreshed them on its own and the sign-in service throttled the burst with 429, so Обзор showed
+  "Нет доступа к AWS: 429. Проверьте вход в локальный профиль." AWS CLI calls (`AwsCommand`) now resolve the
+  profile once with `aws configure export-credentials`, serialized and reused until 3 minutes before expiry,
+  and pass the credentials to each call; a throttled resolution is retried, a rejected token or a new sign-in
+  drops the cached credentials.
+- No decision or project overview changed.
+
 ## 2026-12-21 — Cloud Control: sign in to AWS from the panel; plans accept the free-book routes
 
 - **Войти в AWS** in Cloud Control (sidebar and Обзор, shown when the panel has no AWS access) runs `aws login`

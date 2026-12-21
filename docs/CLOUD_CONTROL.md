@@ -40,6 +40,10 @@ on failure, the CLI's last line (`GET`/`POST /api/aws-login`). stdin is closed, 
 instead of waiting; a sign-in not confirmed in 5 minutes is stopped. One sign-in runs at a time. After
 success the panel drops its cached AWS reads and rechecks access. STS must match the configured account before any inspection or deployment.
 Both SDK and CDK use the named profile; ambient static/session credentials cannot override it.
+The panel's AWS CLI calls resolve the profile once per process with `aws configure export-credentials`
+(one resolution at a time, again 3 minutes before expiry, after a rejected token or a new sign-in) and run with
+those credentials in their environment. `aws login` issues 15-minute credentials; when every parallel call
+refreshed them itself, the sign-in service answered the burst with 429 ("Нет доступа к AWS: 429").
 
 Read-only status requires STS identity, CloudFormation DescribeStacks/GetTemplate/ListStackResources
 for the four named prod stacks and CloudWatch DescribeAlarms. CDK diff needs normal CDK read access.

@@ -85,6 +85,7 @@ internal sealed class ControlAwsLogin(string root)
             if (process.ExitCode == 0)
             {
                 (state, message) = ("passed", $"Профиль {profile} вошёл в AWS.");
+                AwsCommand.Forget(profile);
                 signedIn();
             }
             else (state, message) = ("failed", $"aws завершился с кодом {process.ExitCode}: {LastLine(text)}");
