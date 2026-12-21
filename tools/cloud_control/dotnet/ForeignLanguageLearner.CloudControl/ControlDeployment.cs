@@ -91,6 +91,15 @@ internal static class ControlDeployment
         return result;
     }
 
+    /// <summary>Routes deployed without the JWT authorizer on purpose: the anonymous free-book routes (docs/BOOK_LIBRARY.md) and webhooks.</summary>
+    internal static readonly IReadOnlySet<string> PublicRoutes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download",
+    };
+
+    internal static bool IsPublicRoute(string routeKey) =>
+        PublicRoutes.Contains(routeKey) || routeKey.StartsWith("POST /v1/webhooks/", StringComparison.Ordinal);
+
     internal static Dictionary<string, CdkArtifact> Assembly(ControlConfig config, string path)
     {
         var manifest = Read<CdkManifest>(Inside(path, "manifest.json"));
@@ -105,8 +114,8 @@ internal static class ControlDeployment
             foreach (var resource in (template.Resources.Value ?? []).Values.Where(row => row.Type.Value == "AWS::ApiGatewayV2::Route"))
             {
                 var props = resource.Properties.Value ?? throw new ControlError("Отсутствует поле Properties.");
-                if (props.AuthorizationType.Value != "JWT" && !(props.RouteKey.Value ?? "").StartsWith("POST /v1/webhooks/", StringComparison.Ordinal))
-                    throw new ControlError("План содержит незащищённый API-маршрут.");
+                if (props.AuthorizationType.Value != "JWT" && !IsPublicRoute(props.RouteKey.Value ?? ""))
+                    throw new ControlError($"План содержит незащищённый API-маршрут {props.RouteKey.Value}.");
             }
         }
         return artifacts;

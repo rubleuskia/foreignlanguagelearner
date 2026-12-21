@@ -20,6 +20,7 @@ try
     using var locked = new FileStream(Path.Combine(directory, "server.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     var jobs = new ControlJobs(root, directory);
     var control = new ControlApplication(root, jobs);
+    var login = new ControlAwsLogin(root);
     using var stopping = new CancellationTokenSource();
     void Stop()
     {
@@ -115,6 +116,12 @@ try
         var (config, discovery, routes) = await control.DescribeApi();
         var result = await ControlOpenApi.Manual(config, discovery, routes, value);
         return Results.Json(result.Data, statusCode: result.Code);
+    });
+    app.MapGet("/api/aws-login", () => Results.Json(login.Current));
+    app.MapPost("/api/aws-login", () =>
+    {
+        var started = login.Start(jobs.Configuration(), control.Invalidate);
+        return Results.Json(started, statusCode: 202);
     });
     foreach (var action in new[] { "refresh", "prepare", "deploy", "tests" })
         app.MapPost($"/api/{action}", async (HttpContext http) =>

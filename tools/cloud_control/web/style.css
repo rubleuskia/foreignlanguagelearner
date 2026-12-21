@@ -46,6 +46,8 @@ button.is-loading{opacity:.8;cursor:wait}
 .identity-line{display:flex;align-items:center;color:#e1e8f2}
 .sidebar-identity small{color:#73859e;font-size:11px}
 .identity-local{margin-top:4px}
+.identity-login{justify-self:start;padding:2px 0;font-size:12px}
+#aws-login-state a{color:#9fc1ff}
 .dot{display:inline-block;border-radius:50%;width:7px;height:7px;margin-right:8px;flex-shrink:0;background:#7d8ca0}
 .dot.good{background:#3fb68b}.dot.bad{background:#e05757}.dot.warn{background:#e19a4c}.dot.neutral{background:#7d8ca0}
 

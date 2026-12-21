@@ -29,8 +29,16 @@ aws sso login --profile fll-prod
 ```
 
 Use the organization's existing SSO start URL/role. Existing non-SSO SDK profiles also work. The panel
-does not collect passwords, MFA codes, AWS keys, Apple private keys or OpenAI keys. Expired SSO login
-must be renewed locally. STS must match the configured account before any inspection or deployment.
+does not collect passwords, MFA codes, AWS keys, Apple private keys or OpenAI keys.
+
+When the panel has no AWS access (an expired session), **Войти в AWS** (sidebar, under the profile, and
+on **Обзор**) signs the configured profile in on this computer: the server runs `aws sso login --profile
+<profile>` for an IAM Identity Center profile (`sso_session` or `sso_start_url` set), otherwise `aws login
+--profile <profile> --region eu-north-1`. The CLI opens the sign-in page in the default browser and keeps
+the credentials in its own cache; the panel shows only the state, the sign-in link the CLI printed and,
+on failure, the CLI's last line (`GET`/`POST /api/aws-login`). stdin is closed, so a CLI prompt fails
+instead of waiting; a sign-in not confirmed in 5 minutes is stopped. One sign-in runs at a time. After
+success the panel drops its cached AWS reads and rechecks access. STS must match the configured account before any inspection or deployment.
 Both SDK and CDK use the named profile; ambient static/session credentials cannot override it.
 
 Read-only status requires STS identity, CloudFormation DescribeStacks/GetTemplate/ListStackResources
@@ -95,7 +103,9 @@ enables a browser notification when an operation ends.
    contract; old pilot images are rejected before asset building. Existing plans recheck image
    compatibility before deployment. See [worker image and recovery](CLOUD_BOOK_ALIGNMENT.md#release-and-validation).
 2. Open the plan (**Просмотреть изменения**), including the CDK diff and IAM/deletion/replacement effects. Unexpected stacks,
-   environment or unauthenticated application routes block the plan. Oversized diffs that cannot be
+   environment or unauthenticated application routes block the plan; the only routes allowed without the JWT authorizer
+   are the anonymous free-book routes `GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download`
+   (exact keys, see [BOOK_LIBRARY.md](BOOK_LIBRARY.md#free-books-without-sign-in)) and `POST /v1/webhooks/*`. Oversized diffs that cannot be
    reviewed in the panel also block it. Already-deployed components cannot be silently omitted by
    changing cloudComponents/paidAlignment; removing a stack requires a separate manual migration.
 3. Choose **Развернуть**, confirming `<account ID>/<tag>`. A plan is single-use and expires after one
