@@ -1,3 +1,25 @@
+## 2026-12-23 — Android phases 5 and 8: the account session and the operator API in `android/network`
+
+- Android: `android/network` now holds the Kotlin ports of `AccountSession` (credentials in the Keystore-backed
+  `SessionSecrets` of `android/data`, one shared refresh for concurrent callers, the generation counter that turns
+  a sign-out during a refresh into `CHANGED`, revocation after the secrets are cleared), `CognitoLogin` with PKCE,
+  the strict callback check and the ID-token claims, `AccountTranslationClient` (`/v1/context-analyses`,
+  `/v1/word-explanations`, `/v1/listening-choices`, the `Idempotency-Key` polling with the 30-second budget, one
+  refresh after a 401, one retry of a lost connection and two of `DEADLINE_TOO_CLOSE`), `ContextAnalysisService`
+  (one active and one pending request), `WordExplanationService` with the `WordExplanations-v1.json` cache,
+  `DiagnosticLog` (`Diagnostics/context-log.json`, 200 entries), `SyncReportService`, the operator routes of
+  `BuiltinLibraryService`, the catalog client and `CloudAlignmentClient`. 55 new JUnit tests against `MockWebServer`
+  mirror `AccountSessionTests`, `AccountTranslationClientTests`, `WordExplanationTests`, `SyncReportTests`,
+  `CatalogLoadingTests` and `CloudAlignmentTests`.
+- Sign-in opens the Cognito hosted UI in a Custom Tab (`CognitoLoginFlow`); `CognitoCallbackActivity` in the network
+  module receives `fll://operator/callback`. The Cognito client id, login and API addresses are `BuildConfig` fields
+  of the module, overridable with the Gradle properties `fll.accountClientId`, `fll.accountLoginUrl` and
+  `fll.accountApiUrl`.
+- Hilt: `AccountNetworkModule` provides `AccountConfig`, `AccountSession`, `DiagnosticLog`,
+  `AccountTranslationClient`, `WordExplanationCache`, `SyncReportService` and `CloudAlignmentClient`;
+  `ContextAnalysisProviderModule` binds the account client as the `ContextAnalysisProvider`. The app still has to
+  bind `CloudAnalysisAvailability` and pass the `AccountSession` into `BuiltinLibraryService`.
+
 ## 2026-12-23 — Android: `data` runs on `core`, the `TODO(phase1)` copies are gone
 
 - Android: every placeholder `android/data` kept until phase 1 landed is deleted and the callers use the `core`
