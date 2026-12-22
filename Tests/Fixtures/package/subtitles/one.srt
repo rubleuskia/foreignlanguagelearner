@@ -1,0 +1,8 @@
+﻿2
+00:00:03,000 --> 00:00:04,500
+Dom jest mały, ale ciepły.
+
+1
+00:00:00,500 --> 00:00:02,000
+Stary zamek
+stoi na wzgórzu.

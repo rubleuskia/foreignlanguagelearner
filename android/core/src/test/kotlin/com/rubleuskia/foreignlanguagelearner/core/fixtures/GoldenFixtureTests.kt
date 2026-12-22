@@ -124,8 +124,9 @@ class GoldenFixtureTests {
         assertFalse(String(bytes).contains("Stary zamek"), "Book text never leaves the device")
 
         val dictionary = DictionaryTransferService.decode(document.dictionary)
+        // iOS sorts exported entries by `id.uuidString`, the uppercase form.
         assertEquals(
-            listOf(zamekID, domID, UUID.fromString("33333333-3333-4333-8333-333333333333")),
+            listOf(zamekID, UUID.fromString("33333333-3333-4333-8333-333333333333"), domID),
             dictionary.entries.map { it.id },
         )
         assertEquals(setOf("pl", "en"), document.rounds?.keys)
@@ -133,10 +134,13 @@ class GoldenFixtureTests {
         assertEquals(listOf(zamekID, domID), document.rounds?.getValue("pl")?.selectedIDs)
         assertEquals(1, document.rounds?.getValue("en")?.wrongAttemptCount)
         val activity = checkNotNull(document.activity)
-        assertEquals(listOf("level", "time", "level"), activity.map { it.kind })
-        assertEquals(activity[0].date.plusMillis(250), activity[1].date)
-        assertEquals(42.5, activity[1].seconds)
-        assertTrue(activity[2].reverted)
+        // iOS writes activity in SwiftData fetch order, which is not stable, so the checks are order-free.
+        assertEquals(listOf("level", "level", "time"), activity.map { it.kind }.sorted())
+        val time = activity.single { it.kind == "time" }
+        val levels = activity.filter { it.kind == "level" }
+        assertEquals(time.date, levels.minOf { it.date }.plusMillis(250))
+        assertEquals(42.5, time.seconds)
+        assertEquals(1, levels.count { it.reverted })
         assertEquals("en", document.settings.interfaceLanguage)
         assertEquals("pl", document.settings.activeSourceLanguage)
         assertEquals("en", document.settings.newBookSourceLanguage)
@@ -215,7 +219,9 @@ class GoldenFixtureTests {
         val records = WordExplanationRecords.backupRecords(file)
         assertEquals("a".repeat(64), records.single().key)
         assertEquals("Budowla obronna.", records.single().value.definition)
-        assertArrayEquals(file.readBytes(), WordExplanationRecords.encode(records))
+        // iOS writes this cache with a plain `JSONEncoder()`, whose key order is not deterministic, so the
+        // contract is "both sides read each other's file", not byte equality.
+        assertEquals(records, WordExplanationRecords.decode(WordExplanationRecords.encode(records)))
 
         val fixture = SwiftJson.decode(KeyFixture.serializer(), Fixtures.bytes("word-explanations/key.json"))
         assertEquals(fixture.key, WordExplanationRecords.key(fixture.input))

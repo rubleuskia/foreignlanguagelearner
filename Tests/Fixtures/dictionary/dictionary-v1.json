@@ -1,0 +1,59 @@
+{
+  "entries" : [
+    {
+      "createdAt" : "2026-10-17T16:29:03Z",
+      "id" : "0D5F8C1E-3C2A-4B6D-9E7F-000000000002",
+      "learningLevel" : 3,
+      "levelChangedAt" : "2025-10-28T11:21:00.000Z",
+      "source" : {
+        "context" : {
+          "selectionUTF16" : {
+            "length" : 5,
+            "location" : 6
+          },
+          "text" : "Stary zamek stoi na wzgórzu."
+        },
+        "id" : "A1B2C3D4-0000-4000-8000-000000000001",
+        "title" : "Zamek i dom"
+      },
+      "sourceLanguage" : "pl",
+      "targetLanguage" : "ru",
+      "text" : "zamek",
+      "translation" : {
+        "baseText" : "замок",
+        "origin" : "openAI",
+        "text" : "замок",
+        "updatedAt" : "2025-10-28T11:20:01.500Z"
+      }
+    },
+    {
+      "createdAt" : "2026-10-17T16:29:03Z",
+      "id" : "FF00AA11-2222-4333-8444-000000000003",
+      "learningLevel" : 1,
+      "levelChangedAt" : "2025-10-28T11:21:00.000Z",
+      "source" : {
+        "context" : {
+          "selectionUTF16" : {
+            "length" : 3,
+            "location" : 0
+          },
+          "text" : "Dom jest mały, ale ciepły."
+        },
+        "id" : "A1B2C3D4-0000-4000-8000-000000000001",
+        "title" : "Zamek i dom"
+      },
+      "sourceLanguage" : "pl",
+      "targetLanguage" : "ru",
+      "text" : "Dom",
+      "translation" : {
+        "baseText" : "дом",
+        "origin" : "manual",
+        "text" : "дом",
+        "updatedAt" : "2025-10-28T11:20:01.500Z"
+      }
+    }
+  ],
+  "exportedAt" : "2026-10-17T19:03:54Z",
+  "format" : "foreign-language-learner.dictionary",
+  "schemaVersion" : 1
+}

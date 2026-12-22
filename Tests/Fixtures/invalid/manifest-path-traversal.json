@@ -1,0 +1,18 @@
+{
+  "format": "foreign-language-learner.book",
+  "schemaVersion": 1,
+  "title": "Zamek i dom",
+  "sourceLanguage": "pl",
+  "transcript": "transcript.txt",
+  "textMapping": {
+    "normalization": "aligner-nfc-whitespace-v1",
+    "normalizedSHA256": "99f86ca4647c5629bd859c59054fd121a8e90d1de8de57cab381fdc831696d05",
+    "wordCount": 15
+  },
+  "tracks": [
+    {"id": "one", "title": "One", "audio": "audio/one.m4a", "alignmentStatus": "aligned",
+     "subtitle": "subtitles/one.srt", "wordTimings": "words/one.words.json", "textRange": {"startWord": 0, "endWord": 9}},
+    {"id": "two", "title": "Two", "audio": "../two.m4a", "alignmentStatus": "untimed",
+     "textRange": {"startWord": 9, "endWord": 15}}
+  ]
+}

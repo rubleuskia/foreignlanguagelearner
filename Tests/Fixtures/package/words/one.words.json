@@ -1,0 +1,58 @@
+{
+  "audioSHA256" : "0000000000000000000000000000000000000000000000000000000000000000",
+  "schemaVersion" : 1,
+  "textSHA256" : "aba1824b98d4a5ab19e5a24eb272c88709469f30b7dc62f6900372070adb5706",
+  "trackID" : "one",
+  "words" : [
+    {
+      "end" : 0.4,
+      "start" : 0,
+      "text" : "Stary"
+    },
+    {
+      "end" : 0.9,
+      "start" : 0.5,
+      "text" : "zamek"
+    },
+    {
+      "end" : 1.4,
+      "start" : 1,
+      "text" : "stoi"
+    },
+    {
+      "end" : 1.9,
+      "start" : 1.5,
+      "text" : "na"
+    },
+    {
+      "end" : 2.4,
+      "start" : 2,
+      "text" : "wzgórzu."
+    },
+    {
+      "end" : 2.9,
+      "start" : 2.5,
+      "text" : "Dom"
+    },
+    {
+      "end" : 3.4,
+      "start" : 3,
+      "text" : "jest"
+    },
+    {
+      "end" : 3.9,
+      "start" : 3.5,
+      "text" : "mały,"
+    },
+    {
+      "end" : 4.4,
+      "start" : 4,
+      "text" : "ale"
+    },
+    {
+      "end" : 4.9,
+      "start" : 4.5,
+      "text" : "ciepły."
+    }
+  ]
+}
