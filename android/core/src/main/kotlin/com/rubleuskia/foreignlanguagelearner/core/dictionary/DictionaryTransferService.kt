@@ -147,11 +147,15 @@ object DictionaryTransferService {
                 ),
             ),
         )
-        val data = SwiftJson.encodeToBytes(DictionaryTransferDocument.serializer(), document, SwiftJson.Format.portable)
+        val data = encode(document)
         // Never produce a backup that our own importer would reject.
         decode(data)
         return data
     }
+
+    /** The iOS writer: pretty printed, sorted keys, unescaped slashes. */
+    fun encode(document: DictionaryTransferDocument): ByteArray =
+        SwiftJson.encodeToBytes(DictionaryTransferDocument.serializer(), document, SwiftJson.Format.portable)
 
     fun decode(data: ByteArray): DictionaryTransferDocument {
         if (data.size > MAXIMUM_BYTES_V3) throw DictionaryTransferException(DictionaryTransferError.TooLarge)
