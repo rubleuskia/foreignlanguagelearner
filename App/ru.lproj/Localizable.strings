@@ -447,7 +447,6 @@
 "Synchronized" = "Синхронизировано";
 "Without synchronization" = "Без синхронизации";
 "Synchronization needs review" = "Синхронизацию нужно проверить";
-"Partly synchronized · needs review" = "Частично синхронизировано · нужна проверка";
 "Partly synchronized" = "Частично синхронизировано";
 "New" = "Новые";
 "Learning" = "Изучаются";
@@ -501,12 +500,12 @@
 "Uploaded cover" = "Загруженная обложка";
 "Upload cover" = "Загрузить обложку";
 "Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically." = "Встроенные обложки доступны без интернета. Главы наследуют обложку книги. Изображение с именем cover в ZIP определяется автоматически.";
-"White book" = "Белая книга";
-"Leather books" = "Кожаные переплёты";
-"Dark book" = "Тёмная книга";
-"Ornate cover" = "Узорчатая обложка";
-"Yellow book" = "Жёлтая книга";
-"Books on a table" = "Книги на столе";
+"Lined page" = "Страница в линейку";
+"Leather binding" = "Кожаный переплёт";
+"Night sky" = "Ночное небо";
+"Lattice medallion" = "Медальон на решётке";
+"Sunrise" = "Восход";
+"Bookshelf" = "Книжная полка";
 "Choose a valid cover image under 16 MiB." = "Выберите изображение обложки размером до 16 МиБ.";
 "Could not prepare cover image." = "Не удалось подготовить обложку.";
 "Share of saved phrases in this language" = "Доля сохранённых фраз на этом языке";
@@ -565,7 +564,6 @@
 
 // Reader and practice controls
 "Tap to flip the card" = "Нажмите, чтобы перевернуть карточку";
-"Tap the card to reveal" = "Нажмите на карточку, чтобы увидеть ответ";
 "Swipe left: Wrong" = "Влево — неверно";
 "Swipe right: Right" = "Вправо — верно";
 "Smaller text" = "Уменьшить шрифт";
@@ -823,8 +821,6 @@
 "Add a note" = "Добавить заметку";
 "Add phrases from your books" = "Добавляйте фразы из книг";
 "Add resting phrases" = "Добавить фразы на отдыхе";
-"Answer saved" = "Ответ сохранён";
-"Automatic translation is not available for this language. Enter your own translation." = "Для этого языка автоперевода нет. Введите свой перевод.";
 "Back to these · %d" = "Вернёмся ещё раз · %d";
 "By ear" = "На слух";
 "Context breakdown" = "Разбор в контексте";
@@ -842,12 +838,10 @@
 "Its learning progress is deleted too." = "Прогресс изучения тоже удалится.";
 "Learning %d" = "Учу %d";
 "Listen and choose the meaning" = "Послушайте и выберите значение";
-"Listen to phrases" = "Слушать фразы";
 "Mark as learnt" = "Отметить как выученную";
 "More" = "Ещё";
 "Moved on · %d" = "Продвинулись · %d";
 "New phrase · remember it" = "Новая фраза · запомните";
-"Next phrase in %@" = "Следующая фраза через %@";
 "Next repeat in %@." = "Следующий повтор через %@.";
 "No phrases are due right now" = "Сейчас повторять нечего";
 "No phrases in progress" = "Нет фраз в изучении";
@@ -862,10 +856,12 @@
 "Phrases are waiting for a translation" = "Фразы ждут перевода";
 "Phrases join practice once they have a translation." = "Фразы попадут в повторение, когда у них появится перевод.";
 "Phrases you missed open your next repeat. Phrase levels are unchanged." = "Пропущенные фразы откроют следующий повтор. Уровни фраз не изменились.";
-"Ready %d" = "Готовы %d";
 "Repeat %d phrases" = "Повторить %d фраз";
 "Repeat intervals" = "Интервалы повторения";
 "Repeat phrases" = "Повторить фразы";
+"To repeat %d" = "К повтору %d";
+"to repeat" = "к повтору";
+"Nothing to repeat now. Next phrase in %@." = "Сейчас повторять нечего. Следующая фраза через %@.";
 "Save a few more translated phrases to listen offline, or set up contextual translation." = "Сохраните ещё несколько фраз с переводом, чтобы слушать без сети, или настройте контекстный перевод.";
 "Save new phrases while reading to keep practising." = "Сохраняйте новые фразы при чтении, чтобы продолжать.";
 "Share" = "Поделиться";
@@ -877,7 +873,6 @@
 "The phrase is saved. It joins practice once it has a translation." = "Фраза сохранена. Она попадёт в повторение, когда появится перевод.";
 "Translate now" = "Перевести сейчас";
 "Translation will appear later" = "Перевод появится позже";
-"Up to 10 phrases by ear" = "До 10 фраз на слух";
 "What does the phrase mean?" = "Что значит фраза?";
 "about %d min" = "примерно %d мин";
 "check in %@" = "проверка через %@";
@@ -886,7 +881,6 @@
 "learnt" = "выучено";
 "new" = "новая";
 "new %d of %d" = "новая %d из %d";
-"ready" = "готова";
 "ready to repeat" = "готова к повтору";
 "repeat in %@" = "повтор через %@";
 "waits for a translation" = "ждёт перевода";
@@ -978,3 +972,28 @@
 "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Текст книг, аудио, субтитры и синхронизация не включены. На новом устройстве снова войдите в аккаунт.";
 "Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI." = "Обычный перевод на русский использует языковые пакеты Apple. При первом запросе может потребоваться их загрузка. Облачный анализ контекста включается отдельно, требует входа в аккаунт и отправляет выбранную фразу с коротким контекстом через наш сервер в OpenAI.";
 "You have used all free contextual translation requests." = "Бесплатные запросы перевода с контекстом закончились.";
+
+// New user flow: free shelf, translation help, learning card
+"Adding to library…" = "Добавление в библиотеку…";
+"Free books" = "Бесплатные книги";
+"Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome." = "У каждой книги здесь есть аудио и синхронизированный текст. Список бесплатных книг будет пополняться, а свои книги можно добавить в любой момент.";
+"Try another search." = "Попробуйте другой запрос.";
+"How to get translations" = "Как получить переводы";
+"Learn how" = "Как получить";
+"Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Для тренировки фразе нужен перевод на русский. Получить его можно тремя способами, достаточно любого.";
+"Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Перевод с учётом контекста и пояснениями по грамматике и словам. Первые 100 запросов бесплатны.";
+"1. Sign in with Google" = "1. Войти через Google";
+"Selected text and bounded context are sent through our backend to OpenAI." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI.";
+"Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Обычный перевод слов на русский делает Apple Translate без интернета. При первой необходимости iOS предложит скачать язык; его можно добавить и вручную: Настройки iOS → Приложения → Переводчик → Загруженные языки.";
+"2. Apple language pack" = "2. Языковой пакет Apple";
+"Type the translation yourself on the phrase page. The phrase then joins practice at once." = "Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.";
+"3. Your own translation" = "3. Свой перевод";
+"Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own." = "На этом устройстве у Apple Translate нет пакета для этой пары языков. Войдите в аккаунт для перевода с контекстом или введите свой перевод.";
+"Recall the original" = "Вспомните оригинал";
+"How is this said in the book? Say it to yourself, then press Check." = "Как это звучит в книге? Произнесите про себя и нажмите «Проверить».";
+"Did you remember it?" = "Вспомнили?";
+"The original is hidden until you check." = "Оригинал скрыт до проверки.";
+"Show the whole passage" = "Показать весь отрывок";
+"level %d" = "уровень %d";
+"level %d → %d" = "уровень %d → %d";
+"Contextual translation needs a signed-in account." = "Для перевода с контекстом нужен вход в аккаунт.";

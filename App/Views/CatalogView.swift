@@ -37,6 +37,7 @@ struct CatalogView: View {
     @State private var model = CatalogModel.shared
     @State private var search = ""
     @State private var genre: String?
+    @State private var addingOwnBook = false
     private var filtered: [CatalogBook] {
         model.books.filter { book in
             let matches = search.isEmpty || "\(book.title) \(book.author)".localizedStandardContains(search)
@@ -53,13 +54,28 @@ struct CatalogView: View {
                     NavigationLink(value: CatalogRoute.requests) { Label("Import requests", systemImage: "arrow.down.circle") }
                         .accessibilityIdentifier("catalog.requests")
                 }
-                ScrollView(.horizontal) {
-                    HStack {
-                        chip("All genres", id: nil)
-                        ForEach(Self.shelves, id: \.0) { shelf in chip(shelf.1, id: shelf.0) }
+                if model.hasOperatorAccess {
+                    ScrollView(.horizontal) {
+                        HStack {
+                            chip("All genres", id: nil)
+                            ForEach(Self.shelves, id: \.0) { shelf in chip(shelf.1, id: shelf.0) }
+                        }
+                    }.scrollIndicators(.hidden)
+                }
+                if !model.hasOperatorAccess {
+                    // Guests and ordinary accounts: the free shelf, no operator-only genres or errors.
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Free books").font(.title2.bold())
+                        Text("Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.")
+                            .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        CatalogGrid(books: filtered)
+                        Button("Add your own book", systemImage: "plus") { addingOwnBook = true }
+                            .nativeSecondaryAction()
+                            .accessibilityIdentifier("catalog.add-own-book")
                     }
-                }.scrollIndicators(.hidden)
-                if !search.isEmpty {
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("catalog.free-shelf")
+                } else if !search.isEmpty {
                     CatalogGrid(books: filtered)
                 } else {
                     ForEach(Self.shelves, id: \.0) { shelf in
@@ -82,13 +98,14 @@ struct CatalogView: View {
                 }
                 if !model.loading && filtered.isEmpty {
                     ContentUnavailableView("No books found", systemImage: "books.vertical",
-                        description: Text("Check your operator sign-in or try another search."))
+                        description: Text(model.hasOperatorAccess ? "Check your operator sign-in or try another search." : "Try another search."))
                 }
             }.padding()
         }
         .background(Theme.background)
         .navigationTitle("Catalog")
         .searchable(text: $search, prompt: "Search by title or author")
+        .sheet(isPresented: $addingOwnBook) { BookImportView() }
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } }.disabled(model.loading) }
         .refreshable { await model.reload() }
         .task { await model.reload(force: false) }

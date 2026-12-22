@@ -83,6 +83,12 @@ final class ContextualTranslationCoordinator {
     }
 
     private(set) var status: ContextualTranslationStatus = .idle
+    /// True when the last failure is one that signing in or enabling cloud analysis fixes, not a transient error.
+    var needsSetup: Bool {
+        guard case .failed(let message) = status else { return false }
+        return message == ContextAnalysisError.missingConfiguration.userMessage
+            || message == ContextAnalysisError.unauthorized.userMessage
+    }
     private var request: Request?
     private var modelContext: ModelContext?
     private var contextTask: Task<Void, Never>?

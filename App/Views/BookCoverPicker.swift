@@ -14,9 +14,9 @@ struct BookCoverPicker: View {
                     Button { selection = name } label: {
                         BookCoverImage(bundledName: name)
                             .frame(height: 110).clipShape(RoundedRectangle(cornerRadius: 10))
-                            .overlay { RoundedRectangle(cornerRadius: 10).stroke(selection == name ? Color.blue : .clear, lineWidth: 3) }
+                            .overlay { RoundedRectangle(cornerRadius: 10).stroke(selection == name ? Theme.accent : .clear, lineWidth: 3) }
                             .overlay(alignment: .topTrailing) {
-                                if selection == name { Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, .blue).padding(6) }
+                                if selection == name { Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, Theme.accent).padding(6) }
                             }
                     }
                     .buttonStyle(.plain)
@@ -54,12 +54,12 @@ struct BookCoverPicker: View {
 
     private static func label(_ name: String) -> String {
         switch name {
-        case "cover-white": "White book"
-        case "cover-leather": "Leather books"
-        case "cover-dark": "Dark book"
-        case "cover-ornate": "Ornate cover"
-        case "cover-yellow": "Yellow book"
-        default: "Books on a table"
+        case "cover-white": "Lined page"
+        case "cover-leather": "Leather binding"
+        case "cover-dark": "Night sky"
+        case "cover-ornate": "Lattice medallion"
+        case "cover-yellow": "Sunrise"
+        default: "Bookshelf"
         }
     }
 }

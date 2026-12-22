@@ -30,6 +30,7 @@ struct DictionaryEntryPage: View {
     @State private var openedBook: LearningItem?
     @State private var deleting = false
     @State private var errorMessage: String?
+    @State private var showingTranslationHelp = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case translation, sense, note }
@@ -126,7 +127,7 @@ struct DictionaryEntryPage: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 12) {
                     Text(entry.text)
-                        .font(Theme.serif(.largeTitle))
+                        .font(Theme.phraseSerif(entry.text, prominent: true))
                         .foregroundStyle(Theme.textPrimary)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -217,26 +218,46 @@ struct DictionaryEntryPage: View {
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                Button {
-                    if entry.translationStatus == .failed || entry.translationStatus == .needsDownload {
-                        coordinator.retry(entry, context: context)
-                    } else { forceTranslation() }
-                } label: {
-                    Text("Translate now").frame(maxWidth: .infinity)
+                if entry.translationStatus == .unsupported {
+                    // Retrying an unsupported pair cannot help; show where translations come from instead.
+                    Button { showingTranslationHelp = true } label: {
+                        Text("How to get translations").frame(maxWidth: .infinity)
+                    }
+                    .nativePrimaryAction()
+                    .accessibilityIdentifier("dictionary.translation-help")
+                } else {
+                    Button {
+                        if entry.translationStatus == .failed || entry.translationStatus == .needsDownload {
+                            coordinator.retry(entry, context: context)
+                        } else { forceTranslation() }
+                    } label: {
+                        Text("Translate now").frame(maxWidth: .infinity)
+                    }
+                    .nativePrimaryAction()
+                    .disabled(entry.translationStatus == .translating)
+                    .accessibilityIdentifier("dictionary.translate-now")
                 }
-                .nativePrimaryAction()
-                .disabled(entry.translationStatus == .translating)
-                .accessibilityIdentifier("dictionary.translate-now")
                 Button(action: beginEditing) {
                     Text("Enter my own").frame(maxWidth: .infinity)
                 }
                 .nativeSecondaryAction()
                 .accessibilityIdentifier("dictionary.enter-translation")
             }
+            if entry.translationStatus != .unsupported {
+                Button("How to get translations") { showingTranslationHelp = true }
+                    .font(.subheadline)
+                    .accessibilityIdentifier("dictionary.translation-help")
+            }
         }
         .padding(16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.divider))
+        .sheet(isPresented: $showingTranslationHelp) {
+            NavigationStack {
+                TranslationHelpView(onEnterManually: { showingTranslationHelp = false; beginEditing() })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
+            }
+        }
     }
 
     private var pendingExplanation: String {
@@ -244,7 +265,7 @@ struct DictionaryEntryPage: View {
         case .translating: "Translating now — this may take a moment."
         case .needsDownload: "Download the language in Settings → Translate, or enter your own translation."
         case .failed: "The automatic translation did not work. Try again or enter your own."
-        case .unsupported: "Automatic translation is not available for this language. Enter your own translation."
+        case .unsupported: "Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own."
         default: "The phrase is saved. It joins practice once it has a translation."
         }
     }

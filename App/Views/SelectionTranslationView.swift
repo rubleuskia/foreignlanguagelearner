@@ -123,9 +123,9 @@ struct SelectionTranslationView: View {
             }
             if coordinator.failureCode == .missingConfiguration {
                 NavigationLink {
-                    ContextualTranslationSettingsView()
+                    TranslationHelpView()
                 } label: {
-                    Label("Set up translation", systemImage: "gearshape")
+                    Label("How to get translations", systemImage: "questionmark.circle")
                 }
                 .accessibilityIdentifier("preview.translation-settings")
             } else {

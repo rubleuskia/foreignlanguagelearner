@@ -1,6 +1,22 @@
 import XCTest
 
 final class CatalogNavigationFlowTests: XCTestCase {
+    /// A guest gets the free shelf and a way to add a book, never the operator genres or an operator sign-in error.
+    @MainActor func testGuestSeesTheFreeShelfWithoutOperatorCatalog() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting"]
+        app.launch()
+        let tab = app.tabBars.buttons["Catalog"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15)); tab.tap()
+        XCTAssertTrue(app.buttons["catalog.add-own-book"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["catalog.free-shelf"].exists)
+        XCTAssertFalse(app.buttons["All genres"].exists)
+        XCTAssertFalse(app.staticTexts["Sign in with Google in Settings."].exists)
+        app.buttons["catalog.add-own-book"].tap()
+        XCTAssertTrue(app.navigationBars["Add book"].waitForExistence(timeout: 5))
+    }
+
     @MainActor func testRequestsOpenBooksAndStayOpenAcrossStatusUpdates() {
         continueAfterFailure = false
         let app = XCUIApplication()

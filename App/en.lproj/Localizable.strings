@@ -29,12 +29,12 @@
 "Uploaded cover" = "Uploaded cover";
 "Upload cover" = "Upload cover";
 "Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically." = "Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically.";
-"White book" = "White book";
-"Leather books" = "Leather books";
-"Dark book" = "Dark book";
-"Ornate cover" = "Ornate cover";
-"Yellow book" = "Yellow book";
-"Books on a table" = "Books on a table";
+"Lined page" = "Lined page";
+"Leather binding" = "Leather binding";
+"Night sky" = "Night sky";
+"Lattice medallion" = "Lattice medallion";
+"Sunrise" = "Sunrise";
+"Bookshelf" = "Bookshelf";
 "Choose a valid cover image under 16 MiB." = "Choose a valid cover image under 16 MiB.";
 "Could not prepare cover image." = "Could not prepare cover image.";
 "Share of saved phrases in this language" = "Share of saved phrases in this language";
@@ -43,7 +43,6 @@
 
 // Reader and practice controls
 "Tap to flip the card" = "Tap to flip the card";
-"Tap the card to reveal" = "Tap the card to reveal";
 "Swipe left: Wrong" = "Swipe left: Wrong";
 "Swipe right: Right" = "Swipe right: Right";
 "Smaller text" = "Smaller text";
@@ -264,3 +263,28 @@
 "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone.";
 "Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI." = "Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI.";
 "You have used all free contextual translation requests." = "You have used all free contextual translation requests.";
+
+// New user flow: free shelf, translation help, learning card
+"Adding to library…" = "Adding to library…";
+"Free books" = "Free books";
+"Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome." = "Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.";
+"Try another search." = "Try another search.";
+"How to get translations" = "How to get translations";
+"Learn how" = "Learn how";
+"Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough.";
+"Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Contextual translation with notes on grammar and word use. The first 100 requests are free.";
+"1. Sign in with Google" = "1. Sign in with Google";
+"Selected text and bounded context are sent through our backend to OpenAI." = "Selected text and bounded context are sent through our backend to OpenAI.";
+"Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages.";
+"2. Apple language pack" = "2. Apple language pack";
+"Type the translation yourself on the phrase page. The phrase then joins practice at once." = "Type the translation yourself on the phrase page. The phrase then joins practice at once.";
+"3. Your own translation" = "3. Your own translation";
+"Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own." = "Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own.";
+"Recall the original" = "Recall the original";
+"How is this said in the book? Say it to yourself, then press Check." = "How is this said in the book? Say it to yourself, then press Check.";
+"Did you remember it?" = "Did you remember it?";
+"The original is hidden until you check." = "The original is hidden until you check.";
+"Show the whole passage" = "Show the whole passage";
+"level %d" = "level %d";
+"level %d → %d" = "level %d → %d";
+"Contextual translation needs a signed-in account." = "Contextual translation needs a signed-in account.";

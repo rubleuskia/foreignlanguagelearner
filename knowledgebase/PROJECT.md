@@ -77,9 +77,9 @@ published on Google Play; see the checklist.
 
 ## Practice navigation
 
-The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Mały Książę, which runs a guided tour of every reader button. Open Practice from
-the Dictionary toolbar for listening, saved rounds, round setup and cooldown
-settings. Dictionary also retains its quick start and Learn actions.
+The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Mały Książę, which runs a guided tour of every reader button. Practice starts from
+the Dictionary's one large "Repeat N phrases" button (round setup and cooldown settings live in the round sheet);
+the standalone listening exercise is hidden from the interface. The level counts under it name the levels.
 
 ## Local Cloud Control diagnostics
 
@@ -182,7 +182,7 @@ creates immutable backend release tags through a separate workflow. Without conf
 and test token the panel reports unavailable/incomplete status rather than simulating a healthy server.
 Implementation: `tools/cloud_control/`; setup, approval and acceptance boundaries: `docs/CLOUD_CONTROL.md`.
 
-## Standalone listening practice
+## Standalone listening practice (hidden from the interface since 2026-12-22)
 
 Practice also includes an independent listening exercise: up to ten random audio-backed dictionary phrases in the active language, audio plus five target-language translations, and immediate feedback. Existing cloud configuration generates four distractors from the phrase, language pair and authoritative saved dictionary translation. For two independently meaningful elements the prompt requests a 2×2 combination of two incorrect replacements per element; single-meaning entries use four replacements. The app supplies the correct answer verbatim from the dictionary; entries without a saved translation are excluded. This exercise does not track progress or affect vocabulary levels and regular training sessions.
 

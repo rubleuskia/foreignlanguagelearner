@@ -139,9 +139,11 @@ enum TourStep: String, CaseIterable {
     /// reader's own onAppear, and a stage with nothing registered yet must not be finished early.
     private func show(after step: TourStep?, delay: Duration) {
         advancing?.cancel()
-        if let stage, let step, let index = stage.steps.firstIndex(of: step),
-           let next = stage.steps[(index + 1)...].first(where: { present.contains($0) }), sameGroup(next) {
-            current = next; return
+        if let stage, let step, let index = stage.steps.firstIndex(of: step) {
+            // Done on the last visible step completes the stage at once: a word tapped right after it must
+            // already find the reader stage finished, so the selection stage can start.
+            guard let next = stage.steps[(index + 1)...].first(where: { present.contains($0) }) else { finish(); return }
+            if sameGroup(next) { current = next; return }
         }
         current = nil
         advancing = Task { [weak self] in
@@ -223,13 +225,15 @@ private struct TourStepModifier: View {
 private struct TourAnchor: ViewModifier {
     @Environment(GuidedTour.self) private var tour: GuidedTour?
     let steps: [TourStep]
+    var attachment: PopoverAttachmentAnchor = .rect(.bounds)
 
     func body(content: Content) -> some View {
         if let tour {
             content
                 .onAppear { steps.forEach { tour.register($0, visible: true) } }
                 .onDisappear { steps.forEach { tour.register($0, visible: false) } }
-                .popover(isPresented: Binding(get: { tour.current.map(steps.contains) == true }, set: { _ in })) {
+                .popover(isPresented: Binding(get: { tour.current.map(steps.contains) == true }, set: { _ in }),
+                         attachmentAnchor: attachment) {
                     if let current = tour.current { TourStepModifier(tour: tour, step: current) }
                 }
         } else {
@@ -240,7 +244,11 @@ private struct TourAnchor: ViewModifier {
 
 extension View {
     /// Marks this control as a step of the first-run tour, when a tour is in the environment.
-    func tourStep(_ step: TourStep) -> some View { modifier(TourAnchor(steps: [step])) }
+    /// `attachment` places the popover: a control that fills the screen anchors it to a point near its top, so the
+    /// popover opens below that point instead of being squeezed against the bottom edge.
+    func tourStep(_ step: TourStep, attachment: PopoverAttachmentAnchor = .rect(.bounds)) -> some View {
+        modifier(TourAnchor(steps: [step], attachment: attachment))
+    }
     /// Several steps on one anchor, shown in one popover whose content changes.
     func tourSteps(_ steps: [TourStep]) -> some View { modifier(TourAnchor(steps: steps)) }
 }
