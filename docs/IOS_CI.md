@@ -50,6 +50,10 @@ The `CI` workflow has independent jobs:
   Missing selection, a failed/skipped required producer, failed Release or failed/cancelled
   required matrix jobs fail. A server-only diff requires both simulator jobs to be skipped.
 - Backend checks remain independent and required for overall workflow success.
+- **Android build and tests** runs only when the diff touches `android/`, `Tests/Fixtures/` or `tools/android-strings/`
+  (`run_android` from the same selection step): JUnit tests of `core` and `data`, detekt, Android lint and an unsigned
+  Release build on Ubuntu with JDK 17. Android-only diffs do not schedule the iOS simulator jobs; `Tests/Fixtures/`
+  selects both. The gate requires the job when selected and expects it skipped otherwise. See `android/README.md`.
 
 Run [42710302925](https://github.com/rubleuskia/foreignlanguagelearner/actions/runs/42710302925)
 measured 128 seconds of simulator compilation and 561 seconds of first boot plus unit discovery.

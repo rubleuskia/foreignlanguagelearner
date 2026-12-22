@@ -12,14 +12,22 @@ internal static partial class CiCoverage
         "ForeignLanguageLearner.xcodeproj/", "ForeignLanguageLearner.xcworkspace/",
     ];
     private static readonly HashSet<string> IosFiles = ["project.yml", "Package.swift", "Package.resolved", "scripts/bootstrap.sh"];
+    /// <summary>The Android app, the fixtures both apps verify against, and the string converter that generates its resources.</summary>
+    private static readonly string[] AndroidPrefixes = ["android/", "Tests/Fixtures/", "tools/android-strings/"];
+    /// <summary>Swift unit tests and shared fixtures run the simulator unit suite without being UI inputs.</summary>
+    private static readonly string[] IosUnitPrefixes = ["Tests/Unit/", "Tests/Fixtures/"];
+    private const string IosRunner = "tools/deployment/dotnet/ForeignLanguageLearner.Release/IosCi.cs";
 
     internal static bool AffectsIos(string path) =>
         IosFiles.Contains(path) || IosPrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal));
 
-    internal static async Task<(bool RunUi, bool RunIosTests)> Select(
+    internal static bool AffectsAndroid(string path) =>
+        AndroidPrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal));
+
+    internal static async Task<CiSelection> Select(
         string name, GitHubEvent payload, Func<string, string, Task<string[]>> diff)
     {
-        if (name is not ("pull_request" or "push")) return (false, true);
+        if (name is not ("pull_request" or "push")) return new(RunUi: false, RunIosTests: true, RunAndroid: true);
         string baseSha;
         string headSha;
         var targetsMain = false;
@@ -35,13 +43,14 @@ internal static partial class CiCoverage
         {
             baseSha = Required(payload.Before, "before");
             headSha = Required(payload.After, "after");
-            if (baseSha == new string('0', 40)) return (false, true);
+            if (baseSha == new string('0', 40)) return new(RunUi: false, RunIosTests: true, RunAndroid: true);
         }
         RequireFullRefs(baseSha, headSha);
         var paths = await diff(baseSha, headSha);
         var hasIosInput = paths.Any(AffectsIos);
-        return (targetsMain && hasIosInput, hasIosInput || paths.Any(path =>
-            path.StartsWith("Tests/Unit/", StringComparison.Ordinal) || path == "tools/deployment/dotnet/ForeignLanguageLearner.Release/IosCi.cs"));
+        var runIosTests = hasIosInput || paths.Any(path =>
+            path == IosRunner || IosUnitPrefixes.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal)));
+        return new(RunUi: targetsMain && hasIosInput, RunIosTests: runIosTests, RunAndroid: paths.Any(AffectsAndroid));
     }
 
     internal static async Task<string[]> ChangedPaths(Git git, string baseSha, string headSha)
@@ -56,13 +65,15 @@ internal static partial class CiCoverage
     {
         var payload = JsonSerializer.Deserialize<GitHubEvent>(await File.ReadAllTextAsync(eventFile)) ?? throw new JsonException("Empty GitHub event");
         var git = new Git(root);
-        var (runUi, runIosTests) = await Select(eventName, payload, (baseSha, headSha) => ChangedPaths(git, baseSha, headSha));
-        var ui = runUi ? "true" : "false";
-        var iosTests = runIosTests ? "true" : "false";
+        var selection = await Select(eventName, payload, (baseSha, headSha) => ChangedPaths(git, baseSha, headSha));
+        var ui = selection.RunUi ? "true" : "false";
+        var iosTests = selection.RunIosTests ? "true" : "false";
+        var android = selection.RunAndroid ? "true" : "false";
         Console.WriteLine($"UI coverage selected: {ui}");
         Console.WriteLine($"iOS simulator tests selected: {iosTests}");
+        Console.WriteLine($"Android build selected: {android}");
         if (!string.IsNullOrEmpty(outputFile))
-            await File.AppendAllTextAsync(outputFile, $"run_ui={ui}\nrun_ios_tests={iosTests}\n");
+            await File.AppendAllTextAsync(outputFile, $"run_ui={ui}\nrun_ios_tests={iosTests}\nrun_android={android}\n");
     }
 
     private static T Required<T>(T? value, string name) where T : class =>
@@ -77,6 +88,9 @@ internal static partial class CiCoverage
     [GeneratedRegex("\\A[0-9a-fA-F]{40}\\z")]
     private static partial Regex FullRef();
 }
+
+/// <summary>Which optional CI jobs a change selects; backend contracts and the iOS device Release always run.</summary>
+internal sealed record CiSelection(bool RunUi, bool RunIosTests, bool RunAndroid);
 
 /// <summary>The parts of a GitHub Actions event payload (<c>GITHUB_EVENT_PATH</c>) that select CI coverage.</summary>
 internal sealed record GitHubEvent

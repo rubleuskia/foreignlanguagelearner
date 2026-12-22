@@ -132,24 +132,48 @@ public sealed class IosCiTests : IDisposable
     }
 
     [Theory]
-    [InlineData("true", "true", "success", "success", true)]
-    [InlineData("true", "false", "success", "skipped", true)]
-    [InlineData("false", "false", "skipped", "skipped", true)]
-    [InlineData("true", "true", "success", "failure", false)]
-    [InlineData("false", "true", "skipped", "success", false)]
-    public void AggregateGateRequiresEverySelectedJob(string ios, string ui, string build, string shards, bool pass)
+    [InlineData("true", "true", "success", "success", "false", "skipped", true)]
+    [InlineData("true", "false", "success", "skipped", "false", "skipped", true)]
+    [InlineData("false", "false", "skipped", "skipped", "false", "skipped", true)]
+    [InlineData("false", "false", "skipped", "skipped", "true", "success", true)]
+    [InlineData("true", "true", "success", "failure", "false", "skipped", false)]
+    [InlineData("false", "true", "skipped", "success", "false", "skipped", false)]
+    [InlineData("false", "false", "skipped", "skipped", "true", "failure", false)]
+    [InlineData("false", "false", "skipped", "skipped", "true", "skipped", false)]
+    [InlineData("false", "false", "skipped", "skipped", "false", "success", false)]
+    public void AggregateGateRequiresEverySelectedJob(string ios, string ui, string build, string shards, string android, string androidBuild, bool pass)
     {
         var result = new JsonObject
         {
-            ["changes"] = new JsonObject { ["result"] = "success", ["outputs"] = new JsonObject { ["run_ios_tests"] = ios, ["run_ui"] = ui } },
+            ["changes"] = new JsonObject
+            {
+                ["result"] = "success",
+                ["outputs"] = new JsonObject { ["run_ios_tests"] = ios, ["run_ui"] = ui, ["run_android"] = android },
+            },
             ["ios-release"] = new JsonObject { ["result"] = "success" },
             ["alignment-backend"] = new JsonObject { ["result"] = "success" },
             ["ios-build"] = new JsonObject { ["result"] = build },
             ["ios-tests"] = new JsonObject { ["result"] = shards },
+            ["android"] = new JsonObject { ["result"] = androidBuild },
         };
         if (pass) IosCi.RequireResults(result.ToJsonString());
         else Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result.ToJsonString()));
         result["alignment-backend"]!["result"] = "failure";
+        Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result.ToJsonString()));
+    }
+
+    [Fact]
+    public void AggregateGateRejectsMissingAndroidSelection()
+    {
+        var result = new JsonObject
+        {
+            ["changes"] = new JsonObject { ["result"] = "success", ["outputs"] = new JsonObject { ["run_ios_tests"] = "false", ["run_ui"] = "false" } },
+            ["ios-release"] = new JsonObject { ["result"] = "success" },
+            ["alignment-backend"] = new JsonObject { ["result"] = "success" },
+            ["ios-build"] = new JsonObject { ["result"] = "skipped" },
+            ["ios-tests"] = new JsonObject { ["result"] = "skipped" },
+            ["android"] = new JsonObject { ["result"] = "skipped" },
+        };
         Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result.ToJsonString()));
     }
 

@@ -349,6 +349,10 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         if (Result("ios-build") != (build == "true" ? "success" : "skipped") ||
             Result("ios-tests") != (ui == "true" ? "success" : "skipped"))
             throw new InvalidDataException("Required iOS test build or shards did not pass");
+        var android = Output("run_android");
+        if (android is not ("true" or "false")) throw new InvalidDataException("Invalid Android build selection");
+        if (Result("android") != (android == "true" ? "success" : "skipped"))
+            throw new InvalidDataException("Required Android build did not pass");
     }
 }
 
