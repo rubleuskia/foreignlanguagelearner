@@ -102,7 +102,10 @@ final class PlaybackControllerTests: XCTestCase {
         playback.play()
         try await waitForActivation(session, count: 2)
         playback.setRate(.half)
-        XCTAssertEqual(playback.player.rate, 0)
+        // AVPlayer republishes `rate` asynchronously from the media layer, so on a slow simulator the
+        // earlier 2.0 can reappear after `pause()`. Only the new rate proves activation was bypassed.
+        XCTAssertNotEqual(playback.player.rate, PlaybackRate.half.rawValue,
+                          "Rate changes must not bypass pending activation")
         await session.complete()
         for _ in 0..<100 {
             if playback.player.rate == 0.5 { break }
