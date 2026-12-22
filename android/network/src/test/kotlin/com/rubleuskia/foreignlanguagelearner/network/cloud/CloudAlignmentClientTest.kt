@@ -1,0 +1,188 @@
+package com.rubleuskia.foreignlanguagelearner.network.cloud
+
+import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.json
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.tokens
+import com.rubleuskia.foreignlanguagelearner.network.account.MemoryAccountCredentialStore
+import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
+import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.security.MessageDigest
+
+class CloudAlignmentClientTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val server = MockWebServer()
+    private val http = HttpExchange.client(25)
+    private val client: CloudAlignmentClient by lazy {
+        val credentials = AccountCredentials(
+            "client",
+            server.url(
+                "/",
+            ).toString(),
+            "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
+        )
+        val session = AccountTestSupport.session(server, MemoryAccountCredentialStore(credentials), http)
+        val downloads =
+            BookDownloadService(BookDownloadService.defaultClient(), folder.root) { it.host == server.hostName }
+        CloudAlignmentClient(session, server.url("/"), http, downloads) { it.host == server.hostName }
+    }
+
+    @After fun shutdown() = server.shutdown()
+
+    private fun book(id: String, extra: String = ""): String =
+        """{"id":"$id","title":"$id","language":"pl","author":"Author","genres":[],"shelves":["novels"],"duration":"1:00",""" +
+            """"chapterCount":1,"sourceURL":"https://wolnelektury.pl/katalog/lektura/$id/","sourceVersion":"v1"$extra}"""
+
+    private fun job(id: String, status: String): String =
+        """{"job_id":"$id","title":"Book","language":"pl","status":"$status","progress":35,"error_code":null}"""
+
+    @Test fun catalogFollowsTheCursorUntilTheServerReturnsNone() = runTest {
+        server.enqueue(json("""{"books":[${book("first")}],"cursor":"next"}"""))
+        server.enqueue(json("""{"books":[${book("second")}],"cursor":null}"""))
+        val shown = ArrayList<List<String>>()
+        val books = client.catalog { shown += it.map { book -> book.id } }
+        assertEquals(listOf("first", "second"), books.map { it.id })
+        assertEquals(listOf(listOf("first"), listOf("first", "second")), shown)
+        val first = server.takeRequest()
+        val second = server.takeRequest()
+        assertEquals(listOf("/v1/catalog/books", "/v1/catalog/books?cursor=next"), listOf(first.path, second.path))
+        assertEquals("Bearer access", first.getHeader("Authorization"))
+    }
+
+    @Test fun repeatedCursorIsRefusedInsteadOfLoopingForever() = runTest {
+        server.enqueue(json("""{"books":[${book("first")}],"cursor":"next"}"""))
+        server.enqueue(json("""{"books":[${book("second")}],"cursor":"next"}"""))
+        val error = runCatching { client.catalog() }.exceptionOrNull()
+        assertEquals("Invalid catalog cursor.", (error as CloudAlignmentException).message)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun catalogDetailAndImportUseTheBookRoutes() = runTest {
+        server.enqueue(json(book("lalka", ""","excerpt":"Lorem","chapters":["I","II"],"parentID":null""")))
+        val detail = client.catalogDetail("lalka")
+        assertEquals(listOf("I", "II"), detail.chapters)
+        assertEquals("Lorem", detail.excerpt)
+        assertNull(detail.prepared)
+        assertEquals("/v1/catalog/books/lalka", server.takeRequest().path)
+        server.enqueue(json(job("job-1", "queued")))
+        val started = client.importCatalogBook("lalka")
+        assertEquals(CloudAlignmentStatus.QUEUED, started.state)
+        assertTrue(!started.terminal)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/v1/catalog/books/lalka/import", request.path)
+    }
+
+    @Test fun createCarriesTheIdempotencyKeyAndTheExactBody() = runTest {
+        server.enqueue(json(job("job-2", "awaiting_upload")))
+        val job = client.create("Book", "pl", 1_234, "abc", key = "key-1")
+        assertEquals("job-2", job.id)
+        assertEquals("Ready to upload", job.statusText)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/v1/book-alignments", request.path)
+        assertEquals("key-1", request.getHeader("Idempotency-Key"))
+        assertEquals("application/json", request.getHeader("Content-Type"))
+        assertEquals("""{"title":"Book","language":"pl","size_bytes":1234,"sha256":"abc"}""", request.body.readUtf8())
+    }
+
+    @Test fun uploadPutsTheFileWithExactlyTheSignedHeadersThenCompletes() = runTest {
+        val file = folder.newFile("input.zip").apply { writeBytes("zip".toByteArray()) }
+        server.enqueue(
+            json(
+                """{"url":"${server.url(
+                    "/bucket/input.zip?X-Amz-Signature=1",
+                )}","headers":{"Content-Type":"application/zip","x-amz-meta-sha256":"abc"}}""",
+            ),
+        )
+        server.enqueue(json(""))
+        server.enqueue(json(job("job-3", "uploaded")))
+        val job = client.upload("job-3", file)
+        assertEquals(CloudAlignmentStatus.UPLOADED, job.state)
+        val ask = server.takeRequest()
+        assertEquals("/v1/book-alignments/job-3/upload", ask.path)
+        val put = server.takeRequest()
+        assertEquals("PUT", put.method)
+        assertEquals("/bucket/input.zip?X-Amz-Signature=1", put.path)
+        assertEquals("application/zip", put.getHeader("Content-Type"))
+        assertEquals("abc", put.getHeader("x-amz-meta-sha256"))
+        assertNull(put.getHeader("Authorization"))
+        assertEquals("zip", put.body.readUtf8())
+        val complete = server.takeRequest()
+        assertEquals("POST", complete.method)
+        assertEquals("/v1/book-alignments/job-3/complete", complete.path)
+    }
+
+    @Test fun uploadRefusesAnAddressOffTheAllowlist() = runTest {
+        server.enqueue(json("""{"url":"https://evil.example/put","headers":{}}"""))
+        val error = runCatching { client.upload("job", folder.newFile("x.zip")) }.exceptionOrNull()
+        assertEquals("Invalid artifact address.", error!!.message)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun jobsArePagedAndSortedNewestFirstAndResultsAreDownloadedAndVerified() = runTest {
+        server.enqueue(
+            json(
+                """{"jobs":[{"job_id":"a","title":"A","language":"pl","status":"succeeded","progress":100,"created_at":1}],"cursor":"c"}""",
+            ),
+        )
+        server.enqueue(
+            json(
+                """{"jobs":[{"job_id":"b","title":"B","language":"pl","status":"failed","progress":0,""" +
+                    """"error_code":"INVALID_AUDIO","created_at":2}],"cursor":null}""",
+            ),
+        )
+        val jobs = client.jobs()
+        assertEquals(listOf("b", "a"), jobs.map { it.id })
+        assertEquals("INVALID_AUDIO", jobs[0].errorCode)
+        assertTrue(jobs[1].succeeded)
+        server.takeRequest()
+        assertEquals("/v1/book-alignments?cursor=c", server.takeRequest().path)
+
+        val payload = "zip".toByteArray()
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
+        server.enqueue(json("""{"url":"${server.url("/result.zip")}","bytes":3,"sha256":"$sha256"}"""))
+        server.enqueue(okhttp3.mockwebserver.MockResponse().setBody(Buffer().write(payload)))
+        val downloaded = client.download("a")
+        assertEquals("/v1/book-alignments/a/result", server.takeRequest().path)
+        assertTrue(downloaded.readBytes().contentEquals(payload))
+    }
+
+    @Test fun refusedTokenIsRefreshedOnceAndErrorCodesBecomeMessages() = runTest {
+        server.enqueue(json("{}", status = 401))
+        server.enqueue(tokens())
+        server.enqueue(json(job("j", "aligning")))
+        assertEquals("Aligning book", client.status("j").statusText)
+        assertEquals(3, server.requestCount)
+        repeat(3) { server.takeRequest() }
+
+        server.enqueue(json("{}", status = 403))
+        val denied = runCatching { client.status("j") }.exceptionOrNull()
+        assertEquals(AccountSessionError.DENIED, (denied as AccountSessionException).error)
+        server.takeRequest()
+
+        server.enqueue(json("""{"error":{"code":"SOURCE_CHANGED"}}""", status = 409))
+        val changed = runCatching { client.start("j") }.exceptionOrNull() as CloudAlignmentException
+        assertEquals("SOURCE_CHANGED", changed.code)
+        assertEquals("The source book changed. Refresh the catalog before trying again.", changed.message)
+        server.takeRequest()
+
+        server.enqueue(json("oops", status = 502))
+        val unknown = runCatching { client.complete("j") }.exceptionOrNull() as CloudAlignmentException
+        assertEquals("HTTP_502", unknown.code)
+        assertEquals("Cloud alignment is temporarily unavailable. Please try again.", unknown.message)
+        assertEquals("Checking status", CloudAlignmentStatus.from("mystery").text)
+    }
+}
