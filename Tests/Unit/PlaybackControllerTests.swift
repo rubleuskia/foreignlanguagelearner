@@ -34,14 +34,40 @@ final class PlaybackControllerTests: XCTestCase {
         XCTFail("Audio activation did not start")
     }
 
+    /// The media server starts playback asynchronously and then reports the new rate and status on the main
+    /// queue; those reports overwrite the zero a `pause()` has meanwhile set on the client, so a pause issued
+    /// before they land reads back as the old rate for a moment (a play queued on a still-loading item widens
+    /// that window to the item's whole load). A system interruption only ever pauses a player that is playing,
+    /// so the scenario waits for playback to have progressed: the periodic time observer that moves `position`
+    /// is enqueued on the main queue after the start reports, which proves they have been delivered.
+    private func waitForPlayback(past seconds: Double, in playback: PlaybackController) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while ContinuousClock.now < deadline {
+            if playback.player.timeControlStatus == .playing, playback.position > seconds { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let player = playback.player
+        XCTFail("""
+            Playback did not progress past \(seconds): position \(playback.position), \
+            time \(player.currentTime().seconds), rate \(player.rate), \
+            timeControlStatus \(player.timeControlStatus.rawValue), \
+            waiting \(player.reasonForWaitingToPlay?.rawValue ?? "-"), \
+            item status \(player.currentItem?.status.rawValue ?? -1), \
+            item error \(player.currentItem?.error?.localizedDescription ?? "-")
+            """)
+    }
+
     private func open(_ playback: PlaybackController) throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).wav")
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8000, channels: 1))
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32_000))
         buffer.frameLength = buffer.frameCapacity
-        let file = try AVAudioFile(forWriting: url, settings: format.settings)
-        try file.write(from: buffer)
+        do {
+            // The file is closed, and its header completed, only when the AVAudioFile is released: before the player opens it.
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            try file.write(from: buffer)
+        }
         playback.open(url: url, position: 1, range: 1...3)
     }
 
@@ -93,12 +119,9 @@ final class PlaybackControllerTests: XCTestCase {
         playback.setRate(.double)
         XCTAssertEqual(playback.player.rate, 0, "Rate changes must not bypass pending activation")
         await session.complete()
-        for _ in 0..<100 {
-            if playback.player.rate == 2 { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await waitForPlayback(past: 1.55, in: playback)
         XCTAssertEqual(playback.player.rate, 2)
-        playback.player.pause() // Simulate a system interruption without clearing play intent.
+        playback.player.pause() // A system interruption pauses the playing player without clearing play intent.
         playback.play()
         try await waitForActivation(session, count: 2)
         playback.setRate(.half)
