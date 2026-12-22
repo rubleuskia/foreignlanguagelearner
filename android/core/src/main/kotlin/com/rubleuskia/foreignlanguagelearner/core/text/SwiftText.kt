@@ -66,6 +66,19 @@ object SwiftText {
         return result
     }
 
+    /** `components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }`. */
+    fun splitOnWhitespaceOrNewlines(text: String): List<String> {
+        val result = mutableListOf<String>()
+        var start = 0
+        for (index in text.indices) {
+            if (!isWhitespaceOrNewline(text[index])) continue
+            if (start != index) result.add(text.substring(start, index))
+            start = index + 1
+        }
+        if (start != text.length) result.add(text.substring(start))
+        return result
+    }
+
     /** `split(whereSeparator: \.isWhitespace).joined(separator: " ")`. */
     fun collapseWhitespace(text: String): String = splitOnWhitespace(text).joinToString(" ")
 
