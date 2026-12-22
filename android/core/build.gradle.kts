@@ -23,6 +23,11 @@ dependencies {
     testRuntimeOnly(libs.junit5.platform.launcher)
 }
 
+// Golden fixtures shared with the iOS tests; `Tests/Unit/FixtureExportTests.swift` regenerates them.
+val sharedFixtures = rootProject.file("../Tests/Fixtures")
+
 tasks.test {
     useJUnitPlatform()
+    inputs.dir(sharedFixtures)
+    systemProperty("fixtures.dir", sharedFixtures.absolutePath)
 }
