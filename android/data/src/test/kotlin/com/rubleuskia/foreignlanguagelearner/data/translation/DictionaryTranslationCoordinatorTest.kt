@@ -1,0 +1,146 @@
+package com.rubleuskia.foreignlanguagelearner.data.translation
+
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class DictionaryTranslationCoordinatorTest {
+    private val database = TestDatabases.inline()
+    private val translator = FakeTranslator()
+    private val item = TestEntries.item()
+
+    @After fun close() = database.close()
+
+    private fun kotlinx.coroutines.test.TestScope.coordinator() =
+        DictionaryTranslationCoordinator(database.dictionaryEntries(), database.learningItems(), translator, this)
+
+    @Test fun translatesQueuedEntriesInOrderOneAtATime() = runTest {
+        translator.install()
+        database.learningItems().upsert(item)
+        val first = TestEntries.entry("dzień dobry", item)
+        val second = TestEntries.entry("do widzenia", item)
+        database.dictionaryEntries().upsert(listOf(first, second))
+        val gate = CompletableDeferred<Unit>()
+        translator.gate = gate
+        val coordinator = coordinator()
+        coordinator.enqueue(first)
+        coordinator.enqueue(second)
+        coordinator.enqueue(second)
+        runCurrent()
+        assertEquals(first.id, coordinator.currentJob.value?.id)
+        assertEquals(listOf(second.id), coordinator.queuedIDs())
+        assertEquals(TranslationStatus.TRANSLATING, database.dictionaryEntries().get(first.id)?.translationStatus)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("dzień dobry", "do widzenia"), translator.translated)
+        val stored = database.dictionaryEntries().get(first.id)!!
+        assertEquals("dzień dobry (ru)", stored.translationText)
+        assertEquals(TranslationStatus.READY, stored.translationStatus)
+        assertEquals(TranslationOrigin.APPLE, stored.translationOrigin)
+        assertNull(coordinator.currentJob.value)
+    }
+
+    @Test fun missingPackMarksNeedsDownloadWithoutDownloading() = runTest {
+        database.learningItems().upsert(item)
+        val entry = TestEntries.entry("kot", item)
+        database.dictionaryEntries().upsert(entry)
+        coordinator().enqueue(entry)
+        advanceUntilIdle()
+        assertEquals(TranslationStatus.NEEDS_DOWNLOAD, database.dictionaryEntries().get(entry.id)?.translationStatus)
+        assertEquals(emptyList<String>(), translator.translated)
+    }
+
+    @Test fun failureStoresCodeAndRetryRequeues() = runTest {
+        translator.install()
+        database.learningItems().upsert(item)
+        val entry = TestEntries.entry("kot", item)
+        database.dictionaryEntries().upsert(entry)
+        translator.failure = TranslationUnavailable(TranslationUnavailable.Reason.FAILED)
+        val coordinator = coordinator()
+        coordinator.enqueue(entry)
+        advanceUntilIdle()
+        val failed = database.dictionaryEntries().get(entry.id)!!
+        assertEquals(TranslationStatus.FAILED, failed.translationStatus)
+        assertEquals("translationFailed", failed.translationErrorCode)
+        translator.failure = null
+        coordinator.retry(failed)
+        advanceUntilIdle()
+        val ready = database.dictionaryEntries().get(entry.id)!!
+        assertEquals(TranslationStatus.READY, ready.translationStatus)
+        assertEquals(failed.translationRevision + 1, ready.translationRevision)
+        assertNull(ready.translationErrorCode)
+    }
+
+    @Test fun manualTranslationTypedDuringJobIsNeverOverwritten() = runTest {
+        translator.install()
+        database.learningItems().upsert(item)
+        val entry = TestEntries.entry("kot", item)
+        database.dictionaryEntries().upsert(entry)
+        val gate = CompletableDeferred<Unit>()
+        translator.gate = gate
+        coordinator().enqueue(entry)
+        runCurrent()
+        val typed = database.dictionaryEntries().get(entry.id)!!.copy(
+            translationText = "кошка",
+            translationOriginRaw = TranslationOrigin.MANUAL.rawValue,
+            translationStatusRaw = TranslationStatus.READY.rawValue,
+        )
+        database.dictionaryEntries().upsert(typed)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val stored = database.dictionaryEntries().get(entry.id)!!
+        assertEquals("кошка", stored.translationText)
+        assertEquals(TranslationOrigin.MANUAL, stored.translationOrigin)
+    }
+
+    @Test fun recoverRequeuesPendingAndInterruptedEntriesAndSkipsUserOwnedOnes() = runTest {
+        translator.install()
+        translator.unsupported.add("xx>ru")
+        database.learningItems().upsert(item)
+        val pending = TestEntries.entry("pies", item)
+        val interrupted = TestEntries.entry("kot", item).copy(translationStatusRaw = TranslationStatus.TRANSLATING.rawValue)
+        val imported = TestEntries.entry("dom", item).copy(
+            translationText = "дом",
+            translationOriginRaw = TranslationOrigin.IMPORTED.rawValue,
+            translationStatusRaw = TranslationStatus.READY.rawValue,
+        )
+        val foreign = TestEntries.entry("zz", TestEntries.item(language = "xx"))
+        database.dictionaryEntries().upsert(listOf(pending, interrupted, imported, foreign))
+        val coordinator = coordinator()
+        coordinator.recover()
+        coordinator.recover()
+        advanceUntilIdle()
+        assertEquals(setOf("pies", "kot"), translator.translated.toSet())
+        assertEquals(TranslationStatus.READY, database.dictionaryEntries().get(interrupted.id)?.translationStatus)
+        assertEquals(item.id, database.dictionaryEntries().get(pending.id)?.localSourceItemID)
+        assertEquals("дом", database.dictionaryEntries().get(imported.id)?.translationText)
+        assertEquals(TranslationStatus.UNSUPPORTED, database.dictionaryEntries().get(foreign.id)?.translationStatus)
+    }
+
+    @Test fun forceDropsTranslationAndPutsEntryFirst() = runTest {
+        translator.install()
+        database.learningItems().upsert(item)
+        val ready = TestEntries.entry("kot", item).copy(
+            translationText = "старый",
+            translationOriginRaw = TranslationOrigin.APPLE.rawValue,
+            translationStatusRaw = TranslationStatus.READY.rawValue,
+        )
+        database.dictionaryEntries().upsert(ready)
+        val coordinator = coordinator()
+        coordinator.force(ready)
+        advanceUntilIdle()
+        val stored = database.dictionaryEntries().get(ready.id)!!
+        assertEquals("kot (ru)", stored.translationText)
+        assertEquals(ready.translationRevision + 1, stored.translationRevision)
+    }
+}
