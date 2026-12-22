@@ -1,3 +1,27 @@
+## 2026-12-23 — Flaky PlaybackControllerTests: pause a player that has started, close the WAV before opening it
+
+- Tests: follow-up to the 2026-12-22 fix of `testSeekAndRateWaitForActivationThenStartAtLatestRate`, with the
+  mechanism pinned down. The media server starts playback asynchronously and then reports the new rate and status
+  on the main queue (`__avplayer_fpNotificationCallback_block_invoke`); those reports overwrite the zero that a
+  `pause()` has meanwhile set on the client, so a pause issued before they land reads back as the old rate for
+  about 40 ms (a play command queued on a still-loading `AVPlayerItem` is applied only when the item is ready,
+  which widens the window to the whole load). The test paused as soon as `rate == 2`, which the client reports at
+  once while the player is only `waitingToPlayAtSpecifiedRate`. A system interruption only pauses a player that is
+  playing, so the test now waits until playback has progressed (`position` moved by the periodic time observer,
+  which the main queue delivers after the start reports) before the simulated interruption; the relaxed assertion
+  from the earlier fix stays.
+- Tests: the same file's `open` helper handed the generated WAV to the player before the `AVAudioFile` that wrote
+  it was released, and the file is closed (its header completed) only on release. The media server then sometimes
+  read a file with an empty data chunk (`FFR_AudioFile err=-12842`): the item was `readyToPlay` with an error and
+  no progress, which also set `errorMessage` in `testPauseWhileActivationWaitsKeepsUILiveAndRejectsLateStart`
+  (1 run in about 100). The writer is now released before the player opens the file, as
+  `ReadingVocabularyTests` already did. The class passed 40 of 40 local runs afterwards.
+- Not changed: `PlaybackController`. Telling the player to play only once its item is `readyToPlay` was tried and
+  rejected: on the simulator an item often stays `unknown` for seconds unless a play command is sent (the command is
+  what starts its preparation), so the gate would leave a cold start hanging. Replacing `playImmediately(atRate:)`
+  with the `rate` setter does not avoid the stale report either (3 of 20 runs). A user who pauses while a file is
+  still opening can therefore hear the same short burst once it opens; it is AVFoundation behaviour and is left as is.
+- No decision or project overview change.
 ## 2026-12-23 — Android core tests name every sub-case (no decision or project overview changed)
 
 - `android/core` now runs 311 JUnit tests instead of 185: the 26 tests that looped over inputs (invalid subtitles,
