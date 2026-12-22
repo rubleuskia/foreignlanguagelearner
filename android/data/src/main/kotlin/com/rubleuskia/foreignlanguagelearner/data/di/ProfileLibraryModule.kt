@@ -1,0 +1,100 @@
+package com.rubleuskia.foreignlanguagelearner.data.di
+
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.data.backup.HeaderOnlyLibraryBackupService
+import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
+import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
+import com.rubleuskia.foreignlanguagelearner.data.importing.MediaImportService
+import com.rubleuskia.foreignlanguagelearner.data.importing.MediaMetadataRetrieverProbe
+import com.rubleuskia.foreignlanguagelearner.data.importing.MediaProbe
+import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateService
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import java.io.File
+
+/** The library services of one profile: folders, import, vocabulary index, recovery, backup. */
+@Module
+@InstallIn(ProfileComponent::class)
+object ProfileLibraryModule {
+    @Provides
+    @ProfileScoped
+    fun libraryPaths(storage: ProfileStorage, profile: AccountProfile): LibraryPaths = LibraryPaths(storage, profile.id)
+
+    @Provides
+    @ProfileScoped
+    fun fileTransactions(paths: LibraryPaths): LibraryFileTransactionService = LibraryFileTransactionService(paths)
+
+    @Provides
+    @ProfileScoped
+    fun recovery(
+        database: ProfileDatabase,
+        paths: LibraryPaths,
+        transactions: LibraryFileTransactionService,
+    ): LibraryRecoveryService = LibraryRecoveryService(database, paths, transactions)
+
+    @Provides
+    @ProfileScoped
+    fun mediaProbe(): MediaProbe = MediaMetadataRetrieverProbe()
+
+    @Provides
+    @ProfileScoped
+    fun vocabularyIndex(paths: LibraryPaths): VocabularyIndex =
+        VocabularyIndex(File(paths.vocabularyIndex, VocabularyIndex.FILE_NAME))
+
+    @Provides
+    @ProfileScoped
+    fun vocabularyStore(
+        database: ProfileDatabase,
+        paths: LibraryPaths,
+        index: VocabularyIndex,
+    ): ReadingVocabularyStore =
+        ReadingVocabularyStore(database, paths::bookDirectory, index)
+
+    @Provides
+    @ProfileScoped
+    fun bookImportService(paths: LibraryPaths, probe: MediaProbe): BookImportService = BookImportService(paths, probe)
+
+    @Provides
+    @ProfileScoped
+    fun mediaImportService(paths: LibraryPaths, probe: MediaProbe): MediaImportService = MediaImportService(
+        paths,
+        probe,
+    )
+
+    @Provides
+    @ProfileScoped
+    fun resourceUpdates(database: ProfileDatabase, paths: LibraryPaths): BookResourceUpdateService =
+        BookResourceUpdateService(database, paths)
+
+    @Provides
+    @ProfileScoped
+    fun importer(
+        database: ProfileDatabase,
+        paths: LibraryPaths,
+        service: BookImportService,
+        media: MediaImportService,
+        updates: BookResourceUpdateService,
+    ): LibraryBookImporter = LibraryBookImporter(database, paths, service, media, updates)
+
+    @Provides
+    @ProfileScoped
+    fun libraryRepository(
+        database: ProfileDatabase,
+        paths: LibraryPaths,
+        transactions: LibraryFileTransactionService,
+    ): LibraryRepository = LibraryRepository(database, paths, transactions)
+
+    @Provides
+    @ProfileScoped
+    fun backup(database: ProfileDatabase): LibraryBackupService = HeaderOnlyLibraryBackupService(database)
+}
