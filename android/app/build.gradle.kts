@@ -7,6 +7,21 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// The six bundled covers and the iOS key → resource-name map are copied from the iOS tree at build time, so the
+// Android app never carries a second copy of either (see knowledgebase/DECISIONS.md).
+val bundledCoversDirectory = layout.buildDirectory.dir("generated/bundledCovers")
+val copyBundledCovers by tasks.registering(Copy::class) {
+    from(rootDir.resolve("../App/Resources/Covers")) { include("*.jpg") }
+    into(bundledCoversDirectory.map { it.dir("drawable-nodpi") })
+    rename { it.replace('-', '_') }
+}
+val stringKeysDirectory = layout.buildDirectory.dir("generated/stringKeys")
+val copyStringKeys by tasks.registering(Copy::class) {
+    from(rootDir.resolve("../tools/android-strings/keys.json"))
+    into(stringKeysDirectory)
+    rename { "string-keys.json" }
+}
+
 android {
     namespace = "com.rubleuskia.foreignlanguagelearner"
     compileSdk = 35
@@ -17,6 +32,24 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.0.1"
+        testInstrumentationRunner = "com.rubleuskia.foreignlanguagelearner.HiltTestRunner"
+    }
+
+    sourceSets.getByName("main") {
+        res.srcDir(bundledCoversDirectory)
+        assets.srcDir(stringKeysDirectory)
+    }
+
+    testOptions {
+        managedDevices {
+            localDevices {
+                create("pixel7Api35") {
+                    device = "Pixel 7"
+                    apiLevel = 35
+                    systemImageSource = "aosp-atd"
+                }
+            }
+        }
     }
 
     androidResources {
@@ -39,6 +72,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {
@@ -53,6 +87,10 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+tasks.named("preBuild") {
+    dependsOn(copyBundledCovers, copyStringKeys)
 }
 
 dependencies {
@@ -79,8 +117,22 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.datastore.preferences)
+    implementation(libs.room.runtime)
+    implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

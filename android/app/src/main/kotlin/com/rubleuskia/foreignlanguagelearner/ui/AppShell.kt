@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Settings
@@ -22,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -30,10 +33,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
+import com.rubleuskia.foreignlanguagelearner.ui.book.BookFilesScreen
+import com.rubleuskia.foreignlanguagelearner.ui.builtin.BuiltinLibraryScreen
+import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
+import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
+import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
+import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderStubScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.DictionaryScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
@@ -60,6 +70,50 @@ object Route {
 
     @Serializable
     data object Settings
+
+    @Serializable
+    data class BookDetail(val itemID: String)
+
+    @Serializable
+    data class BookFiles(val itemID: String)
+
+    /** `featured` lists Mały Książę first with the tour caption (the empty-library entry). */
+    @Serializable
+    data class BuiltinLibrary(val featured: Boolean = false)
+
+    /**
+     * The book wizard: a new book, a resource update of [itemID] with [action], or a downloaded
+     * [archivePath] of the library book [libraryBookID].
+     */
+    @Serializable
+    data class ImportWizard(
+        val itemID: String? = null,
+        val action: String? = null,
+        val archivePath: String? = null,
+        val libraryBookID: String? = null,
+    )
+
+    @Serializable
+    data object LegacyImport
+
+    /** Phase 3 replaces this with the reader; until then the destination shows the book title. */
+    @Serializable
+    data class Reader(val itemID: String)
+}
+
+/** The screens that are not tabs: their titles and whether a back arrow replaces the tab bar's context. */
+private data class ScreenChrome(@StringRes val title: Int, val isTab: Boolean = false)
+
+private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenChrome = when {
+    currentTab != null -> ScreenChrome(currentTab.title, isTab = true)
+    destination == null -> ScreenChrome(R.string.library, isTab = true)
+    destination.hasRoute(Route.Settings::class) -> ScreenChrome(R.string.settings)
+    destination.hasRoute(Route.BookDetail::class) -> ScreenChrome(R.string.about_book)
+    destination.hasRoute(Route.BookFiles::class) -> ScreenChrome(R.string.book_files)
+    destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
+    destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
+    destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
+    else -> ScreenChrome(R.string.book)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,7 +123,9 @@ fun AppShell() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val currentTab = MainTab.entries.firstOrNull { tab -> destination?.hasRoute(tab.route::class) == true }
-    val inSettings = destination?.hasRoute(Route.Settings::class) == true
+    val chrome = chrome(currentTab, destination)
+    val inWizard = destination?.hasRoute(Route.ImportWizard::class) == true ||
+        destination?.hasRoute(Route.LegacyImport::class) == true
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -85,6 +141,7 @@ fun AppShell() {
                     },
                     icon = { Icon(tab.icon, contentDescription = null) },
                     label = { Text(stringResource(tab.title)) },
+                    modifier = Modifier.testTag("tab.${tab.name.lowercase()}"),
                 )
             }
         },
@@ -97,22 +154,39 @@ fun AppShell() {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    title = {
-                        val title = if (inSettings) R.string.settings else currentTab?.title ?: R.string.library
-                        Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                    actions = {
-                        if (!inSettings) {
-                            IconButton(
-                                onClick = { navController.navigate(Route.Settings) { launchSingleTop = true } },
-                            ) {
-                                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
+                // The wizard draws its own bar: Cancel, Back and Done belong to its steps.
+                if (!inWizard) {
+                    TopAppBar(
+                        title = { Text(stringResource(chrome.title), style = MaterialTheme.typography.titleLarge) },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                        ),
+                        navigationIcon = {
+                            if (!chrome.isTab) {
+                                IconButton(
+                                    onClick = { navController.popBackStack() },
+                                    modifier = Modifier.testTag("nav.back"),
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.back),
+                                    )
+                                }
                             }
-                        }
-                    },
-                )
+                        },
+                        actions = {
+                            if (currentTab == MainTab.LIBRARY) LibraryTopBarActions(navController)
+                            if (chrome.isTab) {
+                                IconButton(
+                                    onClick = { navController.navigate(Route.Settings) { launchSingleTop = true } },
+                                    modifier = Modifier.testTag("library.settings"),
+                                ) {
+                                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
+                                }
+                            }
+                        },
+                    )
+                }
             },
         ) { padding ->
             NavHost(
@@ -120,11 +194,17 @@ fun AppShell() {
                 startDestination = Route.Library,
                 modifier = Modifier.padding(padding),
             ) {
-                composable<Route.Library> { LibraryScreen() }
+                composable<Route.Library> { LibraryScreen(navController) }
                 composable<Route.Catalog> { CatalogScreen() }
                 composable<Route.Dictionary> { DictionaryScreen() }
                 composable<Route.Activity> { ActivityScreen() }
                 composable<Route.Settings> { SettingsScreen() }
+                composable<Route.BookDetail> { BookDetailScreen(navController) }
+                composable<Route.BookFiles> { BookFilesScreen() }
+                composable<Route.BuiltinLibrary> { BuiltinLibraryScreen(navController) }
+                composable<Route.ImportWizard> { ImportWizardScreen(navController) }
+                composable<Route.LegacyImport> { LegacyImportScreen(navController) }
+                composable<Route.Reader> { ReaderStubScreen() }
             }
         }
     }

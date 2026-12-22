@@ -2,4 +2,14 @@
 <!-- Strings that exist only on Android. Everything the iOS app localizes is generated into strings.xml. -->
 <resources>
     <string name="app_name" translatable="false">Language Learner</string>
+    <string name="android_part_length_minutes">Длина части: %1$d мин</string>
+    <string name="android_merge_dictionary">Объединить словарь</string>
+    <string name="android_restore_backup">Восстановить резервную копию</string>
+    <string name="android_update_translations_only">Обновить только переводы</string>
+    <string name="android_move_up">Выше</string>
+    <string name="android_move_down">Ниже</string>
+    <string name="android_reader_arrives_later">Читалка появится в фазе 3. Книга открыта: %1$s.</string>
+    <string name="android_cancel_download">Отменить загрузку</string>
+    <string name="android_sort">Сортировка</string>
+    <string name="android_more">Ещё</string>
 </resources>
