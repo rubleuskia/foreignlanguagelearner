@@ -106,3 +106,58 @@ sealed class BookSynchronizationState {
         }
     }
 }
+
+/** The playable tracks of an item: a legacy single-file item is presented as one `legacy` track. */
+data class BookMediaDescriptor(val tracks: List<Track>, val isLegacy: Boolean) {
+    data class Track(
+        val id: String,
+        val title: String,
+        val mediaFilename: String,
+        val subtitleFilename: String?,
+        val duration: Double,
+        val alignmentStatus: TrackAlignmentStatus,
+    )
+
+    fun track(id: String?): Track? {
+        if (id == null) return if (isLegacy) tracks.firstOrNull() else null
+        return tracks.firstOrNull { it.id == id }
+    }
+
+    companion object {
+        fun of(
+            title: String,
+            mediaFilename: String,
+            transcriptFilename: String,
+            duration: Double,
+            segments: List<TranscriptSegment>,
+            tracks: List<LearningTrack>,
+        ): BookMediaDescriptor {
+            val hasAudio = mediaFilename.isNotEmpty() || tracks.isNotEmpty()
+            if (tracks.isEmpty() && hasAudio) {
+                val status = if (segments.firstOrNull()?.start == null) TrackAlignmentStatus.UNTIMED else TrackAlignmentStatus.ALIGNED
+                val legacy = Track(
+                    id = "legacy",
+                    title = title,
+                    mediaFilename = mediaFilename,
+                    subtitleFilename = transcriptFilename,
+                    duration = duration,
+                    alignmentStatus = status,
+                )
+                return BookMediaDescriptor(tracks = listOf(legacy), isLegacy = true)
+            }
+            return BookMediaDescriptor(
+                tracks = tracks.map {
+                    Track(
+                        id = it.id,
+                        title = it.title,
+                        mediaFilename = it.mediaFilename,
+                        subtitleFilename = it.subtitleFilename,
+                        duration = it.duration,
+                        alignmentStatus = it.alignmentStatus,
+                    )
+                },
+                isLegacy = false,
+            )
+        }
+    }
+}
