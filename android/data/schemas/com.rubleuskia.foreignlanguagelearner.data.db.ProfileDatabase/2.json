@@ -1,0 +1,697 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "2dea188c1acbe59481e635e4a53c2bfa",
+    "entities": [
+      {
+        "tableName": "learning_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `mediaKind` TEXT NOT NULL, `mediaFilename` TEXT NOT NULL, `transcriptFilename` TEXT NOT NULL, `duration` REAL NOT NULL, `lastPosition` REAL NOT NULL, `segments` TEXT NOT NULL, `parts` TEXT NOT NULL, `sourceLanguageCode` TEXT NOT NULL DEFAULT 'pl', `tracks` TEXT NOT NULL, `lastTrackID` TEXT, `lastPlayedAt` INTEGER, `builtinLibraryID` TEXT, `youtubeVideoID` TEXT, `youtubeSourceURL` TEXT, `resourceRevision` TEXT NOT NULL DEFAULT '', `coverFilename` TEXT NOT NULL DEFAULT '', `bundledCoverName` TEXT NOT NULL DEFAULT 'cover-books', `readingCharacterOffset` INTEGER NOT NULL DEFAULT 0, `sourceLanguageLockedByHistory` INTEGER NOT NULL DEFAULT 0, `isBookCompleted` INTEGER NOT NULL DEFAULT 0, `readingVocabularyMigrationVersion` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaKind",
+            "columnName": "mediaKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaFilename",
+            "columnName": "mediaFilename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transcriptFilename",
+            "columnName": "transcriptFilename",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "duration",
+            "columnName": "duration",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastPosition",
+            "columnName": "lastPosition",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segments",
+            "columnName": "segments",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parts",
+            "columnName": "parts",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLanguageCode",
+            "columnName": "sourceLanguageCode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'pl'"
+          },
+          {
+            "fieldPath": "tracks",
+            "columnName": "tracks",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastTrackID",
+            "columnName": "lastTrackID",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastPlayedAt",
+            "columnName": "lastPlayedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "builtinLibraryID",
+            "columnName": "builtinLibraryID",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "youtubeVideoID",
+            "columnName": "youtubeVideoID",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "youtubeSourceURL",
+            "columnName": "youtubeSourceURL",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "resourceRevision",
+            "columnName": "resourceRevision",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "coverFilename",
+            "columnName": "coverFilename",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "bundledCoverName",
+            "columnName": "bundledCoverName",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'cover-books'"
+          },
+          {
+            "fieldPath": "readingCharacterOffset",
+            "columnName": "readingCharacterOffset",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "sourceLanguageLockedByHistory",
+            "columnName": "sourceLanguageLockedByHistory",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "isBookCompleted",
+            "columnName": "isBookCompleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "readingVocabularyMigrationVersion",
+            "columnName": "readingVocabularyMigrationVersion",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "dictionary_entries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `text` TEXT NOT NULL, `sourceItemID` TEXT NOT NULL, `sourceTitle` TEXT NOT NULL, `segmentIndex` INTEGER, `createdAt` INTEGER NOT NULL, `sourceLanguageCode` TEXT NOT NULL DEFAULT 'pl', `targetLanguageCode` TEXT NOT NULL DEFAULT 'ru', `translationText` TEXT, `translationOriginRaw` TEXT, `translationStatusRaw` TEXT NOT NULL DEFAULT 'pending', `translationErrorCode` TEXT, `translationUpdatedAt` INTEGER, `translationRevision` INTEGER NOT NULL DEFAULT 0, `learningLevel` INTEGER NOT NULL DEFAULT 1, `levelChangedAt` INTEGER, `localSourceItemID` TEXT, `audioStart` REAL, `audioEnd` REAL, `phraseAudioStart` REAL, `phraseAudioEnd` REAL, `manualPhraseAudioStart` REAL, `manualPhraseAudioEnd` REAL, `manualAudioStart` REAL, `manualAudioEnd` REAL, `sourceTrackID` TEXT, `contextText` TEXT, `contextSelectionLocation` INTEGER, `contextSelectionLength` INTEGER, `contextSelectedTranslationText` TEXT, `contextTranslationText` TEXT, `contextAnalysisUpdatedAt` INTEGER, `contextAnalysisRevision` INTEGER NOT NULL DEFAULT 0, `wordHelpItems` TEXT NOT NULL DEFAULT '[]', `wordHelpUpdatedAt` INTEGER, `selectedSenseText` TEXT, `userNote` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceItemID",
+            "columnName": "sourceItemID",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceTitle",
+            "columnName": "sourceTitle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segmentIndex",
+            "columnName": "segmentIndex",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLanguageCode",
+            "columnName": "sourceLanguageCode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'pl'"
+          },
+          {
+            "fieldPath": "targetLanguageCode",
+            "columnName": "targetLanguageCode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'ru'"
+          },
+          {
+            "fieldPath": "translationText",
+            "columnName": "translationText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "translationOriginRaw",
+            "columnName": "translationOriginRaw",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "translationStatusRaw",
+            "columnName": "translationStatusRaw",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'pending'"
+          },
+          {
+            "fieldPath": "translationErrorCode",
+            "columnName": "translationErrorCode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "translationUpdatedAt",
+            "columnName": "translationUpdatedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "translationRevision",
+            "columnName": "translationRevision",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "learningLevel",
+            "columnName": "learningLevel",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "levelChangedAt",
+            "columnName": "levelChangedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "localSourceItemID",
+            "columnName": "localSourceItemID",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "audioStart",
+            "columnName": "audioStart",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "audioEnd",
+            "columnName": "audioEnd",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "phraseAudioStart",
+            "columnName": "phraseAudioStart",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "phraseAudioEnd",
+            "columnName": "phraseAudioEnd",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "manualPhraseAudioStart",
+            "columnName": "manualPhraseAudioStart",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "manualPhraseAudioEnd",
+            "columnName": "manualPhraseAudioEnd",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "manualAudioStart",
+            "columnName": "manualAudioStart",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "manualAudioEnd",
+            "columnName": "manualAudioEnd",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sourceTrackID",
+            "columnName": "sourceTrackID",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contextText",
+            "columnName": "contextText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contextSelectionLocation",
+            "columnName": "contextSelectionLocation",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "contextSelectionLength",
+            "columnName": "contextSelectionLength",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "contextSelectedTranslationText",
+            "columnName": "contextSelectedTranslationText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contextTranslationText",
+            "columnName": "contextTranslationText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "contextAnalysisUpdatedAt",
+            "columnName": "contextAnalysisUpdatedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "contextAnalysisRevision",
+            "columnName": "contextAnalysisRevision",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "wordHelpItems",
+            "columnName": "wordHelpItems",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'[]'"
+          },
+          {
+            "fieldPath": "wordHelpUpdatedAt",
+            "columnName": "wordHelpUpdatedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "selectedSenseText",
+            "columnName": "selectedSenseText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "userNote",
+            "columnName": "userNote",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_dictionary_entries_localSourceItemID",
+            "unique": false,
+            "columnNames": [
+              "localSourceItemID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_dictionary_entries_localSourceItemID` ON `${TABLE_NAME}` (`localSourceItemID`)"
+          },
+          {
+            "name": "index_dictionary_entries_sourceItemID",
+            "unique": false,
+            "columnNames": [
+              "sourceItemID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_dictionary_entries_sourceItemID` ON `${TABLE_NAME}` (`sourceItemID`)"
+          }
+        ]
+      },
+      {
+        "tableName": "read_vocabulary_words",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `languageCode` TEXT NOT NULL, `normalizedForm` TEXT NOT NULL, `firstLearnedAt` INTEGER NOT NULL, `tokenizerVersion` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "languageCode",
+            "columnName": "languageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "normalizedForm",
+            "columnName": "normalizedForm",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstLearnedAt",
+            "columnName": "firstLearnedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokenizerVersion",
+            "columnName": "tokenizerVersion",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
+      },
+      {
+        "tableName": "read_vocabulary_batches",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `languageCode` TEXT NOT NULL, `formsData` TEXT NOT NULL, `firstLearnedAt` INTEGER NOT NULL, `tokenizerVersion` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "languageCode",
+            "columnName": "languageCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "formsData",
+            "columnName": "formsData",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstLearnedAt",
+            "columnName": "firstLearnedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokenizerVersion",
+            "columnName": "tokenizerVersion",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "user_activity_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `language` TEXT NOT NULL, `date` INTEGER NOT NULL, `kind` TEXT NOT NULL, `seconds` REAL NOT NULL DEFAULT 0, `entryID` TEXT, `phrase` TEXT NOT NULL DEFAULT '', `translation` TEXT NOT NULL DEFAULT '', `fromLevel` INTEGER NOT NULL DEFAULT 0, `toLevel` INTEGER NOT NULL DEFAULT 0, `origin` TEXT NOT NULL DEFAULT '', `reverted` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seconds",
+            "columnName": "seconds",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "entryID",
+            "columnName": "entryID",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "phrase",
+            "columnName": "phrase",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "translation",
+            "columnName": "translation",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "fromLevel",
+            "columnName": "fromLevel",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "toLevel",
+            "columnName": "toLevel",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "origin",
+            "columnName": "origin",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "reverted",
+            "columnName": "reverted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "sentence_translations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `sourceText` TEXT NOT NULL, `sourceLanguage` TEXT NOT NULL, `targetLanguage` TEXT NOT NULL, `translation` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceText",
+            "columnName": "sourceText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceLanguage",
+            "columnName": "sourceLanguage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetLanguage",
+            "columnName": "targetLanguage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "translation",
+            "columnName": "translation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
+      },
+      {
+        "tableName": "book_sentence_translations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `itemID` TEXT NOT NULL, `scope` TEXT NOT NULL, `documentDigest` TEXT NOT NULL, `location` INTEGER NOT NULL, `length` INTEGER NOT NULL, `translationKey` TEXT NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemID",
+            "columnName": "itemID",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scope",
+            "columnName": "scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentDigest",
+            "columnName": "documentDigest",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "location",
+            "columnName": "location",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "length",
+            "columnName": "length",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "translationKey",
+            "columnName": "translationKey",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_book_sentence_translations_itemID",
+            "unique": false,
+            "columnNames": [
+              "itemID"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_book_sentence_translations_itemID` ON `${TABLE_NAME}` (`itemID`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2dea188c1acbe59481e635e4a53c2bfa')"
+    ]
+  }
+}
