@@ -1,3 +1,29 @@
+## 2026-12-23 — Android: `data` runs on `core`, the `TODO(phase1)` copies are gone
+
+- Android: every placeholder `android/data` kept until phase 1 landed is deleted and the callers use the `core`
+  implementation: `TranscriptParsing`/`BasicTranscriptParser` → `TranscriptParser`, `VocabularyTokenizing` →
+  `VocabularyTokenizer` with `ReadingVocabularyException(error)`, the `data` `BookManifest`, `BookManifestValidator`,
+  `BookPackageSupplement`, `BookImportLimits`, `BookPaths` and `WordTimingsValidating` → the `core.book` validator,
+  `BookArchiveValidation` and `WordAudioTimingFile` (the sidecar is checked token by token against the subtitles and
+  by SHA-256 against the audio), `BookTimeline`/`LearningPartPlanner`/`LibraryModels` → `core.library` and
+  `core.dictionary` (`BookSynchronizationState` is the sealed class, `WordHelpItem.polishDictionaryResult` is the
+  object, `TranslationStatus`/`TranslationOrigin` use `rawValue`), the UUID serializer → `core.json.UuidSerializer`,
+  `ReadVocabularyWordEntity.key` → `ReadingVocabularyKey`.
+- Android backup: `HeaderOnlyLibraryBackupService` is replaced by `ProfileLibraryBackupService`, which exports the
+  real `foreign-language-learner.library` document through `core.backup.LibraryBackupService` (book fingerprints from
+  the transcript and audio files, dictionary, studied words, activity, profile preferences plus the interface
+  language), previews a library backup or an older dictionary JSON v3 with the `core` matching, and applies the restore
+  plan in one Room transaction followed by the preference writes (`PreferenceSnapshot` adapts the profile DataStore to
+  `core.util.PreferenceStore`). Word explanations are not exported yet (no table in phase 2). A Robolectric test
+  round-trips a book, an entry and a studied word into a second profile.
+- `core` additions, behaviour unchanged: `BookManifest.FILE_NAME`, public `BookManifestValidator.MAXIMUM_TITLE_SCALARS`,
+  `MAXIMUM_LANGUAGE_BYTES`, `AUDIO_EXTENSIONS`, `SUBTITLE_EXTENSIONS` and `isLanguageTag`, with a test.
+- Verified: `./gradlew :core:test :data:testDebugUnitTest :network:testDebugUnitTest :app:testDebugUnitTest detekt lint
+  assembleDebug` (186 + 39 + 8 + 5 tests).
+- Docs: the phase 2 row of `docs/ANDROID_IMPLEMENTATION_PLAN.md` and the `TODO(phase1)` bullet of
+  `docs/CODING_RULES.md` describe the finished state. No decision in `DECISIONS.md` and no project overview changed:
+  the phase 2 decision already said the phase 1 PR replaces the copies, and this is that PR.
+
 ## 2026-12-23 — Android phase 4: Media3 playback, media session, book timeline and phrase audio (decision recorded in DECISIONS.md)
 
 - Android `playback`: `PlaybackController` on a Media3 `Player` (ExoPlayer in the app), the port of

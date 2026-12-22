@@ -91,5 +91,7 @@ screen's entry point only. `LaunchedEffect` is for UI effects (scrolling, focus,
 - `detekt` runs in CI; formatting follows its ktlint rules (`./gradlew detekt --auto-correct`).
 - `testTag` values are the iOS `accessibilityIdentifier`s (`library.search`, `book.continue`, `import.check`, …) so
   the UI tests of both platforms describe the same screen; new tags follow the same `area.element[.id]` form.
-- Services that need a `core` type before phase 1 lands keep a minimal copy in `data` under a `TODO(phase1)` comment
-  with the Swift file it mirrors; the phase 1 PR removes the copy rather than adapting to it.
+- `data` and `app` never copy a `core` algorithm: when a service needs a parser, validator, tokenizer, serializer or
+  model that `core` lacks, add it to `core` with a test mirroring `Tests/Unit` and call it from there. `core`
+  exceptions (`BookManifestException`, `DictionaryTransferException`) are translated at the `data` boundary into the
+  error the screen shows (`importChecked`, `LibraryBackupException`).
