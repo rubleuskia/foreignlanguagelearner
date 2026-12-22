@@ -65,6 +65,16 @@ Manual alignment benchmark reports are not required for deployment. Worker image
 and verified-release checks remain enforced. Automated measurement and quality acceptance in
 the release pipeline are deferred in [DEFERRED_DECISIONS.md](DEFERRED_DECISIONS.md).
 
+## Android client (in progress)
+
+The second app is a native Android client in `android/` (Kotlin, Jetpack Compose, Material 3) that copies the iOS
+app function for function: the same four tabs, data model, portable formats (book package, dictionary JSON v3,
+library backup), backend routes, Cognito client and Google account, and the same three interface languages with
+Russian by default. Phase 0 (skeleton, shell, theme, generated strings, profile storage, CI) is done; the phases and
+the inventory are in [the implementation plan](../docs/ANDROID_IMPLEMENTATION_PLAN.md). Strings are generated from the
+iOS localizations by `tools/android-strings/`, so iOS stays the single source of user-visible text. Nothing is
+published on Google Play; see the checklist.
+
 ## Practice navigation
 
 The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Mały Książę, which runs a guided tour of every reader button. Open Practice from
