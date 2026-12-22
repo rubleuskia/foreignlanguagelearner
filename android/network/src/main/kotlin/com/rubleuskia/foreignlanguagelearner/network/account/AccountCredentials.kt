@@ -1,0 +1,100 @@
+package com.rubleuskia.foreignlanguagelearner.network.account
+
+import com.rubleuskia.foreignlanguagelearner.data.secrets.SessionSecrets
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import java.io.IOException
+import java.security.GeneralSecurityException
+
+/** The Google account the learner signed in with. The subject is Google's stable user ID, so a profile keeps its local data. */
+data class GoogleIdentity(val subject: String, val email: String?, val name: String?)
+
+/**
+ * The cloud session of the signed-in Google account. `isOperator` only picks which library routes the app calls; the
+ * backend checks the `operator` group on every request. `expiresAt` is epoch milliseconds.
+ */
+@Serializable
+data class AccountCredentials(
+    val clientID: String,
+    val apiURL: String,
+    val subject: String,
+    val email: String?,
+    val name: String?,
+    val isOperator: Boolean,
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresAt: Long,
+)
+
+interface AccountCredentialStore {
+    @Throws(AccountSessionException::class)
+    fun load(): AccountCredentials?
+
+    @Throws(AccountSessionException::class)
+    fun save(value: AccountCredentials?)
+}
+
+/** The Keychain item `account-session-v1` of iOS, kept in the Keystore-backed `SessionSecrets` of the data module. */
+class SecretsAccountCredentialStore(private val secrets: SessionSecrets) : AccountCredentialStore {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override fun load(): AccountCredentials? {
+        val stored = storage { secrets.read(KEY) } ?: return null
+        return try {
+            json.decodeFromString(AccountCredentials.serializer(), stored)
+        } catch (error: SerializationException) {
+            throw AccountSessionException(AccountSessionError.STORAGE, error)
+        } catch (error: IllegalArgumentException) {
+            throw AccountSessionException(AccountSessionError.STORAGE, error)
+        }
+    }
+
+    override fun save(value: AccountCredentials?) {
+        storage { secrets.write(KEY, value?.let { json.encodeToString(AccountCredentials.serializer(), it) }) }
+    }
+
+    /** Keystore, cipher and Base64 failures are one storage error, as the Keychain statuses are on iOS. */
+    private inline fun <T> storage(block: () -> T): T = try {
+        block()
+    } catch (error: GeneralSecurityException) {
+        throw AccountSessionException(AccountSessionError.STORAGE, error)
+    } catch (error: IOException) {
+        throw AccountSessionException(AccountSessionError.STORAGE, error)
+    } catch (error: IllegalArgumentException) {
+        throw AccountSessionException(AccountSessionError.STORAGE, error)
+    } catch (error: IllegalStateException) {
+        throw AccountSessionException(AccountSessionError.STORAGE, error)
+    }
+
+    private companion object {
+        const val KEY = "account-session-v1"
+    }
+}
+
+/** An in-memory store for tests and previews. */
+class MemoryAccountCredentialStore(initial: AccountCredentials? = null) : AccountCredentialStore {
+    @Volatile
+    var value: AccountCredentials? = initial
+        private set
+
+    override fun load(): AccountCredentials? = value
+
+    override fun save(value: AccountCredentials?) {
+        this.value = value
+    }
+}
+
+/** The session failures of `AccountSessionError`; the messages are the English keys the UI localizes. */
+enum class AccountSessionError(val userMessage: String) {
+    SIGN_IN_REQUIRED("Sign in with Google in Settings."),
+    DENIED("This Google account has no access to this feature."),
+    UNAVAILABLE("Google sign-in is temporarily unavailable. Please try again."),
+    STORAGE("Could not access the account session in Keychain."),
+    CHANGED("The account changed. Refresh and try again."),
+}
+
+class AccountSessionException(val error: AccountSessionError, cause: Throwable? = null) : Exception(
+    error.userMessage,
+    cause,
+)
