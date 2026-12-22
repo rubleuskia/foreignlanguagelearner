@@ -1,3 +1,29 @@
+## 2026-12-23 — Android phase 3: the reader text engine (decision recorded in DECISIONS.md)
+
+- Android `reader`: `ReaderText` (UTF-16 offsets, cue ranges, timed or not, source indices) built from a
+  `TranscriptDocument`, `BookTextPagination` (cues never straddle a page, an oversized cue gets its own scrollable
+  page, untimed text is cut at `BreakIterator` sentences, 8192-unit chunks, no cut inside a grapheme cluster),
+  `CrossPageSelection` with the iOS tap rules, `ReaderSelections` (expanded word, cue, prev / current / next sentence
+  context with the iOS regex and 15-word limit), `TranscriptFollowLayout` (35–60 % zone, 40 % anchor), font scale
+  0.75–1.75 in steps of 0.125, `ReadingTypography` (serif 21 sp, 6 sp line spacing, 680 dp column, 24 dp margins).
+- Android `reader` composables: `VerticalTranscript` (one `BasicText`, decorations only for the visible window
+  ± half a viewport, follow-audio scroll, reading offset save and restore, stops following on a drag) and
+  `BookPagedTranscript` (pagination off the main thread with Compose's `TextMeasurer`, `HorizontalPager` ± 1 page,
+  a swipe gate while a translation is pending, "‹ N / M ›" footer with the follow-audio button, turns to the active
+  cue's page while following). Both draw the active cue background, dotted underlines under new words, accent dots
+  inside auto-translated sentences (solid lines when "differentiate without colour" is on) and share one selection
+  controller: tap selects a word, a neighbouring tap extends to the phrase, long press 0.45 s, 44 dp handles with
+  drag and TalkBack "next / previous word" actions, 6 dp glyph slack, edge hold 0.55 s turns the page.
+- Android `reader` chrome, callbacks only: `ReaderSelectionDock` (add / in dictionary, explain, listen, sentence, copy,
+  close), `ReaderDictionaryToast` ("Added · Undo", "Learn how"), `ReaderDisplayMenu` ("Aa": size, pages / scrolling,
+  new words, auto-translate), `ChapterPicker` bottom sheet, `ReaderSelectionModel` state holder. Test tags repeat the
+  iOS accessibility identifiers. Strings live in the module (`reader_*`, ru / en / pl).
+- Tests: 27 JUnit tests port `ReaderSelectionTapTests`, `CrossPageSelectionTests` and the pagination invariants with
+  a fake measurer; `PagedTranscriptSelectionTest` lays out a real chapter, taps two neighbouring words and checks the
+  dock shows the phrase — the same file runs under Robolectric (`:reader:testDebugUnitTest`) and on a device
+  (`:reader:connectedDebugAndroidTest`). `ReaderDemo` in the debug source set shows both layouts with a simulated
+  player. CI now runs `:reader:testDebugUnitTest`.
+
 ## 2026-12-23 — Android phases 5 and 8: the account session and the operator API in `android/network`
 
 - Android: `android/network` now holds the Kotlin ports of `AccountSession` (credentials in the Keystore-backed
