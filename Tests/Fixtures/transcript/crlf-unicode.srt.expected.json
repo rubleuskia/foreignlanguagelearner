@@ -1,0 +1,12 @@
+[
+  {
+    "end" : 2,
+    "start" : 0.5,
+    "text" : "Hello\nthere"
+  },
+  {
+    "end" : 4.5,
+    "start" : 3,
+    "text" : "世界 🌍"
+  }
+]

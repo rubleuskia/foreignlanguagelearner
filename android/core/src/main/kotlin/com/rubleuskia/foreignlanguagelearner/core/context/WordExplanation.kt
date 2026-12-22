@@ -70,10 +70,14 @@ object WordExplanationRecords {
     /** The last 200 valid records of the file, or nothing when there is no file. Unreadable files throw. */
     fun backupRecords(file: File?): List<WordExplanationRecord> {
         if (file == null || !file.isFile) return emptyList()
-        return SwiftJson.decode(listSerializer, file.readBytes()).takeLast(MAXIMUM_RECORDS).filter {
+        return decode(file.readBytes())
+    }
+
+    /** The last 200 valid records of a cache file's bytes, in any key order iOS or Android wrote them. */
+    fun decode(bytes: ByteArray): List<WordExplanationRecord> =
+        SwiftJson.decode(listSerializer, bytes).takeLast(MAXIMUM_RECORDS).filter {
             runCatching { it.value.validated() }.isSuccess
         }
-    }
 
     fun restoreRecords(records: List<WordExplanationRecord>, file: File?) {
         if (file == null) return

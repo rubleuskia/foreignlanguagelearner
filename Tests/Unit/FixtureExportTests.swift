@@ -31,7 +31,7 @@ final class FixtureExportTests: XCTestCase {
         let book = try makeBook()
         defer { try? FileManager.default.removeItem(at: MediaImportService.directory(for: book.id)) }
         let zamek = entry(book, id: Self.zamekID, text: "zamek", location: 6, translation: "замок")
-        let dom = entry(book, id: Self.domID, text: "dom", location: 0, translation: "дом",
+        let dom = entry(book, id: Self.domID, text: "Dom", location: 0, translation: "дом",
                         contextText: "Dom jest mały, ale ciepły.")
         dom.translationOrigin = .manual; dom.learningLevel = 1; dom.userNote = nil; dom.selectedSenseText = nil
         dom.contextTranslationText = nil; dom.contextSelectedTranslationText = nil
@@ -183,8 +183,8 @@ final class FixtureExportTests: XCTestCase {
           "tracks": [
             {"id": "one", "title": "One", "audio": "audio/one.m4a", "alignmentStatus": "aligned",
              "subtitle": "subtitles/one.srt", "wordTimings": "words/one.words.json", "textRange": {"startWord": 0, "endWord": 9}},
-            {"id": "two", "title": "Two", "audio": "audio/two.m4a", "alignmentStatus": "review-required",
-             "subtitle": null, "textRange": {"startWord": 9, "endWord": \(wordCount)}}
+            {"id": "two", "title": "Two", "audio": "audio/two.m4a", "alignmentStatus": "untimed",
+             "textRange": {"startWord": 9, "endWord": \(wordCount)}}
           ]
         }
 

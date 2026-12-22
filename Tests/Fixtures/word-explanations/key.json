@@ -1,0 +1,12 @@
+{
+  "input" : {
+    "context" : "Stary zamek stoi na wzgórzu.",
+    "lemma" : "zamek",
+    "selectionLengthUTF16" : 5,
+    "selectionLocationUTF16" : 6,
+    "sourceLanguage" : "pl",
+    "sourceWord" : "zamek",
+    "targetLanguage" : "ru"
+  },
+  "key" : "ab3c0743572b0d66fc82fe00f03940b18b43741645e5496d80b3fddcc10d39d0"
+}

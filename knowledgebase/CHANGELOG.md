@@ -1,3 +1,18 @@
+## 2026-12-22 — Android phase 1: the portable core module
+
+- Android: `android/core` now holds the Kotlin ports of the transcript parser (SRT/WebVTT/TXT), the vocabulary
+  tokenizer and text index, source languages, the book manifest validator and archive entry checks with the
+  `aligner-nfc-whitespace-v1` normalisation, word and phrase audio timings with the phrase audio source resolver,
+  the book timeline and part planner, the learning round, pool, cooldowns, undo, preview and checkpoint, the
+  activity snapshot, periods, time recorder and statistics cache, the dictionary JSON v3 transfer format with its
+  validation and import modes, the library backup v1 format with fingerprinting and matching, the context analysis
+  request builder, word rows, listening choices and function words. 185 JUnit tests mirror the names and scenarios
+  of `Tests/Unit`.
+- Shared fixtures: `Tests/Unit/FixtureExportTests.swift` writes `Tests/Fixtures/` from the real iOS implementation
+  when `FIXTURE_EXPORT_DIR` is set; the Android golden tests read the same files and write them back byte for byte.
+- Decision recorded in DECISIONS.md: the Swift-compatible JSON layer and the shared fixtures are the compatibility
+  contract between the two apps. No project overview change.
+
 ## 2026-12-22 — Android app, phase 2: storage, library, import, built-in library (decisions recorded in DECISIONS.md)
 
 - Android: the Room schema of the seven iOS record types (`learning_items`, `dictionary_entries`,
@@ -89,7 +104,6 @@ Found by walking the whole first run on a clean simulator as a guest (`docs/NEW_
   the catalog loading tests inject operator access. All 345 unit tests pass. UI suites run on the simulator: onboarding, built-in library,
   library, account, catalog, selection-audio, native-design, activity, interface-language and word-explanation
   (one native-design test failed once while another simulator was under load and passed twice on its own).
-
 
 ## 2026-12-22 — Android app, phase 0: Gradle skeleton, shell, strings, profiles, CI (decision recorded in DECISIONS.md)
 

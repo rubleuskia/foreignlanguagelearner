@@ -1,0 +1,129 @@
+{
+  "diagnostics" : {
+    "appVersion" : "0.1.0 (1)",
+    "operatingSystem" : "Version 26.5 (Build 23F77)",
+    "polishDefinitionErrors" : [
+      {
+        "entryID" : "0D5F8C1E-3C2A-4B6D-9E7F-000000000002",
+        "errorCode" : -1001,
+        "errorDomain" : "NSURLErrorDomain",
+        "errorType" : "timeout",
+        "message" : "The request timed out.",
+        "operation" : "definition",
+        "preferredLemma" : "zamek",
+        "timestamp" : "2025-10-28T11:20:00.000Z",
+        "word" : "zamek/ów"
+      }
+    ]
+  },
+  "entries" : [
+    {
+      "createdAt" : "2025-10-28T11:20:00.000Z",
+      "details" : {
+        "audioEnd" : 4,
+        "audioStart" : 2,
+        "contextAnalysisUpdatedAt" : "2025-10-28T11:20:02.000Z",
+        "contextSelectedTranslationText" : "старый замок",
+        "contextTranslationText" : "zamek — zamek — замок",
+        "localSourceItemID" : "A1B2C3D4-0000-4000-8000-000000000001",
+        "manualAudioEnd" : 4.5,
+        "manualAudioStart" : 1.5,
+        "manualPhraseAudioEnd" : 8.5,
+        "manualPhraseAudioStart" : 0.5,
+        "phraseAudioEnd" : 8,
+        "phraseAudioStart" : 1,
+        "segmentIndex" : 0,
+        "selectedSenseText" : "крепость",
+        "sourceTrackID" : "two",
+        "translationStatus" : "ready",
+        "userNote" : "Personal note with a / slash",
+        "wordHelpItems" : [
+
+        ]
+      },
+      "id" : "0D5F8C1E-3C2A-4B6D-9E7F-000000000002",
+      "learningLevel" : 3,
+      "levelChangedAt" : "2025-10-28T11:21:00.000Z",
+      "source" : {
+        "context" : {
+          "selectionUTF16" : {
+            "length" : 5,
+            "location" : 6
+          },
+          "text" : "Stary zamek stoi na wzgórzu."
+        },
+        "id" : "A1B2C3D4-0000-4000-8000-000000000001",
+        "title" : "Zamek i dom"
+      },
+      "sourceLanguage" : "pl",
+      "targetLanguage" : "ru",
+      "text" : "zamek",
+      "translation" : {
+        "baseText" : "замок",
+        "origin" : "openAI",
+        "text" : "замок",
+        "updatedAt" : "2025-10-28T11:20:01.500Z"
+      }
+    },
+    {
+      "createdAt" : "2025-10-28T11:20:00.000Z",
+      "details" : {
+        "contextAnalysisUpdatedAt" : "2025-10-28T11:20:02.000Z",
+        "localSourceItemID" : "A1B2C3D4-0000-4000-8000-000000000001",
+        "manualPhraseAudioEnd" : 8.5,
+        "manualPhraseAudioStart" : 0.5,
+        "segmentIndex" : 0,
+        "translationStatus" : "ready",
+        "wordHelpItems" : [
+
+        ]
+      },
+      "id" : "FF00AA11-2222-4333-8444-000000000003",
+      "learningLevel" : 1,
+      "levelChangedAt" : "2025-10-28T11:21:00.000Z",
+      "source" : {
+        "context" : {
+          "selectionUTF16" : {
+            "length" : 3,
+            "location" : 0
+          },
+          "text" : "Dom jest mały, ale ciepły."
+        },
+        "id" : "A1B2C3D4-0000-4000-8000-000000000001",
+        "title" : "Zamek i dom"
+      },
+      "sourceLanguage" : "pl",
+      "targetLanguage" : "ru",
+      "text" : "Dom",
+      "translation" : {
+        "baseText" : "дом",
+        "origin" : "manual",
+        "text" : "дом",
+        "updatedAt" : "2025-10-28T11:20:01.500Z"
+      }
+    }
+  ],
+  "exportedAt" : "2026-12-22T22:56:29.922Z",
+  "format" : "foreign-language-learner.dictionary",
+  "readingVocabulary" : {
+    "tokenizerVersion" : 1,
+    "words" : [
+      {
+        "firstLearnedAt" : "2025-10-29T11:20:00.000Z",
+        "languageCode" : "en",
+        "normalizedForm" : "castle"
+      },
+      {
+        "firstLearnedAt" : "2025-10-28T11:20:00.000Z",
+        "languageCode" : "pl",
+        "normalizedForm" : "dom"
+      },
+      {
+        "firstLearnedAt" : "0001-01-01T00:00:00.000Z",
+        "languageCode" : "pl",
+        "normalizedForm" : "zamek"
+      }
+    ]
+  },
+  "schemaVersion" : 3
+}
