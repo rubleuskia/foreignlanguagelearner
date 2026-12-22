@@ -59,7 +59,7 @@ struct BookReaderView: View {
                     .font(.caption).foregroundStyle(Theme.textSecondary).padding(.horizontal, 24).padding(.vertical, 8)
             }
             transcriptContent
-                .tourStep(.text)
+                .tourStep(.text, attachment: .point(UnitPoint(x: 0.5, y: 0.12)))
         }
         .background(Theme.background)
         .safeAreaInset(edge: .bottom) { playerBar.readerSelectionDock(selection, makePreview: preview(for:)) }
@@ -217,6 +217,7 @@ struct BookReaderView: View {
             playback.seekLocal(playback.localPosition - 10); followGeneration += 1; following = true
         }, toggle: {
             let wasPlaying = playback.wantsToPlay
+            if !wasPlaying, let intro = narratorIntroductionEnd, playback.localPosition < 1 { playback.seekLocal(intro) }
             playback.toggle()
             if !wasPlaying {
                 let previous = item.lastPlayedAt
@@ -229,6 +230,15 @@ struct BookReaderView: View {
             playback.seekLocal(playback.localPosition + 10); followGeneration += 1; following = true
         })
         .tourStep(.play)
+    }
+
+    /// Recordings often open with credits that the text does not contain (narrator, publisher): the first cue of
+    /// Mały Książę starts after 40 seconds. Play from the start of a chapter jumps to the first timed sentence, so the
+    /// highlight appears at once instead of after a silent-looking wait.
+    private var narratorIntroductionEnd: Double? {
+        guard mode == .track, let document = displayedDocument,
+              let first = document.segments.first(where: { $0.start != nil })?.start, first > 3 else { return nil }
+        return first
     }
 
     /// "Out of sync here": shown while a timed transcript follows the audio; captures this moment before the sheet opens.

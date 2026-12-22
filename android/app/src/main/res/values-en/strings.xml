@@ -32,6 +32,7 @@
     <string name="add_your_own_book">Add your own book</string>
     <string name="added_to_dictionary">Added to Dictionary</string>
     <string name="adding_book_to_queue">Adding book to queue…</string>
+    <string name="adding_to_library">Adding to library…</string>
     <string name="adults">Adults</string>
     <string name="adventure">Adventure</string>
     <string name="aligning_book">Aligning book</string>
@@ -49,7 +50,7 @@
     <string name="already_in_library">Already in library</string>
     <string name="already_studied">Already studied</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Another context analysis is already queued. Try again when it finishes.</string>
-    <string name="answer_saved">Answer saved</string>
+    <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own.</string>
     <string name="apply">Apply</string>
     <string name="apply_shift">Apply shift</string>
     <string name="artifacts_uploaded">Artifacts uploaded</string>
@@ -80,7 +81,6 @@
     <string name="auto_translate">Auto translate</string>
     <string name="automatic_boundaries_will_be_restored_when_you_save">Automatic boundaries will be restored when you save.</string>
     <string name="automatic_translation">Automatic translation</string>
-    <string name="automatic_translation_is_not_available_for_this_language">Automatic translation is not available for this language. Enter your own translation.</string>
     <string name="automatic_translation_unavailable">Automatic translation unavailable</string>
     <string name="available">Available</string>
     <string name="back">Back</string>
@@ -102,7 +102,7 @@
     <string name="book_updated">Book updated</string>
     <string name="books">Books</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Books, dictionary, progress and statistics created without an account can move to %1$s once. After moving, the guest starts empty. If you keep them, they stay with the guest.</string>
-    <string name="books_on_a_table">Books on a table</string>
+    <string name="bookshelf">Bookshelf</string>
     <string name="boundary">Boundary</string>
     <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically.</string>
     <string name="built_in_library">Built-in library</string>
@@ -181,8 +181,10 @@
     <string name="contextual_translation_is_not_configured">Contextual translation is not configured.</string>
     <string name="contextual_translation_is_not_set_up">Contextual translation is not set up.</string>
     <string name="contextual_translation_is_temporarily_rate_limited_try">Contextual translation is temporarily rate limited. Try again later.</string>
+    <string name="contextual_translation_needs_a_signed_in_account">Contextual translation needs a signed-in account.</string>
     <string name="contextual_translation_timed_out_try_again">Contextual translation timed out. Try again.</string>
     <string name="contextual_translation_was_cancelled">Contextual translation was cancelled.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use">Contextual translation with notes on grammar and word use. The first 100 requests are free.</string>
     <string name="continue_">Continue</string>
     <string name="continue_from_your_saved_place">Continue from your saved place</string>
     <string name="continue_learning">Continue learning</string>
@@ -256,7 +258,6 @@
     <string name="d_unrelated_files_will_be_ignored">%1$d unrelated files will be ignored.</string>
     <string name="d_vs_the_same_part_of_the_previous_period">%1$+d%% vs. the same part of the previous period</string>
     <string name="daily_rhythm">Daily rhythm</string>
-    <string name="dark_book">Dark book</string>
     <string name="date">Date</string>
     <string name="day">Day</string>
     <string name="dd_dh_dm">%1$dd %2$dh %3$dm</string>
@@ -275,6 +276,7 @@
     <string name="dictionary_file_contains_duplicate_entry_ids">Dictionary file contains duplicate entry IDs.</string>
     <string name="dictionary_file_contains_more_than_50_000_entries">Dictionary file contains more than 50,000 entries.</string>
     <string name="dictionary_phrases_from_this_book_will_also_be_deleted_d">Dictionary phrases from this book will also be deleted: %1$d.</string>
+    <string name="did_you_remember_it">Did you remember it?</string>
     <string name="different_phrases_d_promotions_d">Different phrases: %1$d · promotions: %2$d</string>
     <string name="different_phrases_in_this_period">Different phrases in this period</string>
     <string name="direction">Direction</string>
@@ -304,6 +306,7 @@
     <string name="enter_my_own">Enter my own</string>
     <string name="entries_to_restore">Entries to restore</string>
     <string name="essays">Essays</string>
+    <string name="every_book_here_comes_with_audio_and_synchronized_text_more">Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.</string>
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Every phrase is resting. Come back later or add resting phrases when you start a round.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Every phrase is resting. Turn on Add resting phrases to repeat them now.</string>
     <string name="exam_service_unavailable">Exam service unavailable (%1$s).</string>
@@ -324,6 +327,7 @@
     <string name="for_example_the_highlight_is_one_sentence_behind">For example: the highlight is one sentence behind</string>
     <string name="force_translation">Force Translation</string>
     <string name="forward_10_seconds">Forward 10 seconds</string>
+    <string name="free_books">Free books</string>
     <string name="full_text">Full text</string>
     <string name="future_day">Future day</string>
     <string name="generate_alignment">Generate alignment</string>
@@ -344,8 +348,10 @@
     <string name="highlight_runs_ahead_of_the_audio">Highlight runs ahead of the audio</string>
     <string name="highlighted_text_is_not_what_is_spoken">Highlighted text is not what is spoken</string>
     <string name="hours">Hours</string>
+    <string name="how_is_this_said_in_the_book_say_it_to_yourself_then_press">How is this said in the book? Say it to yourself, then press Check.</string>
     <string name="how_many_phrases">How many phrases</string>
     <string name="how_practice_works">How practice works</string>
+    <string name="how_to_get_translations">How to get translations</string>
     <string name="i_know_it">I know it</string>
     <string name="ignore_words_cooldown">Ignore words cooldown</string>
     <string name="import_">Import</string>
@@ -380,16 +386,20 @@
     <string name="languages">Languages</string>
     <string name="larger_text">Larger text</string>
     <string name="later">Later</string>
+    <string name="lattice_medallion">Lattice medallion</string>
     <string name="learn">Learn</string>
+    <string name="learn_how">Learn how</string>
     <string name="learning">Learning</string>
     <string name="learning_d">Learning %1$d</string>
     <string name="learning_progress">Learning progress</string>
     <string name="learnt_58112dec">learnt</string>
     <string name="learnt_ea44d6cf">Learnt</string>
     <string name="learnt_phrases">Learnt phrases</string>
-    <string name="leather_books">Leather books</string>
+    <string name="leather_binding">Leather binding</string>
     <string name="level">Level</string>
     <string name="level_d_0550a6ba">Level %1$d, %2$s</string>
+    <string name="level_d_71b635ba">level %1$d</string>
+    <string name="level_d_d">level %1$d → %2$d</string>
     <string name="level_d_ec7cc183">Level %1$d</string>
     <string name="level_d_hours">Level %1$d · hours</string>
     <string name="level_d_to_d">Level %1$d to %2$d</string>
@@ -399,11 +409,11 @@
     <string name="library_changed_review_the_updated_matches_before_restoring">Library changed. Review the updated matches before restoring.</string>
     <string name="library_unavailable_d_please_try_again">Library unavailable (%1$d). Please try again.</string>
     <string name="license_and_attribution">License and attribution</string>
+    <string name="lined_page">Lined page</string>
     <string name="listen">Listen</string>
     <string name="listen_and_choose_a_translation_up_to_10_random_phrases">Listen and choose a translation. Up to 10 random phrases; progress is not saved.</string>
     <string name="listen_and_choose_the_meaning">Listen and choose the meaning</string>
     <string name="listen_now_add_book_text_later">Listen now; add book text later.</string>
-    <string name="listen_to_phrases">Listen to phrases</string>
     <string name="listen_to_the_phrase">Listen to the phrase</string>
     <string name="listen_to_the_result_and_review_uncertain_word_timings">Listen to the result and review uncertain word timings.</string>
     <string name="listen_to_your_book">Listen to your book</string>
@@ -437,8 +447,11 @@
     <string name="moved_on_d">Moved on · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later.</string>
     <string name="n_1_choose_files">1. Choose files</string>
+    <string name="n_1_sign_in_with_google">1. Sign in with Google</string>
+    <string name="n_2_apple_language_pack">2. Apple language pack</string>
     <string name="n_2_upload_artifacts">2. Upload artifacts</string>
     <string name="n_3_generate_alignment">3. Generate alignment</string>
+    <string name="n_3_your_own_translation">3. Your own translation</string>
     <string name="n_5_more_phrases">5 more phrases</string>
     <string name="new__6403f2b7">New</string>
     <string name="new__c2a6b03f">new</string>
@@ -455,10 +468,10 @@
     <string name="next">Next</string>
     <string name="next_page">Next page</string>
     <string name="next_period">Next period</string>
-    <string name="next_phrase_in">Next phrase in %1$s</string>
     <string name="next_phrase_ready_in">Next phrase ready in %1$s</string>
     <string name="next_repeat_in">Next repeat in %1$s.</string>
     <string name="next_task">Next task</string>
+    <string name="night_sky">Night sky</string>
     <string name="no_activity">No activity</string>
     <string name="no_books_available_please_try_again_later">No books available. Please try again later.</string>
     <string name="no_books_found">No books found</string>
@@ -492,6 +505,7 @@
     <string name="nothing_found">Nothing found</string>
     <string name="nothing_to_listen_to">Nothing to listen to</string>
     <string name="nothing_to_repeat_now">Nothing to repeat now</string>
+    <string name="nothing_to_repeat_now_next_phrase_in">Nothing to repeat now. Next phrase in %1$s.</string>
     <string name="novels">Novels</string>
     <string name="now_tap_a_word">Now tap a word</string>
     <string name="ok">OK</string>
@@ -509,16 +523,15 @@
     <string name="open_youtube">Open YouTube</string>
     <string name="opens_on_the_exam_website">Opens on the exam website.</string>
     <string name="ordinary_translation_into_russian_uses_apple_language_packs">Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI.</string>
+    <string name="ordinary_word_translation_into_russian_works_offline_with">Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages.</string>
     <string name="original">Original</string>
     <string name="original_exam_papers_with_interactive_tasks_and_recordings">Original exam papers with interactive tasks and recordings.</string>
     <string name="original_order">Original order</string>
-    <string name="ornate_cover">Ornate cover</string>
     <string name="other_works">Other works</string>
     <string name="overall_translation">Overall translation</string>
     <string name="part_d_of_d">Part %1$d of %2$d</string>
     <string name="part_of">Part of: %1$s</string>
     <string name="partly_synchronized">Partly synchronized</string>
-    <string name="partly_synchronized_needs_review">Partly synchronized · needs review</string>
     <string name="parts">Parts</string>
     <string name="parts_share_the_imported_media_file_splitting_requires_a">Parts share the imported media file. Splitting requires a timed SRT or WebVTT transcript.</string>
     <string name="paste_youtube_link">Paste YouTube link</string>
@@ -543,6 +556,7 @@
     <string name="phrases_d">Phrases: %1$d</string>
     <string name="phrases_join_practice_once_they_have_a_translation">Phrases join practice once they have a translation.</string>
     <string name="phrases_learned">Phrases learned</string>
+    <string name="phrases_need_a_russian_translation_before_practice_there">Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough.</string>
     <string name="phrases_selected">Phrases selected</string>
     <string name="phrases_you_missed_open_your_next_repeat_phrase_levels_are">Phrases you missed open your next repeat. Phrase levels are unchanged.</string>
     <string name="phrases_you_save_while_reading_appear_here_add_or_check_a">Phrases you save while reading appear here. Add or check a Russian translation, then start a practice round. Studied words from reading and card learning levels are tracked separately.</string>
@@ -609,13 +623,12 @@
     <string name="reading_vocabulary_is_still_updating_retry_when_it_is_ready">Reading vocabulary is still updating. Retry when it is ready.</string>
     <string name="reading_words">Reading words</string>
     <string name="reading_words_and_phrase_learning_are_counted_separately">Reading words and phrase learning are counted separately. Phrase and time history starts with this update. Backups preserve recorded history.</string>
-    <string name="ready">ready</string>
-    <string name="ready_d">Ready %1$d</string>
     <string name="ready_to_download">Ready to download</string>
     <string name="ready_to_read">Ready to read</string>
     <string name="ready_to_repeat_b5f69bc6">Ready to repeat</string>
     <string name="ready_to_repeat_e6e54bc0">ready to repeat</string>
     <string name="ready_to_upload">Ready to upload</string>
+    <string name="recall_the_original">Recall the original</string>
     <string name="recent">Recent</string>
     <string name="refresh">Refresh</string>
     <string name="refresh_context_translation">Refresh Context Translation</string>
@@ -681,7 +694,8 @@
     <string name="seconds">Seconds</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Select a shorter phrase or use less surrounding context.</string>
     <string name="selected_size">Selected size</string>
-    <string name="selected_text_and_bounded_context_are_sent_through_our">Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it.</string>
+    <string name="selected_text_and_bounded_context_are_sent_through_our_286ca01e">Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it.</string>
+    <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Selected text and bounded context are sent through our backend to OpenAI.</string>
     <string name="selected_word">Selected word</string>
     <string name="selection_end">Selection end</string>
     <string name="selection_start">Selection start</string>
@@ -696,6 +710,7 @@
     <string name="short_stories">Short stories</string>
     <string name="show">Show</string>
     <string name="show_or_hide_a_detailed_explanation_and_example_sentences">Show or hide a detailed explanation and example sentences</string>
+    <string name="show_the_whole_passage">Show the whole passage</string>
     <string name="show_tips">Show tips</string>
     <string name="show_whole_track">Show whole track</string>
     <string name="showing_the_10_most_recent_phrases">Showing the 10 most recent phrases</string>
@@ -748,6 +763,7 @@
     <string name="studied_from_read_texts_d">Studied from read texts (%1$s): %2$d</string>
     <string name="studied_reading_words">Studied reading words</string>
     <string name="studied_words">Studied words</string>
+    <string name="sunrise">Sunrise</string>
     <string name="swipe_left_wrong">Swipe left: Wrong</string>
     <string name="swipe_right_right">Swipe right: Right</string>
     <string name="switch_google_account">Switch Google account</string>
@@ -761,7 +777,6 @@
     <string name="tap_a_word_to_explore_its_meaning">Tap a word to explore its meaning.</string>
     <string name="tap_any_word_in_the_text_tap_neighbouring_words_to_build_a">Tap any word in the text. Tap neighbouring words to build a phrase. We will show you what you can do with it.</string>
     <string name="tap_play_in_the_video_to_continue_from_your_saved_position">Tap Play in the video to continue from your saved position.</string>
-    <string name="tap_the_card_to_reveal">Tap the card to reveal</string>
     <string name="tap_to_flip_the_card">Tap to flip the card</string>
     <string name="text">Text</string>
     <string name="text_follows_the_recording_scrolling_or_selecting_pauses">Text follows the recording. Scrolling or selecting pauses following; tap Follow audio to return to the current passage. Selecting text also pauses playback.</string>
@@ -789,6 +804,7 @@
     <string name="the_language_is_locked_after_marking_a_text_read">The language is locked after marking a text read.</string>
     <string name="the_media_has_no_valid_duration">The media has no valid duration.</string>
     <string name="the_new_text_replaces_the_current_text_and_resets_its">The new text replaces the current text and resets its reading position, completion and synchronization. Saved phrases, translations and studied words stay. Audio links on saved phrases will be cleared.</string>
+    <string name="the_original_is_hidden_until_you_check">The original is hidden until you check.</string>
     <string name="the_phrase_comes_back_at_the_start_of_your_next_repeat">The phrase comes back at the start of your next repeat.</string>
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">The phrase is saved. It joins practice once it has a translation.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">The phrase is saved. Its translation will be added later.</string>
@@ -834,6 +850,8 @@
     <string name="tips_will_appear_next_time_you_open_the_relevant_screens">Tips will appear next time you open the relevant screens.</string>
     <string name="title">Title</string>
     <string name="to_change_the_language_choose_subtitles_in_the_youtube">To change the language, choose subtitles in the YouTube player and capture again.</string>
+    <string name="to_repeat">to repeat</string>
+    <string name="to_repeat_d">To repeat %1$d</string>
     <string name="today">Today</string>
     <string name="token_saved_in_keychain">Token saved in Keychain</string>
     <string name="track">Track</string>
@@ -864,7 +882,9 @@
     <string name="translations_are_still_running_wait_until_they_finish_or">Translations are still running. Wait until they finish or turn off Auto translate to turn the page.</string>
     <string name="translations_in_progress">Translations in progress</string>
     <string name="translations_only">Translations only</string>
+    <string name="try_another_search">Try another search.</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT or EPUB · MP3, M4A, WAV or audio ZIP · 100 MB maximum prepared ZIP</string>
+    <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Type the translation yourself on the phrase page. The phrase then joins practice at once.</string>
     <string name="undo">Undo</string>
     <string name="unfinished_round">Unfinished round</string>
     <string name="unique_word_forms_d">Unique word forms: %1$d</string>
@@ -874,7 +894,6 @@
     <string name="unread_first">Unread first</string>
     <string name="unread_words_d">Unread words: %1$d</string>
     <string name="unsupported_library_backup_format_or_version">Unsupported library backup format or version.</string>
-    <string name="up_to_10_phrases_by_ear">Up to 10 phrases by ear</string>
     <string name="update_book">Update book</string>
     <string name="update_phrase_audio">Update phrase audio</string>
     <string name="update_subtitles">Update subtitles</string>
@@ -904,7 +923,6 @@
     <string name="what_does_the_phrase_mean">What does the phrase mean?</string>
     <string name="what_is_wrong">What is wrong?</string>
     <string name="what_moved_forward">What moved forward</string>
-    <string name="white_book">White book</string>
     <string name="whole_phrase">Whole phrase</string>
     <string name="without_synchronization">Without synchronization</string>
     <string name="word_explanations">Word explanations</string>
@@ -917,7 +935,6 @@
     <string name="wrong">Wrong</string>
     <string name="wrong_attempts">Wrong attempts</string>
     <string name="wrong_attempts_d">Wrong attempts: %1$d</string>
-    <string name="yellow_book">Yellow book</string>
     <string name="you_can_also_open_a_video_in_safari_enable_subtitles_and">You can also open a video in Safari, enable subtitles, and share it to Language Learner.</string>
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>

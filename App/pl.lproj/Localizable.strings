@@ -447,7 +447,6 @@
 "Synchronized" = "Zsynchronizowano";
 "Without synchronization" = "Bez synchronizacji";
 "Synchronization needs review" = "Synchronizacja wymaga sprawdzenia";
-"Partly synchronized · needs review" = "Częściowo zsynchronizowano · wymaga sprawdzenia";
 "Partly synchronized" = "Częściowo zsynchronizowano";
 "New" = "Nowe";
 "Learning" = "W nauce";
@@ -501,12 +500,12 @@
 "Uploaded cover" = "Przesłana okładka";
 "Upload cover" = "Prześlij okładkę";
 "Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically." = "Wbudowane okładki działają offline. Rozdziały używają okładki książki. Obraz o nazwie cover w ZIP jest wykrywany automatycznie.";
-"White book" = "Biała książka";
-"Leather books" = "Skórzane oprawy";
-"Dark book" = "Ciemna książka";
-"Ornate cover" = "Zdobiona okładka";
-"Yellow book" = "Żółta książka";
-"Books on a table" = "Książki na stole";
+"Lined page" = "Kartka w linie";
+"Leather binding" = "Skórzana oprawa";
+"Night sky" = "Nocne niebo";
+"Lattice medallion" = "Medalion na kratce";
+"Sunrise" = "Wschód słońca";
+"Bookshelf" = "Półka z książkami";
 "Choose a valid cover image under 16 MiB." = "Wybierz prawidłowy obraz okładki mniejszy niż 16 MiB.";
 "Could not prepare cover image." = "Nie udało się przygotować okładki.";
 "Share of saved phrases in this language" = "Udział zapisanych fraz w tym języku";
@@ -565,7 +564,6 @@
 
 // Reader and practice controls
 "Tap to flip the card" = "Stuknij, aby odwrócić kartę";
-"Tap the card to reveal" = "Stuknij kartę, aby zobaczyć odpowiedź";
 "Swipe left: Wrong" = "W lewo — źle";
 "Swipe right: Right" = "W prawo — dobrze";
 "Smaller text" = "Mniejszy tekst";
@@ -847,8 +845,6 @@
 "Add a note" = "Dodaj notatkę";
 "Add phrases from your books" = "Dodawaj frazy ze swoich książek";
 "Add resting phrases" = "Dodaj odpoczywające frazy";
-"Answer saved" = "Odpowiedź zapisana";
-"Automatic translation is not available for this language. Enter your own translation." = "Dla tego języka nie ma automatycznego tłumaczenia. Wpisz własne tłumaczenie.";
 "Back to these · %d" = "Wrócimy do nich · %d";
 "By ear" = "Ze słuchu";
 "Context breakdown" = "Analiza w kontekście";
@@ -866,12 +862,10 @@
 "Its learning progress is deleted too." = "Postęp nauki również zostanie usunięty.";
 "Learning %d" = "W nauce: %d";
 "Listen and choose the meaning" = "Posłuchaj i wybierz znaczenie";
-"Listen to phrases" = "Słuchaj fraz";
 "Mark as learnt" = "Oznacz jako nauczoną";
 "More" = "Więcej";
 "Moved on · %d" = "Postęp · %d";
 "New phrase · remember it" = "Nowa fraza · zapamiętaj ją";
-"Next phrase in %@" = "Następna fraza za %@";
 "Next repeat in %@." = "Następna powtórka za %@.";
 "No phrases are due right now" = "Teraz nie ma nic do powtórki";
 "No phrases in progress" = "Brak fraz w nauce";
@@ -886,10 +880,12 @@
 "Phrases are waiting for a translation" = "Frazy czekają na tłumaczenie";
 "Phrases join practice once they have a translation." = "Frazy trafią do powtórek, gdy będą miały tłumaczenie.";
 "Phrases you missed open your next repeat. Phrase levels are unchanged." = "Pominięte frazy rozpoczną następną powtórkę. Poziomy fraz się nie zmieniły.";
-"Ready %d" = "Gotowe: %d";
 "Repeat %d phrases" = "Powtórz frazy: %d";
 "Repeat intervals" = "Odstępy powtórek";
 "Repeat phrases" = "Powtórz frazy";
+"To repeat %d" = "Do powtórki: %d";
+"to repeat" = "do powtórki";
+"Nothing to repeat now. Next phrase in %@." = "Na razie nie ma nic do powtórki. Następna fraza za %@.";
 "Save a few more translated phrases to listen offline, or set up contextual translation." = "Zapisz jeszcze kilka fraz z tłumaczeniem, aby słuchać offline, lub skonfiguruj tłumaczenie kontekstowe.";
 "Save new phrases while reading to keep practising." = "Zapisuj nowe frazy podczas czytania, aby dalej ćwiczyć.";
 "Share" = "Udostępnij";
@@ -901,7 +897,6 @@
 "The phrase is saved. It joins practice once it has a translation." = "Fraza zapisana. Trafi do powtórek, gdy pojawi się tłumaczenie.";
 "Translate now" = "Przetłumacz teraz";
 "Translation will appear later" = "Tłumaczenie pojawi się później";
-"Up to 10 phrases by ear" = "Do 10 fraz ze słuchu";
 "What does the phrase mean?" = "Co znaczy ta fraza?";
 "about %d min" = "około %d min";
 "check in %@" = "sprawdzenie za %@";
@@ -910,7 +905,6 @@
 "learnt" = "nauczona";
 "new" = "nowa";
 "new %d of %d" = "nowa %d z %d";
-"ready" = "gotowa";
 "ready to repeat" = "gotowa do powtórki";
 "repeat in %@" = "powtórka za %@";
 "waits for a translation" = "czeka na tłumaczenie";
@@ -1002,3 +996,28 @@
 "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Tekst książek, audio, napisy i synchronizacje nie są uwzględnione. Na nowym telefonie zaloguj się ponownie na konto.";
 "Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI." = "Zwykłe tłumaczenie na rosyjski korzysta z pakietów językowych Apple. Pierwsze żądanie może wymagać ich pobrania. Analiza kontekstu w chmurze jest opcjonalna, wymaga zalogowania na konto i przesyła zaznaczoną frazę z ograniczonym kontekstem przez nasz serwer do OpenAI.";
 "You have used all free contextual translation requests." = "Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.";
+
+// New user flow: free shelf, translation help, learning card
+"Adding to library…" = "Dodawanie do biblioteki…";
+"Free books" = "Darmowe książki";
+"Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome." = "Każda książka tutaj ma audio i zsynchronizowany tekst. Lista darmowych książek będzie się powiększać, a własne książki można dodać w każdej chwili.";
+"Try another search." = "Spróbuj innego zapytania.";
+"How to get translations" = "Jak uzyskać tłumaczenia";
+"Learn how" = "Jak uzyskać";
+"Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Do ćwiczeń fraza potrzebuje tłumaczenia na rosyjski. Można je uzyskać na trzy sposoby, wystarczy dowolny.";
+"Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.";
+"1. Sign in with Google" = "1. Zaloguj się przez Google";
+"Selected text and bounded context are sent through our backend to OpenAI." = "Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI.";
+"Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Zwykłe tłumaczenie słów na rosyjski wykonuje Apple Translate bez internetu. Przy pierwszej potrzebie iOS zaproponuje pobranie języka; można go też dodać ręcznie: Ustawienia iOS → Aplikacje → Tłumacz → Pobrane języki.";
+"2. Apple language pack" = "2. Pakiet językowy Apple";
+"Type the translation yourself on the phrase page. The phrase then joins practice at once." = "Wpisz tłumaczenie samodzielnie na stronie frazy. Fraza od razu trafi do ćwiczeń.";
+"3. Your own translation" = "3. Własne tłumaczenie";
+"Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own." = "Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zaloguj się, aby uzyskać tłumaczenie kontekstowe, lub wpisz własne.";
+"Recall the original" = "Przypomnij sobie oryginał";
+"How is this said in the book? Say it to yourself, then press Check." = "Jak to brzmi w książce? Powiedz to sobie w myślach, a potem naciśnij „Sprawdź”.";
+"Did you remember it?" = "Udało się przypomnieć?";
+"The original is hidden until you check." = "Oryginał jest ukryty do sprawdzenia.";
+"Show the whole passage" = "Pokaż cały fragment";
+"level %d" = "poziom %d";
+"level %d → %d" = "poziom %d → %d";
+"Contextual translation needs a signed-in account." = "Tłumaczenie kontekstowe wymaga zalogowania.";

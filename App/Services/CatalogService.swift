@@ -62,6 +62,9 @@ extension Error {
     var downloading: Set<String> = []
     var error: String?
     var legacyError: String?
+    /// False for guests and ordinary accounts: they see the free shelf only, and the operator catalog is not requested.
+    /// Starts false so a guest never sees the operator shelves flash before the first reload.
+    private(set) var hasOperatorAccess = false
     private var automatic: Set<String> = []
     private var polling = false
     private let service = CloudAlignmentService()
@@ -70,17 +73,25 @@ extension Error {
     private let cache: CatalogCache
     private let directory: URL
     private let now: @Sendable () -> Date
+    private let operatorAccess: @MainActor @Sendable () async -> Bool
     private var snapshot = CatalogSnapshot()
     private var restored = false
     private var stateURL: URL { directory.appending(path: "catalog-imports.json") }
 
     init(browser: (any CatalogBrowsing)? = nil, cache: CatalogCache = CatalogCache(),
-         directory: URL = CloudAlignmentFiles.root, now: @escaping @Sendable () -> Date = { Date() }) {
+         directory: URL = CloudAlignmentFiles.root, now: @escaping @Sendable () -> Date = { Date() },
+         operatorAccess: @escaping @MainActor @Sendable () async -> Bool = { await AccountModel.shared.hasOperatorAccess() }) {
         self.browser = browser ?? CatalogBrowser(service: service, library: legacy)
         self.cache = cache; self.directory = directory; self.now = now
         #if DEBUG
+        if CatalogNavigationUIFixture.enabled { self.operatorAccess = { true } } else { self.operatorAccess = operatorAccess }
+        #else
+        self.operatorAccess = operatorAccess
+        #endif
+        #if DEBUG
         if CatalogNavigationUIFixture.enabled {
             snapshot = CatalogNavigationUIFixture.snapshot
+            hasOperatorAccess = true
             books = snapshot.catalog; pending = CatalogNavigationUIFixture.requests
             restored = true
             return
@@ -96,10 +107,12 @@ extension Error {
         guard !loading else { return }
         loading = true; error = nil; legacyError = nil
         defer { loading = false }
+        hasOperatorAccess = await operatorAccess()
         if !restored {
-            if let saved = await cache.load() { snapshot = saved; display() }
+            if let saved = await cache.load() { snapshot = saved }
             restored = true
         }
+        display()
         guard !Task.isCancelled else { return }
         let date = now()
         async let catalogChanged = refreshCatalog(force: force, at: date)
@@ -108,9 +121,11 @@ extension Error {
         if changed.0 || changed.1 { await cache.save(snapshot) }
     }
     private func display(catalog: [CatalogBook]? = nil) {
-        books = snapshot.ready.map(CatalogBook.ready) + (catalog ?? snapshot.catalog)
+        books = snapshot.ready.map(CatalogBook.ready) + (hasOperatorAccess ? (catalog ?? snapshot.catalog) : [])
     }
     private func refreshCatalog(force: Bool, at date: Date) async -> Bool {
+        // The catalog routes answer only operators; asking as a guest would just show "sign in" errors.
+        guard hasOperatorAccess else { return false }
         guard force || !CatalogSnapshot.isFresh(snapshot.catalogDate, at: date) else { return false }
         var collected: [CatalogBook] = [], cursor: String?, seen: Set<String> = []
         let showPages = snapshot.catalogDate == nil
@@ -137,7 +152,7 @@ extension Error {
             try Task.checkCancellation()
             snapshot.ready = ready; snapshot.readyDate = date
             // Preserve already visible first-load pages while the catalog is still arriving.
-            books = ready.map(CatalogBook.ready) + books.filter { $0.prepared == nil }
+            books = ready.map(CatalogBook.ready) + (hasOperatorAccess ? books.filter { $0.prepared == nil } : [])
             return true
         } catch where error.isCancellation { return false }
         catch { if !Task.isCancelled { legacyError = error.localizedDescription }; return false }

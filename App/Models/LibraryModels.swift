@@ -173,8 +173,9 @@ struct TranscriptDocument: Sendable {
         if tracks.isEmpty { return segments.contains { $0.start != nil } ? "Synchronized" : "Without synchronization" }
         switch BookSynchronizationState.resolve(tracks) {
         case .synced: return "Synchronized"
-        case .reviewRequired: return "Synchronization needs review"
-        case .partlySynced(let review): return review ? "Partly synchronized · needs review" : "Partly synchronized"
+        // Review flags from alignment stay in Book files (⋮ menu); the learner reports a sync issue from the player.
+        case .reviewRequired: return "Synchronized"
+        case .partlySynced: return "Partly synchronized"
         case .untimed: return "Without synchronization"
         }
     }

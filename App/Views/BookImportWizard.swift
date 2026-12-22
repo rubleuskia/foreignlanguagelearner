@@ -207,7 +207,7 @@ struct BookImportView: View {
             .scrollContentBackground(.hidden)
             .background(BookLibraryDesign.background)
             .tint(Theme.accent)
-            .environment(\.editMode, .constant(step == 2 ? .active : .inactive))
+            .environment(\.editMode, .constant(step == 2 && result == nil ? .active : .inactive))
             .disabled(working)
             .navigationTitle(AppLanguage.text(item == nil ? "Add book" : "Update book"))
             .toolbar {

@@ -2,17 +2,17 @@ import SwiftUI
 import SwiftData
 
 struct BuiltinLibraryView: View {
-    private struct Archive: Identifiable { let id = UUID(); let url: URL; let book: LibraryBook }
+    private enum Activity: Equatable { case downloading, importing }
     @Environment(\.modelContext) private var context
     @Query private var items: [LearningItem]
     @State private var service = BuiltinLibraryService()
     @State private var books: [LibraryBook] = []
     @State private var selected: LibraryBook?
+    @State private var activity: Activity = .downloading
     @State private var loading = false
     @State private var error: String?
-    @State private var archive: Archive?
-    @State private var downloadedURL: URL?
     @State private var openingBook: LearningItem?
+    @State private var openingReader: LearningItem?
     /// The first-run book: listed first and marked as the place to start the tutorial.
     var featuredBookID: String? = nil
     private var ordered: [LibraryBook] {
@@ -48,12 +48,14 @@ struct BuiltinLibraryView: View {
                                 .buttonStyle(.borderless)
                                 .accessibilityIdentifier("builtin.open.\(book.id)")
                         } else if selected?.id == book.id {
-                            ProgressView("Downloading and verifying…")
-                            Button("Cancel", role: .cancel) { selected = nil }.buttonStyle(.borderless)
+                            ProgressView(AppLanguage.text(activity == .downloading ? "Downloading and verifying…" : "Adding to library…"))
+                            if activity == .downloading {
+                                Button("Cancel", role: .cancel) { selected = nil }.buttonStyle(.borderless)
+                            }
                         } else {
                             Button("Download", systemImage: "arrow.down.circle") { selected = book }
                                 .buttonStyle(.borderless)
-                                .disabled(selected != nil || archive != nil)
+                                .disabled(selected != nil)
                                 .accessibilityIdentifier("builtin.download.\(book.id)")
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -63,27 +65,32 @@ struct BuiltinLibraryView: View {
         .listStyle(.plain).scrollContentBackground(.hidden)
         .background(Theme.background)
         .navigationDestination(item: $openingBook) { BookDetailView(item: $0) }
+        .navigationDestination(item: $openingReader) { item in
+            if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
+            else { BookReaderView(item: item).id(item.resourceRevision) }
+        }
         .navigationTitle("Built-in library")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await reload() } }.disabled(loading || selected != nil) }
         .task { await reload() }
         .task(id: selected?.id) {
             guard let book = selected else { return }
-            error = nil
+            error = nil; activity = .downloading
             do {
                 let url = try await service.download(book)
-                guard !Task.isCancelled else { try? FileManager.default.removeItem(at: url); return }
-                downloadedURL = url; archive = Archive(url: url, book: book); selected = nil
+                defer { try? FileManager.default.removeItem(at: url) }
+                guard !Task.isCancelled else { return }
+                // The free book goes straight into the library, as the catalog does: the wizard is for the learner's own files.
+                activity = .importing
+                let item = try await CatalogImporter.commit(url, book: .ready(book), context: context)
+                selected = nil
+                openingReader = item
             } catch is CancellationError { }
             catch {
                 if !Task.isCancelled { self.error = error.localizedDescription; selected = nil }
             }
         }
-        .sheet(item: $archive, onDismiss: {
-            if let downloadedURL { try? FileManager.default.removeItem(at: downloadedURL) }
-            downloadedURL = nil
-        }) { value in BookImportView(suppliedArchive: value.url, libraryBook: value.book) }
-        .onDisappear { selected = nil }
+        .onDisappear { if activity == .downloading { selected = nil } }
     }
     private func reload() async {
         loading = true; error = nil

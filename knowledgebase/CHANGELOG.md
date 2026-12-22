@@ -1,3 +1,46 @@
+## 2026-12-22 — New user flow: first-run blockers and rough edges (decisions recorded in DECISIONS.md)
+
+Found by walking the whole first run on a clean simulator as a guest (`docs/NEW_USER_FLOW_REVIEW.md`).
+
+- Fix: after "Add book" the wizard's "Start reading" link did not react: the form's edit mode stayed active on
+  the result screen, which disables navigation links.
+- Change: downloading a free book from the built-in library adds it to the library in one step, as Catalog does,
+  and opens the reader; the import wizard is only for the learner's own files. The row shows "Downloading and
+  verifying…" then "Adding to library…".
+- Change: Catalog no longer asks the operator catalog as a guest or ordinary account (it answered only with
+  "sign in" errors). Those accounts see the free shelf with a short note and "Add your own book"; genre chips
+  and the operator error are operator-only. `CatalogModel` takes an `operatorAccess` check (tests inject it).
+- Change: the six bundled covers are now original generated illustrations (bookshelf, lined page, leather binding,
+  night sky, lattice medallion, sunrise) instead of watermarked Unsplash+ previews; filenames are unchanged, so
+  saved books keep their cover. The picker's selection colour follows the theme accent.
+- Fix: the guided tour's last "Done" finishes the stage at once instead of 700 ms later, so a word tapped right
+  after it starts the selection stage; the "Now tap a word" popover is anchored near the top of the text and is
+  no longer cut by the screen bottom.
+- Change: Play from the start of a chapter jumps to the first timed sentence when the recording opens with more
+  than three seconds of untimed narration (Mały Książę: 40 s of credits), so the highlight appears at once.
+- Change: `resourceStatus` no longer says "Synchronization needs review" / "needs review" to the learner; the review
+  flag stays in Book files (⋮ menu), and the player's sync report button is the learner's action.
+- Change: the practice card says what is asked ("Recall the original … then press Check"), the hidden half is an
+  accent-washed area, Check is the primary button, and a tap anywhere on the page reveals the answer. The
+  translation and the original are set in a serif sized by their length (`Theme.phraseSerif`), so a saved sentence
+  no longer fills half the screen or breaks words; the saved passage shows three lines with "Show the whole
+  passage". The progress line runs the full width under the toolbar. After an answer the toast says what happened
+  ("Right · level 2 → 3 · repeat in 2 d") instead of "Answer saved". A guest's "Generate context translation"
+  leads to the translation help instead of a red configuration error.
+- Change (Dictionary): "Listen to phrases" is hidden from the interface (`ListeningPracticeView` stays in the code);
+  "Repeat N phrases" is one large accent button with the reason under it when nothing is due ("Nothing to repeat
+  now. Next phrase in 2 h."); the level counts carry the level names (New, Learning, Familiar, Learnt) so the dots
+  are explained; the per-row status reads "to repeat" instead of "ready", and a learnt phrase whose check is due
+  says "check is due". The "Ready N" filter became "To repeat N".
+- Change: a "How to get translations" screen (sign in with Google and switch cloud analysis on, Apple language pack,
+  your own translation) replaces the trips to Settings from the toast after saving a phrase, from Explain and from
+  a phrase without a translation. An unsupported Apple pair no longer offers "Translate now".
+- Android: `tools/android-strings` regenerated for the changed strings (no Android code change).
+- Tests: unit tests for the synchronous tour finish and the guest catalog; a UI test for the guest catalog shelf;
+  the catalog loading tests inject operator access. All 345 unit tests pass. UI suites run on the simulator: onboarding, built-in library,
+  library, account, catalog, selection-audio, native-design, activity, interface-language and word-explanation
+  (one native-design test failed once while another simulator was under load and passed twice on its own).
+
 ## 2026-12-22 — Android app, phase 0: Gradle skeleton, shell, strings, profiles, CI (decision recorded in DECISIONS.md)
 
 - Android: new `android/` Gradle project (Kotlin 2.2, AGP 8.13, Hilt, Compose BOM with Material 3, Navigation

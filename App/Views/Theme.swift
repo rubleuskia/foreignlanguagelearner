@@ -59,6 +59,19 @@ enum Theme {
         .system(style, design: .serif, weight: weight)
     }
 
+    /// Serif sized by the phrase: a word gets the large size, a sentence a smaller one, so a saved sentence never
+    /// fills half the screen and no long word is broken across lines. `prominent` is the card's leading text.
+    static func phraseSerif(_ text: String, prominent: Bool) -> Font {
+        let longestWord = text.split(whereSeparator: \.isWhitespace).map(\.count).max() ?? 0
+        let style: Font.TextStyle = switch (text.count, longestWord) {
+        case (...28, ...12): prominent ? .largeTitle : .title
+        case (...70, ...16): prominent ? .title : .title2
+        case (...160, _): prominent ? .title2 : .title3
+        default: prominent ? .title3 : .body
+        }
+        return serif(style)
+    }
+
     private static func dynamic(light: UInt32, dark: UInt32,
                                 highLight: UInt32? = nil, highDark: UInt32? = nil) -> UIColor {
         UIColor { traits in

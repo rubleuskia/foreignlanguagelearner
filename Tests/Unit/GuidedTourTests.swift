@@ -1,0 +1,52 @@
+import XCTest
+@testable import ForeignLanguageLearner
+
+@MainActor final class GuidedTourTests: XCTestCase {
+    private func defaults() throws -> UserDefaults {
+        let name = "tour-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    /// Done on the last step must finish the stage before the learner's next tap: the selection stage starts
+    /// only when the reader stage is already recorded as completed.
+    func testDoneOnTheLastStepCompletesTheStageAtOnce() async throws {
+        let defaults = try defaults()
+        let tour = GuidedTour(defaults: defaults)
+        for step in [TourStep.play, .position, .text] { tour.register(step, visible: true) }
+        tour.start(.reader)
+        XCTAssertEqual(tour.stage, .reader)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(tour.current, .play)
+        tour.next()
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(tour.current, .position)
+        tour.next()
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(tour.current, .text)
+        XCTAssertEqual(tour.position?.index, 3)
+        XCTAssertEqual(tour.position?.count, 3)
+        tour.next()
+        XCTAssertTrue(tour.isCompleted(.reader), "finished synchronously, without the popover delay")
+        XCTAssertNil(tour.stage)
+        XCTAssertNil(tour.current)
+        XCTAssertTrue(defaults.bool(forKey: OnboardingStep.reading.key))
+        tour.register(.add, visible: true)
+        tour.start(.selection)
+        XCTAssertEqual(tour.stage, .selection, "the next stage can start right after Done")
+        tour.cancel()
+    }
+
+    func testSkipAndCompletedStagesDoNotStartAgain() throws {
+        let defaults = try defaults()
+        let tour = GuidedTour(defaults: defaults)
+        tour.register(.play, visible: true)
+        tour.start(.reader)
+        tour.skipAll()
+        XCTAssertNil(tour.stage)
+        XCTAssertFalse(tour.isAllowed)
+        tour.start(.selection)
+        XCTAssertNil(tour.stage)
+    }
+}

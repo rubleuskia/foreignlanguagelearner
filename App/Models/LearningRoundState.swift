@@ -295,6 +295,7 @@ struct LearningAnswerUndo {
     let expiresAt: Date
     var previousLevelChangedAt: Date? = nil
     var savedLevelChangedAt: Date? = nil
+    var right = true
 
     @MainActor
     func restore(entry: DictionaryEntry, round: inout LearningRoundState,

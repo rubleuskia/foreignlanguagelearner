@@ -64,6 +64,11 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 
 ## Backend and content
 
+- [x] **Replace the watermarked bundled covers.** (2026-12-22: the six JPEGs in `App/Resources/Covers` were
+  Unsplash+ preview photographs with tiled watermarks, visible on every book card; they are now original
+  illustrations drawn by a script, with no third-party licence. If photographic covers are wanted later,
+  license them first and keep the filenames, which are stored identifiers.)
+
 - [ ] Paid service, if it ships in the first release: there is no paid service in the code any more
   (the unreleased subscription backend was removed). Design it anew on the shared account backend:
   App Store Connect products, StoreKit purchase and restore, server-side verification and per-account

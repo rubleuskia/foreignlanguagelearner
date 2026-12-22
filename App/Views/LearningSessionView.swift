@@ -43,6 +43,9 @@ struct LearningSessionView: View {
     @State private var openedAudioIdentity: PhraseAudioSource.Identity?
     @AppStorage(LearningSwipeHint.shownCountKey) private var swipeHintShownCount = 0
     @State private var swipeHintPresentationID: UUID?
+    /// The card whose saved passage is shown in full; other cards show three lines.
+    @State private var expandedContextID: UUID?
+    @State private var showingTranslationHelp = false
 
     private var eligibleEntries: [DictionaryEntry] { LearningRoundPool.entries(from: allEntries, ignoreCooldown: ignoreCooldown) }
     private var roundPool: [DictionaryEntry] {
@@ -81,10 +84,11 @@ struct LearningSessionView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let pendingUndo {
                     HStack(spacing: 12) {
-                        Text("Answer saved")
+                        Text(answerStatus(pendingUndo))
                             .font(.subheadline)
                             .foregroundStyle(Theme.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("learn.answer-status")
                         Button("Undo", systemImage: "arrow.uturn.backward", action: undoAnswer)
                             .font(.subheadline.weight(.semibold))
                             .tint(Theme.accent)
@@ -152,6 +156,12 @@ struct LearningSessionView: View {
         }
         .interactiveDismissDisabled()
         .sheet(item: $detailEntry) { entry in DictionaryEntryDetailView(entry: entry) }
+        .sheet(isPresented: $showingTranslationHelp) {
+            NavigationStack {
+                TranslationHelpView()
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
+            }
+        }
         .onChange(of: previewRound?.currentPresentationID ?? round?.currentPresentationID) { _, _ in contextual.cancelCurrentRequest() }
         .onChange(of: revealed) { _, isRevealed in
             guard isRevealed, previewRound == nil, let id = round?.currentPresentationID,
@@ -177,29 +187,48 @@ struct LearningSessionView: View {
         .accessibilityIdentifier("learn.empty")
     }
 
-    /// One thin line and a count, in place of the old text block above the card.
+    /// The count in the title; the progress line itself runs the full width under the toolbar.
     @ViewBuilder private var progressHeader: some View {
         if let previewRound {
-            HStack(spacing: 10) {
-                BookProgressBar(value: Double(previewRound.reviewedCount) / Double(max(1, previewRound.selectedIDs.count)))
-                    .frame(width: 120)
-                Text(AppLanguage.format("new %d of %d", previewRound.reviewedCount + 1, previewRound.selectedIDs.count))
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("learn.preview-progress")
-            }
+            Text(AppLanguage.format("new %d of %d", previewRound.reviewedCount + 1, previewRound.selectedIDs.count))
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("learn.preview-progress")
         } else if let round, !round.isComplete {
-            HStack(spacing: 10) {
-                BookProgressBar(value: Double(round.rightAttemptCount) / Double(max(1, round.totalSelectedCount)))
-                    .frame(width: 120)
-                Text(AppLanguage.format("%d of %d", round.rightAttemptCount, round.totalSelectedCount))
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityValue(AppLanguage.format("Wrong attempts: %d", round.wrongAttemptCount))
-            .accessibilityIdentifier("learn.completed")
+            Text(AppLanguage.format("%d of %d", round.rightAttemptCount, round.totalSelectedCount))
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityValue(AppLanguage.format("Wrong attempts: %d", round.wrongAttemptCount))
+                .accessibilityIdentifier("learn.completed")
         }
+    }
+
+    private var progressValue: Double? {
+        if let previewRound { return Double(previewRound.reviewedCount) / Double(max(1, previewRound.selectedIDs.count)) }
+        if let round, !round.isComplete { return Double(round.rightAttemptCount) / Double(max(1, round.totalSelectedCount)) }
+        return nil
+    }
+
+    /// Full-width progress under the toolbar, so the round's length is visible at a glance.
+    @ViewBuilder private var progressLine: some View {
+        if let progressValue {
+            BookProgressBar(value: progressValue, color: Theme.accent)
+                .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 8)
+                .background(NativeDesign.page)
+        }
+    }
+
+    /// What the answer did to the phrase: the level it moved to and when it comes back.
+    private func answerStatus(_ undo: LearningAnswerUndo) -> String {
+        var parts = [AppLanguage.text(undo.right ? "Right" : "Wrong")]
+        parts.append(undo.savedLevel == undo.previousLevel
+                     ? AppLanguage.format("level %d", undo.savedLevel)
+                     : AppLanguage.format("level %d → %d", undo.previousLevel, undo.savedLevel))
+        if let entry = allEntries.first(where: { $0.id == undo.entryID }),
+           let wait = LearningCooldown.remainingTime(entry), wait > 0 {
+            parts.append(AppLanguage.format("repeat in %@", DueText.short(seconds: wait)))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func questionView(_ entry: DictionaryEntry, round: LearningRoundState?,
@@ -211,6 +240,19 @@ struct LearningSessionView: View {
                         .themeEyebrow()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("learn.preview-label")
+                } else if !revealed {
+                    // The task, said plainly: recall the original from the translation, then check.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Recall the original").themeEyebrow()
+                        Text("How is this said in the book? Say it to yourself, then press Check.")
+                            .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("learn.recall-prompt")
+                } else {
+                    Text("Did you remember it?")
+                        .themeEyebrow()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if preview == nil, revealed, let round, showsSwipeHint(for: round) {
@@ -232,7 +274,7 @@ struct LearningSessionView: View {
 
                 HStack(alignment: .center, spacing: 16) {
                     Text(entry.translationText ?? "")
-                        .font(Theme.serif(.largeTitle))
+                        .font(Theme.phraseSerif(entry.translationText ?? "", prominent: true))
                         .foregroundStyle(Theme.textPrimary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -254,7 +296,7 @@ struct LearningSessionView: View {
                     Divider().overlay(Theme.divider)
                     HStack(alignment: .center, spacing: 16) {
                         Text(entry.text)
-                            .font(Theme.serif(.title))
+                            .font(Theme.phraseSerif(entry.text, prominent: false))
                             .foregroundStyle(Theme.textPrimary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -265,15 +307,38 @@ struct LearningSessionView: View {
                     }
                     phraseAudio(for: entry)
                     if let contextText = entry.contextText {
-                        Text(highlightedContext(contextText, entry: entry))
-                            .font(Theme.serif(.body))
-                            .lineSpacing(4)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .textSelection(.enabled)
-                            .accessibilityIdentifier("learn.source-context")
+                        // Three lines by default: a long saved passage must not push the answer off the screen.
+                        let presentationID = preview?.currentPresentationID ?? round?.currentPresentationID
+                        let expanded = expandedContextID == presentationID || contextText.count <= 140
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(highlightedContext(contextText, entry: entry))
+                                .font(Theme.serif(.body))
+                                .lineSpacing(4)
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(expanded ? nil : 3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                                .accessibilityIdentifier("learn.source-context")
+                            if !expanded {
+                                Button("Show the whole passage") { expandedContextID = presentationID }
+                                    .font(.subheadline)
+                                    .accessibilityIdentifier("learn.context-more")
+                            }
+                        }
                     }
                     contextTranslation(for: entry)
+                }
+                if preview == nil, !revealed {
+                    // The hidden half of the card: where the original will appear, and what to do meanwhile.
+                    VStack(spacing: 8) {
+                        Image(systemName: "questionmark").font(.title2.weight(.semibold))
+                        Text("The original is hidden until you check.")
+                            .font(.subheadline).multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 110)
+                    .background(Theme.accentWash, in: RoundedRectangle(cornerRadius: 16))
+                    .accessibilityHidden(true)
                 }
                 if let preview, dynamicTypeSize.isAccessibilitySize {
                     previewActions(entry, preview: preview)
@@ -281,13 +346,18 @@ struct LearningSessionView: View {
             }
             .frame(maxWidth: 620)
             .padding(24)
-            .background(NativeDesign.page, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
+            .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: NativeDesign.cornerRadius).stroke(Theme.divider))
             .contentShape(RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
             .onTapGesture { if !revealed { revealed = true } }
             .padding(20)
             .frame(maxWidth: .infinity)
         }
         .background(NativeDesign.page)
+        .safeAreaInset(edge: .top, spacing: 0) { progressLine }
+        // A tap anywhere on the page, not only on the card, reveals the answer.
+        .contentShape(Rectangle())
+        .onTapGesture { if !revealed { revealed = true } }
         .modifier(LearningSwipeModifier(enabled: preview == nil && revealed && round != nil) { right in
             guard let round else { return }
             answer(entry, presentationID: round.currentPresentationID, right: right)
@@ -298,10 +368,11 @@ struct LearningSessionView: View {
                 if !dynamicTypeSize.isAccessibilitySize { previewActions(entry, preview: preview) }
             } else if !revealed {
                 Button { revealed = true } label: {
-                    Label("Tap the card to reveal", systemImage: "hand.tap")
+                    Label("Check", systemImage: "eye")
+                        .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }
-                .nativeSecondaryAction()
+                .nativePrimaryAction()
                 .accessibilityIdentifier("learn.check")
                 .bottomActionBar()
             } else if let round {
@@ -402,10 +473,15 @@ struct LearningSessionView: View {
             if contextual.status == .translatingContext {
             HStack { ProgressView(); Text("Generating context translation…") }
             } else {
-                if case .failed(let message) = contextual.status {
+                if contextual.needsSetup {
+                    Text("Contextual translation needs a signed-in account.")
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    Button("How to get translations", systemImage: "questionmark.circle") { showingTranslationHelp = true }
+                        .accessibilityIdentifier("learn.translation-help")
+                } else if case .failed(let message) = contextual.status {
                     Text(AppLanguage.text(message)).foregroundStyle(.red)
                 }
-                if entry.contextTranslationText == nil || entry.contextSelectedTranslationText == nil
+                if !contextual.needsSetup, entry.contextTranslationText == nil || entry.contextSelectedTranslationText == nil
                     || contextual.status != .idle {
                     Button("Generate context translation", systemImage: "character.book.closed") {
                         contextual.translateContext(for: entry, context: context,
@@ -554,10 +630,10 @@ struct LearningSessionView: View {
                             Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
                                 .font(.title3.weight(.semibold))
                                 .frame(width: 44, height: 44)
-                                .background(Color.accentColor.opacity(0.12), in: Circle())
+                                .background(Theme.accentWash, in: Circle())
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(Theme.accent)
                         .accessibilityLabel(playback.isPlaying ? source.pauseLabel : source.playLabel)
                         .accessibilityIdentifier("learn.play-audio")
                     }
@@ -591,7 +667,7 @@ struct LearningSessionView: View {
                 }
             }
             .padding(12)
-            .background(Color.accentColor.opacity(0.05), in: RoundedRectangle(cornerRadius: 18))
+            .background(Theme.divider.opacity(0.35), in: RoundedRectangle(cornerRadius: 18))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("learn.audio-panel")
         }
@@ -668,7 +744,7 @@ struct LearningSessionView: View {
             pendingUndo = LearningAnswerUndo(entryID: entry.id, previousLevel: previousLevel,
                 savedLevel: entry.learningLevel, previousRound: previousRound,
                 answeredRound: updatedRound, expiresAt: .now.addingTimeInterval(3),
-                previousLevelChangedAt: previousDate, savedLevelChangedAt: entry.levelChangedAt)
+                previousLevelChangedAt: previousDate, savedLevelChangedAt: entry.levelChangedAt, right: right)
             round = updatedRound
             LearningRoundCheckpoint.save(updatedRound)
             revealed = false

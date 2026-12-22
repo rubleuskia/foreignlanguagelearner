@@ -101,7 +101,7 @@ private struct ReaderSelectionDockModifier: ViewModifier {
             }
             .sheet(isPresented: $model.showsTranslationSettings) {
                 NavigationStack {
-                    ContextualTranslationSettingsView()
+                    TranslationHelpView()
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Close") { model.showsTranslationSettings = false }
@@ -366,7 +366,7 @@ private struct ReaderDictionaryToast: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if needsSetup {
-                Button("Settings") {
+                Button("Learn how") {
                     model.toast = nil
                     model.showsTranslationSettings = true
                 }

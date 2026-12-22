@@ -3,7 +3,7 @@ import SwiftData
 import Translation
 
 /// The dictionary is a reference: search, a status filter and phrases grouped by book.
-/// Practice starts from one row that opens the round sheet.
+/// Practice starts from one large Repeat button that opens the round sheet.
 struct DictionaryView: View {
     @Environment(\.modelContext) private var context
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
@@ -16,7 +16,6 @@ struct DictionaryView: View {
     @State private var showingRoundStart = false
     @State private var queuedLaunch: LearningLaunch?
     @State private var launch: LearningLaunch?
-    @State private var listening = false
     @State private var pendingDeletion: DictionaryDeletion?
     @State private var errorMessage: String?
 
@@ -56,7 +55,14 @@ struct DictionaryView: View {
             List { Group {
                 header
                 OnboardingTip(step: .dictionary, allowed: !entries.isEmpty && launch == nil && !showingRoundStart)
-                if !entries.isEmpty { practiceRows }
+                if !entries.isEmpty {
+                    practiceSection
+                    Section {
+                        LevelSummary(entries: entries)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    }
+                }
                 if entries.isEmpty {
                     ContentUnavailableView("No saved phrases", systemImage: "text.book.closed", description: Text("Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too."))
                         .listRowBackground(Color.clear)
@@ -120,7 +126,6 @@ struct DictionaryView: View {
         .fullScreenCover(item: $launch) { chosen in
             LearningSessionView(sourceLanguage: activeLanguage, launch: chosen)
         }
-        .fullScreenCover(isPresented: $listening) { ListeningPracticeView(entries: entries, books: books) }
         .alert("Dictionary error", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") { errorMessage = nil }
         } message: { Text(AppLanguage.text(errorMessage ?? "")) }
@@ -146,19 +151,6 @@ struct DictionaryView: View {
                             .accessibilityIdentifier("source-language.current")
                     }
                 }
-                if !entries.isEmpty {
-                    HStack(spacing: 16) {
-                        ForEach(1...4, id: \.self) { level in
-                            HStack(spacing: 6) {
-                                LevelDots(level: level)
-                                Text("\(entries.count(where: { $0.learningLevel == level }))")
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(Theme.textPrimary)
-                                    .accessibilityIdentifier("dictionary.stats.level.\(level)")
-                            }
-                        }
-                    }
-                }
             }
             .listRowBackground(Color.clear)
             // The list clips each row to its rounded shape, so the text must stay clear of the corners.
@@ -166,32 +158,38 @@ struct DictionaryView: View {
         }
     }
 
-    @ViewBuilder private var practiceRows: some View {
+    /// The main action of the screen: a large Repeat button, with the reason when nothing is ready.
+    @ViewBuilder private var practiceSection: some View {
         let ready = LearningRoundPool.availableCount(from: entries)
+        let canRepeatResting = entries.contains(where: \.isReviewEligible)
         Section {
-            if let unfinishedRound {
-                Button { launch = .resume } label: {
-                    PracticeRow(title: AppLanguage.text("Continue the round"),
-                                subtitle: AppLanguage.format("%d of %d answered", unfinishedRound.rightAttemptCount, unfinishedRound.totalSelectedCount))
+            VStack(spacing: 12) {
+                if let unfinishedRound {
+                    Button { launch = .resume } label: {
+                        PracticeRow(title: AppLanguage.text("Continue the round"),
+                                    subtitle: AppLanguage.format("%d of %d answered", unfinishedRound.rightAttemptCount, unfinishedRound.totalSelectedCount))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("dictionary.resume")
                 }
-                .accessibilityIdentifier("dictionary.resume")
+                RepeatButton(ready: ready, enabled: ready > 0 || canRepeatResting) { showingRoundStart = true }
+                if ready == 0 {
+                    Text(nextReadyText)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("dictionary.repeat-empty")
+                }
             }
-            Button { showingRoundStart = true } label: {
-                PracticeRow(title: ready > 0 ? AppLanguage.format("Repeat %d phrases", ready) : AppLanguage.text("Repeat phrases"),
-                            subtitle: ready > 0 ? RoundEstimate.text(count: min(ready, 10)) : nextReadyText)
-            }
-            .accessibilityIdentifier("dictionary.repeat")
-            Button { listening = true } label: {
-                PracticeRow(title: AppLanguage.text("Listen to phrases"),
-                            subtitle: AppLanguage.text("Up to 10 phrases by ear"))
-            }
-            .accessibilityIdentifier("dictionary.listen")
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
         }
     }
 
     private var nextReadyText: String {
-        let waits = entries.filter(\.isLearningEligible).compactMap { LearningCooldown.remainingTime($0) }.filter { $0 > 0 }
-        if let next = waits.min() { return AppLanguage.format("Next phrase in %@", DueText.short(seconds: next)) }
+        let waits = entries.filter(\.isReviewEligible).compactMap { LearningCooldown.remainingTime($0) }.filter { $0 > 0 }
+        if let next = waits.min() { return AppLanguage.format("Nothing to repeat now. Next phrase in %@.", DueText.short(seconds: next)) }
         if entries.contains(where: { !$0.hasTranslation }) { return AppLanguage.text("Phrases are waiting for a translation") }
         return AppLanguage.text("Add phrases from your books")
     }
@@ -263,7 +261,7 @@ enum DictionaryFilter: String, CaseIterable, Identifiable {
         switch self {
         case .all: AppLanguage.text("All")
         case .learning: AppLanguage.format("Learning %d", count)
-        case .ready: AppLanguage.format("Ready %d", count)
+        case .ready: AppLanguage.format("To repeat %d", count)
         case .learnt: AppLanguage.text("Learnt")
         }
     }
@@ -290,8 +288,74 @@ private struct PracticeRow: View {
             Spacer()
             Image(systemName: "arrow.right").foregroundStyle(Theme.accent).accessibilityHidden(true)
         }
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
+        .padding(.horizontal, 16)
+        .frame(minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+/// The screen's main action: full width and prominent while phrases are ready to repeat.
+private struct RepeatButton: View {
+    let ready: Int
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ready > 0 ? AppLanguage.format("Repeat %d phrases", ready) : AppLanguage.text("Repeat phrases"))
+                        .font(.title3.weight(.semibold))
+                    if ready > 0 {
+                        Text(RoundEstimate.text(count: min(ready, 10)))
+                            .font(.subheadline)
+                            .opacity(0.85)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.headline).accessibilityHidden(true)
+            }
+            .foregroundStyle(ready > 0 ? Theme.onAccent : Theme.accent)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(ready > 0 ? Theme.accent : Theme.accentWash))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.5)
+        .accessibilityIdentifier("dictionary.repeat")
+    }
+}
+
+/// How many phrases are on each learning level, with the level's name under its dots.
+private struct LevelSummary: View {
+    let entries: [DictionaryEntry]
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            ForEach(1...4, id: \.self) { level in
+                VStack(spacing: 6) {
+                    LevelDots(level: level)
+                    Text("\(entries.count(where: { $0.learningLevel == level }))")
+                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Theme.textPrimary)
+                        .accessibilityIdentifier("dictionary.stats.level.\(level)")
+                    Text(AppLanguage.text(LearningLevel.title(level)))
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
     }
 }
 
@@ -373,13 +437,13 @@ struct LevelDots: View {
     }
 }
 
-/// Short, one-word repeat times for rows: "ready", "in 2 d", "learnt".
+/// Short repeat times for rows: "to repeat", "in 2 d", "learnt". The dots next to it show the level.
 enum DueText {
     @MainActor static func label(for entry: DictionaryEntry) -> String {
         guard entry.isReviewEligible else { return entry.learningLevel == 1 ? AppLanguage.text("new") : "" }
-        if entry.learningLevel == 4 { return AppLanguage.text("learnt") }
         guard let remaining = LearningCooldown.remainingTime(entry) else { return "" }
-        return remaining > 0 ? AppLanguage.format("in %@", short(seconds: remaining)) : AppLanguage.text("ready")
+        if entry.learningLevel == 4 { return remaining > 0 ? AppLanguage.text("learnt") : AppLanguage.text("check is due") }
+        return remaining > 0 ? AppLanguage.format("in %@", short(seconds: remaining)) : AppLanguage.text("to repeat")
     }
 
     static func short(seconds: TimeInterval) -> String {
