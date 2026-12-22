@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The editorial palette of the iOS app (Theme.swift); the Compose scheme lives in ui/theme/Theme.kt. -->
+    <color name="window_background">#F7F2E8</color>
+    <color name="ic_launcher_background">#15130F</color>
+</resources>

@@ -1,0 +1,48 @@
+package com.rubleuskia.foreignlanguagelearner.data.di
+
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import dagger.BindsInstance
+import dagger.hilt.DefineComponent
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import javax.inject.Scope
+
+/**
+ * Lifetime of everything that belongs to the active profile: the Room database, profile settings, later the
+ * translation coordinator and the vocabulary index.
+ */
+@Scope
+@Retention(AnnotationRetention.RUNTIME)
+annotation class ProfileScoped
+
+/**
+ * The Hilt component recreated when the active profile changes, the counterpart of the per-profile object tree in
+ * `ForeignLanguageLearnerApp.swift`.
+ */
+@ProfileScoped
+@DefineComponent(parent = SingletonComponent::class)
+interface ProfileComponent
+
+@DefineComponent.Builder
+interface ProfileComponentBuilder {
+    fun profile(@BindsInstance profile: AccountProfile): ProfileComponentBuilder
+
+    fun scope(@BindsInstance scope: CoroutineScope): ProfileComponentBuilder
+
+    fun build(): ProfileComponent
+}
+
+/** The profile-scoped objects reachable from the active [ProfileComponent]. */
+@EntryPoint
+@InstallIn(ProfileComponent::class)
+interface ProfileEntryPoint {
+    fun profile(): AccountProfile
+
+    fun database(): ProfileDatabase
+
+    fun settings(): ProfileSettings
+}

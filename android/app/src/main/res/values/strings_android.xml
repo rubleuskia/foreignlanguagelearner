@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings that exist only on Android. Everything the iOS app localizes is generated into strings.xml. -->
+<resources>
+    <string name="app_name" translatable="false">Language Learner</string>
+</resources>

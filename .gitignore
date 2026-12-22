@@ -111,3 +111,12 @@ __pycache__/
 # Local .NET alignment tools
 tools/subtitle-aligner/dotnet/**/bin/
 tools/subtitle-aligner/dotnet/**/obj/
+
+# Android (Gradle, Android Studio)
+/android/.gradle/
+/android/.kotlin/
+/android/**/build/
+/android/local.properties
+/android/captures/
+/android/.cxx/
+*.iml
