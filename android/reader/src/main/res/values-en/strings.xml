@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The reader module's strings: the iOS keys of ReaderSelectionDock, ReaderTranslationControls, BookPagedTranscriptView and
+     ChapterPickerView, translated as in App/*.lproj. Russian is the default locale, as in the app module. -->
+<resources>
+    <string name="reader_follow_audio">Follow audio</string>
+    <string name="reader_previous_page">Previous page</string>
+    <string name="reader_next_page">Next page</string>
+    <string name="reader_add_to_dictionary">Add to Dictionary</string>
+    <string name="reader_in_dictionary">In Dictionary</string>
+    <string name="reader_explain">Explain</string>
+    <string name="reader_translate_in_context">Translate in Context</string>
+    <string name="reader_listen">Listen</string>
+    <string name="reader_pause">Pause</string>
+    <string name="reader_sentence">Sentence</string>
+    <string name="reader_sentence_translation">Sentence translation</string>
+    <string name="reader_copy">Copy</string>
+    <string name="reader_clear_selection">Clear selection</string>
+    <string name="reader_extend_hint">Tap a neighbouring word or drag a handle to extend.</string>
+    <string name="reader_added_to_dictionary">Added to Dictionary</string>
+    <string name="reader_undo">Undo</string>
+    <string name="reader_learn_how">Learn how</string>
+    <string name="reader_translation_not_set_up">Contextual translation is not set up.</string>
+    <string name="reader_text_size">Text size</string>
+    <string name="reader_smaller_text">Smaller text</string>
+    <string name="reader_larger_text">Larger text</string>
+    <string name="reader_default_text_size">Default text size</string>
+    <string name="reader_text_layout">Text layout</string>
+    <string name="reader_book_pages">Book pages</string>
+    <string name="reader_vertical_scrolling">Vertical scrolling</string>
+    <string name="reader_new_words">New words</string>
+    <string name="reader_auto_translate">Auto translate</string>
+    <string name="reader_reading_options">Reading options</string>
+    <string name="reader_chapters">Chapters</string>
+    <string name="reader_done">Done</string>
+    <string name="reader_current_chapter">Current chapter</string>
+    <string name="reader_chapter_read">Read</string>
+    <string name="reader_not_read_yet">Not read yet</string>
+    <string name="reader_audio_duration">Audio duration %1$s</string>
+    <string name="reader_selection_start">Selection start</string>
+    <string name="reader_selection_end">Selection end</string>
+    <string name="reader_page_of">%1$d / %2$d</string>
+</resources>
