@@ -89,3 +89,7 @@ screen's entry point only. `LaunchedEffect` is for UI effects (scrolling, focus,
 - Settings keys reuse the iOS names (`interface.language.v1`, `account.guest-transferred.v1`, `source-language.*`,
   `learning.*`, `onboarding.*`); device-level keys go to the device DataStore, profile keys to the profile DataStore.
 - `detekt` runs in CI; formatting follows its ktlint rules (`./gradlew detekt --auto-correct`).
+- `testTag` values are the iOS `accessibilityIdentifier`s (`library.search`, `book.continue`, `import.check`, …) so
+  the UI tests of both platforms describe the same screen; new tags follow the same `area.element[.id]` form.
+- Services that need a `core` type before phase 1 lands keep a minimal copy in `data` under a `TODO(phase1)` comment
+  with the Swift file it mirrors; the phase 1 PR removes the copy rather than adapting to it.

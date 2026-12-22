@@ -1,3 +1,43 @@
+## 2026-12-22 — Android app, phase 2: storage, library, import, built-in library (decisions recorded in DECISIONS.md)
+
+- Android: the Room schema of the seven iOS record types (`learning_items`, `dictionary_entries`,
+  `read_vocabulary_words`, `read_vocabulary_batches`, `sentence_translations`, `book_sentence_translations`,
+  `user_activity_events`) in `default.db` version 2 with exported schemas, JSON columns through typed
+  `@Serializable` models and DAOs that expose `Flow`; the `profile_metadata` table of phase 0 is gone.
+- Android: the reading-vocabulary index `VocabularyIndex/index-v1.sqlite` with the iOS tables and digests,
+  `ReadingVocabularyStore` (start, migration of `readingVocabularyMigrationVersion`, completion of a book, track or
+  part, learned forms from translations, per-book summaries) and `ReadingCompletionService`.
+- Android: file transactions with the iOS folders (`ImportStaging/<tx>/`, `ImportJournals/<tx>.json`, `LibraryTrash`,
+  `DeleteJournals`, `ResourceJournals`, `resource-updates/<journal>/`) and `LibraryRecoveryService`, run at startup
+  by `LibraryStartup` before the vocabulary loads; a delete rolls back when the records cannot be removed.
+- Android: `BookImportService` (ZIP packages and loose files through Apache Commons Compress, natural entry order,
+  manifest validation, transcript candidates, cover extraction, prepare / move / complete / rollback),
+  `MediaImportService` (audio or video with SRT, VTT or TXT, parts through `LearningPartPlanner`),
+  `BookResourceUpdateService` (replace text, audio or synchronization under a resource journal) and
+  `BookCoverService` (EXIF orientation, 1200 px JPEG at quality 75); durations through `MediaMetadataRetriever`.
+- Android `network`: `BookDownloadService` (S3 host allowlist, HTTPS only, redirects re-checked, streamed SHA-256 and
+  size check, 4 GiB cap, 3600 s timeout) and the anonymous `BuiltinLibraryService` (`GET /v1/library/free-books`,
+  `/free-books/{id}/download`) with the bundled `BookLibraryMetadata.json` as fallback metadata;
+  `BuiltinLibraryIdentity` recognises an already imported library book by id or content fingerprint.
+- Android screens: the library shelf (search, All / In progress / Read, Recent / Title, "Continue reading", covers,
+  progress, new-words badge, phrase count, ⋮ resource menu, swipe to delete with the phrase-count warning), "About
+  book" (cover, word statistics, provenance, chapters with Original order / Unread first), "Book files", the two-step
+  import wizard with the six bundled covers, the ZIP cover or an uploaded image and ▲▼ track order, "Add material",
+  the built-in library (Mały Książę first with the tour caption, download with progress and cancel, "Open book" for
+  imported books), the empty-library state, the vocabulary status banner and the Backup menu (export
+  `library-backup-YYYY-MM-DD.json`, import with preview, dictionary JSON modes). The reader destination is a stub that
+  shows the book title until phase 3.
+- Android tests: Robolectric tests of the database, the index, the store, recovery, import and covers; MockWebServer
+  tests of the download and catalog services; Compose instrumented tests (`app/src/androidTest`) that replay the
+  library, onboarding and built-in-library scenarios of the iOS UI tests through intent-extra fixtures
+  (`UiTestFixtures`). The instrumented tests run on the `pixel7Api35` managed device or a connected emulator, not in
+  CI; CI now also runs `:network:testDebugUnitTest` and `:app:testDebugUnitTest`.
+- Temporary: the transcript parser, tokenizer, manifest model and validator, word-timings validator, timeline, UUID
+  serializer and the library-backup models live in `data` marked `TODO(phase1)` until the shared `core` of phase 1
+  lands; backup export and restore throw until then, the import preview reads the header only.
+- Not included: operator routes and accounts (phase 8–9), the reader (phase 3), Undo after delete (iOS has none
+  either: the alert is the confirmation), drag-to-reorder of tracks (▲▼ buttons instead), the tutorial tips.
+
 ## 2026-12-22 — Stabilise the playback rate unit test on slow simulators
 
 - Tests: `PlaybackControllerTests.testSeekAndRateWaitForActivationThenStartAtLatestRate` failed intermittently on CI

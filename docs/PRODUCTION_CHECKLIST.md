@@ -61,6 +61,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] Decide on ML Kit: devices without Google Play services get no on-device translation
       (`docs/ANDROID_IMPLEMENTATION_PLAN.md`, 4.1); state it in the listing or ship an alternative.
 - [ ] Account deletion in the app is a Google Play requirement; it needs the shared backend route listed above.
+- [ ] Run the Compose instrumented tests before a release build: `./gradlew :app:pixel7Api35DebugAndroidTest` (Gradle
+      managed device, downloads the `aosp-atd` API 35 image once) or `./gradlew :app:connectedDebugAndroidTest` on a
+      booted emulator. Why: CI runs only the JVM tests; the library, onboarding and built-in-library flows are checked
+      on a device by hand.
+- [ ] Confirm that the anonymous free-book routes answer the Android client (`BuiltinLibraryService` calls
+      `GET /v1/library/free-books` and `/free-books/{id}/download` on the operator API without a token) and that the
+      download hosts are in `S3ArtifactUrl`'s allowlist. Why: a host change in the stack silently breaks every download.
 
 ## Backend and content
 

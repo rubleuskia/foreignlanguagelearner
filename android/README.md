@@ -2,19 +2,20 @@
 
 The Android client of Foreign Language Learner: a functional copy of the iOS app (`App/`) on Kotlin and Jetpack
 Compose. The plan, the inventory of what is copied and the phases are in
-[`docs/ANDROID_IMPLEMENTATION_PLAN.md`](../docs/ANDROID_IMPLEMENTATION_PLAN.md). This directory is phase 0: the
-Gradle skeleton, the four-tab shell, the theme, generated string resources, profile storage and CI.
+[`docs/ANDROID_IMPLEMENTATION_PLAN.md`](../docs/ANDROID_IMPLEMENTATION_PLAN.md). Done so far: phase 0 (the Gradle
+skeleton, the four-tab shell, the theme, generated string resources, profile storage and CI) and phase 2 (Room schema,
+vocabulary index, file transactions, import, the built-in library and the library screens).
 
 ## Modules
 
 | Module | What lives there |
 | --- | --- |
 | `core` | Pure Kotlin/JVM: models, portable formats, algorithms. No Android dependencies; JUnit 5 tests run in seconds. |
-| `data` | Room (`default.db` per profile), DataStore (device and profile), `ProfileStorage` folder layout, Keystore-backed `SessionSecrets`, the Hilt `ProfileComponent`. |
-| `network` | Cognito, API clients, S3 downloads (phase 5+). Empty for now. |
+| `data` | Room (`default.db` per profile, seven record types), the vocabulary index (`index-v1.sqlite`), DataStore (device and profile), `ProfileStorage` folder layout, file transactions and journals, import services, `LibraryRepository`, Keystore-backed `SessionSecrets`, the Hilt `ProfileComponent`. |
+| `network` | `BookDownloadService` (S3 allowlist, SHA-256) and the anonymous `BuiltinLibraryService`; Cognito and the operator API come with phases 8–9. |
 | `playback` | Media3 player and service (phase 4). Empty for now. |
 | `reader` | Pagination, selection, underlines (phase 3). Empty for now. |
-| `app` | Compose screens, navigation, theme, DI, resources, manifest. |
+| `app` | Compose screens and view models (library, book, import wizard, built-in library, backup), navigation, theme, DI, resources, manifest, UI-test fixtures. |
 
 Application id `com.rubleuskia.foreignlanguagelearner`, minSdk 26, targetSdk 35. Hilt for DI, Compose BOM with
 Material 3, Navigation Compose with typed routes, kotlinx.serialization, detekt (with ktlint formatting rules) as the linter.
@@ -50,7 +51,7 @@ echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n fll-
 All commands run from `android/`:
 
 ```bash
-./gradlew :core:test :data:testDebugUnitTest      # unit tests (JVM, no device)
+./gradlew :core:test :data:testDebugUnitTest :network:testDebugUnitTest :app:testDebugUnitTest   # JVM tests, no device
 ./gradlew detekt                                   # static analysis and formatting; add --auto-correct to fix formatting
 ./gradlew lint                                     # Android lint (errors fail the build)
 ./gradlew assembleDebug                            # app/build/outputs/apk/debug/app-debug.apk
@@ -65,6 +66,23 @@ Run on the emulator or a connected device:
 adb shell am start -n com.rubleuskia.foreignlanguagelearner/.MainActivity
 ```
 
+Compose instrumented tests (`app/src/androidTest`, the Android counterpart of `Tests/UI`): on the Gradle managed
+device, which downloads the `aosp-atd` API 35 image on first use, or on a booted emulator:
+
+```bash
+./gradlew :app:pixel7Api35DebugAndroidTest
+./gradlew :app:connectedDebugAndroidTest
+```
+
+They are not part of CI. Debug builds read two intent extras, the counterpart of the iOS launch arguments: a boolean
+`com.rubleuskia.foreignlanguagelearner.uitesting` wipes the guest profile, and the string array
+`com.rubleuskia.foreignlanguagelearner.fixtures` names the fixtures to seed (`progressive-books`, `tutorial-book`,
+`builtin-library`, `learning-ux`; see `UiTestFixtures`). To start the app in that state by hand:
+
+```bash
+adb shell am start -n com.rubleuskia.foreignlanguagelearner/.MainActivity --ez com.rubleuskia.foreignlanguagelearner.uitesting true --esa com.rubleuskia.foreignlanguagelearner.fixtures progressive-books
+```
+
 The first Gradle run downloads the wrapper distribution and dependencies; later runs use the build cache and the
 configuration cache (`gradle.properties`).
 
@@ -74,7 +92,9 @@ Every user-visible string comes from the iOS localizations. `tools/android-strin
 `App/{ru,en,pl}.lproj/Localizable.strings` into `app/src/main/res/values{,-en,-pl}/strings.xml` and records the
 mapping iOS key → Android resource name in `tools/android-strings/keys.json`. Do not edit `strings.xml` by hand: change
 the iOS strings, run the script and commit all of it. CI runs the script with `--check`. Android-only strings go to
-`app/src/main/res/values/strings_android.xml`.
+`app/src/main/res/values{,-en,-pl}/strings_android.xml`. The six bundled covers (`App/Resources/Covers`) and
+`tools/android-strings/keys.json` are copied into the build by `app/build.gradle.kts`; `BookLibraryMetadata.json` by
+`network/build.gradle.kts`.
 
 The interface language (`interface.language.v1` in the device DataStore, Russian by default) is applied with
 `AppCompatDelegate.setApplicationLocales` at process start and when changed in Settings; `MainActivity` is an
@@ -94,3 +114,4 @@ a switch.
 The `android` job in `.github/workflows/ci.yml` runs on Ubuntu with JDK 17 and the Gradle cache only when the change
 touches `android/`, `Tests/Fixtures/` or `tools/android-strings/` (selection in
 `tools/deployment/dotnet/ForeignLanguageLearner.Release/CiCoverage.cs`); the `Build and test` gate requires it when selected.
+It runs the JVM tests of every module, detekt, lint and the release build; the instrumented tests above are a manual step.
