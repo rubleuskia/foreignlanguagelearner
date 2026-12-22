@@ -1,0 +1,131 @@
+package com.rubleuskia.foreignlanguagelearner.network
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
+
+/** The signed artifact a catalog route hands out: where the ZIP is and what it must hash to. */
+@Serializable
+data class BookDownload(val url: String, val bytes: Long, val sha256: String)
+
+/** The four user-facing failures of a download; the messages are the English keys the UI localizes. */
+sealed class BookDownloadException(message: String) : IOException(message) {
+    class InvalidAddress : BookDownloadException("Invalid artifact address.")
+    class InvalidMetadata : BookDownloadException("The catalog changed. Refresh the book list.")
+    class DownloadFailed(cause: Throwable? = null) : BookDownloadException(
+        "Could not download the book. Please try again.",
+    ) {
+        init {
+            cause?.let(::initCause)
+        }
+    }
+    class DamagedFile : BookDownloadException("The file is damaged. Download the book again.")
+}
+
+/**
+ * Downloads a book ZIP from S3 into a temporary file, checking every hop against the allowlist, the size while it
+ * streams and the SHA-256 at the end. Mirrors `BookDownloadService` and `S3RedirectPolicy`; redirects are followed
+ * by hand so an off-allowlist hop is refused instead of silently followed.
+ */
+class BookDownloadService(
+    private val client: OkHttpClient = defaultClient(),
+    private val temporaryDirectory: File,
+    private val allowed: (HttpUrl) -> Boolean = S3ArtifactUrl::isAllowed,
+) {
+    fun interface Progress {
+        fun report(received: Long, total: Long)
+    }
+
+    @Throws(BookDownloadException::class)
+    suspend fun download(book: BookDownload, progress: Progress = NO_PROGRESS): File = withContext(Dispatchers.IO) {
+        val url = book.url.toHttpUrlOrNull()?.takeIf(allowed) ?: throw BookDownloadException.InvalidAddress()
+        if (book.bytes <= 0 || book.bytes > MAXIMUM_BYTES || !sha256Pattern.matches(book.sha256)) {
+            throw BookDownloadException.InvalidMetadata()
+        }
+        val destination = File(temporaryDirectory, "book-download-${UUID.randomUUID()}.zip")
+        var done = false
+        try {
+            open(url).use { response -> receive(response, book, destination, progress) }
+            done = true
+            destination
+        } catch (error: BookDownloadException) {
+            throw error
+        } catch (error: IOException) {
+            throw BookDownloadException.DownloadFailed(error)
+        } finally {
+            if (!done) destination.delete()
+        }
+    }
+
+    /** Streams the body into [destination], refusing a body that grows past the promised size or hashes differently. */
+    private suspend fun receive(response: okhttp3.Response, book: BookDownload, destination: File, progress: Progress) {
+        val source = response.body?.byteStream() ?: throw BookDownloadException.DownloadFailed()
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(CHUNK_SIZE)
+        var count = 0L
+        destination.outputStream().use { output ->
+            while (true) {
+                coroutineContext.ensureActive()
+                val read = source.read(buffer)
+                if (read < 0) break
+                count += read
+                if (count > book.bytes) throw BookDownloadException.DamagedFile()
+                digest.update(buffer, 0, read)
+                output.write(buffer, 0, read)
+                progress.report(count, book.bytes)
+            }
+        }
+        val checksum = digest.digest().joinToString("") { "%02x".format(it) }
+        if (count != book.bytes || checksum != book.sha256.lowercase()) throw BookDownloadException.DamagedFile()
+    }
+
+    /** Follows at most [MAXIMUM_REDIRECTS] hops, each of which must pass the allowlist, and insists on 200. */
+    private fun open(start: HttpUrl): okhttp3.Response {
+        var url = start
+        repeat(MAXIMUM_REDIRECTS + 1) {
+            val response = client.newCall(Request.Builder().url(url).get().build()).execute()
+            if (response.isRedirect) {
+                val location = response.header("Location")?.let { url.resolve(it) }
+                response.close()
+                url = location?.takeIf(allowed) ?: throw BookDownloadException.InvalidAddress()
+                return@repeat
+            }
+            if (response.code != HTTP_OK) {
+                response.close()
+                throw BookDownloadException.DownloadFailed()
+            }
+            return response
+        }
+        throw BookDownloadException.DownloadFailed()
+    }
+
+    companion object {
+        val NO_PROGRESS: Progress = Progress { _, _ -> }
+        const val MAXIMUM_BYTES: Long = 4L * 1024 * 1024 * 1024
+        private const val CHUNK_SIZE = 1024 * 1024
+        private const val MAXIMUM_REDIRECTS = 5
+        private const val HTTP_OK = 200
+        private const val RESOURCE_TIMEOUT_SECONDS = 3600L
+        private const val READ_TIMEOUT_SECONDS = 60L
+        private val sha256Pattern = Regex("^[0-9a-fA-F]{64}$")
+
+        /** No cookies, no credentials, no automatic redirects: every hop goes through the allowlist above. */
+        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .callTimeout(RESOURCE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+}
