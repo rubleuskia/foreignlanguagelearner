@@ -1,10 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.data.library
 
 import androidx.room.withTransaction
+import com.rubleuskia.foreignlanguagelearner.core.book.BookTextNormalization
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.sha256Hex
-import com.rubleuskia.foreignlanguagelearner.data.importing.BookTextNormalization
+import com.rubleuskia.foreignlanguagelearner.data.importing.importChecked
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -18,7 +19,7 @@ import java.util.UUID
  */
 object BuiltinLibraryIdentity {
     fun fingerprint(text: String, trackIDs: List<String>): String =
-        sha256Hex(BookTextNormalization.normalize(text) + "\u0000" + trackIDs.joinToString("\u0000"))
+        sha256Hex(importChecked { BookTextNormalization.normalize(text) } + "\u0000" + trackIDs.joinToString("\u0000"))
 
     /** The item's own fingerprint: inline segments for legacy items, the transcript file for books with tracks. */
     @Throws(IOException::class)

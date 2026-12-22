@@ -3,7 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.importing
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream

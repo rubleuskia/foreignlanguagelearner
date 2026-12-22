@@ -1,10 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.data.importing
 
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptDocument
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.BasicTranscriptParser
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.TranscriptParsing
 import java.io.File
 import java.util.UUID
 
@@ -15,7 +15,6 @@ import java.util.UUID
 class MediaImportService(
     private val paths: LibraryPaths,
     private val probe: MediaProbe,
-    private val parser: TranscriptParsing = BasicTranscriptParser,
     private val maximumTranscriptBytes: Long = MAXIMUM_TRANSCRIPT_BYTES,
 ) {
     data class Imported(
@@ -36,8 +35,8 @@ class MediaImportService(
         }
         val bytes = transcript.open().use { it.readBytesLimited(maximumTranscriptBytes) }
             ?: throw BookImportException("Choose a transcript smaller than 10 MB.")
-        val text = BookManifestValidator.utf8OrNull(bytes) ?: throw BookImportException("Choose a UTF-8 transcript.")
-        val document = parser.parse(text, transcript.extension)
+        val text = BookManifestValidator.decodeUtf8(bytes) ?: throw BookImportException("Choose a UTF-8 transcript.")
+        val document = TranscriptParser.parse(text, transcript.extension)
         val id = UUID.randomUUID()
         val directory = paths.bookDirectory(id)
         if (!directory.mkdirs()) throw BookImportException("Could not create the book folder.")

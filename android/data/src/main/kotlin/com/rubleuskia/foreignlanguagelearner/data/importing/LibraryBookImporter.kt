@@ -1,18 +1,19 @@
 package com.rubleuskia.foreignlanguagelearner.data.importing
 
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportLimits
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPartPlanner
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningPartPlanner
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.BasicTranscriptParser
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.BasicVocabularyTokenizer
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyException
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.TranscriptParsing
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyTokenizing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -47,8 +48,6 @@ class LibraryBookImporter(
     private val service: BookImportService,
     private val media: MediaImportService,
     private val updates: BookResourceUpdateService,
-    private val parser: TranscriptParsing = BasicTranscriptParser,
-    private val tokenizer: VocabularyTokenizing = BasicVocabularyTokenizer,
 ) {
     private val bookDirectory: (java.util.UUID) -> File = paths::bookDirectory
 
@@ -61,9 +60,13 @@ class LibraryBookImporter(
                 return ImportOutcome(it, alreadyImported = true)
             }
         }
-        tokenizer.language(decision.language)
+        VocabularyTokenizer.language(decision.language)
         val reviewed = reviewedPreview(decision)
-        if (hasText && reviewed.fingerprint != decision.reviewedFingerprint) throw ReadingVocabularyException.Changed()
+        if (hasText && reviewed.fingerprint != decision.reviewedFingerprint) {
+            throw ReadingVocabularyException(
+                ReadingVocabularyError.CHANGED,
+            )
+        }
         val prepared = service.prepare(
             preview = decision.preview,
             title = decision.title,
@@ -77,10 +80,10 @@ class LibraryBookImporter(
         val staged = service.vocabularyPreview(prepared)
         if (staged.fingerprint != reviewed.fingerprint) {
             service.rollback(prepared)
-            throw ReadingVocabularyException.Changed()
+            throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         }
         val segments = if (prepared.tracks.isEmpty()) {
-            parser.parse(
+            TranscriptParser.parse(
                 File(prepared.stagedBookDirectory, prepared.transcriptFilename).readText(Charsets.UTF_8),
                 "txt",
             ).segments
@@ -167,10 +170,10 @@ class LibraryBookImporter(
         expectedRevision: String,
         hasText: Boolean,
     ): LearningItemEntity {
-        tokenizer.language(decision.language)
+        VocabularyTokenizer.language(decision.language)
         val reviewed = reviewedPreview(decision)
         if (hasText && action != BookResourceAction.AUDIO && reviewed.fingerprint != decision.reviewedFingerprint) {
-            throw ReadingVocabularyException.Changed()
+            throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         }
         val prepared = service.prepare(
             preview = decision.preview,
@@ -185,8 +188,12 @@ class LibraryBookImporter(
         var done = false
         try {
             val staged = service.vocabularyPreview(prepared)
-            if (staged.fingerprint != reviewed.fingerprint) throw ReadingVocabularyException.Changed()
-            val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException.Changed()
+            if (staged.fingerprint != reviewed.fingerprint) {
+                throw ReadingVocabularyException(
+                    ReadingVocabularyError.CHANGED,
+                )
+            }
+            val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
             if (action == BookResourceAction.SYNCHRONIZATION) updates.validateSynchronization(prepared, item)
             val result = updates.apply(prepared, itemID, action, expectedRevision)
             done = true
@@ -207,15 +214,19 @@ class LibraryBookImporter(
         reviewedFingerprint: String?,
         partMinutes: Int?,
     ): LearningItemEntity = withContext(Dispatchers.IO) {
-        val languageCode = tokenizer.language(language)
+        val languageCode = VocabularyTokenizer.language(language)
         val latest = transcriptPreview(transcript)
-        if (latest.fingerprint != reviewedFingerprint) throw ReadingVocabularyException.Changed()
+        if (latest.fingerprint != reviewedFingerprint) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         val imported = media.importFiles(mediaSource, transcript)
         val directory = paths.bookDirectory(imported.id)
         var done = false
         try {
-            val committed = VocabularyImportPreview.of(imported.document.text, tokenizer)
-            if (committed.fingerprint != latest.fingerprint) throw ReadingVocabularyException.Changed()
+            val committed = VocabularyImportPreview.of(imported.document.text)
+            if (committed.fingerprint != latest.fingerprint) {
+                throw ReadingVocabularyException(
+                    ReadingVocabularyError.CHANGED,
+                )
+            }
             val parts = partMinutes?.let {
                 LearningPartPlanner.makeParts(imported.document.segments, imported.duration, it * SECONDS_PER_MINUTE)
             }.orEmpty()
@@ -269,7 +280,7 @@ class LibraryBookImporter(
     suspend fun transcriptPreview(transcript: ImportSource): VocabularyImportPreview = withContext(Dispatchers.IO) {
         val copy = tempCopy(transcript)
         try {
-            VocabularyImportPreview.of(parser.parse(readUtf8(copy), transcript.extension).text, tokenizer)
+            VocabularyImportPreview.of(TranscriptParser.parse(readUtf8(copy), transcript.extension).text)
         } finally {
             copy.delete()
         }
@@ -280,7 +291,7 @@ class LibraryBookImporter(
         if (bytes.isEmpty() || bytes.size > BookImportLimits.standard.maximumTranscriptBytes) {
             throw BookImportException("Transcript must be nonempty and smaller than 10 MB.")
         }
-        return BookManifestValidator.utf8OrNull(bytes) ?: throw BookImportException("Choose a UTF-8 transcript.")
+        return BookManifestValidator.decodeUtf8(bytes) ?: throw BookImportException("Choose a UTF-8 transcript.")
     }
 
     /** A document opened through the Storage Access Framework is copied once so the preview can be hashed as a file. */

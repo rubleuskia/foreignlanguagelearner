@@ -76,6 +76,7 @@ data class BookManifest(
     companion object {
         const val FORMAT_IDENTIFIER = "foreign-language-learner.book"
         const val SCHEMA_VERSION = 1
+        const val FILE_NAME = "manifest.json"
     }
 }
 
@@ -123,8 +124,13 @@ object BookManifestValidator {
     private val language = Regex("[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
     private val sha256 = Regex("[0-9a-f]{64}")
     private val windowsDrive = Regex("^[A-Za-z]:.*")
-    private const val MAXIMUM_TITLE_SCALARS = 500
-    private const val MAXIMUM_LANGUAGE_BYTES = 64
+    const val MAXIMUM_TITLE_SCALARS = 500
+    const val MAXIMUM_LANGUAGE_BYTES = 64
+    val AUDIO_EXTENSIONS: Set<String> = setOf("mp3", "m4a", "wav")
+    val SUBTITLE_EXTENSIONS: Set<String> = setOf("srt", "vtt")
+
+    /** The `sourceLanguage` grammar of the manifest: ASCII alphanumeric subtags joined by hyphens. */
+    fun isLanguageTag(value: String): Boolean = language.matches(value)
 
     fun decode(data: ByteArray, transcriptData: ByteArray? = null, limits: BookImportLimits = BookImportLimits.standard): BookManifest {
         if (data.size > limits.maximumManifestBytes) throw BookManifestException("Manifest exceeds 1 MiB.")
@@ -168,7 +174,7 @@ object BookManifestValidator {
             if (trackTitle.isEmpty() || SwiftText.scalarCount(trackTitle) > MAXIMUM_TITLE_SCALARS) {
                 throw BookManifestException("Track ${track.id} has an invalid title.")
             }
-            validatePath(track.audio, setOf("mp3", "m4a", "wav"))
+            validatePath(track.audio, AUDIO_EXTENSIONS)
             if (!audioPaths.add(
                     normalizedCollisionKey(track.audio),
                 )
@@ -181,7 +187,7 @@ object BookManifestValidator {
                 }
                 TrackAlignmentStatus.ALIGNED, TrackAlignmentStatus.REVIEW_REQUIRED -> {
                     val subtitle = track.subtitle ?: throw BookManifestException("Timed track ${track.id} requires subtitles.")
-                    validatePath(subtitle, setOf("srt", "vtt"))
+                    validatePath(subtitle, SUBTITLE_EXTENSIONS)
                     track.wordTimings?.let { validatePath(it, setOf("json")) }
                 }
             }
