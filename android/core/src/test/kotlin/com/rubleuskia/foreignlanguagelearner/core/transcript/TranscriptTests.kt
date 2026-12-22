@@ -1,0 +1,134 @@
+package com.rubleuskia.foreignlanguagelearner.core.transcript
+
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPartPlanner
+import com.rubleuskia.foreignlanguagelearner.core.library.ReadingProgress
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class TranscriptTests {
+    @Test
+    fun testSRTParsingSortsSegmentsAndHandlesCRLFAndUnicode() {
+        val document = TranscriptParser.parse(
+            "\uFEFF2\r\n00:00:03,000 --> 00:00:04,500\r\n世界 🌍\r\n\r\n1\r\n00:00:00,500 --> 00:00:02,000\r\nHello\r\nthere",
+            extension = "srt",
+        )
+        assertEquals(listOf("Hello\nthere", "世界 🌍"), document.segments.map { it.text })
+        assertNull(document.activeSegment(0.0))
+        assertEquals(0, document.activeSegment(0.5))
+        assertNull(document.activeSegment(2.0))
+        assertEquals(1, document.activeSegment(3.2))
+        assertNull(document.activeSegment(4.5))
+        for ((index, range) in document.ranges.withIndex()) {
+            assertEquals(document.segments[index].text, range.substring(document.text))
+        }
+    }
+
+    @Test
+    fun testWebVTTMetadataSettingsAndMarkup() {
+        val input = "WEBVTT\n\nNOTE example\nignore this\n\nintro\n00:01.250 --> 00:03.000 align:start\n" +
+            "<v Speaker><b>Hello</b> &amp; goodbye\n\n00:04.000 --> 00:05.000\nNext"
+        val document = TranscriptParser.parse(input, extension = "vtt")
+        assertEquals(2, document.segments.size)
+        assertEquals("Hello & goodbye", document.segments[0].text)
+        assertEquals(1.25, document.segments[0].start)
+    }
+
+    @Test
+    fun testInvalidSubtitlesAreRejected() {
+        for (input in listOf(
+            "",
+            "1\nmissing times\nHello",
+            "1\n00:00:03,000 --> 00:00:01,000\nHello",
+            "1\n00:00:00,000 --> 00:00:01,000",
+        )) {
+            assertThrows(TranscriptParseException::class.java) { TranscriptParser.parse(input, extension = "srt") }
+        }
+        assertNull(TranscriptParser.timestamp("00:61:00.000"))
+        assertNull(TranscriptParser.timestamp("00:00:nan"))
+        assertNull(TranscriptParser.timestamp("00:-1.000"))
+    }
+
+    @Test
+    fun testWhitespaceBetweenSubtitleBlocks() {
+        val document = TranscriptParser.parse(
+            "1\n00:00:00,000 --> 00:00:01,000\nFirst\n \t\n2\n00:00:01,000 --> 00:00:02,000\nSecond",
+            extension = "srt",
+        )
+        assertEquals(2, document.segments.size)
+    }
+
+    @Test
+    fun testPlainTextHasNoInventedTiming() {
+        val document = TranscriptParser.parse(" Hello\nworld ", extension = "txt")
+        assertEquals("Hello\nworld", document.text)
+        assertNull(document.activeSegment(1.0))
+    }
+
+    @Test
+    fun testSeekBackwardAndOverlappingSegments() {
+        val document = TranscriptDocument(
+            segments = listOf(
+                TranscriptSegment(start = 0.0, end = 5.0, text = "First"),
+                TranscriptSegment(start = 2.0, end = 6.0, text = "Second"),
+            ),
+        )
+        assertEquals(1, document.activeSegment(4.0))
+        assertEquals(0, document.activeSegment(1.0))
+    }
+
+    @Test
+    fun testTranscriptDocumentPreservesAbsoluteSourceIndicesForFilteredParts() {
+        val document = TranscriptDocument(
+            segments = listOf(
+                TranscriptSegment(start = 10.0, end = 11.0, text = "Second"),
+                TranscriptSegment(start = 11.0, end = 12.0, text = "Third"),
+            ),
+            sourceIndices = listOf(1, 2),
+        )
+        assertEquals(listOf(1, 2), document.sourceIndices)
+    }
+
+    @Test
+    fun testTranscriptRangesUseUTF16Units() {
+        val document = TranscriptDocument(
+            segments = listOf(TranscriptSegment(text = "👩🏽‍🚀 a"), TranscriptSegment(text = "b")),
+        )
+        assertEquals(listOf(Utf16Range(0, 9), Utf16Range(11, 1)), document.ranges)
+        assertEquals("👩🏽‍🚀 a\n\nb", document.text)
+    }
+
+    @Test
+    fun testPartPlannerUsesTimedCueBoundariesAndDoesNotCreatePartsForPlainText() {
+        val segments = listOf(
+            TranscriptSegment(start = 0.0, end = 298.0, text = "One"),
+            TranscriptSegment(start = 298.0, end = 603.0, text = "Two"),
+            TranscriptSegment(start = 603.0, end = 900.0, text = "Three"),
+            TranscriptSegment(start = 900.0, end = 1_201.0, text = "Four"),
+        )
+        val parts = LearningPartPlanner.makeParts(segments, duration = 1_201.0, targetDuration = 600.0)
+        assertEquals(listOf(0.0, 603.0), parts.map { it.start })
+        assertEquals(listOf(603.0, 1_201.0), parts.map { it.end })
+        assertTrue(
+            LearningPartPlanner.makeParts(
+                listOf(TranscriptSegment(start = null, end = null, text = "Untimed")),
+                duration = 1_201.0,
+                targetDuration = 600.0,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun testPartProgressAndLookupArePersistentModelValues() {
+        val parts = listOf(LearningPart(start = 0.0, end = 600.0), LearningPart(start = 600.0, end = 1_000.0))
+        assertEquals(1, ReadingProgress.partIndex(parts, 650.0))
+        assertEquals(0, ReadingProgress.partIndex(parts, 1_000.0))
+        val completed = parts[0].copy(isCompleted = true)
+        assertTrue(completed.isCompleted)
+        assertEquals(0.0, completed.lastPosition)
+    }
+}
