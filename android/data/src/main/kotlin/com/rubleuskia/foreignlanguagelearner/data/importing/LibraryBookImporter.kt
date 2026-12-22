@@ -119,6 +119,45 @@ class LibraryBookImporter(
         }
     }
 
+    /**
+     * A prepared package from the built-in library goes straight into the library, without the wizard
+     * (`CatalogImporter.commit` on iOS): title and language from the catalog, the package's own track order,
+     * transcript and cover. [coverName] is the catalog's bundled cover for chapters without the package cover.
+     */
+    @Throws(BookImportException::class, ReadingVocabularyException::class)
+    suspend fun importPackage(
+        archive: File,
+        bookID: String,
+        title: String,
+        language: String,
+        coverName: String?,
+    ): ImportOutcome {
+        BuiltinLibraryIdentity.existing(bookID, database.learningItems().all())?.let {
+            return ImportOutcome(it, alreadyImported = true)
+        }
+        val preview = service.previewArchive(ImportSource.of(archive))
+        try {
+            val words = service.vocabularyPreview(preview, preview.selectedTranscript, null)
+            val decision = ImportDecision(
+                preview = preview,
+                title = title,
+                language = language,
+                orderedTracks = preview.tracks,
+                transcriptPath = preview.selectedTranscript,
+                externalTranscript = null,
+                coverSelection = if (preview.coverFilename != null) "archive" else coverName ?: "cover-books",
+                coverData = null,
+                reviewedFingerprint = words.fingerprint,
+                libraryBookID = bookID,
+            )
+            return commitNew(decision, hasText = preview.selectedTranscript != null)
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            // Any failure, cancellation included, drops the staged preview before the error travels on.
+            service.cancel(preview)
+            throw error
+        }
+    }
+
     /** Replaces the text, audio or synchronization of an existing book. */
     @Throws(BookImportException::class, ReadingVocabularyException::class)
     suspend fun commitUpdate(

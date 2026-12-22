@@ -429,9 +429,6 @@ private val ImportSourceKind.details: Int
 
 private val BookSynchronizationState.caption: Int
     get() = when (this) {
-        BookSynchronizationState.SYNCED -> R.string.synchronization_included_tracks_marked_for_review_may_need
-        BookSynchronizationState.REVIEW_REQUIRED -> R.string.synchronization_included_tracks_marked_for_review_may_need
-        BookSynchronizationState.PARTLY_SYNCED -> R.string.partly_synchronized
-        BookSynchronizationState.PARTLY_SYNCED_REVIEW -> R.string.partly_synchronized_needs_review
         BookSynchronizationState.UNTIMED -> R.string.no_synchronization_you_can_read_and_listen_independently
+        else -> R.string.synchronization_included_tracks_marked_for_review_may_need
     }

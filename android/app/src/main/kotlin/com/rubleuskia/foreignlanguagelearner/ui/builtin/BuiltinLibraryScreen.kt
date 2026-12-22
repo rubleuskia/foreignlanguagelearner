@@ -56,10 +56,10 @@ import java.util.Locale
 @Composable
 fun BuiltinLibraryScreen(navController: NavController, viewModel: BuiltinLibraryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.downloaded) {
-        val (book, file) = state.downloaded ?: return@LaunchedEffect
-        viewModel.consumeDownloaded()
-        navController.navigate(Route.ImportWizard(archivePath = file.path, libraryBookID = book.id))
+    LaunchedEffect(state.imported) {
+        val item = state.imported ?: return@LaunchedEffect
+        viewModel.consumeImported()
+        navController.navigate(Route.Reader(item.id.toString()))
     }
     Column(Modifier.fillMaxSize().testTag("builtin.screen")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -169,21 +169,27 @@ private fun BookRow(
                     Text(stringResource(R.string.open_book))
                 }
             }
-            state.downloading == book.id -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.downloading_and_verifying), style = MaterialTheme.typography.bodySmall)
+            state.selected == book.id -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val downloading = state.activity == BookActivity.DOWNLOADING
+                Text(
+                    stringResource(if (downloading) R.string.downloading_and_verifying else R.string.adding_to_library),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 val progress = state.progress
                 if (progress != null) {
                     LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
                 } else {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                TextButton(onClick = onCancel, modifier = Modifier.testTag("builtin.cancel.${book.id}")) {
-                    Text(stringResource(R.string.cancel))
+                if (downloading) {
+                    TextButton(onClick = onCancel, modifier = Modifier.testTag("builtin.cancel.${book.id}")) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             }
             else -> Button(
                 onClick = onDownload,
-                enabled = state.downloading == null,
+                enabled = state.selected == null,
                 modifier = Modifier.testTag("builtin.download.${book.id}"),
             ) { Text(stringResource(R.string.download)) }
         }

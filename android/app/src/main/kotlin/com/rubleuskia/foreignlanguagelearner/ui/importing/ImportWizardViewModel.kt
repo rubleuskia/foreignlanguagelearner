@@ -118,7 +118,6 @@ class ImportWizardViewModel @Inject constructor(
     private val local = MutableStateFlow(ImportWizardUiState())
     val state: StateFlow<ImportWizardUiState> = local
     private var vocabularyJob: Job? = null
-    val libraryBookID: String? = route.libraryBookID
 
     init {
         viewModelScope.launch {
@@ -129,8 +128,6 @@ class ImportWizardViewModel @Inject constructor(
                 val kinds = current.copy(update = item, action = action).kinds
                 current.copy(update = item, action = action, kind = kinds.first(), title = item?.title.orEmpty())
             }
-            // A downloaded library book skips the first step: the archive is already on disk.
-            route.archivePath?.let { path -> check(ImportSource.of(File(path)), separateText = null) }
         }
     }
 
@@ -178,17 +175,6 @@ class ImportWizardViewModel @Inject constructor(
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 local.update { it.copy(step = WizardStep.CHOOSE, error = error.message ?: error.toString()) }
             }
-        }
-    }
-
-    private suspend fun check(archive: ImportSource, separateText: ImportSource?) {
-        local.update { it.copy(step = WizardStep.CHECKING, error = null) }
-        try {
-            review(services.entry.bookImport().previewArchive(archive), separateText)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            local.update { it.copy(step = WizardStep.CHOOSE, error = error.message ?: error.toString()) }
         }
     }
 
@@ -297,7 +283,6 @@ class ImportWizardViewModel @Inject constructor(
             },
             coverData = (current.cover as? CoverChoice.Custom)?.data,
             reviewedFingerprint = current.reviewedFingerprint,
-            libraryBookID = libraryBookID,
         )
         viewModelScope.launch {
             local.update { it.copy(step = WizardStep.COMMITTING, error = null) }

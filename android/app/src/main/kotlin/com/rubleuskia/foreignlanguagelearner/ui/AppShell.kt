@@ -81,17 +81,9 @@ object Route {
     @Serializable
     data class BuiltinLibrary(val featured: Boolean = false)
 
-    /**
-     * The book wizard: a new book, a resource update of [itemID] with [action], or a downloaded
-     * [archivePath] of the library book [libraryBookID].
-     */
+    /** The book wizard: a new book, or a resource update of [itemID] with [action]. */
     @Serializable
-    data class ImportWizard(
-        val itemID: String? = null,
-        val action: String? = null,
-        val archivePath: String? = null,
-        val libraryBookID: String? = null,
-    )
+    data class ImportWizard(val itemID: String? = null, val action: String? = null)
 
     @Serializable
     data object LegacyImport
