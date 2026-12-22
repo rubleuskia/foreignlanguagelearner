@@ -1,7 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.library
 
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

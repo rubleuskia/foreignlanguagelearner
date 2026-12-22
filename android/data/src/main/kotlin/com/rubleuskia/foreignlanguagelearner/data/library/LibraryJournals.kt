@@ -1,6 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.data.library
 
-import com.rubleuskia.foreignlanguagelearner.data.model.UuidSerializer
+import com.rubleuskia.foreignlanguagelearner.core.json.UuidSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString

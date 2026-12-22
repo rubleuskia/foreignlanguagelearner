@@ -1,8 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.data.vocabulary
 
 import android.database.sqlite.SQLiteDatabase
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.sha256Hex
-import com.rubleuskia.foreignlanguagelearner.data.model.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.model.iosString
 import com.rubleuskia.foreignlanguagelearner.data.model.uuidOrNull
 import kotlinx.coroutines.CoroutineDispatcher
@@ -23,8 +26,6 @@ data class BookVocabularySummary(val total: Int, val new: Int)
  */
 class VocabularyIndex(
     private val file: File?,
-    private val tokenizer: VocabularyTokenizing = BasicVocabularyTokenizer,
-    private val parser: TranscriptParsing = BasicTranscriptParser,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val lock = Mutex()
@@ -146,13 +147,15 @@ class VocabularyIndex(
         val fingerprints = mutableListOf<String>()
         for (source in sources) {
             coroutineContext.ensureActive()
-            val key = source.cacheKey(tokenizer.version)
+            val key = source.cacheKey(VocabularyTokenizer.VERSION)
             fingerprints += key
             if (db.rows("SELECT id FROM source WHERE id=?", arrayOf(key)).isEmpty()) {
-                val text = source.load(parser)
-                val forms = tokenizer.forms(text)
+                val text = source.load()
+                val forms = VocabularyTokenizer.forms(text)
                 // A file changed while being read: never cache it under its previous revision.
-                if (source.cacheKey(tokenizer.version) != key) throw ReadingVocabularyException.Changed()
+                if (source.cacheKey(VocabularyTokenizer.VERSION) != key) {
+                    throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+                }
                 db.transaction {
                     db.execSQL("INSERT INTO source(id) VALUES (?)", arrayOf(key))
                     for (form in forms) {
@@ -170,7 +173,7 @@ class VocabularyIndex(
     suspend fun indexBook(id: UUID, language: String, sources: List<ReadingTextSource>): BookVocabularySummary = locked {
         val db = db()
         val bookID = id.iosString()
-        val keys = sources.map { it.cacheKey(tokenizer.version) }
+        val keys = sources.map { it.cacheKey(VocabularyTokenizer.VERSION) }
         val fingerprint = digest(keys.joinToString(":"))
         val previous = db.rows("SELECT revision,language FROM book WHERE id=?", arrayOf(bookID)).firstOrNull()
         if (previous == listOf(fingerprint, language)) summaryOf(db, bookID)?.let { return@locked it }

@@ -1,6 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.data.vocabulary
 
 import androidx.room.withTransaction
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import kotlinx.coroutines.CancellationException
@@ -33,7 +36,6 @@ class ReadingVocabularyStore(
     private val database: ProfileDatabase,
     private val bookDirectory: (UUID) -> File,
     val index: VocabularyIndex,
-    private val tokenizer: VocabularyTokenizing = BasicVocabularyTokenizer,
 ) {
     private val _state = MutableStateFlow(ReadingVocabularyState())
     val state: StateFlow<ReadingVocabularyState> = _state
@@ -50,7 +52,7 @@ class ReadingVocabularyStore(
     val revision: Int get() = _state.value.revision
 
     fun forms(language: String): Set<String> {
-        val group = runCatching { tokenizer.groupLanguage(language) }.getOrNull() ?: return emptySet()
+        val group = runCatching { VocabularyTokenizer.groupLanguage(language) }.getOrNull() ?: return emptySet()
         return known[group] ?: emptySet()
     }
 
@@ -103,7 +105,7 @@ class ReadingVocabularyStore(
                     it.isCompleted
                 }.flatMap { ReadingCompletionService.sources(item, directory, ReadingScope.Part(it.id)) }
         }
-        val language = if (sources.isEmpty()) "" else tokenizer.groupLanguage(item.sourceLanguageCode)
+        val language = if (sources.isEmpty()) "" else VocabularyTokenizer.groupLanguage(item.sourceLanguageCode)
         val result = index.analyze(sources, language)
         val current = database.learningItems().get(item.id) ?: return
         val delta = result.words - forms(language)
@@ -117,16 +119,16 @@ class ReadingVocabularyStore(
 
     @Suppress("ThrowsCount")
     suspend fun prepare(item: LearningItemEntity, scope: ReadingScope): ReadingCompletionProposal {
-        if (!ready) throw ReadingVocabularyException.NotReady()
-        val language = tokenizer.groupLanguage(item.sourceLanguageCode)
+        if (!ready) throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
+        val language = VocabularyTokenizer.groupLanguage(item.sourceLanguageCode)
         val directory = bookDirectory(item.id)
         val sources = ReadingCompletionService.sources(item, directory, scope)
         val result = index.analyze(sources, language)
-        val fresh = database.learningItems().get(item.id) ?: throw ReadingVocabularyException.Changed()
-        if (tokenizer.groupLanguage(fresh.sourceLanguageCode) != language ||
+        val fresh = database.learningItems().get(item.id) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        if (VocabularyTokenizer.groupLanguage(fresh.sourceLanguageCode) != language ||
             ReadingCompletionService.sources(fresh, directory, scope) != sources
         ) {
-            throw ReadingVocabularyException.Changed()
+            throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         }
         return ReadingCompletionProposal(
             item.id,
@@ -142,14 +144,14 @@ class ReadingVocabularyStore(
     /** Re-checks the proposal against the current text and knowledge, then saves completion and words together. */
     @Suppress("CyclomaticComplexMethod")
     suspend fun complete(proposal: ReadingCompletionProposal) = mutation.withLock {
-        if (!ready) throw ReadingVocabularyException.NotReady()
-        val item = database.learningItems().get(proposal.itemID) ?: throw ReadingVocabularyException.MissingItem()
+        if (!ready) throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
+        val item = database.learningItems().get(proposal.itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
         if (ReadingCompletionService.completed(item, proposal.scope)) return
         val fresh = prepare(item, proposal.scope)
         if (fresh.language != proposal.language || fresh.fingerprint != proposal.fingerprint || fresh.added != proposal.added ||
             statistics(fresh.words, fresh.language).new != proposal.added
         ) {
-            throw ReadingVocabularyException.Changed()
+            throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         }
         val delta = fresh.words - forms(fresh.language)
         val blobs = ReadingKnowledge.encode(delta)
@@ -160,11 +162,15 @@ class ReadingVocabularyStore(
                 parts = item.parts.map { it.copy(isCompleted = true) },
             )
             is ReadingScope.Track -> {
-                if (item.tracks.none { it.id == scope.id }) throw ReadingVocabularyException.MissingItem()
+                if (item.tracks.none { it.id == scope.id }) {
+                    throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
+                }
                 item.copy(tracks = item.tracks.map { if (it.id == scope.id) it.copy(isCompleted = true) else it })
             }
             is ReadingScope.Part -> {
-                if (item.parts.none { it.id == scope.id }) throw ReadingVocabularyException.MissingItem()
+                if (item.parts.none { it.id == scope.id }) {
+                    throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
+                }
                 item.copy(parts = item.parts.map { if (it.id == scope.id) it.copy(isCompleted = true) else it })
             }
         }.copy(readingVocabularyMigrationVersion = 1)
@@ -177,8 +183,8 @@ class ReadingVocabularyStore(
 
     /** Commits words learned from a translation together with the caller's write, without completing anything. */
     suspend fun learnTranslated(forms: Set<String>, language: String, write: suspend () -> Unit) = mutation.withLock {
-        if (!ready) throw ReadingVocabularyException.NotReady()
-        val group = tokenizer.groupLanguage(language)
+        if (!ready) throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
+        val group = VocabularyTokenizer.groupLanguage(language)
         val delta = forms - (known[group] ?: emptySet())
         val blobs = ReadingKnowledge.encode(delta)
         database.withTransaction {
@@ -234,7 +240,11 @@ class ReadingVocabularyStore(
                 if (indexedCatalog[id] == catalogKey && current.bookSummaries[id] != null && current.bookErrors[id] == null) continue
                 try {
                     val sources = ReadingCompletionService.sources(item, bookDirectory(id), ReadingScope.Book)
-                    val summary = index.indexBook(id, tokenizer.groupLanguage(item.sourceLanguageCode), sources)
+                    val summary = index.indexBook(
+                        id,
+                        VocabularyTokenizer.groupLanguage(item.sourceLanguageCode),
+                        sources,
+                    )
                     if (revision != expectedRevision || generation != refreshGeneration) return
                     _state.update {
                         it.copy(

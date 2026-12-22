@@ -44,9 +44,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.library.BookSynchronizationState
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
-import com.rubleuskia.foreignlanguagelearner.data.model.BookSynchronizationState
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
@@ -429,6 +429,6 @@ private val ImportSourceKind.details: Int
 
 private val BookSynchronizationState.caption: Int
     get() = when (this) {
-        BookSynchronizationState.UNTIMED -> R.string.no_synchronization_you_can_read_and_listen_independently
+        BookSynchronizationState.Untimed -> R.string.no_synchronization_you_can_read_and_listen_independently
         else -> R.string.synchronization_included_tracks_marked_for_review_may_need
     }

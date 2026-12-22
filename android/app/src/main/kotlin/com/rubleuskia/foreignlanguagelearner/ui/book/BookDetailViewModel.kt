@@ -174,7 +174,7 @@ class BookDetailViewModel @Inject constructor(
         }
     }
 
-    private fun canonical(code: String): String = com.rubleuskia.foreignlanguagelearner.data.model.SourceLanguage.canonical(
+    private fun canonical(code: String): String = com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage.canonical(
         code,
     )
 

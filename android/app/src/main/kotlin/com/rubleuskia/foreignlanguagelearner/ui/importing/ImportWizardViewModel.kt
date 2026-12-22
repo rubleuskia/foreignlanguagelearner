@@ -6,14 +6,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.rubleuskia.foreignlanguagelearner.core.library.BookSynchronizationState
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookCoverService
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportDecision
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
-import com.rubleuskia.foreignlanguagelearner.data.model.BookSynchronizationState
-import com.rubleuskia.foreignlanguagelearner.data.model.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyStatistics
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.ui.Route
@@ -90,7 +90,7 @@ data class ImportWizardUiState(
         get() = preview?.tracks?.takeIf { it.isNotEmpty() }?.let { tracks ->
             BookSynchronizationState.resolve(
                 tracks.map {
-                    com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack(
+                    com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack(
                         id = it.id,
                         title = it.title,
                         mediaFilename = it.mediaFilename,

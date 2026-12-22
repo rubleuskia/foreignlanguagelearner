@@ -3,7 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.db
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.rubleuskia.foreignlanguagelearner.data.model.SourceLanguage
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
