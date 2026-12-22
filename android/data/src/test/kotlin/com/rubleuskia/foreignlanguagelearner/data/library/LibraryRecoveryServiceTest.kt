@@ -2,9 +2,9 @@ package com.rubleuskia.foreignlanguagelearner.data.library
 
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import kotlinx.coroutines.test.runTest
 import org.junit.After

@@ -3,7 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.importing
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

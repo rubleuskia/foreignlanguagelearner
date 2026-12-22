@@ -4,8 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
-import com.rubleuskia.foreignlanguagelearner.data.library.BookPaths
+import com.rubleuskia.foreignlanguagelearner.core.book.BookArchiveValidation
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
@@ -18,11 +18,9 @@ object BookCoverService {
 
     /** The bundled covers, in the order the picker shows them; drawables of the same names with underscores. */
     val bundled = listOf("cover-books", "cover-white", "cover-leather", "cover-dark", "cover-ornate", "cover-yellow")
-    private val imageExtensions = setOf("jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "tif", "tiff", "bmp")
     private const val INVALID = "Choose a valid cover image under 16 MiB."
 
-    fun isCoverPath(path: String): Boolean =
-        BookPaths.nameWithoutExtension(path).lowercase() == "cover" && BookPaths.extension(path) in imageExtensions
+    fun isCoverPath(path: String): Boolean = BookArchiveValidation.isCoverPath(path)
 
     /** Decodes any supported image, applies the EXIF orientation, fits it into 1200 px and re-encodes it as JPEG. */
     @Throws(BookImportException::class)

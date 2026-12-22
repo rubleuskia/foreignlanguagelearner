@@ -111,3 +111,33 @@ class BookPackageSupplementTests {
         assertEquals("YS9iLnR4dA==.txt", BookArchiveValidation.candidateName("a/b.txt"))
     }
 }
+
+/** The checks the import wizard repeats for titles and languages typed by the user. */
+class BookManifestValidatorHelperTests {
+    @Test
+    fun languageTagsAreAsciiSubtags() {
+        assertTrue(BookManifestValidator.isLanguageTag("pl"))
+        assertTrue(BookManifestValidator.isLanguageTag("en-GB"))
+        assertFalse(BookManifestValidator.isLanguageTag(""))
+        assertFalse(BookManifestValidator.isLanguageTag("pl_PL"))
+        assertFalse(BookManifestValidator.isLanguageTag("pł"))
+        assertEquals("manifest.json", BookManifest.FILE_NAME)
+        assertTrue(BookArchiveValidation.allowedPaths(manifest).contains(BookManifest.FILE_NAME))
+    }
+
+    private val manifest = BookManifest(
+        format = BookManifest.FORMAT_IDENTIFIER,
+        schemaVersion = 1,
+        title = "Antek",
+        sourceLanguage = "pl",
+        transcript = "transcript.txt",
+        tracks = listOf(
+            BookManifest.Track(
+                id = "one",
+                title = "One",
+                audio = "chapter.wav",
+                alignmentStatus = TrackAlignmentStatus.UNTIMED,
+            ),
+        ),
+    )
+}

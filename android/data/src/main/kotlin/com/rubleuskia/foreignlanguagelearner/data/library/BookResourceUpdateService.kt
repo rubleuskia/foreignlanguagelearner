@@ -1,18 +1,21 @@
 package com.rubleuskia.foreignlanguagelearner.data.library
 
 import androidx.room.withTransaction
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookTextNormalization
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
-import com.rubleuskia.foreignlanguagelearner.data.importing.BookTextNormalization
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
-import com.rubleuskia.foreignlanguagelearner.data.model.TrackAlignmentStatus
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptDocument
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptSegment
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.BasicTranscriptParser
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyException
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.TranscriptParsing
+import com.rubleuskia.foreignlanguagelearner.data.importing.importChecked
+import com.rubleuskia.foreignlanguagelearner.data.importing.isSafeRelativePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -42,7 +45,6 @@ enum class BookResourceAction(val raw: String) {
 class BookResourceUpdateService(
     private val database: ProfileDatabase,
     private val paths: LibraryPaths,
-    private val parser: TranscriptParsing = BasicTranscriptParser,
 ) {
     /** The tracks a synchronization package must match: a legacy recording counts as one `legacy` track. */
     fun synchronizationTracks(item: LearningItemEntity): List<LearningTrack> {
@@ -74,9 +76,9 @@ class BookResourceUpdateService(
             val directory = paths.bookDirectory(item.id)
             if (item.transcriptFilename.isNotEmpty()) {
                 val oldFile = File(directory, item.transcriptFilename)
-                val old = parser.parse(oldFile.readText(Charsets.UTF_8), oldFile.extension).text
+                val old = TranscriptParser.parse(oldFile.readText(Charsets.UTF_8), oldFile.extension).text
                 val new = File(prepared.stagedBookDirectory, prepared.transcriptFilename).readText(Charsets.UTF_8)
-                if (BookTextNormalization.normalize(old) != BookTextNormalization.normalize(new)) {
+                if (importChecked { BookTextNormalization.normalize(old) != BookTextNormalization.normalize(new) }) {
                     throw BookImportException(
                         "The package text differs from this book. Replace the text separately before adding synchronization.",
                     )
@@ -113,8 +115,8 @@ class BookResourceUpdateService(
         action: BookResourceAction,
         expectedRevision: String,
     ): LearningItemEntity = withContext(Dispatchers.IO) {
-        val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException.Changed()
-        if (item.resourceRevision != expectedRevision) throw ReadingVocabularyException.Changed()
+        val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        if (item.resourceRevision != expectedRevision) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         if (action == BookResourceAction.TEXT && prepared.transcriptFilename.isEmpty()) {
             throw BookImportException("Choose a TXT file.")
         }
@@ -155,7 +157,7 @@ class BookResourceUpdateService(
             when (action) {
                 BookResourceAction.TEXT -> {
                     val segments = if (oldTracks.isEmpty()) {
-                        parser.parse(
+                        TranscriptParser.parse(
                             File(generation, prepared.transcriptFilename).readText(Charsets.UTF_8),
                             "txt",
                         ).segments
@@ -216,7 +218,11 @@ class BookResourceUpdateService(
                     )
                 }
                 BookResourceAction.SYNCHRONIZATION -> {
-                    if (oldTracks.size != prepared.tracks.size) throw ReadingVocabularyException.Changed()
+                    if (oldTracks.size != prepared.tracks.size) {
+                        throw ReadingVocabularyException(
+                            ReadingVocabularyError.CHANGED,
+                        )
+                    }
                     val tracks = prepared.tracks.zip(oldTracks).map { (incoming, old) ->
                         old.copy(
                             subtitleFilename = incoming.subtitleFilename?.let(::path),
@@ -254,7 +260,11 @@ class BookResourceUpdateService(
             val result = updated
             database.withTransaction {
                 val current = database.learningItems().get(itemID)
-                if (current == null || current.resourceRevision != expectedRevision) throw ReadingVocabularyException.Changed()
+                if (current == null || current.resourceRevision != expectedRevision) {
+                    throw ReadingVocabularyException(
+                        ReadingVocabularyError.CHANGED,
+                    )
+                }
                 database.learningItems().upsert(result)
                 database.dictionaryEntries().upsert(updatedEntries)
             }
@@ -292,7 +302,7 @@ class BookResourceUpdateService(
             ).toSet()
         val directory = paths.bookDirectory(item.id)
         for (name in journal.obsoleteFiles) {
-            if (name in references || !BookPaths.isSafeRelativePath(name)) continue
+            if (name in references || !isSafeRelativePath(name)) continue
             File(directory, name).deleteRecursively()
         }
     }

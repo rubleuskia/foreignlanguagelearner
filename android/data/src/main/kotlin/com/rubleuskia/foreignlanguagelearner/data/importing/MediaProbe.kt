@@ -1,7 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.data.importing
 
 import android.media.MediaMetadataRetriever
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

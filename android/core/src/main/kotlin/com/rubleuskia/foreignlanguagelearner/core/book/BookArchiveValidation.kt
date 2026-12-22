@@ -78,7 +78,7 @@ object BookArchiveValidation {
 
     /** The files a strict package may contain besides the manifest-referenced media. */
     fun allowedPaths(manifest: BookManifest): Set<String> =
-        setOf("manifest.json", manifest.transcript) +
+        setOf(BookManifest.FILE_NAME, manifest.transcript) +
             manifest.tracks.flatMap { listOfNotNull(it.audio, it.subtitle, it.wordTimings) } +
             BookPackageSupplement.entries.map { it.rawValue }
 

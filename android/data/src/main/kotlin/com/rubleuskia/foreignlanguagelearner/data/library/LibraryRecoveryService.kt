@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.data.library
 
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.importing.isSafeRelativePath
 import java.io.IOException
 
 /**
@@ -52,7 +53,7 @@ class LibraryRecoveryService(
         val references = item.references().toSet()
         val directory = paths.bookDirectory(item.id)
         for (name in journal.obsoleteFiles) {
-            if (name in references || !BookPaths.isSafeRelativePath(name)) continue
+            if (name in references || !isSafeRelativePath(name)) continue
             File(directory, name).deleteRecursively()
         }
     }

@@ -1,9 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.data.importing
 
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifest
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
+import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.data.library.ImportJournal
 import com.rubleuskia.foreignlanguagelearner.data.library.JournalFiles
-import com.rubleuskia.foreignlanguagelearner.data.model.TrackAlignmentStatus
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

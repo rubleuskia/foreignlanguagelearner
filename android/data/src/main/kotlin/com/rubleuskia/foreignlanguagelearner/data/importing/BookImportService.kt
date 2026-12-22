@@ -1,21 +1,29 @@
 package com.rubleuskia.foreignlanguagelearner.data.importing
 
-import com.rubleuskia.foreignlanguagelearner.data.library.BookImportException
-import com.rubleuskia.foreignlanguagelearner.data.library.BookPaths
+import com.rubleuskia.foreignlanguagelearner.core.audio.WordAudioTimingFile
+import com.rubleuskia.foreignlanguagelearner.core.book.BookArchiveEntry
+import com.rubleuskia.foreignlanguagelearner.core.book.BookArchiveValidation
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookImportLimits
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifest
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
+import com.rubleuskia.foreignlanguagelearner.core.book.BookPackageSupplement
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.library.ImportJournal
 import com.rubleuskia.foreignlanguagelearner.data.library.JournalFiles
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
-import com.rubleuskia.foreignlanguagelearner.data.model.SourceLanguage
-import com.rubleuskia.foreignlanguagelearner.data.model.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.data.model.iosString
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.BasicTranscriptParser
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.BasicVocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingTextSource
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyException
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.TranscriptParsing
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyTokenizing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -25,7 +33,6 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
 import java.io.InputStream
-import java.util.Base64
 import java.util.UUID
 import java.util.zip.CRC32
 import kotlin.coroutines.coroutineContext
@@ -40,9 +47,6 @@ class BookImportService(
     private val paths: LibraryPaths,
     private val probe: MediaProbe,
     private val limits: BookImportLimits = BookImportLimits.standard,
-    private val parser: TranscriptParsing = BasicTranscriptParser,
-    private val tokenizer: VocabularyTokenizing = BasicVocabularyTokenizer,
-    private val wordTimings: WordTimingsValidating = BasicWordTimingsValidator(parser),
     private val availableBytes: (File) -> Long = { it.usableSpace },
 ) {
     data class PreviewTrack(
@@ -121,7 +125,7 @@ class BookImportService(
                             "Choose a UTF-8 TXT file. For SRT/VTT use audio or video with subtitles.",
                         )
                     }
-                    val destination = File(File(root, CANDIDATES_DIRECTORY), candidateName(text.displayName))
+                    val destination = candidateFile(root, text.displayName)
                     copyStreamed(text, destination, limits.maximumTranscriptBytes.toLong())
                     cachedVocabulary(destination, "txt")
                     candidates = listOf(text.displayName)
@@ -167,7 +171,7 @@ class BookImportService(
                     if (entries.size > limits.maximumEntries) {
                         throw BookImportException("ZIP contains more than 1,000 entries.")
                     }
-                    validateEntries(entries)
+                    BookArchiveValidation.validateEntries(entries.map { it.archiveEntry() }, limits)
                     checkCapacity(entries, root)
                     val manifestEntry = entries.firstOrNull { it.name == BookManifest.FILE_NAME && it.isFile }
                     if (manifestEntry != null) {
@@ -195,7 +199,9 @@ class BookImportService(
             withContext(Dispatchers.IO) {
                 val root = paths.staging(preview.id)
                 val file = externalTranscript
-                    ?: (transcriptPath ?: preview.selectedTranscript)?.let { File(File(root, CANDIDATES_DIRECTORY), candidateName(it)) }
+                    ?: (transcriptPath ?: preview.selectedTranscript)?.let {
+                        File(File(root, CANDIDATES_DIRECTORY), BookArchiveValidation.candidateName(it))
+                    }
                     ?: return@withContext VocabularyImportPreview.combined(emptyList())
                 val book = File(root, BOOK_DIRECTORY)
                 val values = mutableListOf(cachedVocabulary(file, "txt"))
@@ -222,16 +228,14 @@ class BookImportService(
 
     private fun cachedVocabulary(file: File, fileExtension: String? = null): VocabularyImportPreview {
         val source = ReadingTextSource(null, file, fileExtension ?: file.extension)
-        val key = source.cacheKey(tokenizer.version)
+        val key = source.cacheKey(VocabularyTokenizer.VERSION)
         vocabularyCache[key]?.let { return it }
-        val value = VocabularyImportPreview.file(
-            file,
-            source.fileExtension,
-            limits.maximumTranscriptBytes,
-            parser,
-            tokenizer,
-        )
-        if (source.cacheKey(tokenizer.version) != key) throw ReadingVocabularyException.Changed()
+        val value = VocabularyImportPreview.file(file, source.fileExtension, limits.maximumTranscriptBytes)
+        if (source.cacheKey(VocabularyTokenizer.VERSION) != key) {
+            throw ReadingVocabularyException(
+                ReadingVocabularyError.CHANGED,
+            )
+        }
         vocabularyCache[key] = value
         return value
     }
@@ -259,7 +263,7 @@ class BookImportService(
     ): Prepared = lock.withLock {
         withContext(Dispatchers.IO) {
             val cleanTitle = title.trim()
-            if (cleanTitle.isEmpty() || cleanTitle.codePointCount(0, cleanTitle.length) > BookImportLimits.MAXIMUM_TITLE_SCALARS) {
+            if (cleanTitle.isEmpty() || SwiftText.scalarCount(cleanTitle) > BookManifestValidator.MAXIMUM_TITLE_SCALARS) {
                 throw BookImportException("Book title must contain 1–500 Unicode scalars.")
             }
             val language = SourceLanguage.canonical(sourceLanguage ?: preview.sourceLanguage)
@@ -269,7 +273,7 @@ class BookImportService(
                 )
             }
             val languageBytes = language.toByteArray().size
-            if (!BookManifestValidator.language.matches(language) || languageBytes > BookImportLimits.MAXIMUM_LANGUAGE_BYTES) {
+            if (!BookManifestValidator.isLanguageTag(language) || languageBytes > BookManifestValidator.MAXIMUM_LANGUAGE_BYTES) {
                 throw BookImportException("Source language must be an ASCII language tag.")
             }
             val orderedIDs = orderedTracks.map { it.id }
@@ -301,28 +305,31 @@ class BookImportService(
                 externalTranscript != null ->
                     copyStreamed(externalTranscript, transcriptDestination, limits.maximumTranscriptBytes.toLong())
                 transcriptPath != null -> {
-                    val candidate = File(candidates, candidateName(transcriptPath))
+                    val candidate = File(candidates, BookArchiveValidation.candidateName(transcriptPath))
                     if (!candidate.exists()) {
                         throw BookImportException("Choose a transcript from the ZIP or a separate TXT file.")
                     }
                     candidate.copyTo(transcriptDestination)
                 }
                 preview.selectedTranscript != null ->
-                    File(candidates, candidateName(preview.selectedTranscript)).copyTo(transcriptDestination)
+                    File(
+                        candidates,
+                        BookArchiveValidation.candidateName(preview.selectedTranscript),
+                    ).copyTo(transcriptDestination)
             }
             val hasTranscript = transcriptDestination.exists()
             if (!hasTranscript && orderedTracks.isEmpty()) throw BookImportException("Choose text or audio to start.")
             val transcriptData = if (hasTranscript) transcriptDestination.readBytes() else ByteArray(0)
             if (hasTranscript) {
                 val text = transcriptData.takeIf { it.isNotEmpty() && it.size <= limits.maximumTranscriptBytes }
-                    ?.let(BookManifestValidator::utf8OrNull)
+                    ?.let(BookManifestValidator::decodeUtf8)
                 if (text == null || text.isBlank()) {
                     throw BookImportException("Transcript must be nonempty UTF-8 under 10 MB.")
                 }
             }
             val manifest = manifests[preview.id]
             if (manifest != null) {
-                BookManifestValidator.validate(manifest, transcriptData, limits)
+                importChecked { BookManifestValidator.validate(manifest, transcriptData, limits) }
                 writeManifest(
                     manifest.copy(title = cleanTitle, sourceLanguage = language),
                     File(book, BookManifest.FILE_NAME),
@@ -333,7 +340,7 @@ class BookImportService(
                         id = it.id,
                         title = it.title,
                         audio = it.mediaFilename,
-                        alignmentStatus = BookManifest.AlignmentStatus.UNTIMED,
+                        alignmentStatus = TrackAlignmentStatus.UNTIMED,
                     )
                 }
                 writeManifest(
@@ -427,30 +434,23 @@ class BookImportService(
         root: File,
     ): Preview {
         val manifestData = extractData(archive, manifestEntry, limits.maximumManifestBytes.toLong())
-        val manifest = BookManifestValidator.decode(manifestData, limits = limits)
+        val manifest = importChecked { BookManifestValidator.decode(manifestData, limits = limits) }
         val byPath = entries.associateBy { it.name }
-        val allowed = setOf(BookManifest.FILE_NAME, manifest.transcript) +
-            manifest.tracks.flatMap { listOfNotNull(it.audio, it.subtitle, it.wordTimings) } +
-            BookPackageSupplement.entries.map { it.fileName }
-        val unknown = entries.firstOrNull {
-            it.isFile && it.name !in allowed && !BookCoverService.isCoverPath(it.name) && !isSystemMetadata(it.name)
+        val archiveEntries = entries.map { it.archiveEntry() }
+        BookArchiveValidation.unreferencedFile(archiveEntries, manifest)?.let {
+            throw BookImportException("Strict package contains unreferenced file: $it")
         }
-        if (unknown != null) throw BookImportException("Strict package contains unreferenced file: ${unknown.name}")
-        for (supplement in BookPackageSupplement.entries) {
-            val entry = byPath[supplement.fileName] ?: continue
-            if (!entry.isFile || entry.size > supplement.maximumBytes) {
-                throw BookImportException(
-                    "Package resource ${supplement.fileName} exceeds its ${supplement.maximumBytes}-byte limit or is not a file.",
-                )
-            }
-        }
+        BookArchiveValidation.validateSupplements(archiveEntries)
         val transcriptEntry = byPath[manifest.transcript]?.takeIf { it.isFile }
             ?: throw BookImportException("Manifest transcript is missing.")
         val transcript = extractData(archive, transcriptEntry, limits.maximumTranscriptBytes.toLong())
-        BookManifestValidator.validate(manifest, transcript, limits)
+        importChecked { BookManifestValidator.validate(manifest, transcript, limits) }
         val candidates = File(root, CANDIDATES_DIRECTORY)
         LibraryFileTransactionService.createDirectory(candidates)
-        JournalFiles.writeAtomically(File(candidates, candidateName(manifest.transcript)), transcript)
+        JournalFiles.writeAtomically(
+            File(candidates, BookArchiveValidation.candidateName(manifest.transcript)),
+            transcript,
+        )
         val book = File(root, BOOK_DIRECTORY)
         LibraryFileTransactionService.createDirectory(File(book, "audio"))
         LibraryFileTransactionService.createDirectory(File(book, "subtitles"))
@@ -464,7 +464,7 @@ class BookImportService(
             if (audioEntry.size > limits.maximumAudioBytes) {
                 throw BookImportException("Track ${track.id} exceeds the 2 GiB audio limit.")
             }
-            val mediaFilename = "audio/${track.id}.${BookPaths.extension(track.audio)}"
+            val mediaFilename = "audio/${track.id}.${pathExtension(track.audio)}"
             val audioDestination = File(book, mediaFilename)
             extractFile(archive, audioEntry, audioDestination, limits.maximumAudioBytes)
             val duration = probeAudio(audioDestination)
@@ -479,7 +479,7 @@ class BookImportService(
                 if (subtitleTotal > limits.maximumCombinedSubtitleBytes) {
                     throw BookImportException("Combined subtitles exceed 50 MB.")
                 }
-                val name = "subtitles/${track.id}.${BookPaths.extension(subtitle)}"
+                val name = "subtitles/${track.id}.${pathExtension(subtitle)}"
                 val destination = File(book, name)
                 extractFile(archive, subtitleEntry, destination, limits.maximumSubtitleBytes - 1L)
                 validateSubtitle(destination, duration)
@@ -487,19 +487,19 @@ class BookImportService(
             }
             var wordTimingsFilename: String? = null
             track.wordTimings?.let { path ->
-                val entry = byPath[path]?.takeIf { it.isFile && it.size <= BookImportLimits.MAXIMUM_WORD_TIMINGS_BYTES }
+                val entry = byPath[path]?.takeIf { it.isFile && it.size <= WordAudioTimingFile.MAXIMUM_BYTES }
                 val subtitles = subtitleFilename
                 if (entry == null || subtitles == null) {
                     throw BookImportException("Missing or oversized word timings for track ${track.id}.")
                 }
                 wordTimingTotal += entry.size
-                if (wordTimingTotal > BookImportLimits.MAXIMUM_COMBINED_WORD_TIMINGS_BYTES) {
+                if (wordTimingTotal > WordAudioTimingFile.MAXIMUM_COMBINED_BYTES) {
                     throw BookImportException("Combined word timings exceed 50 MB.")
                 }
                 val name = "word-timings/${track.id}.json"
                 val destination = File(book, name)
-                extractFile(archive, entry, destination, BookImportLimits.MAXIMUM_WORD_TIMINGS_BYTES)
-                wordTimings.validate(destination, File(book, subtitles), audioDestination, track.id, duration)
+                extractFile(archive, entry, destination, WordAudioTimingFile.MAXIMUM_BYTES.toLong())
+                validateWordTimings(destination, File(book, subtitles), audioDestination, track.id, duration)
                 wordTimingsFilename = name
             }
             previewTracks += PreviewTrack(
@@ -509,13 +509,13 @@ class BookImportService(
                 mediaFilename = mediaFilename,
                 subtitleFilename = subtitleFilename,
                 duration = duration,
-                alignmentStatus = track.alignmentStatus.status,
+                alignmentStatus = track.alignmentStatus,
                 wordTimingsFilename = wordTimingsFilename,
             )
         }
         for (supplement in BookPackageSupplement.entries) {
-            val entry = byPath[supplement.fileName] ?: continue
-            extractFile(archive, entry, File(book, supplement.fileName), supplement.maximumBytes)
+            val entry = byPath[supplement.rawValue] ?: continue
+            extractFile(archive, entry, File(book, supplement.rawValue), supplement.maximumBytes)
         }
         val cover = extractCover(archive, entries, book)
         val trimmed = manifest.copy(title = manifest.title.trim())
@@ -529,7 +529,7 @@ class BookImportService(
             transcriptCandidates = listOf(manifest.transcript),
             selectedTranscript = manifest.transcript,
             isManifestPackage = true,
-            ignoredFileCount = entries.count { isSystemMetadata(it.name) },
+            ignoredFileCount = entries.count { BookArchiveValidation.isSystemMetadata(it.name) },
             coverFilename = cover,
         )
     }
@@ -542,13 +542,13 @@ class BookImportService(
         root: File,
         suggestedTitle: String,
     ): Preview {
-        val files = entries.filter { it.isFile && !isSystemMetadata(it.name) }
-        val audio = files.filter { BookPaths.extension(it.name) in BookManifestValidator.AUDIO_EXTENSIONS }
+        val files = entries.filter { it.isFile && !BookArchiveValidation.isSystemMetadata(it.name) }
+        val audio = files.filter { pathExtension(it.name) in BookManifestValidator.AUDIO_EXTENSIONS }
             .sortedWith(naturalPathOrder)
         if (audio.size !in 1..limits.maximumTracks) {
             throw BookImportException("Raw ZIP must contain 1–100 supported audio files.")
         }
-        val transcripts = files.filter { BookPaths.extension(it.name) == "txt" }.sortedWith(naturalPathOrder)
+        val transcripts = files.filter { pathExtension(it.name) == "txt" }.sortedWith(naturalPathOrder)
         val candidates = File(root, CANDIDATES_DIRECTORY)
         val book = File(root, BOOK_DIRECTORY)
         LibraryFileTransactionService.createDirectory(candidates)
@@ -557,7 +557,7 @@ class BookImportService(
             extractFile(
                 archive,
                 entry,
-                File(candidates, candidateName(entry.name)),
+                File(candidates, BookArchiveValidation.candidateName(entry.name)),
                 limits.maximumTranscriptBytes.toLong(),
             )
         }
@@ -568,13 +568,13 @@ class BookImportService(
                 throw BookImportException("Audio file exceeds 2 GiB: ${entry.name}")
             }
             val id = UUID.randomUUID().iosString()
-            val mediaFilename = "audio/$id.${BookPaths.extension(entry.name)}"
+            val mediaFilename = "audio/$id.${pathExtension(entry.name)}"
             val destination = File(book, mediaFilename)
             extractFile(archive, entry, destination, limits.maximumAudioBytes)
             val duration = probeAudio(destination)
             tracks += PreviewTrack(
                 id = id,
-                title = BookPaths.nameWithoutExtension(entry.name),
+                title = entry.name.substringAfterLast('/').substringBeforeLast('.'),
                 sourcePath = entry.name,
                 mediaFilename = mediaFilename,
                 subtitleFilename = null,
@@ -602,7 +602,9 @@ class BookImportService(
 
     /** Prefer a root cover, then deterministic lexical order for nested covers. */
     private fun extractCover(archive: ZipFile, entries: List<ZipArchiveEntry>, book: File): String? {
-        val entry = entries.filter { it.isFile && !isSystemMetadata(it.name) && BookCoverService.isCoverPath(it.name) }
+        val entry = entries.filter {
+            it.isFile && !BookArchiveValidation.isSystemMetadata(it.name) && BookCoverService.isCoverPath(it.name)
+        }
             .sortedWith(compareBy<ZipArchiveEntry> { it.name.count { c -> c == '/' } }.thenBy { it.name })
             .firstOrNull() ?: return null
         val normalized = BookCoverService.jpeg(extractData(archive, entry, BookCoverService.MAXIMUM_BYTES.toLong()))
@@ -612,35 +614,8 @@ class BookImportService(
         return BookCoverService.FILE_NAME
     }
 
-    @Suppress("ThrowsCount", "CyclomaticComplexMethod")
-    private fun validateEntries(entries: List<ZipArchiveEntry>) {
-        val keys = mutableSetOf<String>()
-        val fileKeys = mutableSetOf<String>()
-        val directoryKeys = mutableSetOf<String>()
-        var total = 0L
-        for (entry in entries) {
-            val checkedPath = if (entry.isDirectory && entry.name.endsWith("/")) entry.name.dropLast(1) else entry.name
-            BookPaths.validate(checkedPath)
-            if (entry.isUnixSymlink) throw BookImportException("Symbolic links are not allowed in book archives.")
-            if (entry.size < 0) throw BookImportException("Archive entry has an unknown size: ${entry.name}")
-            val key = BookPaths.collisionKey(checkedPath)
-            if (!keys.add(key)) throw BookImportException("Archive contains duplicate or case/NFC-colliding paths.")
-            total = Math.addExact(total, entry.size)
-            if (total > limits.maximumExtractedBytes) throw BookImportException("Extracted ZIP content exceeds 8 GiB.")
-            if (entry.isDirectory) directoryKeys += key else fileKeys += key
-        }
-        if (fileKeys.any { it in directoryKeys }) {
-            throw BookImportException("Archive path is both a file and directory.")
-        }
-        for (file in fileKeys) {
-            val parts = file.split("/")
-            for (end in 1 until parts.size) {
-                if (parts.take(end).joinToString("/") in fileKeys) {
-                    throw BookImportException("Archive file/directory paths collide.")
-                }
-            }
-        }
-    }
+    private fun candidateFile(root: File, path: String): File =
+        File(File(root, CANDIDATES_DIRECTORY), BookArchiveValidation.candidateName(path))
 
     private fun checkCapacity(entries: List<ZipArchiveEntry>, root: File) {
         val required = entries.sumOf { it.size }
@@ -714,8 +689,8 @@ class BookImportService(
     }
 
     private fun validateSubtitle(file: File, duration: Double) {
-        val text = BookManifestValidator.utf8OrNull(file.readBytes()) ?: throw BookImportException("Subtitles must be UTF-8.")
-        val document = parser.parse(text, file.extension)
+        val text = BookManifestValidator.decodeUtf8(file.readBytes()) ?: throw BookImportException("Subtitles must be UTF-8.")
+        val document = TranscriptParser.parse(text, file.extension)
         for (cue in document.segments) {
             val start = cue.start
             val end = cue.end
@@ -727,8 +702,24 @@ class BookImportService(
         }
     }
 
+    /** The staged `manifest.json`: the portable JSON form (pretty-printed, sorted keys), as the iOS writer emits it. */
     private fun writeManifest(manifest: BookManifest, file: File) {
-        JournalFiles.writeAtomically(file, BookManifestValidator.encode(manifest).toByteArray())
+        JournalFiles.writeAtomically(file, SwiftJson.encodeToBytes(BookManifest.serializer(), manifest))
+    }
+
+    /**
+     * A `word-timings/<track>.json` sidecar must match its subtitles token for token and its audio by hash before the
+     * package is accepted; the reader repeats the text check when it loads the chapter.
+     */
+    private fun validateWordTimings(timings: File, subtitles: File, audio: File, trackID: String, duration: Double) {
+        val file = importChecked { WordAudioTimingFile.decode(timings.readBytes()) }
+        val text = BookManifestValidator.decodeUtf8(subtitles.readBytes()) ?: throw BookImportException("Subtitles must be UTF-8.")
+        val document = TranscriptParser.parse(text, pathExtension(subtitles.name))
+        importChecked { file.applying(document, trackID, duration) }
+        val hash = audio.inputStream().use { Sha256.hex(it) }
+        if (file.audioSHA256 != hash) {
+            throw BookImportException("Word timings do not match the audio for track $trackID.")
+        }
     }
 
     private suspend fun copyStreamed(source: ImportSource, destination: File, maximumBytes: Long) {
@@ -769,14 +760,16 @@ class BookImportService(
         /** A regular file entry: neither a directory nor a symbolic link. */
         private val ZipArchiveEntry.isFile: Boolean get() = !isDirectory && !isUnixSymlink
 
-        /** The transcript candidate file of an archive path: URL-safe base64 of the path plus `.txt`. */
-        fun candidateName(path: String): String =
-            Base64.getEncoder().encodeToString(path.toByteArray()).replace('/', '_') + ".txt"
-
-        fun isSystemMetadata(path: String): Boolean {
-            val parts = path.split("/")
-            return parts.contains("__MACOSX") || parts.any { it == ".DS_Store" || it.startsWith(".") }
-        }
+        /** The entry as the `core` archive checks see it. */
+        private fun ZipArchiveEntry.archiveEntry(): BookArchiveEntry = BookArchiveEntry(
+            path = name,
+            type = when {
+                isUnixSymlink -> BookArchiveEntry.Type.SYMLINK
+                isDirectory -> BookArchiveEntry.Type.DIRECTORY
+                else -> BookArchiveEntry.Type.FILE
+            },
+            uncompressedSize = size,
+        )
 
         /** Finder-like order (`localizedStandardCompare`): case-insensitive with numeric runs compared as numbers. */
         val naturalPathOrder: Comparator<ZipArchiveEntry> = Comparator { left, right ->

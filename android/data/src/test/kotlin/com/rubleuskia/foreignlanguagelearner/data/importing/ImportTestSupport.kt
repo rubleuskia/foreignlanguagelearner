@@ -15,7 +15,7 @@ class FakeMediaProbe : MediaProbe {
     override suspend fun probe(file: File): MediaInfo {
         val bytes = file.readBytes()
         if (bytes.isEmpty() || bytes.decodeToString().startsWith("not-media")) {
-            throw com.rubleuskia.foreignlanguagelearner.data.library.BookImportException(
+            throw com.rubleuskia.foreignlanguagelearner.core.book.BookImportException(
                 "Audio cannot be played: ${file.name}",
             )
         }
