@@ -39,7 +39,9 @@ object ReaderDecorationModel {
         return marked
     }
 
+    private const val MARGIN_VIEWPORTS = 0.5f
+
     /** The decorated window of a viewport: the visible part plus half a viewport above and below. */
     fun decoratedWindow(viewportTop: Float, viewportHeight: Float): ClosedFloatingPointRange<Float> =
-        (viewportTop - viewportHeight / 2)..(viewportTop + viewportHeight * 1.5f)
+        (viewportTop - viewportHeight * MARGIN_VIEWPORTS)..(viewportTop + viewportHeight * (1 + MARGIN_VIEWPORTS))
 }

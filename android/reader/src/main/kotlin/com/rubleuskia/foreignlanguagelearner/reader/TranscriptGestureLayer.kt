@@ -1,0 +1,350 @@
+package com.rubleuskia.foreignlanguagelearner.reader
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** The gesture timings and sizes of the iOS reader. */
+object ReaderGestureTiming {
+    const val LONG_PRESS_MILLIS = 450L
+    const val EDGE_HOLD_MILLIS = 550L
+    const val EDGE_POLL_MILLIS = 100L
+    const val EDGE_WIDTH_DP = 30f
+    const val HANDLE_SIZE_DP = 44f
+    const val HANDLE_HIT_SLACK_DP = 8f
+}
+
+/**
+ * What the gesture layer needs from its host: the block under the finger, the chapter range it
+ * shows and whether gestures are accepted (not during a page transition).
+ */
+@Stable
+class TranscriptGestureHost(
+    val geometry: () -> PageGeometry?,
+    val visibleRange: () -> Utf16Range?,
+    val enabled: () -> Boolean,
+    /** Turns the page in `direction` while a handle is held at the edge; `completion` runs once the new page is in place. */
+    val turnPage: ((direction: Int, completion: () -> Unit) -> Unit)? = null,
+    /** Turns to the page holding `offset` after TalkBack moved a handle. */
+    val revealOffset: ((offset: Int) -> Unit)? = null,
+    /** `false` while a page may not be turned by a swipe (auto-translation running); `null` for no gate. */
+    val allowManualTurn: (() -> Boolean)? = null,
+)
+
+/**
+ * Taps, long presses and the two selection handles over a transcript (the overlay part of
+ * `BookSelectionController`). A tap selects a word; a tap on a neighbouring word extends the phrase;
+ * a long press of 0.45 s starts a selection; handles drag to word edges, and holding one at the left
+ * or right edge for 0.55 s turns the page. Margins, line ends and blank lines select nothing.
+ */
+@Composable
+internal fun TranscriptGestureLayer(
+    controller: TranscriptSelectionController,
+    host: TranscriptGestureHost,
+    colors: ReaderColors,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    val slack = with(density) { ReaderTextHit.SLACK_DP.dp.toPx() }
+    val handleSize = with(density) { ReaderGestureTiming.HANDLE_SIZE_DP.dp.toPx() }
+    val handleSlack = with(density) { ReaderGestureTiming.HANDLE_HIT_SLACK_DP.dp.toPx() }
+    var boxCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var boxSize by remember { mutableStateOf(Size.Zero) }
+    val handles = remember { HandleOrigins() }
+
+    fun textPoint(point: Offset): Pair<PageGeometry, Offset>? {
+        val geometry = host.geometry() ?: return null
+        val box = boxCoordinates ?: return null
+        if (!geometry.coordinates.isAttached || !box.isAttached) return null
+        return geometry to geometry.coordinates.localPositionOf(box, point)
+    }
+
+    fun wordAt(point: Offset): Utf16Range? {
+        val (geometry, local) = textPoint(point) ?: return null
+        val range = host.visibleRange() ?: return null
+        val offset = ReaderTextHit.offset(local, geometry.layout, slack) ?: return null
+        return controller.wordAt(range.location + offset)
+    }
+
+    fun closestOffset(point: Offset): Int? {
+        val (geometry, local) = textPoint(point) ?: return null
+        val range = host.visibleRange() ?: return null
+        return range.location + ReaderTextHit.closest(local, geometry.layout)
+    }
+
+    fun isOnHandle(point: Offset): Boolean {
+        val (start, end) = handles.value ?: return false
+        fun within(
+            origin: Offset,
+        ) = point.x >= origin.x - handleSlack && point.x <= origin.x + handleSize + handleSlack &&
+            point.y >= origin.y - handleSlack && point.y <= origin.y + handleSize + handleSlack
+        return within(start) || within(end)
+    }
+
+    val drag = remember(controller, host) { HandleDragState(controller, host, ::closestOffset) }
+    drag.size = boxSize
+    LaunchedEffect(controller.isDragging, drag) {
+        val edgeWidth = with(density) { ReaderGestureTiming.EDGE_WIDTH_DP.dp.toPx() }
+        while (controller.isDragging) {
+            delay(ReaderGestureTiming.EDGE_POLL_MILLIS)
+            drag.checkEdge(edgeWidth, System.currentTimeMillis())
+        }
+    }
+
+    val configuration = LocalViewConfiguration.current
+    val readerConfiguration = remember(configuration) { ReaderViewConfiguration(configuration) }
+    val gate = host.allowManualTurn
+    CompositionLocalProvider(LocalViewConfiguration provides readerConfiguration) {
+        Box(
+            modifier
+                .fillMaxSize()
+                .onGloballyPositioned {
+                    boxCoordinates = it
+                    boxSize = it.size.toSize()
+                }
+                .then(if (gate != null) Modifier.pageTurnGate(gate, ::isOnHandle) else Modifier)
+                .pointerInput(controller, host) {
+                    detectTapGestures(
+                        onTap = { if (host.enabled()) controller.tap(wordAt(it)) },
+                        onLongPress = { if (host.enabled()) controller.longPress(wordAt(it)) },
+                    )
+                },
+        ) {
+            content()
+            val range = controller.range
+            handles.value = if (range == null) null else handlePositions(host, boxCoordinates, range, boxSize, handleSize)
+            handles.value?.let { (start, end) ->
+                SelectionHandle(CrossPageSelection.Endpoint.START, start, controller, host, drag, ::wordAt, colors)
+                SelectionHandle(CrossPageSelection.Endpoint.END, end, controller, host, drag, ::wordAt, colors)
+            }
+        }
+    }
+}
+
+/** The current handle origins, read by the gate outside composition. */
+private class HandleOrigins {
+    var value: Pair<Offset, Offset>? = null
+}
+
+/** The iOS long-press duration on top of the platform's other timings. */
+private class ReaderViewConfiguration(base: ViewConfiguration) : ViewConfiguration by base {
+    override val longPressTimeoutMillis: Long get() = ReaderGestureTiming.LONG_PRESS_MILLIS
+}
+
+/** The handle origins in the layer's coordinates: the start caret's top and the end caret's bottom, kept inside the layer. */
+private fun handlePositions(
+    host: TranscriptGestureHost,
+    box: LayoutCoordinates?,
+    range: Utf16Range,
+    size: Size,
+    handleSize: Float,
+): Pair<Offset, Offset>? {
+    val geometry = host.geometry() ?: return null
+    val visible = host.visibleRange() ?: return null
+    if (box == null || !box.isAttached || !geometry.coordinates.isAttached) return null
+    val half = handleSize / 2
+    fun anchor(value: Int, isEnd: Boolean): Offset {
+        val local = (value - visible.location).coerceIn(
+            0,
+            minOf(visible.length, geometry.layout.layoutInput.text.length),
+        )
+        val caret = geometry.layout.getCursorRect(local)
+        val point = box.localPositionOf(
+            geometry.coordinates,
+            Offset(caret.left, if (isEnd) caret.bottom else caret.top),
+        )
+        val x = point.x.coerceIn(half, maxOf(half, size.width - half))
+        val y = point.y.coerceIn(half, maxOf(half, size.height - half))
+        return Offset(x - half, y - half)
+    }
+    return anchor(range.location, isEnd = false) to anchor(range.end, isEnd = true)
+}
+
+/** The finger during a handle drag and the edge-hold timer that turns pages. */
+@Stable
+private class HandleDragState(
+    private val controller: TranscriptSelectionController,
+    private val host: TranscriptGestureHost,
+    private val closestOffset: (Offset) -> Int?,
+) {
+    var size: Size = Size.Zero
+    private var finger: Offset = Offset.Zero
+    private var edgeDirection = 0
+    private var edgeEntered = 0L
+
+    fun move(point: Offset) {
+        finger = point
+        if (host.enabled()) closestOffset(point)?.let(controller::drag)
+    }
+
+    fun end() {
+        edgeDirection = 0
+        controller.endDrag()
+    }
+
+    /** Called every 100 ms while dragging: a handle held within 30 dp of an edge for 0.55 s turns the page. */
+    fun checkEdge(edgeWidth: Float, now: Long) {
+        if (!controller.isDragging || !host.enabled()) return
+        val direction = when {
+            finger.x < edgeWidth -> -1
+            finger.x > size.width - edgeWidth -> 1
+            else -> 0
+        }
+        if (direction != edgeDirection) {
+            edgeDirection = direction
+            edgeEntered = now
+        }
+        if (direction == 0 || now - edgeEntered < ReaderGestureTiming.EDGE_HOLD_MILLIS) return
+        edgeEntered = now
+        host.turnPage?.invoke(direction) {
+            closestOffset(finger)?.let(controller::drag)
+        }
+    }
+}
+
+/** A 44 dp handle: a bar with a knob, accessible to TalkBack with "next word" and "previous word" actions. */
+@Composable
+private fun SelectionHandle(
+    endpoint: CrossPageSelection.Endpoint,
+    origin: Offset,
+    controller: TranscriptSelectionController,
+    host: TranscriptGestureHost,
+    drag: HandleDragState,
+    wordAt: (Offset) -> Utf16Range?,
+    colors: ReaderColors,
+) {
+    val isStart = endpoint == CrossPageSelection.Endpoint.START
+    val label = stringResource(if (isStart) R.string.reader_selection_start else R.string.reader_selection_end)
+    val nextWord = stringResource(R.string.reader_handle_next_word)
+    val previousWord = stringResource(R.string.reader_handle_previous_word)
+    val excerpt = controller.excerpt()
+    fun adjust(delta: Int): Boolean {
+        val offset = controller.adjust(endpoint, delta) ?: return false
+        host.revealOffset?.invoke(offset)
+        return true
+    }
+    Box(
+        Modifier
+            .offset { IntOffset(origin.x.roundToInt(), origin.y.roundToInt()) }
+            .size(ReaderGestureTiming.HANDLE_SIZE_DP.dp)
+            .testTag(if (isStart) "reader.selection.start" else "reader.selection.end")
+            .semantics {
+                contentDescription = label
+                stateDescription = excerpt
+                customActions = listOf(
+                    CustomAccessibilityAction(nextWord) { adjust(1) },
+                    CustomAccessibilityAction(previousWord) { adjust(-1) },
+                )
+            }
+            // A handle covers part of the first or last word: a tap on it still means "this word",
+            // so shrinking the phrase works there too.
+            .pointerInput(controller, host) {
+                detectTapGestures(onTap = { if (host.enabled()) controller.tap(wordAt(origin + it)) })
+            }
+            .pointerInput(controller, host) {
+                detectDragGestures(
+                    onDragStart = {
+                        controller.beginDrag(endpoint)
+                        drag.move(origin + it)
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        drag.move(origin + change.position)
+                    },
+                    onDragEnd = { drag.end() },
+                    onDragCancel = { drag.end() },
+                )
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val scale = size.width / ReaderGestureTiming.HANDLE_SIZE_DP
+            drawRoundRect(
+                color = colors.accent,
+                topLeft = Offset(BAR_X * scale, BAR_Y * scale),
+                size = Size(BAR_WIDTH * scale, BAR_HEIGHT * scale),
+                cornerRadius = CornerRadius(BAR_WIDTH / 2 * scale),
+            )
+            drawCircle(
+                color = colors.accent,
+                radius = KNOB_RADIUS * scale,
+                center = Offset(KNOB_X * scale, KNOB_Y * scale),
+            )
+        }
+    }
+}
+
+private const val BAR_X = 20f
+private const val BAR_Y = 3f
+private const val BAR_WIDTH = 3f
+private const val BAR_HEIGHT = 27f
+private const val KNOB_RADIUS = 6.5f
+private const val KNOB_X = 21.5f
+private const val KNOB_Y = 33.5f
+
+/**
+ * Blocks horizontal swipes when the host says a page may not be turned (auto-translation still
+ * running): the gate watches the initial pass and consumes the drag before the pager sees it.
+ * Touches that start on a handle are exempt, so a selection can still be shaped.
+ */
+private fun Modifier.pageTurnGate(allowManualTurn: () -> Boolean, isOnHandle: (Offset) -> Boolean): Modifier =
+    pointerInput(allowManualTurn, isOnHandle) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val exempt = isOnHandle(down.position)
+            val slop = viewConfiguration.touchSlop
+            var blocked: Boolean? = null
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                if (blocked == null && !exempt) {
+                    val delta = change.position - down.position
+                    if (abs(delta.x) > slop || abs(delta.y) > slop) {
+                        blocked = abs(delta.x) > abs(delta.y) && !allowManualTurn()
+                    }
+                }
+                if (blocked == true) change.consume()
+            }
+        }
+    }

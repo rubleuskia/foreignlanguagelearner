@@ -17,14 +17,28 @@ class ReaderModelsTest {
         assertEquals(2_050f, TranscriptFollowLayout.followOffsetY(2_440f, 2_460f, 2_000f, 1_000f, 5_000f, force = true))
         assertEquals(4_000f, TranscriptFollowLayout.followOffsetY(4_990f, 5_000f, 0f, 1_000f, 5_000f, force = true))
         assertEquals(0f, TranscriptFollowLayout.followOffsetY(10f, 30f, 500f, 1_000f, 5_000f, force = true))
-        assertNull(TranscriptFollowLayout.followOffsetY(10f, 30f, 0f, 100f, 500f, topInset = 60f, bottomInset = 50f, force = true))
+        assertNull(
+            TranscriptFollowLayout.followOffsetY(
+                10f,
+                30f,
+                0f,
+                100f,
+                500f,
+                topInset = 60f,
+                bottomInset = 50f,
+                force = true,
+            ),
+        )
     }
 
     @Test
     fun newWordsInsideTranslatedSentencesGetAccentMarks() {
         val unknown = listOf(Utf16Range(2, 3), Utf16Range(12, 4), Utf16Range(30, 2), Utf16Range(45, 3))
         val translated = listOf(Utf16Range(28, 10), Utf16Range(10, 8))
-        assertEquals(listOf(Utf16Range(12, 4), Utf16Range(30, 2)), ReaderDecorationModel.translatedWordRanges(unknown, translated))
+        assertEquals(
+            listOf(Utf16Range(12, 4), Utf16Range(30, 2)),
+            ReaderDecorationModel.translatedWordRanges(unknown, translated),
+        )
         assertEquals(emptyList<Utf16Range>(), ReaderDecorationModel.translatedWordRanges(unknown, emptyList()))
     }
 
