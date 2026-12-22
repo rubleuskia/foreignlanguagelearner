@@ -47,4 +47,4 @@ object BookPaths {
 }
 
 /** An import the user can fix by choosing other files; the message is shown as is (`BookImportService.ImportError`). */
-class BookImportException(message: String) : Exception(message)
+class BookImportException(message: String, cause: Throwable? = null) : Exception(message, cause)
