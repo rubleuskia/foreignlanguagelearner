@@ -1,9 +1,13 @@
 package com.rubleuskia.foreignlanguagelearner.data.vocabulary
 
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.sha256Hex
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptDocument
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
@@ -11,18 +15,18 @@ import java.util.UUID
 
 /** Inline legacy text or an imported file whose words count towards a book's vocabulary. */
 data class ReadingTextSource(val text: String?, val file: File?, val fileExtension: String) {
-    fun load(parser: TranscriptParsing = BasicTranscriptParser): String {
+    fun load(): String {
         text?.let { return it }
-        val file = file ?: throw ReadingVocabularyException.MissingItem()
-        if (!file.isFile) throw ReadingVocabularyException.MissingItem()
-        return parser.parse(file.readText(Charsets.UTF_8), fileExtension).text
+        val file = file ?: throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
+        if (!file.isFile) throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
+        return TranscriptParser.parse(file.readText(Charsets.UTF_8), fileExtension).text
     }
 
     /** Imported files are immutable: identity, size and timestamps invalidate the cache; inline text is content-addressed. */
-    fun cacheKey(tokenizerVersion: Int = BasicVocabularyTokenizer.version): String {
+    fun cacheKey(tokenizerVersion: Int = VocabularyTokenizer.VERSION): String {
         text?.let { return sha256Hex("parser1:tokenizer$tokenizerVersion:$fileExtension:$it") }
-        val file = file ?: throw ReadingVocabularyException.MissingItem()
-        if (!file.isFile) throw ReadingVocabularyException.MissingItem()
+        val file = file ?: throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
+        if (!file.isFile) throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
         val attributes = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
         val stamp = listOf(
             file.path,
@@ -73,11 +77,15 @@ object ReadingCompletionService {
                 full + item.tracks.mapNotNull(::trackSource)
             }
             is ReadingScope.Track -> {
-                val track = item.tracks.firstOrNull { it.id == scope.id } ?: throw ReadingVocabularyException.MissingItem()
+                val track = item.tracks.firstOrNull {
+                    it.id == scope.id
+                } ?: throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
                 listOfNotNull(trackSource(track))
             }
             is ReadingScope.Part -> {
-                val part = item.parts.firstOrNull { it.id == scope.id } ?: throw ReadingVocabularyException.MissingItem()
+                val part = item.parts.firstOrNull {
+                    it.id == scope.id
+                } ?: throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
                 val segments = item.segments.filter {
                     (it.end ?: Double.NEGATIVE_INFINITY) > part.start && (it.start ?: Double.POSITIVE_INFINITY) < part.end
                 }

@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
-import com.rubleuskia.foreignlanguagelearner.data.model.SourceLanguage
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 
 /** The six supported languages (`SourceLanguage.supportedCodes`), named in the interface language. */

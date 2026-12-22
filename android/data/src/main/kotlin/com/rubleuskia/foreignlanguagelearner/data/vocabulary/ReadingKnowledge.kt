@@ -1,9 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.data.vocabulary
 
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.ReadVocabularyBatchEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ReadVocabularyWordEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.dao.ReadingVocabularyDao
-import com.rubleuskia.foreignlanguagelearner.data.model.SourceLanguage
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -21,7 +23,11 @@ object ReadingKnowledge {
             HashSet()
         } += word.normalizedForm
         for (batch in dao.batches()) {
-            if (batch.tokenizerVersion != ReadVocabularyWordEntity.TOKENIZER_VERSION) throw ReadingVocabularyException.Changed()
+            if (batch.tokenizerVersion != ReadVocabularyWordEntity.TOKENIZER_VERSION) {
+                throw ReadingVocabularyException(
+                    ReadingVocabularyError.CHANGED,
+                )
+            }
             result.getOrPut(SourceLanguage.canonical(batch.languageCode)) { HashSet() } += decode(batch.formsData)
         }
         return result
@@ -31,7 +37,11 @@ object ReadingKnowledge {
     suspend fun words(dao: ReadingVocabularyDao): List<ReadVocabularyWordEntity> {
         val result = dao.words().associateByTo(HashMap()) { it.key }
         for (batch in dao.batches()) {
-            if (batch.tokenizerVersion != ReadVocabularyWordEntity.TOKENIZER_VERSION) throw ReadingVocabularyException.Changed()
+            if (batch.tokenizerVersion != ReadVocabularyWordEntity.TOKENIZER_VERSION) {
+                throw ReadingVocabularyException(
+                    ReadingVocabularyError.CHANGED,
+                )
+            }
             for (form in decode(batch.formsData)) {
                 val key = ReadVocabularyWordEntity.key(batch.languageCode, form)
                 val existing = result[key]

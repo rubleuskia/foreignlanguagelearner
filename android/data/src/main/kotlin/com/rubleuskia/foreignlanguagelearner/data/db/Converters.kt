@@ -1,10 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.data.db
 
 import androidx.room.TypeConverter
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningPart
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptSegment
-import com.rubleuskia.foreignlanguagelearner.data.model.WordHelpItem
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.WordHelpItem
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.data.model.iosString
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json

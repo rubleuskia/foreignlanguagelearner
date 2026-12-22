@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
-import com.rubleuskia.foreignlanguagelearner.data.model.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import java.io.File
@@ -45,7 +45,7 @@ fun BookFilesScreen(viewModel: BookFilesViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun TrackSection(track: com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack) {
+private fun TrackSection(track: com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack) {
     Section(track.title) {
         Line(stringResource(R.string.audio_76c2dc5e, File(track.mediaFilename).name))
         Line(

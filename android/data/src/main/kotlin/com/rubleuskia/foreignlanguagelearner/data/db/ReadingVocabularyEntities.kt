@@ -3,9 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.db
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.ReadingVocabularyKey
 import java.time.Instant
 import java.util.UUID
 
@@ -24,8 +22,10 @@ data class ReadVocabularyWordEntity(
     companion object {
         const val TOKENIZER_VERSION = 1
 
-        fun key(languageCode: String, normalizedForm: String): String =
-            Json.encodeToString(ListSerializer(String.serializer()), listOf(languageCode, normalizedForm))
+        fun key(languageCode: String, normalizedForm: String): String = ReadingVocabularyKey.of(
+            languageCode,
+            normalizedForm,
+        )
     }
 }
 

@@ -3,10 +3,10 @@ package com.rubleuskia.foreignlanguagelearner.data.db
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.rubleuskia.foreignlanguagelearner.data.model.BookSynchronizationState
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningPart
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.library.BookSynchronizationState
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import java.time.Instant
 import java.util.UUID
 
@@ -53,11 +53,11 @@ data class LearningItemEntity(
             !hasText -> "Audio only"
             tracks.isEmpty() -> if (segments.any { it.start != null }) "Synchronized" else "Without synchronization"
             else -> when (BookSynchronizationState.resolve(tracks)) {
-                BookSynchronizationState.SYNCED -> "Synchronized"
-                BookSynchronizationState.REVIEW_REQUIRED -> "Synchronization needs review"
-                BookSynchronizationState.PARTLY_SYNCED_REVIEW -> "Partly synchronized · needs review"
-                BookSynchronizationState.PARTLY_SYNCED -> "Partly synchronized"
-                BookSynchronizationState.UNTIMED -> "Without synchronization"
+                BookSynchronizationState.Synced -> "Synchronized"
+                BookSynchronizationState.ReviewRequired -> "Synchronization needs review"
+                BookSynchronizationState.PartlySynced(hasReview = true) -> "Partly synchronized · needs review"
+                is BookSynchronizationState.PartlySynced -> "Partly synchronized"
+                BookSynchronizationState.Untimed -> "Without synchronization"
             }
         }
 

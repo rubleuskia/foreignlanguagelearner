@@ -1,9 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.data.db
 
 import androidx.test.core.app.ApplicationProvider
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningPart
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After

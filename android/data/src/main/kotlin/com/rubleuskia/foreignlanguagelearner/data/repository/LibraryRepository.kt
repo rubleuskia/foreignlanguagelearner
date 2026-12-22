@@ -1,13 +1,13 @@
 package com.rubleuskia.foreignlanguagelearner.data.repository
 
 import androidx.room.withTransaction
+import com.rubleuskia.foreignlanguagelearner.core.library.BookTimeline
+import com.rubleuskia.foreignlanguagelearner.core.library.BookTimelineException
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryDeleteTransaction
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import com.rubleuskia.foreignlanguagelearner.data.model.BookTimeline
-import com.rubleuskia.foreignlanguagelearner.data.model.BookTimelineException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.io.File
@@ -126,7 +126,7 @@ class LibraryRepository(
         val track = item.tracks.firstOrNull { it.id == chapter.id }
         val updated = if (track != null) {
             val position = runCatching {
-                BookTimeline.of(item.tracks).globalTime(chapter.id, chapter.position)
+                BookTimeline.ofTracks(item.tracks).globalTime(chapter.id, chapter.position)
             }.getOrDefault(item.lastPosition)
             item.copy(lastTrackID = chapter.id, lastPosition = position)
         } else {

@@ -1,11 +1,13 @@
 package com.rubleuskia.foreignlanguagelearner.data.vocabulary
 
 import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.ReadVocabularyWordEntity
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningPart
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptSegment
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -84,6 +86,6 @@ class ReadingVocabularyStoreTest {
         val stale = runCatching {
             store.prepare(large.copy(segments = listOf(TranscriptSegment(text = "nowe słowo"))), ReadingScope.Book)
         }
-        assertTrue(stale.exceptionOrNull() is ReadingVocabularyException.Changed)
+        assertEquals(ReadingVocabularyError.CHANGED, (stale.exceptionOrNull() as? ReadingVocabularyException)?.error)
     }
 }

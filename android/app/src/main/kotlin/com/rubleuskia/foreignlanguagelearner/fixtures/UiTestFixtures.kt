@@ -2,15 +2,15 @@ package com.rubleuskia.foreignlanguagelearner.fixtures
 
 import android.content.Intent
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileEntryPoint
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
-import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptSegment
-import com.rubleuskia.foreignlanguagelearner.data.model.TranslationOrigin
-import com.rubleuskia.foreignlanguagelearner.data.model.TranslationStatus
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -140,8 +140,8 @@ object UiTestFixtures {
             audioStart = 1.0,
             audioEnd = 2.0,
             translationText = "добрый день",
-            translationOriginRaw = TranslationOrigin.MANUAL.raw,
-            translationStatusRaw = TranslationStatus.READY.raw,
+            translationOriginRaw = TranslationOrigin.MANUAL.rawValue,
+            translationStatusRaw = TranslationStatus.READY.rawValue,
         )
         val learnt = DictionaryEntryEntity(
             text = "do widzenia",
@@ -149,8 +149,8 @@ object UiTestFixtures {
             sourceTitle = item.title,
             localSourceItemID = item.id,
             translationText = "до свидания",
-            translationOriginRaw = TranslationOrigin.MANUAL.raw,
-            translationStatusRaw = TranslationStatus.READY.raw,
+            translationOriginRaw = TranslationOrigin.MANUAL.rawValue,
+            translationStatusRaw = TranslationStatus.READY.rawValue,
             learningLevel = LEARNT_LEVEL,
             levelChangedAt = Instant.now(),
             createdAt = Instant.ofEpochSecond(1),
