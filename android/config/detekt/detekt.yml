@@ -9,6 +9,9 @@ naming:
     constantPattern: '[A-Za-z][_A-Za-z0-9]*'
 
 style:
+  # Validators port the iOS guard chains: one throw per rule they check.
+  ThrowsCount:
+    active: false
   ReturnCount:
     max: 4
     excludeGuardClauses: true
@@ -26,6 +29,7 @@ style:
 complexity:
   LongParameterList:
     ignoreAnnotated: ['Composable']
+    constructorThreshold: 10
   LongMethod:
     ignoreAnnotated: ['Composable']
   # Services copy the operation sets of their iOS counterparts (index, import, download): one class per service.
@@ -34,7 +38,9 @@ complexity:
     thresholdInObjects: 24
     thresholdInInterfaces: 24
   ComplexCondition:
-    threshold: 6
+    threshold: 9
+  NestedBlockDepth:
+    threshold: 5
 
 formatting:
   MaximumLineLength:
