@@ -6,9 +6,10 @@ plugins {
 }
 
 // The built-in library's fallback metadata is the iOS file itself, copied at build time rather than duplicated.
+val bundledMetadataDirectory = layout.buildDirectory.dir("generated/bundledMetadata")
 val copyBundledMetadata by tasks.registering(Copy::class) {
     from(rootDir.resolve("../App/Resources/BookLibraryMetadata.json"))
-    into(layout.buildDirectory.dir("generated/bundledMetadata"))
+    into(bundledMetadataDirectory)
 }
 
 android {
@@ -24,8 +25,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    sourceSets.getByName("main").resources.srcDir(copyBundledMetadata)
+    sourceSets.getByName("main").resources.srcDir(bundledMetadataDirectory)
 }
+
+tasks.named("preBuild") { dependsOn(copyBundledMetadata) }
 
 kotlin {
     jvmToolchain(17)

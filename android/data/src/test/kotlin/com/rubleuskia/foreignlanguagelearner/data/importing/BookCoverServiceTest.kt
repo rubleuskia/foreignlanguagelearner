@@ -42,12 +42,12 @@ class BookCoverServiceTest {
     }
 
     @Test fun garbageAndOversizedInputsAreRejected() {
-        assertTrue(
-            runCatching { BookCoverService.jpeg("not an image".toByteArray()) }.exceptionOrNull() is BookImportException,
-        )
-        assertTrue(runCatching { BookCoverService.jpeg(ByteArray(0)) }.exceptionOrNull() is BookImportException)
-        val tooLarge = ByteArray(BookCoverService.MAXIMUM_BYTES + 1)
-        assertTrue(runCatching { BookCoverService.jpeg(tooLarge) }.exceptionOrNull() is BookImportException)
+        fun rejected(bytes: ByteArray): Boolean {
+            return runCatching { BookCoverService.jpeg(bytes) }.exceptionOrNull() is BookImportException
+        }
+        assertTrue(rejected("not an image".toByteArray()))
+        assertTrue(rejected(ByteArray(0)))
+        assertTrue(rejected(ByteArray(BookCoverService.MAXIMUM_BYTES + 1)))
     }
 
     @Test fun coverPathsAreRecognizedByNameAndExtension() {
