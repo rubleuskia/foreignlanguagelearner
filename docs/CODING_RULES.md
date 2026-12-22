@@ -48,3 +48,44 @@ A method must not assemble several interdependent entities inline. When an objec
 - The same applies outside CDK: any factory method that creates several cooperating objects with many parameters is split into builders per entity group.
 
 Example to fix: the `AlignmentStack` constructor in `infra/dotnet/ForeignLanguageLearner.Infrastructure/AlignmentStack.cs` (≈240 lines) builds storage, VPC and security group, the Fargate worker, the Step Functions state machine with its states, catches, policies and version, three Lambda functions with their permissions, HTTP routes, the reconcile schedule and alarms, all inline. It should be composed from constructs such as `AlignmentStorage`, `AlignmentWorkerTask`, `AlignmentWorkflow`, `AlignmentFunctions`, `AlignmentHttpRoutes` and `AlignmentMonitoring`. Review the other stacks in the same folder (`BookAlignment`, `ExamWebStack`, `OperatorStack`) against this rule as well.
+
+## Android app (Kotlin)
+
+The Android app in `android/` follows the same principles; the rules below are the Kotlin forms of them.
+
+### Typed JSON through `@Serializable`, never `JsonObject` in the domain
+
+All JSON, read or written, goes through `@Serializable` classes with `@SerialName` where the wire name differs. The
+portable formats shared with iOS (book manifest, dictionary JSON v3, library backup, word-timing sidecars, backend
+requests and responses) are typed models in `core` with explicit serializers for UUIDs, dates and the flat
+`Map<UUID, Int>` array, so the bytes match the Swift encoders.
+
+- `JsonObject`, `JsonElement`, `JsonArray` and `JsonPrimitive` are allowed only at a boundary that genuinely carries an
+  open shape and is documented as such; the place is commented with the reason, and the value never reaches domain code.
+- Do not read fields with `jsonObject["key"]`, `jsonPrimitive.content` and the like; deserialize once into the model.
+- Required fields are non-nullable properties; optional fields are nullable with a default. Malformed input fails at
+  decoding, not deep inside a coordinator.
+- Optional output fields are nullable properties with `explicitNulls = false` on the `Json` instance, not keys added
+  conditionally.
+
+### Room repositories return entities
+
+Each stored record type is a Room `@Entity` that documents its schema (every column, its type, nullability, the schema
+version in `@Database`). DAOs and repositories accept and return entities or typed projections, never `Cursor`,
+`Map<String, Any?>` or JSON. Closed sets of values are enums with type converters. Partial updates are typed DAO
+methods (`markCompleted(id, at)`), not column names passed by callers. Entities stay in `data`; the UI sees them
+through `Flow` from the repository.
+
+### Compose screens without business logic
+
+A `@Composable` screen renders state and reports events. It does not read files, call the network, compute learning
+rules or decide what to persist. That work lives in a `ViewModel` (which calls `core` and `data`) and in `core`
+functions that have unit tests. A screen receives a state object and lambdas; `hiltViewModel()` is obtained at the
+screen's entry point only. `LaunchedEffect` is for UI effects (scrolling, focus, announcements), not for loading data.
+
+### Also
+
+- `core` has no Android dependency; anything that needs `Context` lives in `data` or above.
+- Settings keys reuse the iOS names (`interface.language.v1`, `account.guest-transferred.v1`, `source-language.*`,
+  `learning.*`, `onboarding.*`); device-level keys go to the device DataStore, profile keys to the profile DataStore.
+- `detekt` runs in CI; formatting follows its ktlint rules (`./gradlew detekt --auto-correct`).

@@ -1,3 +1,30 @@
+## 2026-12-22 — Android app, phase 0: Gradle skeleton, shell, strings, profiles, CI (decision recorded in DECISIONS.md)
+
+- Android: new `android/` Gradle project (Kotlin 2.2, AGP 8.13, Hilt, Compose BOM with Material 3, Navigation
+  Compose, Room, DataStore, kotlinx.serialization, detekt) with modules `core` (pure JVM), `data`, `network`,
+  `playback`, `reader`, `app`; application id `com.rubleuskia.foreignlanguagelearner`, minSdk 26, targetSdk 35,
+  `allowBackup="false"` with data extraction rules that keep learning data on the device.
+- Android: the shell with the four tabs Library / Catalog / Dictionary / Activity (`NavigationSuiteScaffold`: bottom
+  bar on phones, rail on tablets), placeholder screens, the editorial palette of the iOS app in light and dark Material 3
+  schemes with serif headings, and a temporary Settings screen that switches the interface language
+  (Русский / English / Polski) through `AppCompatDelegate.setApplicationLocales`; the choice is stored under
+  `interface.language.v1`, Russian by default.
+- Android: `tools/android-strings/convert_strings.py` converts the three iOS `Localizable.strings` files into
+  `values/`, `values-en/`, `values-pl/` with deterministic resource names, positional format arguments and
+  `keys.json` (iOS key → Android name); 933 strings generated. CI checks that the generated files are current.
+- Android: `ProfileStorage` with the iOS folder layout (guest at the root, accounts in `Profiles/<id>/`), the
+  one-time all-or-nothing guest transfer (`GuestTransfer`, `account.guest-transferred.v1`), device and profile
+  DataStores, Keystore-backed `SessionSecrets` for the future account session, and the Hilt `ProfileComponent` with an
+  empty Room `default.db` per profile. Unit tests cover the layout, the move, the rollback and the one-time rule.
+- CI: new `android` job (Ubuntu, JDK 17, Gradle cache: `:core:test :data:testDebugUnitTest detekt lint assembleRelease`)
+  selected only when `android/`, `Tests/Fixtures/` or `tools/android-strings/` change; `Tests/Fixtures/` also selects
+  the iOS simulator unit tests; the `Build and test` gate requires the Android job when selected.
+- Docs: `android/README.md` (SDK install, build, run), a Kotlin section in `docs/CODING_RULES.md`, a Google Play section
+  in `docs/PRODUCTION_CHECKLIST.md`.
+- Project overview: `knowledgebase/PROJECT.md` now describes the Android client as the second app.
+- Not included: the export of shared fixtures to `Tests/Fixtures/` (a separate PR per the plan) and the launcher icon,
+  which is a placeholder.
+
 ## 2026-12-22 — Plan for an Android app that is a full copy of the iOS app
 
 - Docs: added `docs/ANDROID_IMPLEMENTATION_PLAN.md` — an inventory of every iOS screen, data model, portable

@@ -49,6 +49,19 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] Privacy policy, terms and support pages reachable over https (also needed for the Google consent
   screen).
 
+## Google Play (Android app, after the plan's phase 12)
+
+- [ ] Create the app `com.rubleuskia.foreignlanguagelearner` in Play Console, enrol in Play App Signing and keep the
+      upload key outside the repository; CI signs nothing yet (`android/` builds an unsigned Release). Why: the package
+      name is fixed in `android/app/build.gradle.kts` and cannot change after publication.
+- [ ] Replace the placeholder launcher icon (`android/app/src/main/res/drawable/ic_launcher_foreground.xml`) with the
+      real artwork and add the Play listing assets.
+- [ ] Fill the Data safety form: learning data stays on the device (`allowBackup="false"`, data extraction rules
+      exclude everything); only request texts reach the backend. Same privacy policy as iOS.
+- [ ] Decide on ML Kit: devices without Google Play services get no on-device translation
+      (`docs/ANDROID_IMPLEMENTATION_PLAN.md`, 4.1); state it in the listing or ship an alternative.
+- [ ] Account deletion in the app is a Google Play requirement; it needs the shared backend route listed above.
+
 ## Backend and content
 
 - [ ] Paid service, if it ships in the first release: there is no paid service in the code any more
