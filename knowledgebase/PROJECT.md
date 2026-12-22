@@ -70,7 +70,9 @@ the release pipeline are deferred in [DEFERRED_DECISIONS.md](DEFERRED_DECISIONS.
 The second app is a native Android client in `android/` (Kotlin, Jetpack Compose, Material 3) that copies the iOS
 app function for function: the same four tabs, data model, portable formats (book package, dictionary JSON v3,
 library backup), backend routes, Cognito client and Google account, and the same three interface languages with
-Russian by default. Phase 0 (skeleton, shell, theme, generated strings, profile storage, CI) is done; the phases and
+Russian by default. Phase 0 (skeleton, shell, theme, generated strings, profile storage, CI) and phase 2 (Room
+schema, vocabulary index, file transactions, import, the built-in library, the library screens) are done; the reader
+(phase 3) is a stub; the phases and
 the inventory are in [the implementation plan](../docs/ANDROID_IMPLEMENTATION_PLAN.md). Strings are generated from the
 iOS localizations by `tools/android-strings/`, so iOS stays the single source of user-visible text. Nothing is
 published on Google Play; see the checklist.
