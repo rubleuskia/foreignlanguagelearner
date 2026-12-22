@@ -114,6 +114,20 @@ object SwiftText {
     }
 
     /**
+     * `folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)`: case folding
+     * followed by decomposition with every combining mark removed.
+     */
+    fun foldCaseAndDiacritics(text: String): String =
+        nfd(
+            caseFold(text),
+        ).filterNot {
+            Character.getType(it).let { type ->
+                type == Character.NON_SPACING_MARK.toInt() ||
+                    type == Character.COMBINING_SPACING_MARK.toInt() || type == Character.ENCLOSING_MARK.toInt()
+            }
+        }
+
+    /**
      * `URL(fileURLWithPath: path).pathExtension`: the part of the last component after its last dot,
      * empty for dot-files, trailing dots and extensions containing a space.
      */
