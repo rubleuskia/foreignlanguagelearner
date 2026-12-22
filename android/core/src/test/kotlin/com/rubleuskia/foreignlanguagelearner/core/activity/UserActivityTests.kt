@@ -1,5 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.core.activity
 
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupService
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryExport
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryState
 import com.rubleuskia.foreignlanguagelearner.core.learning.FakeLearningEntry
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningAnswerTransaction
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningAnswerUndo
@@ -8,9 +12,11 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewState
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewTransaction
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundState
+import com.rubleuskia.foreignlanguagelearner.core.util.InMemoryPreferenceStore
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -225,13 +231,25 @@ class UserActivityTests {
         recorder.tick(eligible = true, now = start, uptime = 10.0, calendar = calendar)
         recorder.tick(eligible = true, now = start.plusSeconds(2), uptime = 12.0, calendar = calendar)
         recorder.flush("pl", store, force = true) {}
-        val first = store.all
+        val firstRows = store.all
+        val first = backup(firstRows)
         recorder.tick(eligible = true, now = start.plusSeconds(4), uptime = 14.0, calendar = calendar)
         recorder.flush("pl", store, force = true) {}
         assertEquals(1, store.all.size)
         assertEquals(4.0, store.all[0].seconds)
-        assertEquals(first[0].id, store.all[0].id)
-        // The backup side of this scenario lives in LibraryBackupTests: restoring both exports keeps the maximum.
+        assertEquals(firstRows[0].id, store.all[0].id)
+        val second = backup(store.all)
+        var target = LibraryState(emptyList(), emptyList())
+        for (file in listOf(first, second, first)) {
+            val document = LibraryBackupService.decode(file)
+            val plan = LibraryBackupService.restore(
+                LibraryBackupService.preview(document, emptyList(), emptyList()),
+                target,
+            )
+            target = target.copy(activity = merged(target.activity, plan.activityUpdates, plan.activityInsertions))
+        }
+        assertEquals(1, target.activity.size)
+        assertEquals(4.0, target.activity[0].seconds)
         recorder.tick(eligible = true, now = start.plusSeconds(6), uptime = 16.0, calendar = calendar)
         recorder.flush("pl", store, force = true) { throw SaveFailure() }
         assertEquals(4.0, store.all[0].seconds)
@@ -267,5 +285,61 @@ class UserActivityTests {
         assertFalse(time.copy(seconds = 172_801.0).isValid)
         assertFalse(time.copy(entryID = id).isValid)
         assertFalse(time.copy(kind = "unknown").isValid)
+    }
+
+    private fun backup(activity: List<ActivityRecord>): ByteArray =
+        LibraryBackupService.export(
+            LibraryExport(emptyList(), emptyList(), emptyList(), activity, emptyList(), InMemoryPreferenceStore()),
+        )
+
+    private fun merged(
+        current: List<ActivityRecord>,
+        updates: List<ActivityRecord>,
+        insertions: List<ActivityRecord>,
+    ): List<ActivityRecord> {
+        val byID = updates.associateBy { it.id }
+        return current.map { byID[it.id] ?: it } + insertions
+    }
+
+    @Test
+    fun testBackupMergesHistoryIdempotentlyAndPreservesLocalUndo() {
+        val record =
+            ActivityRecord(
+                language = "pl",
+                date = date("2026-10-28T10:00:00.250Z"),
+                kind = "level",
+                entryID = UUID.randomUUID(),
+                fromLevel = 1,
+                toLevel = 2,
+            )
+        val document = LibraryBackupService.decode(backup(listOf(record)))
+        assertEquals(listOf(record), document.activity)
+        var destination = LibraryState(emptyList(), emptyList())
+        repeat(2) {
+            val plan = LibraryBackupService.restore(
+                LibraryBackupService.preview(document, emptyList(), emptyList()),
+                destination,
+            )
+            destination = destination.copy(activity = merged(destination.activity, plan.activityUpdates, plan.activityInsertions))
+        }
+        assertEquals(1, destination.activity.size)
+        destination = destination.copy(activity = listOf(destination.activity[0].copy(reverted = true)))
+        val plan = LibraryBackupService.restore(
+            LibraryBackupService.preview(document, emptyList(), emptyList()),
+            destination,
+        )
+        destination = destination.copy(activity = merged(destination.activity, plan.activityUpdates, plan.activityInsertions))
+        assertTrue(destination.activity[0].reverted)
+        assertTrue(plan.activityUpdates.isEmpty() && plan.activityInsertions.isEmpty())
+        val invalid = document.copy(activity = listOf(record.copy(kind = "unknown")))
+        assertThrows(
+            LibraryBackupException::class.java,
+        ) { LibraryBackupService.decode(LibraryBackupService.encode(invalid)) }
+        val legacy = document.copy(activity = null)
+        assertNull(LibraryBackupService.decode(LibraryBackupService.encode(legacy)).activity)
+        val conflicting = destination.copy(activity = listOf(record.copy(toLevel = 3)))
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.restore(LibraryBackupService.preview(document, emptyList(), emptyList()), conflicting)
+        }
     }
 }

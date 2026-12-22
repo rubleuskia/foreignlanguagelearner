@@ -1,0 +1,495 @@
+package com.rubleuskia.foreignlanguagelearner.core.backup
+
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecord
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecords
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryEntryRecord
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferDocument
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferService
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation.obj
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation.with
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.ReadingVocabularyKey
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftDate
+import com.rubleuskia.foreignlanguagelearner.core.learning.LearningCooldown
+import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundCheckpoint
+import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
+import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundState
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.library.ReadingProgress
+import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
+import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
+import com.rubleuskia.foreignlanguagelearner.core.util.InMemoryPreferenceStore
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.time.Instant
+import java.util.UUID
+
+/** The portable half of the iOS `LibraryBackupTests`; the SwiftData transaction, rollback and background export live in the data layer. */
+class LibraryBackupTests {
+    /** A `LearningItem` as the tests need it: identity, files and progress, with an in-memory transcript. */
+    private class TestBook(
+        val title: String,
+        val text: String,
+        tracks: List<LearningTrack>,
+        legacy: Boolean = false,
+        segments: List<String> = emptyList(),
+    ) {
+        val id: UUID = UUID.randomUUID()
+        val identity = BookIdentity(
+            title = title,
+            hasText = true,
+            mediaFilename = if (legacy) "media.m4a" else "",
+            duration = 100.0,
+            segmentTexts = segments,
+            tracks = tracks,
+        )
+        var progress = BookProgress(
+            title = title,
+            createdAt = Instant.EPOCH,
+            sourceLanguageCode = "pl",
+            lastPosition = 0.0,
+            lastTrackID = null,
+            isBookCompleted = false,
+            readingVocabularyMigrationVersion = 0,
+            parts = emptyList(),
+            tracks = tracks,
+            readingCharacterOffset = 0,
+            sourceLanguageLockedByHistory = false,
+            lastPlayedAt = null,
+            bundledCoverName = null,
+            builtinLibraryID = null,
+        )
+        var files: BookFiles = object : BookFiles {
+            override fun audioHash(filename: String): String = error("no audio")
+            override fun transcriptText(): String = text
+        }
+
+        fun fingerprint(): String = LibraryBackupService.fingerprint(identity, files)
+
+        fun local(): LocalBook = LocalBook(
+            id,
+            runCatching {
+                fingerprint()
+            }.getOrNull(),
+            progress.sourceLanguageCode,
+            identity.duration,
+            progress.tracks,
+        )
+
+        fun exported(): LibraryBackupDocument.Book = LibraryBackupDocument.Book(
+            id = id,
+            fingerprint = fingerprint(),
+            title = progress.title,
+            createdAt = progress.createdAt,
+            sourceLanguage = progress.sourceLanguageCode,
+            lastPosition = progress.lastPosition,
+            lastTrackID = progress.lastTrackID,
+            isCompleted = progress.isBookCompleted,
+            migrationVersion = progress.readingVocabularyMigrationVersion,
+            parts = progress.parts,
+            tracks = progress.tracks.map { LibraryBackupDocument.Track(it.id, it.lastPosition, it.isCompleted) },
+            readingCharacterOffset = progress.readingCharacterOffset,
+            sourceLanguageLockedByHistory = progress.sourceLanguageLockedByHistory,
+            lastPlayedAt = progress.lastPlayedAt,
+            bundledCoverName = progress.bundledCoverName,
+            builtinLibraryID = progress.builtinLibraryID,
+        )
+    }
+
+    private fun book(title: String = "Original title", text: String = "To jest tekst książki."): TestBook = TestBook(
+        title,
+        text,
+        listOf(
+            LearningTrack(
+                id = "one",
+                title = "One",
+                mediaFilename = "one.m4a",
+                subtitleFilename = "one.srt",
+                wordTimingsFilename = "one.words.json",
+                duration = 40.0,
+            ),
+            LearningTrack(
+                id = "two",
+                title = "Two",
+                mediaFilename = "two.m4a",
+                subtitleFilename = "two.srt",
+                duration = 60.0,
+            ),
+        ),
+    )
+
+    private fun entry(item: TestBook, text: String = "zamek"): DictionaryEntryRecord = DictionaryEntryRecord.new(
+        text = text,
+        sourceItemID = item.id,
+        sourceTitle = item.title,
+        sourceLanguageCode = item.progress.sourceLanguageCode,
+        segmentIndex = 0,
+        contextText = "Stary $text stoi na wzgórzu.",
+        contextSelectionLocation = 6,
+        contextSelectionLength = text.length,
+        audioStart = 2.0,
+        audioEnd = 4.0,
+        sourceTrackID = "two",
+    ).copy(
+        translationText = "замок",
+        translationStatus = TranslationStatus.READY,
+        learningLevel = 3,
+        levelChangedAt = Instant.ofEpochSecond(1234),
+        userNote = "Personal note",
+        selectedSenseText = "крепость",
+        contextTranslationText = "zamek — zamek — замок",
+        contextSelectedTranslationText = "старый замок",
+        manualAudioStart = 1.5,
+        manualAudioEnd = 4.5,
+        phraseAudioStart = 1.0,
+        phraseAudioEnd = 8.0,
+    )
+
+    private fun export(
+        books: List<TestBook> = emptyList(),
+        entries: List<DictionaryEntryRecord> = emptyList(),
+        words: List<DictionaryTransferDocument.ReadingVocabulary.Word> = emptyList(),
+        preferences: InMemoryPreferenceStore = InMemoryPreferenceStore(),
+        explanations: List<WordExplanationRecord> = emptyList(),
+    ): ByteArray = LibraryBackupService.export(
+        LibraryExport(books.map { it.exported() }, entries, words, emptyList(), explanations, preferences),
+    )
+
+    private fun word(form: String, date: Instant = Instant.now()) = DictionaryTransferDocument.ReadingVocabulary.Word(
+        "pl",
+        form,
+        date,
+    )
+
+    private val explanation = WordExplanation(
+        definition = "Определение.",
+        meaningInContext = "Здесь это крепость.",
+        examples = listOf(
+            WordExplanation.Example(
+                "Nowy zamek przyciąga wielu turystów każdego lata.",
+                "Новый замок привлекает много туристов каждое лето.",
+            ),
+        ),
+    )
+
+    @Test
+    fun testNewPhoneRoundTripPersistsProgressSettingsKnowledgeAndRelinksPhraseAudio() {
+        val sourcePreferences = InMemoryPreferenceStore()
+        val targetPreferences = InMemoryPreferenceStore()
+        val original = book(text = "Private source text never embedded in backup.")
+        val replacement = book("Different title", text = "Private source text never embedded in backup.")
+        original.progress = original.progress.copy(
+            createdAt = Instant.ofEpochSecond(100),
+            bundledCoverName = "cover-ornate",
+            builtinLibraryID = "lalka",
+            isBookCompleted = true,
+            readingVocabularyMigrationVersion = 1,
+            lastTrackID = "two",
+            lastPosition = 52.0,
+            lastPlayedAt = Instant.ofEpochSecond(1234),
+            tracks = listOf(
+                original.progress.tracks[0].copy(isCompleted = true, lastPosition = 40.0),
+                original.progress.tracks[1].copy(lastPosition = 12.0),
+            ),
+        )
+        val first = entry(original)
+        val second = entry(original, "dom")
+        ContextAnalysisSettings.setCloudAnalysisEnabled(true, sourcePreferences)
+        sourcePreferences.set(AppLanguage.KEY, "en")
+        targetPreferences.set(AppLanguage.KEY, "ru")
+        sourcePreferences.set("learning.cooldown.level.1", 12.5)
+        val started = LearningRoundState.start(
+            LearningRoundSelection.FIVE,
+            listOf(first.id, second.id),
+            sourceLanguage = "pl",
+        )
+        val round = checkNotNull(started.recordAnswer(first.id, started.currentPresentationID, right = false))
+        LearningRoundCheckpoint.save(round, preferences = sourcePreferences)
+        val record = WordExplanationRecord("a".repeat(64), explanation)
+        val data = export(
+            books = listOf(original),
+            entries = listOf(first, second),
+            words = listOf(word("zamek", SwiftDate.DISTANT_PAST), word("dom")),
+            preferences = sourcePreferences,
+            explanations = listOf(record),
+        )
+        assertFalse(data.toString(Charsets.UTF_8).contains("Private source text"))
+        val document = LibraryBackupService.decode(data)
+        assertEquals(1, document.books.size)
+        assertEquals(original.fingerprint(), document.books.first().fingerprint)
+        assertEquals(explanation, document.wordExplanations.first().value)
+
+        val unrelated = entry(replacement, "inne")
+        val preview = LibraryBackupService.preview(document, listOf(replacement.local()), listOf(unrelated))
+        assertTrue(preview.canRestore, preview.issues.toString())
+        assertEquals(replacement.id, preview.matches[original.id])
+        var state = LibraryState(listOf(replacement.local()), listOf(unrelated))
+        val plan = LibraryBackupService.restore(preview, state)
+
+        val restoredBook = LibraryBackupService.applied(checkNotNull(plan.books[replacement.id]), replacement.progress)
+        assertEquals(original.title, restoredBook.title)
+        assertEquals(original.progress.createdAt, restoredBook.createdAt)
+        assertTrue(restoredBook.isBookCompleted)
+        assertEquals(1, restoredBook.readingVocabularyMigrationVersion)
+        assertEquals(52.0, restoredBook.lastPosition)
+        assertEquals("two", restoredBook.lastTrackID)
+        assertEquals(original.progress.lastPlayedAt, restoredBook.lastPlayedAt)
+        assertEquals("cover-ornate", restoredBook.bundledCoverName)
+        assertEquals("lalka", restoredBook.builtinLibraryID)
+        assertTrue(restoredBook.tracks[0].isCompleted)
+        assertEquals(12.0, restoredBook.tracks[1].lastPosition)
+        assertEquals("one.words.json", restoredBook.tracks[0].wordTimingsFilename)
+
+        assertTrue(plan.dictionary.updated.isEmpty())
+        assertEquals(2, plan.dictionary.inserted.size)
+        val restoredEntry = plan.dictionary.inserted.single { it.id == first.id }
+        assertEquals(replacement.id, restoredEntry.localSourceItemID)
+        assertEquals(replacement.id, restoredEntry.sourceItemID)
+        assertEquals("two", restoredEntry.sourceTrackID)
+        assertEquals(1.5, restoredEntry.manualAudioStart)
+        assertEquals(8.0, restoredEntry.phraseAudioEnd)
+        assertEquals(3, restoredEntry.learningLevel)
+        assertEquals(first.levelChangedAt, restoredEntry.levelChangedAt)
+        assertEquals(first.userNote, restoredEntry.userNote)
+        assertEquals(first.contextTranslationText, restoredEntry.contextTranslationText)
+        assertEquals(setOf("zamek", "dom"), plan.dictionary.wordAdditions.values.flatten().toSet())
+        assertEquals(round, plan.rounds["pl"])
+        assertEquals(document.wordExplanations, plan.wordExplanations)
+
+        plan.applyPreferences(targetPreferences)
+        assertEquals(round, LearningRoundCheckpoint.load(targetPreferences))
+        assertTrue(ContextAnalysisSettings.isCloudAnalysisEnabled(targetPreferences))
+        assertEquals("en", targetPreferences.string(AppLanguage.KEY))
+        assertEquals(12.5, LearningCooldown.hours(1, targetPreferences))
+
+        // Repeat import must remain idempotent with old source UUIDs in the portable file.
+        val words = plan.dictionary.wordAdditions.flatMap { (group, forms) ->
+            forms.map {
+                ReadingVocabularyKey.of(group.language, it) to group.date
+            }
+        }.toMap()
+        state = state.copy(entries = state.entries + plan.dictionary.inserted, localWords = words, rounds = plan.rounds)
+        val again = LibraryBackupService.restore(
+            LibraryBackupService.preview(document, state.books, state.entries),
+            state,
+        )
+        assertTrue(again.dictionary.inserted.isEmpty())
+        assertEquals(2, again.dictionary.updated.size)
+        assertTrue(again.dictionary.wordAdditions.isEmpty())
+        assertEquals(3, (state.entries + again.dictionary.inserted).size)
+    }
+
+    @Test
+    fun testMissingDifferentEditionAndAmbiguousBooksBlockRestore() {
+        val original = book()
+        val wrongEdition = book(text = "Different text with same title.")
+        val copy1 = book()
+        val copy2 = book()
+        val document = LibraryBackupService.decode(export(books = listOf(original)))
+        assertFalse(LibraryBackupService.preview(document, emptyList(), emptyList()).canRestore)
+        assertFalse(LibraryBackupService.preview(document, listOf(wrongEdition.local()), emptyList()).canRestore)
+        val ambiguous = LibraryBackupService.preview(
+            document,
+            listOf(wrongEdition.local(), copy1.local(), copy2.local()),
+            emptyList(),
+        )
+        assertFalse(ambiguous.canRestore)
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.restore(
+                ambiguous,
+                LibraryState(listOf(wrongEdition.local(), copy1.local(), copy2.local()), emptyList()),
+            )
+        }
+        val preview = LibraryBackupService.preview(document, listOf(wrongEdition.local(), copy1.local()), emptyList())
+        assertTrue(preview.canRestore)
+        // A changed transcript between preview and Apply must not receive the saved progress.
+        val changed = book(text = "Changed again").local().copy(id = copy1.id)
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.restore(preview, LibraryState(listOf(wrongEdition.local(), changed), emptyList()))
+        }
+        LibraryBackupService.restore(preview, LibraryState(listOf(wrongEdition.local(), copy1.local()), emptyList()))
+    }
+
+    @Test
+    fun testLegacyPartsAndEmptyLibraryRoundTrip() {
+        val parts = listOf(
+            LearningPart(start = 0.0, end = 50.0, isCompleted = true, lastPosition = 50.0),
+            LearningPart(start = 50.0, end = 100.0, lastPosition = 75.0),
+        )
+        val original = TestBook("Legacy", text = "", tracks = emptyList(), legacy = true, segments = listOf("Tekst"))
+        original.progress = original.progress.copy(parts = parts, lastPosition = 75.0)
+        val replacement =
+            TestBook("Renamed", text = "", tracks = emptyList(), legacy = true, segments = listOf("Tekst"))
+        val document = LibraryBackupService.decode(export(books = listOf(original)))
+        val preview = LibraryBackupService.preview(document, listOf(replacement.local()), emptyList())
+        assertTrue(preview.canRestore, preview.issues.toString())
+        val plan = LibraryBackupService.restore(preview, LibraryState(listOf(replacement.local()), emptyList()))
+        val restored = LibraryBackupService.applied(checkNotNull(plan.books[replacement.id]), replacement.progress)
+        assertEquals(parts, restored.parts)
+        assertEquals(0.5, ReadingProgress.of(restored.isBookCompleted, restored.tracks, restored.parts))
+        val empty = LibraryBackupService.decode(export())
+        assertTrue(empty.books.isEmpty())
+        assertTrue(LibraryBackupService.preview(empty, emptyList(), emptyList()).canRestore)
+    }
+
+    @Test
+    fun testMalformedBackupsFailValidationBeforeMutation() {
+        val data = export(books = listOf(book()))
+        val root = JsonMutation.parse(data)
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.decode(JsonMutation.bytes(root.with("schemaVersion", JsonPrimitive(999))))
+        }
+        var settings = root.obj("settings").with("cooldowns", JsonArray(listOf(-1, 2, 3).map(::JsonPrimitive)))
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.decode(JsonMutation.bytes(root.with("settings", settings)))
+        }
+        settings = settings
+            .with("cooldowns", JsonArray(listOf(1, 2, 3).map(::JsonPrimitive)))
+            .with("interfaceLanguage", JsonPrimitive("de"))
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.decode(JsonMutation.bytes(root.with("settings", settings)))
+        }
+        settings = settings.with("interfaceLanguage", null)
+        LibraryBackupService.decode(JsonMutation.bytes(root.with("settings", settings)))
+    }
+
+    @Test
+    fun testOlderBackupWithModelAndPromptSettingsStillDecodes() {
+        val root = JsonMutation.parse(export())
+        val settings = root.obj("settings")
+        assertTrue(
+            settings.keys.intersect(setOf("model", "reasoningEffort", "translationPrompt", "wordPrompt")).isEmpty(),
+        )
+        val older = settings
+            .with("model", JsonPrimitive("gpt-5-mini"))
+            .with("reasoningEffort", JsonPrimitive("minimal"))
+            .with("translationPrompt", JsonPrimitive("Old prompt"))
+            .with("wordPrompt", JsonPrimitive("Old word prompt"))
+            .with("cloudEnabled", JsonPrimitive(true))
+        val document = LibraryBackupService.decode(JsonMutation.bytes(root.with("settings", older)))
+        assertTrue(document.settings.cloudEnabled)
+    }
+
+    @Test
+    fun testRunningCacheActorSeesImportedExplanations(@TempDir directory: File) {
+        val file = File(directory, WordExplanationRecords.FILE_NAME)
+        val key = "b".repeat(64)
+        assertNull(WordExplanationRecords.backupRecords(file).firstOrNull { it.key == key })
+        val value = WordExplanation("Meaning", "Here", listOf(WordExplanation.Example("Sentence", "Перевод")))
+        WordExplanationRecords.restoreRecords(listOf(WordExplanationRecord(key, value)), file)
+        assertEquals(value, WordExplanationRecords.backupRecords(file).first { it.key == key }.value)
+    }
+
+    @Test
+    fun testMultilingualOrphanEntriesCheckpointsAndPreferencesRoundTripTogether() {
+        val sourcePreferences = InMemoryPreferenceStore()
+        val targetPreferences = InMemoryPreferenceStore()
+        val deleted = UUID.randomUUID()
+        val expected = HashMap<String, LearningRoundState>()
+        val entries = ArrayList<DictionaryEntryRecord>()
+        for (language in listOf("en-US", "pl")) {
+            val entry = DictionaryEntryRecord.new("same", deleted, "Deleted source", language)
+                .copy(translationText = "перевод", translationStatus = TranslationStatus.READY)
+            entries.add(entry)
+            val code = SourceLanguage.canonical(language)
+            val started = LearningRoundState.start(LearningRoundSelection.FIVE, listOf(entry.id), sourceLanguage = code)
+            val round = checkNotNull(started.recordAnswer(entry.id, started.currentPresentationID, right = false))
+            expected[code] = round
+            LearningRoundCheckpoint.save(round, preferences = sourcePreferences)
+        }
+        sourcePreferences.set(SourceLanguage.ACTIVE_KEY, "en")
+        sourcePreferences.set(SourceLanguage.IMPORT_KEY, "it")
+        val document = LibraryBackupService.decode(export(entries = entries, preferences = sourcePreferences))
+        assertEquals(2, document.rounds?.size)
+        val preview = LibraryBackupService.preview(document, emptyList(), emptyList())
+        assertTrue(preview.canRestore)
+        val plan = LibraryBackupService.restore(preview, LibraryState(emptyList(), emptyList()))
+        assertEquals(setOf("en-US", "pl"), plan.dictionary.inserted.map { it.sourceLanguageCode }.toSet())
+        plan.applyPreferences(targetPreferences)
+        for (code in listOf("en", "pl")) {
+            assertEquals(expected[code], LearningRoundCheckpoint.all(targetPreferences)[code])
+        }
+        assertFalse(plan.discardedCheckpoint)
+        assertEquals("en", targetPreferences.string(SourceLanguage.ACTIVE_KEY))
+        assertEquals("it", targetPreferences.string(SourceLanguage.IMPORT_KEY))
+    }
+
+    @Test
+    fun testFingerprintIgnoresTitlesAndIdsButNotTextOrAudioLayout() {
+        val base = LibraryBackupService.fingerprint("Tekst  książki", listOf(40.0004, 60.0), listOf("one", "two"))
+        assertEquals(base, LibraryBackupService.fingerprint("Tekst książki", listOf(40.0, 60.0), listOf("one", "two")))
+        assertTrue(
+            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40.001, 60.0), listOf("one", "two")),
+        )
+        assertTrue(
+            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40.0, 60.0), listOf("one", "three")),
+        )
+        assertTrue(base != LibraryBackupService.fingerprint("Inny tekst", listOf(40.0, 60.0), listOf("one", "two")))
+        assertTrue(Regex("[0-9a-f]{64}").matches(base))
+        val item = book()
+        assertEquals(item.fingerprint(), item.exported().fingerprint)
+        val legacy = TestBook("Legacy", text = "", tracks = emptyList(), legacy = true, segments = listOf("A", "B"))
+        assertEquals(LibraryBackupService.fingerprint("A B", listOf(100.0), emptyList()), legacy.fingerprint())
+        val audioOnly = book().also {
+            it.files = object : BookFiles {
+                override fun audioHash(filename: String): String = filename.hashCode().toString()
+                override fun transcriptText(): String = error("unused")
+            }
+        }
+        val audioIdentity = audioOnly.identity.copy(hasText = false)
+        val expected = LibraryBackupService.fingerprint(
+            "audio-only:" + "one.m4a".hashCode() + ":" + "two.m4a".hashCode(),
+            listOf(40.0, 60.0),
+            listOf("one", "two"),
+        )
+        assertEquals(expected, LibraryBackupService.fingerprint(audioIdentity, audioOnly.files))
+    }
+
+    @Test
+    fun testBackupRejectsCorruptBooksActivityAndExplanations() {
+        val item = book()
+        val base = LibraryBackupService.decode(export(books = listOf(item)))
+        val book = base.books.first()
+        val bad = listOf(
+            base.copy(books = listOf(book.copy(fingerprint = "xyz"))),
+            base.copy(books = listOf(book.copy(title = ""))),
+            base.copy(books = listOf(book.copy(lastTrackID = "missing"))),
+            base.copy(books = listOf(book.copy(bundledCoverName = "cover-unknown"))),
+            base.copy(books = listOf(book.copy(migrationVersion = 2))),
+            base.copy(books = listOf(book.copy(tracks = book.tracks + book.tracks))),
+            base.copy(books = listOf(book, book)),
+            base.copy(wordExplanations = listOf(WordExplanationRecord("short", explanation))),
+            base.copy(
+                wordExplanations = listOf(
+                    WordExplanationRecord("c".repeat(64), explanation.copy(examples = emptyList())),
+                ),
+            ),
+            base.copy(settings = base.settings.copy(activeSourceLanguage = "not a language")),
+            base.copy(settings = base.settings.copy(newBookSourceLanguage = "xx")),
+            base.copy(format = "other"),
+        )
+        for ((index, document) in bad.withIndex()) {
+            assertThrows(LibraryBackupException::class.java, {
+                LibraryBackupService.decode(LibraryBackupService.encode(document))
+            }, "case $index")
+        }
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.decode(ByteArray(LibraryBackupService.MAXIMUM_BYTES + 1))
+        }
+        assertEquals(base, LibraryBackupService.decode(LibraryBackupService.encode(base)))
+        val dictionary = DictionaryTransferService.decode(base.dictionary)
+        assertEquals(3, dictionary.schemaVersion)
+    }
+}

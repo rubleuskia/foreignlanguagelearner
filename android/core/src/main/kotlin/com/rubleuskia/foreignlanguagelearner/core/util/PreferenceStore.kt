@@ -10,7 +10,9 @@ interface PreferenceStore {
     fun double(key: String): Double?
     fun stringList(key: String): List<String>?
     fun bytes(key: String): ByteArray?
+    fun boolean(key: String): Boolean?
     fun set(key: String, value: String)
+    fun set(key: String, value: Boolean)
     fun set(key: String, value: Double)
     fun set(key: String, value: List<String>)
     fun set(key: String, value: ByteArray)
@@ -26,8 +28,10 @@ class InMemoryPreferenceStore : PreferenceStore {
     @Suppress("UNCHECKED_CAST")
     override fun stringList(key: String): List<String>? = values[key] as? List<String>
     override fun bytes(key: String): ByteArray? = values[key] as? ByteArray
+    override fun boolean(key: String): Boolean? = values[key] as? Boolean
 
     override fun set(key: String, value: String) { values[key] = value }
+    override fun set(key: String, value: Boolean) { values[key] = value }
     override fun set(key: String, value: Double) { values[key] = value }
     override fun set(key: String, value: List<String>) { values[key] = value.toList() }
     override fun set(key: String, value: ByteArray) { values[key] = value.copyOf() }

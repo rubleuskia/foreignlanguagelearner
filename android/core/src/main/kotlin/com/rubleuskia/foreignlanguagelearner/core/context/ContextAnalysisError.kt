@@ -1,0 +1,78 @@
+package com.rubleuskia.foreignlanguagelearner.core.context
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** The context analysis failure codes; `userMessage` carries the iOS English text, which the UI localises by code. */
+@Serializable
+enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
+    @SerialName("invalidContext")
+    INVALID_CONTEXT("invalidContext", "The saved source context is missing or no longer matches this phrase."),
+
+    @SerialName("invalidLanguage")
+    INVALID_LANGUAGE("invalidLanguage", "The source or target language code is invalid."),
+
+    @SerialName("inputTooLarge")
+    INPUT_TOO_LARGE("inputTooLarge", "Select a shorter phrase or use less surrounding context."),
+
+    @SerialName("missingConfiguration")
+    MISSING_CONFIGURATION("missingConfiguration", "Contextual translation is not configured."),
+
+    @SerialName("unauthorized")
+    UNAUTHORIZED("unauthorized", "Sign in to your account in Settings to use contextual translation."),
+
+    @SerialName("forbidden")
+    FORBIDDEN("forbidden", "This account does not have access to contextual translation."),
+
+    @SerialName("rateLimited")
+    RATE_LIMITED("rateLimited", "Contextual translation is temporarily rate limited. Try again later."),
+
+    @SerialName("networkUnavailable")
+    NETWORK_UNAVAILABLE("networkUnavailable", "A network connection is required for contextual translation."),
+
+    @SerialName("timeout")
+    TIMEOUT("timeout", "Contextual translation timed out. Try again."),
+
+    @SerialName("serverError")
+    SERVER_ERROR("serverError", "The contextual translation service is temporarily unavailable."),
+
+    @SerialName("cancelled")
+    CANCELLED("cancelled", "Contextual translation was cancelled."),
+
+    @SerialName("busy")
+    BUSY("busy", "Another context analysis is already queued. Try again when it finishes."),
+
+    @SerialName("decodingFailure")
+    DECODING_FAILURE("decodingFailure", "The service returned an unusable response."),
+
+    @SerialName("invalidOutput")
+    INVALID_OUTPUT("invalidOutput", "The service returned an unusable response."),
+
+    @SerialName("persistence")
+    PERSISTENCE("persistence", "The analysis could not be saved. Your previous result is unchanged."),
+
+    @SerialName("unknown")
+    UNKNOWN("unknown", "Context analysis failed for an unknown reason."),
+
+    @SerialName("cloudOutcomeUnknown")
+    CLOUD_OUTCOME_UNKNOWN(
+        "cloudOutcomeUnknown",
+        "The provider may have processed this request. It will not be sent again automatically. Your allowance was released.",
+    ),
+
+    @SerialName("cloudResultExpired")
+    CLOUD_RESULT_EXPIRED(
+        "cloudResultExpired",
+        "This cloud result has expired. Select the text again to make a new request.",
+    ),
+
+    @SerialName("trialExhausted")
+    TRIAL_EXHAUSTED("trialExhausted", "You have used all free contextual translation requests."),
+    ;
+
+    companion object {
+        fun fromRawValue(rawValue: String): ContextAnalysisError? = entries.firstOrNull { it.rawValue == rawValue }
+    }
+}
+
+class ContextAnalysisException(val error: ContextAnalysisError) : Exception(error.userMessage)
