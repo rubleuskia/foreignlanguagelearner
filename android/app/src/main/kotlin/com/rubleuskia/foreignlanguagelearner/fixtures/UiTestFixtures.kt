@@ -1,0 +1,186 @@
+package com.rubleuskia.foreignlanguagelearner.fixtures
+
+import android.content.Intent
+import com.rubleuskia.foreignlanguagelearner.BuildConfig
+import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileEntryPoint
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import com.rubleuskia.foreignlanguagelearner.data.model.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.data.model.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.data.model.TranslationOrigin
+import com.rubleuskia.foreignlanguagelearner.data.model.TranslationStatus
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Repeatable data for Compose UI tests, the counterpart of the iOS launch arguments (`--uitesting`,
+ * `--progressive-books-fixture`, …). Debug builds only: the launching intent carries
+ * [EXTRA_UI_TESTING] and the fixture names in [EXTRA_FIXTURES]. The guest profile is wiped first.
+ */
+object UiTestFixtures {
+    const val EXTRA_UI_TESTING = "com.rubleuskia.foreignlanguagelearner.uitesting"
+    const val EXTRA_FIXTURES = "com.rubleuskia.foreignlanguagelearner.fixtures"
+    const val PROGRESSIVE_BOOKS = "progressive-books"
+    const val TUTORIAL_BOOK = "tutorial-book"
+    const val BUILTIN_LIBRARY = "builtin-library"
+    const val LEARNING_UX = "learning-ux"
+    const val TUTORIAL_BOOK_ID = "saint-exupery-maly-ksiaze"
+
+    /** The built-in library fixture: three catalog entries, none of them downloadable. */
+    data class FixtureBook(val id: String, val title: String, val bytes: Long)
+
+    val builtinBooks = listOf(
+        FixtureBook("lalka", "Lalka", 600_000_000),
+        FixtureBook("carroll-alicja-w-krainie-czarow", "Alicja w Krainie Czarów", 90_000_000),
+        FixtureBook(TUTORIAL_BOOK_ID, "Mały Książę", 60_000_000),
+    )
+
+    @Volatile
+    var active: Set<String> = emptySet()
+        private set
+
+    val isUiTesting: Boolean get() = BuildConfig.DEBUG && uiTesting
+
+    @Volatile
+    private var uiTesting = false
+
+    fun requested(intent: Intent?): Boolean = BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_UI_TESTING, false) == true
+
+    /** Wipes the profile and seeds the requested fixtures; returns false when the intent asks for nothing. */
+    suspend fun apply(intent: Intent?, entry: ProfileEntryPoint): Boolean {
+        if (!requested(intent)) return false
+        uiTesting = true
+        active = intent?.getStringArrayExtra(EXTRA_FIXTURES)?.toSet().orEmpty()
+        val database = entry.database()
+        val paths = entry.libraryPaths()
+        wipe(database, paths)
+        if (PROGRESSIVE_BOOKS in active) seedProgressiveBooks(database, paths, TUTORIAL_BOOK in active)
+        if (LEARNING_UX in active) seedLearningUx(database)
+        if (BUILTIN_LIBRARY in active) {
+            database.learningItems().all().firstOrNull()?.let {
+                database.learningItems().setBuiltinLibraryID(
+                    it.id,
+                    "lalka",
+                )
+            }
+        }
+        return true
+    }
+
+    private suspend fun wipe(database: ProfileDatabase, paths: LibraryPaths) {
+        for (item in database.learningItems().all()) {
+            database.dictionaryEntries().deleteByLocalSourceItem(item.id)
+            database.learningItems().delete(item)
+        }
+        for (entry in database.dictionaryEntries().all()) database.dictionaryEntries().deleteByLocalSourceItem(
+            entry.sourceItemID,
+        )
+        paths.library.deleteRecursively()
+        paths.importStaging.deleteRecursively()
+        paths.vocabularyIndex.deleteRecursively()
+    }
+
+    private suspend fun seedProgressiveBooks(database: ProfileDatabase, paths: LibraryPaths, tutorial: Boolean) {
+        for (kind in listOf("Text", "Audio", "Combined")) {
+            val id = UUID.randomUUID()
+            val directory = paths.bookDirectory(id)
+            directory.mkdirs()
+            val text = "A new day begins. " + "Anna reads a short story and saves a new word.\n\n".repeat(STORY_REPEATS)
+            if (kind != "Audio") File(directory, "text.txt").writeText(text)
+            var tracks = emptyList<LearningTrack>()
+            if (kind != "Text") {
+                File(directory, "audio.wav").writeBytes(silentWav())
+                tracks = listOf(LearningTrack(id = "fixture", title = "Chapter", mediaFilename = "audio.wav", duration = 2.0))
+            }
+            val item = LearningItemEntity(
+                id = id,
+                title = "$kind example",
+                mediaKind = if (kind == "Text") "text" else "audio",
+                mediaFilename = "",
+                transcriptFilename = if (kind == "Audio") "" else "text.txt",
+                duration = if (kind == "Text") 0.0 else 2.0,
+                segments = if (kind == "Text") listOf(TranscriptSegment(text = text)) else emptyList(),
+                sourceLanguageCode = "en",
+                tracks = tracks,
+                readingVocabularyMigrationVersion = 1,
+                // Stands in for the downloaded Mały Książę, so the first-run tour runs on it.
+                builtinLibraryID = if (kind == "Combined" && tutorial) TUTORIAL_BOOK_ID else null,
+            )
+            database.learningItems().upsert(item)
+        }
+    }
+
+    /** Two phrases of one book: "dzień dobry" on study, "do widzenia" learnt (`seedLearningUXFixtureIfNeeded`). */
+    private suspend fun seedLearningUx(database: ProfileDatabase) {
+        val item = LearningItemEntity(
+            id = UUID.randomUUID(),
+            title = "UI test story",
+            mediaKind = "audio",
+            mediaFilename = "missing.m4a",
+            transcriptFilename = "story.srt",
+            duration = 10.0,
+            readingVocabularyMigrationVersion = 1,
+        )
+        database.learningItems().upsert(item)
+        val practice = DictionaryEntryEntity(
+            text = "dzień dobry",
+            sourceItemID = item.id,
+            sourceTitle = item.title,
+            localSourceItemID = item.id,
+            segmentIndex = 0,
+            contextText = "Powiedział dzień dobry.",
+            contextSelectionLocation = CONTEXT_LOCATION,
+            contextSelectionLength = CONTEXT_LENGTH,
+            audioStart = 1.0,
+            audioEnd = 2.0,
+            translationText = "добрый день",
+            translationOriginRaw = TranslationOrigin.MANUAL.raw,
+            translationStatusRaw = TranslationStatus.READY.raw,
+        )
+        val learnt = DictionaryEntryEntity(
+            text = "do widzenia",
+            sourceItemID = item.id,
+            sourceTitle = item.title,
+            localSourceItemID = item.id,
+            translationText = "до свидания",
+            translationOriginRaw = TranslationOrigin.MANUAL.raw,
+            translationStatusRaw = TranslationStatus.READY.raw,
+            learningLevel = LEARNT_LEVEL,
+            levelChangedAt = Instant.now(),
+            createdAt = Instant.ofEpochSecond(1),
+        )
+        database.dictionaryEntries().upsert(listOf(practice, learnt))
+    }
+
+    /** Two seconds of 8 kHz mono 16-bit silence, so the media probe reports a duration. */
+    private fun silentWav(): ByteArray {
+        val samples = SAMPLE_RATE * SILENCE_SECONDS
+        val dataBytes = samples * 2
+        val output = ByteArrayOutputStream(WAV_HEADER + dataBytes)
+        val header = ByteBuffer.allocate(WAV_HEADER).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("RIFF".toByteArray()).putInt(WAV_RIFF_EXTRA + dataBytes).put("WAVE".toByteArray())
+        header.put("fmt ".toByteArray()).putInt(PCM_CHUNK_SIZE).putShort(1).putShort(1)
+        header.putInt(SAMPLE_RATE).putInt(SAMPLE_RATE * 2).putShort(2).putShort(BITS_PER_SAMPLE)
+        header.put("data".toByteArray()).putInt(dataBytes)
+        output.write(header.array())
+        output.write(ByteArray(dataBytes))
+        return output.toByteArray()
+    }
+
+    private const val STORY_REPEATS = 80
+    private const val CONTEXT_LOCATION = 11
+    private const val CONTEXT_LENGTH = 11
+    private const val LEARNT_LEVEL = 4
+    private const val SAMPLE_RATE = 8_000
+    private const val SILENCE_SECONDS = 2
+    private const val WAV_HEADER = 44
+    private const val WAV_RIFF_EXTRA = 36
+    private const val PCM_CHUNK_SIZE = 16
+    private const val BITS_PER_SAMPLE: Short = 16
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="android_part_length_minutes">Długość części: %1$d min</string>
+    <string name="android_merge_dictionary">Scal słownik</string>
+    <string name="android_restore_backup">Przywróć kopię zapasową</string>
+    <string name="android_update_translations_only">Aktualizuj tylko tłumaczenia</string>
+    <string name="android_move_up">W górę</string>
+    <string name="android_move_down">W dół</string>
+    <string name="android_reader_arrives_later">Czytnik pojawi się w fazie 3. Otwarta książka: %1$s.</string>
+    <string name="android_cancel_download">Anuluj pobieranie</string>
+    <string name="android_sort">Sortowanie</string>
+    <string name="android_more">Więcej</string>
+</resources>

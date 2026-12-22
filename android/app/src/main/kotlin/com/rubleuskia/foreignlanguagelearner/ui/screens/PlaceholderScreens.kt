@@ -14,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 
-/** Phase 0 stubs: each tab shows its name until its screens arrive in phases 2–9. */
+/** Stubs of the tabs whose screens arrive in phases 5–9. */
 @Composable
 private fun PlaceholderScreen(@StringRes title: Int, tag: String) {
     Box(
@@ -28,9 +28,6 @@ private fun PlaceholderScreen(@StringRes title: Int, tag: String) {
         )
     }
 }
-
-@Composable
-fun LibraryScreen() = PlaceholderScreen(R.string.library, tag = "library.screen")
 
 @Composable
 fun CatalogScreen() = PlaceholderScreen(R.string.catalog, tag = "catalog.screen")
