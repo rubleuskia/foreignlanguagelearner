@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The reader module's strings: the iOS keys of ReaderSelectionDock, ReaderTranslationControls, BookPagedTranscriptView and
+     ChapterPickerView, translated as in App/*.lproj. Russian is the default locale, as in the app module. -->
+<resources>
+    <string name="reader_follow_audio">Podążaj za audio</string>
+    <string name="reader_previous_page">Poprzednia strona</string>
+    <string name="reader_next_page">Następna strona</string>
+    <string name="reader_add_to_dictionary">Dodaj do słownika</string>
+    <string name="reader_in_dictionary">W słowniku</string>
+    <string name="reader_explain">Objaśnij</string>
+    <string name="reader_translate_in_context">Przetłumacz w kontekście</string>
+    <string name="reader_listen">Słuchaj</string>
+    <string name="reader_pause">Pauza</string>
+    <string name="reader_sentence">Zdanie</string>
+    <string name="reader_sentence_translation">Tłumaczenie zdania</string>
+    <string name="reader_copy">Kopiuj</string>
+    <string name="reader_clear_selection">Wyczyść zaznaczenie</string>
+    <string name="reader_extend_hint">Stuknij sąsiednie słowo lub przeciągnij uchwyt, aby rozszerzyć.</string>
+    <string name="reader_added_to_dictionary">Dodano do słownika</string>
+    <string name="reader_undo">Cofnij</string>
+    <string name="reader_learn_how">Jak uzyskać</string>
+    <string name="reader_translation_not_set_up">Tłumaczenie kontekstowe nie jest skonfigurowane.</string>
+    <string name="reader_text_size">Rozmiar tekstu</string>
+    <string name="reader_smaller_text">Mniejszy tekst</string>
+    <string name="reader_larger_text">Większy tekst</string>
+    <string name="reader_default_text_size">Domyślny rozmiar tekstu</string>
+    <string name="reader_text_layout">Układ tekstu</string>
+    <string name="reader_book_pages">Strony książki</string>
+    <string name="reader_vertical_scrolling">Przewijanie pionowe</string>
+    <string name="reader_new_words">Nowe słowa</string>
+    <string name="reader_auto_translate">Autotłumaczenie</string>
+    <string name="reader_reading_options">Opcje czytania</string>
+    <string name="reader_chapters">Rozdziały</string>
+    <string name="reader_done">Gotowe</string>
+    <string name="reader_current_chapter">Bieżący rozdział</string>
+    <string name="reader_chapter_read">Przeczytane</string>
+    <string name="reader_not_read_yet">Jeszcze nieprzeczytane</string>
+    <string name="reader_audio_duration">Czas trwania audio %1$s</string>
+    <string name="reader_selection_start">Początek zaznaczenia</string>
+    <string name="reader_selection_end">Koniec zaznaczenia</string>
+    <string name="reader_page_of">%1$d / %2$d</string>
+</resources>
