@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.transcript
 
+import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioTiming
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPartPlanner
 import com.rubleuskia.foreignlanguagelearner.core.library.ReadingProgress
@@ -11,6 +12,63 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TranscriptTests {
+    private fun range(text: String, substring: String): Utf16Range = checkNotNull(Utf16Range.of(text, substring))
+
+    @Test
+    fun testPhraseAudioUsesOnlySelectedCuesWithoutTrailingPadding() {
+        val document = TranscriptDocument(
+            segments = listOf(
+                TranscriptSegment(start = 1.0, end = 2.0, text = "Dzień dobry."),
+                TranscriptSegment(start = 2.1, end = 3.0, text = "Co słychać?"),
+                TranscriptSegment(start = 4.0, end = 5.0, text = "Do widzenia."),
+            ),
+            sourceIndices = listOf(8, 9, 10),
+        )
+        val first = range(document.text, "dobry")
+        assertEquals(1.0..2.0, PhraseAudioTiming.range(first, document, duration = 5.0))
+        val spanning = first.union(range(document.text, "Co"))
+        assertEquals(1.0..3.0, PhraseAudioTiming.range(spanning, document, duration = 5.0))
+        assertNull(PhraseAudioTiming.range(Utf16Range(Utf16Range.NOT_FOUND, 2), document, duration = 5.0))
+        assertNull(PhraseAudioTiming.range(first, document, duration = 1.5))
+        val untimed = TranscriptDocument(segments = listOf(TranscriptSegment(start = null, end = null, text = "Hello")))
+        assertNull(PhraseAudioTiming.range(Utf16Range(0, 5), untimed, duration = 5.0))
+    }
+
+    @Test
+    fun testSavedPhraseAudioRemovesOnlyRecognizableLegacyPadding() {
+        val document = TranscriptDocument(
+            segments = listOf(
+                TranscriptSegment(start = 1.0, end = 2.0, text = "Dzień dobry."),
+                TranscriptSegment(start = 2.1, end = 3.0, text = "Co słychać?"),
+            ),
+        )
+        assertEquals(
+            1.0..2.0,
+            PhraseAudioTiming.removingLegacyPadding(1.0..2.75, "dobry", firstSegment = 0, document = document),
+        )
+        assertEquals(
+            1.0..3.0,
+            PhraseAudioTiming.removingLegacyPadding(1.0..3.75, "dobry. Co", firstSegment = 0, document = document),
+        )
+        for (text in listOf("missing", "dobry")) {
+            // A custom range whose start differs from the cue must remain intact.
+            assertEquals(
+                1.2..2.75,
+                PhraseAudioTiming.removingLegacyPadding(1.2..2.75, text, firstSegment = 0, document = document),
+            )
+        }
+        assertEquals(
+            1.0..2.75,
+            PhraseAudioTiming.removingLegacyPadding(1.0..2.75, "missing", firstSegment = 0, document = document),
+        )
+        val repeated =
+            TranscriptDocument(segments = listOf(TranscriptSegment(start = 1.0, end = 2.0, text = "tak tak")))
+        assertEquals(
+            1.0..2.75,
+            PhraseAudioTiming.removingLegacyPadding(1.0..2.75, "tak", firstSegment = 0, document = repeated),
+        )
+    }
+
     @Test
     fun testSRTParsingSortsSegmentsAndHandlesCRLFAndUnicode() {
         val document = TranscriptParser.parse(
