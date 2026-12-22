@@ -1,3 +1,15 @@
+## 2026-12-22 — Plan for an Android app that is a full copy of the iOS app
+
+- Docs: added `docs/ANDROID_IMPLEMENTATION_PLAN.md` — an inventory of every iOS screen, data model, portable
+  format, algorithm and backend route the Android app must reproduce (Exams excluded), the proposed stack
+  (Kotlin, Compose, Room, Media3, ML Kit on-device translation, AppAuth against the same Cognito client and
+  `fll://operator/callback`), the deliberate deviations (ML Kit instead of Apple Translation, a share intent
+  instead of the Safari share extension, Material 3 styling), twelve phases with estimates, and open questions.
+- No product decision changes yet: the plan records candidate decisions (translation origin value, minSdk,
+  ML Kit dependency) to be taken when the corresponding phase starts.
+- No project overview change: the Android client is not started; `knowledgebase/PROJECT.md` is updated when
+  the `android/` skeleton lands.
+
 ## 2026-12-21 — Activity no longer has its own source-language switcher
 
 - Change: removed the Polish / English picker from the Activity toolbar. Activity shows the source language that
