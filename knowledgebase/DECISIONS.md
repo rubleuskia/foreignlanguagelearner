@@ -26,6 +26,9 @@ replayed. Where that port needs a `core` type that phase 1 has not merged yet, `
   same way. They run on the Gradle managed device `pixel7Api35` or the `fll-phone` AVD; CI does not start an emulator
   (several minutes and a system image download per run), so `connectedCheck` is a manual pre-release step listed in
   `docs/PRODUCTION_CHECKLIST.md`.
+- A downloaded free book is added by `LibraryBookImporter.importPackage` (preview, prepare with the catalog's title,
+  language and cover, commit under the book id), the Android form of `CatalogImporter.commit`, so the wizard stays
+  for the learner's own files.
 - Track reordering in the wizard uses ▲▼ buttons: Compose has no stable drag-to-reorder in a scrolling `Column`, and
   the order is reviewed once at import.
 

@@ -29,15 +29,19 @@ data class DownloadProgress(val received: Long, val total: Long) {
     val fraction: Float get() = if (total > 0) (received.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
 }
 
+enum class BookActivity { DOWNLOADING, IMPORTING }
+
 data class BuiltinLibraryUiState(
     val loading: Boolean = true,
     val books: List<LibraryBook> = emptyList(),
     val items: List<LearningItemEntity> = emptyList(),
-    val downloading: String? = null,
+    /** The book being downloaded or added, and which of the two is happening. */
+    val selected: String? = null,
+    val activity: BookActivity = BookActivity.DOWNLOADING,
     val progress: DownloadProgress? = null,
     val error: String? = null,
-    /** The downloaded archive, handed to the wizard as soon as the screen sees it. */
-    val downloaded: Pair<LibraryBook, File>? = null,
+    /** The book that just went into the library: the screen opens its reader once. */
+    val imported: LearningItemEntity? = null,
 ) {
     fun existing(book: LibraryBook): LearningItemEntity? = BuiltinLibraryIdentity.existing(book.id, items)
 }
@@ -90,34 +94,50 @@ class BuiltinLibraryViewModel @Inject constructor(
         }
     }
 
+    /** Downloads, verifies and adds the book in one tap; the wizard is for the learner's own files, as on iOS. */
     fun download(book: LibraryBook) {
-        if (local.value.downloading != null) return
+        if (local.value.selected != null) return
         download = viewModelScope.launch {
-            local.update { it.copy(downloading = book.id, progress = DownloadProgress(0, book.bytes), error = null) }
+            local.update {
+                it.copy(selected = book.id, activity = BookActivity.DOWNLOADING, progress = DownloadProgress(0, book.bytes), error = null)
+            }
+            var file: File? = null
             try {
-                val file = service.download(
+                file = service.download(
                     book,
                     BookDownloadService.Progress { received, total ->
                         local.update { it.copy(progress = DownloadProgress(received, if (total > 0) total else book.bytes)) }
                     },
                 )
-                local.update { it.copy(downloading = null, progress = null, downloaded = book to file) }
+                local.update { it.copy(activity = BookActivity.IMPORTING, progress = null) }
+                val outcome = services.entry.importer().importPackage(
+                    archive = file,
+                    bookID = book.id,
+                    title = book.title,
+                    language = book.language,
+                    coverName = book.metadata.coverName,
+                )
+                local.update { it.copy(selected = null, imported = outcome.item) }
             } catch (error: CancellationException) {
-                local.update { it.copy(downloading = null, progress = null) }
+                local.update { it.copy(selected = null, progress = null) }
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(downloading = null, progress = null, error = error.message ?: error.toString()) }
+                local.update { it.copy(selected = null, progress = null, error = error.message ?: error.toString()) }
+            } finally {
+                file?.delete()
             }
         }
     }
 
+    /** Cancel stops a download; an import in progress finishes, as on iOS. */
     fun cancelDownload() {
+        if (local.value.activity != BookActivity.DOWNLOADING) return
         download?.cancel()
         download = null
     }
 
-    /** The screen navigated to the wizard with the archive: nothing to hand over anymore. */
-    fun consumeDownloaded() = local.update { it.copy(downloaded = null) }
+    /** The screen opened the reader of the imported book: nothing to open anymore. */
+    fun consumeImported() = local.update { it.copy(imported = null) }
 
     fun clearError() = local.update { it.copy(error = null) }
 

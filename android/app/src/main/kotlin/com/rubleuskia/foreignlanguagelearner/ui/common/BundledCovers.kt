@@ -17,11 +17,11 @@ object BundledCovers {
     fun drawable(name: String): Int = resources[name] ?: resources.getValue(BookCoverService.bundled.first())
 
     fun label(name: String): Int = when (name) {
-        "cover-white" -> R.string.white_book
-        "cover-leather" -> R.string.leather_books
-        "cover-dark" -> R.string.dark_book
-        "cover-ornate" -> R.string.ornate_cover
-        "cover-yellow" -> R.string.yellow_book
-        else -> R.string.books_on_a_table
+        "cover-white" -> R.string.lined_page
+        "cover-leather" -> R.string.leather_binding
+        "cover-dark" -> R.string.night_sky
+        "cover-ornate" -> R.string.lattice_medallion
+        "cover-yellow" -> R.string.sunrise
+        else -> R.string.bookshelf
     }
 }

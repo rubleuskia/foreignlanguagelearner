@@ -23,8 +23,8 @@
   progress, new-words badge, phrase count, ⋮ resource menu, swipe to delete with the phrase-count warning), "About
   book" (cover, word statistics, provenance, chapters with Original order / Unread first), "Book files", the two-step
   import wizard with the six bundled covers, the ZIP cover or an uploaded image and ▲▼ track order, "Add material",
-  the built-in library (Mały Książę first with the tour caption, download with progress and cancel, "Open book" for
-  imported books), the empty-library state, the vocabulary status banner and the Backup menu (export
+  the built-in library (Mały Książę first with the tour caption, download with progress and cancel, then the book
+  goes straight into the library and opens, as on iOS since today; "Open book" for imported books), the empty-library state, the vocabulary status banner and the Backup menu (export
   `library-backup-YYYY-MM-DD.json`, import with preview, dictionary JSON modes). The reader destination is a stub that
   shows the book title until phase 3.
 - Android tests: Robolectric tests of the database, the index, the store, recovery, import and covers; MockWebServer
