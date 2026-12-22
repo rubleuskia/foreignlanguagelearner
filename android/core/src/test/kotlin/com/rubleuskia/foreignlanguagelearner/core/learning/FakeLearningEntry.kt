@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.core.learning
 
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftDate
 import java.time.Instant
 import java.util.UUID
 
@@ -14,7 +15,7 @@ class FakeLearningEntry(
     override var translationStatus: TranslationStatus = TranslationStatus.READY,
     override var createdAt: Instant = Instant.now(),
     override var learningLevel: Int = 1,
-    override var levelChangedAt: Instant? = Instant.MIN,
+    override var levelChangedAt: Instant? = SwiftDate.DISTANT_PAST,
 ) : LearningEntry
 
 fun trainingEntry(level: Int, text: String = "zamek"): FakeLearningEntry = FakeLearningEntry(

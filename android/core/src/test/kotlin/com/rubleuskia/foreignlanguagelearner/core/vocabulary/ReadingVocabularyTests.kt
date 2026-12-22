@@ -1,5 +1,17 @@
 package com.rubleuskia.foreignlanguagelearner.core.vocabulary
 
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPreview
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferDocument
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferException
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferService
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation.array
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation.obj
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation.replacing
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.JsonMutation.with
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.ReadingVocabularyKey
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.ReadingWordGroup
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import kotlinx.coroutines.CancellationException
@@ -7,12 +19,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.fail
+import java.time.Instant
 
 class ReadingVocabularyTests {
     @Test
@@ -128,5 +144,125 @@ class ReadingVocabularyTests {
         assertEquals("Polish", SourceLanguage.polish.name("en"))
         assertEquals("Польский", SourceLanguage.polish.name("ru"))
         assertEquals("zz", SourceLanguage("zz").name("en"))
+    }
+}
+
+/** The reading-vocabulary half of the dictionary backup, without the SwiftData store the iOS tests commit to. */
+class ReadingVocabularyBackupTests {
+    private fun word(
+        language: String,
+        form: String,
+        seconds: Long = 0,
+    ): DictionaryTransferDocument.ReadingVocabulary.Word =
+        DictionaryTransferDocument.ReadingVocabulary.Word(language, form, Instant.ofEpochSecond(seconds))
+
+    @Test
+    fun testBackupRoundTripUnionAndTranslationsOnly() {
+        val first = word("pl", "kot", seconds = 10)
+        val data = DictionaryTransferService.export(emptyList(), includeContext = true, readingWords = listOf(first))
+        val document = DictionaryTransferService.decode(data)
+        assertEquals(3, document.schemaVersion)
+        val kot = ReadingVocabularyKey.of("pl", "kot")
+        val local = mapOf(
+            kot to Instant.ofEpochSecond(20),
+            ReadingVocabularyKey.of("en", "cat") to Instant.ofEpochSecond(30),
+        )
+        for (mode in listOf(
+            DictionaryImportMode.TRANSLATIONS,
+            DictionaryImportMode.RESTORE,
+            DictionaryImportMode.MERGE,
+        )) {
+            val preview = DictionaryTransferService.preview(document, mode, emptyList(), existingVocabulary = local)
+            val plan = DictionaryTransferService.plan(
+                preview,
+                emptyList(),
+                localWords = local,
+                persistedWordKeys = local.keys,
+            )
+            assertTrue(plan.wordAdditions.isEmpty(), mode.name)
+            if (mode == DictionaryImportMode.TRANSLATIONS) {
+                assertTrue(plan.wordDateUpdates.isEmpty(), mode.name)
+                assertEquals(0, preview.vocabularyAdditions)
+            } else {
+                assertEquals(mapOf(kot to Instant.ofEpochSecond(10)), plan.wordDateUpdates, mode.name)
+                assertEquals(0, preview.vocabularyAdditions)
+                assertEquals(1, preview.vocabularyDuplicates)
+            }
+        }
+        val fresh = DictionaryTransferService.preview(
+            document,
+            DictionaryImportMode.RESTORE,
+            emptyList(),
+            existingVocabulary = emptyMap(),
+        )
+        assertEquals(1, fresh.vocabularyAdditions)
+        val plan = DictionaryTransferService.plan(fresh, emptyList())
+        assertEquals(mapOf(ReadingWordGroup("pl", Instant.ofEpochSecond(10)) to setOf("kot")), plan.wordAdditions)
+        assertTrue(plan.inserted.isEmpty())
+    }
+
+    @Test
+    fun testBackupValidationAndLegacyCompatibility() {
+        val data = DictionaryTransferService.export(
+            emptyList(),
+            includeContext = true,
+            readingWords = listOf(word("pl", "kot")),
+        )
+        val original = JsonMutation.parse(data)
+        for (field in listOf("duplicate", "uppercase", "version", "missing", "language")) {
+            var vocabulary = original.obj("readingVocabulary")
+            val words = vocabulary.array("words")
+            val firstWord = words[0].jsonObject
+            vocabulary = when (field) {
+                "duplicate" -> vocabulary.with("words", JsonArray(words + words))
+                "uppercase" -> vocabulary.with("words", words.replacing(0, firstWord.with("normalizedForm", JsonPrimitive("KOT"))))
+                "version" -> vocabulary.with("tokenizerVersion", JsonPrimitive(2))
+                "language" -> vocabulary.with("words", words.replacing(0, firstWord.with("languageCode", JsonPrimitive("PL"))))
+                else -> vocabulary
+            }
+            val root = original.with("readingVocabulary", if (field == "missing") null else vocabulary)
+            assertThrows(
+                DictionaryTransferException::class.java,
+                { DictionaryTransferService.decode(JsonMutation.bytes(root)) },
+                field,
+            )
+        }
+        val pies = mapOf(ReadingVocabularyKey.of("pl", "pies") to Instant.ofEpochSecond(5))
+        for (version in listOf(1, 2)) {
+            val root = original.with("schemaVersion", JsonPrimitive(version)).with("readingVocabulary", null)
+            val document = DictionaryTransferService.decode(JsonMutation.bytes(root))
+            val preview = DictionaryImportPreview(document, DictionaryImportMode.RESTORE, 0, 0, 0, 0, 0)
+            val plan = DictionaryTransferService.plan(
+                preview,
+                emptyList(),
+                localWords = pies,
+                persistedWordKeys = pies.keys,
+            )
+            assertTrue(plan.wordAdditions.isEmpty() && plan.wordDateUpdates.isEmpty(), "v$version")
+        }
+        val v2 = original.with("schemaVersion", JsonPrimitive(2))
+        assertThrows(
+            DictionaryTransferException::class.java,
+        ) { DictionaryTransferService.decode(JsonMutation.bytes(v2)) }
+    }
+
+    @Test
+    fun testChangedVocabularyAbortsThePlannedImport() {
+        val data = DictionaryTransferService.export(
+            emptyList(),
+            includeContext = true,
+            readingWords = listOf(word("pl", "kot")),
+        )
+        val document = DictionaryTransferService.decode(data)
+        val preview = DictionaryTransferService.preview(
+            document,
+            DictionaryImportMode.MERGE,
+            emptyList(),
+            existingVocabulary = emptyMap(),
+        )
+        val changed = mapOf(ReadingVocabularyKey.of("pl", "kot") to Instant.ofEpochSecond(1))
+        assertThrows(
+            ReadingVocabularyException::class.java,
+        ) { DictionaryTransferService.plan(preview, emptyList(), localWords = changed) }
     }
 }

@@ -325,11 +325,13 @@ class WordAudioTimingTests {
     fun testTimingFileDecodeEnforcesSizeAndShape() {
         assertThrows(BookManifestException::class.java) { WordAudioTimingFile.decode(ByteArray(0)) }
         assertThrows(BookManifestException::class.java) { WordAudioTimingFile.decode("{}".toByteArray()) }
-        assertThrows(BookManifestException::class.java) {
+        // `JSONDecoder()` ignores keys it does not know, so a sidecar from a newer aligner still loads.
+        assertEquals(
+            0,
             WordAudioTimingFile.decode(
                 """{"schemaVersion":1,"trackID":"a","audioSHA256":"x","textSHA256":"y","words":[],"extra":1}""".toByteArray(),
-            )
-        }
+            ).words.size,
+        )
         val file = WordAudioTimingFile.decode(
             (
                 """{"schemaVersion":1,"trackID":"a","audioSHA256":"x","textSHA256":"y",""" +

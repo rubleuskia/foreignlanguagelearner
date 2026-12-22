@@ -129,7 +129,7 @@ object BookManifestValidator {
     fun decode(data: ByteArray, transcriptData: ByteArray? = null, limits: BookImportLimits = BookImportLimits.standard): BookManifest {
         if (data.size > limits.maximumManifestBytes) throw BookManifestException("Manifest exceeds 1 MiB.")
         val manifest = try {
-            SwiftJson.decode(BookManifest.serializer(), data)
+            SwiftJson.decode(BookManifest.serializer(), data, strict = true)
         } catch (error: SerializationException) {
             throw BookManifestException("Manifest JSON does not match schema v1: ${error.message}", error)
         } catch (error: IllegalArgumentException) {

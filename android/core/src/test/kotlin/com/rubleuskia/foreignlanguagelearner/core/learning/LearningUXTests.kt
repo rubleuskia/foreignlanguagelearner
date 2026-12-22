@@ -5,6 +5,7 @@ import com.rubleuskia.foreignlanguagelearner.core.audio.TestAudioEnvironment
 import com.rubleuskia.foreignlanguagelearner.core.audio.entry
 import com.rubleuskia.foreignlanguagelearner.core.audio.legacyItem
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftDate
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.util.InMemoryPreferenceStore
 import kotlinx.serialization.json.Json
@@ -110,7 +111,7 @@ class LearningUXTests {
     @Test
     fun testReviewReadinessExcludesLearntAndUntranslatedWords() {
         val entry = trainingEntry(level = 2)
-        entry.levelChangedAt = Instant.MIN
+        entry.levelChangedAt = SwiftDate.DISTANT_PAST
         assertTrue(entry.isReadyForReview())
         entry.learningLevel = 4
         assertFalse(entry.isReadyForReview())
@@ -118,7 +119,7 @@ class LearningUXTests {
         entry.translationText = null
         assertFalse(entry.isReadyForReview())
         entry.translationText = "замок"
-        entry.levelChangedAt = Instant.MAX
+        entry.levelChangedAt = SwiftDate.DISTANT_FUTURE
         assertFalse(entry.isReadyForReview())
         entry.levelChangedAt = null
         assertFalse(entry.isReadyForReview())
