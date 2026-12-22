@@ -57,7 +57,9 @@ class ReaderSelectionsTest {
 
     @Test
     fun readingTextReplacesCueNewlinesButKeepsOffsetsAndParagraphsOfUntimedText() {
-        val timed = TranscriptDocument(listOf(TranscriptSegment(0.0, 2.0, "Hello\nworld 🌍"), TranscriptSegment(2.0, 4.0, "Next")))
+        val timed = TranscriptDocument(
+            listOf(TranscriptSegment(0.0, 2.0, "Hello\nworld 🌍"), TranscriptSegment(2.0, 4.0, "Next")),
+        )
         val text = ReaderText.of(timed)
         assertEquals(false, text.text.contains('\n'))
         assertEquals(timed.text.length, text.text.length)

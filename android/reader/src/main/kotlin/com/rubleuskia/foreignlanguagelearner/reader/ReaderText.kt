@@ -28,7 +28,12 @@ data class ReaderText(
         fun of(document: TranscriptDocument): ReaderText {
             val timed = document.segments.any { it.start != null }
             val text = if (timed) document.text.replace('\r', ' ').replace('\n', ' ') else document.text
-            return ReaderText(text = text, cues = document.ranges, timed = timed, sourceIndices = document.sourceIndices)
+            return ReaderText(
+                text = text,
+                cues = document.ranges,
+                timed = timed,
+                sourceIndices = document.sourceIndices,
+            )
         }
     }
 }

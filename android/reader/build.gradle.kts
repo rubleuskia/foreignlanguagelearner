@@ -27,6 +27,18 @@ android {
         // The Compose selection test lays out real text under Robolectric's native graphics.
         unitTests.isIncludeAndroidResources = true
     }
+
+    // The Compose UI test runs both on the JVM (Robolectric) and on a device (`connectedDebugAndroidTest`).
+    sourceSets {
+        getByName("test").kotlin.srcDir("src/sharedTest/kotlin")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/kotlin")
+    }
+}
+
+// The composables and the ported selection rules are larger than the default thresholds; reader/detekt.yml relaxes them.
+detekt {
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"), files("detekt.yml"))
+    source.from(files("src/sharedTest/kotlin", "src/debug/kotlin"))
 }
 
 kotlin {

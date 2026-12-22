@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.UUID
 
+/** The "Listen" slot of the dock: shown when the host resolved phrase audio for the selection. */
+data class DockAudioState(val isPlaying: Boolean)
+
 /**
  * Selection state shared by the transcript (which selects) and the dock (which acts). Selecting never
  * opens anything; only a dock button acts, through the callbacks of `ReaderSelectionDock`.

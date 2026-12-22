@@ -39,4 +39,7 @@
     <string name="reader_selection_start">Początek zaznaczenia</string>
     <string name="reader_selection_end">Koniec zaznaczenia</string>
     <string name="reader_page_of">%1$d / %2$d</string>
+    <!-- Android only: the TalkBack actions of the selection handles (iOS uses the adjustable trait). -->
+    <string name="reader_handle_next_word">Następne słowo</string>
+    <string name="reader_handle_previous_word">Poprzednie słowo</string>
 </resources>

@@ -1,0 +1,9 @@
+# Overrides for `reader` on top of config/detekt/detekt.yml. The transcript composables hold the effects of
+# one UIKit coordinator each (follow, restore, report, clear), and the selection rules and the follow math
+# are line-by-line ports of the Swift source; the structural rules are relaxed for them here only.
+complexity:
+  CyclomaticComplexMethod:
+    threshold: 21
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    functionThreshold: 9
