@@ -1,8 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.data.di
 
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
-import com.rubleuskia.foreignlanguagelearner.data.backup.HeaderOnlyLibraryBackupService
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
+import com.rubleuskia.foreignlanguagelearner.data.backup.ProfileLibraryBackupService
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
@@ -15,6 +15,8 @@ import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
 import dagger.Module
@@ -96,5 +98,10 @@ object ProfileLibraryModule {
 
     @Provides
     @ProfileScoped
-    fun backup(database: ProfileDatabase): LibraryBackupService = HeaderOnlyLibraryBackupService(database)
+    fun backup(
+        database: ProfileDatabase,
+        paths: LibraryPaths,
+        settings: ProfileSettings,
+        device: DeviceSettings,
+    ): LibraryBackupService = ProfileLibraryBackupService(database, paths, settings, device)
 }

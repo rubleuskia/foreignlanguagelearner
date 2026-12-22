@@ -34,9 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
-import com.rubleuskia.foreignlanguagelearner.data.backup.DictionaryImportMode
-import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupPreview
+import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupSummary
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import java.time.ZoneId
@@ -199,7 +199,7 @@ private fun BackupPreviewDialog(
 }
 
 @Composable
-private fun LibraryPreviewRows(preview: LibraryBackupPreview) {
+private fun LibraryPreviewRows(preview: LibraryBackupSummary) {
     val formatter = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) }
     Text(stringResource(R.string.restore_library), style = MaterialTheme.typography.titleSmall)
     PreviewRow(

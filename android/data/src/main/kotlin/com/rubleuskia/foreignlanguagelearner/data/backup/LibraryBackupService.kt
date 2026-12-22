@@ -1,24 +1,46 @@
 package com.rubleuskia.foreignlanguagelearner.data.backup
 
+import androidx.room.withTransaction
+import com.rubleuskia.foreignlanguagelearner.core.backup.BookFiles
+import com.rubleuskia.foreignlanguagelearner.core.backup.BookIdentity
+import com.rubleuskia.foreignlanguagelearner.core.backup.BookProgress
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupDocument
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupPreview
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryExport
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryState
+import com.rubleuskia.foreignlanguagelearner.core.backup.LocalBook
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestException
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPlan
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPreview
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferDocument
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferException
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferService
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
+import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundCheckpoint
+import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
+import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import com.rubleuskia.foreignlanguagelearner.data.db.toEntity
+import com.rubleuskia.foreignlanguagelearner.data.db.toRecord
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.PreferenceSnapshot
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingKnowledge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.io.IOException
 import java.time.Instant
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupService as CoreBackup
 
-class LibraryBackupException(message: String) : Exception(message)
-
-/** How an older dictionary JSON is merged (`DictionaryImportMode` on iOS). */
-enum class DictionaryImportMode(val title: String) {
-    MERGE("Merge dictionary"),
-    RESTORE("Restore backup"),
-    TRANSLATIONS("Update translations only"),
-}
-
-/** What the import sheet shows before restoring (`LibraryBackupPreview` on iOS). */
-data class LibraryBackupPreview(
+/** What the import sheet shows before restoring a library backup (`LibraryBackupPreview` on iOS). */
+data class LibraryBackupSummary(
     val exportedAt: Instant?,
     val bookCount: Int,
     val matchedBooks: Int,
@@ -32,22 +54,23 @@ data class LibraryBackupPreview(
 }
 
 /** The counts of an older dictionary JSON about to be merged (`DictionaryImportPreview` on iOS). */
-data class DictionaryImportPreview(
+data class DictionaryImportSummary(
     val mode: DictionaryImportMode,
     val entries: Int,
     val studiedWords: Int,
     val issues: List<String>,
 )
 
+/** A reviewed file: the summary the sheet shows and the `core` preview the restore is planned from. */
 sealed class BackupImportPreview {
-    data class Library(val preview: LibraryBackupPreview, val bytes: ByteArray) : BackupImportPreview()
-    data class Dictionary(val preview: DictionaryImportPreview, val bytes: ByteArray) : BackupImportPreview()
+    data class Library(val preview: LibraryBackupSummary, val plan: LibraryBackupPreview) : BackupImportPreview()
+    data class Dictionary(
+        val preview: DictionaryImportSummary,
+        val plan: DictionaryImportPreview,
+    ) : BackupImportPreview()
 }
 
-/**
- * Library backup export and import. The document models and the matching rules are phase 1 work in `core`
- * (`LibraryBackupService.swift`, `DictionaryTransferService.swift`); the interface is what the Library screen needs.
- */
+/** Library backup export and import; the interface is what the Library screen needs. */
 interface LibraryBackupService {
     /** The JSON bytes of a `foreign-language-learner.library` document. */
     @Throws(LibraryBackupException::class)
@@ -61,63 +84,250 @@ interface LibraryBackupService {
     suspend fun restore(preview: BackupImportPreview)
 
     companion object {
-        const val FORMAT = "foreign-language-learner.library"
-        const val MAXIMUM_BYTES = 128L * 1024 * 1024
-        const val DICTIONARY_MAXIMUM_BYTES = 64L * 1024 * 1024
+        const val FORMAT = LibraryBackupDocument.FORMAT
+        val MAXIMUM_BYTES: Long = CoreBackup.MAXIMUM_BYTES.toLong()
     }
 }
 
 /**
- * TODO(phase1): replace with the core backup models. Until they land, the preview reads the header of a backup
- * so the sheet can show what the file holds, and export and restore report that the feature is not ready.
+ * The data-layer half of `LibraryBackupService.swift`: reads the records, files and preferences the `core` service
+ * fingerprints, matches and plans with, and applies a restore plan in one Room transaction followed by the
+ * preference writes. The interface language travels with the backup but lives in the device settings.
  */
-class HeaderOnlyLibraryBackupService(@Suppress("unused") private val database: ProfileDatabase) : LibraryBackupService {
-    private val json = Json { ignoreUnknownKeys = true }
+class ProfileLibraryBackupService(
+    private val database: ProfileDatabase,
+    private val paths: LibraryPaths,
+    private val settings: ProfileSettings,
+    private val device: DeviceSettings,
+) : LibraryBackupService {
+    /** Only `format` decides between the two file kinds; the full decoding belongs to `core`. */
+    @Serializable
+    private data class Header(val format: String? = null)
 
-    override suspend fun export(): ByteArray =
-        throw LibraryBackupException("Library backup export arrives with the shared backup models.")
-
-    @Suppress("ThrowsCount")
-    override suspend fun preview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview {
-        if (bytes.size > LibraryBackupService.MAXIMUM_BYTES) {
-            throw LibraryBackupException("Library backup exceeds 128 MiB.")
-        }
-        val root = runCatching { json.parseToJsonElement(bytes.decodeToString()).jsonObject }.getOrNull()
-            ?: throw LibraryBackupException("Unsupported library backup format or version.")
-        if (root["format"]?.jsonPrimitive?.content == LibraryBackupService.FORMAT) {
-            return BackupImportPreview.Library(libraryPreview(root), bytes)
-        }
-        if (bytes.size > LibraryBackupService.DICTIONARY_MAXIMUM_BYTES) {
-            throw LibraryBackupException("Backup exceeds the size limit (20 MiB for v1/v2; 64 MiB for v3).")
-        }
-        if (root["entries"] == null && root["dictionary"] == null) {
-            throw LibraryBackupException("Unsupported library backup format or version.")
-        }
-        val entries = (root["entries"] ?: root["dictionary"]?.jsonObject?.get("entries"))?.jsonArray?.size ?: 0
-        val studied = root["readingVocabulary"]?.jsonObject?.get("words")?.jsonArray?.size ?: 0
-        return BackupImportPreview.Dictionary(DictionaryImportPreview(mode, entries, studied, listOf(NOT_READY)), bytes)
+    override suspend fun export(): ByteArray = withContext(Dispatchers.IO) {
+        val preferences = snapshot()
+        val export = LibraryExport(
+            books = database.learningItems().all().map { exported(it) },
+            entries = database.dictionaryEntries().all().map { it.toRecord() },
+            readingWords = readingWords(),
+            activity = database.userActivityEvents().all().map { it.toRecord() },
+            wordExplanations = emptyList(),
+            preferences = preferences,
+        )
+        CoreBackup.export(export)
     }
 
-    private fun libraryPreview(root: JsonObject): LibraryBackupPreview {
-        val dictionary = root["dictionary"]?.jsonObject
-        val exportedAt = root["exportedAt"]?.jsonPrimitive?.content?.let(::instantOrNull)
-        return LibraryBackupPreview(
-            exportedAt = exportedAt,
-            bookCount = root["books"]?.jsonArray?.size ?: 0,
-            matchedBooks = 0,
-            dictionaryEntries = dictionary?.get("entries")?.jsonArray?.size ?: 0,
-            studiedWords = dictionary?.get("readingVocabulary")?.jsonObject?.get("words")?.jsonArray?.size ?: 0,
-            wordExplanations = root["wordExplanations"]?.jsonArray?.size ?: 0,
-            hasRound = root["round"] != null,
-            issues = listOf(NOT_READY),
+    override suspend fun preview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview =
+        withContext(Dispatchers.IO) {
+            if (bytes.size > LibraryBackupService.MAXIMUM_BYTES) {
+                throw LibraryBackupException("Library backup exceeds 128 MiB.")
+            }
+            val header = runCatching { SwiftJson.decode(Header.serializer(), bytes) }.getOrNull()
+                ?: throw LibraryBackupException("Unsupported library backup format or version.")
+            if (header.format == LibraryBackupDocument.FORMAT) libraryPreview(bytes) else dictionaryPreview(bytes, mode)
+        }
+
+    private suspend fun libraryPreview(bytes: ByteArray): BackupImportPreview.Library {
+        val document = CoreBackup.decode(bytes)
+        val plan = CoreBackup.preview(document, localBooks(), database.dictionaryEntries().all().map { it.toRecord() })
+        val summary = LibraryBackupSummary(
+            exportedAt = document.exportedAt,
+            bookCount = document.books.size,
+            matchedBooks = plan.matches.size,
+            dictionaryEntries = plan.dictionary.entries.size,
+            studiedWords = plan.dictionary.readingVocabulary?.words?.size ?: 0,
+            wordExplanations = document.wordExplanations.size,
+            hasRound = document.round != null || !document.rounds.isNullOrEmpty(),
+            issues = plan.issues,
+        )
+        return BackupImportPreview.Library(summary, plan)
+    }
+
+    private suspend fun dictionaryPreview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview.Dictionary {
+        val document = try {
+            DictionaryTransferService.decode(bytes)
+        } catch (error: DictionaryTransferException) {
+            throw LibraryBackupException(error.message ?: "Unsupported dictionary file.", error)
+        }
+        val plan = DictionaryTransferService.preview(
+            document,
+            mode,
+            database.dictionaryEntries().all().map { it.toRecord() },
+            existingVocabulary = localWords(),
+        )
+        val summary = DictionaryImportSummary(
+            mode = mode,
+            entries = document.entries.size,
+            studiedWords = document.readingVocabulary?.words?.size ?: 0,
+            issues = emptyList(),
+        )
+        return BackupImportPreview.Dictionary(summary, plan)
+    }
+
+    override suspend fun restore(preview: BackupImportPreview) = withContext(Dispatchers.IO) {
+        when (preview) {
+            is BackupImportPreview.Library -> restoreLibrary(preview.plan)
+            is BackupImportPreview.Dictionary -> restoreDictionary(preview.plan)
+        }
+    }
+
+    private suspend fun restoreLibrary(preview: LibraryBackupPreview) {
+        val preferences = snapshot()
+        val state = LibraryState(
+            books = localBooks(),
+            entries = database.dictionaryEntries().all().map { it.toRecord() },
+            localWords = localWords(),
+            persistedWordKeys = database.readingVocabulary().words().mapTo(HashSet()) { it.key },
+            activity = database.userActivityEvents().all().map { it.toRecord() },
+            rounds = LearningRoundCheckpoint.all(preferences),
+        )
+        val plan = CoreBackup.restore(preview, state)
+        database.withTransaction {
+            applyDictionary(plan.dictionary)
+            val items = database.learningItems()
+            for ((localID, book) in plan.books) {
+                val item = items.get(localID) ?: continue
+                items.upsert(item.applying(book))
+            }
+            database.userActivityEvents().upsert((plan.activityUpdates + plan.activityInsertions).map { it.toEntity() })
+        }
+        plan.applyPreferences(preferences)
+        commit(preferences)
+    }
+
+    private suspend fun restoreDictionary(preview: DictionaryImportPreview) {
+        val plan = DictionaryTransferService.plan(
+            preview,
+            database.dictionaryEntries().all().map { it.toRecord() },
+            localWords(),
+            database.readingVocabulary().words().mapTo(HashSet()) { it.key },
+        )
+        database.withTransaction { applyDictionary(plan) }
+    }
+
+    private suspend fun applyDictionary(plan: DictionaryImportPlan) {
+        database.dictionaryEntries().upsert((plan.updated + plan.inserted).map { it.toEntity() })
+        val dao = database.readingVocabulary()
+        if (plan.wordDateUpdates.isNotEmpty()) {
+            val byKey = dao.words().associateBy { it.key }
+            dao.upsertWords(plan.wordDateUpdates.mapNotNull { (key, date) -> byKey[key]?.copy(firstLearnedAt = date) })
+        }
+        for ((group, forms) in plan.wordAdditions) {
+            ReadingKnowledge.insert(dao, ReadingKnowledge.encode(forms), group.language, group.date)
+        }
+    }
+
+    /** The profile preferences plus the device's interface language, which the backup carries too. */
+    private suspend fun snapshot(): PreferenceSnapshot {
+        val preferences = PreferenceSnapshot.of(settings.store)
+        preferences.set(AppLanguage.KEY, device.interfaceLanguage.first())
+        return preferences
+    }
+
+    private suspend fun commit(preferences: PreferenceSnapshot) {
+        preferences.string(AppLanguage.KEY)?.let { device.setInterfaceLanguage(it) }
+        preferences.remove(AppLanguage.KEY)
+        preferences.commit(settings.store)
+    }
+
+    private suspend fun readingWords(): List<DictionaryTransferDocument.ReadingVocabulary.Word> =
+        ReadingKnowledge.words(database.readingVocabulary()).map {
+            DictionaryTransferDocument.ReadingVocabulary.Word(it.languageCode, it.normalizedForm, it.firstLearnedAt)
+        }
+
+    private suspend fun localWords(): Map<String, Instant> =
+        ReadingKnowledge.words(database.readingVocabulary()).associate { it.key to it.firstLearnedAt }
+
+    private suspend fun localBooks(): List<LocalBook> = database.learningItems().all().map { item ->
+        LocalBook(
+            id = item.id,
+            fingerprint = runCatching { fingerprint(item) }.getOrNull(),
+            sourceLanguage = item.sourceLanguageCode,
+            duration = item.duration,
+            tracks = item.tracks,
         )
     }
 
-    override suspend fun restore(preview: BackupImportPreview) = throw LibraryBackupException(NOT_READY)
+    private fun exported(item: LearningItemEntity): LibraryBackupDocument.Book = LibraryBackupDocument.Book(
+        id = item.id,
+        fingerprint = fingerprint(item),
+        title = item.title,
+        createdAt = item.createdAt,
+        sourceLanguage = item.sourceLanguageCode,
+        lastPosition = item.lastPosition,
+        lastTrackID = item.lastTrackID,
+        isCompleted = item.isBookCompleted,
+        migrationVersion = item.readingVocabularyMigrationVersion,
+        parts = item.parts,
+        tracks = item.tracks.map { LibraryBackupDocument.Track(it.id, it.lastPosition, it.isCompleted) },
+        readingCharacterOffset = item.readingCharacterOffset,
+        sourceLanguageLockedByHistory = item.sourceLanguageLockedByHistory,
+        lastPlayedAt = item.lastPlayedAt,
+        bundledCoverName = item.bundledCoverName,
+        builtinLibraryID = item.builtinLibraryID,
+    )
 
-    private fun instantOrNull(value: String): Instant? = runCatching { Instant.parse(value) }.getOrNull()
+    /** `LibraryBackupService.fingerprint(item)`: the text form and audio layout; an unreadable book fails the export. */
+    private fun fingerprint(item: LearningItemEntity): String {
+        val identity = BookIdentity(
+            title = item.title,
+            hasText = item.hasText,
+            mediaFilename = item.mediaFilename,
+            duration = item.duration,
+            segmentTexts = item.segments.map { it.text },
+            tracks = item.tracks,
+        )
+        return try {
+            CoreBackup.fingerprint(identity, ItemFiles(paths.bookDirectory(item.id), item.transcriptFilename))
+        } catch (error: BookManifestException) {
+            throw LibraryBackupException("Cannot fingerprint ${item.title}: ${error.message}", error)
+        } catch (error: IOException) {
+            throw LibraryBackupException("Cannot read the files of ${item.title}: ${error.message}", error)
+        }
+    }
 
-    private companion object {
-        const val NOT_READY = "Restoring a backup arrives with the shared backup models."
+    private class ItemFiles(private val directory: File, private val transcriptFilename: String) : BookFiles {
+        override fun audioHash(filename: String): String = File(
+            directory,
+            filename,
+        ).inputStream().use { Sha256.hex(it) }
+
+        override fun transcriptText(): String = File(directory, transcriptFilename).readText(Charsets.UTF_8)
+    }
+
+    private fun LearningItemEntity.applying(book: LibraryBackupDocument.Book): LearningItemEntity {
+        val current = BookProgress(
+            title = title,
+            createdAt = createdAt,
+            sourceLanguageCode = sourceLanguageCode,
+            lastPosition = lastPosition,
+            lastTrackID = lastTrackID,
+            isBookCompleted = isBookCompleted,
+            readingVocabularyMigrationVersion = readingVocabularyMigrationVersion,
+            parts = parts,
+            tracks = tracks,
+            readingCharacterOffset = readingCharacterOffset,
+            sourceLanguageLockedByHistory = sourceLanguageLockedByHistory,
+            lastPlayedAt = lastPlayedAt,
+            bundledCoverName = bundledCoverName,
+            builtinLibraryID = builtinLibraryID,
+        )
+        val applied = CoreBackup.applied(book, current)
+        return copy(
+            title = applied.title,
+            createdAt = applied.createdAt,
+            sourceLanguageCode = applied.sourceLanguageCode,
+            lastPosition = applied.lastPosition,
+            lastTrackID = applied.lastTrackID,
+            isBookCompleted = applied.isBookCompleted,
+            readingVocabularyMigrationVersion = applied.readingVocabularyMigrationVersion,
+            parts = applied.parts,
+            tracks = applied.tracks,
+            readingCharacterOffset = applied.readingCharacterOffset,
+            sourceLanguageLockedByHistory = applied.sourceLanguageLockedByHistory,
+            lastPlayedAt = applied.lastPlayedAt,
+            bundledCoverName = applied.bundledCoverName ?: bundledCoverName,
+            builtinLibraryID = applied.builtinLibraryID,
+        )
     }
 }
