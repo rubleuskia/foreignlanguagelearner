@@ -1,0 +1,33 @@
+# Overrides for `core` on top of config/detekt/detekt.yml. The module is a line-by-line port of the Swift
+# algorithms and portable formats (guard chains with early returns, validation functions with many throws,
+# literal limits from the shared schemas), so the structural rules that would force a different shape than
+# the iOS source are relaxed here only. The app, data and other modules keep the default thresholds.
+complexity:
+  CyclomaticComplexMethod:
+    threshold: 40
+  ComplexCondition:
+    threshold: 10
+  LongMethod:
+    threshold: 150
+  LargeClass:
+    threshold: 1500
+  NestedBlockDepth:
+    threshold: 6
+  LongParameterList:
+    functionThreshold: 12
+    constructorThreshold: 20
+  TooManyFunctions:
+    thresholdInFiles: 60
+    thresholdInClasses: 40
+    thresholdInObjects: 40
+    thresholdInInterfaces: 40
+
+style:
+  ReturnCount:
+    active: false
+  ThrowsCount:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  MagicNumber:
+    active: false

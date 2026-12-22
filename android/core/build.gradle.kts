@@ -8,6 +8,11 @@ kotlin {
     jvmToolchain(17)
 }
 
+// The ported Swift algorithms keep the shape of the iOS source; core/detekt.yml relaxes the structural rules for this module only.
+detekt {
+    config.setFrom(rootProject.files("config/detekt/detekt.yml"), files("detekt.yml"))
+}
+
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
