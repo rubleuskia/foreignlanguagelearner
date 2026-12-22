@@ -34,8 +34,15 @@ object SwiftJson {
         }
     }
 
-    /** `JSONDecoder()`: unknown keys are rejected, absent optionals and explicit `null` both decode to `null`. */
+    /** `JSONDecoder()`: unknown keys are ignored, absent optionals and explicit `null` both decode to `null`. */
     val decoder: Json = Json {
+        explicitNulls = false
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    /** For formats whose iOS reader rejects unknown keys itself (the book manifest). */
+    val strictDecoder: Json = Json {
         explicitNulls = false
         ignoreUnknownKeys = false
         encodeDefaults = true
@@ -51,15 +58,11 @@ object SwiftJson {
         encodeDefaults = true
     }
 
-    fun <T> decode(deserializer: DeserializationStrategy<T>, text: String): T = decoder.decodeFromString(
-        deserializer,
-        text,
-    )
+    fun <T> decode(deserializer: DeserializationStrategy<T>, text: String, strict: Boolean = false): T =
+        (if (strict) strictDecoder else decoder).decodeFromString(deserializer, text)
 
-    fun <T> decode(deserializer: DeserializationStrategy<T>, bytes: ByteArray): T = decode(
-        deserializer,
-        bytes.toString(Charsets.UTF_8),
-    )
+    fun <T> decode(deserializer: DeserializationStrategy<T>, bytes: ByteArray, strict: Boolean = false): T =
+        decode(deserializer, bytes.toString(Charsets.UTF_8), strict)
 
     fun <T> encode(serializer: SerializationStrategy<T>, value: T, format: Format = Format.portable): String {
         val tree = (if (format.explicitNulls) treeWithNulls else treeWithoutNulls).encodeToJsonElement(
@@ -171,7 +174,7 @@ object SwiftJson {
     /** `.sortedKeys` orders by Unicode scalar value, which for the ASCII keys of our formats is byte order. */
     private val SWIFT_KEY_ORDER: Comparator<String> = Comparator { left, right -> compareByCodePoints(left, right) }
 
-    private fun compareByCodePoints(left: String, right: String): Int {
+    fun compareByCodePoints(left: String, right: String): Int {
         var l = 0
         var r = 0
         while (l < left.length && r < right.length) {

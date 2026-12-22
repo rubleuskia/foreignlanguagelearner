@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.core.learning
 
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftDate
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.util.InMemoryPreferenceStore
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.time.Instant
 import java.util.UUID
 
 /** The pure parts of the iOS `DictionaryFeatureTests`; the SwiftData, translation and backup scenarios live in phase 2 and item 9. */
@@ -125,7 +125,7 @@ class DictionaryFeatureTests {
                 text = "same phrase ${index % 10}",
                 sourceLanguageCode = if (index < 10) "en-US" else "pl",
                 translationText = "перевод",
-                levelChangedAt = Instant.MIN,
+                levelChangedAt = SwiftDate.DISTANT_PAST,
             )
         }
         for (language in listOf("en", "pl")) {

@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.activity
 
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftDate
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import java.time.Instant
 
@@ -46,7 +47,7 @@ data class ActivityDashboardReport(
 
         val empty = ActivityDashboardReport(
             language = "pl",
-            updatedAt = Instant.MIN,
+            updatedAt = SwiftDate.DISTANT_PAST,
             words = 0,
             phraseCount = 0,
             promotions = 0,
