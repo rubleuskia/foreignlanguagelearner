@@ -37,28 +37,45 @@ public sealed class CiCoverageTests : IDisposable
     [InlineData("scripts/bootstrap.sh", true)]
     [InlineData(".swiftpm/configuration/mirrors.json", true)]
     [InlineData("ForeignLanguageLearner.xcodeproj/project.pbxproj", true)]
+    [InlineData("android/app/build.gradle.kts", false)]
+    [InlineData("Tests/Fixtures/dictionary-v3.json", false)]
     public void PathSelectionMatchesIosInputs(string file, bool selected) => Assert.Equal(selected, CiCoverage.AffectsIos(file));
 
     [Theory]
-    [InlineData("pull_request", "main", "App/View.swift", true, true)]
-    [InlineData("pull_request", "release", "App/View.swift", false, true)]
-    [InlineData("pull_request", "main", "backend/handler.py", false, false)]
-    [InlineData("pull_request", "main", "Tests/Unit/Test.swift", false, true)]
-    [InlineData("push", "main", "App/View.swift", false, true)]
-    [InlineData("push", "main", "Tests/Unit/Test.swift", false, true)]
-    [InlineData("push", "main", "Tests/UI/Test.swift", false, true)]
-    [InlineData("push", "main", "project.yml", false, true)]
-    [InlineData("push", "main", "Shared/Test.swift", false, true)]
-    [InlineData("push", "main", "tools/deployment/dotnet/ForeignLanguageLearner.Release/IosCi.cs", false, true)]
-    [InlineData("push", "main", "tools/subtitle-aligner/align.py", false, false)]
-    [InlineData("push", "main", ".github/workflows/ci.yml", false, false)]
-    public async Task DiffSelectsAppropriateCoverage(string name, string target, string path, bool ui, bool ios)
+    [InlineData("android/app/src/main/AndroidManifest.xml", true)]
+    [InlineData("android/core/src/main/kotlin/Tokenizer.kt", true)]
+    [InlineData("Tests/Fixtures/dictionary-v3.json", true)]
+    [InlineData("tools/android-strings/convert_strings.py", true)]
+    [InlineData("App/Views/ReaderView.swift", false)]
+    [InlineData("App/ru.lproj/Localizable.strings", false)]
+    [InlineData("Tests/Unit/BookFeatureTests.swift", false)]
+    [InlineData("docs/ANDROID_IMPLEMENTATION_PLAN.md", false)]
+    [InlineData(".github/workflows/ci.yml", false)]
+    public void PathSelectionMatchesAndroidInputs(string file, bool selected) => Assert.Equal(selected, CiCoverage.AffectsAndroid(file));
+
+    [Theory]
+    [InlineData("pull_request", "main", "App/View.swift", true, true, false)]
+    [InlineData("pull_request", "release", "App/View.swift", false, true, false)]
+    [InlineData("pull_request", "main", "backend/handler.py", false, false, false)]
+    [InlineData("pull_request", "main", "Tests/Unit/Test.swift", false, true, false)]
+    [InlineData("pull_request", "main", "android/app/build.gradle.kts", false, false, true)]
+    [InlineData("pull_request", "main", "Tests/Fixtures/backup-v1.json", false, true, true)]
+    [InlineData("push", "main", "App/View.swift", false, true, false)]
+    [InlineData("push", "main", "Tests/Unit/Test.swift", false, true, false)]
+    [InlineData("push", "main", "Tests/UI/Test.swift", false, true, false)]
+    [InlineData("push", "main", "project.yml", false, true, false)]
+    [InlineData("push", "main", "Shared/Test.swift", false, true, false)]
+    [InlineData("push", "main", "tools/deployment/dotnet/ForeignLanguageLearner.Release/IosCi.cs", false, true, false)]
+    [InlineData("push", "main", "tools/subtitle-aligner/align.py", false, false, false)]
+    [InlineData("push", "main", ".github/workflows/ci.yml", false, false, false)]
+    [InlineData("push", "main", "android/README.md", false, false, true)]
+    public async Task DiffSelectsAppropriateCoverage(string name, string target, string path, bool ui, bool ios, bool android)
     {
         var payload = Event(new
         {
             before = BaseSha, after = HeadSha, pull_request = new { @base = new { @ref = target, sha = BaseSha }, head = new { sha = HeadSha } },
         });
-        Assert.Equal((ui, ios), await CiCoverage.Select(name, payload, (baseSha, headSha) =>
+        Assert.Equal(new CiSelection(ui, ios, android), await CiCoverage.Select(name, payload, (baseSha, headSha) =>
         {
             Assert.Equal(BaseSha, baseSha);
             Assert.Equal(HeadSha, headSha);
@@ -73,7 +90,8 @@ public sealed class CiCoverageTests : IDisposable
     public async Task ExplicitRunsAndInitialPushKeepUnitCoverage(string name)
     {
         var payload = Event(new { before = new string('0', 40), after = HeadSha });
-        Assert.Equal((false, true), await CiCoverage.Select(name, payload, (_, _) => throw new InvalidOperationException()));
+        Assert.Equal(new CiSelection(RunUi: false, RunIosTests: true, RunAndroid: true),
+            await CiCoverage.Select(name, payload, (_, _) => throw new InvalidOperationException()));
     }
 
     [Fact]

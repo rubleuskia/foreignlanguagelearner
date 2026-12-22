@@ -19,6 +19,7 @@ jobs:
     outputs:
       run_ui: ${{ steps.scope.outputs.run_ui }}
       run_ios_tests: ${{ steps.scope.outputs.run_ios_tests }}
+      run_android: ${{ steps.scope.outputs.run_android }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,7 +27,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - name: Check changed iOS inputs
+      - name: Check changed iOS and Android inputs
         id: scope
         run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ci-coverage
   alignment-backend:
@@ -70,6 +71,38 @@ jobs:
           node --test web/*/*.test.mjs Tests/YouTubeCapture.test.cjs Tests/YouTubePlayback.test.cjs
       - name: Build and verify the .NET solution
         run: dotnet build ForeignLanguageLearner.sln
+  android:
+    name: Android build and tests
+    needs: changes
+    if: needs.changes.outputs.run_android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Verify generated string resources
+        run: |
+          python3 -I -m unittest discover -s tools/android-strings
+          python3 tools/android-strings/convert_strings.py --check
+      - name: Unit tests, detekt, lint and Release build
+        working-directory: android
+        run: ./gradlew --no-daemon :core:test :data:testDebugUnitTest detekt lint assembleRelease
+      - name: Save test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-reports-${{ github.run_attempt }}
+          path: |
+            android/*/build/reports
+            android/*/build/test-results
+          if-no-files-found: ignore
+          retention-days: 14
   ios-build:
     name: Build iOS test products
     needs: changes
@@ -197,10 +230,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
   test:
-    # Require every selected shard; only PRs into main touching iOS inputs include UI.
+    # Require every selected shard; only PRs into main touching iOS inputs include UI. Android runs only for Android inputs.
     name: Build and test
     if: always()
-    needs: [changes, alignment-backend, ios-build, ios-tests, ios-release]
+    needs: [changes, alignment-backend, android, ios-build, ios-tests, ios-release]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -208,7 +241,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - name: Require every iOS build and shard to pass
+      - name: Require every selected iOS and Android job to pass
         env:
           CI_JOB_RESULTS: ${{ toJSON(needs) }}
         run: dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- ios-ci-gate
