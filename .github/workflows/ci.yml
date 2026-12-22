@@ -92,7 +92,7 @@ jobs:
           python3 tools/android-strings/convert_strings.py --check
       - name: Unit tests, detekt, lint and Release build
         working-directory: android
-        run: ./gradlew --no-daemon :core:test :data:testDebugUnitTest :network:testDebugUnitTest :playback:testDebugUnitTest :app:testDebugUnitTest detekt lint assembleRelease
+        run: ./gradlew --no-daemon :core:test :data:testDebugUnitTest :network:testDebugUnitTest :playback:testDebugUnitTest :reader:testDebugUnitTest :app:testDebugUnitTest detekt lint assembleRelease
       - name: Save test and lint reports
         if: always()
         uses: actions/upload-artifact@v7
