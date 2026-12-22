@@ -4,9 +4,10 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.rubleuskia.foreignlanguagelearner.data.model.TranslationOrigin
-import com.rubleuskia.foreignlanguagelearner.data.model.TranslationStatus
-import com.rubleuskia.foreignlanguagelearner.data.model.WordHelpItem
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryEntryRecord
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.WordHelpItem
 import java.time.Instant
 import java.util.UUID
 
@@ -23,7 +24,7 @@ data class DictionaryEntryEntity(
     @ColumnInfo(defaultValue = "ru") val targetLanguageCode: String = "ru",
     val translationText: String? = null,
     val translationOriginRaw: String? = null,
-    @ColumnInfo(defaultValue = "pending") val translationStatusRaw: String = TranslationStatus.PENDING.raw,
+    @ColumnInfo(defaultValue = "pending") val translationStatusRaw: String = TranslationStatus.PENDING.rawValue,
     val translationErrorCode: String? = null,
     val translationUpdatedAt: Instant? = null,
     @ColumnInfo(defaultValue = "0") val translationRevision: Int = 0,
@@ -51,8 +52,8 @@ data class DictionaryEntryEntity(
     val selectedSenseText: String? = null,
     val userNote: String? = null,
 ) {
-    val translationStatus: TranslationStatus get() = TranslationStatus.fromRaw(translationStatusRaw)
-    val translationOrigin: TranslationOrigin? get() = TranslationOrigin.fromRaw(translationOriginRaw)
+    val translationStatus: TranslationStatus get() = TranslationStatus.fromRawValue(translationStatusRaw) ?: TranslationStatus.PENDING
+    val translationOrigin: TranslationOrigin? get() = translationOriginRaw?.let(TranslationOrigin::fromRawValue)
     val hasTranslation: Boolean get() = !translationText.isNullOrBlank()
 
     companion object {
@@ -60,3 +61,85 @@ data class DictionaryEntryEntity(
         fun normalized(text: String): String = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
     }
 }
+
+/** The entry as the portable transfer and backup logic of `core` reads it. */
+fun DictionaryEntryEntity.toRecord(): DictionaryEntryRecord = DictionaryEntryRecord(
+    id = id,
+    text = text,
+    sourceItemID = sourceItemID,
+    sourceTitle = sourceTitle,
+    segmentIndex = segmentIndex,
+    createdAt = createdAt,
+    sourceLanguageCode = sourceLanguageCode,
+    targetLanguageCode = targetLanguageCode,
+    translationText = translationText,
+    translationOriginRaw = translationOriginRaw,
+    translationStatus = translationStatus,
+    translationErrorCode = translationErrorCode,
+    translationUpdatedAt = translationUpdatedAt,
+    translationRevision = translationRevision,
+    learningLevel = learningLevel,
+    levelChangedAt = levelChangedAt,
+    localSourceItemID = localSourceItemID,
+    audioStart = audioStart,
+    audioEnd = audioEnd,
+    phraseAudioStart = phraseAudioStart,
+    phraseAudioEnd = phraseAudioEnd,
+    manualPhraseAudioStart = manualPhraseAudioStart,
+    manualPhraseAudioEnd = manualPhraseAudioEnd,
+    manualAudioStart = manualAudioStart,
+    manualAudioEnd = manualAudioEnd,
+    sourceTrackID = sourceTrackID,
+    contextText = contextText,
+    contextSelectionLocation = contextSelectionLocation,
+    contextSelectionLength = contextSelectionLength,
+    contextSelectedTranslationText = contextSelectedTranslationText,
+    contextTranslationText = contextTranslationText,
+    contextAnalysisUpdatedAt = contextAnalysisUpdatedAt,
+    contextAnalysisRevision = contextAnalysisRevision,
+    wordHelpItems = wordHelpItems,
+    wordHelpUpdatedAt = wordHelpUpdatedAt,
+    selectedSenseText = selectedSenseText,
+    userNote = userNote,
+)
+
+/** The row a `core` record is stored as. */
+fun DictionaryEntryRecord.toEntity(): DictionaryEntryEntity = DictionaryEntryEntity(
+    id = id,
+    text = text,
+    sourceItemID = sourceItemID,
+    sourceTitle = sourceTitle,
+    segmentIndex = segmentIndex,
+    createdAt = createdAt,
+    sourceLanguageCode = sourceLanguageCode,
+    targetLanguageCode = targetLanguageCode,
+    translationText = translationText,
+    translationOriginRaw = translationOriginRaw,
+    translationStatusRaw = translationStatus.rawValue,
+    translationErrorCode = translationErrorCode,
+    translationUpdatedAt = translationUpdatedAt,
+    translationRevision = translationRevision,
+    learningLevel = learningLevel,
+    levelChangedAt = levelChangedAt,
+    localSourceItemID = localSourceItemID,
+    audioStart = audioStart,
+    audioEnd = audioEnd,
+    phraseAudioStart = phraseAudioStart,
+    phraseAudioEnd = phraseAudioEnd,
+    manualPhraseAudioStart = manualPhraseAudioStart,
+    manualPhraseAudioEnd = manualPhraseAudioEnd,
+    manualAudioStart = manualAudioStart,
+    manualAudioEnd = manualAudioEnd,
+    sourceTrackID = sourceTrackID,
+    contextText = contextText,
+    contextSelectionLocation = contextSelectionLocation,
+    contextSelectionLength = contextSelectionLength,
+    contextSelectedTranslationText = contextSelectedTranslationText,
+    contextTranslationText = contextTranslationText,
+    contextAnalysisUpdatedAt = contextAnalysisUpdatedAt,
+    contextAnalysisRevision = contextAnalysisRevision,
+    wordHelpItems = wordHelpItems,
+    wordHelpUpdatedAt = wordHelpUpdatedAt,
+    selectedSenseText = selectedSenseText,
+    userNote = userNote,
+)

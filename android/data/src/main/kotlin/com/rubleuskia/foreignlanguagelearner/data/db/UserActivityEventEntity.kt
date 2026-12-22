@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.db
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
 import java.time.Instant
 import java.util.UUID
 
@@ -21,4 +22,36 @@ data class UserActivityEventEntity(
     @ColumnInfo(defaultValue = "0") val toLevel: Int = 0,
     @ColumnInfo(defaultValue = "") val origin: String = "",
     @ColumnInfo(defaultValue = "0") val reverted: Boolean = false,
+)
+
+/** The event as the portable activity and backup logic of `core` reads it. */
+fun UserActivityEventEntity.toRecord(): ActivityRecord = ActivityRecord(
+    id = id,
+    language = language,
+    date = date,
+    kind = kind,
+    seconds = seconds,
+    entryID = entryID,
+    phrase = phrase,
+    translation = translation,
+    fromLevel = fromLevel,
+    toLevel = toLevel,
+    origin = origin,
+    reverted = reverted,
+)
+
+/** The row a `core` activity record is stored as. */
+fun ActivityRecord.toEntity(): UserActivityEventEntity = UserActivityEventEntity(
+    id = id,
+    language = language,
+    date = date,
+    kind = kind,
+    seconds = seconds,
+    entryID = entryID,
+    phrase = phrase,
+    translation = translation,
+    fromLevel = fromLevel,
+    toLevel = toLevel,
+    origin = origin,
+    reverted = reverted,
 )

@@ -4,11 +4,12 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
-import com.rubleuskia.foreignlanguagelearner.data.backup.DictionaryImportMode
-import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupException
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -54,7 +55,9 @@ class BackupViewModel @Inject constructor(private val services: ProfileServices)
         local.update { it.copy(preparing = true) }
         viewModelScope.launch {
             try {
-                if (!services.entry.vocabulary().ready) throw ReadingVocabularyException.NotReady()
+                if (!services.entry.vocabulary().ready) {
+                    throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
+                }
                 val bytes = service.export()
                 withContext(Dispatchers.IO) {
                     resolver.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: throw IOException("Cannot write the backup.")
@@ -72,7 +75,9 @@ class BackupViewModel @Inject constructor(private val services: ProfileServices)
     fun readImport(resolver: ContentResolver, source: Uri) {
         viewModelScope.launch {
             try {
-                if (!services.entry.vocabulary().ready) throw ReadingVocabularyException.NotReady()
+                if (!services.entry.vocabulary().ready) {
+                    throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
+                }
                 val bytes = withContext(Dispatchers.IO) {
                     resolver.openInputStream(source)?.use { input ->
                         readLimited(input, LibraryBackupService.MAXIMUM_BYTES)
