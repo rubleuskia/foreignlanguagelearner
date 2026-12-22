@@ -14,8 +14,9 @@
   `keys.json` (iOS key → Android name); 933 strings generated. CI checks that the generated files are current.
 - Android: `ProfileStorage` with the iOS folder layout (guest at the root, accounts in `Profiles/<id>/`), the
   one-time all-or-nothing guest transfer (`GuestTransfer`, `account.guest-transferred.v1`), device and profile
-  DataStores, Keystore-backed `SessionSecrets` for the future account session, and the Hilt `ProfileComponent` with an
-  empty Room `default.db` per profile. Unit tests cover the layout, the move, the rollback and the one-time rule.
+  DataStores, Keystore-backed `SessionSecrets` for the future account session, and the Hilt `ProfileComponent` with a Room
+  `default.db` per profile (only a `profile_metadata` key/value table until phase 2). Secrets use the Android Keystore
+  directly: Jetpack `EncryptedSharedPreferences` is deprecated since security-crypto 1.1.0. Unit tests cover the layout, the move, the rollback and the one-time rule.
 - CI: new `android` job (Ubuntu, JDK 17, Gradle cache: `:core:test :data:testDebugUnitTest detekt lint assembleRelease`)
   selected only when `android/`, `Tests/Fixtures/` or `tools/android-strings/` change; `Tests/Fixtures/` also selects
   the iOS simulator unit tests; the `Build and test` gate requires the Android job when selected.

@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -28,6 +29,8 @@ class ProfileScopeManager @Inject constructor(private val builder: Provider<Prof
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val component = builder.get().profile(profile).scope(scope).build()
         val entry = EntryPoints.get(component, ProfileEntryPoint::class.java)
+        // Creating `default.db` now, off the main thread, is what makes the profile exist on disk (`isEmpty` false).
+        scope.launch { entry.database().openHelper.writableDatabase }
         return ActiveProfile(profile, component, entry, scope).also { state.value = it }
     }
 
