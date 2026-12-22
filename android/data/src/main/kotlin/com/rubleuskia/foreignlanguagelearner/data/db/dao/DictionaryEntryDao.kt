@@ -15,6 +15,12 @@ interface DictionaryEntryDao {
     @Query("SELECT * FROM dictionary_entries")
     suspend fun all(): List<DictionaryEntryEntity>
 
+    @Query("SELECT * FROM dictionary_entries WHERE id = :id")
+    fun observe(id: UUID): Flow<DictionaryEntryEntity?>
+
+    @Query("SELECT * FROM dictionary_entries WHERE id = :id")
+    suspend fun get(id: UUID): DictionaryEntryEntity?
+
     @Query("SELECT * FROM dictionary_entries WHERE localSourceItemID = :itemID")
     suspend fun byLocalSourceItem(itemID: UUID): List<DictionaryEntryEntity>
 
@@ -29,6 +35,12 @@ interface DictionaryEntryDao {
 
     @Upsert
     suspend fun upsert(entries: List<DictionaryEntryEntity>)
+
+    @Upsert
+    suspend fun upsert(entry: DictionaryEntryEntity)
+
+    @Query("DELETE FROM dictionary_entries WHERE id = :id")
+    suspend fun deleteById(id: UUID)
 
     @Query("DELETE FROM dictionary_entries WHERE localSourceItemID = :itemID")
     suspend fun deleteByLocalSourceItem(itemID: UUID)

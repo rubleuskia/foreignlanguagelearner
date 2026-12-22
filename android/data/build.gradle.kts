@@ -1,4 +1,4 @@
-// Room, DataStore, profile file layout, vocabulary index, file transactions.
+// Room, DataStore, profile file layout, vocabulary index, file transactions, dictionary store, translation coordinators.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -47,6 +47,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.commons.compress)
     implementation(libs.androidx.exifinterface)
+    implementation(libs.mlkit.translate)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
