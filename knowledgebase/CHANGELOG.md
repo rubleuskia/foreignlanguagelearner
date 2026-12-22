@@ -1,3 +1,12 @@
+## 2026-12-22 — Stabilise the playback rate unit test on slow simulators
+
+- Tests: `PlaybackControllerTests.testSeekAndRateWaitForActivationThenStartAtLatestRate` failed intermittently on CI
+  (`XCTAssertEqual failed: ("2.0") is not equal to ("0.0")`, run 51119084693) and locally on a busy simulator (3 of 15
+  runs). After a direct `AVPlayer.pause()` the player republishes `rate` asynchronously from the media layer, so the
+  earlier 2.0 from `playImmediately(atRate:)` can reappear for a moment. The test now asserts that a rate change made
+  while activation is pending does not apply the new rate (0.5) instead of expecting an instantaneous 0; the controller
+  is unchanged. Verified with 25 consecutive runs on the simulator that reproduced the failure.
+
 ## 2026-12-22 — New user flow: first-run blockers and rough edges (decisions recorded in DECISIONS.md)
 
 Found by walking the whole first run on a clean simulator as a guest (`docs/NEW_USER_FLOW_REVIEW.md`).
@@ -40,6 +49,7 @@ Found by walking the whole first run on a clean simulator as a guest (`docs/NEW_
   the catalog loading tests inject operator access. All 345 unit tests pass. UI suites run on the simulator: onboarding, built-in library,
   library, account, catalog, selection-audio, native-design, activity, interface-language and word-explanation
   (one native-design test failed once while another simulator was under load and passed twice on its own).
+
 
 ## 2026-12-22 — Android app, phase 0: Gradle skeleton, shell, strings, profiles, CI (decision recorded in DECISIONS.md)
 
