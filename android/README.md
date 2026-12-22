@@ -4,7 +4,7 @@ The Android client of Foreign Language Learner: a functional copy of the iOS app
 Compose. The plan, the inventory of what is copied and the phases are in
 [`docs/ANDROID_IMPLEMENTATION_PLAN.md`](../docs/ANDROID_IMPLEMENTATION_PLAN.md). Done so far: phase 0 (the Gradle
 skeleton, the four-tab shell, the theme, generated string resources, profile storage and CI) and phase 2 (Room schema,
-vocabulary index, file transactions, import, the built-in library and the library screens).
+vocabulary index, file transactions, import, the built-in library and the library screens) and the playback part of phase 4 (Media3 controllers, media session, book timeline, phrase audio).
 
 ## Modules
 
@@ -13,7 +13,7 @@ vocabulary index, file transactions, import, the built-in library and the librar
 | `core` | Pure Kotlin/JVM: models, portable formats, algorithms. No Android dependencies; JUnit 5 tests run in seconds. |
 | `data` | Room (`default.db` per profile, seven record types), the vocabulary index (`index-v1.sqlite`), DataStore (device and profile), `ProfileStorage` folder layout, file transactions and journals, import services, `LibraryRepository`, Keystore-backed `SessionSecrets`, the Hilt `ProfileComponent`. |
 | `network` | `BookDownloadService` (S3 allowlist, SHA-256) and the anonymous `BuiltinLibraryService`; Cognito and the operator API come with phases 8–9. |
-| `playback` | Media3 player and service (phase 4). Empty for now. |
+| `playback` | `PlaybackController` on Media3 ExoPlayer, `PlaybackSessionService` with the `MediaSession` notification and lock-screen controls, `BookPlaybackController` on the `core` timeline, `PhraseAudioPlayer`, `PlaybackPositionStore` (phase 4). |
 | `reader` | Pagination, selection, underlines (phase 3). Empty for now. |
 | `app` | Compose screens and view models (library, book, import wizard, built-in library, backup), navigation, theme, DI, resources, manifest, UI-test fixtures. |
 
@@ -51,7 +51,7 @@ echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n fll-
 All commands run from `android/`:
 
 ```bash
-./gradlew :core:test :data:testDebugUnitTest :network:testDebugUnitTest :app:testDebugUnitTest   # JVM tests, no device
+./gradlew :core:test :data:testDebugUnitTest :network:testDebugUnitTest :playback:testDebugUnitTest :app:testDebugUnitTest   # JVM tests, no device
 ./gradlew detekt                                   # static analysis and formatting; add --auto-correct to fix formatting
 ./gradlew lint                                     # Android lint (errors fail the build)
 ./gradlew assembleDebug                            # app/build/outputs/apk/debug/app-debug.apk

@@ -1,3 +1,31 @@
+## 2026-12-23 — Android phase 4: Media3 playback, media session, book timeline and phrase audio (decision recorded in DECISIONS.md)
+
+- Android `playback`: `PlaybackController` on a Media3 `Player` (ExoPlayer in the app), the port of
+  `PlaybackController.swift`: open at a position with an optional clip `[start, end)`, play/pause/toggle, exact
+  seeks with a completion, rates 0.5×–2× through `setPlaybackSpeed`, a 200 ms position tick published as a
+  `StateFlow<State>`, a clip stop 30 ms before its end with replay from the start, the play intent kept while the
+  audio session activates and dropped when it fails, an error state with `retry()`, and one global "now playing"
+  owner (`PlaybackController.nowPlaying`): starting a controller pauses the previous one, and audio-focus loss or
+  headphone removal (`ACTION_AUDIO_BECOMING_NOISY`) pause the owner through `performRemote`. `keepScreenOn` tells
+  the UI when a window should stay awake.
+- Android `playback`: `PlaybackSessionService` (foreground `mediaPlayback`, declared in the module manifest) owns a
+  `MediaSession` whose player, `NowPlayingPlayer`, mirrors the owner's state: title and book, elapsed time and
+  duration relative to the clip, play/pause, seek and ±10 s skips on the MediaStyle notification, the lock screen
+  and Bluetooth controls.
+- Android `playback`: `BookPlaybackController` on the `core` `BookTimeline` (global scale, automatic advance to
+  the next track, replay from the first track at the end, `seek(global)`, `seekLocal`, `skip(±10 s)`,
+  `selectTrack`, `retry`), with per-track `lastPosition`, `lastTrackID` and the global position saved through
+  `PlaybackPositionStore` every five seconds and on close; `InMemoryPlaybackPositionStore` is the default until the
+  data layer persists them. `PhraseAudioPlayer` plays the clip a `PhraseAudioSource` resolved to and toggles the
+  same clip. `PlaybackControllerFactory` builds the ExoPlayer-backed controllers for view models; the app binds
+  `BookMediaLocator` to the profile's `Library/<id>/` folder.
+- Android tests: 18 Robolectric tests on a `SimpleBasePlayer` fake mirror `PlaybackControllerTests.swift` (pause
+  while activation waits, close and reopen, seek and rate wait for activation, activation failure and retry) and
+  add the clip stop, owner switching, remote commands, player errors, track advance, position bookkeeping,
+  autosave, local seeks and phrase toggling.
+- Not included: the reader screens that use these controllers (built in parallel), position persistence in `data`,
+  the `POST_NOTIFICATIONS` request on API 33+, video (`PlayerView`). No project overview change.
+
 ## 2026-12-22 — Android phase 1: the portable core module
 
 - Android: `android/core` now holds the Kotlin ports of the transcript parser (SRT/WebVTT/TXT), the vocabulary
