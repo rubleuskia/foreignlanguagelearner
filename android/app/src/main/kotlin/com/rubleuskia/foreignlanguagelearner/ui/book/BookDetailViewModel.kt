@@ -1,9 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.book
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.repository.BookChapter
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
@@ -13,7 +11,9 @@ import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
-import com.rubleuskia.foreignlanguagelearner.ui.Route
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +31,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
-import javax.inject.Inject
 
 /** `provenance.json` of a catalog book, shown as "Source and license" (`CatalogSourceInfoView`). */
 @Serializable
@@ -71,13 +70,17 @@ data class BookDetailUiState(
         get() = if (unreadFirst) chapters.filter { !it.completed } + chapters.filter { it.completed } else chapters
 }
 
-@HiltViewModel
-class BookDetailViewModel @Inject constructor(
-    handle: SavedStateHandle,
+@HiltViewModel(assistedFactory = BookDetailViewModel.Factory::class)
+class BookDetailViewModel @AssistedInject constructor(
+    @Assisted val itemID: UUID,
     private val services: ProfileServices,
 ) : ViewModel() {
-    private val route = handle.toRoute<Route.BookDetail>()
-    val itemID: UUID = UUID.fromString(route.itemID)
+    /** The item comes from the caller, not the route: the wide library hosts the page beside the shelf. */
+    @AssistedFactory
+    interface Factory {
+        fun create(itemID: UUID): BookDetailViewModel
+    }
+
     private val repository: LibraryRepository get() = services.entry.libraryRepository()
     private val vocabulary: ReadingVocabularyStore get() = services.entry.vocabulary()
     private val local = MutableStateFlow(BookDetailUiState())

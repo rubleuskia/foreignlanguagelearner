@@ -60,20 +60,32 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.library.BookVocabularyBadge
 import com.rubleuskia.foreignlanguagelearner.ui.library.coverFile
 import com.rubleuskia.foreignlanguagelearner.ui.library.resumeLabel
+import java.util.UUID
 
 private val COVER_HEIGHT = 260.dp
 
-/** "About book": cover, metadata, progress, word statistics, provenance, Continue, chapters (`BookDetailView`). */
+/**
+ * "About book": cover, metadata, progress, word statistics, provenance, Continue, chapters (`BookDetailView`).
+ * [onMissing] runs when the book is gone: the pushed page pops, the pane of the wide library clears its selection.
+ */
 @Composable
-fun BookDetailScreen(navController: NavController, viewModel: BookDetailViewModel = hiltViewModel()) {
+fun BookDetailScreen(
+    navController: NavController,
+    itemID: String,
+    modifier: Modifier = Modifier,
+    onMissing: () -> Unit = { navController.popBackStack() },
+    viewModel: BookDetailViewModel = hiltViewModel<BookDetailViewModel, BookDetailViewModel.Factory>(
+        key = "book.$itemID",
+    ) { factory -> factory.create(UUID.fromString(itemID)) },
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val item = state.item
     if (item == null) {
-        if (state.missing) navController.popBackStack()
+        if (state.missing) onMissing()
         return
     }
     val directory = viewModel.bookDirectory()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("book.detail")) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("book.detail")) {
         Box(Modifier.fillMaxWidth().height(COVER_HEIGHT)) {
             BookCoverImage(
                 Modifier.fillMaxSize(),

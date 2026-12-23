@@ -4,23 +4,47 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.InterfaceLanguage
+import com.rubleuskia.foreignlanguagelearner.data.settings.OnboardingSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.ReaderSettings
+import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.locale.InterfaceLocale
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** `ContextualTranslationSettingsView`: the account, the interface language and the cloud-analysis switch. */
+/**
+ * `ContextualTranslationSettingsView`: the account, the interface language, the help section (`OnboardingHelpSection`),
+ * the cloud-analysis switch, and the Android-only "differentiate without colour" switch of the reader.
+ */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val deviceSettings: DeviceSettings,
+    private val services: ProfileServices,
     val account: AccountModel,
 ) : ViewModel() {
+    private val profileSettings: ProfileSettings get() = services.entry.settings()
+
     val interfaceLanguage: StateFlow<String> = deviceSettings.interfaceLanguage
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), InterfaceLanguage.DEFAULT)
+
+    /** "Show tips" and the tips' state; null until the profile store has answered. */
+    val onboarding: StateFlow<OnboardingSettings?> = profileSettings.onboarding
+        .map<OnboardingSettings, OnboardingSettings?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
+    /** True after "Reset tips" was tapped on this screen, for the confirmation line. */
+    val tipsReset: StateFlow<Boolean> get() = mutableTipsReset
+    private val mutableTipsReset = MutableStateFlow(false)
+
+    val reader: StateFlow<ReaderSettings> = profileSettings.reader
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderSettings())
 
     /** "Enable cloud analysis" (`contextAnalysis.cloudEnabled`), a device setting as on iOS. */
     val cloudAnalysisEnabled: StateFlow<Boolean> = deviceSettings.isCloudAnalysisEnabled
@@ -36,6 +60,26 @@ class SettingsViewModel @Inject constructor(
 
     fun setCloudAnalysisEnabled(enabled: Boolean) {
         viewModelScope.launch { deviceSettings.setCloudAnalysisEnabled(enabled) }
+    }
+
+    fun setTipsEnabled(enabled: Boolean) {
+        viewModelScope.launch { profileSettings.setOnboardingEnabled(enabled) }
+    }
+
+    /** "Reset tips": every tip and tour stage shows again (`OnboardingPreferences.reset`). */
+    fun resetTips() {
+        viewModelScope.launch {
+            profileSettings.resetOnboarding()
+            mutableTipsReset.value = true
+        }
+    }
+
+    /**
+     * "Differentiate without colour": iOS reads the system accessibility setting; Android has no such setting for
+     * apps, so the reader's own switch stands in (see DECISIONS.md).
+     */
+    fun setDifferentiateWithoutColor(enabled: Boolean) {
+        viewModelScope.launch { profileSettings.setReaderDifferentiateWithoutColor(enabled) }
     }
 
     private companion object {
