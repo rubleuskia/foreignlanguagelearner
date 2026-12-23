@@ -55,16 +55,30 @@ class SyncReportViewModel @Inject constructor(
     private val _state = MutableStateFlow(SyncReportUiState())
     val state: StateFlow<SyncReportUiState> = _state.asStateFlow()
 
-    /** Captures the report for the moment described; a second call with the same moment keeps the first capture. */
+    /**
+     * Captures the report for the moment described; a second call with the same moment keeps the first capture
+     * (a recomposition, a rotation). A moment whose report already went out is captured anew.
+     */
     fun prepare(
         source: SyncReportSource,
         track: LearningTrack,
         document: TranscriptDocument,
         playback: SyncReport.PlaybackState,
     ) {
-        val current = _state.value.report
-        if (current != null && current.track.id == track.id && current.playback.position == playback.position) return
+        val state = _state.value
+        val current = state.report
+        if (
+            current != null && !state.sent && current.track.id == track.id &&
+            current.playback.position == playback.position
+        ) {
+            return
+        }
         _state.value = SyncReportUiState(report = SyncReport.capture(source, track, document, playback, client))
+    }
+
+    /** The sheet closed: the capture, the kind and the comment are forgotten. */
+    fun reset() {
+        _state.value = SyncReportUiState()
     }
 
     fun setKind(kind: SyncReportKind) = _state.update { it.copy(kind = kind) }

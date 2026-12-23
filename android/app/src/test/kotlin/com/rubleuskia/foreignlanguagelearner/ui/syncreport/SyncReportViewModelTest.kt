@@ -93,6 +93,20 @@ class SyncReportViewModelTest {
         assertEquals("", viewModel.state.value.comment)
     }
 
+    @Test fun aSentMomentIsCapturedAnewAndResetForgetsTheForm() {
+        val viewModel = viewModel()
+        val first = viewModel.state.value.report
+        viewModel.send()
+        assertTrue(viewModel.state.value.sent)
+        viewModel.prepare(source, track, document, SyncReport.PlaybackState(52.0, 1.25, true, "track"))
+        assertFalse(viewModel.state.value.sent)
+        assertTrue(first?.reportId != viewModel.state.value.report?.reportId)
+        viewModel.setComment("note")
+        viewModel.reset()
+        assertNull(viewModel.state.value.report)
+        assertEquals("", viewModel.state.value.comment)
+    }
+
     @Test fun positionIsFormattedLikeIos() {
         assertEquals("0:52", formatTime(52.4))
         assertEquals("1:05:09", formatTime(3909.0))

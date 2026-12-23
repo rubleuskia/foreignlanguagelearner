@@ -206,7 +206,7 @@ private fun ReaderTopBar(
     )
 }
 
-/** "Report a sync issue" (a stub until the sync report client arrives), the completion actions and "Book files". */
+/** "Report a sync issue" (the `syncReportButton` of the iOS player bar), the completion actions and "Book files". */
 @Composable
 private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFiles: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
@@ -223,7 +223,7 @@ private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFil
                     text = { Text(stringResource(R.string.report_a_sync_issue)) },
                     onClick = {
                         expanded = false
-                        viewModel.showMessage(ReaderMessage(R.string.thank_you_the_sync_report_was_sent_for_review))
+                        viewModel.reportSyncIssue()
                     },
                     modifier = Modifier.testTag("reader.report-sync"),
                 )

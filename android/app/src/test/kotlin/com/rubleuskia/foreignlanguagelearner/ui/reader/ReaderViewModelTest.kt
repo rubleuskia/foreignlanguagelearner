@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
@@ -249,6 +250,44 @@ class ReaderViewModelTest {
         awaitUntil(dispatcher) { vocabulary.forms("pl").isNotEmpty() }
         assertEquals(setOf("pierwszy", "rozdział"), vocabulary.forms("pl"))
         assertTrue(listening.contains("listening"))
+    }
+
+    @Test
+    fun reportingASyncIssueCapturesTheMomentAndPausesTheAudio() {
+        seedBook()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null && model.state.value.mode == ReadingMode.TRACK }
+        model.toggle()
+        settle(dispatcher)
+        awaitUntil(dispatcher) { model.state.value.playback.wantsToPlay }
+        // The play opened the track with a seek of its own; it must land before the listener scrubs, or the
+        // scrub supersedes it and the open counts as failed.
+        player.finishSeek()
+        settle(dispatcher)
+        // The listener scrubbed to four seconds; the controller records the target before the player settles.
+        model.seek(4.0)
+        settle(dispatcher)
+        player.finishSeek()
+        settle(dispatcher)
+        awaitUntil(dispatcher) { model.state.value.playback.localPosition == 4.0 }
+
+        model.reportSyncIssue()
+        settle(dispatcher)
+        val moment = model.state.value.syncReport!!
+        assertEquals("t1", moment.track.id)
+        assertEquals("Book", moment.source.title)
+        assertEquals(listOf("t1", "t2"), moment.source.tracks.map { it.id })
+        assertEquals(4.0, moment.playback.position, 0.0)
+        assertTrue(moment.playback.playing)
+        assertEquals("track", moment.playback.mode)
+        assertEquals("Pierwszy rozdział.", moment.document.segments.single().text)
+        assertFalse(model.state.value.playback.wantsToPlay)
+
+        model.syncReportSent()
+        model.closeSyncReport()
+        settle(dispatcher)
+        assertEquals(R.string.thank_you_the_sync_report_was_sent_for_review, model.state.value.message?.resource)
+        assertEquals(null, model.state.value.syncReport)
     }
 
     @Test

@@ -17,6 +17,7 @@ import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionService
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
+import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
@@ -110,6 +111,7 @@ class ReaderViewModel @Inject constructor(
         val chapterPicker: ChapterPickerSnapshot? = null,
         val completion: CompletionPrompt? = null,
         val completing: Boolean = false,
+        val syncReport: SyncReportMoment? = null,
         val settingsApplied: Boolean = false,
     )
 
@@ -156,6 +158,7 @@ class ReaderViewModel @Inject constructor(
             chapterPicker = current.chapterPicker,
             completion = current.completion,
             completing = current.completing,
+            syncReport = current.syncReport,
             dock = playing.dock,
             autoTranslation = AutoTranslationUiState(
                 enabled = playing.auto.enabled,
@@ -380,6 +383,35 @@ class ReaderViewModel @Inject constructor(
 
     fun cancelCompletion() = local.update { it.copy(completion = null) }
 
+    // "Report a sync issue".
+
+    /**
+     * Captures this moment before the sheet opens and pauses the audio, as `syncReportButton` on iOS: the position
+     * and the cues around it describe the moment of the press even if the user writes for a while. Only while a
+     * timed chapter follows the audio.
+     */
+    fun reportSyncIssue() {
+        val item = currentItem ?: return
+        if (local.value.mode != ReadingMode.TRACK) return
+        val track = tracks().firstOrNull { it.id == controller.activeTrackID } ?: return
+        if (!track.alignmentStatus.hasTimedTranscript) return
+        val doc = document.value ?: return
+        val playing = controller.wantsToPlay
+        val playback = SyncReport.PlaybackState(
+            position = controller.localPosition,
+            rate = controller.state.value.rate.value.toDouble(),
+            playing = playing,
+            mode = SYNC_REPORT_MODE,
+        )
+        if (playing) controller.pause()
+        local.update { it.copy(syncReport = SyncReportMoment(SyncReportMoment.source(item), track, doc, playback)) }
+    }
+
+    fun closeSyncReport() = local.update { it.copy(syncReport = null) }
+
+    /** The sheet sent the report: the thank-you alert of `BookReaderView.onSent`. */
+    fun syncReportSent() = showMessage(ReaderMessage(R.string.thank_you_the_sync_report_was_sent_for_review))
+
     fun showMessage(message: ReaderMessage) = local.update { it.copy(message = message) }
 
     fun dismissMessage() = local.update { it.copy(message = null) }
@@ -574,6 +606,9 @@ class ReaderViewModel @Inject constructor(
 
     private companion object {
         const val SAVE_THRESHOLD_SECONDS = 5.0
+
+        /** `SyncReport.playback.mode`: the reader reports from the track mode only. */
+        private const val SYNC_REPORT_MODE = "track"
         const val OFFSET_DEBOUNCE_MILLIS = 800L
         const val NARRATOR_INTRODUCTION_SECONDS = 3.0
     }

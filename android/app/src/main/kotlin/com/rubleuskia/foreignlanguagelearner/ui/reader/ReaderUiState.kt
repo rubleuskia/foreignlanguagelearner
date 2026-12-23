@@ -6,10 +6,13 @@ import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.settings.ReaderSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionProposal
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
+import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
+import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportSource
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
@@ -55,6 +58,28 @@ data class CompletionPrompt(val proposal: ReadingCompletionProposal) {
     val isBook: Boolean get() = proposal.scope == ReadingScope.Book
 }
 
+/**
+ * The moment "Report a sync issue" was pressed, what `SyncReportSheet` describes: the item, the active track, its
+ * transcript and the player's state. Captured before the sheet opens, as `BookReaderView.syncReportButton` does.
+ */
+data class SyncReportMoment(
+    val source: SyncReportSource,
+    val track: LearningTrack,
+    val document: TranscriptDocument,
+    val playback: SyncReport.PlaybackState,
+) {
+    companion object {
+        /** The fields of the item a report carries; a legacy item reports its one `legacy` track. */
+        fun source(item: LearningItemEntity): SyncReportSource = SyncReportSource(
+            title = item.title,
+            builtinLibraryID = item.builtinLibraryID,
+            sourceLanguageCode = item.sourceLanguageCode,
+            resourceRevision = item.resourceRevision,
+            tracks = ReaderUiState.playableTracks(item),
+        )
+    }
+}
+
 data class ReaderUiState(
     val item: LearningItemEntity? = null,
     val missing: Boolean = false,
@@ -75,6 +100,8 @@ data class ReaderUiState(
     val chapterPicker: ChapterPickerSnapshot? = null,
     val completion: CompletionPrompt? = null,
     val completing: Boolean = false,
+    /** The sync report sheet is open for this moment. */
+    val syncReport: SyncReportMoment? = null,
     val dock: DockState = DockState(),
     val autoTranslation: AutoTranslationUiState = AutoTranslationUiState(),
 ) {

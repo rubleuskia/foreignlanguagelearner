@@ -45,7 +45,9 @@ private const val SECONDS_PER_HOUR = 3600
 
 /**
  * "Report a sync issue" (`SyncReportSheet`): the moment is captured when the sheet opens, so the position and the cues
- * around it describe that moment even if playback continues while the user writes. The reader screen opens it.
+ * around it describe that moment even if playback continues while the user writes. The reader screen opens it;
+ * [onSent] runs before [onDismiss] when the report went out (the reader's thank-you alert), and closing the sheet
+ * either way forgets its form, so the next report starts afresh as a new iOS sheet would.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,13 +57,23 @@ fun SyncReportSheet(
     document: TranscriptDocument,
     playback: SyncReport.PlaybackState,
     onDismiss: () -> Unit,
+    onSent: () -> Unit = {},
     viewModel: SyncReportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val close = {
+        viewModel.reset()
+        onDismiss()
+    }
     LaunchedEffect(source, track, playback) { viewModel.prepare(source, track, document, playback) }
-    LaunchedEffect(state.sent) { if (state.sent) onDismiss() }
+    LaunchedEffect(state.sent) {
+        if (state.sent) {
+            onSent()
+            close()
+        }
+    }
     ModalBottomSheet(
-        onDismissRequest = { if (!state.sending) onDismiss() },
+        onDismissRequest = { if (!state.sending) close() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         SyncReportForm(
@@ -69,7 +81,7 @@ fun SyncReportSheet(
             onKind = viewModel::setKind,
             onComment = viewModel::setComment,
             onSend = viewModel::send,
-            onCancel = onDismiss,
+            onCancel = close,
         )
     }
 }
