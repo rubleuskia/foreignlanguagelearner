@@ -12,4 +12,5 @@
     <string name="android_cancel_download">Отменить загрузку</string>
     <string name="android_sort">Сортировка</string>
     <string name="android_more">Ещё</string>
+    <string name="android_try_again">Повторить</string>
 </resources>

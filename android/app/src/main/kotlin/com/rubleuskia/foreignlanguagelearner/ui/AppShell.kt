@@ -33,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.ui.activity.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookFilesScreen
 import com.rubleuskia.foreignlanguagelearner.ui.builtin.BuiltinLibraryScreen
@@ -41,7 +42,6 @@ import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderStubScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.DictionaryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen

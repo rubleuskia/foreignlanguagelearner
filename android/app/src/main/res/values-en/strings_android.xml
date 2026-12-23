@@ -10,4 +10,5 @@
     <string name="android_cancel_download">Cancel download</string>
     <string name="android_sort">Sort</string>
     <string name="android_more">More</string>
+    <string name="android_try_again">Try again</string>
 </resources>
