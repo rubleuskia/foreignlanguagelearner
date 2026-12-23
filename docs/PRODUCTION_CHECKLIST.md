@@ -55,20 +55,58 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] Privacy policy, terms and support pages reachable over https (also needed for the Google consent
   screen).
 
-## Google Play (Android app, after the plan's phase 12)
+## Google Play (Android app)
 
-- [ ] Create the app `com.rubleuskia.foreignlanguagelearner` in Play Console, enrol in Play App Signing and keep the
-      upload key outside the repository; CI signs nothing yet (`android/` builds an unsigned Release). Why: the package
-      name is fixed in `android/app/build.gradle.kts` and cannot change after publication.
+The release machinery exists (`.github/workflows/publish-android.yml`, [releasing](RELEASING.md#android)); everything
+below is an owner action in Play Console, Google Cloud or GitHub before the first upload.
+
+- [ ] **Create the app `com.rubleuskia.foreignlanguagelearner` in Play Console** (developer account, the app record
+      with its default language, "app", free). Why: the package name is fixed in `android/app/build.gradle.kts` and
+      cannot change after publication, and the workflow addresses the app by it.
+- [ ] **Enrol in Play App Signing and generate the upload key outside the repository** (`keytool -genkeypair …` in
+      [releasing](RELEASING.md#signing-and-play-app-signing)); keep the keystore and both passwords in a password
+      manager, never in Git. Google holds the app signing key; the first uploaded bundle registers the upload
+      certificate. Why: a lost upload key costs a key reset through Play Console; a lost app signing key without Play
+      App Signing would cost the package name.
+- [ ] **Put the signing secrets in the GitHub environment `google-play`** (`ANDROID_UPLOAD_KEYSTORE_BASE64`,
+      `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`) and restrict the
+      environment to `main`. Why: the workflow stops at "Validate configuration" without them; a build without them
+      (the CI job, a developer machine) is signed with the debug key, which installs but is not accepted by Play.
+- [ ] **Create the Play service account and grant it release access:** a service account in a Google Cloud project
+      with a JSON key → `PLAY_SERVICE_ACCOUNT_JSON` in the same environment; Play Console → Users and permissions →
+      invite the service account's e-mail with "View app information" and "Release to testing tracks" on this app
+      only. Why: the workflow uploads through the Play Developer API; production stays a manual promotion in the console.
+- [ ] **Make the first upload as a draft.** A new app is a draft until its first release is created in Play Console
+      and the Play API refuses `completed` releases on it: run the workflow with `release_status` = `draft` and
+      complete the release in the console, or upload the first bundle by hand. Why: otherwise the upload step fails
+      after a successful build.
+- [ ] **Check the target API level before the first upload.** Play requires new apps to target an Android version
+      within a year of the latest release (API 35 since 31 August 2025; API 36 is expected from 31 August 2026).
+      `targetSdk`/`compileSdk` are 35 and `android/gradle/libs.versions.toml` pins the libraries that wait for SDK 36
+      (Media3 1.9+); bump them together.
 - [ ] Replace the placeholder launcher icon (`android/app/src/main/res/drawable/ic_launcher_foreground.xml`) with the
       real artwork and add the Play listing assets.
+- [ ] **Fill the store listing:** app name, short and full descriptions in ru/en/pl (the interface languages), phone
+      and 7"/10" tablet screenshots, the 1024×500 feature graphic and the 512×512 icon, category, contact e-mail, and
+      the privacy policy URL shared with iOS (the https pages in the Apple section). Why: Play does not let a release
+      reach production without them.
 - [ ] Fill the Data safety form: learning data stays on the device (`allowBackup="false"`, data extraction rules
-      exclude everything); only request texts reach the backend. Same privacy policy as iOS.
+      exclude everything); only request texts (the selected text and its bounded context for translations and
+      explanations) reach the backend over TLS, and signing in gives the Google account identity to the Cognito pool
+      ([accounts](ACCOUNTS.md)). No analytics, no advertising ID. Same privacy policy as iOS.
+- [ ] **Complete the content rating questionnaire (IARC)** in Play Console → App content: no user-generated content
+      shared with others, no purchases yet; the YouTube import shows third-party web content in a `WebView`. Why: an
+      unrated app cannot be published, and the rating decides the countries.
 - [ ] Decide on ML Kit: devices without Google Play services get no on-device translation
       (`docs/ANDROID_IMPLEMENTATION_PLAN.md`, 4.1); state it in the listing or ship an alternative.
 - [ ] Account deletion in the app is a Google Play requirement; it needs the shared backend route listed above. The
       Android Settings already offer "Delete account data from this device" (sign-out plus removal of `Profiles/<id>/`);
       the Cognito user and its server data stay until that route exists, so the listing must not call it account deletion.
+      Play also requires a **web link** where users request deletion without the app (declared in the Data safety form,
+      next to the privacy policy) in addition to the in-app action.
+- [ ] **Third-party notices:** `docs/THIRD_PARTY_NOTICES.md` lists the Android libraries and their licences; decide
+      where the app shows them (Settings → About, or the listing), as Apache-2.0 asks for the notice to accompany the
+      distribution.
 - [ ] Check the Google sign-in on a real Android device against the production pool: the Custom Tab opens the hosted
       UI, the callback returns through `CognitoCallbackActivity`, "Switch Google account" (after the sign-out URL above)
       and the guest transfer. Why: `AccountSectionTest` renders the screen from state values; the browser round trip is

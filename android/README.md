@@ -57,7 +57,8 @@ All commands run from `android/`:
 ./gradlew detekt                                   # static analysis and formatting; add --auto-correct to fix formatting
 ./gradlew lint                                     # Android lint (errors fail the build)
 ./gradlew assembleDebug                            # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease                          # what CI builds; unsigned
+./gradlew assembleRelease                          # what CI builds; debug-signed without the upload key (see Release)
+./gradlew :app:bundleRelease                       # app/build/outputs/bundle/release/app-release.aab, what Play receives
 ```
 
 Run on the emulator or a connected device:
@@ -124,3 +125,20 @@ The `android` job in `.github/workflows/ci.yml` runs on Ubuntu with JDK 17 and t
 touches `android/`, `Tests/Fixtures/` or `tools/android-strings/` (selection in
 `tools/deployment/dotnet/ForeignLanguageLearner.Release/CiCoverage.cs`); the `Build and test` gate requires it when selected.
 It runs the JVM tests of every module, detekt, lint and the release build; the instrumented tests above are a manual step.
+
+## Release
+
+`:app:bundleRelease` builds the app bundle with R8 (`isMinifyEnabled`, `isShrinkResources`); the obfuscation map is
+`app/build/outputs/mapping/release/mapping.txt`, the Android counterpart of the dSYM. The version comes from
+`-PversionName=X.Y.Z -PversionCode=N` (`0.0.1 (1)` without them). The bundle keeps all three interface languages in
+the base module (`bundle.language.enableSplit = false`), because the learner switches the language in Settings.
+
+Signing is decided in `app/build.gradle.kts`: when `ANDROID_UPLOAD_KEYSTORE_PATH`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`,
+`ANDROID_UPLOAD_KEY_ALIAS` and `ANDROID_UPLOAD_KEY_PASSWORD` are set (environment variables or `-P` properties of the
+same names) the Release build is signed with that upload key; otherwise with the debug keystore, so every machine and
+the CI job build Release without secrets. The upload itself is `.github/workflows/publish-android.yml` (manual run:
+version, version code, Play track, release status), which decodes the keystore from the `google-play` environment
+secrets, runs `bundleRelease`, uploads the bundle and `mapping.txt` to the testing track and keeps both as an artifact.
+Procedure, Play App Signing and promotion: [`docs/RELEASING.md`](../docs/RELEASING.md#android); owner actions in
+Play Console: [`docs/PRODUCTION_CHECKLIST.md`](../docs/PRODUCTION_CHECKLIST.md#google-play-android-app). Licences of
+the libraries: [`docs/THIRD_PARTY_NOTICES.md`](../docs/THIRD_PARTY_NOTICES.md).
