@@ -1,3 +1,31 @@
+## 2026-12-23 — Android: the six open seams closed (no decision or project overview changed)
+
+- The reader's "Report a sync issue" (⋮ menu, timed chapter in track mode) opens `SyncReportSheet` instead of a
+  stand-in toast: `ReaderViewModel.reportSyncIssue` captures the moment first — the item, the active track, its
+  transcript and the player's position, rate and playing state — pauses the audio, and `ReaderUiState.syncReport`
+  hosts the sheet in `ReaderDialogs`, as `BookReaderView.syncReportButton` does. The thank-you alert follows a sent
+  report (`onSent`); closing the sheet forgets its form, so the next report starts afresh.
+- The library's "+" menu gained "Cloud alignment" (`Route.CloudAlignment`, tag `library.cloud-alignment`) in the
+  iOS order between "Add book" and "YouTube video"; iOS does not gate the entry and neither does Android, the
+  alignment screen asks for the account itself.
+- Listening practice asks the account backend for its answer options: `PracticeModule` binds
+  `ListeningChoicesGateway` to `AccountListeningChoicesGateway` over `AccountTranslationClient.listeningChoices`
+  (`ListeningRequest` → `ListeningInput`), gated like the dictionary's cloud gateways — cloud analysis off is
+  `missingConfiguration`, a guest is `unauthorized` before any request — and the round keeps falling back to the
+  offline distractors on any `ContextAnalysisException`. `UnavailableListeningChoicesGateway` stays as a test double.
+- The practice tip ("Practise your phrases", `OnboardingStep.PRACTICE`) shows under the heading of `RoundStartSheet`
+  once the language has phrases, as on iOS.
+- `AccountModel` refuses sign-in, "Switch account", sign-out and "Delete local data" while the active profile's
+  catalog downloads (`CatalogActivity` over `CatalogModel.busy`), with the iOS message "Wait for catalog downloads
+  to finish before changing the account."; the guard lifts with the download.
+- One device DataStore per process: `DeviceDataStore` in `data/settings` keeps the `device.preferences_pb` store
+  keyed by file, `DataModule` only wraps it in `DeviceSettings`. Instrumented tests, which get a fresh Hilt
+  component per test, no longer fail with "There are multiple DataStores active for the same file"; unit tests keep
+  their own stores on temporary files.
+- Tests: `ReaderViewModelTest` (the capture and the pause), `SyncReportViewModelTest` (a sent moment is captured
+  anew, `reset`), `AccountGatewaysTest` (the listening gate and the input conversion), `AccountModelTest` (the
+  catalog guard). The plan's status rows for phases 0, 6, 9 and 11 record the closures.
+
 ## 2026-12-23 — Flaky PlaybackControllerTests: pause a player that has started, close the WAV before opening it
 
 - Tests: follow-up to the 2026-12-22 fix of `testSeekAndRateWaitForActivationThenStartAtLatestRate`, with the
