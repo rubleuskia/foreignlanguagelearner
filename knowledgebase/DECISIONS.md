@@ -2148,9 +2148,9 @@ person may add 3 catalog books and 3 own books for free, ever; adding and deleti
 - The server stores the ids of the books that took a place, not a number, so a lost response or a retry never costs a second
   place. The key is the trial key, so a new account of the same person shares the count.
 - Books added with Premium take no free place. When Premium ends, books on the device stay.
-- Cloud alignment of own books stays outside the free tier and, until jobs have owners and an hourly quota, operator-only.
+- Cloud alignment of own books was operator-only at first; it is open to every account since the decision below.
 
-These defaults for guests, alignment and what counts as an own book were chosen by the implementer and await the owner's
+These defaults for guests and what counts as an own book were chosen by the implementer and await the owner's
 confirmation.
 
 ## 2026-12-23 — Catalog books arrive aligned; cloud alignment is for own uploads
@@ -2164,3 +2164,18 @@ exists for personal uploads, where nobody can prepare the result in advance.
 - The server enforces it, not the app: for ordinary accounts the catalog list omits unprepared books and the import route
   refuses them (`409 BOOK_NOT_PREPARED`) without taking a free place. Only the operator can start cloud alignment of a
   catalog book.
+
+## 2026-12-23 — Every account can align its own books; adding a book is audio plus text
+
+Decided by the owner: ordinary accounts align their own files, 3 for free and more with the subscription. The owner proposed 10
+books a month but asked to keep a number the plan already had, and it had one: 20 audio hours a month. Hours also follow the
+compute cost, while one book can last 20 minutes or 50 hours.
+
+- The 3 free alignments are the 3 lifetime own-book places, not a second counter: an aligned book is an own book.
+- A failed alignment gives the place back. A book the learner deletes does not.
+- Added by the implementer as cost guards: one alignment at a time and 10 new requests a day per person.
+- The hours limit is checked before the start and the length is known after it, so the last book may pass the limit.
+  Measuring audio on the device was rejected as a limit, because the client could report anything.
+- Decided by the owner: the interface is about choosing audio and text. Uploading archives for new books is dropped, and
+  several audio files are selected directly. ZIP stays as the internal format of uploads and prepared books, and for adding
+  synchronization or word timings to a book already in the library.

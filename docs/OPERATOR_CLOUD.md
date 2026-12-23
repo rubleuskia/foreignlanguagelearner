@@ -25,8 +25,8 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 
 | Role | Who | Routes |
 | --- | --- | --- |
-| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial; the catalog and its imports, within the free book places (below) |
-| `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports and alignment, with model requests against `dailyModelLimit` instead of the trial |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial; the catalog and its imports, and alignment of own files, within the free book places (below) |
+| `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
 Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
 (default 100) model requests per person for life, run on `trialModel` (default `gpt-5-nano`); a request
@@ -46,8 +46,10 @@ A catalog book takes a place only when its result is ready; otherwise the answer
 `403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`: `source`, `expires_at`) lifts both
 limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, personal_books}`,
 absent for operators. Nothing writes entitlements yet: purchases are the next stage. A `user` cannot refresh the catalog,
-start cloud alignment, see unprepared catalog books or other jobs. The own-book limit is enforced by the app asking first, since
-those books never reach the server; the catalog limit is enforced by the server.
+start cloud alignment of catalog books, see unprepared ones or other people's jobs. For books imported on the device the own-book limit is
+enforced by the app asking first, since they never reach the server; the catalog limit and the limits on
+[aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits) are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
+`alignmentDailyLimit`, default 10; Lambda env `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`).
 
 **Question quota.** Sentence questions (`POST /v1/sentence-questions`, kind `question`, see
 [PARALLEL_TEXT.md](PARALLEL_TEXT.md#4-backend-route-post-v1sentence-questions)) are model requests like the

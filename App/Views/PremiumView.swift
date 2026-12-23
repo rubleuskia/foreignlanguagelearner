@@ -30,10 +30,11 @@ struct PremiumView: View {
             if let error { Text(error).font(.caption).foregroundStyle(.orange) }
             Section {
                 Text(AppLanguage.text("3 catalog books and 3 own books, for all time. Books you delete still count."))
+                Text(AppLanguage.text("Own books with audio and text are synchronized for you."))
                 Text(AppLanguage.text("The reader, dictionary, practice, YouTube videos and on-device translation have no limits."))
             } header: { Text(AppLanguage.text("Free")) }
             Section {
-                Text(AppLanguage.text("The whole catalog and any number of own books."))
+                Text(AppLanguage.text("The whole catalog, any number of own books and 20 hours of audio synchronization a month."))
             } header: { Text("Premium") } footer: {
                 Text(AppLanguage.text("Premium is not on sale yet. Books already in your library stay available."))
             }

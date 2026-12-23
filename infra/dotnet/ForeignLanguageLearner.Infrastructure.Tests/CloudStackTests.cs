@@ -50,7 +50,8 @@ public sealed class CloudStackTests
             operatorEnvironment["TRIAL_DAILY_LIMIT"]!.ToString(), operatorEnvironment["TRIAL_MODEL"]!.ToString(), operatorEnvironment["QUESTION_DAILY_LIMIT"]!.ToString()));
         Assert.All(OfType(Resources(foundation), "AWS::Lambda::Function").Concat(OfType(Resources(audio), "AWS::Lambda::Function"))
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
-            variables => Assert.Equal(("3", "3"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString())));
+            variables => Assert.Equal(("3", "3", "20", "10"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString(),
+                variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(), variables["ALIGNMENT_DAILY_LIMIT"]!.ToString())));
         audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 12);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);

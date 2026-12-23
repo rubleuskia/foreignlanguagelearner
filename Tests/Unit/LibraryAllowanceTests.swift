@@ -39,7 +39,8 @@ final class LibraryAllowanceTests: XCTestCase {
     }
 
     func testServerRefusalsBecomeLimitsAndOtherDenialsStayDenied() async throws {
-        for (code, expected) in [("CATALOG_BOOK_LIMIT", LibraryLimit.catalogBooks), ("PERSONAL_BOOK_LIMIT", .personalBooks)] {
+        for (code, expected) in [("CATALOG_BOOK_LIMIT", LibraryLimit.catalogBooks), ("PERSONAL_BOOK_LIMIT", .personalBooks),
+                                 ("ALIGNMENT_HOURS_LIMIT", .alignmentHours)] {
             do {
                 _ = try await service(Client(403, #"{"error":{"code":"\#(code)"}}"#)).importCatalogBook("book")
                 XCTFail("expected a limit")

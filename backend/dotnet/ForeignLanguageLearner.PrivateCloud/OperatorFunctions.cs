@@ -224,7 +224,7 @@ internal static class OperatorFunctions
             .AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);
 
     /// <summary>A positive integer setting, <paramref name="fallback"/> when unset.</summary>
-    private static int Limit(string name, int fallback) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } raw
+    internal static int Limit(string name, int fallback) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } raw
         ? int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0 ? value
             : throw new InvalidOperationException($"Invalid {name}")
         : fallback;

@@ -7,7 +7,7 @@
   After sign-in the app reloads on that account's own data. This is the app's only sign-in: there is no separate
   library or operator login.
 - An account in the Cognito group `operator` also sees the whole built-in library and can use the operator
-  backend (cloud alignment, sync reports); everyone else, signed in or not, gets the free books.
+  backend (exams, sync reports); everyone else, signed in or not, gets the free books.
 - When the cloud session ends (revoked, or 365 days after sign-in, however often the app is used), the account
   stays on screen with its data and
   the section offers **Sign in again**.
@@ -25,8 +25,10 @@ Per profile (guest and each Google account separately):
 - learning preferences in UserDefaults with prefixes `source-language.`, `learning.` and `onboarding.`.
 
 Shared by the device: interface language, reader appearance (`reader.*`), the personal OpenAI key, translation
-model/prompt settings, the account's cloud session, cloud alignment jobs,
+model/prompt settings, the account's cloud session,
 diagnostics and the content caches (catalog, word explanations).
+
+Unfinished "Audio and text" books are kept per profile in `CloudAlignment/Drafts/<profile>`; they are not moved with the guest.
 
 Layout: guest keeps the original locations (`Application Support/default.store`, `Application Support/Library`, …);
 an account uses `Application Support/Profiles/google-<hash>/` and `Caches/Profiles/google-<hash>/`. The hash is

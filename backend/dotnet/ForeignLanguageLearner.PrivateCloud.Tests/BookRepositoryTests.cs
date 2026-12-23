@@ -19,15 +19,15 @@ public sealed class BookRepositoryTests
         var repository = new BookRepository(local.Client, table, TimeProvider.System);
         const string key = "34964dea-8646-463f-abc1-94d3431ebcb0";
         var input = JsonSerializer.SerializeToElement(new { title = " Łódź ", language = "pl", size_bytes = 123, sha256 = new string('a', 64) });
-        var row = await repository.Create(key, input, default);
+        var row = await repository.Create(BookRepository.Owner, key, input, null, default);
         Assert.Equal("ab8241da12b138926a80c9240e7ea361ed6ae7d445e91c5a53ff631f5dfae62c", row.Fingerprint);
-        Assert.Equal(BookJson.Serialize(row), BookJson.Serialize(await repository.Create(key.ToUpperInvariant(), input, default)));
+        Assert.Equal(BookJson.Serialize(row), BookJson.Serialize(await repository.Create(BookRepository.Owner, key.ToUpperInvariant(), input, null, default)));
         var uploaded = await repository.MarkUploaded(row, "object-version", default);
-        var queued = await repository.Queue(uploaded, default);
+        var queued = await repository.Queue(uploaded, false, default);
         Assert.Equal(DispatchState.Active, queued.DispatchState);
         Assert.Equal("object-version", queued.InputVersion);
-        Assert.Equal("STATE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() => repository.Queue(uploaded, default))).Code);
-        var page = await repository.Page(null, default);
+        Assert.Equal("STATE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() => repository.Queue(uploaded, false, default))).Code);
+        var page = await repository.Page(BookRepository.Owner, null, default);
         var published = JsonDocument.Parse(BookJson.Serialize(Assert.Single(page.Jobs))).RootElement;
         Assert.False(published.TryGetProperty("input_version", out _));
         Assert.False(published.TryGetProperty("sha256", out _));
@@ -44,10 +44,10 @@ public sealed class BookRepositoryTests
         var input = JsonSerializer.SerializeToElement(new { title = "Book", language = "pl", size_bytes = 1, sha256 = new string('a', 64) });
         async Task<BookJob> Queued(string key)
         {
-            var row = await repository.Create(key, input, default);
-            return await repository.Queue(await repository.MarkUploaded(row, "v", default), default);
+            var row = await repository.Create(BookRepository.Owner, key, input, null, default);
+            return await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
         }
-        await repository.Create("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a01", input, default);
+        await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a01", input, null, default);
         var queued = await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a02");
         Assert.NotNull(await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a03"), default));
         var spent = await repository.Change(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a04"), BookJobStatus.Aligning, 50,

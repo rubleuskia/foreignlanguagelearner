@@ -101,6 +101,18 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
         catch (ConditionalCheckFailedException) { throw LimitReached(shelf); }
     }
 
+    /// <summary>Gives back the places of books the service failed to deliver. Never called for a book the learner deleted.</summary>
+    public async Task Release(string person, BookShelf shelf, IReadOnlyCollection<string> books, CancellationToken cancellation)
+    {
+        var held = (await Read<BookSlots>(SlotsId(person, shelf), cancellation))?.BookIds?.Intersect(books, StringComparer.Ordinal).ToList();
+        if (held is not { Count: > 0 }) return;
+        await client.UpdateItemAsync(new UpdateItemRequest
+        {
+            TableName = table, Key = Key(SlotsId(person, shelf)), UpdateExpression = "DELETE book_ids :books",
+            ExpressionAttributeValues = new() { [":books"] = new AttributeValue { SS = held } },
+        }, cancellation);
+    }
+
     public static CloudException LimitReached(BookShelf shelf) =>
         new(shelf == BookShelf.Catalog ? "CATALOG_BOOK_LIMIT" : "PERSONAL_BOOK_LIMIT", 403);
 

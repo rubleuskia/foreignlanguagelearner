@@ -96,7 +96,7 @@ internal static class LocalCatalogAlignment
             try
             {
                 var archive = await staging.StageBook(book, scratch.FullName, NoProgress, stopped.Token);
-                var (file, review) = await new BookMedia(modelDirectory).Align(archive, scratch.FullName, job, NoProgress, stopped.Token);
+                var (file, review, _) = await new BookMedia(modelDirectory).Align(archive, scratch.FullName, job, NoProgress, stopped.Token);
                 var target = Directory.CreateDirectory(Path.Combine(output, book.Id)).FullName;
                 string sha;
                 await using (var stream = File.OpenRead(file)) sha = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, stopped.Token));

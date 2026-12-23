@@ -15,7 +15,7 @@ final class CloudAlignmentFlowTests: XCTestCase {
         openWizard()
         XCTAssertTrue(app.buttons["alignment.audio"].exists)
         XCTAssertTrue(app.buttons["alignment.text"].exists)
-        XCTAssertFalse(app.buttons["alignment.upload"].isEnabled)
+        XCTAssertFalse(app.buttons["alignment.create"].isEnabled)
         let field = app.textFields["alignment.title"]
         field.tap()
         if let previous = field.value as? String, previous != "Book title" {
@@ -29,7 +29,7 @@ final class CloudAlignmentFlowTests: XCTestCase {
         app.terminate()
         openWizard()
         XCTAssertEqual(app.textFields["alignment.title"].value as? String, "Alignment draft persistence")
-        XCTAssertFalse(app.buttons["alignment.upload"].isEnabled)
+        XCTAssertFalse(app.buttons["alignment.create"].isEnabled)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Cloud alignment wizard"; screenshot.lifetime = .keepAlways; add(screenshot)
     }

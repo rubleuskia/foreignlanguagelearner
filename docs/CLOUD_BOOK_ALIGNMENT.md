@@ -1,31 +1,41 @@
 # Cloud book alignment
 
 Implemented for the next operator release; this document does not claim an AWS deployment or
-long-book acoustic acceptance. Open Library → + → Cloud alignment. Sign in using the existing
-operator/library credentials in Settings.
+long-book acoustic acceptance. Every signed-in account can align its own books within the limits below. Open
+Library → + → Audio and text, or Library → + → Add book → Audio and text.
 
-## Files and wizard
+## Files and screen
 
-1. Choose one MP3/M4A/WAV or a ZIP of 1–500 audio tracks, plus one UTF-8 TXT or EPUB (10 MB).
-   TXT is the aligner's native format; the existing the C# `epub-text` command converts EPUB in spine order.
-   PDF, DOCX, SRT and VTT are not alignment source formats. ZIP tracks follow numeric filename
-   order, including directories. They must collectively narrate the complete supplied text.
-2. **Upload artifacts** stages persistent local copies, checks formats/sizes, and assembles one
-   ZIP on iOS using ZIPFoundation. The final ZIP must be ≤100,000,000 bytes, including text and
-   manifest. Upload goes directly to private versioned S3 with a signed length and SHA-256.
-   The API independently checks actual S3 size/checksum and pins its VersionId before marking
-   the request uploaded. A resumed wizard confirms a PUT whose response was lost.
-3. **Generate alignment** records durable queue intent. It performs no inference or direct ECS
-   invocation. Progress follows server stages, not estimated elapsed time. After success,
-   download the SHA-256-verified book ZIP and review/import through the existing book wizard.
+1. Choose one or several MP3/M4A/WAV files (at most 500) and one UTF-8 TXT or EPUB (10 MB). Several files are joined in the
+   natural order of their names (1, 2, 10) and must together narrate the complete text. The app does not accept archives,
+   PDF, DOCX, SRT or VTT here.
+2. **Create synchronized book** does the rest: it stages persistent copies, packs them into the ZIP the service expects
+   (≤100,000,000 bytes with text and manifest), uploads it directly to private versioned S3 with a signed length and
+   SHA-256, and queues the job. The API independently checks actual S3 size/checksum and pins its VersionId before the job
+   can start. Every step is saved, so pressing the button again continues where it stopped, also after a lost response.
+3. Progress follows server stages, not estimated elapsed time. After success the app downloads the SHA-256-verified book
+   ZIP and opens it in the book wizard for review and import. **Try again** after a failure sends the same files as a new
+   request.
 
-Draft metadata, exact submission identity and selected copies live in Application Support's
-CloudAlignment directory, excluded from device backup. An interrupted upload can be retried from
-the staged ZIP; it does not resume individual byte ranges. Closing/relaunching and reopening the
-wizard restores its current request and fetches fresh server status. Server requests remain
-discoverable independently of the local draft. New alignment clears the draft, not remote jobs.
+The unfinished book lives in Application Support's `CloudAlignment/Drafts/<profile>` directory, excluded from device backup, so
+each account sees only its own. An interrupted upload is retried from the staged ZIP; it does not resume individual byte
+ranges. Starting another book clears the draft, not remote jobs.
 
-## API (Cognito operator JWT)
+## Limits
+
+| Who | Limit | Answer when used up |
+| --- | --- | --- |
+| free account | the own-book places (`freePersonalBooks`, 3 for life) shared with ordinary imports | `403 PERSONAL_BOOK_LIMIT` |
+| Premium | `premiumAlignmentHours` (20) hours of audio per UTC month | `403 ALIGNMENT_HOURS_LIMIT` |
+| both | one queued or running alignment at a time | `409 ALIGNMENT_IN_PROGRESS` |
+| both | `alignmentDailyLimit` (10) new requests per UTC day | `429 ALIGNMENT_DAILY_LIMIT` |
+
+The operator has no limits. A free place is taken when the alignment starts, under the request's idempotency key; the job returns
+that key as `personal_book_id` and the app repeats it on import, so an aligned book costs one place. A failed alignment gives
+the place back when the account next reads its jobs, and uses no hours. Audio length is known only after the worker decodes
+the files, so the last book of a month may pass the 20 hours. Hours belong to the month in which the job was queued.
+
+## API (Cognito account JWT)
 
 | Method | Path | Behavior |
 | --- | --- | --- |
@@ -34,13 +44,13 @@ discoverable independently of the local draft. New alignment clears the draft, n
 | GET | `/v1/book-alignments/{id}` | Status, stage progress, attempts, timestamps, safe error code |
 | POST | `/v1/book-alignments/{id}/upload` | Renew signed ZIP PUT (15 minutes) |
 | POST | `/v1/book-alignments/{id}/complete` | Validate uploaded S3 version; never starts processing |
-| POST | `/v1/book-alignments/{id}/start` | Idempotently queue a validated input |
+| POST | `/v1/book-alignments/{id}/start` | Check the limits and idempotently queue a validated input |
 | GET | `/v1/book-alignments/{id}/result` | Version-pinned signed book ZIP and bytes/SHA-256; 410 when removed |
 
-The server derives owner `system` after validating the pinned operator. Neither owner nor arbitrary
-S3 URLs/keys are accepted from clients. DynamoDB partitions by owner for later per-user migration;
-switching identity derivation, authorizers and local draft partitioning is still required before
-multi-user access. Jobs are private to this operator deployment, not publicly accessible.
+The server derives the owner from the token: `user-{trial key}` for an account, `system` for the operator and the shared
+catalog imports. Neither owner nor arbitrary S3 URLs/keys are accepted from clients. DynamoDB partitions and S3 keys are
+separate per owner, so an account cannot read, start or download another person's job, and neither can the operator through
+this API.
 
 ## Worker, durability and concurrency
 

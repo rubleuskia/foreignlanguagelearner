@@ -8,6 +8,11 @@
   and a Premium entitlement record that lifts the limits. Not deployed; it must be deployed before the app build.
 - Catalog books are added already aligned, and cloud alignment serves own uploads only: ordinary accounts see and import only
   prepared books (`409 BOOK_NOT_PREPARED` otherwise) and never start cloud compute for the catalog.
+- **Audio and text** is now the first choice when adding a book on iOS and is open to every signed-in account: choose one or several
+  audio files and a TXT/EPUB, press one button, and the cloud synchronizes them. It uses the same 3 free own-book places;
+  Premium has 20 audio hours a month. A failed alignment gives the place back. Uploading ZIP archives for new books is removed.
+- Backend: alignment jobs belong to a person (`user-{trial key}`), with `ALIGNMENT_HOURS_LIMIT`, `ALIGNMENT_IN_PROGRESS` and
+  `ALIGNMENT_DAILY_LIMIT`. It needs a new worker image. Android keeps its operator alignment screen.
 - Android does not enforce the limits yet. Decision recorded in `DECISIONS.md`; `PROJECT.md` and the production checklist
   are updated.
 

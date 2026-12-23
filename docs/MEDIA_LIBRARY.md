@@ -11,9 +11,9 @@ The app uses **transcript segment** for a timed subtitle passage throughout the 
 
 ## Use
 
-1. Choose **Add book** from Library, then choose TXT, one audio file, audio ZIP with optional separate TXT, or a complete book ZIP. The additional **Audio or video with SRT / VTT subtitles** option retains single-file timed import.
-2. Select files and check their contents. TXT must be UTF-8 under 10 MB. Raw audio ZIPs support 1–100 MP3, M4A or WAV tracks; complete synchronized ZIPs use the strict book manifest contract. Check the suggested raw track order before saving.
-3. Choose **Add book** after reviewing title, language and composition. Files are copied into Application Support; no server is required. Text-only reading and audio-only listening are supported.
+1. Choose **Add book** from Library, then **Audio and text** to have both [synchronized in the cloud](CLOUD_BOOK_ALIGNMENT.md), or only TXT or one audio file. Archives are not offered for new books. The additional **Audio or video with SRT / VTT subtitles** option retains single-file timed import.
+2. Select files and check their contents. TXT must be UTF-8 under 10 MB. A synchronized book prepared by the service arrives as a ZIP with the strict book manifest contract and opens in the same wizard.
+3. Choose **Add book** after reviewing title, language and composition. Files are copied into Application Support; the server is asked only for a [book place](OPERATOR_CLOUD.md#what-is-included). Text-only reading and audio-only listening are supported.
 4. Open the item. Use the bottom controls to play, pause, skip ten seconds, or seek.
 5. Long-press transcript text and extend the native selection handles across words or paragraphs, including by dragging toward the scrolling edge. Choose **Add to Dictionary**.
 6. Open the **Dictionary** tab to see saved phrases and **Practice** to repeat them. Swipe to delete an entry.

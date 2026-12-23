@@ -23,9 +23,9 @@ internal static class BookFunctions
         var request = new CloudRequest(source);
         try
         {
-            // Any signed-in user may browse the catalog and import its books within the free places or Premium; refreshing the
-            // catalog and aligning one's own files stay with the operator.
-            var access = new CatalogBookAccess(await AuthenticateAccount(request, cancellation), Allowances());
+            // Any signed-in user may import prepared catalog books and align own files, within the free places or Premium.
+            var account = await AuthenticateAccount(request, cancellation);
+            var access = new CatalogBookAccess(account, Allowances());
             if ((Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") != "true")
                 throw new CloudException("ALIGNMENT_DISABLED", 503);
             var repository = Repository();
@@ -35,21 +35,27 @@ internal static class BookFunctions
                     .Handle(request, access, cancellation));
 
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
-            if (!access.IsOperator && route is not ("GET /v1/book-alignments/{id}" or "GET /v1/book-alignments/{id}/result"))
-                throw new CloudException("OPERATOR_REQUIRED", 403);
-            if (route == "GET /v1/book-alignments") return Respond(200, await repository.Page(request.Query("cursor"), cancellation));
+            var personal = new PersonalAlignments(repository, Allowances(), account,
+                new AlignmentLimits(Limit("PREMIUM_ALIGNMENT_HOURS", 20), Limit("ALIGNMENT_DAILY_LIMIT", 10)));
+            if (route == "GET /v1/book-alignments") return Respond(200, await personal.Page(request.Query("cursor"), cancellation));
             if (route == "POST /v1/book-alignments")
-                return Respond(200, BookJobView.From(await repository.Create(request.Header("Idempotency-Key"), request.Body(16384), cancellation)));
+                return Respond(200, BookJobView.From(await personal.Create(request.Header("Idempotency-Key"), request.Body(16384), cancellation)));
             var id = request.Path("id") ?? "";
             if (!BookRepository.IsHash(id)) throw new CloudException("NOT_FOUND", 404);
-            var row = await repository.Get(id, cancellation);
-            await AuthorizeJob(access, row, download: route == "GET /v1/book-alignments/{id}/result", cancellation);
+            var row = await personal.Find(id, cancellation);
+            if (row is null)
+            {
+                // Catalog imports are shared jobs outside the person's partition; accounts may only read them.
+                if (!route.StartsWith("GET ", StringComparison.Ordinal)) throw new CloudException("NOT_FOUND", 404);
+                row = await repository.Get(id, cancellation);
+                await AuthorizeJob(access, row, download: route == "GET /v1/book-alignments/{id}/result", cancellation);
+            }
             return route switch
             {
                 "GET /v1/book-alignments/{id}" => Respond(200, BookJobView.From(row)),
                 "POST /v1/book-alignments/{id}/upload" => Respond(200, await Upload(S3, bucket, row, Clock)),
-                "POST /v1/book-alignments/{id}/complete" => Respond(200, await Complete(repository, bucket, row, start: false, cancellation)),
-                "POST /v1/book-alignments/{id}/start" => Respond(200, await Complete(repository, bucket, row, start: true, cancellation)),
+                "POST /v1/book-alignments/{id}/complete" => Respond(200, BookJobView.From(await Complete(repository, bucket, row, cancellation))),
+                "POST /v1/book-alignments/{id}/start" => Respond(200, BookJobView.From(await personal.Start(await Complete(repository, bucket, row, cancellation), cancellation))),
                 "GET /v1/book-alignments/{id}/result" => Respond(200, await Result(bucket, row, cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
@@ -62,8 +68,7 @@ internal static class BookFunctions
         }
     }
 
-    /// <summary>Without the operator role only catalog imports exist, and their result needs a free place or Premium. A failed import
-    /// gives the place back.</summary>
+    /// <summary>Of the shared jobs an account may read only catalog imports, and their result needs a free place or Premium.</summary>
     internal static async Task AuthorizeJob(CatalogBookAccess access, BookJob row, bool download, CancellationToken cancellation)
     {
         if (access.IsOperator) return;
@@ -87,7 +92,7 @@ internal static class BookFunctions
         return new BookUploadResponse(await s3.GetPreSignedURLAsync(sign), headers);
     }
 
-    private static async Task<BookJobView> Complete(BookRepository repository, string bucket, BookJob row, bool start, CancellationToken cancellation)
+    private static async Task<BookJob> Complete(BookRepository repository, string bucket, BookJob row, CancellationToken cancellation)
     {
         if (row.Status == BookJobStatus.AwaitingUpload)
         {
@@ -106,8 +111,7 @@ internal static class BookFunctions
             if (string.IsNullOrEmpty(head.VersionId) || head.VersionId == "null") throw new CloudException("INFRASTRUCTURE_FAILURE", 503);
             row = await repository.MarkUploaded(row, head.VersionId, cancellation);
         }
-        if (start && row.Status == BookJobStatus.Uploaded) row = await repository.Queue(row, cancellation);
-        return BookJobView.From(row);
+        return row;
     }
 
     private static async Task<BookResultResponse> Result(string bucket, BookJob row, CancellationToken cancellation)

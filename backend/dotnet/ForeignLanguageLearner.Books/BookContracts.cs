@@ -39,11 +39,14 @@ internal sealed record BookJobView
     [JsonPropertyName("error_code"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ErrorCode { get; init; }
     [JsonPropertyName("attempts")] public required int Attempts { get; init; }
     [JsonPropertyName("requires_review"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? RequiresReview { get; init; }
+    /// <summary>Own files only: the id the app claims when it imports the result.</summary>
+    [JsonPropertyName("personal_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PersonalBookId { get; init; }
 
     public static BookJobView From(BookJob job) => new()
     {
         JobId = job.JobId, Title = job.Title, Language = job.Language, Status = job.Status, Progress = job.Progress,
         CreatedAt = job.CreatedAt, UpdatedAt = job.UpdatedAt, ErrorCode = job.ErrorCode, Attempts = job.Attempts, RequiresReview = job.RequiresReview,
+        PersonalBookId = job.PersonalBookId,
     };
 }
 

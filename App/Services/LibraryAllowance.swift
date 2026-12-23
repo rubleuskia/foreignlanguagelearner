@@ -15,12 +15,13 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
 
 /// Why a book cannot be added. The limits screen explains each case and offers the next step.
 enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
-    case signInRequired, catalogBooks, personalBooks
+    case signInRequired, catalogBooks, personalBooks, alignmentHours
     var id: Self { self }
     init?(code: String) {
         switch code {
         case "CATALOG_BOOK_LIMIT": self = .catalogBooks
         case "PERSONAL_BOOK_LIMIT": self = .personalBooks
+        case "ALIGNMENT_HOURS_LIMIT": self = .alignmentHours
         default: return nil
         }
     }
@@ -29,6 +30,7 @@ enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
         case .signInRequired: "Sign in with Google to add books. Free books are counted per account."
         case .catalogBooks: "You have added all your free catalog books. Deleting a book does not free a place."
         case .personalBooks: "You have added all your free own books. Deleting a book does not free a place."
+        case .alignmentHours: "You have used all synchronization hours for this month. New hours start on the 1st."
         }
         return AppLanguage.text(message)
     }
