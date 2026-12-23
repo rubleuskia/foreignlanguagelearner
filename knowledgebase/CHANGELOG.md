@@ -1,3 +1,53 @@
+## 2026-12-23 — Android phase 11: onboarding tips, the first-run tour, tablets, accessibility (decision recorded in DECISIONS.md)
+
+- Android onboarding (`android/app/ui/onboarding`, the port of `OnboardingViews.swift`): the four tips with the iOS
+  keys (`onboarding.v1.reading|synchronization|dictionary|practice`, `onboarding.enabled`, `onboarding.skipped`,
+  `onboarding.generation` in the profile DataStore — `ProfileSettings.onboarding`, `markOnboardingCompleted`,
+  `resetOnboarding`), the same order, copy and triggers: "Your first phrase" above the reader's text, "Read along
+  with audio" once playback started on a timed chapter, "Your personal dictionary" at the top of the Dictionary tab
+  when it has phrases. A tip is a lightbulb button that unfolds a card with "Got it" and "Skip tutorial" under it
+  (inline rather than a popup window, so it scrolls with the host and keeps the TalkBack order); it opens by itself
+  on a fresh profile and after "Reset tips". The practice tip (`OnboardingStep.PRACTICE`, the top
+  of `RoundStartSheet` on iOS) waits for the phase 6 round-start screen. Settings gained "Help and tutorial" (the
+  "Quick guide" page `Route.QuickGuide`, "Show tips", "Reset tips" with the iOS confirmation lines).
+- The guided tour (`android/app/ui/tour`, the port of `GuidedTour.swift`): `GuidedTour` keeps the two stages, the
+  step order, the 700 ms step delay, the shared toolbar card, Back, "Done" completing the stage at once, the keys
+  `onboarding.tour.reader.v1` / `onboarding.tour.selection.v1` and the reading tips marked by the reader stage.
+  Controls register through an `AnchorRegistry` (`Modifier.anchor("reader.player.rate")`, keyed by the test tags);
+  the reader module exposes its "Aa" and dock buttons to the host through `LocalReaderAnchors`. `ReaderTourHost`
+  wraps the reader, starts the reader stage on Mały Książę (`builtinLibraryID == saint-exupery-maly-ksiaze`),
+  the selection stage after the first tapped word, and draws `TourOverlay`: a scrim with a cut-out around the
+  current control and the step card under it. Android's "Mark read" and "Book files" live in the ⋮ menu, so the
+  ✓ and ⋮ steps both point at it (the iOS copy is kept).
+- Tablets: from 800 dp the library shows the shelf beside the book page (`LibraryScreen` two columns, the recent
+  book open by default; `BookDetailScreen` now takes the item id through an assisted `BookDetailViewModel`) and
+  the reader hosts the player beside the text as in landscape (`isWideWindow()` in `ui/common/WindowWidth.kt`).
+  `NavigationSuiteScaffold` already switches to the rail; the Activity dashboard keeps its 800 dp wide layout.
+- Accessibility: the Android-only Settings section "Accessibility" with "Differentiate without colour", which
+  drives `reader.differentiate-without-color` (iOS reads the system setting). Tips and tour cards scroll when the
+  font scale makes them taller than 500 dp. New test tags: `onboarding.<step>`, `onboarding.got-it`,
+  `onboarding.skip`, `tour.<step>`, `tour.next`, `tour.back`, `tour.skip`, `settings.reset-tips`,
+  `settings.show-tips`, `settings.quick-guide`, `settings.differentiate-without-colour`, `library.two-column`.
+- `BookPagedTranscript` no longer crashes when the page count shrinks while the pager lays out (the pager reads the
+  count at layout time, the content lambda held the previous list): the reading tip folding above the text
+  re-paginates during the fold animation and hit it. The instrumented tips scenario
+  (`tipsCanBeDismissedAndResetWithoutDeletingBooks`) is `@Ignore`d: the DataStore write and the re-pagination
+  land on the main thread after Espresso reports idle, and Compose's semantics check refuses that commit while the
+  test thread walks the tree; the flow is covered by the Robolectric tests and was checked by hand.
+- UI-test fixtures: `onboarding` (tips and the tour allowed and reset, as `--onboarding-fixture`) and `russian-ui`
+  (the interface starts in Russian, as `--test-russian-ui`); without `onboarding` UI tests see no tips.
+- Tests: `ProfileSettingsOnboardingTest` (data), `GuidedTourTest` (the port of `GuidedTourTests` plus groups,
+  Back and absent controls), `OnboardingStepTest`, the Compose tests `OnboardingTipTest`, `ReaderTourHostTest`,
+  `SettingsSectionsTest`; the instrumented `OnboardingFlowTest` gained the tips-reset and tour scenarios of
+  `OnboardingFlowTests.swift`, and `InterfaceLanguageFlowTest` is the port of `InterfaceLanguageFlowTests.swift`.
+  Note for the emulator: the instrumented suite can run only one test per process, since Hilt builds a new
+  component for every test and `DataModule` opens a second DataStore on `device.preferences_pb` while the first is
+  still active ("There are multiple DataStores active for the same file"); run classes with `#method` until the
+  device DataStore becomes process-wide. A UI-test launch now stores its fixture language (`russian-ui` → `ru`,
+  otherwise `en`) in `interface.language.v1` instead of forcing it on every `onCreate`, so a language chosen in
+  Settings during a test survives the activity recreation.
+- Project overview unchanged.
+
 ## 2026-12-23 — Long Wolne Lektury books fit the cloud worker (decision recorded in DECISIONS.md)
 
 - All 160 catalog books the worker used to reject (more than 100 MB of MP3, four of them also more than
