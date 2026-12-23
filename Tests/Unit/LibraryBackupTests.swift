@@ -221,6 +221,36 @@ final class LibraryBackupTests: XCTestCase {
         try target.mainContext.save()
     }
 
+    /// iPhone → Android → iPhone: Android keeps dates as epoch milliseconds, so the event comes back truncated
+    /// below the millisecond and must still be the same event.
+    @MainActor func testActivityIdentityIgnoresSubMillisecondDateDifferences() throws {
+        let source = try container(), target = try container()
+        let original = try book(), replacement = try book()
+        defer { cleanup(original, replacement) }
+        let fine = Date(timeIntervalSince1970: 1_700_000_000.000_999_5)
+        let truncated = Date(timeIntervalSince1970: 1_700_000_000)
+        let id = UUID(), entryID = UUID()
+        let record = ActivityRecord(id: id, language: "pl", date: fine, kind: "level", entryID: entryID,
+                                    phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")
+        source.mainContext.insert(original)
+        source.mainContext.insert(UserActivityEvent(record))
+        try source.mainContext.save()
+        var document = try LibraryBackupService.decode(LibraryBackupService.export(context: source.mainContext, cacheURL: nil).data)
+        document.activity = [ActivityRecord(id: id, language: "pl", date: truncated, kind: "level", entryID: entryID,
+                                            phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")]
+        target.mainContext.insert(replacement)
+        var local = record; local.date = fine
+        target.mainContext.insert(UserActivityEvent(local))
+        try target.mainContext.save()
+        let preview = try LibraryBackupService.preview(document, context: target.mainContext)
+        XCTAssertNoThrow(try LibraryBackupService.restore(preview, context: target.mainContext, cacheURL: nil))
+        var changed = document
+        changed.activity = [ActivityRecord(id: id, language: "pl", date: truncated.addingTimeInterval(0.001), kind: "level",
+                                           entryID: entryID, phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")]
+        let conflicting = try LibraryBackupService.preview(changed, context: target.mainContext)
+        XCTAssertThrowsError(try LibraryBackupService.restore(conflicting, context: target.mainContext, cacheURL: nil))
+    }
+
     @MainActor func testLegacyPartsAndEmptyLibraryRoundTrip() throws {
         let source = try container(), target = try container()
         let original = LearningItem(id: UUID(), title: "Legacy", mediaKind: "audio", mediaFilename: "media.m4a",

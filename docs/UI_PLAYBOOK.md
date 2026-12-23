@@ -1,6 +1,8 @@
 # UI-playbook: основные сценарии iOS-приложения
 
-Дата: 2026-12-19. Описывает текущее поведение `origin/main` (`20cbe3c`).
+Дата: 2026-12-24. Описывает текущее поведение `origin/main` после исправлений QA-сессии 2026-12-23 (`docs/QA_REPORT_2026-12-23.md` в QA-worktree).
+
+Android-приложение повторяет те же экраны; идентификаторы из колонки ID там — `testTag` Compose с теми же именами, так что сценарии годятся для обеих платформ (отличия: ML Kit вместо языковых пакетов Apple, Custom Tabs для входа, Material 3).
 
 Playbook нужен, чтобы вручную (или агенту через симулятор) пройти путь пользователя: первый запуск → чтение и выбор перевода → добавление в словарь → тренировка. У каждого шага указаны ожидаемый результат, `accessibilityIdentifier` для автоматизации и что отметить по эргономике. Найденные проблемы и предложения — в [MOBILE_UX_REDESIGN.md](MOBILE_UX_REDESIGN.md).
 
@@ -109,8 +111,8 @@ Playbook нужен, чтобы вручную (или агенту через �
 | 3.5 | Нажать на фразу | Карточка: Source phrase (▶ / копировать), Russian translation, Meaning in context, Source context, Progress | `dictionary.play-audio`, `dictionary.detail-translation` |
 | 3.6 | «Edit» → изменить перевод → «Save» | Новый перевод сохранён и виден в списке | `dictionary.translation-editor` |
 | 3.7 | «Translate in Context» в карточке | Появляется разбор и «Overall translation»; «Use as Saved Translation» заменяет перевод | — |
-| 3.8 | Фильтр уровня → «Ready to repeat» → «Reset filter» | Список фильтруется и сбрасывается | `dictionary.filter.level.2`, `dictionary.filter.ready`, `dictionary.filter.reset` |
-| 3.9 | Library → свайп влево по книге в списке «All books» → Delete | **Внимание:** вместе с книгой удаляются её карточки словаря, подтверждения нет. Проверять на тестовой книге | — |
+| 3.8 | Сегментированный фильтр «All / Learning / Ready / Learned» → «Ready», затем снова «All» | Список фильтруется и сбрасывается; в карточке уровень меняется через `dictionary.level` → `dictionary.level-picker` | `dictionary.filter`, `dictionary.level`, `dictionary.level-picker` |
+| 3.9 | Library → свайп влево по книге в списке «All books» → Delete | Диалог «Delete “<книга>”?» с числом фраз из этой книги в словаре; после подтверждения книга и её карточки удалены (Undo нет на обеих платформах). Проверять на тестовой книге | `library.delete.confirm` |
 
 Отметить по эргономике:
 - Число касаний от слова в тексте до карточки в словаре (сейчас: тап по слову, «Add to Dictionary»).
@@ -123,29 +125,29 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 4.1 | Dictionary → блок «N ready to repeat» → «Quick start» | Сразу стартует раунд (предпросмотр) | `dictionary.quick-start` |
-| 4.2 | **Альтернатива:** тулбар «Learn» | Экран настройки: Source language, Round size, Phrase cooldown, Available, «Start round» | `dictionary.learn`, `learn.start` |
-| 4.3 | Если фраз нет: включить «Ignore words cooldown» | «Start round» становится активной | `learn.ignore-cooldown` |
+| 4.1 | Dictionary → кнопка «Repeat N phrases» (неактивна, когда повторять нечего; подпись под ней — когда появится следующая фраза) | Лист старта раунда: «N ready · new M», размер раунда 5/10/20/All, «Repetition intervals», «Start round» | `dictionary.repeat`, `practice.ready-count`, `learn.size`, `practice.settings`, `learn.start` |
+| 4.2 | **Альтернатива:** незавершённый раунд → карточка «Continue the round · N of M answered» | «Continue learning» продолжает раунд с той же карточки | `dictionary.resume`, `learn.resume` |
+| 4.3 | Если готовых фраз нет: включить «Ignore words cooldown» | «Start round» становится активной | `learn.ignore-cooldown` |
 | 4.4 | «Start round» | Экран «Preview 1 of N», перевод крупно; у новых фраз сразу виден оригинал | `learn.preview-progress` |
 | 4.5 | На предпросмотре выбрать действие | Кнопки внизу: «Start learning», «Move to next level», «Mark as known», «Skip» | `learn.preview-learn`, `learn.preview-next-level`, `learn.preview-known`, `learn.preview-skip` |
 | 4.6 | После предпросмотра всех карточек | Экран «Completed 0 of N», виден только перевод и «Tap the card to reveal» | `learn.translation`, `learn.check` |
 | 4.7 | Тап по карточке | Оригинал, ▶ фразы, контекст, «Meaning in context», кнопки «Wrong» и «Right» | `learn.original`, `learn.wrong`, `learn.right` |
 | 4.8 | Нажать «Right» | Следующая карточка; внизу на 3 с появляется «Undo» | `learn.undo` |
 | 4.9 | Нажать «Undo» | Возврат к предыдущей карточке, ответ отменён | `learn.undo` |
-| 4.10 | Свайп карточки **влево** | Засчитывается **Right** (зелёная метка) | `learn.swipe-hint` |
-| 4.11 | Свайп карточки **вправо** | Засчитывается **Wrong**; фраза возвращается в очередь | — |
+| 4.10 | Свайп карточки **вправо** | Засчитывается **Right** (зелёная метка); подсказка «Swipe left: Wrong · Swipe right: Right» на первых карточках | `learn.swipe-hint`, `learn.answer-status` |
+| 4.11 | Свайп карточки **влево** | Засчитывается **Wrong**; фраза возвращается в очередь | `learn.answer-status` |
 | 4.12 | «Close» посреди раунда | Диалог «Close training?» → «Save and close» | — |
 | 4.13 | Снова Dictionary | «Continue unfinished training» → «Continue learning» продолжает раунд | `dictionary.resume`, `learn.resume` |
 | 4.14 | Завершить раунд | Экран итогов с переходами уровней | `learn.completion.level-transition` |
-| 4.15 | Dictionary → «Practice» → «Listening practice» | До 10 случайных фраз на слух с выбором перевода; прогресс не сохраняется | `dictionary.practice`, `practice.listening` |
+| 4.15 | Аудирование («Listen to phrases») | Временно убрано на обеих платформах до доработки (решение 2026-12-24); экрана и кнопки в словаре нет | — |
 | 4.16 | Вкладка Activity | Время с книгами, слова, серия; переключение периода | `activity.previous` |
 
 Отметить по эргономике:
-- **Направление свайпов (4.10–4.11):** попросить тестировщика ответить свайпом без подсказки. Совпадает ли его ожидание с поведением? Кнопка «Wrong» слева, «Right» справа — противоречит ли это свайпам?
+- **Направление свайпов (4.10–4.11):** попросить тестировщика ответить свайпом без подсказки. Совпадает ли его ожидание с поведением? Кнопка «Wrong» слева, «Right» справа — стороны совпадают со свайпами.
 - Видны ли «Wrong» и «Right» без прокрутки при длинном разборе в контексте (SE, крупный шрифт).
 - Понятно ли на предпросмотре, что «Start learning» относится к одной фразе, а не к раунду.
 - Сколько касаний занимает раунд из 10 фраз целиком, включая предпросмотр.
-- Входы в тренировку: Quick start, Learn, Practice → Set up a round — понятна ли разница?
+- Вход в тренировку один — «Repeat N phrases»; понятно ли, почему кнопка неактивна и когда появится следующая фраза?
 
 ## Сценарий 5. Сквозной: от нуля до повторения (дымовой)
 
@@ -154,7 +156,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 1. Чистая установка → «Open the library» → Mały Książę и тур (1.1–1.2).
 2. Сохранить 3 слова и 1 фразу через перенос страницы (3.1, 3.3).
 3. Dictionary: 4 записи, у всех есть перевод (3.4).
-4. «Learn» → «Ignore words cooldown» → «Start round» → пройти предпросмотр → ответить 2 раза кнопками и 2 раза свайпами (4.2–4.11).
+4. «Repeat N phrases» → при необходимости «Ignore words cooldown» → «Start round» → пройти предпросмотр → ответить 2 раза кнопками и 2 раза свайпами (4.1–4.11).
 5. Activity показывает время чтения и тренировки за сегодня (4.16).
 6. Settings → Reset tips → открыть читалку → подсказка появилась снова.
 

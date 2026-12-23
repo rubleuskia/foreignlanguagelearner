@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-24 — [Backup identity of activity events is compared at millisecond precision on both platforms](decisions/2026-12-24-activity-events-are-the-same-event-at-millisecond-precision.md)
 - 2026-12-23 — [Google Play purchases follow the App Store rules; the backend acknowledges them](decisions/2026-12-23-google-play-purchases-follow-the-app-store-rules.md)
 - 2026-12-23 — [Project knowledge is split for agents: a thin AGENTS.md, one file per decision, one changelog file per month, indexes](decisions/2026-12-23-project-knowledge-is-split-for-agents.md)
 - 2026-12-23 — [Parallel text: the mode is remembered per book, the options per device; questions have a daily quota](decisions/2026-12-23-parallel-text-the-mode-is-remembered-per-book-the-options.md)

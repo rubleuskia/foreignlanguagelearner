@@ -275,7 +275,9 @@ production is a manual promotion in Play Console ([releasing](../docs/RELEASING.
 Google Play; the owner actions (app record, upload key and secrets, service account, listing, Data safety, content
 rating, account deletion link) are in [the production checklist](../docs/PRODUCTION_CHECKLIST.md#google-play-android-app).
 
-## Standalone listening practice (hidden from the interface since 2026-12-22)
+## Standalone listening practice (hidden from the interface on both platforms since 2026-12-24)
+
+The exercise is withdrawn from the interface until it is redesigned: iOS has had no entry point since 2026-12-22, and the Android dictionary hides its "Listen to phrases" button since 2026-12-24, so neither app adds to `learning.listening-misses.v1`. The screens, stores and tests stay in both code bases. What it does when shown:
 
 Practice also includes an independent listening exercise: up to ten random audio-backed dictionary phrases in the active language, audio plus five target-language translations, and immediate feedback. Existing cloud configuration generates four distractors from the phrase, language pair and authoritative saved dictionary translation. For two independently meaningful elements the prompt requests a 2×2 combination of two incorrect replacements per element; single-meaning entries use four replacements. The app supplies the correct answer verbatim from the dictionary; entries without a saved translation are excluded. This exercise does not track progress or affect vocabulary levels and regular training sessions.
 
