@@ -75,3 +75,21 @@ Updated 2026-12-23: the operator catalog now accepts every Wolne Lektury book (u
 Before release, select measured free/paid limits for total bytes, chapter count, duration and processing work. Define server-verified entitlements and durable quotas before enqueueing. Decide charging for shared cache hits, concurrent waiters, failed runs, infrastructure retries, regeneration and upstream updates. Keep shared provider assets separate from private entitlement/usage data. Measure memory, temporary disk, timings and recovery on representative long books before lifting limits.
 
 Acceptance: concurrent requests cannot bypass admission or pay/process twice; a limit error is actionable and localized; all supported chapters survive output packaging; existing local reading progress/vocabulary survive updates. Also define automatic-download policy for mobile/expensive connections, old metadata-generation cleanup, abandoned persistent result cleanup, and permanent-vs-review result acceptance before broad release.
+
+## Wolne Lektury catalog — audio that does not narrate the text (deferred 2026-12-23)
+
+The local bulk run found catalog books whose audio cannot be aligned to their text, all failing late as
+`INSUFFICIENT_ANCHORS`: sung carols (Whisper hears no words in choir singing), collection records whose text is a
+stub annotation while the audio holds several child poems ("same same", "Pokrewne": 11–14 words per minute against
+at least 28 in every aligned book), a recording of a different edition ("O niedźwiedziu królewiczu") and dialect
+narration ("Co nigdy prawdą nie było…"). Recordings shorter than the 180-second anchor gap pass without any check,
+so about 14 sung carols were "aligned" with meaningless timings, and `requires_review` (set on almost every book)
+does not single them out.
+
+Proposed: measure the share of transcribed words matched by anchors in `guided.plan_chunks` and fail below a
+calibrated threshold with a distinct code (for example `TEXT_AUDIO_MISMATCH`, mapped in `AlignmentInference`),
+for recordings of any length; check words per minute of text against audio duration before downloading audio in
+`CatalogStaging`; build a collection's text from its child books in `WolneLekturySource.Normalize` or drop such
+parent records; recheck the already published carols. Genre alone (`Pieśń`) cannot decide it: read
+Kochanowski songs align well. The failures are listed in the local run's `results/failures.jsonl`.
+

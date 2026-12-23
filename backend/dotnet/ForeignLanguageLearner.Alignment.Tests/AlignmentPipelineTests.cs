@@ -102,6 +102,31 @@ public sealed class AlignmentPipelineTests
         Assert.Same(partial, AlignmentWordRepair.RemoveEngineDuplicates(partial, "Tak jest."));
     }
 
+    [Fact]
+    public void EngineRepairSplitsPunctuationMergedIntoAWordWithoutInventingSpeechTiming()
+    {
+        // Stable-ts returns the free-standing source hyphen of "Raz - cztery" inside the next word's record.
+        var raw = JsonNode.Parse(Raw([new(" Raz", 0, 1), new(" - cztery", 1.5, 2), new(" koty -", 2, 3)]).GetRawText())!.AsObject();
+        var result = AlignmentWordRepair.SplitMergedWords(raw);
+        var words = result["segments"]![0]!["words"]!.AsArray()
+            .Select(word => (word!["word"]!.GetValue<string>(), word["start"]!.GetValue<double>(), word["end"]!.GetValue<double>())).ToArray();
+        Assert.Equal([(" Raz", 0, 1), (" -", 1.5, 1.5), (" cztery", 1.5, 2), (" koty", 2, 3), (" -", 3, 3)], words);
+        Assert.Equal([1, 2], result["engine_split_words"]!.AsArray().Select(word => word!["original_index"]!.GetValue<int>()));
+        Assert.Equal(3, raw["segments"]![0]!["words"]!.AsArray().Count);
+        var words2 = BookTimings.ValidateWords(EngineAlignment.Read(result), "Raz - cztery koty -", allowUntimed: true);
+        var encoded = BookTimings.EncodeWords(words2, "Raz - cztery koty -", "chapter-001", new string('a', 64), 4);
+        Assert.Contains("\"cztery\"", System.Text.Encoding.UTF8.GetString(encoded));
+    }
+
+    [Fact]
+    public void EngineRepairLeavesRecordsWithSeveralSpokenTokensWhole()
+    {
+        var spoken = JsonNode.Parse(Raw([new(" Tak jest.", 0, 2)]).GetRawText())!.AsObject();
+        Assert.Same(spoken, AlignmentWordRepair.SplitMergedWords(spoken));
+        var plain = JsonNode.Parse(Raw([new(" Tak", 0, 1), new(" jest.", 1, 2)]).GetRawText())!.AsObject();
+        Assert.Same(plain, AlignmentWordRepair.SplitMergedWords(plain));
+    }
+
     private static JsonElement Raw(AlignedWord[] words) => JsonSerializer.SerializeToElement(new
     {
         segments = new[] { new { words = words.Select(word => new { word = word.Word, start = word.Start, end = word.End }) } },

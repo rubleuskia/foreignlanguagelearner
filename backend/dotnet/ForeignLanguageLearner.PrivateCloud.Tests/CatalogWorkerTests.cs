@@ -97,6 +97,42 @@ public sealed class CatalogWorkerTests
         }
     }
 
+    [Fact]
+    public async Task GeneratedFilesWithoutAnEtagAreCheckedByLengthNotByTheirRequestTimeLastModified()
+    {
+        const string url = "https://wolnelektury.pl/media/book/epub/test-book.epub";
+        var body = new byte[] { 1, 2, 3, 4 };
+        var directory = Directory.CreateTempSubdirectory("wl-download-");
+        var count = 0;
+        string Path() => System.IO.Path.Combine(directory.FullName, $"{count++}.epub");
+        try
+        {
+            using var generated = new HttpClient(new Respond(body, etag: null));
+            var source = new WolneLekturySource(generated);
+            var seen = new SourceValidator { Url = url, Etag = "", Modified = "Wed, 23 Dec 2026 15:10:33 GMT", Bytes = body.Length };
+            Assert.Equal(body.Length, (await source.Download(url, Path(), 100, seen, default)).Bytes);
+            Assert.Equal("SOURCE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() =>
+                source.Download(url, Path(), 100, seen with { Bytes = 5 }, default))).Code);
+
+            using var stored = new HttpClient(new Respond(body, etag: "\"new\""));
+            Assert.Equal("SOURCE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() =>
+                new WolneLekturySource(stored).Download(url, Path(), 100, seen with { Etag = "\"old\"" }, default))).Code);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    /// <summary>Serves <paramref name="body"/> with Last-Modified set to the time of the request, as the provider does for generated EPUBs.</summary>
+    private sealed class Respond(byte[] body, string? etag) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
+            response.Content.Headers.LastModified = DateTimeOffset.UtcNow;
+            if (etag is not null) response.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etag);
+            return Task.FromResult(response);
+        }
+    }
+
     private sealed class Fixtures : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

@@ -262,7 +262,7 @@ public static class AlignmentPipeline
         string? savedAlignment = null, string? trackId = null, TrackFingerprint? fingerprint = null)
     {
         if (Directory.Exists(output) || File.Exists(output)) throw new IOException("Output directory already exists");
-        raw = AlignmentWordRepair.RemoveEngineDuplicates(raw, text);
+        raw = AlignmentWordRepair.SplitMergedWords(AlignmentWordRepair.RemoveEngineDuplicates(raw, text));
         var engine = EngineAlignment.Read(raw);
         AlignedWord[] words;
         try { words = BookTimings.ValidateWords(engine, text, settings.AllowUntimed); }

@@ -7,6 +7,10 @@
 - The bulk run of the remaining catalog books moved off Fargate after 387 books; it runs locally about nine
   times faster per process. `catalog-publish` uploads finished local books to the library bucket and records
   their import jobs as succeeded without queueing them, so the app downloads them like cloud results.
+- Alignment no longer fails with `INVALID_TIMINGS` on a free-standing hyphen merged into the next word by the
+  engine, and text-only books whose EPUB is generated per request no longer fail with `SOURCE_CHANGED`; both fixes
+  apply to the cloud worker too. Audio that does not narrate the text (sung carols, stub collection texts, other
+  editions, dialect) is deferred in `docs/FUTURE_IMPROVEMENTS.md`.
 - Decision recorded in `DECISIONS.md` (bulk catalog alignment runs locally).
 
 ## 2026-12-23 — Long catalog books: deployed and measured on Fargate
