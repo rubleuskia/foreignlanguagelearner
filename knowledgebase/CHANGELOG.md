@@ -1,3 +1,15 @@
+## 2026-12-23 — Android: the first book download of a fresh install works, and the practice answer updates atomically
+
+- `BookDownloadService` wrote into `cacheDir/downloads`, which nothing created, so on a fresh install the built-in
+  library failed with "Could not download the book. Please try again." before requesting a byte (seen on the
+  emulator after the instrumented suite wiped the app data). The service now creates its folder; a regression test
+  downloads into a missing folder.
+- `LearningSessionViewModel.answer` published the undo of an answer and the advanced round in two updates, so an
+  observer could see the new undo next to the old round; on the CI runner
+  `LearningSessionViewModelTest.answersAdvanceTheRoundUndoRestoresItAndCompletionSummarisesIt` caught that
+  intermediate state (`rightAttemptCount` still 0) and failed `main`. One update now carries both.
+- No decision changed.
+
 ## 2026-12-23 — Android: the six open seams closed (no decision or project overview changed)
 
 - The reader's "Report a sync issue" (⋮ menu, timed chapter in track mode) opens `SyncReportSheet` instead of a
