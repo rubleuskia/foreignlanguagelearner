@@ -17,7 +17,7 @@ public static class CloudJsonOptions
 
 #region Loose reading
 
-// External payloads (API Gateway events, Cognito attributes and OpenAI responses) are validated field by field with their own
+// External payloads (API Gateway events, Cognito attributes, Apple and OpenAI responses) are validated field by field with their own
 // error codes. These converters let a typed model read such a payload without failing on a field of an unexpected JSON type:
 // the field reads as null, exactly as the former untyped accessors (Text, Integer, Child, Array) did, and the validation that
 // follows reports it.
@@ -123,6 +123,33 @@ public sealed class LooseListConverter<T> : JsonConverter<IReadOnlyList<T?>?> wh
     }
 
     public override void Write(Utf8JsonWriter writer, IReadOnlyList<T?>? value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>Reads a JSON array of strings; a non-array reads as <c>null</c> and a non-string element as a <c>null</c> element.</summary>
+public sealed class LooseStringListConverter : JsonConverter<IReadOnlyList<string?>?>
+{
+    public override IReadOnlyList<string?>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            reader.Skip();
+            return null;
+        }
+        var items = new List<string?>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) items.Add(reader.GetString());
+            else
+            {
+                reader.Skip();
+                items.Add(null);
+            }
+        }
+        return items;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string?>? value, JsonSerializerOptions options) =>
         JsonSerializer.Serialize(writer, value, options);
 }
 

@@ -51,6 +51,20 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             FreeLibraryBooks = context.Optional("freeLibraryBooks") is { } free
                 ? free.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 : OperatorOptions.DefaultFreeLibraryBooks,
+            Apple = ApplePurchases(context),
         }, zones);
+    }
+
+    /// <summary><c>appleApiSecretArn</c> puts Premium on sale; without it the other Apple settings are ignored.</summary>
+    private static AppleOptions? ApplePurchases(CdkContext context)
+    {
+        if (context.Optional("appleApiSecretArn") is not { } secret) return null;
+        return new AppleOptions
+        {
+            ApiSecretArn = secret, Environments = (context.Optional("appleEnvironments") ?? "Sandbox").Split(','),
+            AppId = context.Optional("appleAppId") is not { } id ? null
+                : long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value
+                : throw new ArgumentException("appleAppId must be an integer"),
+        };
     }
 }

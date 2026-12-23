@@ -36,7 +36,7 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
         foundation.ResourceCountIs("AWS::DynamoDB::Table", 3);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 26);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 28);
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/listening-choices" });
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/sentence-questions" });
         var providerAlarms = OfType(Resources(foundation), "AWS::CloudWatch::Alarm").Where(alarm => alarm["Namespace"]?.ToString() == "FLL/Inference").ToArray();
@@ -89,7 +89,7 @@ public sealed class CloudStackTests
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
         Assert.Equal("saint-exupery-maly-ksiaze", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
         var anonymous = OfType(baseResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
-        Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download"],
+        Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download", "POST /v1/purchases/apple/notifications"],
             anonymous.Select(route => route["RouteKey"]!.ToString()).Order(StringComparer.Ordinal).ToArray());
         foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Except(anonymous).Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route")))
         {
@@ -106,6 +106,42 @@ public sealed class CloudStackTests
         Assert.Contains(tasks, task => task.Contains("BOOK_ALIGNMENT_QUEUE", StringComparison.Ordinal) && !task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal));
         Assert.Contains(tasks, task => task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal) && task.Contains("pl-300-v1", StringComparison.Ordinal));
         Assert.Empty(app.Synth().Manifest.Missing ?? []);
+    }
+
+    [Fact]
+    public void PremiumIsSoldOnlyWithACompleteAppleSetup()
+    {
+        using var fixture = new Fixture();
+        const string secret = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:apple-iap-AbCdEf";
+        OperatorOptions Options(params (string Name, string Value)[] apple)
+        {
+            var app = new App(new AppProps
+            {
+                Context = new Dictionary<string, object>(apple.Select(item => KeyValuePair.Create(item.Name, (object)item.Value)))
+                {
+                    ["googleClientId"] = "123-abc.apps.googleusercontent.com", ["googleClientSecretArn"] = GoogleSecret, ["openaiSecretArn"] = OpenAi,
+                    ["operatorAlignment"] = "false",
+                },
+            });
+            return OperatorAssemblyOptions.FromContext(new CdkContext(app), Account).Operator;
+        }
+        OperatorStack Stack(string id, OperatorOptions options) => new(fixture.App, id, Env, fixture.Code, options);
+
+        Assert.Null(Options(("appleEnvironments", "Sandbox")).Apple);
+        var resources = Resources(Template.FromStack(Stack("Sale", Options(("appleApiSecretArn", secret),
+            ("appleEnvironments", "Production,Sandbox"), ("appleAppId", "1234567890")))));
+        var handler = Assert.Single(OfType(resources, "AWS::Lambda::Function"));
+        var environment = handler["Environment"]!["Variables"]!;
+        Assert.Equal((secret, "Production,Sandbox", "1234567890"), (environment["APPLE_API_SECRET_ARN"]!.ToString(),
+            environment["APPLE_ENVIRONMENTS"]!.ToString(), environment["APPLE_APP_ID"]!.ToString()));
+        Assert.Equal("com.rubleuskia.foreignlanguagelearner.premium.monthly,com.rubleuskia.foreignlanguagelearner.premium.yearly",
+            environment["APPLE_PRODUCTS"]!.ToString());
+        Assert.Contains(secret, PolicyFor(resources, handler).ToJsonString());
+
+        Assert.Equal(["Sandbox"], Options(("appleApiSecretArn", secret)).Apple!.Environments);
+        Assert.Throws<ArgumentException>(() => Stack("NoAppId", Options(("appleApiSecretArn", secret), ("appleEnvironments", "Production"))));
+        Assert.Throws<ArgumentException>(() => Stack("Xcode", Options(("appleApiSecretArn", secret), ("appleEnvironments", "Xcode"))));
+        Assert.Throws<ArgumentException>(() => Stack("Foreign", Options(("appleApiSecretArn", secret.Replace("eu-north-1", "us-east-1")))));
     }
 
     private static void AssertScaleToZero(Template audio, JsonObject resources)

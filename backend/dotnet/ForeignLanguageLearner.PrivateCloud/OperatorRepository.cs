@@ -14,8 +14,8 @@ namespace ForeignLanguageLearner.PrivateCloud;
 /// (<c>id=day:{n}</c>) and of trial users (<c>id=trialday:{n}</c>, both <c>admissions</c>, <c>delete_after</c>), lifetime trial
 /// counters (<c>id=trial:{trial key}</c>, <c>used</c>, never expiring so a new account of the same person gets no new trial), daily
 /// sentence question counters of each person (<c>id=askday:{n}:{trial key}</c>, <c>used</c>, <c>delete_after</c>) and the operator pin
-/// (<c>id=operator</c>). Premium entitlements and free book places in the same table
-/// belong to <see cref="BookAllowances"/>. Keys and attribute names never leave this class; a request record carries its counter ids opaquely.
+/// (<c>id=operator</c>). Free book places in the same table
+/// belong to <see cref="BookAllowances"/>, Premium and purchases to <see cref="PremiumEntitlements"/>. Keys and attribute names never leave this class; a request record carries its counter ids opaquely.
 /// </summary>
 internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
 {

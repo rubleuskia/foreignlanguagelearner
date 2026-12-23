@@ -24,6 +24,7 @@ internal sealed class ControlConfig
     [
         "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "questionDailyLimit", "operatorAlignment",
         "workerRepositoryName", "workerImageDigest", "openaiSecretArn",
+        "appleApiSecretArn", "appleEnvironments", "appleAppId",
     ];
 
     private readonly ControlSettings settings;
@@ -65,8 +66,20 @@ internal sealed class ControlConfig
         if (context.TryGetValue("questionDailyLimit", out var questions) &&
             (!Regex.IsMatch(questions, @"\A[1-9][0-9]{0,3}\z") || int.Parse(questions, CultureInfo.InvariantCulture) > 1000))
             throw new ControlError("Дневной предел вопросов о предложении на человека: от 1 до 1000.");
+        ValidateApple(context);
         if (AudioEnabled) ValidateImage(context);
         return context;
+    }
+
+    private static void ValidateApple(IReadOnlyDictionary<string, string> context)
+    {
+        var environments = context.GetValueOrDefault("appleEnvironments");
+        if (environments is not (null or "Sandbox" or "Production" or "Sandbox,Production" or "Production,Sandbox"))
+            throw new ControlError("Среды App Store: Sandbox, Production или обе через запятую.");
+        if (context.TryGetValue("appleAppId", out var id) && !Regex.IsMatch(id, @"\A[1-9][0-9]{0,17}\z"))
+            throw new ControlError("Apple ID приложения — число из App Store Connect.");
+        if (environments?.Contains("Production", StringComparison.Ordinal) == true && id is null)
+            throw new ControlError("Для покупок в Production укажите appleAppId — числовой Apple ID приложения.");
     }
 
     private static void ValidateImage(IReadOnlyDictionary<string, string> context)
@@ -103,7 +116,7 @@ internal sealed class ControlConfig
         {
             if (!ContextFields.Contains(key) || node.Value is not { } text || text.Length > 2048 || text.Contains('\n'))
                 throw new ControlError("Допускаются только перечисленные параметры CDK.");
-            if (key is "openaiSecretArn" or "googleClientSecretArn" &&
+            if (key is "openaiSecretArn" or "googleClientSecretArn" or "appleApiSecretArn" &&
                 !Regex.IsMatch(text, $@"\Aarn:aws:secretsmanager:{Region}:{account}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
                 throw new ControlError($"Для {key} укажите полный ARN секрета в выбранном проекте.");
             if (key == "operatorAlignment" && text is not ("true" or "false"))

@@ -34,13 +34,16 @@ internal static class OperatorFunctions
         var request = new CloudRequest(source);
         try
         {
-            // Whitelisted free books are the only anonymous routes: first-run users open them before any sign-in.
+            // Anonymous routes: whitelisted free books, opened before any sign-in, and App Store notifications, which Apple signs.
             switch (request.Route)
             {
                 case "GET /v1/library/free-books":
                     return Respond(200, await Library().List(cancellation, FreeBooks()));
                 case "GET /v1/library/free-books/{id}/download":
                     return Respond(200, await Library().Download(request.Path("id"), cancellation, FreeBooks()));
+                case "POST /v1/purchases/apple/notifications":
+                    await (await PremiumSales.Open(Secrets, cancellation)).Notify(request.SingleStringField("signedPayload", 65_536, 60_000), cancellation);
+                    return Respond(200, new NotificationAccepted());
             }
             var repository = new OperatorRepository(Dynamo, Required("OPERATOR_TABLE"));
             // Every signed-in user may translate, explain, ask about sentences and practise listening within the free trial; the operator
@@ -60,6 +63,7 @@ internal static class OperatorFunctions
                     Library = access.IsOperator ? null : await LibraryStatus(),
                 }),
                 "POST /v1/library/personal-books" => Respond(200, await ClaimPersonalBook()),
+                "POST /v1/purchases/apple" => Respond(200, await ActivatePurchase()),
                 "GET /v1/library/books" => Respond(200, await RequireOperator(Library()).List(cancellation)),
                 "GET /v1/library/books/{id}/download" => Respond(200, await RequireOperator(Library()).Download(request.Path("id"), cancellation)),
                 "GET /v1/requests/{id}" => Respond(200, await Status(request.Path("id") ?? "")),
@@ -82,14 +86,21 @@ internal static class OperatorFunctions
             async Task<LibraryAllowance> LibraryStatus()
             {
                 var allowances = Allowances();
-                var entitlement = await allowances.Entitlement(access.TrialKey, cancellation);
-                var premium = entitlement?.IsActive(Now()) == true;
+                var premiumUntil = await allowances.Premium.ActiveUntil(access.TrialKey, cancellation);
                 return new LibraryAllowance
                 {
-                    Premium = premium, PremiumExpiresAt = premium ? entitlement!.ExpiresAt : null,
+                    Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil,
                     CatalogBooks = await allowances.Status(access.TrialKey, BookShelf.Catalog, cancellation),
                     PersonalBooks = await allowances.Status(access.TrialKey, BookShelf.Personal, cancellation),
+                    Purchases = PremiumSales.Offer(access.TrialKey),
                 };
+            }
+
+            async Task<PurchaseActivated> ActivatePurchase()
+            {
+                var signed = request.SingleStringField("signed_transaction", 65_536, 60_000);
+                await (await PremiumSales.Open(Secrets, cancellation)).Sync(access.TrialKey, signed, cancellation);
+                return new PurchaseActivated { Library = await LibraryStatus() };
             }
 
             async Task<PersonalBookAdmitted> ClaimPersonalBook()

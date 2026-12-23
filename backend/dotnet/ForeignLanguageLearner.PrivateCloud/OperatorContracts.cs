@@ -84,6 +84,28 @@ internal sealed record LibraryAllowance
     [JsonPropertyName("premium_expires_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PremiumExpiresAt { get; init; }
     [JsonPropertyName("catalog_books")] public required AllowanceStatus CatalogBooks { get; init; }
     [JsonPropertyName("personal_books")] public required AllowanceStatus PersonalBooks { get; init; }
+    /// <summary>What the App Store may sell this person; absent while purchases are not configured.</summary>
+    [JsonPropertyName("purchases"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PurchaseOffer? Purchases { get; init; }
+}
+
+internal sealed record PurchaseOffer
+{
+    /// <summary>The app attaches it to the purchase as <c>appAccountToken</c>.</summary>
+    [JsonPropertyName("app_account_token")] public required Guid AppAccountToken { get; init; }
+    [JsonPropertyName("products")] public required IReadOnlyList<string> Products { get; init; }
+}
+
+/// <summary><c>POST /v1/purchases/apple</c>: the allowance after activating the purchase, as in <c>GET /v1/me</c>.</summary>
+internal sealed record PurchaseActivated
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("library")] public required LibraryAllowance Library { get; init; }
+}
+
+/// <summary>Answer to an App Store notification; Apple reads only the status code.</summary>
+internal sealed record NotificationAccepted
+{
+    [JsonPropertyName("accepted")] public bool Accepted { get; init; } = true;
 }
 
 /// <summary>A free lifetime book limit: places in all, taken (books deleted since included) and left.</summary>

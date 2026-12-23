@@ -35,6 +35,23 @@ internal sealed record OperatorOptions
     /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
     public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
     public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["saint-exupery-maly-ksiaze"];
+    /// <summary>App Store purchases; <c>null</c> keeps Premium off sale.</summary>
+    public AppleOptions? Apple { get; init; }
+}
+
+internal sealed record AppleOptions
+{
+    /// <summary>The iOS app (<c>PRODUCT_BUNDLE_IDENTIFIER</c> in <c>project.yml</c>).</summary>
+    public const string BundleId = "com.rubleuskia.foreignlanguagelearner";
+    /// <summary>Kept in step with <c>PremiumProduct</c> in the app and the products in App Store Connect.</summary>
+    public static readonly IReadOnlyList<string> Products = [$"{BundleId}.premium.monthly", $"{BundleId}.premium.yearly"];
+
+    /// <summary>Secret with the App Store Connect In-App Purchase key: <c>private_key</c> (PEM), <c>key_id</c> and <c>issuer_id</c>.</summary>
+    public required string ApiSecretArn { get; init; }
+    /// <summary><c>Sandbox</c>, and for a released app also <c>Production</c>: App Review and TestFlight keep buying in Sandbox.</summary>
+    public required IReadOnlyList<string> Environments { get; init; }
+    /// <summary>The numeric Apple ID of the app, required for <c>Production</c>.</summary>
+    public long? AppId { get; init; }
 }
 
 /// <summary>
@@ -73,6 +90,15 @@ internal sealed class OperatorStack : Stack
             throw new ArgumentException("openaiSecretArn must be a complete secret ARN in the selected project and Region");
         if (options.FreeLibraryBooks.Any(book => !Regex.IsMatch(book, @"\A[a-z0-9-]{1,120}\z")))
             throw new ArgumentException("freeLibraryBooks must be comma-separated library book IDs");
+        if (options.Apple is { } apple)
+        {
+            if (!Regex.IsMatch(apple.ApiSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
+                throw new ArgumentException("appleApiSecretArn must be a complete secret ARN in the selected project and Region");
+            if (apple.Environments.Count == 0 || apple.Environments.Any(item => item is not ("Sandbox" or "Production")))
+                throw new ArgumentException("appleEnvironments must be Sandbox, Production or both, comma-separated");
+            if (apple.Environments.Contains("Production") && apple.AppId is not > 0)
+                throw new ArgumentException("Production purchases require appleAppId, the numeric Apple ID of the app");
+        }
         var signIn = new OperatorSignIn(this, options);
         Table = OperatorStorage.Requests(this);
         var syncReports = OperatorStorage.SyncReports(this);

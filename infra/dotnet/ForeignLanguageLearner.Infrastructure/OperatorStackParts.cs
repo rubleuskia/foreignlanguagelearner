@@ -115,7 +115,8 @@ internal sealed class OperatorHttpApi
     private static readonly (HttpMethod Method, string Path)[] Routes =
     [
         (HttpMethod.GET, "/v1/library/books"), (HttpMethod.GET, "/v1/library/books/{id}/download"), (HttpMethod.GET, "/v1/health"),
-        (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/library/personal-books"), (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
+        (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/library/personal-books"), (HttpMethod.POST, "/v1/purchases/apple"),
+        (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
         (HttpMethod.POST, "/v1/listening-choices"), (HttpMethod.POST, "/v1/sentence-questions"), (HttpMethod.GET, "/v1/requests/{id}"),
         (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
     ];
@@ -128,10 +129,11 @@ internal sealed class OperatorHttpApi
         (HttpMethod.POST, "/v1/exam-assessments"),
     ];
 
-    /// <summary>Anonymous routes. The handler serves only whitelisted free books on them.</summary>
+    /// <summary>Anonymous routes: whitelisted free books, and App Store notifications, which the handler accepts only with Apple's signature.</summary>
     private static readonly (HttpMethod Method, string Path)[] PublicRoutes =
     [
         (HttpMethod.GET, "/v1/library/free-books"), (HttpMethod.GET, "/v1/library/free-books/{id}/download"),
+        (HttpMethod.POST, "/v1/purchases/apple/notifications"),
     ];
 
     public HttpApi Api { get; }
@@ -196,6 +198,17 @@ internal sealed class OperatorHandler
         new ExamStorage(scope, "Exams").Bind(Function);
         Function.AddEnvironment("OPENAI_SECRET_ARN", props.Options.OpenAiSecretArn);
         Secret.FromSecretCompleteArn(scope, "OpenAIKey", props.Options.OpenAiSecretArn).GrantRead(Function);
+        if (props.Options.Apple is { } apple) SellPremium(scope, apple);
+    }
+
+    private void SellPremium(Stack scope, AppleOptions apple)
+    {
+        Function.AddEnvironment("APPLE_API_SECRET_ARN", apple.ApiSecretArn);
+        Function.AddEnvironment("APPLE_BUNDLE_ID", AppleOptions.BundleId);
+        Function.AddEnvironment("APPLE_PRODUCTS", string.Join(',', AppleOptions.Products));
+        Function.AddEnvironment("APPLE_ENVIRONMENTS", string.Join(',', apple.Environments));
+        if (apple.AppId is { } id) Function.AddEnvironment("APPLE_APP_ID", id.ToString(CultureInfo.InvariantCulture));
+        Secret.FromSecretCompleteArn(scope, "AppleApiKey", apple.ApiSecretArn).GrantRead(Function);
     }
 }
 

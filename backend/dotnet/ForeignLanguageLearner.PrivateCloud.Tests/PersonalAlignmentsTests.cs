@@ -21,8 +21,8 @@ public sealed class PersonalAlignmentsTests
     {
         public PersonalAlignments For(string person, bool isOperator = false, int daily = 100) =>
             new(Jobs, Allowances, new AccountAccess(person, isOperator, person), new AlignmentLimits(20, daily));
-        public Task Premium(string person) => Allowances.SetEntitlement(person,
-            new PremiumEntitlement { Source = EntitlementSource.Grant, ExpiresAt = Clock.Now.AddYears(1).ToUnixTimeSeconds() }, default);
+        public Task Premium(string person) => Allowances.Premium.Apply(person,
+            new PremiumPeriod { Source = EntitlementSource.Grant, Id = "gift", ExpiresAt = Clock.Now.AddYears(1).ToUnixTimeSeconds(), VerifiedAtMs = 0 }, default);
         public async Task<int> Used(string person) => (await Allowances.Status(person, BookShelf.Personal, default)).Used;
         public async Task<BookJob> Start(PersonalAlignments alignments, string? key = null) =>
             await alignments.Start(await Jobs.MarkUploaded(await alignments.Create(key ?? Guid.NewGuid().ToString("D"), Input, default), "v", default), default);
