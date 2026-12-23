@@ -1,3 +1,11 @@
+## 2026-12-23 — Fix the Android publish workflow that GitHub rejected on push
+
+- `.github/workflows/publish-android.yml` set `ANDROID_UPLOAD_KEYSTORE_PATH` from `runner.temp` in the job-level `env`,
+  where the `runner` context is not available; GitHub refused the file and every push to `main` produced a failed
+  "Publish Android" run with no jobs. The path is now written to `GITHUB_ENV` by the first step. `actionlint` is
+  the check (`brew install actionlint; actionlint .github/workflows/*.yml`) and passes for every workflow.
+- No decision and no project overview changed.
+
 ## 2026-12-23 — Android: the phase seams are wired to their real implementations (no decision or project overview changed)
 
 - `TranslationModule`: `ContextAnalysisGateway` and `WordExplanationGateway` are `AccountContextAnalysisGateway` /
