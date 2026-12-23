@@ -20,7 +20,7 @@ internal interface ICatalogImportAccess
     Task Claim(string book, CancellationToken cancellation);
 }
 
-internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library)
+internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library, int workerLimit = 1)
 {
     internal const string Pipeline = "wl-chapters-v1";
     private readonly CatalogRepository catalog = new(dynamo, table);
@@ -48,7 +48,8 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
                     Chapters = book.Source.Tracks.Select(track => track.Title).ToArray(),
                 };
             case "GET /v1/catalog/books/{id}/import":
-                return await jobs.Find(jobId, cancellation) is { } result ? BookJobView.From(result) : new NoImportJob(null);
+                return await jobs.Find(jobId, cancellation) is { } result
+                    ? await new BookQueue(jobs, workerLimit).View(result, cancellation) : new NoImportJob(null);
             case "POST /v1/catalog/books/{id}/import":
                 var previous = await jobs.Find(jobId, cancellation);
                 var ready = previous is not null && await HasResult(previous, cancellation);
@@ -66,7 +67,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
                     Kind = BookJobKind.CatalogImport, Title = title, Language = "pl", CatalogId = id, SourceVersion = version, SourceBook = book,
                     Pipeline = Pipeline,
                 }, restart, cancellation);
-                return BookJobView.From(admitted);
+                return await new BookQueue(jobs, workerLimit).View(admitted, cancellation);
             default:
                 throw new CloudException("NOT_FOUND", 404);
         }

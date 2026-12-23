@@ -58,7 +58,7 @@ struct CloudAlignmentView: View {
                             NavigationLink {
                                 CloudAlignmentJobView(initial: job, service: model.service)
                             } label: {
-                                VStack(alignment: .leading) { Text(job.title); Text(job.statusText).font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(job.title); Text(job.statusLine).font(.caption).foregroundStyle(.secondary) }
                             }
                         }
                     }
@@ -126,6 +126,9 @@ private struct CloudAlignmentStatus: View {
             Text(job.statusText).accessibilityIdentifier("alignment.status")
             ProgressView(value: Double(job.progress), total: 100)
                 .accessibilityValue("\(job.progress)%")
+            if let remaining = job.remainingText {
+                Text(remaining).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("alignment.remaining")
+            }
             if !job.terminal { Text("Progress follows processing stages; the alignment stage may take a while.").font(.footnote).foregroundStyle(.secondary) }
             if job.status == "succeeded_with_review" { Text("Listen to the result and review uncertain word timings.").font(.footnote) }
             if let code = job.error_code { Text(CloudAlignmentService.message(for: code)).foregroundStyle(.red) }

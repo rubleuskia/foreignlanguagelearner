@@ -31,13 +31,18 @@ internal static class BookFunctions
             var repository = Repository();
             var route = request.Route ?? "";
             if (route.StartsWith("GET /v1/catalog/", StringComparison.Ordinal) || route.StartsWith("POST /v1/catalog/", StringComparison.Ordinal))
-                return Respond(200, await new CatalogApi(Dynamo, Required("BOOK_CATALOG_TABLE"), repository, S3, Required("BOOK_LIBRARY_BUCKET"))
-                    .Handle(request, access, cancellation));
+                return Respond(200, await new CatalogApi(Dynamo, Required("BOOK_CATALOG_TABLE"), repository, S3, Required("BOOK_LIBRARY_BUCKET"),
+                    WorkerLimit()).Handle(request, access, cancellation));
 
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
             var personal = new PersonalAlignments(repository, Allowances(), account,
                 new AlignmentLimits(Limit("PREMIUM_ALIGNMENT_HOURS", 20), Limit("ALIGNMENT_DAILY_LIMIT", 10)));
-            if (route == "GET /v1/book-alignments") return Respond(200, await personal.Page(request.Query("cursor"), cancellation));
+            var queue = new BookQueue(repository, WorkerLimit());
+            if (route == "GET /v1/book-alignments")
+            {
+                var page = await personal.Page(request.Query("cursor"), cancellation);
+                return Respond(200, new BookJobPage(await queue.Views(page.Jobs, cancellation), page.Cursor));
+            }
             if (route == "POST /v1/book-alignments")
                 return Respond(200, BookJobView.From(await personal.Create(request.Header("Idempotency-Key"), request.Body(16384), cancellation)));
             var id = request.Path("id") ?? "";
@@ -52,10 +57,10 @@ internal static class BookFunctions
             }
             return route switch
             {
-                "GET /v1/book-alignments/{id}" => Respond(200, BookJobView.From(row)),
+                "GET /v1/book-alignments/{id}" => Respond(200, await queue.View(row, cancellation)),
                 "POST /v1/book-alignments/{id}/upload" => Respond(200, await Upload(S3, bucket, row, Clock)),
                 "POST /v1/book-alignments/{id}/complete" => Respond(200, BookJobView.From(await Complete(repository, bucket, row, cancellation))),
-                "POST /v1/book-alignments/{id}/start" => Respond(200, BookJobView.From(await personal.Start(await Complete(repository, bucket, row, cancellation), cancellation))),
+                "POST /v1/book-alignments/{id}/start" => Respond(200, await queue.View(await personal.Start(await Complete(repository, bucket, row, cancellation), cancellation), cancellation)),
                 "GET /v1/book-alignments/{id}/result" => Respond(200, await Result(bucket, row, cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
@@ -67,6 +72,9 @@ internal static class BookFunctions
             return Error("INFRASTRUCTURE_FAILURE", 500);
         }
     }
+
+    /// <summary>Most book worker tasks at once (<c>bookWorkerLimit</c> in the CDK context): the controller's cap and the queue estimate's slots.</summary>
+    internal static int WorkerLimit() => Limit("BOOK_WORKER_LIMIT", 1);
 
     /// <summary>Of the shared jobs an account may read only catalog imports, and their result needs a free place or Premium.</summary>
     internal static async Task AuthorizeJob(CatalogBookAccess access, BookJob row, bool download, CancellationToken cancellation)
@@ -178,7 +186,7 @@ internal static class BookFunctions
     {
         using var deadline = Deadline(context);
         var report = await new BookCapacityController(Dynamo, Containers, Metrics, Queue, Required("BOOK_ALIGNMENT_TABLE"),
-            Required("BOOK_ALIGNMENT_QUEUE"), Required("BOOK_WORKER_CLUSTER"), Required("BOOK_WORKER_SERVICE"), Clock).Reconcile(deadline.Token);
+            Required("BOOK_ALIGNMENT_QUEUE"), Required("BOOK_WORKER_CLUSTER"), Required("BOOK_WORKER_SERVICE"), WorkerLimit(), Clock).Reconcile(deadline.Token);
         context.Logger.LogLine(BookJson.Serialize(report));
         return new BatchResponse { Failures = [] };
     }

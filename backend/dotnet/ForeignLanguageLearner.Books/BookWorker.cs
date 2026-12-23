@@ -139,7 +139,8 @@ internal sealed class BookWorker
                 ? await staging.StageBook(claim.SourceBook ?? throw new InvalidDataException("Missing DynamoDB record field source_book"),
                     scratch.FullName, Progress, cancellation)
                 : await DownloadInput(claim, scratch.FullName, cancellation);
-            var (file, review, seconds) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress, cancellation);
+            var (file, review, seconds) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress,
+                cancellation, async audio => current = await repository.Measure(current, audio, cancellation));
             await Progress(BookJobStatus.Publishing, 95);
             var artifact = await Publish(current, kind, file, cancellation);
             await repository.Succeed(current, artifact, review, (long)Math.Ceiling(seconds), cancellation);

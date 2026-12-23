@@ -1,224 +1,9 @@
 # Foreign Language Learner
 
-## Source-linked examinations
-
-The cloud catalog is temporarily limited to adult B1 January 2021 while its interactive
-experience is refined. Other published exams are retained with active=false. Only an
-explicit active=true catalog pointer is returned or permits new material/new attempts;
-existing attempts retain access to their stored progress and pinned grading revisions.
-New exams require explicit administrator activation after publication.
-
-The native catalog uses level/audience groups and searchable session cards. Listening
-offers saved task tabs, answer progress, per-task training audio and uninterrupted full
-exam audio. The active adult B1 January 2021 exam now serves the published
-`pl-b1-2021-01-adults-interactive-v1` listening revision: native choices, transport matching,
-TAK/NIE statement cards, one/two-speaker selection and individual original photographs
-with numbered answers. The `.289` backend student projection delivers image regions and
-input limits. Reading and grammar in that published revision remain page-backed; old attempts
-stay pinned to their original revision. A separately prepared November 25 local native
-revision completes those sections, but has not been published or activated.
-
-`tools/exam-digitizer/` extracts official PDF evidence, compiles reviewed examination profiles
-to validated source-linked JSON import packages, marks actual audio repetitions using the
-existing local aligner, and serves a loopback interactive simulation. The first adult B1
-June 2024 package covers listening, reading and grammar; preserves writing alternatives for
-future AI assessment; and marks missing oral tasks explicitly. Objective scoring works locally;
-the web preview's grammar V/VI free-form/partial-credit evaluation remains a pending stub. This is an authoring/import
-prototype for reviewing source material. The native Exams tab adds JSON-driven sections,
-local answer/outbox persistence, audio recovery, timed submission and conflict review.
-An authenticated loopback API provides verified atomic imports, immutable revisions,
-SQLite-backed attempts and authoritative objective grading. Native grammar assessment
-uses the translation settings/transport; the web authoring preview retains AI placeholders.
-Cloud storage/file delivery are implemented with DynamoDB and private versioned S3;
-deployment, authenticated acceptance of the deployed exam API and live assessment quality
-remain separate verification steps. No production exam publication is implied by a code release.
-Actual digitized profiles/packages are external to Git; synthetic examples support CI.
-See [cloud import procedure](../docs/EXAM_AWS_IMPORT.md). The retained web authoring
-interface and its backend transport are the foundation for a future web client.
-See [the utility guide](../tools/exam-digitizer/README.md).
-See [local API/app workflow](../docs/EXAMS.md).
-
-Exams are moving to the website. The iOS Exams tab shows catalog cards only and opens
-`/admin/exams/{id}` of the exam site; the native runner was removed. The private admin
-site (`web/admin/`, shared renderer in `web/shared/`) reviews every digitized exam with
-keys, markers for notes and data flags, drafts and publication of new revisions. It runs
-locally through `Exams.Admin local … serve`; the AWS stack code exists but is not
-deployed. See [admin API](../docs/EXAM_ADMIN_API.md) and [plan](../docs/EXAM_ADMIN_WEB_PLAN.md).
-
-The archive batch prepares all 44 downloaded sets without replacing the original pilot.
-The other 43 sets have source-bound PDF evidence and rough local ASR; these outputs are
-not inferred exam questions. Reviewed adult B1 packages include June 2024,
-February/April 2024 and February/April/June/November 2023, with official text/key review
-and real occurrence alignment. Further levels/years are curated separately; the current
-source-bound inventory lives in ExamSources/digitization rather than Git.
-Listening/AI/source-ambiguity flags remain explicit.
-The December 8 native-presentation checkpoint completes 412 previously page-backed tasks
-across 28 exams. All 44 local exam IDs have a revision without structural presentation debt;
-this does not certify every historical revision or establish publication. Twenty-four new
-packages await UI acceptance. Youth B1 March 2022 still lacks completed audio alignment,
-and the three previously truncated B2 recordings remain deferred. Original keys, scoring,
-manual/AI-pending responses and source audio are retained. External immutable packages and
-source-specific verification receipts remain in ExamSources; real exam content stays out of Git.
-See [batch stages and resumption](../tools/exam-digitizer/BATCH.md).
-
-Manual alignment benchmark reports are not required for deployment. Worker image compatibility
-and verified-release checks remain enforced. Automated measurement and quality acceptance in
-the release pipeline are deferred in [DEFERRED_DECISIONS.md](DEFERRED_DECISIONS.md).
-
-## Android client: the second client
-
-The second app is a native Android client in `android/` (Kotlin 2.2, Jetpack Compose, Material 3, minSdk 26,
-application id `com.rubleuskia.foreignlanguagelearner`) that copies the iOS app function for function; the phases
-and the inventory are in [the implementation plan](../docs/ANDROID_IMPLEMENTATION_PLAN.md), the build and the
-modules in [`android/README.md`](../android/README.md). Six Gradle modules: `core` (pure Kotlin: models, the
-portable formats, the algorithms, tested against the golden fixtures in `Tests/Fixtures/` shared with the iOS unit
-tests), `data` (Room `default.db` per profile, the vocabulary index, DataStore settings, `ProfileStorage`, file
-transactions, import, the dictionary and learning stores, ML Kit translation, Keystore-backed secrets), `network`
-(the account session with the Cognito login, the translation, catalog, cloud-alignment, built-in-library and
-sync-report clients), `playback` (Media3 ExoPlayer, the media session, phrase audio), `reader` (the text engine:
-pagination, vertical transcript, selection) and `app` (the Compose screens, view models, navigation, Hilt).
-
-Shared with iOS, byte for byte: the data model and the portable formats (book package, dictionary JSON v3, library
-backup, the `index-v1.sqlite` schema), the profile folder layout, the backend routes and the request bodies, the
-Cognito client and callback `fll://operator/callback` with the same Google account, the user-visible strings
-(generated from the iOS localizations by `tools/android-strings/`, so iOS stays the single source of text), the six
-bundled covers and `Shared/YouTubeCapture.js` (copied at build time), the free built-in book and the tour, the same
-three interface languages with Russian by default, and the same hidden Exams domain (no Exams tab).
-
-Different by design (`DECISIONS.md`, plan section 4): ML Kit on-device translation instead of Apple Translation,
-with explicit model downloads; the sign-in in a Chrome Custom Tab, which is not ephemeral, so "Switch Google account"
-goes through Cognito's logout URL; YouTube import through the share intent and a `WebView` bridge instead of the
-Share Extension; Material 3 instead of Liquid Glass; Room instead of SwiftData; no Sign in with Apple; devices
-without Google Play services get no on-device translation and cannot buy Premium; Google Play is replaced by stand-ins only in the
-Debug source set and tests.
-
-Release path: `.github/workflows/publish-android.yml` builds the signed app bundle (upload key from the `google-play`
-environment, Play App Signing holds the app key) and uploads it with `mapping.txt` to a Play testing track;
-production is a manual promotion in Play Console ([releasing](../docs/RELEASING.md#android)). Nothing is published on
-Google Play; the owner actions (app record, upload key and secrets, service account, listing, Data safety, content
-rating, account deletion link) are in [the production checklist](../docs/PRODUCTION_CHECKLIST.md#google-play-android-app).
-
-## Practice navigation
-
-The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Mały Książę, which runs a guided tour of every reader button. Practice starts from
-the Dictionary's one large "Repeat N phrases" button (round setup and cooldown settings live in the round sheet);
-the standalone listening exercise is hidden from the interface. The level counts under it name the levels.
-
-## Local Cloud Control diagnostics
-
-The loopback dashboard provides Swagger/manual API tests, S3 file sizes, AWS costs/credits,
-retained alignment usage/timing, sync reports from the book player with local triage, 5xx/logs and
-actual prepared-deployment resource changes.
-Diagnostics use the configured project's existing permissions and disclose incomplete data;
-manual API submissions and deployment remain explicit operator actions. It supports the merged
-queue-based book workflow. See [usage and coverage](../docs/CLOUD_CONTROL_OBSERVABILITY.md).
-
-## Cloud book alignment (next operator release)
-
-The book worker scales to zero: no runnable job or live lease means no Fargate
-task, and at most one worker runs across all enabled alignment entry points. A
-serverless controller wakes it from durable job state; Cloud Control pauses and
-drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md)
-and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
-
-Library → + → Audio and text is the main way to add an own book: any signed-in account chooses one or several MP3/M4A/WAV
-files and a UTF-8 TXT/EPUB (≤100 MB together), and one button uploads and starts the alignment. Archives are not accepted
-from the learner. A free account uses its 3 own-book places, Premium has 20 audio hours a month; jobs are private per person.
-The app displays API stages and restores its draft/current request after relaunch.
-The owner-keyed DynamoDB/SQS/Fargate path uses one worker and durable leases, without the legacy
-five-minute duration cap. Input tracks join into one timeline; the generated book includes SRT
-and word timings and returns through the existing import wizard. This implementation needs a
-new worker image/operator deployment and representative long-book quality acceptance. It has
-not changed the live Polish pilot. See [workflow and boundaries](../docs/CLOUD_BOOK_ALIGNMENT.md).
-
-## YouTube learning material
-
-Import captioned YouTube videos through the library's + menu or Safari Share Extension.
-The in-app importer supports pasted links or browsing/searching from the YouTube homepage.
-New imports save the video thumbnail locally as cover art and display a YouTube badge.
-YouTube actions retain/open the source link and recapture a different caption language in
-the same item. The reader persists video progress and requests autoplay from the saved time.
-Review the source language, retain timed captions locally, and watch the online embedded
-video above the native transcript with cue highlighting, translation and dictionary capture.
-Enable the desired captions on the video before capture. This best-effort integration does
-not download media or provide offline phrase audio/word-level timing. Safari handoff requires
-App Group provisioning in paid-team Release; Personal Team device Debug uses URL import.
-See [YouTube import](../docs/YOUTUBE_IMPORT.md).
-
-## Private-first cloud rollout (2026-11-09)
-
-The [two-stage rollout](../docs/CLOUD_ROLLOUT.md) prioritizes a private backend: an operator who signs
-in with Google through Cognito and holds the `operator` group, protected API, direct translations/word explanations, audio
-alignment and monitoring. A paid service is not implemented: the earlier subscription backend was removed
-before release (2026-12-21) and will be designed again on the shared account backend. Stage one uses OpenAI Responses API with the app's default GPT-5 mini/minimal reasoning,
-strict JSON output and a server-owned Secrets Manager key. Release v0.0.1-backend.228 is deployed
-in Stockholm (2026-11-11): both stacks are UPDATE_COMPLETE. It replaces the previous Bedrock
-release, whose model-specific inference quotas were zero. All six public API boundary checks
-passed after deployment. The operator previously passed ten authenticated baseline checks;
-post-update authenticated checks need a renewed dashboard token. Live OpenAI translation/
-explanation acceptance remains pending; no successful model inference is claimed here.
-
-The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
-113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot
-and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
-and the immutable worker image remain available. The app's single Google account sign-in goes through the operator Cognito pool; an account in the `operator`
-group sees the whole built-in library, with automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
-alignment workflow above requires its next operator release. Sign in with Apple and broader public alignment deployments remain pending.
-See [the operator guide](../docs/OPERATOR_CLOUD.md). Everything still needed for the first App Store
-publication is tracked in [the production checklist](../docs/PRODUCTION_CHECKLIST.md).
-
-## iOS CI and verified releases
-
-Backend releases use annotated SemVer-style Git tags such as `v0.0.1-backend.123`. The three-part
-core comes from `backend/VERSION`; the suffix is the successful main CI run number. Full commit and
-run identity live in verified annotation metadata. Cloud Control lists/selects these versions and
-keeps old `backend-<run>-<sha>` tags usable for rollback. No tag is moved or manually rewritten.
-
-CI builds test products once, runs all discovered unit tests, and compiles device Release independently.
-When UI is not selected, simulator boot overlaps compilation and full unit discovery/execution share
-one owned device on the producer, with no separate unit artifact transfer or second runner.
-Only PRs into main that change iOS app inputs or UI scenarios additionally run eight exhaustive UI shards on separate standard arm64 macOS
-runners. Documentation/backend/agent-rule/CI-tooling-only PRs omit UI discovery
-and execution; XCTest products and consumers share their architecture/toolchain. Push/merge
-CI for release tagging omits UI discovery/execution while requiring backend, unit and Release checks. The existing `Build and test` aggregate and
-full-workflow success remain required for verified main release tags. Main push CI is grouped by
-commit/event so subsequent merges cannot cancel its verification; only superseded PR checks are cancelled. Test products are bound to
-source/Xcode/architecture; per-shard reports expose failures and incomplete coverage. Local reproduction:
-`IosCi.cs` in the .NET release tool; execution/diagnostics: `docs/IOS_CI.md`.
-
-## Translation request configuration
-
-The backend chooses the model and owns the prompts for contextual translation, word explanations, listening
-answer choices and sentence questions, and rejects request bodies that name a model. The app has no personal-key mode, model picker
-or prompt editors; it sends these requests to the account backend. Server
-token/time/admission limits remain authoritative. A refused primary OpenAI key, exhausted budget, rate limit
-or unavailable model is retried once on an optional fallback key with the cheapest model; provider failures
-and fallback answers raise CloudWatch alarms (`FLL/Inference`). Ordinary Apple translation is labeled
-on-device.
-
-## Local cloud operations
-
-`dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl` opens a local-only production control panel at 127.0.0.1:8767. It uses
-named AWS profiles in `eu-north-1` (Stockholm) to inspect prod stacks/releases/alarms, prepare exact verified-main CI tags, manually
-deploy or redeploy older tags and run opt-in API suites. No AWS credentials enter the browser, no
-deployment occurs automatically and code rollback never restores databases. Main push CI success
-creates immutable backend release tags through a separate workflow. Without configured AWS identity
-and test token the panel reports unavailable/incomplete status rather than simulating a healthy server.
-Implementation: `tools/cloud_control/`; setup, approval and acceptance boundaries: `docs/CLOUD_CONTROL.md`.
-
-## Standalone listening practice (hidden from the interface since 2026-12-22)
-
-Practice also includes an independent listening exercise: up to ten random audio-backed dictionary phrases in the active language, audio plus five target-language translations, and immediate feedback. Existing cloud configuration generates four distractors from the phrase, language pair and authoritative saved dictionary translation. For two independently meaningful elements the prompt requests a 2×2 combination of two incorrect replacements per element; single-meaning entries use four replacements. The app supplies the correct answer verbatim from the dictionary; entries without a saved translation are excluded. This exercise does not track progress or affect vocabulary levels and regular training sessions.
-
-
-## Supported source-language workflow
-
-New books may use English, French, Spanish, German, Italian or Polish, with Russian translations and explanations. Import confirms a separately remembered book language; supported package metadata takes precedence. Reading is available without an Apple translation pair. Historical books/backup languages outside this list remain readable and appear as existing dictionary/practice groups.
-
-Dictionary and Practice share one remembered source-language selection. Its flag-labelled dropdown offers only languages represented by books in the library; when all books share one language, the flag and name remain visible without a dropdown. With no books, saved entry languages remain available. Counts, levels, eligible phrases, quick starts, learnt reviews and resumable rounds stay within that language. Each saved entry retains its own source language after its book is deleted. Reading knowledge is shared across books in the same canonical language and isolated across languages; dictionary phrases and reading forms remain separate metrics. Library backup carries all independent unfinished rounds and language preferences.
-
-Local and shared account/anonymous alignment accept the six lowercase source codes and retain their six-language benchmark gate. The private operator pilot supports Polish only, up to 300 seconds, with its own three-run Polish benchmark gate. No deployment accompanies this scope change.
-
+What the product and the system are now. Every section describes merged behaviour; plans live in `docs/`,
+the reasons in [DECISIONS.md](DECISIONS.md), the history in [CHANGELOG.md](CHANGELOG.md). When behaviour,
+a workflow or a boundary changes, change the sentence here that describes it; do not append a dated note.
+The parked exam domain is described last.
 
 ## Purpose
 
@@ -299,8 +84,8 @@ trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHA
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
 gives 1000 model requests a month.
-Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library), bought once for both apps; verification and
-notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
+Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
+paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
 removed before release without ever being deployed.
 In-app alignment UI and real release acceptance remain future work.
@@ -315,42 +100,52 @@ Signing out shows guest data; account data stays on the device. Guest data can m
 device after confirmation. Google identity is verified on the device only; there is no server account or sync
 for these profiles yet, and Sign in with Apple is future work. See [accounts](../docs/ACCOUNTS.md).
 
-## Repository map
+## Supported source-language workflow
 
-- `App/` — SwiftUI UI, SwiftData models, playback, import, transcript, dictionary, and learning services.
-- `android/` — the Android client (Gradle modules `core`, `data`, `network`, `playback`, `reader`, `app`); strings generated by `tools/android-strings/`.
-- `Tests/` — unit and UI tests; `Tests/Fixtures/` are the golden fixtures shared with the Android `core` tests.
-- `tools/subtitle-aligner/` — C# local TXT/audio and batch book utilities, EPUB extraction, word timings, plus direct Python alignment inference.
-- `ForeignLanguageLearner.sln` — .NET 11 backend, infrastructure, tools and tests.
-  Exam audio transcription runs through `ForeignLanguageLearner.ExamDigitizer`
-  with a local Stable-ts/PyTorch subprocess. The release utility handles CI,
-  iOS signing and Lambda packaging. Classroom/local administrative import uses
-  the Exams.Admin .NET host and shared source-linked package validator.
-- `backend/alignment/` — public alignment OpenAPI contract.
-- `backend/dotnet/` — Exams, shared Cloud contracts (prompts, model failover, Cognito identity), Private Cloud (the account backend), Catalog and Book Alignment.
-  The Alignment project contains the public, operator and paid APIs, the finalizer and the scheduled reconciliation.
-  The Linux worker uses C# for S3, job state and validation and calls the local Python aligner for inference.
-- `infra/dotnet/` — C# CDK assemblies and assertions for exam web, the operator (account) backend, alignment and the private benchmark.
-- `infra/alignment/` — pinned CDK command-line tool and entry configuration.
-- `docs/` — detailed operational and feature documentation.
-- `project.yml` — XcodeGen source of truth.
-- `.github/workflows/` and `fastlane/` — CI and release automation.
+New books may use English, French, Spanish, German, Italian or Polish, with Russian translations and explanations. Import confirms a separately remembered book language; supported package metadata takes precedence. Reading is available without an Apple translation pair. Historical books/backup languages outside this list remain readable and appear as existing dictionary/practice groups.
 
-## Development principles
+Dictionary and Practice share one remembered source-language selection. Its flag-labelled dropdown offers only languages represented by books in the library; when all books share one language, the flag and name remain visible without a dropdown. With no books, saved entry languages remain available. Counts, levels, eligible phrases, quick starts, learnt reviews and resumable rounds stay within that language. Each saved entry retains its own source language after its book is deleted. Reading knowledge is shared across books in the same canonical language and isolated across languages; dictionary phrases and reading forms remain separate metrics. Library backup carries all independent unfinished rounds and language preferences.
 
-Prefer local-first, reversible, testable changes. Keep generated Xcode output and personal media out of source control. Treat timing, Unicode/UTF-16 selection ranges, file-provider imports, and accessibility as correctness concerns, not presentation details.
+Local and shared account/anonymous alignment accept the six lowercase source codes and retain their six-language benchmark gate. The private operator pilot supports Polish only, up to 300 seconds, with its own three-run Polish benchmark gate. No deployment accompanies this scope change.
 
-Practice rounds respect configurable phrase cooldowns after level changes (defaults: level 1 = 24 hours, level 2 = 72 hours, level 3 = 96 hours). Practice → Practice settings edits global intervals with an explicit Save cooldowns action; the start screen can ignore cooldown for a session. Retries within an active round remain available.
+## Practice navigation
 
-Saved phrase audio boundaries can be adjusted locally from dictionary and learning cards through the audio button's context menu, previewed, saved, or reset to automatic timing. Manual ranges survive alignment updates and dictionary backup/restore.
+The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Mały Książę, which runs a guided tour of every reader button. Practice starts from
+the Dictionary's one large "Repeat N phrases" button (round setup and cooldown settings live in the round sheet);
+the standalone listening exercise is hidden from the interface. The level counts under it name the levels.
 
-The dictionary shows ready-to-repeat counts per level and a readiness filter that combines with level selection. Quick start opens a preview of up to 10 ready phrases without setup. Round results highlight each phrase’s starting → current learning level alongside the existing learnt-phrase review.
+## Cloud book alignment (next operator release)
 
+The book worker scales to zero: no runnable job or live lease means no Fargate
+task, and at most `bookWorkerLimit` workers run across all enabled alignment entry points (1 until the App Store
+release, 5 at release). Waiting books show their place in the queue and every job shows the estimated time left. A
+serverless controller wakes it from durable job state; Cloud Control pauses and
+drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md)
+and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
 
-New timed selections offer selected-word and whole-phrase audio modes with independent editable boundaries; legacy entries keep their existing playback. Round results are limited to that round, and four wrong attempts on an entry prevent promotion on its eventual correct answer. Settings supports an explicit API-key/model check. Library and book-reader completion percentages weight completed chapters by audio duration, independently of playback position.
+Library → + → Audio and text is the main way to add an own book: any signed-in account chooses one or several MP3/M4A/WAV
+files and a UTF-8 TXT/EPUB (≤100 MB together), and one button uploads and starts the alignment. Archives are not accepted
+from the learner. A free account uses its 3 own-book places, Premium has 20 audio hours a month; jobs are private per person.
+The app displays API stages and restores its draft/current request after relaunch.
+The owner-keyed DynamoDB/SQS/Fargate path uses up to `bookWorkerLimit` workers and durable leases, without the legacy
+five-minute duration cap. Input tracks join into one timeline; the generated book includes SRT
+and word timings and returns through the existing import wizard. This implementation needs a
+new worker image/operator deployment and representative long-book quality acceptance. It has
+not changed the live Polish pilot. See [workflow and boundaries](../docs/CLOUD_BOOK_ALIGNMENT.md).
 
+## YouTube learning material
 
-Audiobook chapters are marked read automatically at natural playback completion using the same studied-vocabulary update as manual completion. The in-reader chapter chooser restarts at the beginning and resets transcript scrolling; chapter rows in the book overview resume that chapter’s saved position. Automatic dictionary audio includes up to half a second of context on each side; saved manual boundaries remain exact. The boundary editor supports two timeline handles with 0.1-second precision. Active audio playback keeps the screen awake for reading along.
+Import captioned YouTube videos through the library's + menu or Safari Share Extension.
+The in-app importer supports pasted links or browsing/searching from the YouTube homepage.
+New imports save the video thumbnail locally as cover art and display a YouTube badge.
+YouTube actions retain/open the source link and recapture a different caption language in
+the same item. The reader persists video progress and requests autoplay from the saved time.
+Review the source language, retain timed captions locally, and watch the online embedded
+video above the native transcript with cue highlighting, translation and dictionary capture.
+Enable the desired captions on the video before capture. This best-effort integration does
+not download media or provide offline phrase audio/word-level timing. Safari handoff requires
+App Group provisioning in paid-team Release; Personal Team device Debug uses URL import.
+See [YouTube import](../docs/YOUTUBE_IMPORT.md).
 
 ## Curated audiobook library (2026-11-11)
 
@@ -376,3 +171,215 @@ end-to-end imports require deployment of the catalog-capable API/worker first.
 ### Provider discovery catalog (implementation awaiting deployment)
 
 The operator can browse a combined prepared-book and Wolne Lektury catalog from a dedicated Catalog tab, grouped by genre. Provider book imports queue shared server-side source fetching and chapter-preserving alignment, then import an offline book through the existing validated file transaction path. Metadata lives in versioned DynamoDB catalog generations; sources are fetched on demand, and completed results are reused across callers. Manual catalog refresh replaces a scheduled sync. Operator-only access remains in force; catalog imports have their own size bounds (see [catalog long books](../docs/CATALOG.md#long-books)). See [catalog implementation](../docs/CATALOG.md); these changes do not imply deployment or catalog ingestion has occurred.
+
+## Private-first cloud rollout (2026-11-09)
+
+The [two-stage rollout](../docs/CLOUD_ROLLOUT.md) prioritizes a private backend: an operator who signs
+in with Google through Cognito and holds the `operator` group, protected API, direct translations/word explanations, audio
+alignment and monitoring. A paid service is not implemented: the earlier subscription backend was removed
+before release (2026-12-21) and will be designed again on the shared account backend. Stage one uses OpenAI Responses API with the app's default GPT-5 mini/minimal reasoning,
+strict JSON output and a server-owned Secrets Manager key. Release v0.0.1-backend.228 is deployed
+in Stockholm (2026-11-11): both stacks are UPDATE_COMPLETE. It replaces the previous Bedrock
+release, whose model-specific inference quotas were zero. All six public API boundary checks
+passed after deployment. The operator previously passed ten authenticated baseline checks;
+post-update authenticated checks need a renewed dashboard token. Live OpenAI translation/
+explanation acceptance remains pending; no successful model inference is claimed here.
+
+The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
+113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot
+and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
+and the immutable worker image remain available. The app's single Google account sign-in goes through the operator Cognito pool; an account in the `operator`
+group sees the whole built-in library, with automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
+alignment workflow above requires its next operator release. Sign in with Apple and broader public alignment deployments remain pending.
+See [the operator guide](../docs/OPERATOR_CLOUD.md). Everything still needed for the first App Store
+publication is tracked in [the production checklist](../docs/PRODUCTION_CHECKLIST.md).
+
+## Translation request configuration
+
+The backend chooses the model and owns the prompts for contextual translation, word explanations, listening
+answer choices and sentence questions, and rejects request bodies that name a model. The app has no personal-key mode, model picker
+or prompt editors; it sends these requests to the account backend. Server
+token/time/admission limits remain authoritative. A refused primary OpenAI key, exhausted budget, rate limit
+or unavailable model is retried once on an optional fallback key with the cheapest model; provider failures
+and fallback answers raise CloudWatch alarms (`FLL/Inference`). Ordinary Apple translation is labeled
+on-device.
+
+## Local cloud operations
+
+`dotnet run --project tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl` opens a local-only production control panel at 127.0.0.1:8767. It uses
+named AWS profiles in `eu-north-1` (Stockholm) to inspect prod stacks/releases/alarms, prepare exact verified-main CI tags, manually
+deploy or redeploy older tags and run opt-in API suites. No AWS credentials enter the browser, no
+deployment occurs automatically and code rollback never restores databases. Main push CI success
+creates immutable backend release tags through a separate workflow. Without configured AWS identity
+and test token the panel reports unavailable/incomplete status rather than simulating a healthy server.
+Implementation: `tools/cloud_control/`; setup, approval and acceptance boundaries: `docs/CLOUD_CONTROL.md`.
+
+## Local Cloud Control diagnostics
+
+The loopback dashboard provides Swagger/manual API tests, S3 file sizes, AWS costs/credits,
+retained alignment usage/timing, sync reports from the book player with local triage, 5xx/logs and
+actual prepared-deployment resource changes.
+Diagnostics use the configured project's existing permissions and disclose incomplete data;
+manual API submissions and deployment remain explicit operator actions. It supports the merged
+queue-based book workflow. See [usage and coverage](../docs/CLOUD_CONTROL_OBSERVABILITY.md).
+
+## iOS CI and verified releases
+
+Backend releases use annotated SemVer-style Git tags such as `v0.0.1-backend.123`. The three-part
+core comes from `backend/VERSION`; the suffix is the successful main CI run number. Full commit and
+run identity live in verified annotation metadata. Cloud Control lists/selects these versions and
+keeps old `backend-<run>-<sha>` tags usable for rollback. No tag is moved or manually rewritten.
+
+CI builds test products once, runs all discovered unit tests, and compiles device Release independently.
+When UI is not selected, simulator boot overlaps compilation and full unit discovery/execution share
+one owned device on the producer, with no separate unit artifact transfer or second runner.
+Only PRs into main that change iOS app inputs or UI scenarios additionally run eight exhaustive UI shards on separate standard arm64 macOS
+runners. Documentation/backend/agent-rule/CI-tooling-only PRs omit UI discovery
+and execution; XCTest products and consumers share their architecture/toolchain. Push/merge
+CI for release tagging omits UI discovery/execution while requiring backend, unit and Release checks. The existing `Build and test` aggregate and
+full-workflow success remain required for verified main release tags. Main push CI is grouped by
+commit/event so subsequent merges cannot cancel its verification; only superseded PR checks are cancelled. Test products are bound to
+source/Xcode/architecture; per-shard reports expose failures and incomplete coverage. Local reproduction:
+`IosCi.cs` in the .NET release tool; execution/diagnostics: `docs/IOS_CI.md`.
+
+## Android client: the second client
+
+The second app is a native Android client in `android/` (Kotlin 2.2, Jetpack Compose, Material 3, minSdk 26,
+application id `com.rubleuskia.foreignlanguagelearner`) that copies the iOS app function for function; the phases
+and the inventory are in [the implementation plan](../docs/ANDROID_IMPLEMENTATION_PLAN.md), the build and the
+modules in [`android/README.md`](../android/README.md). Six Gradle modules: `core` (pure Kotlin: models, the
+portable formats, the algorithms, tested against the golden fixtures in `Tests/Fixtures/` shared with the iOS unit
+tests), `data` (Room `default.db` per profile, the vocabulary index, DataStore settings, `ProfileStorage`, file
+transactions, import, the dictionary and learning stores, ML Kit translation, Keystore-backed secrets), `network`
+(the account session with the Cognito login, the translation, catalog, cloud-alignment, built-in-library and
+sync-report clients), `playback` (Media3 ExoPlayer, the media session, phrase audio), `reader` (the text engine:
+pagination, vertical transcript, selection) and `app` (the Compose screens, view models, navigation, Hilt).
+
+Shared with iOS, byte for byte: the data model and the portable formats (book package, dictionary JSON v3, library
+backup, the `index-v1.sqlite` schema), the profile folder layout, the backend routes and the request bodies, the
+Cognito client and callback `fll://operator/callback` with the same Google account, the user-visible strings
+(generated from the iOS localizations by `tools/android-strings/`, so iOS stays the single source of text), the six
+bundled covers and `Shared/YouTubeCapture.js` (copied at build time), the free built-in book and the tour, the same
+three interface languages with Russian by default, and the same hidden Exams domain (no Exams tab).
+
+Different by design (`DECISIONS.md`, plan section 4): ML Kit on-device translation instead of Apple Translation,
+with explicit model downloads; the sign-in in a Chrome Custom Tab, which is not ephemeral, so "Switch Google account"
+goes through Cognito's logout URL; YouTube import through the share intent and a `WebView` bridge instead of the
+Share Extension; Material 3 instead of Liquid Glass; Room instead of SwiftData; no Sign in with Apple; devices
+without Google Play services get no on-device translation and cannot buy Premium. Google Play is replaced by a stand-in only in
+the Debug source set and tests.
+
+Release path: `.github/workflows/publish-android.yml` builds the signed app bundle (upload key from the `google-play`
+environment, Play App Signing holds the app key) and uploads it with `mapping.txt` to a Play testing track;
+production is a manual promotion in Play Console ([releasing](../docs/RELEASING.md#android)). Nothing is published on
+Google Play; the owner actions (app record, upload key and secrets, service account, listing, Data safety, content
+rating, account deletion link) are in [the production checklist](../docs/PRODUCTION_CHECKLIST.md#google-play-android-app).
+
+## Standalone listening practice (hidden from the interface since 2026-12-22)
+
+Practice also includes an independent listening exercise: up to ten random audio-backed dictionary phrases in the active language, audio plus five target-language translations, and immediate feedback. Existing cloud configuration generates four distractors from the phrase, language pair and authoritative saved dictionary translation. For two independently meaningful elements the prompt requests a 2×2 combination of two incorrect replacements per element; single-meaning entries use four replacements. The app supplies the correct answer verbatim from the dictionary; entries without a saved translation are excluded. This exercise does not track progress or affect vocabulary levels and regular training sessions.
+
+## Development principles
+
+Prefer local-first, reversible, testable changes. Keep generated Xcode output and personal media out of source control. Treat timing, Unicode/UTF-16 selection ranges, file-provider imports, and accessibility as correctness concerns, not presentation details.
+
+Practice rounds respect configurable phrase cooldowns after level changes (defaults: level 1 = 24 hours, level 2 = 72 hours, level 3 = 96 hours). Practice → Practice settings edits global intervals with an explicit Save cooldowns action; the start screen can ignore cooldown for a session. Retries within an active round remain available.
+
+Saved phrase audio boundaries can be adjusted locally from dictionary and learning cards through the audio button's context menu, previewed, saved, or reset to automatic timing. Manual ranges survive alignment updates and dictionary backup/restore.
+
+The dictionary shows ready-to-repeat counts per level and a readiness filter that combines with level selection. Quick start opens a preview of up to 10 ready phrases without setup. Round results highlight each phrase’s starting → current learning level alongside the existing learnt-phrase review.
+
+
+New timed selections offer selected-word and whole-phrase audio modes with independent editable boundaries; legacy entries keep their existing playback. Round results are limited to that round, and four wrong attempts on an entry prevent promotion on its eventual correct answer. Settings supports an explicit API-key/model check. Library and book-reader completion percentages weight completed chapters by audio duration, independently of playback position.
+
+
+Audiobook chapters are marked read automatically at natural playback completion using the same studied-vocabulary update as manual completion. The in-reader chapter chooser restarts at the beginning and resets transcript scrolling; chapter rows in the book overview resume that chapter’s saved position. Automatic dictionary audio includes up to half a second of context on each side; saved manual boundaries remain exact. The boundary editor supports two timeline handles with 0.1-second precision. Active audio playback keeps the screen awake for reading along.
+
+## Repository map
+
+- `App/` — SwiftUI UI, SwiftData models, playback, import, transcript, dictionary, and learning services.
+- `android/` — the Android client (Gradle modules `core`, `data`, `network`, `playback`, `reader`, `app`); strings generated by `tools/android-strings/`.
+- `Tests/` — unit and UI tests; `Tests/Fixtures/` are the golden fixtures shared with the Android `core` tests.
+- `tools/subtitle-aligner/` — C# local TXT/audio and batch book utilities, EPUB extraction, word timings, plus direct Python alignment inference.
+- `ForeignLanguageLearner.sln` — .NET 11 backend, infrastructure, tools and tests.
+  Exam audio transcription runs through `ForeignLanguageLearner.ExamDigitizer`
+  with a local Stable-ts/PyTorch subprocess. The release utility handles CI,
+  iOS signing and Lambda packaging. Classroom/local administrative import uses
+  the Exams.Admin .NET host and shared source-linked package validator.
+- `backend/alignment/` — public alignment OpenAPI contract.
+- `backend/dotnet/` — Exams, shared Cloud contracts (prompts, model failover, Cognito identity), Private Cloud (the account backend), Catalog and Book Alignment.
+  The Alignment project contains the public, operator and paid APIs, the finalizer and the scheduled reconciliation.
+  The Linux worker uses C# for S3, job state and validation and calls the local Python aligner for inference.
+- `infra/dotnet/` — C# CDK assemblies and assertions for exam web, the operator (account) backend, alignment and the private benchmark.
+- `infra/alignment/` — pinned CDK command-line tool and entry configuration.
+- `docs/` — detailed operational and feature documentation.
+- `project.yml` — XcodeGen source of truth.
+- `.github/workflows/` and `fastlane/` — CI and release automation.
+
+## Source-linked examinations (parked domain)
+
+The exam domain is parked (`AGENTS.md`): nothing below is developed, reviewed or documented further until
+the owner reopens it. The description is kept as it stood when the domain was parked.
+
+The cloud catalog is temporarily limited to adult B1 January 2021 while its interactive
+experience is refined. Other published exams are retained with active=false. Only an
+explicit active=true catalog pointer is returned or permits new material/new attempts;
+existing attempts retain access to their stored progress and pinned grading revisions.
+New exams require explicit administrator activation after publication.
+
+The native catalog uses level/audience groups and searchable session cards. Listening
+offers saved task tabs, answer progress, per-task training audio and uninterrupted full
+exam audio. The active adult B1 January 2021 exam now serves the published
+`pl-b1-2021-01-adults-interactive-v1` listening revision: native choices, transport matching,
+TAK/NIE statement cards, one/two-speaker selection and individual original photographs
+with numbered answers. The `.289` backend student projection delivers image regions and
+input limits. Reading and grammar in that published revision remain page-backed; old attempts
+stay pinned to their original revision. A separately prepared November 25 local native
+revision completes those sections, but has not been published or activated.
+
+`tools/exam-digitizer/` extracts official PDF evidence, compiles reviewed examination profiles
+to validated source-linked JSON import packages, marks actual audio repetitions using the
+existing local aligner, and serves a loopback interactive simulation. The first adult B1
+June 2024 package covers listening, reading and grammar; preserves writing alternatives for
+future AI assessment; and marks missing oral tasks explicitly. Objective scoring works locally;
+the web preview's grammar V/VI free-form/partial-credit evaluation remains a pending stub. This is an authoring/import
+prototype for reviewing source material. The native Exams tab adds JSON-driven sections,
+local answer/outbox persistence, audio recovery, timed submission and conflict review.
+An authenticated loopback API provides verified atomic imports, immutable revisions,
+SQLite-backed attempts and authoritative objective grading. Native grammar assessment
+uses the translation settings/transport; the web authoring preview retains AI placeholders.
+Cloud storage/file delivery are implemented with DynamoDB and private versioned S3;
+deployment, authenticated acceptance of the deployed exam API and live assessment quality
+remain separate verification steps. No production exam publication is implied by a code release.
+Actual digitized profiles/packages are external to Git; synthetic examples support CI.
+See [cloud import procedure](../docs/EXAM_AWS_IMPORT.md). The retained web authoring
+interface and its backend transport are the foundation for a future web client.
+See [the utility guide](../tools/exam-digitizer/README.md).
+See [local API/app workflow](../docs/EXAMS.md).
+
+Exams are moving to the website. The iOS Exams tab shows catalog cards only and opens
+`/admin/exams/{id}` of the exam site; the native runner was removed. The private admin
+site (`web/admin/`, shared renderer in `web/shared/`) reviews every digitized exam with
+keys, markers for notes and data flags, drafts and publication of new revisions. It runs
+locally through `Exams.Admin local … serve`; the AWS stack code exists but is not
+deployed. See [admin API](../docs/EXAM_ADMIN_API.md) and [plan](../docs/EXAM_ADMIN_WEB_PLAN.md).
+
+The archive batch prepares all 44 downloaded sets without replacing the original pilot.
+The other 43 sets have source-bound PDF evidence and rough local ASR; these outputs are
+not inferred exam questions. Reviewed adult B1 packages include June 2024,
+February/April 2024 and February/April/June/November 2023, with official text/key review
+and real occurrence alignment. Further levels/years are curated separately; the current
+source-bound inventory lives in ExamSources/digitization rather than Git.
+Listening/AI/source-ambiguity flags remain explicit.
+The December 8 native-presentation checkpoint completes 412 previously page-backed tasks
+across 28 exams. All 44 local exam IDs have a revision without structural presentation debt;
+this does not certify every historical revision or establish publication. Twenty-four new
+packages await UI acceptance. Youth B1 March 2022 still lacks completed audio alignment,
+and the three previously truncated B2 recordings remain deferred. Original keys, scoring,
+manual/AI-pending responses and source audio are retained. External immutable packages and
+source-specific verification receipts remain in ExamSources; real exam content stays out of Git.
+See [batch stages and resumption](../tools/exam-digitizer/BATCH.md).
+
+Manual alignment benchmark reports are not required for deployment. Worker image compatibility
+and verified-release checks remain enforced. Automated measurement and quality acceptance in
+the release pipeline are deferred in [DEFERRED_DECISIONS.md](DEFERRED_DECISIONS.md).

@@ -53,12 +53,94 @@ internal sealed record BookInputLimits(long Archive, long Expanded)
     public static readonly BookInputLimits Catalog = new(BookRepository.CatalogArchiveLimit, BookRepository.CatalogArchiveLimit + 100_000_000);
 }
 
-internal sealed class BookMedia(string modelDirectory, Func<string, string, string, string, CancellationToken, Task>? inference = null)
+/// <summary>
+/// Reads the alignment engine's log (its stderr) for the lines <c>guided.py</c> prints as it goes: <c>Transcribed window i/n</c>, then
+/// <c>Aligned passage i/n</c>. <see cref="Done"/> is the share of the aligning stage behind it (0..1), with transcription weighted by
+/// <see cref="BookEstimate.TranscriptionShare"/>. Everything else in the log is discarded, as before.
+/// </summary>
+internal sealed partial class AlignmentProgress : Stream
+{
+    private const int LineLimit = 4096;
+    private readonly Lock gate = new();
+    private readonly List<byte> line = [];
+    private double transcribed, aligned;
+
+    public double Done
+    {
+        get
+        {
+            lock (gate) return BookEstimate.TranscriptionShare * transcribed + (1 - BookEstimate.TranscriptionShare) * aligned;
+        }
+    }
+
+    public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        lock (gate)
+            foreach (var value in buffer)
+            {
+                if (value is (byte)'\n' or (byte)'\r')
+                {
+                    Read(Encoding.UTF8.GetString([.. line]));
+                    line.Clear();
+                }
+                else if (line.Count < LineLimit) line.Add(value);
+            }
+    }
+
+    public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+        Write(buffer.AsSpan(offset, count));
+        return Task.CompletedTask;
+    }
+
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        Write(buffer.Span);
+        return ValueTask.CompletedTask;
+    }
+
+    private void Read(string text)
+    {
+        if (Step().Match(text) is not { Success: true } match) return;
+        var done = int.Parse(match.Groups[2].ValueSpan, CultureInfo.InvariantCulture);
+        var total = int.Parse(match.Groups[3].ValueSpan, CultureInfo.InvariantCulture);
+        if (total <= 0) return;
+        var share = Math.Clamp(done / (double)total, 0, 1);
+        if (match.Groups[1].Value == "Transcribed window") transcribed = Math.Max(transcribed, share);
+        else
+        {
+            transcribed = 1;
+            aligned = Math.Max(aligned, share);
+        }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\A\s*(Transcribed window|Aligned passage) ([0-9]{1,9})/([0-9]{1,9})\s*\z")]
+    private static partial System.Text.RegularExpressions.Regex Step();
+
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => true;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() { }
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+}
+
+/// <param name="inference">Test hook replacing the engine: transcript, audio, output directory, language and the engine log stream.</param>
+internal sealed class BookMedia(string modelDirectory, Func<string, string, string, string, Stream, CancellationToken, Task>? inference = null)
 {
     private const int TextLimit = 10_000_000;
 
+    /// <summary>How often the aligning stage's progress is read from the engine log and stored.</summary>
+    internal static TimeSpan ProgressInterval { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <param name="measured">Receives the decoded audio length when alignment starts, before the long stage.</param>
     public async Task<(string File, bool Review, double AudioSeconds)> Align(string archive, string root, BookPackage job,
-        Func<BookJobStatus, int, Task> progress, CancellationToken cancellation)
+        Func<BookJobStatus, int, Task> progress, CancellationToken cancellation, Func<double, Task>? measured = null)
     {
         await progress(BookJobStatus.Preparing, 15);
         var inputs = Directory.CreateDirectory(Path.Combine(root, "inputs")).FullName;
@@ -86,12 +168,26 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
         var audio = Path.Combine(root, "audio.m4a");
         await Ffmpeg(["-f", "concat", "-safe", "1", "-i", list, "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", audio], cancellation);
         var audioDuration = await Probe(audio, cancellation);
-        await progress(BookJobStatus.Aligning, 35);
+        await progress(BookJobStatus.Aligning, BookEstimate.AligningStart);
+        if (measured is not null) await measured(audioDuration);
         var output = Path.Combine(root, "alignment");
-        if (inference is not null) await inference(transcript, audio, output, job.Language, cancellation);
-        else await AlignmentPipeline.Align(transcript, audio, output,
-            new AlignmentSettings(job.Language, "base", ModelDirectory: modelDirectory, Guided: true, AllowUntimed: true, Format: "srt"), cancellation);
-        await progress(BookJobStatus.Validating, 85);
+        await using var log = new AlignmentProgress();
+        var aligning = inference is not null ? inference(transcript, audio, output, job.Language, log, cancellation)
+            : AlignmentPipeline.Align(transcript, audio, output,
+                new AlignmentSettings(job.Language, "base", ModelDirectory: modelDirectory, Guided: true, AllowUntimed: true, Format: "srt"),
+                cancellation, log: log);
+        var reported = BookEstimate.AligningStart;
+        while (!aligning.IsCompleted)
+        {
+            await Task.WhenAny(aligning, Task.Delay(ProgressInterval, cancellation));
+            cancellation.ThrowIfCancellationRequested();
+            var percent = BookEstimate.AligningProgress(log.Done);
+            if (aligning.IsCompleted || percent <= reported || percent >= BookEstimate.AligningEnd) continue;
+            await progress(BookJobStatus.Aligning, percent);
+            reported = percent;
+        }
+        await aligning;
+        await progress(BookJobStatus.Validating, BookEstimate.AligningEnd);
         AlignmentReportView record;
         using (var report = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(output, "alignment.json"), cancellation)))
             record = AlignmentReportView.Read(report.RootElement);

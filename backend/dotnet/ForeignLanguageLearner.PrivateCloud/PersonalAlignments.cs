@@ -27,7 +27,7 @@ internal sealed class PersonalAlignments(BookRepository jobs, BookAllowances all
         }, cancellation);
     }
 
-    public async Task<BookJobPage> Page(string? cursor, CancellationToken cancellation)
+    public async Task<BookJobRows> Page(string? cursor, CancellationToken cancellation)
     {
         var page = await jobs.Page(Owner, cursor, cancellation);
         await Refund(page.Jobs.Where(job => job.Status == BookJobStatus.Failed), cancellation);
@@ -38,7 +38,7 @@ internal sealed class PersonalAlignments(BookRepository jobs, BookAllowances all
     public async Task<BookJob?> Find(string id, CancellationToken cancellation)
     {
         var job = await jobs.Find(Owner, id, cancellation);
-        if (job?.Status == BookJobStatus.Failed) await Refund([BookJobView.From(job)], cancellation);
+        if (job?.Status == BookJobStatus.Failed) await Refund([job], cancellation);
         return job;
     }
 
@@ -59,7 +59,7 @@ internal sealed class PersonalAlignments(BookRepository jobs, BookAllowances all
     }
 
     /// <summary>A failed alignment gives its free place back.</summary>
-    private async Task Refund(IEnumerable<BookJobView> failed, CancellationToken cancellation)
+    private async Task Refund(IEnumerable<BookJob> failed, CancellationToken cancellation)
     {
         var books = failed.Select(job => job.PersonalBookId).OfType<string>().ToArray();
         if (!account.IsOperator && books.Length > 0) await allowances.Release(account.TrialKey, BookShelf.Personal, books, cancellation);

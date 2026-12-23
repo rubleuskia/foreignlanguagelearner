@@ -41,6 +41,12 @@ data class CloudAlignmentJob(
     @SerialName("created_at") val createdAt: Long? = null,
     /** The own-book place this alignment already holds. */
     @SerialName("personal_book_id") val personalBookId: String? = null,
+    /** Waiting jobs: the place among the jobs waiting for an alignment server, 1 being the next to start. */
+    @SerialName("queue_position") val queuePosition: Int? = null,
+    /** Waiting jobs: every alignment server is processing another book. */
+    @SerialName("workers_busy") val workersBusy: Boolean? = null,
+    /** Jobs owed processing: the server's estimate of the seconds until the result, waiting included. */
+    @SerialName("remaining_seconds") val remainingSeconds: Long? = null,
 ) {
     val id: String get() = jobId
     val state: CloudAlignmentStatus get() = CloudAlignmentStatus.from(status)
@@ -48,7 +54,31 @@ data class CloudAlignmentJob(
     val succeeded: Boolean get() = state.succeeded
 
     /** The English key the UI localizes. */
-    val statusText: String get() = state.text
+    val statusText: String get() = statusMessage.key
+
+    /** The status key and, for a waiting job, its queue place as the format argument (`CloudAlignmentJob.statusText` on iOS). */
+    val statusMessage: StatusMessage get() {
+        val position = queuePosition
+        if (state == CloudAlignmentStatus.QUEUED && position != null) {
+            if (workersBusy == true) return StatusMessage(BUSY, position)
+            if (position > 1) return StatusMessage(POSITION, position)
+        }
+        return StatusMessage(state.text, null)
+    }
+
+    /** Whole minutes left, rounded up, while the job is owed processing and the server has an estimate. */
+    val remainingMinutes: Long? get() = remainingSeconds?.takeIf {
+        !terminal
+    }?.let { maxOf(1, (it + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE) }
+
+    data class StatusMessage(val key: String, val position: Int?)
+
+    companion object {
+        const val BUSY = "All alignment servers are busy. Your book is #%d in the queue."
+        const val POSITION = "Waiting in queue: #%d"
+        const val REMAINING = "About %@ left"
+        private const val SECONDS_PER_MINUTE = 60L
+    }
 }
 
 @Serializable

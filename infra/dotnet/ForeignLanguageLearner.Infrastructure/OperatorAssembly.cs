@@ -46,6 +46,7 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             TrialModel = context.Optional("trialModel") ?? "gpt-5-nano", QuestionDailyLimit = Number(context, "questionDailyLimit", 30),
             FreeCatalogBooks = Number(context, "freeCatalogBooks", 3), FreePersonalBooks = Number(context, "freePersonalBooks", 3),
             PremiumAlignmentHours = Number(context, "premiumAlignmentHours", 20), AlignmentDailyLimit = Number(context, "alignmentDailyLimit", 10),
+            BookWorkerLimit = Number(context, "bookWorkerLimit", 1),
             GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
             LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,

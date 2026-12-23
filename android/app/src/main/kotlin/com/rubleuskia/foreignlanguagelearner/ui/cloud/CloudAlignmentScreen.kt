@@ -242,7 +242,7 @@ private fun JobList(jobs: List<CloudAlignmentJob>, onOpen: (String) -> Unit) {
         ) {
             Text(request.title)
             Text(
-                localizedMessage(request.statusText).orEmpty(),
+                alignmentStatusLine(request),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -282,8 +282,9 @@ private fun Footnote(text: String) {
 fun CloudAlignmentStatusView(job: CloudAlignmentJob, result: ResultImport, onImport: () -> Unit) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(localizedMessage(job.statusText).orEmpty(), modifier = Modifier.testTag("alignment.status"))
+        Text(alignmentStatusText(job), modifier = Modifier.testTag("alignment.status"))
         LinearProgressIndicator(progress = { job.progress / PROGRESS_TOTAL }, modifier = Modifier.fillMaxWidth())
+        alignmentRemainingText(job)?.let { Footnote(it) }
         if (!job.terminal) Footnote(stringResource(R.string.progress_follows_processing_stages_the_alignment_stage_may))
         if (job.state == CloudAlignmentStatus.SUCCEEDED_WITH_REVIEW) {
             Text(

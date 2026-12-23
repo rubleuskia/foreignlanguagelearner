@@ -654,6 +654,9 @@
 "Download and import book" = "Скачать и импортировать книгу";
 "Ready to upload" = "Готово к загрузке";
 "Waiting in queue" = "В очереди";
+"All alignment servers are busy. Your book is #%d in the queue." = "Все серверы синхронизации заняты. Ваша книга — №%d в очереди.";
+"Waiting in queue: #%d" = "В очереди: №%d";
+"About %@ left" = "Осталось примерно %@";
 "Loading artifacts" = "Получение файлов";
 "Preparing audio and text" = "Подготовка аудио и текста";
 "Aligning book" = "Синхронизация книги";
