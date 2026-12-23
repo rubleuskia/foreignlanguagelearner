@@ -313,13 +313,12 @@ class LearningSessionViewModel(
                     store.preferences(),
                 )?.takeIf { it > 0 }
                 val pending = PendingUndo(outcome.undo, right, wait)
-                // One update: observers must never see the undo of an answer next to the round before it.
-                controls.update {
-                    val phase = if (outcome.round.isComplete) it.phase else LearningPhase.Round(outcome.round)
-                    it.copy(phase = phase, pendingUndo = pending, revealed = false)
-                }
+                val answered = outcome.round
+                val phase = if (answered.isComplete) completed(answered) else LearningPhase.Round(answered)
+                // One update: observers must never see the undo of an answer next to the round before it, and the
+                // last card must not come back for a second answer while the summary is prepared.
+                controls.update { it.copy(phase = phase, pendingUndo = pending, revealed = false) }
                 scheduleUndoExpiry(pending)
-                if (outcome.round.isComplete) complete(outcome.round)
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 controls.update { it.copy(error = error.message ?: error.toString()) }
             }
@@ -383,10 +382,13 @@ class LearningSessionViewModel(
     }
 
     private suspend fun complete(round: LearningRoundState) {
-        val code = language.value ?: return
+        val phase = completed(round)
+        controls.update { it.copy(phase = phase, revealed = false) }
+    }
+
+    private suspend fun completed(round: LearningRoundState): LearningPhase.Complete {
         val minutes = maxOf(1, (Duration.between(startedAt, now()).seconds / SECONDS_PER_MINUTE).roundToInt())
-        val next = store.nextReview(code)
-        controls.update { it.copy(phase = LearningPhase.Complete(round, minutes, next), revealed = false) }
+        return LearningPhase.Complete(round, minutes, store.nextReview(language.value ?: ActiveSourceLanguage.DEFAULT))
     }
 
     // Translation

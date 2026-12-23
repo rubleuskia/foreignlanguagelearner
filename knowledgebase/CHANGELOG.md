@@ -24,6 +24,8 @@
   quota; `docs/PRODUCTION_CHECKLIST.md` asks to set `questionDailyLimit` from measured cost.
 - Android also fixes the reader marking words retained on the visible page as known (it now subtracts the
   coordinator's retained forms like iOS) and exposes translation text in `AutoTranslationUiState`.
+- Android practice publishes the summary in the same update as the last answer: before, the last card stayed
+  answerable for a moment and a second answer could be recorded (the CI failure of `LearningSessionViewModelTest`).
 - Decision recorded in `DECISIONS.md` (parallel text: mode per book, options per device; question quota).
   `PROJECT.md` describes the new reader behaviour and the new backend route.
 
