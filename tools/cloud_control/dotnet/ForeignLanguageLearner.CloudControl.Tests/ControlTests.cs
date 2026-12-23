@@ -61,6 +61,24 @@ public sealed class ControlTests
     }
 
     [Fact]
+    public void ApplePurchaseSettingsAreCheckedBeforeDeployment()
+    {
+        Dictionary<string, string> Context(params (string Name, string Value)[] values)
+        {
+            var fixture = Configuration();
+            foreach (var (name, value) in values) fixture["context"]![name] = value;
+            return ControlConfig.Validate(fixture).DeploymentContext();
+        }
+        var secret = ("appleApiSecretArn", $"arn:aws:secretsmanager:eu-north-1:{Configuration()["account_id"]}:secret:apple-iap-AbCdEf");
+        Assert.False(Context().ContainsKey("appleApiSecretArn"));
+        Assert.Equal("Production,Sandbox", Context(secret, ("appleEnvironments", "Production,Sandbox"), ("appleAppId", "1234567890"))["appleEnvironments"]);
+        Assert.Throws<ControlError>(() => Context(("appleApiSecretArn", "-----BEGIN PRIVATE KEY-----")));
+        Assert.Throws<ControlError>(() => Context(secret, ("appleEnvironments", "Xcode")));
+        Assert.Throws<ControlError>(() => Context(secret, ("appleEnvironments", "Production")));
+        Assert.Throws<ControlError>(() => Context(secret, ("appleAppId", "com.example")));
+    }
+
+    [Fact]
     public void OpenApiDocumentsSentenceQuestionsLikeTheOtherTranslationRoutes()
     {
         var stack = new StackSnapshot

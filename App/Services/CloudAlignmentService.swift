@@ -106,6 +106,7 @@ actor CloudAlignmentService {
         guard response.statusCode == 200 else {
             let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error.code ?? "HTTP_\(response.statusCode)"
             if let limit = LibraryLimit(code: code) { throw limit }
+            if let problem = PurchaseProblem(code: code) { throw problem }
             if response.statusCode == 403 { throw AccountSessionError.denied }
             throw CloudAlignmentFiles.invalid(Self.message(for: code))
         }

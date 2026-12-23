@@ -1,0 +1,239 @@
+import Foundation
+import StoreKit
+import StoreKitTest
+import XCTest
+@testable import ForeignLanguageLearner
+
+/// Buying Premium with a stub App Store and a stub backend.
+@MainActor final class PremiumModelTests: XCTestCase {
+    private let account = UUID()
+
+    private final class Store: PurchaseStore, @unchecked Sendable {
+        var outcome: Result<PurchaseOutcome, Error> = .success(.cancelled)
+        var current: [StorePurchase] = []
+        var syncError: Error?
+        private(set) var boughtFor: [UUID] = []
+        private(set) var finished: [String] = []
+        let stream = AsyncStream<StorePurchase>.makeStream()
+
+        func purchase(_ signed: String, account: UUID?, unfinished: Bool = true) -> StorePurchase {
+            StorePurchase(productID: PremiumProduct.monthly, account: account, signed: signed, unfinished: unfinished) { self.finished.append(signed) }
+        }
+        func plans(_ ids: [String]) async throws -> [PremiumPlan] {
+            [PremiumPlan(id: PremiumProduct.monthly, period: .month, price: "$5.99"),
+             PremiumPlan(id: PremiumProduct.yearly, period: .year, price: "$39.99")].filter { ids.contains($0.id) }
+        }
+        func buy(_ id: String, account: UUID) async throws -> PurchaseOutcome { boughtFor.append(account); return try outcome.get() }
+        func owned() async -> [StorePurchase] { current }
+        func updates() -> AsyncStream<StorePurchase> { stream.stream }
+        func sync() async throws { if let syncError { throw syncError } }
+    }
+
+    private final class Backend: @unchecked Sendable {
+        var signedIn = true
+        var premium = false
+        var onSale = true
+        var failure: Error?
+        /// What a signed purchase gives, as the App Store reports it to the backend.
+        var paid = true
+        private(set) var activated: [String] = []
+        let account: UUID
+        init(_ account: UUID) { self.account = account }
+
+        var allowance: LibraryAllowance {
+            LibraryAllowance(premium: premium, premiumExpiresAt: premium ? 2_000_000_000 : nil, catalogBooks: .init(limit: 3, used: 3, remaining: 0),
+                personalBooks: .init(limit: 3, used: 3, remaining: 0),
+                purchases: onSale ? .init(appAccountToken: account, products: [PremiumProduct.monthly, PremiumProduct.yearly]) : nil)
+        }
+        var client: PremiumBackend {
+            PremiumBackend(signedIn: { self.signedIn }, allowance: { self.allowance }, activate: { signed in
+                self.activated.append(signed)
+                if let failure = self.failure { throw failure }
+                self.premium = self.paid
+                return self.allowance
+            })
+        }
+        var gate: PersonalBookGate {
+            PersonalBookGate(signedIn: { true }, allowance: { self.allowance }, take: { _ in if !self.premium { throw LibraryLimit.personalBooks } })
+        }
+    }
+
+    private func make() -> (Store, Backend, PremiumModel) {
+        let store = Store(), backend = Backend(account)
+        return (store, backend, PremiumModel(store: store, backend: backend.client))
+    }
+
+    func testFreeAccountReachesTheLimitAndAPurchaseLiftsIt() async throws {
+        let (store, backend, model) = make()
+        let blocked = await backend.gate.obstacle()
+        XCTAssertEqual(blocked, .personalBooks)
+        await model.load()
+        XCTAssertFalse(model.premium)
+        XCTAssertEqual(model.plans.map(\.period), [.year, .month])
+
+        store.outcome = .success(.purchased(store.purchase("jws", account: account)))
+        await model.buy(model.plans[0])
+        XCTAssertTrue(model.premium)
+        XCTAssertNil(model.message)
+        XCTAssertEqual(store.boughtFor, [account])
+        XCTAssertEqual(store.finished, ["jws"])
+        let obstacle = await backend.gate.obstacle()
+        XCTAssertNil(obstacle)
+        try await backend.gate.claim(UUID())
+
+        // An active subscription cannot be bought twice.
+        await model.buy(PremiumPlan(id: PremiumProduct.monthly, period: .month, price: ""))
+        XCTAssertEqual(store.boughtFor.count, 1)
+    }
+
+    func testCancelledAndPendingPurchasesChangeNothing() async {
+        let (store, backend, model) = make()
+        await model.load()
+        await model.buy(model.plans[0])
+        XCTAssertNil(model.message)
+        store.outcome = .success(.pending)
+        await model.buy(model.plans[0])
+        XCTAssertNotNil(model.message)
+        store.outcome = .failure(PurchaseProblem.rejected)
+        await model.buy(model.plans[0])
+        XCTAssertEqual(model.message, PurchaseProblem.rejected.localizedDescription)
+        XCTAssertFalse(model.premium || model.unconfirmed)
+        XCTAssertEqual(backend.activated, [])
+    }
+
+    func testPaidPurchaseSurvivesAnOutage() async {
+        let (store, backend, model) = make()
+        await model.load()
+        let purchase = store.purchase("jws", account: account)
+        store.outcome = .success(.purchased(purchase)); store.current = [purchase]
+        backend.failure = URLError(.notConnectedToInternet)
+        await model.buy(model.plans[0])
+        XCTAssertTrue(model.unconfirmed)
+        XCTAssertFalse(model.premium)
+        // Unfinished, so StoreKit keeps it for the next attempt.
+        XCTAssertEqual(store.finished, [])
+        backend.failure = nil
+        await model.retry()
+        XCTAssertTrue(model.premium)
+        XCTAssertFalse(model.unconfirmed)
+        XCTAssertEqual(store.finished, ["jws"])
+    }
+
+    func testLaunchReportsMissedPurchasesOfThisAccountOnly() async {
+        let (store, backend, model) = make()
+        store.current = [store.purchase("foreign", account: UUID()), store.purchase("old", account: account, unfinished: false)]
+        backend.signedIn = false
+        await model.recover()
+        XCTAssertEqual(backend.activated, [])
+        backend.signedIn = true
+        await model.recover()
+        XCTAssertEqual(backend.activated, ["old"])
+        XCTAssertTrue(model.premium)
+        // Nothing to repeat while the backend already knows it.
+        await model.recover()
+        XCTAssertEqual(backend.activated, ["old"])
+        store.current = [store.purchase("renewal", account: account)]
+        await model.recover()
+        XCTAssertEqual(backend.activated, ["old", "renewal"])
+    }
+
+    func testARefundReportedWhileTheAppRunsEndsPremium() async throws {
+        let (store, backend, model) = make()
+        backend.premium = true
+        await model.load()
+        await model.recover()
+        XCTAssertTrue(model.premium)
+        backend.paid = false
+        store.stream.continuation.yield(store.purchase("refunded", account: account))
+        for _ in 0..<200 where store.finished.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(model.premium)
+        XCTAssertEqual(store.finished, ["refunded"])
+    }
+
+    func testRestoreFindsThePurchaseOrSaysWhyNot() async {
+        let (store, backend, model) = make()
+        await model.load()
+        await model.restore()
+        XCTAssertNotNil(model.message)
+        store.current = [store.purchase("foreign", account: UUID())]
+        await model.restore()
+        XCTAssertEqual(model.message, PurchaseProblem.otherAccount.localizedDescription)
+        XCTAssertEqual(backend.activated, [])
+        store.syncError = CancellationError()
+        await model.restore()
+        XCTAssertNil(model.message)
+        store.syncError = nil
+        store.current.append(store.purchase("mine", account: account))
+        await model.restore()
+        XCTAssertTrue(model.premium)
+        XCTAssertNil(model.message)
+    }
+
+    func testNothingIsSoldUntilTheBackendOffersIt() async {
+        let (store, backend, model) = make()
+        backend.onSale = false
+        await model.load()
+        XCTAssertFalse(model.onSale)
+        XCTAssertEqual(model.plans, [])
+        await model.buy(PremiumPlan(id: PremiumProduct.monthly, period: .month, price: ""))
+        XCTAssertEqual(store.boughtFor, [])
+    }
+}
+
+/// The real StoreKit client against Apple's local StoreKit testing: no App Store, no account and no money.
+@MainActor final class StoreKitPurchaseStoreTests: XCTestCase {
+    private var session: SKTestSession!
+
+    override func setUp() async throws {
+        session = try SKTestSession(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "Premium", withExtension: "storekit")))
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.clearTransactions()
+        // Apple's bug: the iOS 26.5 simulator refuses local configurations ("is not installed for development").
+        // https://developer.apple.com/forums/thread/826364
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        if system.majorVersion == 26, system.minorVersion == 5, try await Product.products(for: PremiumProduct.all).isEmpty {
+            throw XCTSkip("Local StoreKit testing does not work on the iOS 26.5 simulator")
+        }
+    }
+    override func tearDown() async throws { session?.clearTransactions() }
+
+    func testBuysTheYearlyPlanForTheAccountOnceWithATrial() async throws {
+        let store = StoreKitPurchaseStore()
+        let plans = try await store.plans(Array(PremiumProduct.all))
+        XCTAssertEqual(Set(plans.map(\.id)), PremiumProduct.all)
+        let yearly = try XCTUnwrap(plans.first { $0.period == .year })
+        XCTAssertEqual(yearly.trialDays, 7)
+        XCTAssertNotNil(yearly.monthlyPrice)
+        XCTAssertNil(plans.first { $0.period == .month }?.trialDays)
+        let before = await store.owned()
+        XCTAssertTrue(before.isEmpty)
+
+        let account = UUID()
+        guard case .purchased(let purchase) = try await store.buy(yearly.id, account: account) else { return XCTFail("expected a purchase") }
+        XCTAssertEqual(purchase.account, account)
+        XCTAssertEqual(purchase.signed.split(separator: ".").count, 3)
+        let unfinished = await store.owned()
+        XCTAssertEqual(unfinished.map(\.unfinished), [true])
+        await purchase.finish()
+        let owned = await store.owned()
+        XCTAssertEqual(owned.map(\.unfinished), [false])
+        // The trial is offered once.
+        let again = try await store.plans([PremiumProduct.yearly])
+        XCTAssertNil(again.first?.trialDays)
+    }
+
+    func testAskToBuyIsPendingAndAnExpiredSubscriptionIsNotOwned() async throws {
+        let store = StoreKitPurchaseStore()
+        session.askToBuyEnabled = true
+        guard case .pending = try await store.buy(PremiumProduct.monthly, account: UUID()) else { return XCTFail("expected a pending purchase") }
+        session.askToBuyEnabled = false
+        session.clearTransactions()
+        guard case .purchased(let purchase) = try await store.buy(PremiumProduct.monthly, account: UUID()) else { return XCTFail("expected a purchase") }
+        await purchase.finish()
+        try session.expireSubscription(productIdentifier: PremiumProduct.monthly)
+        var owned = await store.owned()
+        for _ in 0..<50 where !owned.isEmpty { try await Task.sleep(for: .milliseconds(100)); owned = await store.owned() }
+        XCTAssertTrue(owned.isEmpty)
+    }
+}
