@@ -21,6 +21,10 @@ internal sealed record OperatorOptions
     public int TrialRequests { get; init; } = 100;
     /// <summary>Model requests of all trial users together per UTC day: a cost ceiling against a flood of new accounts.</summary>
     public int TrialDailyLimit { get; init; } = 1000;
+    /// <summary>Model requests a person with Premium may make per UTC month.</summary>
+    public int PremiumRequests { get; init; } = 1000;
+    /// <summary>Model requests of all Premium users together per UTC day: a cost ceiling apart from the trial users' one.</summary>
+    public int PremiumDailyLimit { get; init; } = 5000;
     /// <summary>Catalog books a person may add for free, for life; Premium has no limit.</summary>
     public int FreeCatalogBooks { get; init; } = 3;
     /// <summary>Own books a person may import for free, for life; Premium has no limit.</summary>
@@ -35,6 +39,23 @@ internal sealed record OperatorOptions
     /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
     public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
     public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["saint-exupery-maly-ksiaze"];
+    /// <summary>App Store purchases; <c>null</c> keeps Premium off sale.</summary>
+    public AppleOptions? Apple { get; init; }
+}
+
+internal sealed record AppleOptions
+{
+    /// <summary>The iOS app (<c>PRODUCT_BUNDLE_IDENTIFIER</c> in <c>project.yml</c>).</summary>
+    public const string BundleId = "com.rubleuskia.foreignlanguagelearner";
+    /// <summary>Kept in step with <c>PremiumProduct</c> in the app and the products in App Store Connect.</summary>
+    public static readonly IReadOnlyList<string> Products = [$"{BundleId}.premium.monthly", $"{BundleId}.premium.yearly"];
+
+    /// <summary>Secret with the App Store Connect In-App Purchase key: <c>private_key</c> (PEM), <c>key_id</c> and <c>issuer_id</c>.</summary>
+    public required string ApiSecretArn { get; init; }
+    /// <summary><c>Sandbox</c>, and for a released app also <c>Production</c>: App Review and TestFlight keep buying in Sandbox.</summary>
+    public required IReadOnlyList<string> Environments { get; init; }
+    /// <summary>The numeric Apple ID of the app, required for <c>Production</c>.</summary>
+    public long? AppId { get; init; }
 }
 
 /// <summary>
@@ -61,6 +82,8 @@ internal sealed class OperatorStack : Stack
         if (options.DailyModelLimit is < 1 or > 1000) throw new ArgumentException("dailyModelLimit must be 1..1000");
         if (options.TrialRequests is < 1 or > 10000) throw new ArgumentException("trialRequests must be 1..10000");
         if (options.TrialDailyLimit is < 1 or > 100000) throw new ArgumentException("trialDailyLimit must be 1..100000");
+        if (options.PremiumRequests is < 1 or > 100000) throw new ArgumentException("premiumRequests must be 1..100000");
+        if (options.PremiumDailyLimit is < 1 or > 100000) throw new ArgumentException("premiumDailyLimit must be 1..100000");
         if (options.QuestionDailyLimit is < 1 or > 1000) throw new ArgumentException("questionDailyLimit must be 1..1000");
         if (options.FreeCatalogBooks is < 1 or > 1000) throw new ArgumentException("freeCatalogBooks must be 1..1000");
         if (options.FreePersonalBooks is < 1 or > 1000) throw new ArgumentException("freePersonalBooks must be 1..1000");
@@ -73,6 +96,15 @@ internal sealed class OperatorStack : Stack
             throw new ArgumentException("openaiSecretArn must be a complete secret ARN in the selected project and Region");
         if (options.FreeLibraryBooks.Any(book => !Regex.IsMatch(book, @"\A[a-z0-9-]{1,120}\z")))
             throw new ArgumentException("freeLibraryBooks must be comma-separated library book IDs");
+        if (options.Apple is { } apple)
+        {
+            if (!Regex.IsMatch(apple.ApiSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
+                throw new ArgumentException("appleApiSecretArn must be a complete secret ARN in the selected project and Region");
+            if (apple.Environments.Count == 0 || apple.Environments.Any(item => item is not ("Sandbox" or "Production")))
+                throw new ArgumentException("appleEnvironments must be Sandbox, Production or both, comma-separated");
+            if (apple.Environments.Contains("Production") && apple.AppId is not > 0)
+                throw new ArgumentException("Production purchases require appleAppId, the numeric Apple ID of the app");
+        }
         var signIn = new OperatorSignIn(this, options);
         Table = OperatorStorage.Requests(this);
         var syncReports = OperatorStorage.SyncReports(this);

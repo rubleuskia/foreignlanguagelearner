@@ -37,12 +37,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Check the hosted login domain.** The pool's login page is `fll-operator-<account>.auth.eu-north-1.amazoncognito.com`;
   decide whether ordinary users should see an "operator" domain or a custom domain.
 
-- [ ] **Decide what follows the free trial.** Since the shared account backend, every Google user gets
-  `trialRequests` (100) model requests on `gpt-5-nano`; after that only operators can translate. A paid plan
-  or a larger allowance must exist before release, or users hit `TRIAL_EXHAUSTED` with nothing to buy.
-- [ ] **Measure trial cost and set `trialDailyLimit`.** The default of 1000 requests per day for all trial users
-  together is a guess; set it from measured token usage and the OpenAI project budget. Keep prepaid credits
-  without auto-recharge on the provider project. See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
+- [ ] **Put Premium on sale before the release**, see [Premium purchases](#premium-purchases). Why: after `trialRequests` (100) model
+  requests a free user gets `TRIAL_EXHAUSTED` and has nothing to buy until then.
+- [ ] **Measure request cost and set `trialDailyLimit`, `premiumRequests` and `premiumDailyLimit`.** The daily ceilings for all trial users
+  (1000) and all Premium users (5000) together are guesses, and nobody has compared 1000 Premium requests a month with the price; set them
+  from measured token usage and the OpenAI project budget. Keep prepaid credits without auto-recharge on the provider project.
+  See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
 - [ ] **Set `questionDailyLimit` from measured cost.** The default of 30 sentence questions per person per day
   (`POST /v1/sentence-questions`, CDK context `questionDailyLimit`, settable from Cloud Control) is a guess; one
   question is about one model request on the trial model, with a longer answer than a translation. Measure the
@@ -58,6 +58,34 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   export compliance. See [releasing](RELEASING.md#publish).
 - [ ] Privacy policy, terms and support pages reachable over https (also needed for the Google consent
   screen).
+
+## Premium purchases
+
+The code is written and tested with stubs only (2026-12-23). Until these steps are done the app says Premium is not on sale.
+See [purchases](PURCHASES.md).
+
+- [ ] **Sign the Paid Applications Agreement, add bank and tax data, and apply for the Small Business Program** in App Store
+  Connect. Why: without the agreement StoreKit returns no products; the program lowers the commission from 30% to 15%.
+- [ ] **Create the subscription group and both products** with the ids from `PremiumProduct`, final prices, the trial, localized
+  names and a review screenshot. Leave Family Sharing off unless decided otherwise. Why: ids cannot be reused, enabling Family
+  Sharing cannot be undone, and the backend refuses family-shared purchases.
+- [ ] **Create an In-App Purchase API key** (App Store Connect → Users and Access → Integrations) and store it in Secrets Manager in the
+  format from [configuration](PURCHASES.md#configuration), never in Git. Why: the backend asks Apple about every subscription with it.
+- [ ] **Deploy the operator stack with `appleApiSecretArn`**, first with `appleEnvironments` `Sandbox`, and for the release with
+  `Production,Sandbox` and `appleAppId`. Why: setting the secret is what puts Premium on sale; App Review buys in Sandbox.
+- [ ] **Set the notification URL** `https://<operator API>/v1/purchases/apple/notifications`, Version 2, for Production and Sandbox, and
+  send a test notification. Why: refunds and renewals reach the backend only this way while the app is closed.
+- [ ] **Buy, renew, cancel, refund, restore and use Ask to Buy with a Sandbox account on a real device.** Why: all tests so far replace Apple.
+  Check also buying from a second Google account with the same Apple Account.
+- [ ] **Link the privacy policy and terms of use on the Premium screen** and in the App Store description. Why: App Review requires both next
+  to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet.
+- [ ] **Keep notifications apart from the API limits.** The public notification route shares 2 requests per second and 2 Lambda executions with
+  the whole API. Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
+- [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying.
+- [ ] **Recheck the StoreKit tests on a simulator newer than iOS 26.5.** Why: Apple's bug makes `StoreKitPurchaseStoreTests` skip there, so CI does
+  not check the StoreKit client.
+- [ ] **Sell Premium on Android**, or say in the listing that it is bought on iOS. Needs Play Billing and its own verification; the entitlement record
+  already has the source `google`.
 
 ## Google Play (Android app)
 
@@ -148,10 +176,6 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   policy, the App Store privacy answers and the terms (the learner must have the right to the files). Artifacts expire after
   30 days, job records do not; account deletion must remove both.
 - [ ] **Enforce book limits on Android.** The Android alignment screen still shows operator wording and accepts audio ZIPs. The Android app does not ask for own-book places yet and does not show the limits.
-- [ ] Paid service, if it ships in the first release: there is no paid service in the code any more
-  (the unreleased subscription backend was removed). Design it anew on the shared account backend:
-  the entitlement record and the limits exist (2026-12-23); still needed are App Store Connect products, StoreKit purchase and restore, server-side verification and per-account
-  allowances. See [cloud rollout](CLOUD_ROLLOUT.md#stage-2--paid-service-not-implemented).
 - [ ] Catalog items deferred before release: measured large-book limits, entitlement policy, mobile
   download policy, source update UX, cache cleanup, full localization, accessibility and production
   acceptance. See [catalog](CATALOG.md) and [future improvements](FUTURE_IMPROVEMENTS.md).

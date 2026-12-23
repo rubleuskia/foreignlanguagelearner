@@ -79,6 +79,7 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
     case cloudResultExpired
     case trialExhausted
     case questionLimitReached
+    case monthlyLimitReached
 }
 
 extension ContextAnalysisError {
@@ -102,6 +103,7 @@ extension ContextAnalysisError {
         case .cloudResultExpired: "This cloud result has expired. Select the text again to make a new request."
         case .trialExhausted: "You have used all free contextual translation requests."
         case .questionLimitReached: "You have used today's questions. More tomorrow."
+        case .monthlyLimitReached: "You have used all contextual translations for this month. New ones start on the 1st."
         case .unknown: "Context analysis failed for an unknown reason."
         }
     }

@@ -99,7 +99,7 @@ final class AccountTranslationClientTests: XCTestCase {
 
     func testForbiddenAndLimitResponsesMapToTheirErrors() async throws {
         let cases: [(Int, String, ContextAnalysisError)] = [
-            (403, "OPERATOR_REQUIRED", .forbidden), (403, "TRIAL_EXHAUSTED", .trialExhausted), (429, "ADMISSION_UNAVAILABLE", .rateLimited), (429, "", .rateLimited),
+            (403, "OPERATOR_REQUIRED", .forbidden), (403, "TRIAL_EXHAUSTED", .trialExhausted), (429, "ADMISSION_UNAVAILABLE", .rateLimited), (429, "MONTHLY_LIMIT_REACHED", .monthlyLimitReached), (429, "", .rateLimited),
             (409, "IDEMPOTENCY_CONFLICT", .invalidOutput), (400, "INVALID_LANGUAGE", .invalidLanguage),
             (400, "INVALID_SELECTION", .invalidContext), (400, "INVALID_REQUEST", .invalidContext), (413, "BODY_TOO_LARGE", .inputTooLarge),
             (500, "INFRASTRUCTURE_FAILURE", .serverError), (503, "", .serverError)]

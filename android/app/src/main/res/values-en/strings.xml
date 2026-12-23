@@ -3,9 +3,11 @@
      change the iOS strings and run the script. Locale: en. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource">
     <string name="a_little_practice_every_day">A little practice, every day</string>
+    <string name="a_month">%1$s a month</string>
     <string name="a_network_connection_is_required_for_contextual_translation">A network connection is required for contextual translation.</string>
     <string name="a_short_round_from_your_saved_expressions">A short round from your saved expressions.</string>
     <string name="a_subtitle_segment_is_missing_timestamps">A subtitle segment is missing timestamps.</string>
+    <string name="a_year">%1$s a year</string>
     <string name="about_book">About book</string>
     <string name="about_d_min">about %1$d min</string>
     <string name="about_the_author">About the author</string>
@@ -129,6 +131,7 @@
     <string name="check_files_again">Check files again</string>
     <string name="check_in">check in %1$s</string>
     <string name="check_is_due">check is due</string>
+    <string name="check_the_purchase_again">Check the purchase again</string>
     <string name="check_the_track_order_drag_rows_to_reorder">Check the track order. Drag rows to reorder.</string>
     <string name="check_your_operator_sign_in_or_try_another_search">Check your operator sign-in or try another search.</string>
     <string name="checking_alignment">Checking alignment</string>
@@ -194,6 +197,8 @@
     <string name="contextual_translation_timed_out_try_again">Contextual translation timed out. Try again.</string>
     <string name="contextual_translation_was_cancelled">Contextual translation was cancelled.</string>
     <string name="contextual_translation_with_notes_on_grammar_and_word_use">Contextual translation with notes on grammar and word use. The first 100 requests are free.</string>
+    <string name="contextual_translations">Contextual translations</string>
+    <string name="contextual_translations_this_month">Contextual translations this month</string>
     <string name="continue_">Continue</string>
     <string name="continue_from_your_saved_place">Continue from your saved place</string>
     <string name="continue_learning">Continue learning</string>
@@ -340,7 +345,8 @@
     <string name="forward_10_seconds">Forward 10 seconds</string>
     <string name="free">Free</string>
     <string name="free_books">Free books</string>
-    <string name="free_books_used">Free books used</string>
+    <string name="free_limits_used">Free limits used</string>
+    <string name="free_trial_days_d">Free trial, days: %1$d</string>
     <string name="full_text">Full text</string>
     <string name="future_day">Future day</string>
     <string name="generate_alignment">Generate alignment</string>
@@ -438,6 +444,7 @@
     <string name="loading_catalog">Loading catalog…</string>
     <string name="loading_exams">Loading exams…</string>
     <string name="loading_transcript">Loading transcript…</string>
+    <string name="manage_subscription">Manage subscription</string>
     <string name="manual_change">Manual change</string>
     <string name="mark_as_known">Mark as known</string>
     <string name="mark_as_learnt">Mark as learnt</string>
@@ -460,6 +467,8 @@
     <string name="move_to_next_level">Move to next level</string>
     <string name="moved_on_d">Moved on · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later.</string>
+    <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 contextual translations, explanations and questions a month.</string>
+    <string name="n_100_contextual_translations_explanations_and_questions_for">100 contextual translations, explanations and questions, for all time.</string>
     <string name="n_1_choose_files">1. Choose files</string>
     <string name="n_1_sign_in_with_google">1. Sign in with Google</string>
     <string name="n_2_apple_language_pack">2. Apple language pack</string>
@@ -488,6 +497,7 @@
     <string name="next_repeat_in">Next repeat in %1$s.</string>
     <string name="next_task">Next task</string>
     <string name="night_sky">Night sky</string>
+    <string name="no_active_premium_subscription_was_found_for_this_apple">No active Premium subscription was found for this Apple Account.</string>
     <string name="no_activity">No activity</string>
     <string name="no_books_available_please_try_again_later">No books available. Please try again later.</string>
     <string name="no_books_found">No books found</string>
@@ -552,6 +562,7 @@
     <string name="overall_translation">Overall translation</string>
     <string name="own_books">Own books</string>
     <string name="own_books_with_audio_and_text_are_synchronized_for_you">Own books with audio and text are synchronized for you.</string>
+    <string name="paid_until">Paid until</string>
     <string name="parallel_text">Parallel text</string>
     <string name="part_d_of_d">Part %1$d of %2$d</string>
     <string name="part_of">Part of: %1$s</string>
@@ -682,6 +693,7 @@
     <string name="restore">Restore</string>
     <string name="restore_failed">Restore failed</string>
     <string name="restore_library">Restore library</string>
+    <string name="restore_purchases">Restore purchases</string>
     <string name="restore_saved_details_and_learning_progress">Restore saved details and learning progress</string>
     <string name="restores_book_and_chapter_progress_playback_positions">Restores book and chapter progress, playback positions, dictionary details, learning levels, settings and prompts. Matching saved states are replaced; unrelated books and dictionary entries are kept.</string>
     <string name="restores_saved_details_and_learning_progress_for_matching">Restores saved details and learning progress for matching entries. Other entries stay in the dictionary.</string>
@@ -826,6 +838,8 @@
     <string name="the_account_changed_refresh_and_try_again">The account changed. Refresh and try again.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">The account changed. Refresh the exam catalog.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">The analysis could not be saved. Your previous result is unchanged.</string>
+    <string name="the_app_store_did_not_confirm_this_purchase">The App Store did not confirm this purchase.</string>
+    <string name="the_app_store_is_unavailable_now_try_again_later">The App Store is unavailable now. Try again later.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">The automatic translation did not work. Try again or enter your own.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">The ⋮ button at the top: add or replace the book\'s text, audio or synchronization, and update phrase audio.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">The ✓ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied.</string>
@@ -844,6 +858,8 @@
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">The phrase is saved. It joins practice once it has a translation.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">The phrase is saved. Its translation will be added later.</string>
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">The provider may have processed this request. It will not be sent again automatically. Your allowance was released.</string>
+    <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.</string>
+    <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">The purchase is waiting for approval. Premium turns on after it is approved.</string>
     <string name="the_reader_dictionary_practice_youtube_videos_and_on_device">The reader, dictionary, practice, YouTube videos and on-device translation have no limits.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions.</string>
     <string name="the_report_was_not_sent_d_please_try_again">The report was not sent (%1$d). Please try again.</string>
@@ -854,6 +870,7 @@
     <string name="the_source_book_changed_refresh_the_catalog_before_trying">The source book changed. Refresh the catalog before trying again.</string>
     <string name="the_source_file_is_unavailable_try_again_later">The source file is unavailable. Try again later.</string>
     <string name="the_source_or_target_language_code_is_invalid">The source or target language code is invalid.</string>
+    <string name="the_subscription_renews_automatically_at_the_same_price">The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">The text or known words changed. Review the completion again.</string>
     <string name="the_transcript_changed_select_the_text_again">The transcript changed. Select the text again.</string>
     <string name="the_transcript_is_empty">The transcript is empty.</string>
@@ -880,6 +897,7 @@
     <string name="this_replaces_the_entire_audio_track_set_book_text_and">This replaces the entire audio track set. Book text and saved phrases stay. Playback starts from the beginning; synchronization, chapter completion and old phrase audio links are cleared.</string>
     <string name="this_round">This round</string>
     <string name="this_sentence_is_too_long_for_automatic_translation">This sentence is too long for automatic translation.</string>
+    <string name="this_subscription_was_bought_for_another_account_sign_in">This subscription was bought for another account. Sign in with that account to use it.</string>
     <string name="this_subtitle_language_is_not_supported_choose_another">This subtitle language is not supported. Choose another subtitle language in YouTube.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">This transcript has no timestamps. You can read and save phrases; synchronized scrolling requires SRT or WebVTT.</string>
     <string name="this_video_has_no_available_subtitles_or_is_a_live_video">This video has no available subtitles, or is a live video. Choose a recorded video with subtitles.</string>
@@ -984,6 +1002,7 @@
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">You have added all your free catalog books. Deleting a book does not free a place.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">You have added all your free own books. Deleting a book does not free a place.</string>
+    <string name="you_have_used_all_contextual_translations_for_this_month">You have used all contextual translations for this month. New ones start on the 1st.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">You have used all synchronization hours for this month. New hours start on the 1st.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">You have used today\'s questions. More tomorrow.</string>

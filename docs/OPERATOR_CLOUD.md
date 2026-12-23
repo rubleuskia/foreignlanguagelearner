@@ -25,7 +25,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 
 | Role | Who | Routes |
 | --- | --- | --- |
-| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial; the catalog and its imports, and alignment of own files, within the free book places (below) |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; the catalog and its imports, and alignment of own files, within the free book places (below) |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
 Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
@@ -33,8 +33,13 @@ Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is 
 counts when admitted and is given back if it fails or its outcome is unknown. The counter is keyed by a
 SHA-256 of the linked Google identity (`trial:{hash}` in the request table, no TTL), so deleting the account
 and signing in again does not reset it. A used-up trial answers `403 TRIAL_EXHAUSTED`; `GET /v1/me` returns
-`role` and, for a user, `trial: {limit, used, remaining}`. All trial users together are capped at
-`trialDailyLimit` (default 1000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`. The Cognito subject owns the operator's requests
+`role` and, for a user, `library.model_requests: {limit, used, remaining, resets_at}`. All trial users together are capped at
+`trialDailyLimit` (default 1000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`.
+
+With Premium the limit is `premiumRequests` (default 1000) per UTC calendar month on the same model, counted in
+`premiummonth:{yyyy-MM}:{hash}` apart from the trial; `resets_at` is the start of the next month and is absent for the trial. A used-up
+month answers `429 MONTHLY_LIMIT_REACHED`. When Premium ends, what is left of the trial applies again. All Premium users together
+have their own ceiling, `premiumDailyLimit` (default 5000) per UTC day, so free users cannot use it up. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
 **Free books and Premium.** A `user` may add `freeCatalogBooks` catalog books and `freePersonalBooks` own books
@@ -43,9 +48,10 @@ and data. Removing a user from the group takes effect on their next token (at mo
 unchanged on a retry). The account table keeps the book ids that took a place in `books:{catalog|personal}:{trial key}`,
 without a TTL: the same id never costs twice, and deleting a book in the app or recreating the account gives nothing back.
 A catalog book takes a place only when its result is ready; otherwise the answer is `409 BOOK_NOT_PREPARED`. Without a place the answer is `403 CATALOG_BOOK_LIMIT` or
-`403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`: `source`, `expires_at`) lifts both
-limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, personal_books}`,
-absent for operators. Nothing writes entitlements yet: purchases are the next stage. A `user` cannot refresh the catalog,
+`403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`) lifts both
+limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, personal_books, model_requests, purchases}`,
+absent for operators; `purchases` is absent until the App Store is configured. App Store purchases write the entitlement through
+`POST /v1/purchases/apple` and `POST /v1/purchases/apple/notifications`: see [purchases](PURCHASES.md). A `user` cannot refresh the catalog,
 start cloud alignment of catalog books, see unprepared ones or other people's jobs. For books imported on the device the own-book limit is
 enforced by the app asking first, since they never reach the server; the catalog limit and the limits on
 [aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits) are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
@@ -53,7 +59,7 @@ enforced by the app asking first, since they never reach the server; the catalog
 
 **Question quota.** Sentence questions (`POST /v1/sentence-questions`, kind `question`, see
 [PARALLEL_TEXT.md](PARALLEL_TEXT.md#4-backend-route-post-v1sentence-questions)) are model requests like the
-others, counted against the daily caps and the trial, and on top each person (operators included) may ask
+others, counted against the daily caps and the trial or the Premium month, and on top each person (operators included) may ask
 `questionDailyLimit` of them per UTC day (CDK context, default 30, 1..1000; Lambda env `QUESTION_DAILY_LIMIT`;
 Cloud Control may set it in the context). The counter is `askday:{UTC day}:{trial key}` in the request table
 (`used`, 48 h TTL), so a new account of the same person shares it. An exhausted quota answers

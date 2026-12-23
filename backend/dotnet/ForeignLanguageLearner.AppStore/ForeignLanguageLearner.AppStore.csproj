@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <ProjectReference Include="../ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
+    <EmbeddedResource Include="Resources/AppleRootCA-G3.cer" LogicalName="AppleRootCA-G3.cer" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.AppStore.Tests" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.PrivateCloud.Tests" />
+  </ItemGroup>
+</Project>

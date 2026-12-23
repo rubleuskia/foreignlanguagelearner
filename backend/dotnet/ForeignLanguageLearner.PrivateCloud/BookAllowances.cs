@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
@@ -17,27 +16,6 @@ internal enum BookShelf
     [JsonStringEnumMemberName("personal")] Personal,
 }
 
-/// <summary>Where a Premium entitlement comes from.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<EntitlementSource>))]
-internal enum EntitlementSource
-{
-    [JsonStringEnumMemberName("apple")] Apple,
-    [JsonStringEnumMemberName("google")] Google,
-    /// <summary>Given by the owner without a purchase.</summary>
-    [JsonStringEnumMemberName("grant")] Grant,
-}
-
-/// <summary>Premium of one person, <c>id=entitlement:{person key}</c> in the account table. Never expires as a record: an ended
-/// subscription is a past <c>expires_at</c>.</summary>
-internal sealed record PremiumEntitlement
-{
-    [JsonPropertyName("source"), JsonRequired] public required EntitlementSource Source { get; init; }
-    /// <summary>Unix seconds until which Premium is active.</summary>
-    [JsonPropertyName("expires_at"), JsonRequired] public required long ExpiresAt { get; init; }
-
-    public bool IsActive(long now) => ExpiresAt > now;
-}
-
 /// <summary>Free places used by one person on one shelf, <c>id=books:{shelf}:{person key}</c>.</summary>
 internal sealed record BookSlots
 {
@@ -52,24 +30,15 @@ internal sealed record BookLimits(int Catalog, int Personal)
 }
 
 /// <summary>
-/// Premium entitlements and free lifetime book places in the account table. Records are keyed by the person
+/// Free lifetime book places in the account table. Records are keyed by the person
 /// (<see cref="AccountAccess.TrialKey"/>), not the account, and have no TTL, so neither deleting a book nor recreating the account
 /// gives a place back. Books added with Premium take no free place.
 /// </summary>
 internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookLimits limits, TimeProvider clock)
 {
-    public async Task<PremiumEntitlement?> Entitlement(string person, CancellationToken cancellation) =>
-        await Read<PremiumEntitlement>(EntitlementId(person), cancellation);
+    public PremiumEntitlements Premium { get; } = new(client, table, clock);
 
-    public Task SetEntitlement(string person, PremiumEntitlement entitlement, CancellationToken cancellation) =>
-        client.PutItemAsync(new PutItemRequest
-        {
-            TableName = table,
-            Item = new DynamoItem(CloudDynamo.Item(entitlement, PrivateCloudJson.Storage)) { ["id"] = S(EntitlementId(person)) },
-        }, cancellation);
-
-    public async Task<bool> IsPremium(string person, CancellationToken cancellation) =>
-        (await Entitlement(person, cancellation))?.IsActive(clock.GetUtcNow().ToUnixTimeSeconds()) == true;
+    public async Task<bool> IsPremium(string person, CancellationToken cancellation) => await Premium.ActiveUntil(person, cancellation) is not null;
 
     public async Task<AllowanceStatus> Status(string person, BookShelf shelf, CancellationToken cancellation)
     {
@@ -122,7 +91,6 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
         return result.Item is { Count: > 0 } item ? CloudDynamo.Item<T>(item, PrivateCloudJson.Storage) : null;
     }
 
-    private static string EntitlementId(string person) => $"entitlement:{person}";
     private static string SlotsId(string person, BookShelf shelf) => $"books:{PrivateCloudJson.Name(shelf)}:{person}";
     private static DynamoItem Key(string id) => new() { ["id"] = S(id) };
     private static AttributeValue S(string value) => new() { S = value };

@@ -88,12 +88,11 @@ quotas. Stage one is complete only when the operator can sign in, translate/expl
 audio, inspect diagnostics and receive an exercised monitoring notification. Deployment alone is
 not acceptance. Keep created resources for use; cleanup remains an explicit operator choice.
 
-## Stage 2 — paid service (not implemented)
+## Stage 2 — paid service (written, not deployed)
 
-Public accounts now go through the shared account backend on the operator stack (Google sign-in
-with a free trial, PR #148). A paid service is not in the code: the earlier subscription backend
-was removed unreleased. It has to be designed anew on top of the shared account backend, covering
-App Store products, purchase verification, per-account allowances and their support/refund rules.
+Public accounts go through the shared account backend on the operator stack. Premium is sold there as an App Store subscription:
+purchase verification, notifications and entitlements are in the operator Lambda and stay off until `appleApiSecretArn` is set.
+See [purchases](PURCHASES.md). Refund support rules and Google Play purchases are still open.
 
 Keep the privileged operator identity separate from ordinary customers. Paid-service changes must
 not expose operator data or require destructive replacement of stage-one files or request history.

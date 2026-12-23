@@ -14,6 +14,7 @@ namespace ForeignLanguageLearner.PrivateCloud.Tests;
 public sealed class BookAllowancesTests
 {
     private static BookAllowances Create(LocalDynamo local, string table) => new(local.Client, table, new BookLimits(3, 3), TimeProvider.System);
+    private static PremiumPeriod Grant(long expiresAt) => new() { Source = EntitlementSource.Grant, Id = "gift", ExpiresAt = expiresAt, VerifiedAtMs = 0 };
     private static async Task<string> Refusal(Func<Task> action)
     {
         var error = await Assert.ThrowsAsync<CloudException>(action);
@@ -56,10 +57,10 @@ public sealed class BookAllowancesTests
         await using var local = new LocalDynamo();
         var allowances = Create(local, await local.Create("account", "id"));
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await allowances.SetEntitlement("person", new PremiumEntitlement { Source = EntitlementSource.Grant, ExpiresAt = now + 3600 }, default);
+        await allowances.Premium.Apply("person", Grant(now + 3600), default);
         foreach (var book in new[] { "a", "b", "c", "d" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
         Assert.Equal(0, (await allowances.Status("person", BookShelf.Catalog, default)).Used);
-        await allowances.SetEntitlement("person", new PremiumEntitlement { Source = EntitlementSource.Grant, ExpiresAt = now - 1 }, default);
+        await allowances.Premium.Apply("person", Grant(now - 1), default);
         Assert.False(await allowances.IsPremium("person", default));
         foreach (var book in new[] { "a", "b", "c" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
         Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => allowances.Claim("person", BookShelf.Catalog, "d", default)));

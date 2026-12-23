@@ -34,20 +34,22 @@ internal static class OperatorFunctions
         var request = new CloudRequest(source);
         try
         {
-            // Whitelisted free books are the only anonymous routes: first-run users open them before any sign-in.
+            // Anonymous routes: whitelisted free books, opened before any sign-in, and App Store notifications, which Apple signs.
             switch (request.Route)
             {
                 case "GET /v1/library/free-books":
                     return Respond(200, await Library().List(cancellation, FreeBooks()));
                 case "GET /v1/library/free-books/{id}/download":
                     return Respond(200, await Library().Download(request.Path("id"), cancellation, FreeBooks()));
+                case "POST /v1/purchases/apple/notifications":
+                    await (await PremiumSales.Open(Secrets, cancellation)).Notify(request.SingleStringField("signedPayload", 65_536, 60_000), cancellation);
+                    return Respond(200, new NotificationAccepted());
             }
             var repository = new OperatorRepository(Dynamo, Required("OPERATOR_TABLE"));
-            // Every signed-in user may translate, explain, ask about sentences and practise listening within the free trial; the operator
-            // group adds the whole library, exams and sync reports and admits model requests against its own daily limit instead of a trial.
+            // Every signed-in user may translate, explain, ask about sentences and practise listening within the free trial or the Premium month; the operator
+            // group adds the whole library, exams and sync reports and admits model requests against its own daily limit instead.
             var access = await AuthenticateAccount(request, cancellation);
             var owner = access.UserId;
-            var trial = access.IsOperator ? null : new TrialAllowance(access.TrialKey, Limit("TRIAL_REQUESTS", 100));
             return request.Route switch
             {
                 "GET /v1/health" => Respond(200, new HealthResponse()),
@@ -56,10 +58,10 @@ internal static class OperatorFunctions
                     UserId = owner, Role = access.IsOperator ? "operator" : "user",
                     Features = new OperatorFeatures(true,
                         access.IsOperator && (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true"),
-                    Trial = trial is null ? null : await TrialStatus(trial),
                     Library = access.IsOperator ? null : await LibraryStatus(),
                 }),
                 "POST /v1/library/personal-books" => Respond(200, await ClaimPersonalBook()),
+                "POST /v1/purchases/apple" => Respond(200, await ActivatePurchase()),
                 "GET /v1/library/books" => Respond(200, await RequireOperator(Library()).List(cancellation)),
                 "GET /v1/library/books/{id}/download" => Respond(200, await RequireOperator(Library()).Download(request.Path("id"), cancellation)),
                 "GET /v1/requests/{id}" => Respond(200, await Status(request.Path("id") ?? "")),
@@ -82,14 +84,22 @@ internal static class OperatorFunctions
             async Task<LibraryAllowance> LibraryStatus()
             {
                 var allowances = Allowances();
-                var entitlement = await allowances.Entitlement(access.TrialKey, cancellation);
-                var premium = entitlement?.IsActive(Now()) == true;
+                var premiumUntil = await allowances.Premium.ActiveUntil(access.TrialKey, cancellation);
                 return new LibraryAllowance
                 {
-                    Premium = premium, PremiumExpiresAt = premium ? entitlement!.ExpiresAt : null,
+                    Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil,
                     CatalogBooks = await allowances.Status(access.TrialKey, BookShelf.Catalog, cancellation),
                     PersonalBooks = await allowances.Status(access.TrialKey, BookShelf.Personal, cancellation),
+                    ModelRequests = await repository.Status(ModelRequests(premiumUntil is not null), cancellation),
+                    Purchases = PremiumSales.Offer(access.TrialKey),
                 };
+            }
+
+            async Task<PurchaseActivated> ActivatePurchase()
+            {
+                var signed = request.SingleStringField("signed_transaction", 65_536, 60_000);
+                await (await PremiumSales.Open(Secrets, cancellation)).Sync(access.TrialKey, signed, cancellation);
+                return new PurchaseActivated { Library = await LibraryStatus() };
             }
 
             async Task<PersonalBookAdmitted> ClaimPersonalBook()
@@ -101,10 +111,15 @@ internal static class OperatorFunctions
                 return new PersonalBookAdmitted { Id = claim.Id };
             }
 
-            async Task<TrialStatus> TrialStatus(TrialAllowance allowance)
+            ModelAllowance ModelRequests(bool premium) => premium
+                ? ModelAllowance.PremiumMonth(access.TrialKey, Limit("PREMIUM_REQUESTS", 1000), Now())
+                : ModelAllowance.Trial(access.TrialKey, Limit("TRIAL_REQUESTS", 100));
+
+            async Task<ModelAdmission> Admission(QuestionAllowance? question)
             {
-                var used = Math.Min(allowance.Limit, await repository.TrialUsed(allowance.Key, cancellation));
-                return new TrialStatus(allowance.Limit, used, allowance.Limit - used);
+                if (access.IsOperator) return new(Limit("DAILY_MODEL_LIMIT", 50), null, question);
+                var premium = await Allowances().IsPremium(access.TrialKey, cancellation);
+                return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 5000) : Limit("TRIAL_DAILY_LIMIT", 1000), ModelRequests(premium), question);
             }
             static IReadOnlySet<string> FreeBooks() => OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS"));
 
@@ -138,7 +153,7 @@ internal static class OperatorFunctions
                 var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(new OperatorSubmission(kind, payload)));
                 // A sentence question is a model request like the others and, on top, draws on the person's daily question quota.
                 var question = kind == "question" ? new QuestionAllowance(access.TrialKey, QuestionDailyLimit()) : null;
-                var admission = new ModelAdmission(trial is null ? Limit("DAILY_MODEL_LIMIT", 50) : Limit("TRIAL_DAILY_LIMIT", 1000), trial, question);
+                var admission = await Admission(question);
                 var (row, fresh) = await repository.Admit(owner, rawKey, fingerprint, Now(), admission, cancellation);
                 if (fresh)
                 {
@@ -147,8 +162,8 @@ internal static class OperatorFunctions
                     {
                         var model = await Provider(context, cancellation);
                         // The server chooses the model of translation kinds; exam assessments keep their contract's settings.
-                        // Trial requests run on the trial model (default the cheapest, gpt-5-nano).
-                        var chosen = trial is null ? TranslationText.DefaultModel : TrialModel();
+                        // Requests of users, free and Premium, run on the trial model (default the cheapest, gpt-5-nano).
+                        var chosen = access.IsOperator ? TranslationText.DefaultModel : TrialModel();
                         var (id, effort) = assessment is null
                             ? (chosen, TranslationProtocol.DefaultEffort(chosen))
                             : TranslationText.InferenceSettings(payload);

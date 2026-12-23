@@ -286,7 +286,7 @@ The interface defaults to Russian and can be switched to English in Settings wit
 - Local Activity dashboard with day/week/month views, language-scoped reading-word counts, distinct phrase advancements and level-4 completions, reading/listening wall time, charts, monthly activity calendar, current streak and recent transitions. Phrase/time history starts with the update, survives source deletion and is included in library-state backups; reading words reuse their existing first-learned dates. Statistics reuse a persistent derived snapshot and prepared reports; pull down from the top of Activity to refresh explicitly. A missing cache is built once, and the last-update timestamp remains visible.
 - XcodeGen project generation, XCTest unit/UI coverage, GitHub Actions CI, and manually triggered signed publishing.
 - Local subtitle alignment with normal and guided modes, diagnostics, review flags, SRT/WebVTT output, and manifest-driven sequential audiobook batch/rerun support.
-- Google account sign-in through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
+- Google account sign-in through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests, 1000 a month with Premium, or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
 - AWS implementations for optional temporary audio + TXT alignment jobs. The private operator
   variant is deployed for Polish up to 5 minutes. The anonymous public-test variant with per-job
   bearer capabilities, strict global admission limits and a 60-minute ceiling remains undeployed.
@@ -296,11 +296,12 @@ The interface defaults to Russian and can be switched to English in Settings wit
 There is one account backend, the deployed operator stack: any Google sign-in is a `user` with a free
 trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up),
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
-library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits, but
-nothing sells or writes it yet. The app has no personal
-OpenAI key, no subscription, StoreKit or Apple sign-in code; model requests go through the account
+library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
+gives 1000 model requests a month.
+Premium is an App Store subscription (StoreKit 2 in the app, verification and notifications in the operator Lambda), written and
+tested with stubs but not deployed and off until the App Store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
-removed before release without ever being deployed; a paid plan is to be designed on the shared backend.
+removed before release without ever being deployed.
 In-app alignment UI and real release acceptance remain future work.
 
 The normal build has the account backend endpoint and no analytics. Media, saved dictionary data and reading vocabulary remain local unless the user explicitly exports a dictionary file. Ordinary Apple Translation uses installed on-device language models for explicit translation, legacy pending recovery and untranslated imports. Contextual translation is opt-in. The default account route sends only selected text and bounded context through the account backend, within the free trial or the operator role. The app no longer ships the unreachable Wiktionary lookup or its exclusive SGJP morphology pack. Existing cached definitions and historical diagnostics remain readable and exportable; contextual lemmas use the existing OpenAI analysis. The private operator alignment backend is deployed but is not connected to iOS; the broader alignment variants retain their benchmark/deployment gates before public testing. Cloud sync, lock-screen controls, in-app alignment, arbitrary track editing after import, automatic TXT chapter detection, and gapless playback remain future work or are not yet established as shipped behavior. The resource menu supports replacing the complete audio set; synchronization attachment verifies current recordings rather than generating alignment.

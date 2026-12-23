@@ -3,9 +3,11 @@
      change the iOS strings and run the script. Locale: pl. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource">
     <string name="a_little_practice_every_day">Trochę ćwiczeń każdego dnia</string>
+    <string name="a_month">%1$s miesięcznie</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Tłumaczenie z kontekstem wymaga połączenia z siecią.</string>
     <string name="a_short_round_from_your_saved_expressions">Krótka runda z zapisanych wyrażeń.</string>
     <string name="a_subtitle_segment_is_missing_timestamps">Fragment napisów nie ma znaczników czasu.</string>
+    <string name="a_year">%1$s rocznie</string>
     <string name="about_book">O książce</string>
     <string name="about_d_min">około %1$d min</string>
     <string name="about_the_author">O autorze</string>
@@ -129,6 +131,7 @@
     <string name="check_files_again">Sprawdź pliki ponownie</string>
     <string name="check_in">sprawdzenie za %1$s</string>
     <string name="check_is_due">czas sprawdzić</string>
+    <string name="check_the_purchase_again">Sprawdź zakup ponownie</string>
     <string name="check_the_track_order_drag_rows_to_reorder">Sprawdź kolejność ścieżek. Przeciągnij wiersze, aby ją zmienić.</string>
     <string name="check_your_operator_sign_in_or_try_another_search">Sprawdź logowanie operatora lub zmień zapytanie.</string>
     <string name="checking_alignment">Sprawdzanie synchronizacji</string>
@@ -194,6 +197,8 @@
     <string name="contextual_translation_timed_out_try_again">Upłynął limit czasu tłumaczenia. Spróbuj ponownie.</string>
     <string name="contextual_translation_was_cancelled">Anulowano tłumaczenie z kontekstem.</string>
     <string name="contextual_translation_with_notes_on_grammar_and_word_use">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.</string>
+    <string name="contextual_translations">Tłumaczenia kontekstowe</string>
+    <string name="contextual_translations_this_month">Tłumaczenia kontekstowe w tym miesiącu</string>
     <string name="continue_">Kontynuuj</string>
     <string name="continue_from_your_saved_place">Kontynuuj od zapisanego miejsca</string>
     <string name="continue_learning">Kontynuuj naukę</string>
@@ -340,7 +345,8 @@
     <string name="forward_10_seconds">10 sekund do przodu</string>
     <string name="free">Za darmo</string>
     <string name="free_books">Darmowe książki</string>
-    <string name="free_books_used">Wykorzystane darmowe książki</string>
+    <string name="free_limits_used">Wykorzystane za darmo</string>
+    <string name="free_trial_days_d">Bezpłatny okres próbny, dni: %1$d</string>
     <string name="full_text">Pełny tekst</string>
     <string name="future_day">Przyszły dzień</string>
     <string name="generate_alignment">Wygeneruj synchronizację</string>
@@ -438,6 +444,7 @@
     <string name="loading_catalog">Wczytywanie katalogu…</string>
     <string name="loading_exams">Wczytywanie egzaminów…</string>
     <string name="loading_transcript">Wczytywanie transkrypcji…</string>
+    <string name="manage_subscription">Zarządzaj subskrypcją</string>
     <string name="manual_change">Zmiana ręczna</string>
     <string name="mark_as_known">Oznacz jako znane</string>
     <string name="mark_as_learnt">Oznacz jako nauczoną</string>
@@ -460,6 +467,8 @@
     <string name="move_to_next_level">Przenieś na następny poziom</string>
     <string name="moved_on_d">Postęp · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">Ścieżki MP3, M4A lub WAV w ZIP. Osobny TXT możesz dodać teraz lub później.</string>
+    <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.</string>
+    <string name="n_100_contextual_translations_explanations_and_questions_for">100 tłumaczeń kontekstowych, wyjaśnień i pytań na zawsze.</string>
     <string name="n_1_choose_files">1. Wybór plików</string>
     <string name="n_1_sign_in_with_google">1. Zaloguj się przez Google</string>
     <string name="n_2_apple_language_pack">2. Pakiet językowy Apple</string>
@@ -488,6 +497,7 @@
     <string name="next_repeat_in">Następna powtórka za %1$s.</string>
     <string name="next_task">Następne zadanie</string>
     <string name="night_sky">Nocne niebo</string>
+    <string name="no_active_premium_subscription_was_found_for_this_apple">Nie znaleziono aktywnej subskrypcji Premium dla tego konta Apple.</string>
     <string name="no_activity">Brak aktywności</string>
     <string name="no_books_available_please_try_again_later">Brak dostępnych książek. Spróbuj później.</string>
     <string name="no_books_found">Nie znaleziono książek</string>
@@ -552,6 +562,7 @@
     <string name="overall_translation">Tłumaczenie całej frazy</string>
     <string name="own_books">Własne książki</string>
     <string name="own_books_with_audio_and_text_are_synchronized_for_you">Własne książki z nagraniem i tekstem są synchronizowane za Ciebie.</string>
+    <string name="paid_until">Opłacone do</string>
     <string name="parallel_text">Tekst równoległy</string>
     <string name="part_d_of_d">Część %1$d z %2$d</string>
     <string name="part_of">Część zbioru: %1$s</string>
@@ -682,6 +693,7 @@
     <string name="restore">Przywróć</string>
     <string name="restore_failed">Nie udało się przywrócić</string>
     <string name="restore_library">Przywróć bibliotekę</string>
+    <string name="restore_purchases">Przywróć zakupy</string>
     <string name="restore_saved_details_and_learning_progress">Przywróć zapisane dane i postępy nauki</string>
     <string name="restores_book_and_chapter_progress_playback_positions">Przywraca postęp książek i rozdziałów, pozycje odtwarzania, szczegóły słownika, poziomy nauki, ustawienia i prompty. Pasujące dane zostaną zastąpione; pozostałe książki i wpisy słownika zostaną zachowane.</string>
     <string name="restores_saved_details_and_learning_progress_for_matching">Przywraca zapisane szczegóły i postęp nauki pasujących wpisów. Pozostałe wpisy zostają w słowniku.</string>
@@ -826,6 +838,8 @@
     <string name="the_account_changed_refresh_and_try_again">Konto się zmieniło. Odśwież i spróbuj ponownie.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Konto się zmieniło. Odśwież katalog egzaminów.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Nie udało się zapisać analizy. Poprzedni wynik się nie zmienił.</string>
+    <string name="the_app_store_did_not_confirm_this_purchase">App Store nie potwierdził tego zakupu.</string>
+    <string name="the_app_store_is_unavailable_now_try_again_later">App Store jest teraz niedostępny. Spróbuj później.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">Automatyczne tłumaczenie nie zadziałało. Spróbuj ponownie lub wpisz własne.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Przycisk ⋮ u góry: dodaj lub zastąp tekst, audio i synchronizację książki oraz zaktualizuj audio fraz.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Przycisk ✓ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
@@ -844,6 +858,8 @@
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">Fraza zapisana. Trafi do powtórek, gdy pojawi się tłumaczenie.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">Fraza zapisana. Tłumaczenie pojawi się później.</string>
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">Dostawca mógł już przetworzyć to zapytanie. Nie zostanie ono wysłane ponownie automatycznie. Zapytanie nie zostało odliczone od limitu.</string>
+    <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Zakup jest opłacony, ale jeszcze niepotwierdzony. Nie zapłacisz ponownie: sprawdź jeszcze raz za minutę.</string>
+    <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Zakup czeka na zatwierdzenie. Premium włączy się po zatwierdzeniu.</string>
     <string name="the_reader_dictionary_practice_youtube_videos_and_on_device">Czytanie, słownik, powtórki, filmy z YouTube i tłumaczenie na urządzeniu są bez ograniczeń.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">Zgłoszenie zawiera książkę i rozdział, tę pozycję, sąsiednie wiersze i czasy słów, prędkość odtwarzania oraz wersje aplikacji i urządzenia.</string>
     <string name="the_report_was_not_sent_d_please_try_again">Nie wysłano zgłoszenia (%1$d). Spróbuj ponownie.</string>
@@ -854,6 +870,7 @@
     <string name="the_source_book_changed_refresh_the_catalog_before_trying">Książka źródłowa się zmieniła. Odśwież katalog przed ponowną próbą.</string>
     <string name="the_source_file_is_unavailable_try_again_later">Plik źródłowy jest niedostępny. Spróbuj później.</string>
     <string name="the_source_or_target_language_code_is_invalid">Nieprawidłowy kod języka źródłowego lub docelowego.</string>
+    <string name="the_subscription_renews_automatically_at_the_same_price">Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w ustawieniach App Store najpóźniej dzień przed końcem okresu.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">Tekst lub znane słowa się zmieniły. Sprawdź ponownie oznaczenie przeczytania.</string>
     <string name="the_transcript_changed_select_the_text_again">Transkrypcja się zmieniła. Zaznacz frazę ponownie.</string>
     <string name="the_transcript_is_empty">Transkrypcja jest pusta.</string>
@@ -880,6 +897,7 @@
     <string name="this_replaces_the_entire_audio_track_set_book_text_and">Wszystkie ścieżki audio zostaną zastąpione. Tekst książki i frazy zostaną zachowane. Odtwarzanie zacznie się od początku; synchronizacja, oznaczenia rozdziałów i stare powiązania fraz z audio zostaną usunięte.</string>
     <string name="this_round">Ta runda</string>
     <string name="this_sentence_is_too_long_for_automatic_translation">To zdanie jest za długie do automatycznego tłumaczenia.</string>
+    <string name="this_subscription_was_bought_for_another_account_sign_in">Tę subskrypcję kupiono dla innego konta. Zaloguj się na nie, aby z niej korzystać.</string>
     <string name="this_subtitle_language_is_not_supported_choose_another">Ten język napisów nie jest obsługiwany. Wybierz inny język w YouTube.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">Ta transkrypcja nie ma znaczników czasu. Możesz czytać i zapisywać frazy; synchronizacja z audio wymaga SRT lub WebVTT.</string>
     <string name="this_video_has_no_available_subtitles_or_is_a_live_video">To wideo nie ma dostępnych napisów lub jest transmisją na żywo. Wybierz nagrane wideo z napisami.</string>
@@ -984,6 +1002,7 @@
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">Dodano już wszystkie darmowe książki z katalogu. Usunięcie książki nie zwalnia miejsca.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">Dodano już wszystkie darmowe własne książki. Usunięcie książki nie zwalnia miejsca.</string>
+    <string name="you_have_used_all_contextual_translations_for_this_month">Wykorzystano tłumaczenia kontekstowe na ten miesiąc. Nowe pojawią się 1. dnia miesiąca.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Wykorzystano wszystkie godziny synchronizacji w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">Wykorzystano dzisiejsze pytania. Jutro będą nowe.</string>

@@ -90,7 +90,10 @@ targets:
   ForeignLanguageLearnerTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/Unit]
+    sources:
+      - Tests/Unit
+      - path: Tests/StoreKit/Premium.storekit
+        buildPhase: resources
     dependencies:
       - target: ForeignLanguageLearner
       - package: ZIPFoundation
@@ -118,3 +121,12 @@ schemes:
         - ForeignLanguageLearnerUITests
     archive:
       config: Release
+  # Buys from Apple's local StoreKit testing instead of the App Store, with a stub of the account backend.
+  Premium StoreKit:
+    build:
+      targets:
+        ForeignLanguageLearner: all
+    run:
+      storeKitConfiguration: Tests/StoreKit/Premium.storekit
+      commandLineArguments:
+        --premium-storekit-fixture: true
