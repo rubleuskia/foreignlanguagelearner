@@ -13,6 +13,10 @@ struct ImportItemView: View {
     @State private var pickingFile = false
     @State private var importing = false
     @State private var errorMessage: String?
+    /// Names this new book to the account backend; a retry on the same screen does not use another free place.
+    @State private var claimID = UUID()
+    @State private var limit: LibraryLimit?
+    private let gate = PersonalBookGate.live
     @State private var splitIntoParts = false
     @State private var partMinutes = 10
     @State private var sourceLanguageCode = UserDefaults.standard.string(forKey: SourceLanguage.importKey) ?? "pl"
@@ -131,6 +135,11 @@ struct ImportItemView: View {
                                     duration: imported.duration, segments: imported.document.segments, parts: parts,
                                     sourceLanguageCode: language)
             item.readingVocabularyMigrationVersion = 1
+            do { try await gate.claim(claimID) }
+            catch {
+                try? FileManager.default.removeItem(at: MediaImportService.directory(for: imported.id))
+                throw error
+            }
             context.insert(item)
             do { try context.save() }
             catch {
@@ -139,6 +148,6 @@ struct ImportItemView: View {
                 throw error
             }
             dismiss()
-        } catch { errorMessage = error.localizedDescription }
+        } catch { limit = error as? LibraryLimit; errorMessage = error.localizedDescription }
     }
 }

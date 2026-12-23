@@ -9,17 +9,28 @@ using ForeignLanguageLearner.Cloud;
 
 namespace ForeignLanguageLearner.Books;
 
+/// <summary>
+/// The caller's right to import catalog books. The operator has no limit and may start cloud alignment; other accounts take a free
+/// place per book and get only books whose alignment is already prepared.
+/// </summary>
+internal interface ICatalogImportAccess
+{
+    bool IsOperator { get; }
+    /// <summary>Takes a place for the book, or throws when none is left. Repeating it for the same book is free.</summary>
+    Task Claim(string book, CancellationToken cancellation);
+}
+
 internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library)
 {
     internal const string Pipeline = "wl-chapters-v1";
     private readonly CatalogRepository catalog = new(dynamo, table);
 
     /// <summary>Handles a catalog route and returns its response document.</summary>
-    public async Task<object> Handle(CloudRequest request, CancellationToken cancellation)
+    public async Task<object> Handle(CloudRequest request, ICatalogImportAccess access, CancellationToken cancellation)
     {
         if (request.Route == "POST /v1/catalog/refresh")
-            return BookJobView.From(await AdmitRefresh(jobs, cancellation));
-        if (request.Route == "GET /v1/catalog/books") return await Page(request.Query("cursor"), cancellation);
+            return access.IsOperator ? BookJobView.From(await AdmitRefresh(jobs, cancellation)) : throw new CloudException("OPERATOR_REQUIRED", 403);
+        if (request.Route == "GET /v1/catalog/books") return await Page(request.Query("cursor"), access.IsOperator, cancellation);
         var id = request.Path("id") ?? "";
         if (!BookId().IsMatch(id)) throw new CloudException("NOT_FOUND", 404);
         var generation = await catalog.ActiveGeneration(cancellation) ?? throw new CloudException("NOT_FOUND", 404);
@@ -40,19 +51,29 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
                 return await jobs.Find(jobId, cancellation) is { } result ? BookJobView.From(result) : new NoImportJob(null);
             case "POST /v1/catalog/books/{id}/import":
                 var previous = await jobs.Find(jobId, cancellation);
-                var restart = previous is not null && previous.Status.IsTerminal() && !await HasResult(previous, cancellation);
+                var ready = previous is not null && await HasResult(previous, cancellation);
+                if (!access.IsOperator)
+                {
+                    // Cloud alignment of a catalog book is paid compute, so only the operator starts it; a refusal takes no place.
+                    if (!ready) throw new CloudException("BOOK_NOT_PREPARED", 409);
+                    await access.Claim(id, cancellation);
+                    return BookJobView.From(previous!);
+                }
+                var restart = previous is not null && previous.Status.IsTerminal() && !ready;
                 var title = string.Concat(book.Title.EnumerateRunes().Take(200).Select(rune => rune.ToString()));
-                return BookJobView.From(await jobs.AdmitCatalog(jobId, new CatalogAdmission
+                var admitted = await jobs.AdmitCatalog(jobId, new CatalogAdmission
                 {
                     Kind = BookJobKind.CatalogImport, Title = title, Language = "pl", CatalogId = id, SourceVersion = version, SourceBook = book,
                     Pipeline = Pipeline,
-                }, restart, cancellation));
+                }, restart, cancellation);
+                return BookJobView.From(admitted);
             default:
                 throw new CloudException("NOT_FOUND", 404);
         }
     }
 
-    private async Task<CatalogPage> Page(string? cursor, CancellationToken cancellation)
+    /// <summary>A page of the catalog; without <paramref name="unprepared"/> it holds only books with a finished import, so it may be short.</summary>
+    private async Task<CatalogPage> Page(string? cursor, bool unprepared, CancellationToken cancellation)
     {
         string? after = null;
         string? generation;
@@ -66,6 +87,11 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
         else generation = await catalog.ActiveGeneration(cancellation);
         if (generation is null) return new CatalogPage([], null);
         var (books, next) = await catalog.Page(generation, after, cancellation);
+        if (!unprepared)
+        {
+            var finished = await jobs.Finished(books.Select(book => ImportJobId(book.Id, book.SourceVersion)).ToArray(), cancellation);
+            books = books.Where(book => finished.Contains(ImportJobId(book.Id, book.SourceVersion))).ToArray();
+        }
         return new CatalogPage(books.Select(CatalogBookView.From).ToArray(), next is null ? null : $"{generation}:{next}");
     }
 

@@ -8,6 +8,10 @@ struct ContextualTranslationSettingsView: View {
     var body: some View {
         Form { Group {
             AccountSection()
+            Section {
+                NavigationLink { PremiumView() } label: { Label(AppLanguage.text("Premium and free books"), systemImage: "star") }
+                    .accessibilityIdentifier("settings.premium")
+            }
             Section("Interface language") {
                 Picker("Interface language", selection: $interfaceLanguage) {
                     Text("Русский").tag("ru")

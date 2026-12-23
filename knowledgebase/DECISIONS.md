@@ -2129,9 +2129,53 @@ the same backend. Sign in with Apple will be added to the same Cognito pool.
 Aligning the whole Wolne Lektury catalog (about 1800 hours of audio) is a one-off bulk job. It runs on a
 development Mac through `BookWorker catalog-align`, not through the Fargate queue: the same pipeline and archive
 format, CPU inference about nine times faster per process than the 2-vCPU task, and no Fargate spend (about
-$100 estimated for the catalog). The cloud worker stays for imports requested from the app. Running the queue
+$100 estimated for the catalog). The cloud worker's role is set by "Catalog books arrive aligned" below. Running the queue
 worker locally against AWS was rejected because the capacity controller starts Fargate for any live lease.
 Local results are published by writing the archive to the library bucket and the import job directly in its
 terminal success status, never `queued`, so no cloud compute is triggered and the app's existing import and
 download path is unchanged.
 
+## 2026-12-23 — Free tier: 3 catalog and 3 own books for life, counted by the server
+
+The first release sells "free locally, paid cloud" with one change to the study behind it: own books are limited too. A
+person may add 3 catalog books and 3 own books for free, ever; adding and deleting counts. Premium lifts both limits.
+
+- An own book is any imported audio, text or package. YouTube videos, new files for an existing book, the built-in free
+  book and restoring a backup are not counted.
+- A lifetime count is reliable only on the server and per person, so adding a book now needs Google sign-in and a
+  connection. A counter in the device Keychain was rejected: it starts again on every device. Guests keep the built-in
+  book, the tour and what they already have.
+- The server stores the ids of the books that took a place, not a number, so a lost response or a retry never costs a second
+  place. The key is the trial key, so a new account of the same person shares the count.
+- Books added with Premium take no free place. When Premium ends, books on the device stay.
+- Cloud alignment of own books was operator-only at first; it is open to every account since the decision below.
+
+These defaults for guests and what counts as an own book were chosen by the implementer and await the owner's
+confirmation.
+
+## 2026-12-23 — Catalog books arrive aligned; cloud alignment is for own uploads
+
+Decided by the owner: every new catalog book is added with its alignment already prepared by the local run. Adding a
+catalog book is then only a download of a finished package, the same for every user, and costs no compute. Cloud alignment
+exists for personal uploads, where nobody can prepare the result in advance.
+
+- A spending cap on catalog imports, considered earlier, is not needed once only prepared books are offered.
+- Books that a metadata refresh brings in or changes stay unavailable to ordinary accounts until a local run publishes them.
+- The server enforces it, not the app: for ordinary accounts the catalog list omits unprepared books and the import route
+  refuses them (`409 BOOK_NOT_PREPARED`) without taking a free place. Only the operator can start cloud alignment of a
+  catalog book.
+
+## 2026-12-23 — Every account can align its own books; adding a book is audio plus text
+
+Decided by the owner: ordinary accounts align their own files, 3 for free and more with the subscription. The owner proposed 10
+books a month but asked to keep a number the plan already had, and it had one: 20 audio hours a month. Hours also follow the
+compute cost, while one book can last 20 minutes or 50 hours.
+
+- The 3 free alignments are the 3 lifetime own-book places, not a second counter: an aligned book is an own book.
+- A failed alignment gives the place back. A book the learner deletes does not.
+- Added by the implementer as cost guards: one alignment at a time and 10 new requests a day per person.
+- The hours limit is checked before the start and the length is known after it, so the last book may pass the limit.
+  Measuring audio on the device was rejected as a limit, because the client could report anything.
+- Decided by the owner: the interface is about choosing audio and text. Uploading archives for new books is dropped, and
+  several audio files are selected directly. ZIP stays as the internal format of uploads and prepared books, and for adding
+  synchronization or word timings to a book already in the library.

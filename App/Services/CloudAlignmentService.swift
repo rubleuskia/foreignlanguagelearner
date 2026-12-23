@@ -7,6 +7,8 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
     let status: String
     let progress: Int
     let error_code: String?
+    /// Own files only: the id under which the book already holds its place.
+    var personal_book_id: UUID? = nil
     var created_at: Int? = nil
     var id: String { job_id }
     var terminal: Bool { ["succeeded", "succeeded_with_review", "failed"].contains(status) }
@@ -47,6 +49,7 @@ actor CloudAlignmentService {
     }
     deinit { session.invalidateAndCancel() }
     struct Jobs: Decodable { let jobs: [CloudAlignmentJob]; let cursor: String? }
+    private struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
     private struct Upload: Decodable { let url: URL; let headers: [String: String] }
     func request<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil,
                                         key: String? = nil, cursor: String? = nil) async throws -> T {
@@ -69,10 +72,10 @@ actor CloudAlignmentService {
             try await authentication.validate(lease)
         }
         if response.statusCode == 401 { throw AccountSessionError.signInRequired }
-        if response.statusCode == 403 { throw AccountSessionError.denied }
         guard response.statusCode == 200 else {
-            let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            let code = (value?["error"] as? [String: String])?["code"] ?? "HTTP_\(response.statusCode)"
+            let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error.code ?? "HTTP_\(response.statusCode)"
+            if let limit = LibraryLimit(code: code) { throw limit }
+            if response.statusCode == 403 { throw AccountSessionError.denied }
             throw CloudAlignmentFiles.invalid(Self.message(for: code))
         }
         return try JSONDecoder().decode(T.self, from: data)
@@ -87,15 +90,18 @@ actor CloudAlignmentService {
     }
     nonisolated static func message(for code: String) -> String {
         let text = switch code {
-        case "INPUT_TOO_LARGE": "The prepared ZIP exceeds 100 MB. Choose smaller files."
+        case "INPUT_TOO_LARGE": "Audio and text together exceed 100 MB. Choose smaller files."
         case "TRACK_LIMIT_EXCEEDED": "This book exceeds the current limit of 100 chapters."
+        case "ALIGNMENT_IN_PROGRESS": "Another book is being synchronized. Start this one when it is finished."
+        case "ALIGNMENT_DAILY_LIMIT": "Too many synchronization requests today. Try again tomorrow."
         case "SOURCE_CHANGED": "The source book changed. Refresh the catalog before trying again."
+        case "BOOK_NOT_PREPARED": "This book is not ready yet. Refresh the catalog and choose another one."
         case "SOURCE_UNAVAILABLE": "The source file is unavailable. Try again later."
         case "CHECKSUM_MISMATCH": "The uploaded file failed verification. Upload it again."
         case "RESULT_EXPIRED": "The result has expired. Create a new alignment."
         case "INVALID_TEXT": "Could not read the book text. Use matching UTF-8 TXT or EPUB."
         case "INVALID_AUDIO": "Could not decode the audio. Use valid MP3, M4A or WAV tracks."
-        case "INVALID_ARCHIVE": "The audio archive is invalid or damaged. Choose another ZIP."
+        case "INVALID_ARCHIVE": "The uploaded files are damaged. Choose them again."
         case "ALIGNMENT_FAILED", "INVALID_TIMINGS": "Could not align this book. Check that the narration matches the complete text."
         case "UPLOAD_NOT_FOUND": "The upload is incomplete. Upload the artifacts again."
         case "STATE_CHANGED", "INVALID_STATE": "The request changed. Refresh its status."

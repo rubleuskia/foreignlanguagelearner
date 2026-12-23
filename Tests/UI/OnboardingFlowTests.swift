@@ -67,16 +67,20 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(dockSteps, 4) // add, explain, copy, close; listen and sentence when available
     }
 
-    @MainActor func testWizardExplainsFourInputsAndKeepsCommitUnavailableWithoutFiles() {
+    @MainActor func testWizardPutsAudioWithTextFirstAndKeepsCommitUnavailableWithoutFiles() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
         app.buttons["library.upload"].tap()
-        for title in ["Book text", "Audio file", "Audio ZIP + separate text", "Complete book ZIP"] {
+        for title in ["Audio and text", "Book text", "Audio file"] {
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.exists)
         }
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ZIP")).firstMatch.exists)
         capture(app, name: "Import choices")
+        app.buttons["import.source.aligned"].tap()
+        XCTAssertTrue(app.buttons["alignment.create"].waitForExistence(timeout: 10))
+        app.navigationBars["Audio and text"].buttons["Done"].tap()
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Book text")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Choose TXT"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["import.check"].isEnabled)

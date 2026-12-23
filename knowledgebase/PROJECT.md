@@ -120,9 +120,10 @@ serverless controller wakes it from durable job state; Cloud Control pauses and
 drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md)
 and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
 
-Library → + → Cloud alignment accepts MP3/M4A/WAV or an audio ZIP plus matching UTF-8 TXT/EPUB.
-The native wizard validates and prepares a ZIP ≤100 MB, uploads privately to S3, submits queue
-intent separately, displays API stages and restores its draft/current request after relaunch.
+Library → + → Audio and text is the main way to add an own book: any signed-in account chooses one or several MP3/M4A/WAV
+files and a UTF-8 TXT/EPUB (≤100 MB together), and one button uploads and starts the alignment. Archives are not accepted
+from the learner. A free account uses its 3 own-book places, Premium has 20 audio hours a month; jobs are private per person.
+The app displays API stages and restores its draft/current request after relaunch.
 The owner-keyed DynamoDB/SQS/Fargate path uses one worker and durable leases, without the legacy
 five-minute duration cap. Input tracks join into one timeline; the generated book includes SRT
 and word timings and returns through the existing import wizard. This implementation needs a
@@ -220,7 +221,7 @@ Local and shared account/anonymous alignment accept the six lowercase source cod
 
 ## Purpose
 
-Foreign Language Learner is a native SwiftUI iPhone and iPad application for learning from spoken content. A learner imports local audio or video, or a ZIP containing a multi-track audiobook, reads matching full text and available per-track subtitles, selects words or phrases, saves them to a personal dictionary, and practices them later.
+Foreign Language Learner is a native SwiftUI iPhone and iPad application for learning from spoken content. A learner imports local audio or video, or the audio and text of a book, reads matching full text and available per-track subtitles, selects words or phrases, saves them to a personal dictionary, and practices them later.
 
 The project also contains a standalone local subtitle-aligner utility. It extracts reviewable UTF-8 sections from EPUB when needed, converts matching text and narration into timed SRT/WebVTT files and can batch an explicitly mapped multi-track book into an importable package.
 
@@ -266,7 +267,7 @@ Both readers present book pages with horizontal page turns and text wrapped to t
 The interface defaults to Russian and can be switched to English in Settings without changing the language of a book or dictionary entry. The chosen interface language is saved locally and included in library-state backups.
 
 
-- Progressive book onboarding: a unified import wizard accepts TXT-only, audio-only, raw audio ZIPs with optional external TXT, or complete packages. Books can be supplemented or updated through their resource menu with journaled file publication and database rollback. Unsynchronized books open full text directly; text position is independent of audio position. Contextual tutorial popovers, a guide, an isolated tutorial reset and a locally narrated original example support first use.
+- Progressive book onboarding: the import wizard offers audio with text (synchronized in the cloud), TXT only or audio only. Books can be supplemented or updated through their resource menu with journaled file publication and database rollback. Unsynchronized books open full text directly; text position is independent of audio position. Contextual tutorial popovers, a guide, an isolated tutorial reset and a locally narrated original example support first use.
 
 - Editorial Library (warm palette following the system light/dark appearance, serif headings, accent progress) that opens with the book being read and a Continue reading action, title search, reading filters and recent/title sorting. Opening a book shows an overview, read/new/studied word and saved-phrase statistics, and chapter/part progress before entering the reader. Continue preserves saved positions; chapter images inherit one book cover. Import accepts an uploaded image, a `cover` image in ZIP or one of six small bundled offline covers.
 
@@ -274,7 +275,7 @@ The interface defaults to Russian and can be switched to English in Settings wit
 
 - iOS 18+; Swift 6; SwiftUI; iPhone and iPad.
 - Local media library backed by SwiftData and Application Support files. Library offers portable state backups without book assets: reimport matching books on a new phone, then restore dictionary/reading and training progress, playback positions, settings and prompts, reconnecting phrase audio to the new local books. API credentials remain device-local.
-- Previewed raw ZIP and strict manifest-package audiobook import with 1–100 physical audio tracks, sequential/background audio playback, per-track seeking and timers, local progress, and crash recovery.
+- Previewed import of prepared audiobook packages (strict manifest) with 1–100 physical audio tracks, sequential/background audio playback, per-track seeking and timers, local progress, and crash recovery.
 - Audio and video playback with timed SRT/WebVTT transcript highlighting.
 - Plain TXT import for selectable, untimed text, including full-book reading that never invents track boundaries.
 - Native transcript selection and dictionary capture, with paint-only word/cue highlighting and a stable chapter/part chooser that can be scrolled while playback continues.
@@ -294,7 +295,9 @@ The interface defaults to Russian and can be switched to English in Settings wit
 
 There is one account backend, the deployed operator stack: any Google sign-in is a `user` with a free
 trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up),
-and the Cognito group `operator` adds library, exams, sync reports and alignment. The app has no personal
+3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
+library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits, but
+nothing sells or writes it yet. The app has no personal
 OpenAI key, no subscription, StoreKit or Apple sign-in code; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
 removed before release without ever being deployed; a paid plan is to be designed on the shared backend.

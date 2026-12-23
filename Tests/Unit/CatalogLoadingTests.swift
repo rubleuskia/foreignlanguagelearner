@@ -4,15 +4,21 @@ import XCTest
 
 final class CatalogLoadingTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
-    private func book(_ id: String) -> CatalogBook {
+    private func book(_ id: String, parent: String? = nil) -> CatalogBook {
         CatalogBook(id: id, title: id, language: "pl", author: "Author", genres: [], shelves: ["novels"],
-            coverURL: nil, duration: "1:00", chapterCount: 1, parentID: nil, parentTitle: nil,
+            coverURL: nil, duration: "1:00", chapterCount: 1, parentID: parent, parentTitle: parent,
             sourceURL: URL(string: "https://wolnelektury.pl/katalog/lektura/\(id)/")!, sourceVersion: "v1")
     }
     private func directory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+    @MainActor func testWorksOfAnUnpreparedCollectionStayOnTheShelves() throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let model = CatalogModel(browser: Browser(pages: []), cache: CatalogCache(directory: root), directory: root)
+        model.books = [book("collection"), book("inside", parent: "collection"), book("alone", parent: "not-offered")]
+        XCTAssertEqual(model.shelfBooks.map(\.id), ["collection", "alone"])
     }
     func testCacheRoundTripAndIsolationFromDifferentAPI() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
@@ -39,34 +45,34 @@ final class CatalogLoadingTests: XCTestCase {
         await cache.save(CatalogSnapshot(catalog: [book("saved")], catalogDate: date, readyDate: date))
         let browser = Browser(pages: [])
         let date = date
-        let model = CatalogModel(browser: browser, cache: CatalogCache(directory: root), directory: root, now: { date }, operatorAccess: { true })
+        let model = CatalogModel(browser: browser, cache: CatalogCache(directory: root), directory: root, now: { date }, catalogAccess: { true })
         await model.reload(force: false)
         XCTAssertEqual(model.books.map(\.id), ["saved"])
         let counts = await browser.counts()
         XCTAssertEqual(counts.0, 0); XCTAssertEqual(counts.1, 0)
         XCTAssertNil(model.error)
     }
-    /// Guests and ordinary accounts get the free shelf only; the operator catalog is neither requested nor shown from cache.
-    @MainActor func testWithoutOperatorAccessOnlyReadyBooksAreShownAndTheCatalogIsNotRequested() async throws {
+    /// Guests get the free shelf only; the catalog is neither requested nor shown from cache.
+    @MainActor func testWithoutCatalogAccessOnlyReadyBooksAreShownAndTheCatalogIsNotRequested() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
         let cache = CatalogCache(directory: root)
         await cache.save(CatalogSnapshot(catalog: [book("saved")], catalogDate: date, readyDate: nil))
         let free = LibraryBook(id: "free", title: "Free", language: "pl", bytes: 1, sha256: "a")
         let browser = Browser(pages: [.success(CatalogPage(books: [book("remote")], cursor: nil))], ready: [free])
         let date = date
-        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, operatorAccess: { false })
+        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, catalogAccess: { false })
         await model.reload()
-        XCTAssertFalse(model.hasOperatorAccess)
+        XCTAssertFalse(model.hasCatalogAccess)
         XCTAssertEqual(model.books.map(\.id), ["free"])
         XCTAssertNil(model.error)
         let counts = await browser.counts()
-        XCTAssertEqual(counts.0, 0, "the catalog route answers only operators")
+        XCTAssertEqual(counts.0, 0, "the catalog route answers only signed-in accounts")
         XCTAssertEqual(counts.1, 1)
     }
     @MainActor func testCancelledRequestIsNotShownAsAnError() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
         let model = CatalogModel(browser: Browser(pages: [.failure(URLError(.cancelled))], failReady: true),
-            cache: CatalogCache(directory: root), directory: root, operatorAccess: { true })
+            cache: CatalogCache(directory: root), directory: root, catalogAccess: { true })
         await model.reload()
         XCTAssertNil(model.error)
         XCTAssertTrue(URLError(.cancelled).isCancellation)
@@ -80,7 +86,7 @@ final class CatalogLoadingTests: XCTestCase {
         let old = date.addingTimeInterval(-7200), date = date
         await cache.save(CatalogSnapshot(catalog: [book("saved")], catalogDate: old, readyDate: old))
         let model = CatalogModel(browser: Browser(pages: [.failure(URLError(.notConnectedToInternet))], failReady: true),
-            cache: cache, directory: root, now: { date }, operatorAccess: { true })
+            cache: cache, directory: root, now: { date }, catalogAccess: { true })
         await model.reload(force: false)
         XCTAssertEqual(model.books.map(\.id), ["saved"])
         XCTAssertNotNil(model.error); XCTAssertNotNil(model.legacyError)
@@ -93,7 +99,7 @@ final class CatalogLoadingTests: XCTestCase {
         let browser = Browser(pages: [.success(.init(books: [book("first")], cursor: "next")),
             .success(.init(books: [book("second")], cursor: nil))], gate: gate,
             ready: [LibraryBook(id: "ready", title: "Ready", language: "pl", bytes: 1, sha256: "hash", author: "Author")])
-        let model = CatalogModel(browser: browser, cache: cache, directory: root, operatorAccess: { true })
+        let model = CatalogModel(browser: browser, cache: cache, directory: root, catalogAccess: { true })
         let loading = Task { await model.reload() }
         await gate.waitUntilEntered()
         XCTAssertTrue(model.books.contains { $0.id == "first" })
@@ -117,7 +123,7 @@ final class CatalogLoadingTests: XCTestCase {
         await cache.save(CatalogSnapshot(catalog: [book("old")], catalogDate: date, readyDate: date))
         let browser = Browser(pages: [.success(.init(books: [book("new")], cursor: "next")),
             .success(.init(books: [], cursor: nil))], gate: gate)
-        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, operatorAccess: { true })
+        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, catalogAccess: { true })
         let loading = Task { await model.reload() }
         await gate.waitUntilEntered()
         XCTAssertEqual(model.books.map(\.id), ["old"])
@@ -131,7 +137,7 @@ final class CatalogLoadingTests: XCTestCase {
         let cache = CatalogCache(directory: root)
         let browser = Browser(pages: [.success(.init(books: [book("partial")], cursor: "next")),
             .failure(URLError(.networkConnectionLost))])
-        let model = CatalogModel(browser: browser, cache: cache, directory: root, operatorAccess: { true })
+        let model = CatalogModel(browser: browser, cache: cache, directory: root, catalogAccess: { true })
         await model.reload()
         XCTAssertEqual(model.books.map(\.id), ["partial"])
         XCTAssertNotNil(model.error)
@@ -144,7 +150,7 @@ final class CatalogLoadingTests: XCTestCase {
         let cache = CatalogCache(directory: root), date = date
         await cache.save(CatalogSnapshot(catalog: [book("removed")], catalogDate: date, readyDate: date))
         let browser = Browser(pages: [.success(.init(books: [], cursor: nil))])
-        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, operatorAccess: { true })
+        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, catalogAccess: { true })
         await model.reload()
         await model.reload(force: false)
         XCTAssertTrue(model.books.isEmpty)

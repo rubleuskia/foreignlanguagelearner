@@ -4,55 +4,46 @@ import UniformTypeIdentifiers
 struct CloudAlignmentView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model = CloudAlignmentModel.shared
+    @State private var model = CloudAlignmentModel.current
     @State private var choosingAudio = true
     @State private var picking = false
     @State private var confirmingReset = false
     private let languages = ["en", "fr", "es", "de", "it", "pl"]
+    private let gate = PersonalBookGate.live
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Upload matching book audio and text to create synchronized subtitles and word timings.")
-                    Text("TXT or EPUB · MP3, M4A, WAV or audio ZIP · 100 MB maximum prepared ZIP")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Text(AppLanguage.text("Choose the recording and the text of one book. We synchronize them, so the text follows the voice."))
                 }
-                Section("1. Choose files") {
+                Section {
+                    fileRow(model.draft.audio.count > 1 ? AppLanguage.format("%d audio files", model.draft.audio.count) : model.draft.audio.first?.name,
+                            empty: "Choose audio", symbol: "headphones") { choosingAudio = true; picking = true }
+                        .accessibilityIdentifier("alignment.audio")
+                    fileRow(model.draft.textName, empty: "Choose text", symbol: "doc.text") { choosingAudio = false; picking = true }
+                        .accessibilityIdentifier("alignment.text")
+                } footer: {
+                    Text(AppLanguage.text("Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. Up to 100 MB together. The recording must match the text."))
+                }.disabled(model.locked || model.working)
+                Section {
                     TextField("Book title", text: $model.draft.title)
                         .accessibilityIdentifier("alignment.title")
-                    Picker("Source language", selection: $model.draft.language) {
+                    Picker("Book language", selection: $model.draft.language) {
                         ForEach(languages, id: \.self) { Text(SourceLanguage.name(for: $0)).tag($0) }
                     }
-                    Button(model.draft.audioName ?? AppLanguage.text("Choose audio or audio ZIP")) {
-                        choosingAudio = true; picking = true
-                    }.accessibilityIdentifier("alignment.audio")
-                    Button(model.draft.textName ?? AppLanguage.text("Choose TXT or EPUB")) {
-                        choosingAudio = false; picking = true
-                    }.accessibilityIdentifier("alignment.text")
-                    Text("ZIP tracks are joined in filename order (1, 2, 10). Use matching, complete narration and text.")
-                        .font(.footnote).foregroundStyle(.secondary)
                 }.disabled(model.locked || model.working)
-                Section("2. Upload artifacts") {
-                    if let bytes = model.draft.packageBytes { Text(AppLanguage.format("Prepared ZIP: %.1f MB", Double(bytes) / 1_000_000)) }
-                    if let job = model.draft.job, job.status != "awaiting_upload" {
-                        Label("Artifacts uploaded", systemImage: "checkmark.circle")
+                Section {
+                    if let job = model.draft.job, !["awaiting_upload", "uploaded"].contains(job.status) {
+                        CloudAlignmentStatus(job: job, service: model.service)
+                        if job.status == "failed" { Button(AppLanguage.text("Try again")) { Task { await model.retry() } }.disabled(model.working) }
                     } else {
-                        Button("Upload artifacts") { Task { await model.upload() } }
-                            .disabled(!model.canUpload || model.working)
-                            .accessibilityIdentifier("alignment.upload")
+                        Button(AppLanguage.text("Create synchronized book")) { Task { await model.submit() } }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .disabled(!model.canSubmit || model.working)
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("alignment.create")
                     }
-                }
-                Section("3. Generate alignment") {
-                    if let job = model.draft.job {
-                        if job.status == "uploaded" {
-                            Button("Generate alignment") { Task { await model.start() } }
-                                .buttonStyle(.borderedProminent).disabled(model.working)
-                                .accessibilityIdentifier("alignment.generate")
-                        } else if job.status != "awaiting_upload" {
-                            CloudAlignmentStatus(job: job, service: model.service)
-                        }
-                    } else { Text("Upload both artifacts first.").foregroundStyle(.secondary) }
                 }
                 if model.working { ProgressView(AppLanguage.text(model.activity)) }
                 if let error = model.error ?? model.statusError {
@@ -62,7 +53,7 @@ struct CloudAlignmentView: View {
                     }
                 }
                 if !model.jobs.isEmpty {
-                    Section("Alignment requests") {
+                    Section(AppLanguage.text("Your synchronized books")) {
                         ForEach(model.jobs) { job in
                             NavigationLink {
                                 CloudAlignmentJobView(initial: job, service: model.service)
@@ -73,30 +64,50 @@ struct CloudAlignmentView: View {
                     }
                 }
                 Section {
-                    Button("New alignment") { confirmingReset = true }.disabled(model.working)
+                    Button(AppLanguage.text("Start another book")) { confirmingReset = true }.disabled(model.working)
                 } footer: { Text("You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.") }
             }
             .nativeForm()
-            .navigationTitle("Cloud alignment")
+            .navigationTitle(AppLanguage.text("Audio and text"))
+            .libraryLimitSheet($model.limit)
+            .task {
+                // A book already sent holds its place, so its status stays reachable with every place used.
+                if model.draft.job == nil { model.limit = await gate.obstacle() }
+            }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .fileImporter(isPresented: $picking, allowedContentTypes: choosingAudio
-                ? [.audio, .zip] : [.plainText, UTType(filenameExtension: "epub") ?? .data]) { result in
+                ? [.audio] : [.plainText, UTType(filenameExtension: "epub") ?? .data], allowsMultipleSelection: choosingAudio) { result in
                     switch result {
-                    case .success(let url): let audio = choosingAudio; Task { await model.select(url, audio: audio) }
+                    case .success(let urls):
+                        let audio = choosingAudio
+                        Task {
+                            if audio { await model.selectAudio(urls) }
+                            else if let url = urls.first { await model.selectText(url) }
+                        }
                     case .failure(let error): model.error = error.localizedDescription
                     }
                 }
-            .confirmationDialog("Start a new alignment?", isPresented: $confirmingReset, titleVisibility: .visible) {
-                Button("New alignment") { model.reset() }
+            .confirmationDialog(AppLanguage.text("Start another book?"), isPresented: $confirmingReset, titleVisibility: .visible) {
+                Button(AppLanguage.text("Start another book")) { model.reset() }
             } message: { Text("This clears the local draft. Submitted requests stay in the list.") }
             .onChange(of: model.draft.title) { model.saveFields() }
             .onChange(of: model.draft.language) { model.saveFields() }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 repeat {
-                    await model.refresh()
+                    if await gate.signedIn() { await model.refresh() }
                     do { try await Task.sleep(for: .seconds(5)) } catch { return }
                 } while !Task.isCancelled
+            }
+        }
+    }
+
+    private func fileRow(_ chosen: String?, empty: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Label(chosen ?? AppLanguage.text(empty), systemImage: symbol)
+                Spacer()
+                if chosen != nil { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) }
             }
         }
     }
@@ -138,7 +149,7 @@ private struct CloudAlignmentStatus: View {
         .sheet(item: $result, onDismiss: {
             if let downloadedURL { try? FileManager.default.removeItem(at: downloadedURL) }
             downloadedURL = nil
-        }) { BookImportView(suppliedArchive: $0.url) }
+        }) { BookImportView(suppliedArchive: $0.url, personalBookID: job.personal_book_id) }
     }
 }
 
@@ -152,7 +163,7 @@ private struct CloudAlignmentJobView: View {
     var body: some View {
         Form {
             if (latest ?? initial).status == "uploaded" {
-                Button("Generate alignment") {
+                Button(AppLanguage.text("Create synchronized book")) {
                     starting = true
                     Task {
                         defer { starting = false }

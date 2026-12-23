@@ -50,7 +50,7 @@ internal static class BookJobStatuses
 }
 
 /// <summary>
-/// Book job record, <c>owner=system</c>, <c>job_id={64 hex}</c> (see <see cref="BookRepository"/>). Fields set at creation are
+/// Book job record, <c>owner=system</c> or <c>owner=user-{person}</c>, <c>job_id={64 hex}</c> (see <see cref="BookRepository"/>). Fields set at creation are
 /// non-nullable; the others appear with the upload (<c>title</c>..<c>fingerprint</c>), the catalog admission (<c>kind</c>..<c>pipeline</c>),
 /// dispatch, leasing and completion.
 /// </summary>
@@ -74,6 +74,10 @@ internal sealed record BookJob
     [JsonPropertyName("sha256")] public string? Sha256 { get; init; }
     [JsonPropertyName("fingerprint")] public string? Fingerprint { get; init; }
     [JsonPropertyName("input_version")] public string? InputVersion { get; init; }
+    /// <summary>The app's UUID of the book (the idempotency key); it names the free place the book takes.</summary>
+    [JsonPropertyName("personal_book_id")] public string? PersonalBookId { get; init; }
+    /// <summary>Set when the alignment took a free book place instead of Premium hours.</summary>
+    [JsonPropertyName("free_place")] public bool? FreePlace { get; init; }
 
     // Catalog admission.
     [JsonPropertyName("kind")] public BookJobKind? Kind { get; init; }
@@ -94,10 +98,15 @@ internal sealed record BookJob
     /// <summary>The published archive; an empty map after a catalog import restart.</summary>
     [JsonPropertyName("result")] public BookArtifact? Result { get; init; }
     [JsonPropertyName("requires_review")] public bool? RequiresReview { get; init; }
+    /// <summary>Length of the aligned audio, as decoded by the worker.</summary>
+    [JsonPropertyName("audio_seconds")] public long? AudioSeconds { get; init; }
     [JsonPropertyName("catalog_count")] public int? CatalogCount { get; init; }
 
     [JsonIgnore] public BookJobKind EffectiveKind => Kind ?? BookJobKind.Upload;
 }
+
+/// <summary>One person's alignments: created this UTC day, Premium audio seconds finished this UTC month, and whether one is running.</summary>
+internal sealed record AlignmentUsage(int CreatedToday, long MonthSeconds, bool Running);
 
 internal sealed record BookJobEvent(
     [property: JsonPropertyName("status")] BookJobStatus Status,

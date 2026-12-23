@@ -109,9 +109,9 @@ struct ContentView: View {
                     .accessibilityIdentifier("library.settings")
 
                     Menu {
-                        Button("Add book", systemImage: "book") { showingBookImport = true }
-                        Button("Cloud alignment", systemImage: "cloud") { showingCloudAlignment = true }
+                        Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
                             .accessibilityIdentifier("library.cloud-alignment")
+                        Button("Add book", systemImage: "book") { showingBookImport = true }
                         Button("YouTube video", systemImage: "play.rectangle") { pendingYouTube = nil; pendingYouTubeURL = nil; showingYouTube = true }
                             .accessibilityIdentifier("library.youtube")
                     } label: { Label("Add material", systemImage: "plus") }

@@ -4,23 +4,23 @@ import UniformTypeIdentifiers
 
 struct BookImportView: View {
     enum Source: String, CaseIterable, Identifiable {
-        case text = "Book text", audio = "Audio file", tracks = "Audio ZIP + separate text", package = "Complete book ZIP"
+        case text = "Book text", audio = "Audio file"
         var id: Self { self }
         var detail: String {
             switch self {
             case .text: return "UTF-8 TXT. Read and save phrases now; add audio later."
             case .audio: return "Listen now; add book text later."
-            case .tracks: return "MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later."
-            case .package: return "Audio and text, with synchronization when the package includes it."
             }
         }
-        var symbol: String { self == .text ? "doc.text" : self == .audio ? "headphones" : "archivebox" }
+        var symbol: String { self == .text ? "doc.text" : "headphones" }
     }
     private enum FileChoice { case audio, text, archive, cover }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(ReadingVocabularyStore.self) private var vocabulary
+    /// A synchronized book prepared by the service, and the id under which it already holds its place.
     var suppliedArchive: URL? = nil
+    var personalBookID: UUID? = nil
     var libraryBook: LibraryBook? = nil
     var item: LearningItem? = nil
     var action: BookResourceAction? = nil
@@ -45,19 +45,25 @@ struct BookImportView: View {
     @State private var working = false
     @State private var error: String?
     @State private var work: Task<Void, Never>?
+    /// Names this new book to the account backend; kept for the whole wizard so a retry does not use another free place.
+    @State private var claimID = UUID()
+    @State private var limit: LibraryLimit?
+    private let gate = PersonalBookGate.live
+    private var addsPersonalBook: Bool { item == nil && libraryBook == nil }
     @State private var result: LearningItem?
     @State private var alreadyImported = false
     @State private var confirming = false
     @State private var legacyImport = false
+    @State private var aligning = false
     @State private var service = BookImportService()
     @State private var validator = BookSynchronizationValidator()
     @State private var wordPreview: VocabularyImportPreview?
     @State private var wordError: String?
     @State private var wordPreviewKey = ""
     private var previewKey: String { "\(preview?.id.uuidString ?? ""):\(selectedTranscript ?? ""):\(textURL?.absoluteString ?? ""):\(language)" }
-    private var hasPreviewText: Bool { selectedTranscript != nil || (usesArchive && textURL != nil) || preview?.tracks.contains(where: { $0.subtitleFilename != nil }) == true }
+    private var hasPreviewText: Bool { selectedTranscript != nil || preview?.tracks.contains(where: { $0.subtitleFilename != nil }) == true }
 
-    private var usesArchive: Bool { source == .tracks || source == .package || action == .synchronization }
+    private var usesArchive: Bool { suppliedArchive != nil || action == .synchronization }
     private var canCheck: Bool { usesArchive ? archiveURL != nil : audioURL != nil || textURL != nil }
     private var replacing: Bool {
         guard let item, let action else { return false }
@@ -91,6 +97,19 @@ struct BookImportView: View {
                     }
                 } else if step == 0 {
                     Section {
+                        Button { aligning = true } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(AppLanguage.text("Audio and text")).font(.headline).foregroundStyle(.primary)
+                                    Text(AppLanguage.text("Choose the recording and the text of one book. We synchronize them, so the text follows the voice."))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }.padding(.vertical, 6)
+                            } icon: { Image(systemName: "text.line.first.and.arrowtriangle.forward").foregroundStyle(.tint) }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("import.source.aligned")
+                    } header: { Text("What do you have?") }
+                    Section {
                         ForEach(Source.allCases) { value in
                             Button {
                                 audioURL = nil; textURL = nil; archiveURL = nil; title = ""
@@ -106,7 +125,7 @@ struct BookImportView: View {
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("import.source.\(value.id)")
                         }
-                    } header: { Text("What do you have?") } footer: {
+                    } header: { Text(AppLanguage.text("Only one of them")) } footer: {
                         Text("Start with text or audio. Add missing files to the same book later from its ⋮ menu.")
                     }
                     Section {
@@ -114,25 +133,16 @@ struct BookImportView: View {
                     }
                 } else if step == 1 {
                     Section {
-                        if action == .audio {
-                            Picker("Audio source", selection: $source) {
-                                Text("One audio file").tag(Source.audio)
-                                Text("Audio ZIP").tag(Source.tracks)
-                            }
-                        }
                         if usesArchive {
                             fileButton(archiveURL?.lastPathComponent ?? "Choose ZIP", choice: .archive)
                         } else {
                             if source == .audio { fileButton(audioURL?.lastPathComponent ?? "Choose audio", choice: .audio) }
-                            if action != .audio { fileButton(textURL?.lastPathComponent ?? (source == .audio ? "Add text (optional)" : "Choose TXT"), choice: .text) }
-                        }
-                        if usesArchive && action != .synchronization && action != .audio {
-                            fileButton(textURL?.lastPathComponent ?? "Add separate TXT (optional)", choice: .text)
+                            else { fileButton(textURL?.lastPathComponent ?? "Choose TXT", choice: .text) }
                         }
                     } header: { Text("Step 1 of 2 · Choose files") } footer: {
                         Text(AppLanguage.text(action == .synchronization
                             ? "Choose a complete synchronized book package made from the same recordings and text. Audio is checked in the displayed track order."
-                            : "Text: UTF-8 TXT under 10 MB. ZIP: up to 4 GiB and 100 MP3, M4A or WAV tracks. Synchronization is optional; SRT/VTT in raw ZIPs are not linked automatically."))
+                            : "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file."))
                     }
                     Button("Check files") { checkFiles() }
                         .disabled(!canCheck || working)
@@ -249,10 +259,13 @@ struct BookImportView: View {
                 Button("Cancel", role: .cancel) { }
             } message: { Text(action.map { AppLanguage.text(consequences($0)) } ?? "") }
             .sheet(isPresented: $legacyImport) { ImportItemView() }
+            .sheet(isPresented: $aligning) { CloudAlignmentView() }
+            .libraryLimitSheet($limit)
+            .task { if addsPersonalBook, personalBookID == nil { limit = await gate.obstacle() } }
             .task(id: previewKey) { await countWords() }
             .onAppear {
                 if let suppliedArchive, step == 0 {
-                    source = .package; archiveURL = suppliedArchive; step = 1
+                    archiveURL = suppliedArchive; step = 1
                     checkFiles()
                 }
                 #if DEBUG
@@ -268,7 +281,7 @@ struct BookImportView: View {
                 #endif
                 if let item, let action, step == 0 {
                     expectedRevision = item.resourceRevision; title = item.title; language = item.sourceLanguageCode
-                    source = action == .text ? .text : action == .audio ? .audio : .package
+                    source = action == .text ? .text : .audio
                     step = 1
                 }
             }
@@ -330,7 +343,7 @@ struct BookImportView: View {
                     return
                 }
                 _ = try VocabularyTokenizer.language(language)
-                let reviewed = try await service.vocabularyPreview(preview, transcriptPath: selectedTranscript, externalTranscript: usesArchive ? textURL : nil)
+                let reviewed = try await service.vocabularyPreview(preview, transcriptPath: selectedTranscript, externalTranscript: nil)
                 if hasPreviewText && action != .audio, reviewed.fingerprint != wordPreview?.fingerprint {
                     wordPreview = reviewed; wordPreviewKey = previewKey
                     throw ReadingVocabularyError.changed
@@ -338,7 +351,7 @@ struct BookImportView: View {
                 if item == nil { UserDefaults.standard.set(language, forKey: SourceLanguage.importKey) }
                 let prepared = try await service.prepare(preview, title: title, sourceLanguage: language,
                     orderedTracks: preview.tracks, transcriptPath: selectedTranscript,
-                    externalTranscript: usesArchive ? textURL : nil,
+                    externalTranscript: nil,
                     coverData: item == nil && coverSelection == "custom" ? coverData : nil,
                     useArchiveCover: item != nil || coverSelection == "archive")
                 let stagedWords = try await service.vocabularyPreview(prepared)
@@ -357,6 +370,7 @@ struct BookImportView: View {
                 } else {
                     let segments = prepared.tracks.isEmpty ? try TranscriptParser.parse(
                         String(contentsOf: prepared.stagedBookDirectory.appending(path: prepared.transcriptFilename), encoding: .utf8), extension: "txt").segments : []
+                    if addsPersonalBook { try await gate.claim(personalBookID ?? claimID); try Task.checkCancellation() }
                     try await service.movePreparedToLibrary(prepared)
                     pending = prepared
                     try Task.checkCancellation()
@@ -382,6 +396,7 @@ struct BookImportView: View {
                 }
             } catch {
                 if let pending { await service.rollback(pending) }
+                limit = error as? LibraryLimit
                 self.error = error.localizedDescription
             }
         }
@@ -392,7 +407,7 @@ struct BookImportView: View {
         let key = previewKey
         wordError = nil
         do {
-            let value = try await service.vocabularyPreview(preview, transcriptPath: selectedTranscript, externalTranscript: usesArchive ? textURL : nil)
+            let value = try await service.vocabularyPreview(preview, transcriptPath: selectedTranscript, externalTranscript: nil)
             try Task.checkCancellation()
             guard key == previewKey else { return }
             wordPreview = value; wordPreviewKey = key

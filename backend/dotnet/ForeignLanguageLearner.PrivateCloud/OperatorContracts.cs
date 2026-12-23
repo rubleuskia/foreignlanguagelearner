@@ -72,6 +72,36 @@ internal sealed record OperatorProfile
     [JsonPropertyName("role")] public required string Role { get; init; }
     [JsonPropertyName("features")] public required OperatorFeatures Features { get; init; }
     [JsonPropertyName("trial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TrialStatus? Trial { get; init; }
+    /// <summary>Premium and free book places; absent for operators, who have no limits.</summary>
+    [JsonPropertyName("library"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LibraryAllowance? Library { get; init; }
+}
+
+/// <summary>What an account may still add to its library. The limits do not apply while <c>premium</c> is true.</summary>
+internal sealed record LibraryAllowance
+{
+    [JsonPropertyName("premium")] public required bool Premium { get; init; }
+    /// <summary>Unix seconds; absent without an active Premium.</summary>
+    [JsonPropertyName("premium_expires_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PremiumExpiresAt { get; init; }
+    [JsonPropertyName("catalog_books")] public required AllowanceStatus CatalogBooks { get; init; }
+    [JsonPropertyName("personal_books")] public required AllowanceStatus PersonalBooks { get; init; }
+}
+
+/// <summary>A free lifetime book limit: places in all, taken (books deleted since included) and left.</summary>
+internal sealed record AllowanceStatus(
+    [property: JsonPropertyName("limit")] int Limit,
+    [property: JsonPropertyName("used")] int Used,
+    [property: JsonPropertyName("remaining")] int Remaining);
+
+/// <summary><c>POST /v1/library/personal-books</c>: the client's UUID of the book being added; a retry repeats it.</summary>
+internal sealed record PersonalBookClaim
+{
+    [JsonPropertyName("id"), JsonRequired] public required Guid Id { get; init; }
+}
+
+internal sealed record PersonalBookAdmitted
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("id")] public required Guid Id { get; init; }
 }
 
 /// <summary>Model requests of the free trial: the lifetime limit, those used (running ones included) and those left.</summary>

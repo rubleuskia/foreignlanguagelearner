@@ -83,7 +83,7 @@ public sealed class BookDispatchTests
             job => job with { LeaseToken = "old", LeaseUntil = repository.Now - 10, Attempts = BookRepository.MaxAttempts }, default);
         Assert.False(await Send(repository, queue, spent));
 
-        var draft = await repository.Create("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0c06", Input, default);
+        var draft = await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0c06", Input, null, default);
         Assert.False(await Send(repository, queue, draft));
         Assert.Empty(queue.Bodies);
 
@@ -122,8 +122,8 @@ public sealed class BookDispatchTests
 
     private static async Task<BookJob> Queued(BookRepository repository, string key)
     {
-        var row = await repository.Create(key, Input, default);
-        return await repository.Queue(await repository.MarkUploaded(row, "v", default), default);
+        var row = await repository.Create(BookRepository.Owner, key, Input, null, default);
+        return await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
     }
 
     private static Task<bool> Send(BookRepository repository, IAmazonSQS queue, BookJob job) =>

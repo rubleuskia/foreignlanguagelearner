@@ -98,9 +98,9 @@ internal sealed class BookWorker
         CancellationToken stopped)
     {
         var pointer = BookQueueMessage.Read(message.Body);
-        if (pointer.Owner != BookRepository.Owner || pointer.Bucket != bucket || pointer.JobId is not { } id || !BookRepository.IsHash(id))
+        if (pointer.Owner is not { } owner || !BookRepository.IsOwner(owner) || pointer.Bucket != bucket || pointer.JobId is not { } id || !BookRepository.IsHash(id))
             throw new InvalidDataException("Invalid queue pointer");
-        var row = await repository.Get(id, stopped);
+        var row = await repository.Find(owner, id, stopped) ?? throw new CloudException("NOT_FOUND", 404);
         if (row.Status.IsTerminal())
         {
             await Acknowledge();
@@ -139,10 +139,10 @@ internal sealed class BookWorker
                 ? await staging.StageBook(claim.SourceBook ?? throw new InvalidDataException("Missing DynamoDB record field source_book"),
                     scratch.FullName, Progress, cancellation)
                 : await DownloadInput(claim, scratch.FullName, cancellation);
-            var (file, review) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress, cancellation);
+            var (file, review, seconds) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress, cancellation);
             await Progress(BookJobStatus.Publishing, 95);
             var artifact = await Publish(current, kind, file, cancellation);
-            await repository.Succeed(current, artifact, review, cancellation);
+            await repository.Succeed(current, artifact, review, (long)Math.Ceiling(seconds), cancellation);
         }
         catch (CloudException error) when (TerminalErrors.Contains(error.Code) && !cancellation.IsCancellationRequested)
         {
@@ -226,7 +226,7 @@ internal sealed class BookWorker
         var id = row.JobId;
         var lease = row.LeaseToken ?? throw new InvalidDataException("Missing DynamoDB record field lease_token");
         var fromCatalog = kind == BookJobKind.CatalogImport;
-        var key = fromCatalog ? $"library/catalog-results/{id}/{lease}/book.book.zip" : $"books/{BookRepository.Owner}/{id}/{lease}/book.book.zip";
+        var key = fromCatalog ? $"library/catalog-results/{id}/{lease}/book.book.zip" : $"books/{row.Owner}/{id}/{lease}/book.book.zip";
         await using var stream = File.OpenRead(file);
         var hash = await SHA256.HashDataAsync(stream, cancellation);
         stream.Position = 0;

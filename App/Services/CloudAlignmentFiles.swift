@@ -6,6 +6,8 @@ enum CloudAlignmentFiles {
     static let maximumBytes = 100_000_000
     static let audioExtensions: Set<String> = ["mp3", "m4a", "wav"]
     static var root: URL { URL.applicationSupportDirectory.appending(path: "CloudAlignment", directoryHint: .isDirectory) }
+    /// Unfinished own books belong to the account that started them.
+    static func drafts(profile: String) -> URL { root.appending(path: "Drafts/\(profile)", directoryHint: .isDirectory) }
     struct Package: Sendable { let bytes: Int; let sha256: String }
     static func invalid(_ text: String) -> NSError {
         NSError(domain: "CloudAlignment", code: 1, userInfo: [NSLocalizedDescriptionKey: AppLanguage.text(text)])
@@ -20,20 +22,19 @@ enum CloudAlignmentFiles {
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
         let ext = source.pathExtension.lowercased()
-        guard (audio ? audioExtensions.union(["zip"]) : ["txt", "epub"]).contains(ext) else {
-            throw invalid(audio ? "Choose MP3, M4A, WAV or an audio ZIP." : "Choose UTF-8 TXT or EPUB.")
+        guard (audio ? audioExtensions : ["txt", "epub"]).contains(ext) else {
+            throw invalid(audio ? "Choose MP3, M4A or WAV files." : "Choose UTF-8 TXT or EPUB.")
         }
         let limit = audio ? maximumBytes : 10_000_000
         let size = try source.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
         guard size.isRegularFile == true, let bytes = size.fileSize, bytes > 0, bytes <= limit else {
-            throw invalid(audio ? "Audio or ZIP must be between 1 byte and 100 MB." : "Book text must be between 1 byte and 10 MB.")
+            throw invalid(audio ? "Audio must be between 1 byte and 100 MB." : "Book text must be between 1 byte and 10 MB.")
         }
         try initialize(directory)
         let name = "\(UUID().uuidString).\(ext)"
         let target = directory.appending(path: name)
         do {
             try copy(source, to: target, limit: limit)
-            if ext == "zip" { _ = try audioEntries(target) }
             if ext == "txt" {
                 let data = try Data(contentsOf: target)
                 guard let text = String(data: data, encoding: .utf8), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -65,54 +66,17 @@ enum CloudAlignmentFiles {
             try output.write(contentsOf: block)
         }
     }
-    static func audioEntries(_ url: URL) throws -> [Entry] {
-        let archive = try Archive(url: url, accessMode: .read)
-        let entries = Array(archive)
-        guard entries.count <= 1000, entries.reduce(UInt64(0), { $0 + $1.uncompressedSize }) <= 1_000_000_000 else {
-            throw invalid("Audio ZIP contains too many files or expands beyond 1 GB.")
-        }
-        var seen = Set<String>()
-        var tracks: [Entry] = []
-        for entry in entries {
-            let path = entry.path.hasSuffix("/") ? String(entry.path.dropLast()) : entry.path
-            try BookManifestValidator.validatePath(path)
-            guard entry.type != .symlink, seen.insert(BookManifestValidator.normalizedCollisionKey(path)).inserted else {
-                throw invalid("Audio ZIP contains unsafe or duplicate paths.")
-            }
-            if entry.type == .directory { continue }
-            let components = path.split(separator: "/")
-            if components.contains(where: { $0.hasPrefix(".") || $0 == "__MACOSX" }) { continue }
-            guard audioExtensions.contains(URL(fileURLWithPath: path).pathExtension.lowercased()) else {
-                throw invalid("Audio ZIP must contain only MP3, M4A or WAV tracks.")
-            }
-            tracks.append(entry)
-        }
-        guard !tracks.isEmpty, tracks.count <= 500 else { throw invalid("Choose a ZIP with 1–500 audio tracks.") }
-        return tracks.sorted {
-            $0.path.compare($1.path, options: [.numeric, .literal], locale: Locale(identifier: "en_US_POSIX")) == .orderedAscending
-        }
-    }
-    static func package(audio: String, text: String, directory: URL = root) throws -> Package {
+    /// Packs the audio files, in the given order, and the text into the ZIP the service expects.
+    static func package(audio: [String], text: String, directory: URL = root) throws -> Package {
         let temporary = directory.appending(path: "building-\(UUID())")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temporary) }
-        let source = directory.appending(path: audio)
         var names: [String] = []
-        if source.pathExtension == "zip" {
-            let archive = try Archive(url: source, accessMode: .read)
-            for (index, entry) in try audioEntries(source).enumerated() {
-                try Task.checkCancellation()
-                let ext = URL(fileURLWithPath: entry.path).pathExtension.lowercased()
-                let name = String(format: "audio-%04d.%@", index, ext)
-                let target = temporary.appending(path: name)
-                let crc = try archive.extract(entry, to: target)
-                guard crc == entry.checksum else { throw invalid("Audio ZIP is damaged.") }
-                names.append(name)
-            }
-        } else {
-            let name = "audio.\(source.pathExtension)"
-            try FileManager.default.copyItem(at: source, to: temporary.appending(path: name))
-            names = [name]
+        for (index, file) in audio.enumerated() {
+            try Task.checkCancellation()
+            let name = String(format: "audio-%04d.%@", index, URL(fileURLWithPath: file).pathExtension)
+            try FileManager.default.copyItem(at: directory.appending(path: file), to: temporary.appending(path: name))
+            names.append(name)
         }
         let textName = "text.\(URL(fileURLWithPath: text).pathExtension)"
         try FileManager.default.copyItem(at: directory.appending(path: text), to: temporary.appending(path: textName))
@@ -124,11 +88,11 @@ enum CloudAlignmentFiles {
             try Task.checkCancellation()
             try zip.addEntry(with: name, relativeTo: temporary, compressionMethod: .deflate)
             guard (try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= maximumBytes else {
-                throw invalid("The prepared ZIP exceeds 100 MB. Choose smaller files.")
+                throw invalid("Audio and text together exceed 100 MB. Choose smaller files.")
             }
         }
         let result = try inspect(output)
-        guard result.bytes <= maximumBytes else { throw invalid("The prepared ZIP exceeds 100 MB. Choose smaller files.") }
+        guard result.bytes <= maximumBytes else { throw invalid("Audio and text together exceed 100 MB. Choose smaller files.") }
         let final = directory.appending(path: "input.zip")
         if FileManager.default.fileExists(atPath: final.path) { try FileManager.default.removeItem(at: final) }
         try FileManager.default.moveItem(at: output, to: final)

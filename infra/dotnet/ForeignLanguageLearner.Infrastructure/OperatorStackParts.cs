@@ -100,6 +100,10 @@ internal static class OperatorEnvironment
         ["TRIAL_REQUESTS"] = options.TrialRequests.ToString(CultureInfo.InvariantCulture),
         ["TRIAL_DAILY_LIMIT"] = options.TrialDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["TRIAL_MODEL"] = options.TrialModel,
+        ["FREE_CATALOG_BOOKS"] = options.FreeCatalogBooks.ToString(CultureInfo.InvariantCulture),
+        ["FREE_PERSONAL_BOOKS"] = options.FreePersonalBooks.ToString(CultureInfo.InvariantCulture),
+        ["PREMIUM_ALIGNMENT_HOURS"] = options.PremiumAlignmentHours.ToString(CultureInfo.InvariantCulture),
+        ["ALIGNMENT_DAILY_LIMIT"] = options.AlignmentDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["QUESTION_DAILY_LIMIT"] = options.QuestionDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["OPERATOR_ALIGNMENT"] = options.AlignmentEnabled ? "true" : "false",
     };
@@ -111,7 +115,7 @@ internal sealed class OperatorHttpApi
     private static readonly (HttpMethod Method, string Path)[] Routes =
     [
         (HttpMethod.GET, "/v1/library/books"), (HttpMethod.GET, "/v1/library/books/{id}/download"), (HttpMethod.GET, "/v1/health"),
-        (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
+        (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/library/personal-books"), (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
         (HttpMethod.POST, "/v1/listening-choices"), (HttpMethod.POST, "/v1/sentence-questions"), (HttpMethod.GET, "/v1/requests/{id}"),
         (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
     ];

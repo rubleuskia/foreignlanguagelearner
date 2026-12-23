@@ -21,6 +21,14 @@ internal sealed record OperatorOptions
     public int TrialRequests { get; init; } = 100;
     /// <summary>Model requests of all trial users together per UTC day: a cost ceiling against a flood of new accounts.</summary>
     public int TrialDailyLimit { get; init; } = 1000;
+    /// <summary>Catalog books a person may add for free, for life; Premium has no limit.</summary>
+    public int FreeCatalogBooks { get; init; } = 3;
+    /// <summary>Own books a person may import for free, for life; Premium has no limit.</summary>
+    public int FreePersonalBooks { get; init; } = 3;
+    /// <summary>Audio hours of own files a person may align per UTC month with Premium.</summary>
+    public int PremiumAlignmentHours { get; init; } = 20;
+    /// <summary>Alignment requests each person may create per UTC day: bounds stored uploads and repeated failing alignments.</summary>
+    public int AlignmentDailyLimit { get; init; } = 10;
     public string TrialModel { get; init; } = "gpt-5-nano";
     /// <summary>Sentence questions each person (operators included) may ask per UTC day.</summary>
     public int QuestionDailyLimit { get; init; } = 30;
@@ -54,6 +62,10 @@ internal sealed class OperatorStack : Stack
         if (options.TrialRequests is < 1 or > 10000) throw new ArgumentException("trialRequests must be 1..10000");
         if (options.TrialDailyLimit is < 1 or > 100000) throw new ArgumentException("trialDailyLimit must be 1..100000");
         if (options.QuestionDailyLimit is < 1 or > 1000) throw new ArgumentException("questionDailyLimit must be 1..1000");
+        if (options.FreeCatalogBooks is < 1 or > 1000) throw new ArgumentException("freeCatalogBooks must be 1..1000");
+        if (options.FreePersonalBooks is < 1 or > 1000) throw new ArgumentException("freePersonalBooks must be 1..1000");
+        if (options.PremiumAlignmentHours is < 1 or > 1000) throw new ArgumentException("premiumAlignmentHours must be 1..1000");
+        if (options.AlignmentDailyLimit is < 1 or > 1000) throw new ArgumentException("alignmentDailyLimit must be 1..1000");
         // Kept in step with TranslationProtocol.ModelReasoning; the Lambda rejects any other model at start too.
         if (options.TrialModel is not ("gpt-5-nano" or "gpt-5-mini" or "gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
             throw new ArgumentException("trialModel must be a supported model");

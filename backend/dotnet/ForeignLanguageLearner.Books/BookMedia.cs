@@ -57,7 +57,7 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
 {
     private const int TextLimit = 10_000_000;
 
-    public async Task<(string File, bool Review)> Align(string archive, string root, BookPackage job,
+    public async Task<(string File, bool Review, double AudioSeconds)> Align(string archive, string root, BookPackage job,
         Func<BookJobStatus, int, Task> progress, CancellationToken cancellation)
     {
         await progress(BookJobStatus.Preparing, 15);
@@ -190,7 +190,7 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
         }), cancellation);
         var result = Path.Combine(root, "book.book.zip");
         ZipFile.CreateFromDirectory(package, result);
-        return (result, review);
+        return (result, review, audioDuration);
 
         void CopyIfPresent(string name, string target)
         {

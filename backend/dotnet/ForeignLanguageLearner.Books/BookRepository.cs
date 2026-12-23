@@ -11,7 +11,8 @@ using DynamoItem = System.Collections.Generic.Dictionary<string, Amazon.DynamoDB
 namespace ForeignLanguageLearner.Books;
 
 /// <summary>
-/// Jobs table: <see cref="BookJob"/> records (<c>owner=system</c>, <c>job_id={hash}</c>) and the controller's
+/// Jobs table: <see cref="BookJob"/> records (<c>owner=system</c> for the catalog and the operator, <c>owner=user-{person}</c> for
+/// other accounts' own files; <c>job_id={hash}</c>) and the controller's
 /// <see cref="CapacityControlRecord"/> (<c>owner=control</c>, <c>job_id=book-worker</c>); the <c>Recovery</c> index
 /// (<c>dispatch_state</c>, <c>ready_at</c>) holds jobs owed compute. <c>ready_at</c> is when a job is next owed a queue pointer:
 /// the lease expiry while a worker holds it, otherwise the end of the dispatch reservation taken by the last send (0 when none was
@@ -20,6 +21,10 @@ namespace ForeignLanguageLearner.Books;
 internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string table, TimeProvider clock)
 {
     public const string Owner = "system";
+    private const string PersonPrefix = "user-";
+    /// <summary>The partition of one person's own alignments.</summary>
+    public static string OwnerOf(string person) => PersonPrefix + person;
+    public static bool IsOwner(string? owner) => owner == Owner || owner?.StartsWith(PersonPrefix, StringComparison.Ordinal) == true;
     /// <summary>Largest uploaded input ZIP: the size the API signs for a client upload.</summary>
     public const long ArchiveLimit = 100_000_000;
 
@@ -41,24 +46,81 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     public const long RedispatchSeconds = 1800;
     public long Now => clock.GetUtcNow().ToUnixTimeSeconds();
 
-    public async Task<BookJob?> Find(string id, CancellationToken cancellation)
+    public Task<BookJob?> Find(string id, CancellationToken cancellation) => Find(Owner, id, cancellation);
+
+    public async Task<BookJob?> Find(string owner, string id, CancellationToken cancellation)
     {
-        var response = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = Key(id) }, cancellation);
+        var response = await dynamo.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = Key(owner, id) }, cancellation);
         return response.Item is { Count: > 0 } item ? Entity(item) : null;
     }
 
     public async Task<BookJob> Get(string id, CancellationToken cancellation) =>
         await Find(id, cancellation) ?? throw new CloudException("NOT_FOUND", 404);
 
-    public async Task<BookJobPage> Page(string? cursor, CancellationToken cancellation)
+    /// <summary>Which of these jobs (at most 100, the size of a catalog page) ended with a result.</summary>
+    public async Task<IReadOnlySet<string>> Finished(IReadOnlyList<string> ids, CancellationToken cancellation)
+    {
+        var finished = new HashSet<string>();
+        if (ids.Count == 0) return finished;
+        var pending = new Dictionary<string, KeysAndAttributes>
+        {
+            [table] = new()
+            {
+                Keys = ids.Select(Key).ToList(), ProjectionExpression = "job_id, #status", ExpressionAttributeNames = new() { ["#status"] = "status" },
+            },
+        };
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            if (attempt > 0) await Task.Delay(TimeSpan.FromMilliseconds(50 << attempt), cancellation);
+            var response = await dynamo.BatchGetItemAsync(new BatchGetItemRequest { RequestItems = pending }, cancellation);
+            foreach (var item in response.Responses?.GetValueOrDefault(table) ?? [])
+                if (item["status"].S == Status(BookJobStatus.Succeeded).S || item["status"].S == Status(BookJobStatus.SucceededWithReview).S)
+                    finished.Add(item["job_id"].S);
+            if (response.UnprocessedKeys is not { Count: > 0 } rest) return finished;
+            pending = rest;
+        }
+        // A shorter page would look like a complete one to the client.
+        throw new CloudException("SERVICE_BUSY", 503);
+    }
+
+    /// <summary>What one person has aligned lately. Failed jobs and jobs on a free place use no Premium hours.</summary>
+    public async Task<AlignmentUsage> Usage(string owner, CancellationToken cancellation)
+    {
+        var now = clock.GetUtcNow();
+        var today = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeSeconds();
+        var month = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var request = new QueryRequest
+        {
+            TableName = table, ConsistentRead = true, KeyConditionExpression = "#owner=:owner",
+            ExpressionAttributeNames = new() { ["#owner"] = "owner" }, ExpressionAttributeValues = new() { [":owner"] = S(owner) },
+        };
+        var created = 0;
+        long seconds = 0;
+        var running = false;
+        do
+        {
+            var page = await dynamo.QueryAsync(request, cancellation);
+            foreach (var job in (page.Items ?? []).Select(Entity))
+            {
+                if (job.CreatedAt >= today) created++;
+                running |= job.Status.IsDispatched();
+                var queued = job.History.FirstOrDefault(entry => entry.Status == BookJobStatus.Queued)?.At;
+                if (queued >= month && job.Status.IsSuccess() && job.FreePlace != true) seconds += job.AudioSeconds ?? 0;
+            }
+            request.ExclusiveStartKey = page.LastEvaluatedKey;
+        } while (request.ExclusiveStartKey is { Count: > 0 });
+        return new AlignmentUsage(created, seconds, running);
+    }
+
+    public async Task<BookJobPage> Page(string owner, string? cursor, CancellationToken cancellation)
     {
         if (cursor is { Length: > 0 } && !Hash().IsMatch(cursor)) throw new CloudException("INVALID_CURSOR");
         var response = await dynamo.QueryAsync(new QueryRequest
         {
             TableName = table, ConsistentRead = true, ScanIndexForward = false, Limit = 50,
             KeyConditionExpression = "#owner=:owner", ExpressionAttributeNames = new() { ["#owner"] = "owner" },
-            ExpressionAttributeValues = new() { [":owner"] = S(Owner) },
-            ExclusiveStartKey = cursor is { Length: > 0 } ? Key(cursor) : null,
+            ExpressionAttributeValues = new() { [":owner"] = S(owner) },
+            ExclusiveStartKey = cursor is { Length: > 0 } ? Key(owner, cursor) : null,
         }, cancellation);
         return new BookJobPage((response.Items ?? []).Select(item => BookJobView.From(Entity(item))).ToArray(),
             response.LastEvaluatedKey?.GetValueOrDefault("job_id")?.S);
@@ -68,21 +130,29 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     internal static string JobId(string owner, string key) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{owner}:{key}")));
 
-    /// <summary>Creates an upload job for an idempotency key, or returns the job the same declaration created before.</summary>
-    public async Task<BookJob> Create(string? key, JsonElement body, CancellationToken cancellation)
+    /// <summary>
+    /// Creates an upload job for an idempotency key, or returns the job the same declaration created before.
+    /// <paramref name="admit"/> runs only for a new job and refuses it by throwing.
+    /// </summary>
+    public async Task<BookJob> Create(string owner, string? key, JsonElement body, Func<Task>? admit, CancellationToken cancellation)
     {
         var declaration = Validate(body);
         if (!Guid.TryParseExact(key, "D", out var guid) || !string.Equals(guid.ToString("D"), key, StringComparison.OrdinalIgnoreCase))
             throw new CloudException("INVALID_IDEMPOTENCY_KEY");
-        var id = BookRepository.JobId(Owner, guid.ToString("D"));
+        var id = JobId(owner, guid.ToString("D"));
         var digest = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(declaration), spaced: true);
         var candidate = New(id, BookJobStatus.AwaitingUpload, 0) with
         {
             Title = declaration.Title, Language = declaration.Language, SizeBytes = declaration.SizeBytes, Sha256 = declaration.Sha256,
-            Fingerprint = digest,
+            Fingerprint = digest, Owner = owner, PersonalBookId = guid.ToString("D"),
         };
-        if (await Insert(candidate, cancellation)) return candidate;
-        var previous = await Get(id, cancellation);
+        var previous = await Find(owner, id, cancellation);
+        if (previous is null)
+        {
+            if (admit is not null) await admit();
+            if (await Insert(candidate, cancellation)) return candidate;
+            previous = await Find(owner, id, cancellation) ?? throw new CloudException("NOT_FOUND", 404);
+        }
         if (previous.Fingerprint != digest) throw new CloudException("IDEMPOTENCY_CONFLICT", 409);
         return previous;
     }
@@ -129,7 +199,9 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     public Task<BookJob> MarkUploaded(BookJob job, string inputVersion, CancellationToken cancellation) =>
         Change(job, BookJobStatus.Uploaded, 0, current => current with { InputVersion = inputVersion }, cancellation);
 
-    public Task<BookJob> Queue(BookJob job, CancellationToken cancellation) => Change(job, BookJobStatus.Queued, 5, null, cancellation);
+    /// <summary>Hands an uploaded job to the worker; <paramref name="freePlace"/> records that it holds a free book place.</summary>
+    public Task<BookJob> Queue(BookJob job, bool freePlace, CancellationToken cancellation) =>
+        Change(job, BookJobStatus.Queued, 5, current => current with { FreePlace = freePlace ? true : null }, cancellation);
 
     /// <summary>Reports worker progress and extends the lease.</summary>
     public Task<BookJob> Advance(BookJob job, BookJobStatus status, int progress, CancellationToken cancellation)
@@ -138,9 +210,9 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         return Change(job, status, progress, current => current with { LeaseUntil = until }, cancellation);
     }
 
-    public Task<BookJob> Succeed(BookJob job, BookArtifact artifact, bool review, CancellationToken cancellation) =>
+    public Task<BookJob> Succeed(BookJob job, BookArtifact artifact, bool review, long audioSeconds, CancellationToken cancellation) =>
         Change(job, review ? BookJobStatus.SucceededWithReview : BookJobStatus.Succeeded, 100,
-            current => current with { Result = artifact, RequiresReview = review, LeaseUntil = 0 }, cancellation);
+            current => current with { Result = artifact, RequiresReview = review, AudioSeconds = audioSeconds, LeaseUntil = 0 }, cancellation);
 
     public Task<BookJob> CompleteRefresh(BookJob job, int count, CancellationToken cancellation) =>
         Change(job, BookJobStatus.Succeeded, 100, current => current with { CatalogCount = count, LeaseUntil = 0 }, cancellation);
@@ -204,7 +276,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
 
     public Task Heartbeat(BookJob job, CancellationToken cancellation) => dynamo.UpdateItemAsync(new UpdateItemRequest
     {
-        TableName = table, Key = Key(job.JobId), UpdateExpression = "SET lease_until=:until, ready_at=:until",
+        TableName = table, Key = Key(job.Owner, job.JobId), UpdateExpression = "SET lease_until=:until, ready_at=:until",
         ConditionExpression = "lease_token=:token AND NOT (#s IN (:success, :review, :failed))",
         ExpressionAttributeNames = new() { ["#s"] = "status" },
         ExpressionAttributeValues = new()

@@ -39,9 +39,9 @@ struct CatalogView: View {
     @State private var genre: String?
     @State private var addingOwnBook = false
     private var filtered: [CatalogBook] {
-        model.books.filter { book in
+        (search.isEmpty ? model.shelfBooks : model.books).filter { book in
             let matches = search.isEmpty || "\(book.title) \(book.author)".localizedStandardContains(search)
-            return matches && (genre == nil || book.shelves.contains(genre!)) && (!search.isEmpty || book.parentID == nil)
+            return matches && (genre == nil || book.shelves.contains(genre!))
         }
     }
     var body: some View {
@@ -54,7 +54,7 @@ struct CatalogView: View {
                     NavigationLink(value: CatalogRoute.requests) { Label("Import requests", systemImage: "arrow.down.circle") }
                         .accessibilityIdentifier("catalog.requests")
                 }
-                if model.hasOperatorAccess {
+                if model.hasCatalogAccess {
                     ScrollView(.horizontal) {
                         HStack {
                             chip("All genres", id: nil)
@@ -62,13 +62,16 @@ struct CatalogView: View {
                         }
                     }.scrollIndicators(.hidden)
                 }
-                if !model.hasOperatorAccess {
-                    // Guests and ordinary accounts: the free shelf, no operator-only genres or errors.
+                if !model.hasCatalogAccess {
+                    // Guests: the free shelf, no catalog genres or errors.
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Free books").font(.title2.bold())
                         Text("Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         CatalogGrid(books: filtered)
+                        Text("Sign in with Google in Settings to open the whole catalog: 3 books are free.")
+                            .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                            .accessibilityIdentifier("catalog.sign-in-hint")
                         Button("Add your own book", systemImage: "plus") { addingOwnBook = true }
                             .nativeSecondaryAction()
                             .accessibilityIdentifier("catalog.add-own-book")
@@ -98,7 +101,7 @@ struct CatalogView: View {
                 }
                 if !model.loading && filtered.isEmpty {
                     ContentUnavailableView("No books found", systemImage: "books.vertical",
-                        description: Text(model.hasOperatorAccess ? "Check your operator sign-in or try another search." : "Try another search."))
+                        description: Text("Try another search."))
                 }
             }.padding()
         }
@@ -146,7 +149,7 @@ private struct CatalogGenreView: View {
     let id: String
     @State private var model = CatalogModel.shared
     private var title: String { CatalogView.shelves.first { $0.0 == id }?.1 ?? "Catalog" }
-    private var books: [CatalogBook] { model.books.filter { $0.parentID == nil && $0.shelves.contains(id) } }
+    private var books: [CatalogBook] { model.shelfBooks.filter { $0.shelves.contains(id) } }
     var body: some View { ScrollView { CatalogGrid(books: books).padding() }.navigationTitle(AppLanguage.text(title)).background(BookLibraryDesign.background) }
 }
 
@@ -202,6 +205,7 @@ struct CatalogDetailView: View {
                 }
             }.padding()
         }
+        .libraryLimitSheet($model.limit)
         .background(BookLibraryDesign.background).navigationTitle(book.title).navigationBarTitleDisplayMode(.inline)
         .task(id: book.id) {
             if book.chapters != nil { detail = book }

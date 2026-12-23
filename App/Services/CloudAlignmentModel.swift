@@ -2,12 +2,23 @@ import Foundation
 import Observation
 
 @MainActor @Observable final class CloudAlignmentModel {
-    static let shared = CloudAlignmentModel()
+    private static var opened: (profile: String, model: CloudAlignmentModel)?
+    /// The unfinished book of the active account; another account never sees it.
+    static var current: CloudAlignmentModel {
+        let profile = ProfileStorage.currentID
+        if let opened, opened.profile == profile { return opened.model }
+        let model = CloudAlignmentModel(directory: CloudAlignmentFiles.drafts(profile: profile))
+        opened = (profile, model)
+        return model
+    }
+    /// Audio files per book, the service's limit.
+    static let maximumTracks = 500
+    struct Track: Codable, Equatable { let file: String; let name: String }
     struct Draft: Codable {
         var title = ""
         var language = "pl"
-        var audio: String?
-        var audioName: String?
+        /// Staged copies in playback order.
+        var audio: [Track] = []
         var text: String?
         var textName: String?
         var key = UUID().uuidString.lowercased()
@@ -20,12 +31,14 @@ import Observation
     var activity = ""
     var error: String?
     var statusError: String?
+    /// Set when the account has no place or hours left; the view shows the limits screen.
+    var limit: LibraryLimit?
     var jobs: [CloudAlignmentJob] = []
     let service: CloudAlignmentService
     private let directory: URL
     private var stateFile: URL { directory.appending(path: "draft.json") }
     var locked: Bool { draft.packageSHA256 != nil || draft.job != nil }
-    var canUpload: Bool { draft.audio != nil && draft.text != nil && (1...200).contains(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).count) }
+    var canSubmit: Bool { !draft.audio.isEmpty && draft.text != nil && (1...200).contains(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).count) }
 
     init(service: CloudAlignmentService = CloudAlignmentService(), directory: URL = CloudAlignmentFiles.root) {
         self.service = service; self.directory = directory
@@ -39,58 +52,88 @@ import Observation
         try JSONEncoder().encode(draft).write(to: stateFile, options: .atomic)
     }
     func saveFields() { do { try save() } catch { self.error = error.localizedDescription } }
-    func select(_ url: URL, audio: Bool) async {
+    /// Replaces the audio with these files, ordered by name (1, 2, 10).
+    func selectAudio(_ urls: [URL]) async {
+        await stage {
+            guard urls.count <= Self.maximumTracks else { throw CloudAlignmentFiles.invalid("Choose at most 500 audio files.") }
+            let ordered = urls.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            let directory = self.directory
+            let staged = try await Task.detached {
+                var tracks: [Track] = []
+                do {
+                    for url in ordered {
+                        tracks.append(Track(file: try CloudAlignmentFiles.stage(url, audio: true, directory: directory), name: url.lastPathComponent))
+                    }
+                    return tracks
+                } catch {
+                    for track in tracks { try? FileManager.default.removeItem(at: directory.appending(path: track.file)) }
+                    throw error
+                }
+            }.value
+            let previous = self.draft.audio
+            self.draft.audio = staged
+            return previous.map(\.file)
+        }
+    }
+    func selectText(_ url: URL) async {
+        await stage {
+            let directory = self.directory
+            let name = try await Task.detached { try CloudAlignmentFiles.stage(url, audio: false, directory: directory) }.value
+            let previous = self.draft.text
+            self.draft.text = name; self.draft.textName = url.lastPathComponent
+            if self.draft.title.isEmpty { self.draft.title = url.deletingPathExtension().lastPathComponent }
+            return [previous].compactMap { $0 }
+        }
+    }
+    /// Runs a file selection that returns the staged copies it replaced.
+    private func stage(_ select: () async throws -> [String]) async {
         guard !working, !locked else { return }
         working = true; activity = "Checking selected file…"; error = nil
         defer { working = false }
         do {
-            let directory = directory
-            let name = try await Task.detached { try CloudAlignmentFiles.stage(url, audio: audio, directory: directory) }.value
-            let previous = audio ? draft.audio : draft.text
-            if audio { draft.audio = name; draft.audioName = url.lastPathComponent }
-            else {
-                draft.text = name; draft.textName = url.lastPathComponent
-                if draft.title.isEmpty { draft.title = url.deletingPathExtension().lastPathComponent }
-            }
+            let replaced = try await select()
             try save()
-            if let previous { try? FileManager.default.removeItem(at: directory.appending(path: previous)) }
+            for name in replaced { try? FileManager.default.removeItem(at: directory.appending(path: name)) }
         } catch { self.error = error.localizedDescription }
     }
-    func upload() async {
-        guard !working, canUpload, let audio = draft.audio, let text = draft.text else { return }
-        working = true; activity = "Preparing upload ZIP…"; error = nil
+    /// Packs, uploads and starts the book. Every step is saved, so pressing the button again continues where it stopped.
+    func submit() async {
+        guard !working, canSubmit, let text = draft.text else { return }
+        working = true; activity = "Preparing files…"; error = nil
         defer { working = false }
         do {
             let package: CloudAlignmentFiles.Package
             if let bytes = draft.packageBytes, let sha = draft.packageSHA256 {
                 package = .init(bytes: bytes, sha256: sha)
             } else {
-                let directory = directory
+                let directory = directory, audio = draft.audio.map(\.file)
                 package = try await Task.detached { try CloudAlignmentFiles.package(audio: audio, text: text, directory: directory) }.value
                 draft.packageBytes = package.bytes; draft.packageSHA256 = package.sha256
                 try save() // Freeze the exact payload before any potentially ambiguous network outcome.
             }
+            activity = "Uploading files…"
             if draft.job == nil {
-                activity = "Creating alignment request…"
                 draft.job = try await service.create(title: draft.title, language: draft.language, package: package, key: draft.key)
                 try save()
             }
             guard let job = draft.job else { return }
-            let current = try await service.status(job.id)
-            draft.job = current; try save()
+            var current = try await service.status(job.id)
             if current.status == "awaiting_upload" {
-                activity = "Uploading artifacts…"
-                draft.job = try await service.upload(current.id, file: directory.appending(path: "input.zip"))
-                try save()
+                current = try await service.upload(current.id, file: directory.appending(path: "input.zip"))
             }
-        } catch { self.error = error.localizedDescription }
-    }
-    func start() async {
-        guard !working, let job = draft.job else { return }
-        working = true; activity = "Adding book to queue…"; error = nil
-        defer { working = false }
-        do { draft.job = try await service.start(job.id); try save() }
+            draft.job = current; try save()
+            if current.status == "uploaded" {
+                activity = "Adding book to queue…"
+                draft.job = try await service.start(current.id); try save()
+            }
+        } catch let limit as LibraryLimit { self.limit = limit }
         catch { self.error = error.localizedDescription }
+    }
+    /// Sends the same files again as a new request after a failure.
+    func retry() async {
+        guard !working, draft.job?.status == "failed" else { return }
+        draft.job = nil; draft.key = UUID().uuidString.lowercased()
+        await submit()
     }
     func refresh() async {
         guard !working else { return }
@@ -114,7 +157,7 @@ import Observation
         do {
             let previous = draft
             draft = Draft(); try save()
-            for name in [previous.audio, previous.text, "input.zip"].compactMap({ $0 }) {
+            for name in previous.audio.map(\.file) + [previous.text, "input.zip"].compactMap({ $0 }) {
                 try? FileManager.default.removeItem(at: directory.appending(path: name))
             }
             error = nil

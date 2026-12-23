@@ -153,11 +153,11 @@ public sealed class BookCapacityTests
         var input = JsonSerializer.SerializeToElement(new { title = "Book", language = "pl", size_bytes = 1, sha256 = new string('a', 64) });
         async Task<BookJob> Queued(string key)
         {
-            var row = await repository.Create(key, input, default);
-            return await repository.Queue(await repository.MarkUploaded(row, "v", default), default);
+            var row = await repository.Create(BookRepository.Owner, key, input, null, default);
+            return await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
         }
         var claimed = await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b01"), default);
-        var done = await repository.Succeed(claimed!, new BookArtifact(), review: true, default);
+        var done = await repository.Succeed(claimed!, new BookArtifact(), review: true, 60, default);
         var failed = await repository.Fail((await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b02"), default))!, "INVALID_TEXT", default);
         var waiting = await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b03");
         var queue = new Messages(

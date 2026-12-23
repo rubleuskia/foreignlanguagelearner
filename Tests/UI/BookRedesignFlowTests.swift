@@ -59,6 +59,18 @@ final class BookRedesignFlowTests: XCTestCase {
         capture(app, "Redesign — Imported cover")
     }
 
+    @MainActor func testUsedUpOwnBooksExplainTheLimitBeforeFilesAreChosen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--book-limit-fixture"]
+        app.launch()
+        app.buttons["library.upload"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Premium"].exists)
+        capture(app, "Limits — Own books used up")
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForNonExistence(timeout: 5))
+    }
+
     @MainActor func testRussianBookDetailsAndLargeTextControlsRemainReachable() {
         continueAfterFailure = false
         let app = XCUIApplication()

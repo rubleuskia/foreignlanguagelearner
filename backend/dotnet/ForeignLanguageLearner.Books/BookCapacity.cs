@@ -118,8 +118,8 @@ internal static class BookQueueSweep
         BookQueueMessage pointer;
         try { pointer = BookQueueMessage.Read(body); }
         catch (System.Text.Json.JsonException) { return false; }
-        if (pointer.Owner != BookRepository.Owner || pointer.JobId is not { } id || !BookRepository.IsHash(id)) return false;
-        return (await repository.Find(id, cancellation))?.Status.IsTerminal() == true;
+        if (pointer.Owner is not { } owner || !BookRepository.IsOwner(owner) || pointer.JobId is not { } id || !BookRepository.IsHash(id)) return false;
+        return (await repository.Find(owner, id, cancellation))?.Status.IsTerminal() == true;
     }
 }
 
@@ -170,7 +170,7 @@ internal sealed class BookCapacityController(IAmazonDynamoDB dynamo, IAmazonECS 
         await foreach (var indexed in repository.Active(cancellation))
         {
             // The Recovery index is eventually consistent: confirm every candidate with a strongly consistent read.
-            var row = await repository.Find(indexed.JobId, cancellation);
+            var row = await repository.Find(indexed.Owner, indexed.JobId, cancellation);
             if (row is null || row.DispatchState != DispatchState.Active) continue;
             if (row.LeaseUntil > now) leased++;
             else if (row.Attempts >= BookRepository.MaxAttempts) await repository.Exhaust(row, cancellation);
