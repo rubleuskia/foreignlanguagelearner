@@ -1,0 +1,154 @@
+package com.rubleuskia.foreignlanguagelearner.ui.practice
+
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
+
+/** A two-card round on the screen: swipe right, undo, swipe left, finish (`LearningUXTests.swift`). */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en")
+class LearningSessionScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    private var now = Instant.parse("2026-10-28T12:00:00Z")
+    private lateinit var services: PracticeTestServices
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        services = PracticeTestServices(createTempFolder(), now = { now })
+        services.insert(
+            services.phrase("dzień dobry", "добрый день"),
+            services.phrase("do widzenia", "до свидания", level = 3),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        services.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun createTempFolder() = kotlin.io.path.createTempDirectory("practice").toFile()
+
+    private fun show(viewModel: LearningSessionViewModel) {
+        val actions = LearningSessionActions(
+            setSelection = viewModel::setSelection,
+            setIncludeResting = viewModel::setIncludeResting,
+            start = viewModel::start,
+            resume = viewModel::resume,
+            reveal = viewModel::reveal,
+            toggleRevealed = viewModel::toggleRevealed,
+            answer = viewModel::answer,
+            undo = viewModel::undo,
+            previewAction = viewModel::previewAction,
+            startMore = viewModel::startMore,
+            requestLeave = viewModel::requestLeave,
+            cancelLeave = viewModel::cancelLeave,
+            clearError = viewModel::clearError,
+        )
+        compose.setContent {
+            ForeignLanguageLearnerTheme {
+                val state by viewModel.state.collectAsState()
+                LearningSessionContent(state, actions)
+            }
+        }
+    }
+
+    private fun awaitTag(tag: String) {
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodesWithTagCount(tag) > 0 }
+        compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
+    private fun awaitGone(tag: String) = compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodesWithTagCount(tag) == 0 }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String): Int =
+        onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
+
+    @Test
+    fun swipesAnswerTheCardsAndUndoTakesTheLastOneBack() {
+        val viewModel = LearningSessionViewModel(services, RecordingPracticeAudio(), null, now = { now })
+        show(viewModel)
+
+        awaitTag("learn.start")
+        compose.onNodeWithTag("practice.ready-count").assertTextContains("2 ready", substring = true)
+        compose.onNodeWithTag("learn.start").performClick()
+
+        awaitTag("learn.check")
+        compose.onNodeWithTag("learn.completed").assertTextEquals("0 of 2")
+        compose.onNodeWithTag("learn.check").performClick()
+        awaitTag("learn.right")
+        awaitTag("learn.swipe-hint")
+        compose.onNodeWithTag("learn.original").assertIsDisplayed()
+
+        compose.onNodeWithTag("learn.card").performTouchInput { swipeRight() }
+        awaitTag("learn.answer-status")
+        compose.onNodeWithTag("learn.answer-status").assertTextContains("Right", substring = true)
+        compose.onNodeWithTag("learn.completed").assertTextEquals("1 of 2")
+
+        compose.onNodeWithTag("learn.undo").performClick()
+        awaitGone("learn.answer-status")
+        compose.onNodeWithTag("learn.completed").assertTextEquals("0 of 2")
+        // Undo brings the same card back already revealed, as the answer left it.
+        awaitTag("learn.wrong")
+        compose.onNodeWithTag("learn.card").performTouchInput { swipeLeft() }
+        awaitTag("learn.answer-status")
+        compose.onNodeWithTag("learn.answer-status").assertTextContains("Wrong", substring = true)
+        compose.onNodeWithTag("learn.completed").assertTextEquals("0 of 2")
+
+        now = now.plusSeconds(4)
+        repeat(2) {
+            awaitTag("learn.check")
+            compose.onNodeWithTag("learn.check").performClick()
+            awaitTag("learn.right")
+            compose.onNodeWithTag("learn.right").performClick()
+            compose.waitForIdle()
+        }
+        awaitTag("learn.completion.summary")
+        compose.onNodeWithTag("learn.completion.summary").assertTextEquals("1 of 2 remembered on the first try")
+        compose.onNodeWithTag("learn.finish").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSystemBackAsksBeforeLeavingARound() {
+        val viewModel = LearningSessionViewModel(services, RecordingPracticeAudio(), null, now = { now })
+        show(viewModel)
+        awaitTag("learn.start")
+        compose.onNodeWithTag("learn.start").performClick()
+        awaitTag("learn.check")
+        viewModel.requestLeave()
+        awaitTag("learn.stay")
+        compose.onNodeWithTag("learn.stay").performClick()
+        awaitGone("learn.stay")
+        compose.onNodeWithTag("learn.check").assertIsDisplayed()
+    }
+
+    private companion object {
+        const val TIMEOUT_MILLIS = 10_000L
+    }
+}
