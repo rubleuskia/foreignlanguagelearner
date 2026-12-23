@@ -8,16 +8,49 @@ using ForeignLanguageLearner.Cloud;
 
 namespace ForeignLanguageLearner.Books;
 
-/// <summary>What the archive is built for: the job's title and language and, for a catalog import, one chapter per source track.</summary>
+/// <summary>What the archive is built for: the job's title and language and, for a catalog import, the title of each source track.</summary>
 internal sealed record BookPackage(string? Title, string Language, IReadOnlyList<string?>? ChapterTitles)
 {
+    /// <summary>Chapters a book package may hold: the iOS and Android importers accept at most this many tracks.</summary>
+    public const int MaxChapters = 100;
+
+    /// <summary>Source audio tracks the worker accepts in one input, for uploads and catalog imports alike.</summary>
+    public const int MaxTracks = 500;
+
     public bool Chapters => ChapterTitles is not null;
+
+    /// <summary>Catalog imports are staged by the worker itself from provider media, so they get the larger catalog bounds.</summary>
+    public BookInputLimits Limits => Chapters ? BookInputLimits.Catalog : BookInputLimits.Upload;
 
     public static BookPackage For(BookJob job) => new(job.Title,
         job.Language ?? throw new InvalidDataException("Missing DynamoDB record field language"),
         job.EffectiveKind == BookJobKind.CatalogImport
             ? (job.SourceBook ?? throw new InvalidDataException("Missing DynamoDB record field source_book")).Source.Tracks.Select(track => track.Title).ToArray()
             : null);
+
+    /// <summary>
+    /// Consecutive source tracks packaged as one chapter each. Up to <see cref="MaxChapters"/> tracks every track is its own chapter;
+    /// beyond that the fewest equal runs of neighbouring tracks that fit (the last run may be shorter), so a chapter never splits a track.
+    /// </summary>
+    public static IReadOnlyList<Range> ChapterRuns(int tracks)
+    {
+        if (tracks is < 1 or > MaxTracks) throw new CloudException("TRACK_LIMIT_EXCEEDED");
+        var size = (tracks + MaxChapters - 1) / MaxChapters;
+        return Enumerable.Range(0, (tracks + size - 1) / size).Select(index => new Range(index * size, Math.Min(tracks, (index + 1) * size))).ToArray();
+    }
+
+    /// <summary>The chapter title of a run of source tracks: their titles in order, separated by a slash.</summary>
+    public string ChapterTitle(Range run) => string.Join(" / ", ChapterTitles!.Take(run).Select(title => title ?? throw new InvalidDataException("Missing catalog track title")));
+}
+
+/// <summary>
+/// Size bounds of one alignment input archive. Uploads keep the request limit the API signs. Catalog inputs are staged by the worker from
+/// provider-pinned media, never sent by a client, and only need to fit the task's disk next to their decoded audio.
+/// </summary>
+internal sealed record BookInputLimits(long Archive, long Expanded)
+{
+    public static readonly BookInputLimits Upload = new(BookRepository.ArchiveLimit, 1_000_000_000);
+    public static readonly BookInputLimits Catalog = new(BookRepository.CatalogArchiveLimit, BookRepository.CatalogArchiveLimit + 100_000_000);
 }
 
 internal sealed class BookMedia(string modelDirectory, Func<string, string, string, string, CancellationToken, Task>? inference = null)
@@ -29,10 +62,10 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
     {
         await progress(BookJobStatus.Preparing, 15);
         var inputs = Directory.CreateDirectory(Path.Combine(root, "inputs")).FullName;
-        var (tracks, text) = await Extract(archive, inputs, cancellation);
+        var (tracks, text) = await Extract(archive, inputs, job.Limits, cancellation);
         if (new FileInfo(text).Length > TextLimit) throw new CloudException("INVALID_TEXT");
         var chapters = job.Chapters;
-        if (chapters && tracks.Length > 100) throw new CloudException("TRACK_LIMIT_EXCEEDED");
+        if (chapters && job.ChapterTitles!.Count != tracks.Length) throw new CloudException("INVALID_ARCHIVE");
         var content = BookTimings.Clean(Path.GetExtension(text).Equals(".epub", StringComparison.OrdinalIgnoreCase)
             ? EpubReadingText.Read(text, chapters) : await File.ReadAllTextAsync(text, new UTF8Encoding(false, true), cancellation));
         if (content.Length == 0 || Encoding.UTF8.GetByteCount(content) > TextLimit) throw new CloudException("INVALID_TEXT");
@@ -74,21 +107,34 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
             var offsets = new double[files.Count + 1];
             for (var index = 0; index < files.Count; index++)
                 offsets[index + 1] = offsets[index] + await Probe(Path.Combine(normalized, files[index]), cancellation);
-            var grouped = Enumerable.Range(0, files.Count).Select(_ => new List<AlignedWord>()).ToArray();
+            var runs = BookPackage.ChapterRuns(files.Count);
+            var chapterOf = new int[files.Count];
+            for (var index = 0; index < runs.Count; index++)
+                for (var file = runs[index].Start.Value; file < runs[index].End.Value; file++) chapterOf[file] = index;
+            var grouped = runs.Select(_ => new List<AlignedWord>()).ToArray();
             foreach (var word in words)
             {
                 var location = Array.BinarySearch(offsets, (word.Start + word.End) / 2);
-                var index = location >= 0 ? location : ~location - 1;
-                grouped[Math.Clamp(index, 0, files.Count - 1)].Add(word);
+                var source = location >= 0 ? location : ~location - 1;
+                grouped[chapterOf[Math.Clamp(source, 0, files.Count - 1)]].Add(word);
             }
-            for (var index = 0; index < files.Count; index++)
+            for (var index = 0; index < runs.Count; index++)
             {
+                var run = runs[index];
+                var start = offsets[run.Start.Value];
                 var id = $"chapter-{index + 1:000}";
                 var chapter = Directory.CreateDirectory(Path.Combine(package, id)).FullName;
                 var outputAudio = Path.Combine(chapter, "audio.m4a");
-                await Ffmpeg(["-i", Path.Combine(normalized, files[index]), "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", outputAudio], cancellation);
+                string[] input = ["-i", Path.Combine(normalized, files[run.Start.Value])];
+                if (run.End.Value - run.Start.Value > 1)
+                {
+                    var runList = Path.Combine(normalized, $"{id}.txt");
+                    await File.WriteAllLinesAsync(runList, files.Take(run).Select(file => $"file '{file}'"), cancellation);
+                    input = ["-f", "concat", "-safe", "1", "-i", runList];
+                }
+                await Ffmpeg([.. input, "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", outputAudio], cancellation);
                 var duration = await Probe(outputAudio, cancellation);
-                var name = job.ChapterTitles![index] ?? throw new InvalidDataException("Missing catalog track title");
+                var name = job.ChapterTitle(run);
                 var track = new ChapterTrack
                 {
                     Id = id, Title = string.Concat(name.EnumerateRunes().Take(500).Select(rune => rune.ToString())),
@@ -98,10 +144,11 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
                 var timed = new List<AlignedWord>();
                 foreach (var word in grouped[index])
                 {
-                    var start = Math.Clamp(word.Start - offsets[index], 0, duration);
-                    var end = Math.Clamp(word.End - offsets[index], start, duration);
-                    if (start != word.Start - offsets[index] || end != word.End - offsets[index]) clipped = true;
-                    timed.Add(word with { Start = start, End = end });
+                    var shifted = (Start: word.Start - start, End: word.End - start);
+                    var clamped = Math.Clamp(shifted.Start, 0, duration);
+                    var end = Math.Clamp(shifted.End, clamped, duration);
+                    if (clamped != shifted.Start || end != shifted.End) clipped = true;
+                    timed.Add(word with { Start = clamped, End = end });
                 }
                 if (timed.Count > 0)
                 {
@@ -123,7 +170,7 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
                 }
                 review |= clipped;
                 manifest.Add(track);
-                await progress(BookJobStatus.Validating, 85 + 9 * (index + 1) / files.Count);
+                await progress(BookJobStatus.Validating, 85 + 9 * (index + 1) / runs.Count);
             }
             CopyIfPresent("provenance.json", "provenance.json");
             CopyIfPresent("cover.jpg", "cover.jpg");
@@ -152,13 +199,15 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
         }
     }
 
-    internal static async Task<(string[] Audio, string Text)> Extract(string source, string destination, CancellationToken cancellation)
+    internal static async Task<(string[] Audio, string Text)> Extract(string source, string destination, BookInputLimits limits,
+        CancellationToken cancellation)
     {
-        if (new FileInfo(source).Length is <= 0 or > BookRepository.ArchiveLimit) throw new CloudException("INPUT_TOO_LARGE", 413);
+        var size = new FileInfo(source).Length;
+        if (size <= 0 || size > limits.Archive) throw new CloudException("INPUT_TOO_LARGE", 413);
         try
         {
             using var archive = ZipFile.OpenRead(source);
-            if (archive.Entries.Count > 1000 || archive.Entries.Sum(entry => entry.Length) > 1_000_000_000)
+            if (archive.Entries.Count > 1000 || archive.Entries.Sum(entry => entry.Length) > limits.Expanded)
                 throw new CloudException("INVALID_ARCHIVE");
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var buffer = new byte[128 * 1024];
@@ -189,7 +238,7 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
             if (manifest.SchemaVersion != 1) throw new CloudException("INVALID_ARCHIVE");
             var tracks = (manifest.Audio ?? []).ToArray();
             var text = manifest.Text ?? "";
-            if (tracks.Length is < 1 or > 500 || tracks.Distinct(StringComparer.Ordinal).Count() != tracks.Length ||
+            if (tracks.Length is < 1 or > BookPackage.MaxTracks || tracks.Distinct(StringComparer.Ordinal).Count() != tracks.Length ||
                 tracks.Append(text).Any(path => !seen.Contains(path) || !File.Exists(Path.Combine(destination, path))))
                 throw new CloudException("INVALID_ARCHIVE");
             if (tracks.Any(path => Path.GetExtension(path).ToLowerInvariant() is not (".mp3" or ".m4a" or ".wav"))) throw new CloudException("INVALID_AUDIO");

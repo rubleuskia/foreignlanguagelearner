@@ -68,7 +68,9 @@ Do not label these improvements complete until code, verification and any requir
 
 ## Wolne Lektury catalog — large-book paid limits (before release)
 
-Approved 2026-11-16. Keep books visible in discovery even if their requested processing exceeds the current limits. Return explicit validation failures above 100,000,000 bytes of staged input or 100 output chapters; never truncate audio/text or silently skip chapters. No subscription or payment flow is implemented by catalog admission.
+Approved 2026-11-16. Keep books visible in discovery even if their requested processing exceeds the current limits. Return explicit validation failures above the current limits; never truncate audio/text or silently skip chapters. No subscription or payment flow is implemented by catalog admission.
+
+Updated 2026-12-23: the operator catalog now accepts every Wolne Lektury book (up to 2,000,000,000 bytes of staged media and 500 tracks; more than 100 tracks are joined into at most 100 chapters). See [catalog long books](CATALOG.md#long-books). The paid/free limits below are still to be chosen before public access.
 
 Before release, select measured free/paid limits for total bytes, chapter count, duration and processing work. Define server-verified entitlements and durable quotas before enqueueing. Decide charging for shared cache hits, concurrent waiters, failed runs, infrastructure retries, regeneration and upstream updates. Keep shared provider assets separate from private entitlement/usage data. Measure memory, temporary disk, timings and recovery on representative long books before lifting limits.
 

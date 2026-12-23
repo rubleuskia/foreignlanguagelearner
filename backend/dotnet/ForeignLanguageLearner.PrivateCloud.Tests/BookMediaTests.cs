@@ -21,7 +21,7 @@ public sealed class BookMediaTests : IDisposable
     public async Task RejectsUnsafeArchiveNames(string name)
     {
         var archive = Archive(zip => Write(zip, name, "unsafe"));
-        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, default));
+        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, BookInputLimits.Upload, default));
         Assert.Equal("INVALID_ARCHIVE", error.Code);
     }
 
@@ -33,9 +33,59 @@ public sealed class BookMediaTests : IDisposable
             Write(zip, "input.json", """{"schemaVersion":1,"audio":["missing.mp3"],"text":"text.txt"}""");
             Write(zip, "text.txt", "words");
         });
-        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, default));
+        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, BookInputLimits.Upload, default));
         Assert.Equal("INVALID_ARCHIVE", error.Code);
     }
+
+    [Fact]
+    public async Task ArchiveBoundsDependOnTheInputKind()
+    {
+        Assert.Equal(100_000_000, BookInputLimits.Upload.Archive);
+        Assert.Equal(1_000_000_000, BookInputLimits.Upload.Expanded);
+        Assert.Equal(2_000_000_000, BookInputLimits.Catalog.Archive);
+        Assert.Same(BookInputLimits.Upload, new BookPackage("Upload", "pl", null).Limits);
+        Assert.Same(BookInputLimits.Catalog, new BookPackage("Catalog", "pl", ["One"]).Limits);
+        var archive = Archive(zip =>
+        {
+            Write(zip, "input.json", """{"schemaVersion":1,"audio":["a.mp3"],"text":"text.txt"}""");
+            Write(zip, "a.mp3", new string('a', 1000));
+            Write(zip, "text.txt", "words");
+        });
+        var size = new FileInfo(archive).Length;
+        Assert.Equal("INPUT_TOO_LARGE", (await Assert.ThrowsAsync<CloudException>(() =>
+            BookMedia.Extract(archive, scratch.CreateSubdirectory("small").FullName, new BookInputLimits(size - 1, 10_000), default))).Code);
+        Assert.Equal("INVALID_ARCHIVE", (await Assert.ThrowsAsync<CloudException>(() =>
+            BookMedia.Extract(archive, scratch.CreateSubdirectory("expanded").FullName, new BookInputLimits(size, 1000), default))).Code);
+        var (audio, _) = await BookMedia.Extract(archive, scratch.CreateSubdirectory("fits").FullName, new BookInputLimits(size, 10_000), default);
+        Assert.Single(audio);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 1)]
+    [InlineData(100, 100, 1)]
+    [InlineData(101, 51, 2)]
+    [InlineData(116, 58, 2)]
+    [InlineData(291, 97, 3)]
+    [InlineData(500, 100, 5)]
+    public void TracksBeyondTheImporterLimitAreJoinedIntoNeighbouringRuns(int tracks, int chapters, int size)
+    {
+        var runs = BookPackage.ChapterRuns(tracks);
+        Assert.Equal(chapters, runs.Count);
+        Assert.InRange(runs.Count, 1, BookPackage.MaxChapters);
+        Assert.Equal(Enumerable.Range(0, tracks), runs.SelectMany(run => Enumerable.Range(run.Start.Value, run.End.Value - run.Start.Value)));
+        Assert.All(runs.SkipLast(1), run => Assert.Equal(size, run.End.Value - run.Start.Value));
+        Assert.InRange(runs[^1].End.Value - runs[^1].Start.Value, 1, size);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(501)]
+    public void TrackCountsOutsideTheWorkerLimitAreRejected(int tracks) =>
+        Assert.Equal("TRACK_LIMIT_EXCEEDED", Assert.Throws<CloudException>(() => BookPackage.ChapterRuns(tracks)).Code);
+
+    [Fact]
+    public void JoinedChapterTitlesKeepEveryTrackTitleInOrder() =>
+        Assert.Equal("One / Two", new BookPackage("Book", "pl", ["One", "Two", "Three"]).ChapterTitle(new Range(0, 2)));
 
     [Fact]
     public void CueValidationUsesAudioDurationRatherThanAFiveMinuteLimit()
@@ -104,6 +154,44 @@ public sealed class BookMediaTests : IDisposable
         });
         Assert.Equal(["First", "chapter.", "Second", "chapter."], words.SelectMany(local => local));
         Assert.Equal("Wolne Lektury", Content(package, "provenance.json")["provider"]!.ToString());
+    }
+
+    [BookFfmpegFact]
+    public async Task MoreTracksThanTheImporterAcceptsArePackagedAsJoinedChapters()
+    {
+        var audio = await Tone(1);
+        const int tracks = BookPackage.MaxChapters + 1;
+        var names = Enumerable.Range(1, tracks).Select(index => $"{index:000}.mp3").ToArray();
+        var input = Archive(zip =>
+        {
+            foreach (var name in names) zip.CreateEntryFromFile(audio, name);
+            Write(zip, "text.txt", string.Join(" ", Enumerable.Range(1, tracks).Select(index => $"w{index}")));
+            Write(zip, "input.json", JsonSerializer.Serialize(new { schemaVersion = 1, audio = names, text = "text.txt" }));
+        });
+        // One word in the middle of every source track, on the joined book clock.
+        var words = Enumerable.Range(0, tracks).Select(index => new { word = $" w{index + 1}", start = index + .2, end = index + .6 });
+        var alignment = JsonSerializer.Serialize(new
+        {
+            requires_review = false, cues = new[] { new { start = 0, end = tracks * 1000 - 400, text = "words" } },
+            alignment = new { segments = new[] { new { words } } },
+        });
+        var job = new BookPackage("Book", "pl", Enumerable.Range(1, tracks).Select(index => (string?)$"T{index}").ToArray());
+        var result = await new BookMedia(scratch.FullName, async (_, _, output, _, cancellation) =>
+        {
+            Directory.CreateDirectory(output);
+            await File.WriteAllTextAsync(Path.Combine(output, "alignment.json"), alignment, cancellation);
+        }).Align(input, scratch.CreateSubdirectory("work").FullName, job, (_, _) => Task.CompletedTask, default);
+        using var package = ZipFile.OpenRead(result.File);
+        var chapters = Content(package, "manifest.json")["tracks"]!.AsArray();
+        Assert.Equal(51, chapters.Count);
+        Assert.Equal("T1 / T2", chapters[0]!["title"]!.GetValue<string>());
+        Assert.Equal("T101", chapters[^1]!["title"]!.GetValue<string>());
+        var first = Content(package, chapters[0]!["wordTimings"]!.GetValue<string>())["words"]!.AsArray();
+        Assert.Equal(["w1", "w2"], first.Select(word => word!["text"]!.ToString()));
+        Assert.InRange(first[1]!["start"]!.GetValue<double>(), 1.1, 1.3);
+        var last = Content(package, chapters[^1]!["wordTimings"]!.GetValue<string>())["words"]!.AsArray();
+        Assert.Equal("w101", Assert.Single(last)!["text"]!.ToString());
+        Assert.InRange(last[0]!["start"]!.GetValue<double>(), .1, .3);
     }
 
     private async Task<string> Tone(int seconds)

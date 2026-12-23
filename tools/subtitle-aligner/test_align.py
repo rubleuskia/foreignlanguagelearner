@@ -1,6 +1,14 @@
+import importlib.util
+import shutil
+import subprocess
+import tempfile
 import unittest
+import os
 
-from guided import plan_chunks
+import difflib
+import random
+
+from guided import PcmAudio, align_passages, matching_blocks, plan_chunks, transcribe, unique_anchors, windows
 
 
 def word(text, start, end):
@@ -46,6 +54,129 @@ class SubtitleTests(unittest.TestCase):
                              for index, _ in cuts[1:-1]))
         restored = [token for (a, _), (b, _) in zip(cuts, cuts[1:]) for token in book.split()[a:b]]
         self.assertEqual(restored, book.split())
+
+
+def noisy_narration(count, seed=7):
+    """A Zipf-like book and a transcription of it with dropped, misheard and inserted words."""
+    rng = random.Random(seed)
+    vocabulary = [f"w{index}" for index in range(3000)]
+    book = rng.choices(vocabulary, [1 / (index + 1) for index in range(3000)], k=count)
+    heard = []
+    for word in book:
+        roll = rng.random()
+        if roll < .05:
+            continue
+        heard.append(rng.choice(vocabulary) if roll < .1 else word)
+        if rng.random() < .02:
+            heard.append(rng.choice(vocabulary))
+    return book, heard
+
+
+class AnchoredMatchingTests(unittest.TestCase):
+    def test_unique_anchors_keep_only_words_once_in_both_and_in_order(self):
+        self.assertEqual(unique_anchors(["a", "x", "b", "c", "a", "d"], ["d", "x", "b", "c", "e"]), [(1, 1), (2, 2), (3, 3)])
+        self.assertEqual(unique_anchors(["a", "a"], ["a"]), [])
+
+    def test_short_sequences_keep_the_exact_difflib_blocks(self):
+        book, heard = noisy_narration(400)
+        expected = difflib.SequenceMatcher(None, book, heard, autojunk=False).get_matching_blocks()
+        self.assertEqual(matching_blocks(book, heard), [tuple(block) for block in expected])
+
+    def test_long_sequences_split_at_anchors_and_find_nearly_every_difflib_match(self):
+        book, heard = noisy_narration(3000)
+        blocks = matching_blocks(book, heard, exact=200)
+        self.assertEqual(blocks[-1], (len(book), len(heard), 0))
+        for (a, b, size), (next_a, next_b, _) in zip(blocks, blocks[1:]):
+            self.assertEqual(book[a:a + size], heard[b:b + size])
+            self.assertLessEqual(a + size, next_a)
+            self.assertLessEqual(b + size, next_b)
+        exact = sum(size for _, _, size in difflib.SequenceMatcher(None, book, heard, autojunk=False).get_matching_blocks())
+        self.assertGreaterEqual(sum(size for _, _, size in blocks), exact * .98)
+
+    def test_anchored_plan_still_covers_every_book_word_in_bounded_passages(self):
+        book, heard = noisy_narration(3000)
+        words = [word(" " + token, index * .4, index * .4 + .3) for index, token in enumerate(heard)]
+        import guided
+        exact, guided.EXACT_MATCH_WORDS = guided.EXACT_MATCH_WORDS, 200
+        try:
+            cuts = plan_chunks(" ".join(book), {"segments": [{"words": words}]}, len(heard) * .4 + 1)
+        finally:
+            guided.EXACT_MATCH_WORDS = exact
+        self.assertEqual([token for (a, _), (b, _) in zip(cuts, cuts[1:]) for token in book[a:b]], book)
+        self.assertTrue(all(0 < end - start <= 180 for (_, start), (_, end) in zip(cuts, cuts[1:])))
+
+
+class FakeAudio:
+    def __init__(self, duration):
+        self.duration = duration
+        self.reads = []
+
+    def read(self, start, end):
+        self.reads.append((start, end))
+        return (start, end)
+
+
+class FakeResult:
+    def __init__(self, value):
+        self.value = value
+
+    def to_dict(self):
+        return self.value
+
+
+class FakeModel:
+    """Returns one word at the start of every audio range it is given, on that range's local clock."""
+
+    def __init__(self):
+        self.calls = []
+
+    def transcribe(self, audio, language, fp16):
+        self.calls.append(("transcribe", audio))
+        start, end = audio
+        return FakeResult({"segments": [{"start": 0, "end": end - start, "text": " w", "tokens": [1], "words": [
+            {"word": f" w{int(start)}", "start": 1.0, "end": 2.0, "probability": .5, "tokens": [1]}]}]})
+
+    def align(self, audio, text, **options):
+        self.calls.append(("align", audio, text))
+        return FakeResult({"segments": [{"start": 0.5, "end": 1.5, "words": [{"word": text, "start": 0.5, "end": 1.5}]}]})
+
+
+class WindowedGuidanceTests(unittest.TestCase):
+    def test_windows_split_the_book_into_equal_ranges_no_longer_than_the_window(self):
+        self.assertEqual(windows(10, 20), [(0.0, 10.0)])
+        self.assertEqual(windows(2500, 1200), [(0.0, 2500 / 3), (2500 / 3, 5000 / 3), (5000 / 3, 2500.0)])
+        ranges = windows(50.7 * 3600)
+        self.assertTrue(all(0 < end - start <= 1200 for start, end in ranges))
+        self.assertEqual([end for _, end in ranges[:-1]], [start for start, _ in ranges[1:]])
+
+    def test_transcription_reads_one_window_at_a_time_and_keeps_book_clock_word_times(self):
+        audio, model = FakeAudio(2500), FakeModel()
+        transcription = transcribe(model, audio, "pl", size=1200)
+        self.assertEqual(audio.reads, windows(2500, 1200))
+        words = [word for segment in transcription["segments"] for word in segment["words"]]
+        self.assertEqual([word["start"] for word in words], [start + 1 for start, _ in windows(2500, 1200)])
+        self.assertEqual(set(words[0]), {"word", "start", "end"})
+
+    def test_passages_are_read_from_their_own_range_and_shifted_to_the_book_clock(self):
+        audio, model = FakeAudio(60), FakeModel()
+        segments = align_passages(model, audio, "a b c d", [(0, 0.0), (2, 25.0), (4, 60.0)], "pl", 100)
+        self.assertEqual(audio.reads, [(0.0, 25.0), (25.0, 60.0)])
+        self.assertEqual([(segment["words"][0]["word"], segment["words"][0]["start"]) for segment in segments],
+                         [("a b", 0.5), ("c d", 25.5)])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and importlib.util.find_spec("numpy"), "needs FFmpeg and NumPy")
+    def test_pcm_audio_decodes_once_and_reads_exact_sample_ranges(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = os.path.join(directory, "tone.m4a")
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
+                            "-t", "3", "-ac", "2", source], check=True)
+            audio = PcmAudio(source, directory)
+            self.assertAlmostEqual(audio.duration, 3, delta=.1)
+            self.assertEqual(len(audio.read(1, 1.5)), 8000)
+            self.assertEqual(str(audio.read(0, 1).dtype), "float32")
+            self.assertLessEqual(float(abs(audio.read(0, 3)).max()), 1)
+            self.assertEqual(len(audio.read(2.9, 10)), audio.samples - int(2.9 * 16000))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -133,6 +133,15 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] Catalog items deferred before release: measured large-book limits, entitlement policy, mobile
   download policy, source update UX, cache cleanup, full localization, accessibility and production
   acceptance. See [catalog](CATALOG.md) and [future improvements](FUTURE_IMPROVEMENTS.md).
+- [ ] Long catalog books (2026-12-23): build and deploy a new worker image with the bounded-memory guided
+  alignment and the catalog input bounds before submitting the 160 long Wolne Lektury books; then run one
+  long book (for example *Hrabia Monte Christo*, 50.7 h) and record peak cgroup memory, peak disk and run
+  time on Fargate, which were only estimated locally. Deploy between long books: Cloud Control waits for the
+  running book, which can take a day. See [catalog long books](CATALOG.md#long-books).
+- [ ] Update the iOS and Android message for `TRACK_LIMIT_EXCEEDED` ("current limit of 100 chapters"): the
+  worker now joins tracks into ≤100 chapters and rejects only more than 500 source tracks; `INPUT_TOO_LARGE`
+  for a catalog import now means more than 2 GB of source media, not a 100 MB ZIP. Localized in
+  `App/*.lproj/Localizable.strings`, `tools/android-strings/keys.json` and the Android strings.
 - [ ] Record target-region (eu-north-1) prices and measured alignment runtime. See
   [alignment architecture](AWS_ALIGNMENT_BACKEND_ARCHITECTURE.md) and [benchmarks](ALIGNMENT_BENCHMARKS.md).
 

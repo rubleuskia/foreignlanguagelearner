@@ -1,3 +1,24 @@
+## 2026-12-23 — Long Wolne Lektury books fit the cloud worker (decision recorded in DECISIONS.md)
+
+- All 160 catalog books the worker used to reject (more than 100 MB of MP3, four of them also more than
+  100 tracks; 1,484 h of audio, up to 50.7 h) are now within its limits. Catalog imports get their own input
+  bound, `BookRepository.CatalogArchiveLimit` = 2,000,000,000 bytes (`BookInputLimits.Catalog`; expanded
+  input +100 MB), and accept up to 500 source tracks; client uploads keep 100 MB. The staged catalog ZIP is
+  stored, not deflated.
+- A catalog book with more than 100 tracks is packaged in at most 100 chapters, the iOS/Android importer
+  limit: `BookPackage.ChapterRuns` joins neighbouring tracks into equal runs and the chapter title lists their
+  titles separated by " / ". Books with up to 100 tracks are packaged exactly as before.
+- Guided alignment (`tools/subtitle-aligner/guided.py`) no longer holds the whole book in memory: it decodes
+  the audio once to a raw 16 kHz PCM file, transcribes it in windows of at most 20 minutes and aligns each
+  passage read from that file. Passage matching over more than 20,000 words is split first at words that
+  occur once in both the text and the transcription; a 460,000-word book takes about a second instead of
+  not finishing in 17 minutes. Shorter books keep the exact `difflib` matching. The guidance transcription kept in
+  `alignment.json` now holds only each word's text and times.
+- The worker task stays at 2 vCPU / 8 GiB / 40 GiB. Estimates for running the 160 books (≈670 worker hours,
+  ≈28 days, ≈$90) are in `docs/CATALOG.md#long-books`. A new worker image and a deployment are needed;
+  nothing is deployed by this change. The iOS message for `TRACK_LIMIT_EXCEEDED` still says 100 chapters
+  (production checklist). Project overview updated in PROJECT.md.
+
 ## 2026-12-23 — Fix the Android publish workflow that GitHub rejected on push
 
 - `.github/workflows/publish-android.yml` set `ANDROID_UPLOAD_KEYSTORE_PATH` from `runner.temp` in the job-level `env`,

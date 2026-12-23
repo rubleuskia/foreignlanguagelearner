@@ -15,7 +15,7 @@ The existing book-alignment API authenticates every catalog route through the pi
 
 The Books catalog table stores complete metadata generations and one active pointer. Failed refreshes do not replace the current generation. Publishing the pointer transactionally checks the refresh job lease, preventing a stale worker from publishing. Source versions include text/audio resource validators; refresh downloads metadata and HEAD responses only.
 
-Source downloads accept only provider-pinned HTTPS API/media paths, including redirects. Download counts are bounded even when Content-Length is absent. Inputs are admitted under the existing 100 MB limit; output is capped at the iOS importer's 100 chapters. Invalid or changed upstream files receive safe error codes. Shared source objects use the temporary artifact bucket's 30-day lifecycle. Prepared results live at `library/catalog-results/<job>/<lease>/book.book.zip` in the independent retained library bucket. Result pointers are version-pinned and worker success writes remain fenced by the durable lease.
+Source downloads accept only provider-pinned HTTPS API/media paths, including redirects. Download counts are bounded even when Content-Length is absent. Catalog inputs have their own bounds (see [Long books](#long-books)): at most 2,000,000,000 bytes of staged source media and 500 source tracks; a book with more than 100 tracks is packaged in at most 100 chapters, the importers' limit, by joining neighbouring tracks. Invalid or changed upstream files receive safe error codes. Shared source objects use the temporary artifact bucket's 30-day lifecycle. Prepared results live at `library/catalog-results/<job>/<lease>/book.book.zip` in the independent retained library bucket. Result pointers are version-pinned and worker success writes remain fenced by the durable lease.
 
 A refresh request and import requests use the existing single worker and queue/outbox/recovery mechanisms. Existing local upload alignment remains supported. Refresh is not a bulk audiobook download.
 
@@ -47,6 +47,64 @@ are verified before handing an owned ZIP to the importer. Client download fixes 
 iOS build; existing completed alignment results can be reused.
 
 The provider worker aligns the full text/audio timeline, preserves the original audio chapter boundaries, and projects each aligned word once onto a chapter-local clock. Boundary clipping/empty narration chapters are marked for review. Each timed chapter has separate audio, subtitles, word-timing JSON and its original title. Publisher notices are separated from narrated TXT and retained in `provenance.json`; original EPUBs and available covers are retained in packages. Local book details expose retained source/attribution notices. Read/review uncertain timings before claiming acoustic quality.
+
+## Long books
+
+Before 2026-12-23 the worker rejected 160 of the 1,565 catalog books: all of them have more than 100 MB of
+MP3 (`INPUT_TOO_LARGE`), and four of them also more than 100 tracks (`TRACK_LIMIT_EXCEEDED`: *Wesele* 107,
+*Pieśń o Rolandzie* 291, *Don Kichot z La Manchy* 124, *Hrabia Monte Christo* 116). Together they hold
+1,484 hours of audio; the longest, *Hrabia Monte Christo*, runs 50.7 h (1.47 GB at 64 kbit/s, 116 tracks).
+The list is `.cloud-control/catalog-queue/too-large.json` in the main checkout (not in Git).
+
+What changed so every one of them fits:
+
+- **Input size.** A catalog import is staged by the worker itself from provider-pinned media, never
+  sent by a client, so it gets `BookRepository.CatalogArchiveLimit` (2,000,000,000 bytes) instead of the
+  100 MB upload limit; the expanded archive may hold 100 MB more for text and cover. The staged ZIP is
+  stored, not deflated (MP3 does not compress). Client uploads keep 100 MB.
+- **Tracks and chapters.** The worker accepts up to 500 source tracks for catalog imports, as for uploads.
+  The iOS and Android importers accept at most 100 chapters, so above 100 tracks consecutive tracks are
+  joined into equal runs of ⌈tracks / 100⌉ (the last run may be shorter); the chapter title lists the track
+  titles separated by " / ". No track is split, dropped or truncated. Books with ≤100 tracks are unchanged.
+  The catalog details screen still lists the original tracks.
+- **Memory.** Guided alignment no longer holds the whole book. The aligner decodes the audio once to a raw
+  16 kHz PCM file next to the job, transcribes it in windows of at most 20 minutes and aligns each ≤3-minute
+  passage from that file. Only the transcribed words stay in memory, so peak memory no longer grows with
+  the length of the book (measurements below).
+- **Matching time.** Locating the passages used one `difflib` match over the whole book, which grows about
+  quadratically: on a synthetic 460,000-word book (≈50 h) it had not finished after 17 minutes on a laptop.
+  Sequences longer than 20,000 words are now split at words that occur once in both the text and the
+  transcription (patience matching) and matched exactly between them: 1.2 s for 460,000 words, with the same
+  passage count as before at 25,000 and 100,000 words.
+
+The worker task stays at 2 vCPU, 8 GiB and 40 GiB of ephemeral storage.
+
+| Resource for the 50.7 h book | Estimate |
+| --- | --- |
+| Aligner (Python) memory | flat in book length, about the same as a short book (measured below) |
+| Worker (.NET) memory while reading the result | ≈2.1 GiB, measured on a synthetic 460,000-word alignment (88 MB engine output, 215 MB `alignment.json`) |
+| Disk | ≈21 GB of 40 GiB: source MP3 + staged ZIP + extracted inputs (3 × 1.47 GB), per-track WAV and raw PCM (2 × 5.8 GB), whole-book M4A, chapter M4A and result ZIP (3 × ≈1.5 GB), alignment JSON |
+| Run time | ≈23 h at the observed 0.45 × real time |
+| Result ZIP | ≈1.5 GB, under the apps' 4 GiB download and 2 GiB per-audio limits |
+
+The whole-book `subtitles.srt` the aligner writes must stay under 10 MB (`OUTPUT_TOO_LARGE`); for a 50 h
+Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subtitles are packaged.
+
+### Running the 160 long books
+
+- **Time.** 1,484 h × 0.45 ≈ 670 worker hours ≈ 28 days on the single worker, after the 1,405 short
+  books (313 h ≈ 141 worker hours ≈ 6 days) already in the queue.
+- **Cost.** 2 vCPU + 8 GiB in eu-north-1 cost $0.1282 per task-hour (on-demand rates recorded on
+  2026-11-10 in [the audio pilot benchmark](AUDIO_PILOT_BENCHMARK.md)); the 20 GiB of ephemeral storage above
+  the free 20 GiB add about $0.002 and the public IPv4 address $0.005 per hour. About $0.135 per hour gives
+  **≈$90** for the long books (≈$19 for the short ones). S3 adds about 43 GB of cached sources (30-day
+  lifecycle) and about 43 GB of results in the library bucket, around $1 a month each. Check current prices
+  before relying on these figures.
+- **Order and deployments.** The queue runner submits books shortest first, so long books come last. Cloud
+  Control pauses admission and waits for the worker to finish its current book before a deployment, which
+  can now take up to a day; deploy between long books.
+- **Retries.** A failed attempt restarts the book from the beginning; an infrastructure failure on the third
+  attempt fails the job with `INFRASTRUCTURE_FAILURE`.
 
 ## Delivery and remaining acceptance
 
