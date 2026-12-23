@@ -119,6 +119,16 @@ public sealed class AlignmentPipelineTests
     }
 
     [Fact]
+    public void EngineRepairSplitsPunctuationOnlyRecords()
+    {
+        // From "Złoty żuk": stable-ts returned " ( ”" as one timed record and " - ." as one untimed record.
+        var raw = JsonNode.Parse(Raw([new(" Tak", 0, 1), new(" ( ”", 1, 2.5), new(" - .", 3, 3), new(" nie.", 3, 4)]).GetRawText())!.AsObject();
+        var words = AlignmentWordRepair.SplitMergedWords(raw)["segments"]![0]!["words"]!.AsArray()
+            .Select(word => (word!["word"]!.GetValue<string>(), word["start"]!.GetValue<double>(), word["end"]!.GetValue<double>())).ToArray();
+        Assert.Equal([(" Tak", 0, 1), (" (", 1, 2.5), (" ”", 2.5, 2.5), (" -", 3, 3), (" .", 3, 3), (" nie.", 3, 4)], words);
+    }
+
+    [Fact]
     public void EngineRepairLeavesRecordsWithSeveralSpokenTokensWhole()
     {
         var spoken = JsonNode.Parse(Raw([new(" Tak jest.", 0, 2)]).GetRawText())!.AsObject();

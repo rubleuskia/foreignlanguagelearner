@@ -79,9 +79,10 @@ public static class AlignmentWordRepair
     /// <summary>
     /// Splits engine records that hold more than one text token. Stable-ts merges a free-standing punctuation token into its neighbour
     /// (" - cztery" for the source "- cztery"), which leaves one record for two tokens and fails the one-record-per-token word timings.
-    /// A record is split only when exactly one of its tokens contains a letter or digit: that token keeps the record's times and each
-    /// punctuation token becomes a zero-duration record at the record's start (before the word) or end (after it). Speech timing is never
-    /// shared out between words. The concatenated text is unchanged. Returns <paramref name="raw"/> itself when nothing is split.
+    /// It also returns runs of punctuation as one record (" - ." or " ( ”"). A record is split only when at most one of its tokens contains
+    /// a letter or digit: that token, or the first token of a punctuation-only record, keeps the record's times, and every other token
+    /// becomes a zero-duration record at the record's start (before the kept token) or end (after it). Speech timing is never shared out
+    /// between words. The concatenated text is unchanged. Returns <paramref name="raw"/> itself when nothing is split.
     /// </summary>
     public static JsonObject SplitMergedWords(JsonObject raw)
     {
@@ -106,7 +107,7 @@ public static class AlignmentWordRepair
                     recordIndex++;
                     continue;
                 }
-                var spoken = Array.FindIndex(tokens, IsSpoken);
+                var spoken = Math.Max(0, Array.FindIndex(tokens, IsSpoken));
                 for (var index = 0; index < tokens.Length; index++)
                 {
                     var copy = word.DeepClone().AsObject();
@@ -134,7 +135,7 @@ public static class AlignmentWordRepair
     {
         if (word is not { Word: { } text, Start: { } start, End: { } end } || !double.IsFinite(start) || !double.IsFinite(end) || end < start) return null;
         var tokens = BookTimings.Clean(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return tokens.Length > 1 && tokens.Count(IsSpoken) == 1 ? tokens : null;
+        return tokens.Length > 1 && tokens.Count(IsSpoken) <= 1 ? tokens : null;
     }
 
     private static bool IsSpoken(string token) => token.Any(char.IsLetterOrDigit);
