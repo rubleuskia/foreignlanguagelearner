@@ -63,6 +63,27 @@ final class LibraryAllowanceTests: XCTestCase {
         XCTAssertEqual(requests.map(\.httpBody), Array(repeating: Data(#"{"id":"\#(id.uuidString.lowercased())"}"#.utf8), count: 2))
     }
 
+    func testPurchaseIsSentForActivationAndRefusalsAreExplained() async throws {
+        let token = UUID()
+        let client = Client(200, #"{"schema_version":1,"library":{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":3,"remaining":0},"personal_books":{"limit":3,"used":3,"remaining":0},"purchases":{"app_account_token":"\#(token.uuidString.lowercased())","products":["p"]}}}"#)
+        let value = try await service(client).activatePurchase("a.b.c")
+        XCTAssertEqual(value.premiumExpiresAt, 2_000_000_000)
+        XCTAssertEqual(value.purchases, .init(appAccountToken: token, products: ["p"]))
+        let request = await client.requests[0]
+        XCTAssertEqual(request.url?.path, "/v1/purchases/apple")
+        XCTAssertEqual(request.httpBody, Data(#"{"signed_transaction":"a.b.c"}"#.utf8))
+        for (status, code, expected) in [(409, "PURCHASE_ACCOUNT_CONFLICT", PurchaseProblem.otherAccount), (400, "INVALID_APPLE_SIGNATURE", .rejected)] {
+            do {
+                _ = try await service(Client(status, #"{"error":{"code":"\#(code)"}}"#)).activatePurchase("a.b.c")
+                XCTFail("expected a refusal")
+            } catch { XCTAssertEqual(error as? PurchaseProblem, expected) }
+        }
+        do {
+            _ = try await service(Client(503, #"{"error":{"code":"APPLE_STATUS_UNAVAILABLE"}}"#)).activatePurchase("a.b.c")
+            XCTFail("expected an outage")
+        } catch { XCTAssertNil(error as? PurchaseProblem) }
+    }
+
     @MainActor func testGateStopsGuestsAndFullShelvesButLeavesOutagesToTheClaim() async throws {
         func gate(signedIn: Bool = true, _ value: @escaping @Sendable () async throws -> LibraryAllowance?) -> PersonalBookGate {
             .init(signedIn: { signedIn }, allowance: value, take: { _ in })

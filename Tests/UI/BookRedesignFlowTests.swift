@@ -71,6 +71,28 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForNonExistence(timeout: 5))
     }
 
+    @MainActor func testBuyingPremiumLiftsTheOwnBookLimit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--premium-fixture"]
+        app.launch()
+        app.buttons["library.upload"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 10))
+        let yearly = app.buttons["premium.buy.yearly"]
+        XCTAssertTrue(yearly.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["premium.buy.monthly"].exists)
+        capture(app, "Premium — Plans")
+        if !yearly.isHittable { app.swipeUp() }
+        yearly.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["premium.limit"].firstMatch.exists)
+        capture(app, "Premium — Active")
+        app.buttons["premium.done"].tap()
+        app.buttons["library.upload"].tap()
+        XCTAssertTrue(app.buttons["import.source.aligned"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Premium"].exists)
+    }
+
     @MainActor func testRussianBookDetailsAndLargeTextControlsRemainReachable() {
         continueAfterFailure = false
         let app = XCUIApplication()

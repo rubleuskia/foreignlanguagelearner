@@ -3,9 +3,11 @@
      change the iOS strings and run the script. Locale: ru. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource">
     <string name="a_little_practice_every_day">Немного практики каждый день</string>
+    <string name="a_month">%1$s в месяц</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Для перевода с контекстом нужно подключение к сети.</string>
     <string name="a_short_round_from_your_saved_expressions">Короткий раунд с сохранёнными фразами.</string>
     <string name="a_subtitle_segment_is_missing_timestamps">У фрагмента субтитров нет временных меток.</string>
+    <string name="a_year">%1$s в год</string>
     <string name="about_book">О книге</string>
     <string name="about_d_min">примерно %1$d мин</string>
     <string name="about_the_author">Об авторе</string>
@@ -129,6 +131,7 @@
     <string name="check_files_again">Проверить файлы ещё раз</string>
     <string name="check_in">проверка через %1$s</string>
     <string name="check_is_due">пора проверить</string>
+    <string name="check_the_purchase_again">Проверить покупку ещё раз</string>
     <string name="check_the_track_order_drag_rows_to_reorder">Проверьте порядок дорожек. Перетащите строки, чтобы изменить его.</string>
     <string name="check_your_operator_sign_in_or_try_another_search">Проверьте вход оператора или измените запрос.</string>
     <string name="checking_alignment">Проверка синхронизации</string>
@@ -341,6 +344,7 @@
     <string name="free">Бесплатно</string>
     <string name="free_books">Бесплатные книги</string>
     <string name="free_books_used">Использовано бесплатных книг</string>
+    <string name="free_trial_days_d">Бесплатный период, дней: %1$d</string>
     <string name="full_text">Полный текст</string>
     <string name="future_day">Будущий день</string>
     <string name="generate_alignment">Сгенерировать синхронизацию</string>
@@ -438,6 +442,7 @@
     <string name="loading_catalog">Загрузка каталога…</string>
     <string name="loading_exams">Загрузка экзаменов…</string>
     <string name="loading_transcript">Загрузка текста записи…</string>
+    <string name="manage_subscription">Управлять подпиской</string>
     <string name="manual_change">Ручное изменение</string>
     <string name="mark_as_known">Отметить как знакомое</string>
     <string name="mark_as_learnt">Отметить как выученную</string>
@@ -488,6 +493,7 @@
     <string name="next_repeat_in">Следующий повтор через %1$s.</string>
     <string name="next_task">Следующее задание</string>
     <string name="night_sky">Ночное небо</string>
+    <string name="no_active_premium_subscription_was_found_for_this_apple">Для этого аккаунта Apple не найдена активная подписка Premium.</string>
     <string name="no_activity">Нет активности</string>
     <string name="no_books_available_please_try_again_later">Книг пока нет. Попробуйте позже.</string>
     <string name="no_books_found">Книги не найдены</string>
@@ -552,6 +558,7 @@
     <string name="overall_translation">Перевод всей фразы</string>
     <string name="own_books">Личные книги</string>
     <string name="own_books_with_audio_and_text_are_synchronized_for_you">Личные книги с аудио и текстом синхронизируются за вас.</string>
+    <string name="paid_until">Оплачен до</string>
     <string name="parallel_text">Параллельный текст</string>
     <string name="part_d_of_d">Часть %1$d из %2$d</string>
     <string name="part_of">В составе: %1$s</string>
@@ -682,6 +689,7 @@
     <string name="restore">Восстановить</string>
     <string name="restore_failed">Не удалось восстановить</string>
     <string name="restore_library">Восстановить библиотеку</string>
+    <string name="restore_purchases">Восстановить покупки</string>
     <string name="restore_saved_details_and_learning_progress">Восстановить сведения и прогресс обучения</string>
     <string name="restores_book_and_chapter_progress_playback_positions">Восстанавливает прогресс книг и глав, позиции воспроизведения, словарь, уровни обучения, настройки и запросы. Совпадающие данные заменятся; остальные книги и записи останутся.</string>
     <string name="restores_saved_details_and_learning_progress_for_matching">Восстанавливает сведения и прогресс совпадающих записей. Остальные записи словаря сохраняются.</string>
@@ -826,6 +834,8 @@
     <string name="the_account_changed_refresh_and_try_again">Аккаунт сменился. Обновите и попробуйте ещё раз.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Аккаунт изменился. Обновите каталог экзаменов.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Не удалось сохранить анализ. Предыдущий результат не изменился.</string>
+    <string name="the_app_store_did_not_confirm_this_purchase">App Store не подтвердил эту покупку.</string>
+    <string name="the_app_store_is_unavailable_now_try_again_later">App Store сейчас недоступен. Попробуйте позже.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">Автоперевод не сработал. Попробуйте ещё раз или введите свой.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Кнопка ⋮ вверху: добавьте или замените текст, аудио и синхронизацию книги, обновите аудио фраз.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Кнопка ✓ вверху: закончив главу или всю книгу, отметьте её прочитанной, и новые слова из неё станут изученными.</string>
@@ -844,6 +854,8 @@
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">Фраза сохранена. Она попадёт в повторение, когда появится перевод.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">Фраза сохранена. Перевод появится позже.</string>
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">Возможно, провайдер уже обработал запрос. Автоматического повтора не будет. Запрос не списан из вашего лимита.</string>
+    <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Покупка оплачена, но ещё не подтверждена. Повторно деньги не спишутся: проверьте ещё раз через минуту.</string>
+    <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Покупка ждёт одобрения. Premium включится, когда её одобрят.</string>
     <string name="the_reader_dictionary_practice_youtube_videos_and_on_device">Чтение, словарь, повторение, видео с YouTube и перевод на устройстве — без ограничений.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">В отчёт попадут книга и глава, эта позиция, соседние реплики и тайминги слов, скорость воспроизведения, версии приложения и устройства.</string>
     <string name="the_report_was_not_sent_d_please_try_again">Отчёт не отправлен (%1$d). Попробуйте ещё раз.</string>
@@ -854,6 +866,7 @@
     <string name="the_source_book_changed_refresh_the_catalog_before_trying">Исходная книга изменилась. Обновите каталог перед повторной попыткой.</string>
     <string name="the_source_file_is_unavailable_try_again_later">Исходный файл недоступен. Попробуйте позже.</string>
     <string name="the_source_or_target_language_code_is_invalid">Неверный код исходного языка или языка перевода.</string>
+    <string name="the_subscription_renews_automatically_at_the_same_price">Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в настройках App Store не позднее чем за день до конца периода.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">Текст или известные слова изменились. Проверьте отметку о прочтении ещё раз.</string>
     <string name="the_transcript_changed_select_the_text_again">Текст записи изменился. Выберите фразу ещё раз.</string>
     <string name="the_transcript_is_empty">Текст записи пуст.</string>
@@ -880,6 +893,7 @@
     <string name="this_replaces_the_entire_audio_track_set_book_text_and">Все аудиодорожки будут заменены. Текст книги и фразы сохранятся. Воспроизведение начнётся сначала; синхронизация, отметки глав и старые ссылки фраз на аудио будут очищены.</string>
     <string name="this_round">Этот раунд</string>
     <string name="this_sentence_is_too_long_for_automatic_translation">Это предложение слишком длинное для автоматического перевода.</string>
+    <string name="this_subscription_was_bought_for_another_account_sign_in">Эта подписка куплена для другого аккаунта. Войдите в него, чтобы ею пользоваться.</string>
     <string name="this_subtitle_language_is_not_supported_choose_another">Этот язык субтитров не поддерживается. Выберите другой язык в YouTube.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">В этом тексте нет временных меток. Читать и сохранять фразы можно; для синхронизации с аудио нужен SRT или WebVTT.</string>
     <string name="this_video_has_no_available_subtitles_or_is_a_live_video">У видео нет доступных субтитров или это прямая трансляция. Выберите записанное видео с субтитрами.</string>

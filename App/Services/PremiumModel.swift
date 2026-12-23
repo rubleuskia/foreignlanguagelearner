@@ -1,0 +1,144 @@
+import Foundation
+
+/// The account backend as Premium needs it.
+struct PremiumBackend: Sendable {
+    var signedIn: @MainActor @Sendable () async -> Bool
+    /// `nil` for operators, who have no limits.
+    var allowance: @Sendable () async throws -> LibraryAllowance?
+    /// Sends a signed purchase and returns the allowance it gives.
+    var activate: @Sendable (String) async throws -> LibraryAllowance
+
+    static let live: PremiumBackend = {
+        #if DEBUG
+        if PremiumUIFixture.enabled { return PremiumUIFixture.shared.backend }
+        #endif
+        let service = CloudAlignmentService()
+        return PremiumBackend(signedIn: { await AccountModel.shared.hasCatalogAccess() },
+                              allowance: { try await service.libraryAllowance() },
+                              activate: { try await service.activatePurchase($0) })
+    }()
+}
+
+/// Buying Premium. The App Store takes the money, the backend decides what the account may do: the app never unlocks
+/// anything itself, and finishes a purchase only after the backend has accepted it.
+@MainActor @Observable
+final class PremiumModel {
+    static let shared = PremiumModel()
+
+    private(set) var signedIn = false
+    private(set) var allowance: LibraryAllowance?
+    private(set) var plans: [PremiumPlan] = []
+    private(set) var busy = false
+    /// Paid, but the backend has not confirmed it yet.
+    private(set) var unconfirmed = false
+    private(set) var message: String?
+
+    var premium: Bool { allowance?.premium == true }
+    /// Purchases are configured on the backend.
+    var onSale: Bool { allowance?.purchases != nil }
+
+    private let store: any PurchaseStore
+    private let backend: PremiumBackend
+    private var listener: Task<Void, Never>?
+
+    init(store: (any PurchaseStore)? = nil, backend: PremiumBackend = .live) {
+        #if DEBUG
+        self.store = store ?? (PremiumUIFixture.enabled ? PremiumUIFixture.shared.store : StoreKitPurchaseStore())
+        #else
+        self.store = store ?? StoreKitPurchaseStore()
+        #endif
+        self.backend = backend
+    }
+
+    /// Loads the account's places and, when Premium is on sale, the prices.
+    func load() async {
+        allowance = nil; plans = []; message = nil; unconfirmed = false
+        signedIn = await backend.signedIn()
+        guard signedIn else { return }
+        do {
+            allowance = try await backend.allowance()
+            guard let offer = allowance?.purchases, !premium else { return }
+            plans = try await store.plans(offer.products).sorted { $0.period == .year && $1.period != .year }
+            if plans.isEmpty { message = AppLanguage.text("The App Store is unavailable now. Try again later.") }
+        } catch where error.isCancellation { }
+        catch { message = error.localizedDescription }
+    }
+
+    /// At launch and after a change of account: reports purchases the backend may have missed, for example a renewal
+    /// or a purchase interrupted by a lost connection. Silent, because the learner asked for nothing.
+    func recover() async {
+        listen()
+        guard await backend.signedIn() else { return }
+        let owned = await store.owned()
+        guard !owned.isEmpty, let current = try? await backend.allowance(), let offer = current.purchases else { return }
+        for purchase in owned where purchase.account == offer.appAccountToken && (purchase.unfinished || !current.premium) {
+            try? await activate(purchase)
+        }
+    }
+
+    func buy(_ plan: PremiumPlan) async {
+        guard !busy, !premium, let offer = allowance?.purchases else { return }
+        busy = true; message = nil; defer { busy = false }
+        do {
+            switch try await store.buy(plan.id, account: offer.appAccountToken) {
+            case .purchased(let purchase): await confirm([purchase], for: offer)
+            case .pending: message = AppLanguage.text("The purchase is waiting for approval. Premium turns on after it is approved.")
+            case .cancelled: break
+            }
+        } catch where error.isCancellation { }
+        catch { message = error.localizedDescription }
+    }
+
+    func restore() async {
+        guard !busy, let offer = allowance?.purchases else { return }
+        busy = true; message = nil; defer { busy = false }
+        do {
+            try await store.sync()
+            await confirm(await store.owned(), for: offer)
+            if !premium, message == nil { message = AppLanguage.text("No active Premium subscription was found for this Apple Account.") }
+        } catch where error.isCancellation { }
+        catch { message = error.localizedDescription }
+    }
+
+    /// Repeats the confirmation of a paid purchase.
+    func retry() async {
+        guard !busy, let offer = allowance?.purchases else { return }
+        busy = true; message = nil; defer { busy = false }
+        await confirm(await store.owned(), for: offer)
+    }
+
+    private func confirm(_ purchases: [StorePurchase], for offer: LibraryAllowance.Offer) async {
+        unconfirmed = false
+        for purchase in purchases {
+            do {
+                guard purchase.account == offer.appAccountToken else { throw PurchaseProblem.otherAccount }
+                try await activate(purchase)
+            } catch let problem as PurchaseProblem { message = problem.localizedDescription }
+            catch {
+                unconfirmed = true
+                message = AppLanguage.text("The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.")
+            }
+        }
+        if premium { message = nil; unconfirmed = false }
+    }
+
+    private func activate(_ purchase: StorePurchase) async throws {
+        allowance = try await backend.activate(purchase.signed)
+        await purchase.finish()
+    }
+
+    private func listen() {
+        guard listener == nil else { return }
+        let updates = store.updates()
+        listener = Task { [weak self] in
+            // A purchase of another account, or one the backend refused now, stays unfinished and comes back later.
+            for await purchase in updates { await self?.update(purchase) }
+        }
+    }
+
+    private func update(_ purchase: StorePurchase) async {
+        guard await backend.signedIn(), (try? await backend.allowance())?.purchases?.appAccountToken == purchase.account else { return }
+        do { try await activate(purchase) } catch { return }
+        if premium { message = nil; unconfirmed = false }
+    }
+}

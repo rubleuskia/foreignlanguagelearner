@@ -2,6 +2,18 @@
 
 What changed for users, the API, the data or operations, newest first. The rules for an entry are in `AGENTS.md`.
 
+## 2026-12-23 — Premium purchases (stage 2 of the subscription)
+
+- iOS: the Premium screen sells a yearly and a monthly plan, restores purchases, opens subscription management and explains pending,
+  unconfirmed and foreign purchases. A purchase is finished only after the backend accepted it and is repeated at the next launch otherwise.
+- Backend: `POST /v1/purchases/apple` and the public `POST /v1/purchases/apple/notifications` verify Apple's signature and read the
+  subscription from the App Store before granting Premium. `GET /v1/me` offers the products only when the App Store is configured.
+- The entitlement record now keeps separate periods per subscription or gift. The new library `ForeignLanguageLearner.AppStore`
+  holds the verification code of the removed subscription backend.
+- CDK and Cloud Control accept `appleApiSecretArn`, `appleEnvironments` and `appleAppId`; without the first one purchases stay off.
+- Purchases can be tried without Apple: the Debug argument `--premium-fixture` and the scheme **Premium StoreKit** replace the App Store and
+  the backend. Deployed code has no such stub. Android does not sell Premium. See `docs/PURCHASES.md`.
+
 ## 2026-12-23 — Free book limits and the Premium entitlement (stage 1 of the subscription)
 
 - Signed-in accounts can browse the whole Wolne Lektury catalog on iOS and add 3 of its books for free, for life; before,

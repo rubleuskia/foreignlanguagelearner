@@ -296,11 +296,12 @@ The interface defaults to Russian and can be switched to English in Settings wit
 There is one account backend, the deployed operator stack: any Google sign-in is a `user` with a free
 trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up),
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
-library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits, but
-nothing sells or writes it yet. The app has no personal
-OpenAI key, no subscription, StoreKit or Apple sign-in code; model requests go through the account
+library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits.
+Premium is an App Store subscription (StoreKit 2 in the app, verification and notifications in the operator Lambda), written and
+tested with stubs but not deployed and off until the App Store is configured: see [purchases](../docs/PURCHASES.md). It does not raise the
+100-request trial. The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
-removed before release without ever being deployed; a paid plan is to be designed on the shared backend.
+removed before release without ever being deployed.
 In-app alignment UI and real release acceptance remain future work.
 
 The normal build has the account backend endpoint and no analytics. Media, saved dictionary data and reading vocabulary remain local unless the user explicitly exports a dictionary file. Ordinary Apple Translation uses installed on-device language models for explicit translation, legacy pending recovery and untranslated imports. Contextual translation is opt-in. The default account route sends only selected text and bounded context through the account backend, within the free trial or the operator role. The app no longer ships the unreachable Wiktionary lookup or its exclusive SGJP morphology pack. Existing cached definitions and historical diagnostics remain readable and exportable; contextual lemmas use the existing OpenAI analysis. The private operator alignment backend is deployed but is not connected to iOS; the broader alignment variants retain their benchmark/deployment gates before public testing. Cloud sync, lock-screen controls, in-app alignment, arbitrary track editing after import, automatic TXT chapter detection, and gapless playback remain future work or are not yet established as shipped behavior. The resource menu supports replacing the complete audio set; synchronization attachment verifies current recordings rather than generating alignment.

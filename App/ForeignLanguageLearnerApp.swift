@@ -60,7 +60,9 @@ struct ForeignLanguageLearnerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            profileContent.environment(\.locale, Locale(identifier:
+            profileContent
+                .task(id: account.profile.id) { await PremiumModel.shared.recover() }
+                .environment(\.locale, Locale(identifier:
                 ProcessInfo.processInfo.arguments.contains("--uitesting") &&
                 !ProcessInfo.processInfo.arguments.contains("--test-russian-ui")
                     ? "en" : AppLanguage.resolved(selectedLanguage)))

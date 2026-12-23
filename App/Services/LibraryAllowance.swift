@@ -8,8 +8,17 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
     let premiumExpiresAt: Int?
     let catalogBooks: Shelf
     let personalBooks: Shelf
+    /// Absent while Premium is not on sale.
+    var purchases: Offer? = nil
+
+    struct Offer: Decodable, Sendable, Equatable {
+        /// Attached to a purchase, so the backend knows whose it is.
+        let appAccountToken: UUID
+        let products: [String]
+        enum CodingKeys: String, CodingKey { case appAccountToken = "app_account_token", products }
+    }
     enum CodingKeys: String, CodingKey {
-        case premium, premiumExpiresAt = "premium_expires_at", catalogBooks = "catalog_books", personalBooks = "personal_books"
+        case premium, premiumExpiresAt = "premium_expires_at", catalogBooks = "catalog_books", personalBooks = "personal_books", purchases
     }
 }
 
@@ -39,11 +48,18 @@ enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
 extension CloudAlignmentService {
     private struct Profile: Decodable { let library: LibraryAllowance? }
     private struct Admitted: Decodable { let id: UUID }
+    private struct Activated: Decodable { let library: LibraryAllowance }
 
     /// `nil` for operators, who have no limits.
     func libraryAllowance() async throws -> LibraryAllowance? {
         let profile: Profile = try await request("v1/me")
         return profile.library
+    }
+    /// Reports a purchase signed by the App Store. Repeating it is harmless.
+    func activatePurchase(_ signed: String) async throws -> LibraryAllowance {
+        let body = try JSONEncoder().encode(["signed_transaction": signed])
+        let result: Activated = try await request("v1/purchases/apple", method: "POST", body: body)
+        return result.library
     }
     /// Takes a free place for an own book. Repeating the same `id` after a failed import costs nothing.
     func claimPersonalBook(_ id: UUID) async throws {
@@ -61,13 +77,10 @@ struct PersonalBookGate: Sendable {
 
     static let live: PersonalBookGate = {
         #if DEBUG
+        if PremiumUIFixture.enabled { return PremiumUIFixture.shared.gate }
         // UI tests import as a guest without a backend.
         if ProcessInfo.processInfo.arguments.contains("--uitesting") {
-            let blocked = ProcessInfo.processInfo.arguments.contains("--book-limit-fixture")
-            return PersonalBookGate(signedIn: { true },
-                allowance: { blocked ? LibraryAllowance(premium: false, premiumExpiresAt: nil,
-                    catalogBooks: .init(limit: 3, used: 1, remaining: 2), personalBooks: .init(limit: 3, used: 3, remaining: 0)) : nil },
-                take: { _ in if blocked { throw LibraryLimit.personalBooks } })
+            return PersonalBookGate(signedIn: { true }, allowance: { nil }, take: { _ in })
         }
         #endif
         let service = CloudAlignmentService()
