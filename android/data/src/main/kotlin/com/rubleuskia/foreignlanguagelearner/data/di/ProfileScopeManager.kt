@@ -16,6 +16,11 @@ import javax.inject.Singleton
 /**
  * Owns the active [ProfileComponent]. Switching profiles closes the previous database, cancels the previous
  * DataStore scope and builds a fresh component, so profile files can be moved in between (guest transfer).
+ *
+ * One profile is open per process, whichever manager opened it: a profile's database and DataStore refuse a
+ * second instance on the same files, and the instrumented tests build a Hilt component, with its own manager,
+ * for every test while the previous one is never closed. [open] therefore closes the profile of another
+ * manager first.
  */
 @Singleton
 class ProfileScopeManager @Inject constructor(private val builder: Provider<ProfileComponentBuilder>) {
@@ -25,6 +30,10 @@ class ProfileScopeManager @Inject constructor(private val builder: Provider<Prof
     val active: StateFlow<ActiveProfile?> = state
 
     fun open(profile: AccountProfile): ActiveProfile {
+        synchronized(ProfileScopeManager) {
+            opener?.takeIf { it !== this }?.close()
+            opener = this
+        }
         close()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val component = builder.get().profile(profile).scope(scope).build()
@@ -47,4 +56,9 @@ class ProfileScopeManager @Inject constructor(private val builder: Provider<Prof
         val entry: ProfileEntryPoint,
         internal val scope: CoroutineScope,
     )
+
+    companion object {
+        /** The manager whose profile is open in this process. */
+        private var opener: ProfileScopeManager? = null
+    }
 }
