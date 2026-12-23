@@ -1,0 +1,13 @@
+---
+title: "Library state backups without book assets"
+date: 2026-10-26
+status: accepted
+---
+
+# Library state backups without book assets
+
+The Library toolbar owns Backup Library and Import Library; Dictionary no longer exposes transfer controls. Existing dictionary JSON v1–v3 import modes remain available from the Library menu. Library backups use `foreign-language-learner.library`, schema 1, capped at 128 MiB, embedding the existing validated dictionary v3 payload and adding book state, typed allowlisted settings, a valid resumable learning checkpoint and at most 200 validated word explanation cache records. Include settings for model, cloud analysis, both prompt texts and three level cooldowns. Never export the Keychain API key, arbitrary UserDefaults, book text/audio/subtitles/word timings, or rebuildable indexes. Saved phrase context remains part of the dictionary payload. Invalid stale training checkpoints referencing deleted entries are omitted.
+
+A book fingerprint hashes normalized full source text plus ordered track IDs and durations rounded to milliseconds (legacy media uses its transcript segments and single duration). It does not use title, UUID, local paths or alignment files. Changing only title or timing sidecars does not change identity; a different transcript or audio layout requires the matching edition. Restore retains the newly imported book's local UUID and physical-file metadata, restores the original title/date/language, completion flags, part structure, active track and playback positions, and remaps imported dictionary source/local-source IDs. Match exact original UUID among equal fingerprints when available; otherwise require one unambiguous local candidate and a one-to-one mapping. Never guess among duplicates or silently drop unmatched book progress. Reimport books before restoring the backup; partial library restoration and pending unmatched states are not supported in v1.
+
+Preview explains overwrites and required book imports. Missing/ambiguous/incompatible books and dictionary identity conflicts block Apply; revalidate portable data and local matching at Apply time. Unrelated library/dictionary records stay local and reading knowledge merges under existing earliest-date semantics. Dictionary, reading vocabulary and book-state mutations share the existing SwiftData transaction. Prepare the cache file before committing and restore it on failure; settings/checkpoint apply only after a successful model save. This is rollback-safe for reported save failures, not a cross-store crash transaction between SwiftData, cache files and UserDefaults. A restart/reimport can reapply the idempotent backup. Cached explanations are reloaded by the live cache actor after import.
