@@ -69,8 +69,8 @@ What changed so every one of them fits:
   The catalog details screen still lists the original tracks.
 - **Memory.** Guided alignment no longer holds the whole book. The aligner decodes the audio once to a raw
   16 kHz PCM file next to the job, transcribes it in windows of at most 20 minutes and aligns each ≤3-minute
-  passage from that file. Only the transcribed words stay in memory, so peak memory no longer grows with
-  the length of the book (measurements below).
+  passage from that file. Only the transcribed words stay in memory, so peak memory is set by the window,
+  not by the length of the book (measurements below).
 - **Matching time.** Locating the passages used one `difflib` match over the whole book, which grows about
   quadratically: on a synthetic 460,000-word book (≈50 h) it had not finished after 17 minutes on a laptop.
   Sequences longer than 20,000 words are now split at words that occur once in both the text and the
@@ -81,11 +81,26 @@ The worker task stays at 2 vCPU, 8 GiB and 40 GiB of ephemeral storage.
 
 | Resource for the 50.7 h book | Estimate |
 | --- | --- |
-| Aligner (Python) memory | flat in book length, about the same as a short book (measured below) |
+| Aligner (Python) memory | ≈1.7 GiB, the peak of transcribing one 20-minute window, whatever the book length (measured below) |
 | Worker (.NET) memory while reading the result | ≈2.1 GiB, measured on a synthetic 460,000-word alignment (88 MB engine output, 215 MB `alignment.json`) |
 | Disk | ≈21 GB of 40 GiB: source MP3 + staged ZIP + extracted inputs (3 × 1.47 GB), per-track WAV and raw PCM (2 × 5.8 GB), whole-book M4A, chapter M4A and result ZIP (3 × ≈1.5 GB), alignment JSON |
 | Run time | ≈23 h at the observed 0.45 × real time |
 | Result ZIP | ≈1.5 GB, under the apps' 4 GiB download and 2 GiB per-audio limits |
+
+Local measurement, 2026-12-23 (Apple silicon laptop, stable-ts 2.19.1, multilingual base on CPU, the first
+chapters of *Lalka* from Wolne Lektury; peak RSS of the aligner process):
+
+| Audio | Before: whole book in memory | After: 20-minute windows |
+| --- | ---: | ---: |
+| 1.05 h, 8,023 words | 1,438 MiB | 1,417 MiB |
+| 2.78 h, 21,581 words | 1,755 MiB | 1,688 MiB |
+| one 1,200 s window alone, at 0 s / at 8,000 s | — | 1,725 / 1,686 MiB |
+
+Before, memory grew by about 183 MiB per hour of audio, so a 50.7 h book would have needed about 10 GiB and
+more than 8 GiB from roughly 38 h. After, the peak is the transcription of one window (repeating 300 passage
+alignments does not grow memory), so every book stays near 1.7 GiB. Both versions aligned every word of the
+text (the old one also produced two engine duplicates that the worker removes). Fargate peak cgroup memory,
+disk and run time for a long book still have to be recorded after deployment.
 
 The whole-book `subtitles.srt` the aligner writes must stay under 10 MB (`OUTPUT_TOO_LARGE`); for a 50 h
 Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subtitles are packaged.
