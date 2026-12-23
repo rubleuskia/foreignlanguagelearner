@@ -33,10 +33,13 @@ import com.rubleuskia.foreignlanguagelearner.data.learning.LearningSessionStore
 import com.rubleuskia.foreignlanguagelearner.data.learning.ListeningSessionStore
 import com.rubleuskia.foreignlanguagelearner.data.learning.PracticeSettings
 import com.rubleuskia.foreignlanguagelearner.data.learning.UnavailableListeningChoicesGateway
+import com.rubleuskia.foreignlanguagelearner.data.settings.OnboardingSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.di.PracticeEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.PracticeServices
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingController
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionActions
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionContent
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionViewModel
@@ -46,6 +49,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -165,10 +170,19 @@ class PracticeRoundTest {
             requestLeave = viewModel::requestLeave,
             cancelLeave = viewModel::cancelLeave,
         )
+        // The practice tip is already dismissed: the round itself is under test, not the onboarding.
+        val onboarding = object : OnboardingController {
+            override val state: StateFlow<OnboardingSettings?> =
+                MutableStateFlow(OnboardingSettings(completed = setOf(OnboardingStep.PRACTICE.key)))
+
+            override fun markCompleted(key: String) = Unit
+
+            override fun skip() = Unit
+        }
         compose.setContent {
             ForeignLanguageLearnerTheme {
                 val state by viewModel.state.collectAsState()
-                LearningSessionContent(state, actions)
+                LearningSessionContent(state, actions, onboarding)
             }
         }
 
