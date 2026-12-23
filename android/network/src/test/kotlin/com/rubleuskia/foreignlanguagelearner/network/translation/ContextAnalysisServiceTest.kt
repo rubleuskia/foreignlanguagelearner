@@ -47,7 +47,8 @@ class ContextAnalysisServiceTest {
         val first = scope.async { service.analyze(request(1)) }
         while (provider.started == 0) yield()
         val second = scope.async { service.analyze(request(2)) }
-        yield()
+        // A single yield let the third request overtake the second on a slow runner and wait instead of failing.
+        while (!service.isSaturated) yield()
         val third = runCatching { withTimeout(5_000) { service.analyze(request(3)) } }.exceptionOrNull()
         assertEquals(ContextAnalysisError.BUSY, (third as ContextAnalysisException).error)
         provider.gate.complete(Unit)
