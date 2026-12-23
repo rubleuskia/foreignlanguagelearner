@@ -1,3 +1,33 @@
+## 2026-12-23 — Android phase 3/4: the reader screen, Room playback positions, reader settings (decision recorded in DECISIONS.md)
+
+- Android `app/ui/reader`: `ReaderScreen` replaces the stub (`ReaderStubScreen` deleted). The port of `BookReaderView`,
+  `ReaderLayoutView` and the local `ReaderView`: its own top bar (title, chapter button `reader.choose-chapter` with
+  the active track's title, the "Aa" menu `reader.options`, overflow `reader.actions` with "Report a sync issue" as a
+  stub alert, "Mark chapter read" / "Mark whole book read" with the iOS confirmation and word count, "Book files"),
+  the active chapter's timed transcript or the full text (`ReadingMode.TRACK` / `FULL`, the "No timed transcript for
+  this track" caption), active-cue highlight and follow-audio, `ReaderPlayerBar` (`reader.player`: track title,
+  slider with elapsed and remaining time, speed menu, −10 / +10, play / pause), the selection dock wired to
+  `ReaderDictionaryActions` with "Added" toast and undo, phrase listening and sentence listening on
+  `PhraseAudioPlayer`, the chapter picker sheet keeping the play state, keep-screen-on from
+  `PlaybackController.keepScreenOn`, the `POST_NOTIFICATIONS` request before the first play on API 33+, landscape
+  with the player beside the text, video tracks with a Media3 `PlayerView` above the text, text-only books without a
+  player. Positions and the reading offset are saved every five seconds, on a manual seek of five seconds or more,
+  on `ON_STOP` and in `onCleared`; the end of a track marks the chapter read through `ReadingVocabularyStore`.
+- `ReaderViewModel` holds every rule; the screen only renders `ReaderUiState`. The seams to other layers are
+  `ReaderDictionaryActions` and `ReaderActivityTracking` (`ReaderServices.kt`), bound to no-ops in
+  `app/di/ReaderModule.kt`; the profile services come through `ReaderEnvironment` / `ReaderPlayers` so the
+  view-model tests run on in-memory Room and a fake Media3 player.
+- Android `data/playback`: `RoomPlaybackPositionStore` (the playback module's `PlaybackPositionStore` on the Room
+  item: last track, global position, per-track positions in one transaction so a concurrent completion is never
+  lost), `ReadingProgressStore` (`readingCharacterOffset`), `TrackTranscriptLoader` (subtitles with the word-timing
+  sidecar applied, an eight-entry cache). `PlaybackModule` binds the Room store instead of the in-memory one.
+- `ProfileSettings.reader`: `reader.font-scale`, `reader.text-layout`, `reader.highlight-new-words` (the iOS keys) plus
+  the Android-only `reader.auto-translate`, `reader.differentiate-without-color`, `reader.follow-audio`.
+- Tests: `RoomPlaybackPositionStoreTest` (data), `ReaderViewModelTest` (app, Robolectric: open restores the last track
+  and position, the end of a track marks it read and advances, leaving saves the offset and position, a text-only
+  book has no player), `ReaderFlowTest` (instrumented: dock after a tap, play / pause toggles, no player for text).
+  `app` unit tests now run under Robolectric (`isIncludeAndroidResources`).
+
 ## 2026-12-23 — Android phase 5 without the network clients: dictionary store, translation coordinators, dictionary screens (decision recorded in DECISIONS.md)
 
 - Android `data/translation`: `OnDeviceTranslator` with the ML Kit implementation (`MlKitTranslator`: availability,
