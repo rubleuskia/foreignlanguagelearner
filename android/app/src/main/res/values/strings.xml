@@ -8,6 +8,7 @@
     <string name="a_subtitle_segment_is_missing_timestamps">У фрагмента субтитров нет временных меток.</string>
     <string name="about_book">О книге</string>
     <string name="about_d_min">примерно %1$d мин</string>
+    <string name="about_left">Осталось примерно %1$s</string>
     <string name="about_the_author">Об авторе</string>
     <string name="account">Аккаунт</string>
     <string name="active_day">Активный день</string>
@@ -42,6 +43,7 @@
     <string name="alignment_failed">Ошибка синхронизации</string>
     <string name="alignment_requests">Задачи синхронизации</string>
     <string name="all">Все</string>
+    <string name="all_alignment_servers_are_busy_your_book_is_d_in_the_queue">Все серверы синхронизации заняты. Ваша книга — №%1$d в очереди.</string>
     <string name="all_available">Все доступные</string>
     <string name="all_books">Все книги</string>
     <string name="all_chapters_will_be_marked_read_full_text_and_available">"Все главы будут отмечены прочитанными; учитываются полный текст и доступные субтитры. "</string>
@@ -961,6 +963,7 @@
     <string name="vertical_scrolling">Вертикальная прокрутка</string>
     <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Дождитесь окончания загрузок из каталога, прежде чем менять аккаунт.</string>
     <string name="waiting_in_queue">В очереди</string>
+    <string name="waiting_in_queue_d">В очереди: №%1$d</string>
     <string name="waits_for_a_translation">ждёт перевода</string>
     <string name="week">Неделя</string>
     <string name="what_do_you_have">Что вы хотите добавить?</string>

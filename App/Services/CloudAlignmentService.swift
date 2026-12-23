@@ -10,10 +10,22 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
     /// Own files only: the id under which the book already holds its place.
     var personal_book_id: UUID? = nil
     var created_at: Int? = nil
+    /// Waiting jobs: the place among the jobs waiting for an alignment server, 1 being the next to start.
+    var queue_position: Int? = nil
+    /// Waiting jobs: every alignment server is processing another book.
+    var workers_busy: Bool? = nil
+    /// Jobs owed processing: the server's estimate of the seconds until the result, waiting included.
+    var remaining_seconds: Int? = nil
     var id: String { job_id }
     var terminal: Bool { ["succeeded", "succeeded_with_review", "failed"].contains(status) }
     var succeeded: Bool { status == "succeeded" || status == "succeeded_with_review" }
     var statusText: String {
+        if status == "queued", let position = queue_position {
+            if workers_busy == true {
+                return AppLanguage.format("All alignment servers are busy. Your book is #%d in the queue.", position)
+            }
+            if position > 1 { return AppLanguage.format("Waiting in queue: #%d", position) }
+        }
         let message = switch status {
         case "awaiting_upload": "Ready to upload"
         case "uploaded": "Artifacts uploaded"
@@ -29,6 +41,25 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
         default: "Checking status"
         }
         return AppLanguage.text(message)
+    }
+    /// "About 1 h 20 min left" while the job is owed processing and the server has an estimate.
+    var remainingText: String? {
+        guard !terminal, let seconds = remaining_seconds else { return nil }
+        return AppLanguage.format("About %@ left", Self.duration(seconds))
+    }
+    /// The status and, when known, the time left, for one-line rows.
+    var statusLine: String { [statusText, remainingText].compactMap { $0 }.joined(separator: " · ") }
+    /// A rounded-up duration in the interface language: minutes below an hour, hours and minutes below a day, then days and hours.
+    static func duration(_ seconds: Int) -> String {
+        let formatter = DateComponentsFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: AppLanguage.current)
+        formatter.calendar = calendar
+        formatter.unitsStyle = .short
+        formatter.maximumUnitCount = 2
+        let minutes = max(1, (seconds + 59) / 60)
+        formatter.allowedUnits = minutes < 24 * 60 ? [.hour, .minute] : [.day, .hour]
+        return formatter.string(from: TimeInterval(minutes * 60)) ?? "\(minutes) min"
     }
 }
 

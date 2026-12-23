@@ -27,7 +27,7 @@ internal sealed class BookAlignment : Construct
     public BookAlignment(Construct scope, string id, BookAlignmentProps props) : base(scope, id)
     {
         var storage = new BookStorage(this);
-        var lambdas = new BookLambdaFactory(this, props.Code, props.Operator.Common, storage);
+        var lambdas = new BookLambdaFactory(this, props.Code, props.Operator.Common, storage, props.Operator.BookWorkerLimit);
         var api = BookApi.Create(lambdas, storage, props.Operator);
         var dispatcher = new BookDispatcher(this, lambdas, storage);
         var worker = new BookWorkerService(this, new BookWorkerServiceProps
@@ -36,7 +36,7 @@ internal sealed class BookAlignment : Construct
             ImageDigest = props.ImageDigest,
         });
         var capacity = new BookCapacityController(this, lambdas, storage, worker, dispatcher.Recovery);
-        BookCapacityAlarms.Add(this, props.Operator.Alarms);
+        BookCapacityAlarms.Add(this, props.Operator.Alarms, props.Operator.BookWorkerLimit);
         BookRoutes.Add(this, props.Operator, api);
         BookMonitoring.Add(this, props.Operator.Alarms, storage, api, dispatcher.Function, capacity.Function);
 

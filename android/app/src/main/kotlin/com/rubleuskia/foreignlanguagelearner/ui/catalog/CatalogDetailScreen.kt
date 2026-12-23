@@ -36,6 +36,8 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentRemainingText
+import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusText
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
@@ -142,11 +144,19 @@ private fun ImportControls(
         book.id in state.catalog.downloading -> InlineProgress(stringResource(R.string.downloading_and_verifying))
         pending != null -> {
             val job = pending.job
-            Text(localizedMessage(job.statusText).orEmpty(), modifier = Modifier.testTag("catalog.status"))
+            Text(alignmentStatusText(job), modifier = Modifier.testTag("catalog.status"))
             LinearProgressIndicator(
                 progress = { job.progress / PROGRESS_TOTAL },
                 modifier = Modifier.fillMaxWidth(),
             )
+            alignmentRemainingText(job)?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("catalog.remaining"),
+                )
+            }
             job.errorCode?.takeIf { it.isNotEmpty() }?.let {
                 Text(
                     localizedMessage(CloudAlignmentClient.message(it)).orEmpty(),

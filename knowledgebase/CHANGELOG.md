@@ -1,3 +1,17 @@
+## 2026-12-23 — Parallel alignment workers, queue place and time left
+
+- The number of cloud alignment workers is now a setting: CDK context `bookWorkerLimit` (1..10, default 1), Lambda env
+  `BOOK_WORKER_LIMIT`, settable from Cloud Control. It stays 1 now and becomes 5 at the App Store release (production
+  checklist). `BookScale` wakes one worker per runnable job up to the limit, keeps scale-to-zero, and the concurrency
+  alarm follows the limit. Starvation is measured by new claims (`claimed_at`), so a long book no longer blocks launches.
+- Job views (`/v1/book-alignments`, its list, the operator's catalog import status) return `queue_position`,
+  `workers_busy` and `remaining_seconds`. iOS and Android show "All alignment servers are busy. Your book is #N in the
+  queue." or "Waiting in queue: #N" and "About … left" next to the status, in the catalog and in Audio and text.
+- `BookEstimate` holds the time model (7 s + 0.44 × audio length on 2 vCPU; 5/90/5 % stages) and simulates the queue. The
+  worker stores the decoded audio length and moves aligning progress from 35 to 85 % from the engine's log lines.
+- Needs a new worker image and an operator deployment; not deployed. Decision in `DECISIONS.md`; `PROJECT.md`, the cloud
+  alignment doc and the production checklist are updated.
+
 ## 2026-12-23 — Free book limits and the Premium entitlement (stage 1 of the subscription)
 
 - Signed-in accounts can browse the whole Wolne Lektury catalog on iOS and add 3 of its books for free, for life; before,

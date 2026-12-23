@@ -8,6 +8,7 @@
     <string name="a_subtitle_segment_is_missing_timestamps">Fragment napisów nie ma znaczników czasu.</string>
     <string name="about_book">O książce</string>
     <string name="about_d_min">około %1$d min</string>
+    <string name="about_left">Pozostało około %1$s</string>
     <string name="about_the_author">O autorze</string>
     <string name="account">Konto</string>
     <string name="active_day">Aktywny dzień</string>
@@ -42,6 +43,7 @@
     <string name="alignment_failed">Błąd synchronizacji</string>
     <string name="alignment_requests">Zadania synchronizacji</string>
     <string name="all">Wszystkie</string>
+    <string name="all_alignment_servers_are_busy_your_book_is_d_in_the_queue">Wszystkie serwery synchronizacji są zajęte. Twoja książka jest %1$d. w kolejce.</string>
     <string name="all_available">Wszystkie dostępne</string>
     <string name="all_books">Wszystkie książki</string>
     <string name="all_chapters_will_be_marked_read_full_text_and_available">"Wszystkie rozdziały zostaną oznaczone jako przeczytane; uwzględniany jest pełny tekst i dostępne napisy. "</string>
@@ -961,6 +963,7 @@
     <string name="vertical_scrolling">Przewijanie pionowe</string>
     <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Poczekaj na zakończenie pobierania z katalogu, zanim zmienisz konto.</string>
     <string name="waiting_in_queue">W kolejce</string>
+    <string name="waiting_in_queue_d">W kolejce: nr %1$d</string>
     <string name="waits_for_a_translation">czeka na tłumaczenie</string>
     <string name="week">Tydzień</string>
     <string name="what_do_you_have">Co chcesz dodać?</string>

@@ -28,10 +28,42 @@ public sealed class BookRepositoryTests
         Assert.Equal("object-version", queued.InputVersion);
         Assert.Equal("STATE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() => repository.Queue(uploaded, false, default))).Code);
         var page = await repository.Page(BookRepository.Owner, null, default);
-        var published = JsonDocument.Parse(BookJson.Serialize(Assert.Single(page.Jobs))).RootElement;
+        var published = JsonDocument.Parse(BookJson.Serialize(BookJobView.From(Assert.Single(page.Jobs)))).RootElement;
         Assert.False(published.TryGetProperty("input_version", out _));
         Assert.False(published.TryGetProperty("sha256", out _));
         Assert.Equal("queued", published.GetProperty("status").GetString());
+    }
+
+    [LocalDynamoFact]
+    public async Task ConcurrentWorkersNeverClaimTheSameJobTwice()
+    {
+        await using var local = new LocalDynamo();
+        var table = await local.Create("books", "owner", "job_id", recovery: true);
+        var repository = new BookRepository(local.Client, table, TimeProvider.System);
+        var input = JsonSerializer.SerializeToElement(new { title = "Book", language = "pl", size_bytes = 8000, sha256 = new string('a', 64) });
+        var row = await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0c01", input, null, default);
+        var queued = await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
+        // Five workers that each received a copy of the pointer (SQS delivers at least once) race for the lease.
+        var claims = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => repository.Claim(queued, default)));
+        var winner = Assert.Single(claims, claim => claim is not null)!;
+        Assert.Equal(1, winner.Attempts);
+        Assert.Null(await repository.Claim(await repository.Get(queued.JobId, default), default));
+
+        // The worker records the decoded length when alignment starts; the queue estimate uses it from then on.
+        var aligning = await repository.Advance(winner, BookJobStatus.Aligning, 35, default);
+        var measured = await repository.Measure(aligning, 3599.2, default);
+        Assert.Equal(3600, measured.AudioSeconds);
+        Assert.Equal(BookJobStatus.Aligning, measured.Status);
+        var view = await new BookQueue(repository, 5).View(measured, default);
+        Assert.Null(view.QueuePosition);
+        Assert.InRange(view.RemainingSeconds!.Value, 1, (long)BookEstimate.Processing(3600));
+        var waiting = await repository.Queue(await repository.MarkUploaded(
+            await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0c02", input, null, default), "v", default), false, default);
+        var one = await new BookQueue(repository, 1).View(waiting, default);
+        Assert.Equal((1, true), (one.QueuePosition, one.WorkersBusy));
+        Assert.True(one.RemainingSeconds > view.RemainingSeconds);
+        var five = await new BookQueue(repository, 5).View(waiting, default);
+        Assert.Equal((1, false), (five.QueuePosition, five.WorkersBusy));
     }
 
     [LocalDynamoFact]
@@ -49,13 +81,14 @@ public sealed class BookRepositoryTests
         }
         await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a01", input, null, default);
         var queued = await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a02");
-        Assert.NotNull(await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a03"), default));
+        var claimed = await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a03"), default);
+        Assert.InRange(claimed!.ClaimedAt!.Value, now, now + 5);
         var spent = await repository.Change(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a04"), BookJobStatus.Aligning, 50,
             job => job with { LeaseToken = "old", LeaseUntil = now - 10, Attempts = BookRepository.MaxAttempts }, default);
         Assert.Null(await repository.Claim(spent, default));
 
         var demand = await BookCapacityController.Demand(repository, now, default);
-        Assert.Equal(new CapacityDemand(Runnable: 1, Leased: 1), demand);
+        Assert.Equal(new CapacityDemand(Runnable: 1, Leased: 1, LastClaim: claimed.ClaimedAt.Value), demand);
         var failed = await repository.Get(spent.JobId, default);
         Assert.Equal(BookJobStatus.Failed, failed.Status);
         Assert.Equal("INFRASTRUCTURE_FAILURE", failed.ErrorCode);

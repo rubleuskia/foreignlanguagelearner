@@ -91,7 +91,7 @@ public sealed class BookAllowancesTests
         await using var local = new LocalDynamo();
         var allowances = Create(local, await local.Create("account", "id"));
         var catalogTable = await local.Create("catalog", "generation", "id");
-        var jobs = new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), TimeProvider.System);
+        var jobs = new BookRepository(local.Client, await local.Create("books", "owner", "job_id", recovery: true), TimeProvider.System);
         using var s3 = new StoredObjects("one", "two", "three", "four");
         var api = new CatalogApi(local.Client, catalogTable, jobs, s3, "library");
         await CatalogSeed.Publish(local.Client, catalogTable, "one", "two", "three", "four", "lost", "new", "failed", "queued");
@@ -125,7 +125,14 @@ public sealed class BookAllowancesTests
 
         // The operator still starts and restarts cloud alignment.
         foreach (var id in new[] { "new", "failed", "lost" })
-            Assert.Equal(BookJobStatus.Queued, Assert.IsType<BookJobView>(await Import(id, operatorAccess)).Status);
+        {
+            var started = Assert.IsType<BookJobView>(await Import(id, operatorAccess));
+            Assert.Equal(BookJobStatus.Queued, started.Status);
+            // Queued behind the job admitted earlier, with one worker slot and no running job.
+            Assert.InRange(started.QueuePosition!.Value, 1, 4);
+            Assert.False(started.WorkersBusy);
+            Assert.NotNull(started.RemainingSeconds);
+        }
     }
 
     private static CatalogAdmission Admission(string id) => new()

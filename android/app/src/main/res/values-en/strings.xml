@@ -8,6 +8,7 @@
     <string name="a_subtitle_segment_is_missing_timestamps">A subtitle segment is missing timestamps.</string>
     <string name="about_book">About book</string>
     <string name="about_d_min">about %1$d min</string>
+    <string name="about_left">About %1$s left</string>
     <string name="about_the_author">About the author</string>
     <string name="account">Account</string>
     <string name="active_day">Active day</string>
@@ -42,6 +43,7 @@
     <string name="alignment_failed">Alignment failed</string>
     <string name="alignment_requests">Alignment requests</string>
     <string name="all">All</string>
+    <string name="all_alignment_servers_are_busy_your_book_is_d_in_the_queue">All alignment servers are busy. Your book is #%1$d in the queue.</string>
     <string name="all_available">All available</string>
     <string name="all_books">All books</string>
     <string name="all_chapters_will_be_marked_read_full_text_and_available">"All chapters will be marked read; full text and available subtitles are included. "</string>
@@ -961,6 +963,7 @@
     <string name="vertical_scrolling">Vertical scrolling</string>
     <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Wait for catalog downloads to finish before changing the account.</string>
     <string name="waiting_in_queue">Waiting in queue</string>
+    <string name="waiting_in_queue_d">Waiting in queue: #%1$d</string>
     <string name="waits_for_a_translation">waits for a translation</string>
     <string name="week">Week</string>
     <string name="what_do_you_have">What do you have?</string>

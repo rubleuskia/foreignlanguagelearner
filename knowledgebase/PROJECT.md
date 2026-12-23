@@ -115,7 +115,8 @@ queue-based book workflow. See [usage and coverage](../docs/CLOUD_CONTROL_OBSERV
 ## Cloud book alignment (next operator release)
 
 The book worker scales to zero: no runnable job or live lease means no Fargate
-task, and at most one worker runs across all enabled alignment entry points. A
+task, and at most `bookWorkerLimit` workers run across all enabled alignment entry points (1 until the App Store
+release, 5 at release). Waiting books show their place in the queue and every job shows the estimated time left. A
 serverless controller wakes it from durable job state; Cloud Control pauses and
 drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md)
 and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
@@ -124,7 +125,7 @@ Library → + → Audio and text is the main way to add an own book: any signed-
 files and a UTF-8 TXT/EPUB (≤100 MB together), and one button uploads and starts the alignment. Archives are not accepted
 from the learner. A free account uses its 3 own-book places, Premium has 20 audio hours a month; jobs are private per person.
 The app displays API stages and restores its draft/current request after relaunch.
-The owner-keyed DynamoDB/SQS/Fargate path uses one worker and durable leases, without the legacy
+The owner-keyed DynamoDB/SQS/Fargate path uses up to `bookWorkerLimit` workers and durable leases, without the legacy
 five-minute duration cap. Input tracks join into one timeline; the generated book includes SRT
 and word timings and returns through the existing import wizard. This implementation needs a
 new worker image/operator deployment and representative long-book quality acceptance. It has

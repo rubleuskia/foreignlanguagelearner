@@ -677,6 +677,9 @@
 "Download and import book" = "Pobierz i zaimportuj książkę";
 "Ready to upload" = "Gotowe do przesłania";
 "Waiting in queue" = "W kolejce";
+"All alignment servers are busy. Your book is #%d in the queue." = "Wszystkie serwery synchronizacji są zajęte. Twoja książka jest %d. w kolejce.";
+"Waiting in queue: #%d" = "W kolejce: nr %d";
+"About %@ left" = "Pozostało około %@";
 "Loading artifacts" = "Pobieranie plików";
 "Preparing audio and text" = "Przygotowywanie audio i tekstu";
 "Aligning book" = "Synchronizacja książki";

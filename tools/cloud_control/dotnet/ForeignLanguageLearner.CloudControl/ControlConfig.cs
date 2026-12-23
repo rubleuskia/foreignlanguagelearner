@@ -23,7 +23,7 @@ internal sealed class ControlConfig
     private static readonly HashSet<string> ContextFields =
     [
         "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "questionDailyLimit", "operatorAlignment",
-        "workerRepositoryName", "workerImageDigest", "openaiSecretArn",
+        "workerRepositoryName", "workerImageDigest", "openaiSecretArn", "bookWorkerLimit",
     ];
 
     private readonly ControlSettings settings;
@@ -65,6 +65,9 @@ internal sealed class ControlConfig
         if (context.TryGetValue("questionDailyLimit", out var questions) &&
             (!Regex.IsMatch(questions, @"\A[1-9][0-9]{0,3}\z") || int.Parse(questions, CultureInfo.InvariantCulture) > 1000))
             throw new ControlError("Дневной предел вопросов о предложении на человека: от 1 до 1000.");
+        // One worker until the App Store release, five after it (docs/PRODUCTION_CHECKLIST.md); each takes 2 vCPU of the Fargate quota.
+        if (context.TryGetValue("bookWorkerLimit", out var workers) && !Regex.IsMatch(workers, @"\A(?:[1-9]|10)\z"))
+            throw new ControlError("Предел одновременных обработчиков книг: от 1 до 10.");
         if (AudioEnabled) ValidateImage(context);
         return context;
     }

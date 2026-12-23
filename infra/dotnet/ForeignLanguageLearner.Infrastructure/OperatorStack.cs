@@ -30,6 +30,11 @@ internal sealed record OperatorOptions
     /// <summary>Alignment requests each person may create per UTC day: bounds stored uploads and repeated failing alignments.</summary>
     public int AlignmentDailyLimit { get; init; } = 10;
     public string TrialModel { get; init; } = "gpt-5-nano";
+    /// <summary>
+    /// Book worker tasks (2 vCPU each) that may align at once. 1 until the App Store release, 5 after it; bounded by the project's
+    /// Fargate On-Demand vCPU quota (docs/PRODUCTION_CHECKLIST.md).
+    /// </summary>
+    public int BookWorkerLimit { get; init; } = 1;
     /// <summary>Sentence questions each person (operators included) may ask per UTC day.</summary>
     public int QuestionDailyLimit { get; init; } = 30;
     /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
@@ -49,6 +54,8 @@ internal sealed class OperatorStack : Stack
     public Table Table { get; }
     public Dictionary<string, string> Common { get; }
     public Topic Alarms { get; }
+    /// <summary>Most book worker tasks at once (<see cref="OperatorOptions.BookWorkerLimit"/>).</summary>
+    public int BookWorkerLimit { get; }
 
     public OperatorStack(Construct scope, string id, StackProps props, Code code, OperatorOptions options) : base(scope, id, props)
     {
@@ -66,6 +73,8 @@ internal sealed class OperatorStack : Stack
         if (options.FreePersonalBooks is < 1 or > 1000) throw new ArgumentException("freePersonalBooks must be 1..1000");
         if (options.PremiumAlignmentHours is < 1 or > 1000) throw new ArgumentException("premiumAlignmentHours must be 1..1000");
         if (options.AlignmentDailyLimit is < 1 or > 1000) throw new ArgumentException("alignmentDailyLimit must be 1..1000");
+        if (options.BookWorkerLimit is < 1 or > 10) throw new ArgumentException("bookWorkerLimit must be 1..10");
+        BookWorkerLimit = options.BookWorkerLimit;
         // Kept in step with TranslationProtocol.ModelReasoning; the Lambda rejects any other model at start too.
         if (options.TrialModel is not ("gpt-5-nano" or "gpt-5-mini" or "gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
             throw new ArgumentException("trialModel must be a supported model");
