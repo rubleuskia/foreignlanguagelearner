@@ -26,4 +26,6 @@
     <string name="android_language_downloaded">Language downloaded</string>
     <string name="android_wifi_only">Wi-Fi only</string>
     <string name="android_no_pack_for_this_language_pair">No translation pack for this language pair on this device. Enter your own translation.</string>
+    <string name="android_subtitle_segments">%1$d subtitle segments</string>
+    <string name="android_youtube_share_hint">You can also open a video in a browser, enable subtitles, and share the link to Language Learner.</string>
 </resources>
