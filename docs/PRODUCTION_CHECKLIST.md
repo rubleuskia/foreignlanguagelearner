@@ -133,10 +133,11 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] Catalog items deferred before release: measured large-book limits, entitlement policy, mobile
   download policy, source update UX, cache cleanup, full localization, accessibility and production
   acceptance. See [catalog](CATALOG.md) and [future improvements](FUTURE_IMPROVEMENTS.md).
-- [ ] Long catalog books (2026-12-23): build and deploy a new worker image with the bounded-memory guided
-  alignment and the catalog input bounds before submitting the 160 long Wolne Lektury books; then run one
-  long book (for example *Hrabia Monte Christo*, 50.7 h) and record peak cgroup memory, peak disk and run
-  time on Fargate, which were only estimated locally. Deploy between long books: Cloud Control waits for the
+- [ ] Long catalog books (2026-12-23): the worker image with the bounded-memory guided alignment and the
+  catalog input bounds is deployed (v0.0.1-backend.438), *Wesele* (3.94 h, 107 tracks) succeeded on Fargate
+  at about 1.4 GiB peak memory, and the other 159 long books are queued after the short ones. Still to do:
+  record memory and run time of a book of tens of hours (for example *Hrabia Monte Christo*, 50.7 h) when
+  the queue reaches it; peak disk needs Container Insights or a worker-side measurement. Deploy between long books: Cloud Control waits for the
   running book, which can take a day. See [catalog long books](CATALOG.md#long-books).
 - [ ] Update the iOS and Android message for `TRACK_LIMIT_EXCEEDED` ("current limit of 100 chapters"): the
   worker now joins tracks into ≤100 chapters and rejects only more than 500 source tracks; `INPUT_TOO_LARGE`
