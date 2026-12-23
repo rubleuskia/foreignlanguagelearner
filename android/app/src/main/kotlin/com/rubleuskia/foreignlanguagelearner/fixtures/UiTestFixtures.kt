@@ -30,6 +30,12 @@ object UiTestFixtures {
     const val TUTORIAL_BOOK = "tutorial-book"
     const val BUILTIN_LIBRARY = "builtin-library"
     const val LEARNING_UX = "learning-ux"
+
+    /** `--onboarding-fixture`: tips and the tour are allowed and start afresh. Without it UI tests see no tips. */
+    const val ONBOARDING = "onboarding"
+
+    /** `--test-russian-ui`: the interface starts in Russian instead of the English the other UI tests run in. */
+    const val RUSSIAN_UI = "russian-ui"
     const val TUTORIAL_BOOK_ID = "saint-exupery-maly-ksiaze"
 
     /** The built-in library fixture: three catalog entries, none of them downloadable. */
@@ -52,6 +58,13 @@ object UiTestFixtures {
 
     fun requested(intent: Intent?): Boolean = BuildConfig.DEBUG && intent?.getBooleanExtra(EXTRA_UI_TESTING, false) == true
 
+    /** Tips and the tour show in a UI test only with the [ONBOARDING] fixture, as `--onboarding-fixture` on iOS. */
+    val allowsOnboarding: Boolean get() = !isUiTesting || ONBOARDING in active
+
+    /** The interface language a UI-test launch starts in. */
+    fun interfaceLanguage(intent: Intent?): String =
+        if (intent?.getStringArrayExtra(EXTRA_FIXTURES)?.contains(RUSSIAN_UI) == true) "ru" else "en"
+
     /** Wipes the profile and seeds the requested fixtures; returns false when the intent asks for nothing. */
     suspend fun apply(intent: Intent?, entry: ProfileEntryPoint): Boolean {
         if (!requested(intent)) return false
@@ -62,6 +75,10 @@ object UiTestFixtures {
         wipe(database, paths)
         if (PROGRESSIVE_BOOKS in active) seedProgressiveBooks(database, paths, TUTORIAL_BOOK in active)
         if (LEARNING_UX in active) seedLearningUx(database)
+        if (ONBOARDING in active) {
+            entry.settings().resetOnboarding()
+            entry.settings().setOnboardingEnabled(true)
+        }
         if (BUILTIN_LIBRARY in active) {
             database.learningItems().all().firstOrNull()?.let {
                 database.learningItems().setBuiltinLibraryID(

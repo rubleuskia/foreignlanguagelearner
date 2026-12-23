@@ -38,8 +38,11 @@ class MainActivity : AppCompatActivity() {
         // the stored language differs (first launch), the framework recreates this activity with it. The value is
         // read fresh because a language change in Settings also recreates the activity.
         bootstrap.ensureProfileOpen()
-        val language = if (UiTestFixtures.requested(intent)) "en" else bootstrap.storedInterfaceLanguage()
-        InterfaceLocale.apply(language)
+        // A UI test starts in its fixture's language; a recreated activity keeps what the test chose in Settings.
+        if (savedInstanceState == null && UiTestFixtures.requested(intent)) {
+            bootstrap.storeInterfaceLanguage(UiTestFixtures.interfaceLanguage(intent))
+        }
+        InterfaceLocale.apply(bootstrap.storedInterfaceLanguage())
         // A recreated activity (locale change, rotation) keeps the data the test already acted on: seed on a fresh launch only.
         if (savedInstanceState == null) seedFixtures()
         libraryStartup.start()
