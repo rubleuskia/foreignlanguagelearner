@@ -47,13 +47,13 @@ data class CatalogUiState(
     val search: String = "",
     val genre: String? = null,
 ) {
-    /** Books matching the search and the genre; parts of a collection show only while searching. */
+    /** Books matching the search and the genre; parts of an offered collection show only while searching. */
     val filtered: List<CatalogBook>
         get() {
             val query = search.trim()
-            return catalog.books.filter { book ->
+            return (if (query.isEmpty()) catalog.shelfBooks else catalog.books).filter { book ->
                 val matches = query.isEmpty() || "${book.title} ${book.author}".contains(query, ignoreCase = true)
-                matches && (genre == null || genre in book.shelves) && (query.isNotEmpty() || book.parentID == null)
+                matches && (genre == null || genre in book.shelves)
             }
         }
 
@@ -112,6 +112,8 @@ class CatalogViewModel @Inject constructor(
     }
 
     fun clearError() = model.clearError()
+
+    fun dismissLimit() = model.dismissLimit()
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

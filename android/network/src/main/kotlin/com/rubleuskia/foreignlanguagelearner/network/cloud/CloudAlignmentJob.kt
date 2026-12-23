@@ -39,6 +39,8 @@ data class CloudAlignmentJob(
     val progress: Int,
     @SerialName("error_code") val errorCode: String? = null,
     @SerialName("created_at") val createdAt: Long? = null,
+    /** The own-book place this alignment already holds. */
+    @SerialName("personal_book_id") val personalBookId: String? = null,
 ) {
     val id: String get() = jobId
     val state: CloudAlignmentStatus get() = CloudAlignmentStatus.from(status)

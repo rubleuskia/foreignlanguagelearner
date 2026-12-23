@@ -169,6 +169,7 @@ dependencies {
 
     implementation(libs.datastore.preferences)
     implementation(libs.media3.ui)
+    implementation(libs.play.billing)
     implementation(libs.room.runtime)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)

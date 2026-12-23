@@ -2192,3 +2192,15 @@ compute cost, while one book can last 20 minutes or 50 hours.
 - Decided by the owner: Premium has 1000 model requests a month. They are counted apart from the lifetime trial, so what is left of the
   trial is still there after Premium ends, and per calendar month rather than per billing period, as the synchronization hours are.
 - Prices and the subscription trial were not decided here; they await the owner.
+
+## 2026-12-23 — Google Play purchases follow the App Store ones
+
+- The same rule: a purchase token or notification only names a subscription, Google's API says what it gives, and only the backend grants it.
+- The backend acknowledges a purchase, not the app. Google refunds an unacknowledged purchase after three days, so nobody pays for Premium
+  they did not get. Acknowledging in the app was rejected: it could come before the backend knows the purchase.
+- One Play subscription with two base plans instead of two products as in the App Store: Google then handles the change of a plan and one
+  trial per person. The app recognizes plans by billing period.
+- `google_purchases` is a field of its own in `GET /v1/me`, because a store can be configured without the other and each app must sell only
+  through its own.
+- The purchase token is a credential, so records keep only its hash.
+- The app uses the plain Billing Library, not its Kotlin extension, which needs a newer Kotlin than the project.

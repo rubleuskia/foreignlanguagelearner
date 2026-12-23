@@ -2,6 +2,18 @@
 
 What changed for users, the API, the data or operations, newest first. The rules for an entry are in `AGENTS.md`.
 
+## 2026-12-23 — Android: free book limits and Premium through Google Play
+
+- Android: every signed-in account can browse the whole catalog and has the same limits as on iOS. Adding an own book asks the backend for a
+  place; someone without one sees the Premium screen before choosing files. Settings has the same screen with the places used.
+- Android sells the monthly and yearly plan through Google Play, restores purchases, opens subscription management and explains pending, unconfirmed and
+  foreign purchases. A purchase the backend missed is reported again at launch and on return to the app.
+- Backend: `POST /v1/purchases/google` and the public `POST /v1/purchases/google/notifications` read the subscription from Google before granting
+  Premium and acknowledge it. `GET /v1/me` offers it in `library.google_purchases`. Verification is in the new library
+  `ForeignLanguageLearner.GooglePlay`.
+- CDK and Cloud Control accept `googlePlaySecretArn` and `googlePlayPushAccount`; without them Google Play purchases stay off.
+- Android Debug fixtures `premium` and `book-limit` replace Google Play and the backend; the release build has no stand-ins. See `docs/PURCHASES.md`.
+
 ## 2026-12-23 — Premium purchases (stage 2 of the subscription)
 
 - iOS: the Premium screen sells a yearly and a monthly plan, restores purchases, opens subscription management and explains pending,

@@ -24,6 +24,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** A refused alignment or catalog call: the backend's error code and the English key the UI localizes. */
@@ -33,8 +34,9 @@ class CloudAlignmentException(
 ) : IOException(message)
 
 /**
- * The operator routes of cloud alignment (`/v1/book-alignments…`) and of the catalog (`/v1/catalog/books…`), the
- * `CloudAlignmentService` and `CatalogService` of iOS. Every call carries the account's bearer token and is retried once
+ * The account's routes of cloud alignment (`/v1/book-alignments…`), of the catalog (`/v1/catalog/books…`) and of the
+ * free places and Premium (`/v1/me`, `/v1/library…`, `/v1/purchases…`), the `CloudAlignmentService` and
+ * `CatalogService` of iOS. Every call carries the account's bearer token and is retried once
  * after a rejected token.
  */
 class CloudAlignmentClient(
@@ -65,7 +67,19 @@ class CloudAlignmentClient(
         data class Detail(val code: String)
     }
 
-    /** One request to the operator API. */
+    @Serializable
+    private data class Profile(val library: LibraryAllowance? = null)
+
+    @Serializable
+    private data class PersonalBook(val id: String)
+
+    @Serializable
+    private data class GooglePurchase(@SerialName("purchase_token") val purchaseToken: String)
+
+    @Serializable
+    private data class Activated(val library: LibraryAllowance)
+
+    /** One request to the account API. */
     data class ApiCall(
         val path: String,
         val method: String = "GET",
@@ -75,10 +89,16 @@ class CloudAlignmentClient(
     )
 
     /**
-     * One authorized call: a 401 after the refresh means sign-in, a 403 the missing operator role, other failures carry
-     * the server code.
+     * One authorized call: a 401 after the refresh means sign-in, a used up limit is a [LibraryLimitException], a refused
+     * purchase a [PurchaseProblemException], any other 403 a missing role; other failures carry the server code.
      */
-    @Throws(AccountSessionException::class, CloudAlignmentException::class, IOException::class)
+    @Throws(
+        AccountSessionException::class,
+        LibraryLimitException::class,
+        PurchaseProblemException::class,
+        CloudAlignmentException::class,
+        IOException::class,
+    )
     suspend fun <T> request(call: ApiCall, deserializer: DeserializationStrategy<T>): T {
         var lease = authentication.lease()
         var reply = send(call, lease.token)
@@ -89,21 +109,21 @@ class CloudAlignmentClient(
             authentication.validate(lease)
         }
         if (reply.code == HTTP_UNAUTHORIZED) throw AccountSessionException(AccountSessionError.SIGN_IN_REQUIRED)
-        if (reply.code == HTTP_FORBIDDEN) throw AccountSessionException(AccountSessionError.DENIED)
-        if (reply.code != HTTP_OK) {
-            val code = runCatching {
-                json.decodeFromString(
-                    ErrorBody.serializer(),
-                    reply.text,
-                )
-            }.getOrNull()?.error?.code
-            throw CloudAlignmentException(code ?: "HTTP_${reply.code}")
-        }
+        if (reply.code != HTTP_OK) throw failure(reply)
         return try {
             json.decodeFromString(deserializer, reply.text)
         } catch (error: IllegalArgumentException) {
             throw CloudAlignmentException(INVALID_RESPONSE, message(INVALID_RESPONSE)).apply { initCause(error) }
         }
+    }
+
+    private fun failure(reply: HttpReply): Exception {
+        val code = runCatching { json.decodeFromString(ErrorBody.serializer(), reply.text) }.getOrNull()?.error?.code
+            ?: "HTTP_${reply.code}"
+        LibraryLimit.fromCode(code)?.let { return LibraryLimitException(it) }
+        PurchaseProblem.fromCode(code)?.let { return PurchaseProblemException(it) }
+        if (reply.code == HTTP_FORBIDDEN) return AccountSessionException(AccountSessionError.DENIED)
+        return CloudAlignmentException(code)
     }
 
     private suspend fun send(call: ApiCall, token: String): HttpReply {
@@ -119,9 +139,26 @@ class CloudAlignmentClient(
         return client.exchange(builder.build())
     }
 
+    // Free places and Premium
+
+    /** Null for operators, who have no limits. */
+    suspend fun libraryAllowance(): LibraryAllowance? = request(ApiCall("v1/me"), Profile.serializer()).library
+
+    /** Takes a free place for an own book. Repeating the same [id] after a failed import costs nothing. */
+    suspend fun claimPersonalBook(id: UUID) {
+        val body = json.encodeToString(PersonalBook.serializer(), PersonalBook(id.toString())).toByteArray()
+        request(ApiCall("v1/library/personal-books", "POST", body), PersonalBook.serializer())
+    }
+
+    /** Reports a purchase from Google Play, which the backend checks with Google. Repeating it is harmless. */
+    suspend fun activatePurchase(token: String): LibraryAllowance {
+        val body = json.encodeToString(GooglePurchase.serializer(), GooglePurchase(token)).toByteArray()
+        return request(ApiCall("v1/purchases/google", "POST", body), Activated.serializer()).library
+    }
+
     // Alignment
 
-    /** Every page of the operator's alignments, newest first. */
+    /** Every page of the account's alignments, newest first. */
     suspend fun jobs(): List<CloudAlignmentJob> {
         val jobs = ArrayList<CloudAlignmentJob>()
         var cursor: String? = null
@@ -229,20 +266,27 @@ class CloudAlignmentClient(
         }
 
         /** The user-facing text of a backend error code (`CloudAlignmentService.message(for:)`). */
-        fun message(code: String): String = when (code) {
-            "INPUT_TOO_LARGE" -> "The prepared ZIP exceeds 100 MB. Choose smaller files."
-            "TRACK_LIMIT_EXCEEDED" -> "This book exceeds the current limit of 100 chapters."
-            "SOURCE_CHANGED" -> "The source book changed. Refresh the catalog before trying again."
-            "SOURCE_UNAVAILABLE" -> "The source file is unavailable. Try again later."
-            "CHECKSUM_MISMATCH" -> "The uploaded file failed verification. Upload it again."
-            "RESULT_EXPIRED" -> "The result has expired. Create a new alignment."
-            "INVALID_TEXT" -> "Could not read the book text. Use matching UTF-8 TXT or EPUB."
-            "INVALID_AUDIO" -> "Could not decode the audio. Use valid MP3, M4A or WAV tracks."
-            "INVALID_ARCHIVE" -> "The audio archive is invalid or damaged. Choose another ZIP."
-            "ALIGNMENT_FAILED", "INVALID_TIMINGS" -> "Could not align this book. Check that the narration matches the complete text."
-            "UPLOAD_NOT_FOUND" -> "The upload is incomplete. Upload the artifacts again."
-            "STATE_CHANGED", "INVALID_STATE" -> "The request changed. Refresh its status."
-            else -> "Cloud alignment is temporarily unavailable. Please try again."
-        }
+        fun message(code: String): String = messages[code]
+            ?: "Cloud alignment is temporarily unavailable. Please try again."
+
+        private val messages = mapOf(
+            "INPUT_TOO_LARGE" to "Audio and text together exceed 100 MB. Choose smaller files.",
+            "TRACK_LIMIT_EXCEEDED" to "This book exceeds the current limit of 100 chapters.",
+            "ALIGNMENT_IN_PROGRESS" to "Another book is being synchronized. Start this one when it is finished.",
+            "ALIGNMENT_DAILY_LIMIT" to "Too many synchronization requests today. Try again tomorrow.",
+            "BOOK_NOT_PREPARED" to "This book is not ready yet. Refresh the catalog and choose another one.",
+            "SOURCE_CHANGED" to "The source book changed. Refresh the catalog before trying again.",
+            "SOURCE_UNAVAILABLE" to "The source file is unavailable. Try again later.",
+            "CHECKSUM_MISMATCH" to "The uploaded file failed verification. Upload it again.",
+            "RESULT_EXPIRED" to "The result has expired. Create a new alignment.",
+            "INVALID_TEXT" to "Could not read the book text. Use matching UTF-8 TXT or EPUB.",
+            "INVALID_AUDIO" to "Could not decode the audio. Use valid MP3, M4A or WAV tracks.",
+            "INVALID_ARCHIVE" to "The uploaded files are damaged. Choose them again.",
+            "ALIGNMENT_FAILED" to "Could not align this book. Check that the narration matches the complete text.",
+            "INVALID_TIMINGS" to "Could not align this book. Check that the narration matches the complete text.",
+            "UPLOAD_NOT_FOUND" to "The upload is incomplete. Upload the artifacts again.",
+            "STATE_CHANGED" to "The request changed. Refresh its status.",
+            "INVALID_STATE" to "The request changed. Refresh its status.",
+        )
     }
 }

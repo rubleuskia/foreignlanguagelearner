@@ -10,7 +10,7 @@ data class AccountUiState(
     val busy: Boolean = false,
     /** False when the account is signed in locally but its cloud session ended (revoked or expired). */
     val cloudSession: Boolean = true,
-    /** True while a member of the `operator` group is signed in: only then does the app call the full catalog. */
+    /** True while a member of the `operator` group is signed in: it picks the library routes and has no limits. */
     val isOperator: Boolean = false,
     /** The English message of the last failure; the screen localizes it. Cleared by the next action. */
     val message: String? = null,

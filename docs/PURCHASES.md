@@ -1,8 +1,8 @@
 # Premium purchases
 
 Status (2026-12-23): written and tested against stubs, not deployed and not on sale. Nothing here has met the real App Store
-yet; the steps before that are in the [production checklist](PRODUCTION_CHECKLIST.md#premium-purchases). iOS only: Android
-neither sells Premium nor enforces the book limits.
+or Google Play yet; the steps before that are in the [production checklist](PRODUCTION_CHECKLIST.md#premium-purchases). iOS sells through
+the App Store, Android through Google Play. Premium belongs to the app account, so it works on both whichever store was paid.
 
 ## What Premium changes
 
@@ -13,11 +13,18 @@ neither sells Premium nor enforces the book limits.
 | Audio synchronization | within the 3 own books | 20 hours a month |
 | Cloud translations and explanations | 100 requests for life | 1000 a calendar month (UTC) |
 
-Products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
+App Store products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
 listed in `PremiumProduct` (app) and `AppleOptions.Products` (CDK). Prices come from the App Store; the local StoreKit file
 uses the proposed $5.99 and $39.99 with a 7-day trial on the yearly plan.
 
-## Flow
+Google Play: one subscription `premium` with a monthly and a yearly base plan. The id is listed in `GooglePlayOptions` (CDK); the app
+gets it from the backend and recognizes the plans by their billing period (`P1M`, `P1Y`), so base plan ids and offers can be changed in Play
+Console without a release.
+
+Both apps stop a learner without a place before choosing files and ask the backend for one before an own book is added. Replacing files of a
+book, YouTube videos, the built-in book and restoring a backup take no place.
+
+## App Store flow
 
 1. `GET /v1/me` returns `library.purchases: {app_account_token, products}` when the backend is configured for the App Store.
    Without it the app says Premium is not on sale.
@@ -49,6 +56,44 @@ when the app reports its current purchases at launch.
 | `400 INVALID_APPLE_SIGNATURE`, `UNSUPPORTED_PRODUCT`, … | not a purchase of this app |
 | `503 APPLE_STATUS_UNAVAILABLE`, `APPLE_VERIFICATION_UNAVAILABLE` | Apple did not answer; the app or Apple repeats the message |
 
+## Google Play flow
+
+1. `GET /v1/me` returns `library.google_purchases: {account_id, products}` when the backend is configured for Google Play.
+2. The app buys with the Play Billing Library and attaches `account_id` as the obfuscated account id. It is the same UUID as Apple's
+   `app_account_token`.
+3. The app sends the purchase token to `POST /v1/purchases/google`. The backend reads the subscription from the Google Play Developer API
+   (`purchases.subscriptionsv2.get`), checks the product and the account, stores until when it gives Premium and answers with the new `library`.
+4. The backend, not the app, acknowledges the purchase after storing it. Google refunds a purchase nobody acknowledged within three days, so
+   a buyer who never got Premium gets the money back. The app reports unacknowledged purchases again at launch and when it returns to
+   the screen.
+5. Renewals, cancellations and refunds arrive at `POST /v1/purchases/google/notifications` (Real-time developer notifications through a Pub/Sub
+   push subscription). It is public, but accepts only requests with Google's signed token for our push service account and the package name
+   as the audience.
+
+As with Apple, a message only names a subscription, and what it gives is read from Google at that moment.
+
+| Google Play state | Premium |
+| --- | --- |
+| active, in grace period | until the expiry time |
+| canceled | until the paid period ends |
+| on hold, paused, expired | ends now |
+| pending (cash, a parent's approval) | nothing yet; the app says it waits, and the purchase is reported once paid |
+
+A refund without revocation in Play Console leaves the subscription active at Google, and so Premium. A subscription bought again in Google Play
+itself carries the account of the expired one, which the backend uses. "Manage subscription" opens Google Play and is shown only on a device
+whose Google account holds the subscription.
+
+| Error | Meaning |
+| --- | --- |
+| `503 PURCHASES_UNAVAILABLE` | the backend is not configured for Google Play |
+| `409 PURCHASE_ACCOUNT_CONFLICT` | the subscription was bought for another account |
+| `409 ACCOUNT_BINDING_REQUIRED` | bought outside the app, and Google names no account |
+| `400 INVALID_GOOGLE_PURCHASE`, `UNSUPPORTED_PRODUCT` | not a purchase of this app |
+| `503 GOOGLE_STATUS_UNAVAILABLE` | Google did not answer; the app or Pub/Sub repeats the message |
+| `401 INVALID_GOOGLE_NOTIFICATION` | the notification was not sent by our Pub/Sub subscription |
+
+Google does not document which status code an unknown or very old token gets; 400, 404 and 410 are treated as "not a purchase".
+
 ## Records
 
 In the operator account table, without a TTL:
@@ -56,9 +101,10 @@ In the operator account table, without a TTL:
 - `entitlement:{trial key}`: `revision` and `periods` (`source` `apple`, `google` or `grant`, `id`, `product_id`, `expires_at`,
   `verified_at_ms`). Premium lasts until the latest `expires_at`. Periods are separate, so refunding one subscription does not end
   another one or a gift from the owner.
-- `purchase:{environment}:{original transaction id}`: `person`, whose subscription it is.
+- `purchase:{environment}:{original transaction id}`: `person`, whose App Store subscription it is.
+- For Google Play the id of a subscription is `google:{SHA-256 of the purchase token}`; the token itself is not stored.
 
-The table has no point-in-time recovery. Lost Apple periods return when the app reports its purchases; gifts do not.
+The table has no point-in-time recovery. Lost periods return when the app reports its purchases; gifts do not.
 
 ## Configuration
 
@@ -70,9 +116,14 @@ CDK context, also accepted by Cloud Control:
 | `appleEnvironments` | `Sandbox` (default) or `Production,Sandbox`. A released app needs both: App Review and TestFlight buy in Sandbox. |
 | `appleAppId` | the numeric Apple ID of the app, required for `Production` |
 
+| `googlePlaySecretArn` | Secrets Manager secret with the JSON key of the service account. Setting it puts Premium on sale in the Android app. |
+| `googlePlayPushAccount` | e-mail of the service account that signs the Pub/Sub push requests, required with the secret |
+
+Purchases of Google Play licence testers are always accepted: only accounts listed in Play Console can make them, and they are not charged.
+
 While `Sandbox` is accepted, anyone with a Sandbox or TestFlight account of this app gets Premium without paying.
 
-## Testing without Apple
+## Testing without the stores
 
 No setting makes the backend accept unsigned or locally signed purchases: a stub in the deployed code would let anyone forge
 Premium. Stubs exist only in test projects and Debug builds.
@@ -83,9 +134,16 @@ Premium. Stubs exist only in test projects and Debug builds.
 | `PremiumModelTests` | App Store and backend | purchase, restore and recovery logic |
 | `StoreKitPurchaseStoreTests` | App Store, by Apple's local StoreKit testing | the StoreKit client |
 | `--premium-fixture` (Debug app, UI test) | App Store and backend | the screens and the own-book limit |
+| `FakeGooglePlay` (.NET tests) | Google's network and signing keys | the API client, token signature checks, state rules, DynamoDB Local |
+| `PremiumModelTest`, `PlayPlansTest` (Android) | Google Play and backend | purchase, restore and recovery logic, the choice of plans |
+| `PremiumFlowTest` (Android, JVM with Robolectric) | Google Play and backend | the import wizard, the Premium screen and the library: limit, purchase, added book |
+| fixtures `premium` and `book-limit` (Android Debug build, [how to start](../android/README.md#build-test-run)) | Google Play and backend | the whole app with the own-book limit |
 | scheme **Premium StoreKit** | App Store by `Tests/StoreKit/Premium.storekit`, and the backend | the system purchase sheet |
 
 `--book-limit-fixture` shows the same limit with Premium not on sale.
+
+On Android the stand-ins live in `app/src/debug`; `app/src/release` binds only the real Google Play and backend. `PlayPurchaseStore`, the
+client of the Billing Library itself, has no automated test: Google offers no local store, so it is checked with licence testers.
 
 `StoreKitPurchaseStoreTests` is skipped on the iOS 26.5 simulator, where Apple's local StoreKit testing
 [does not work](https://developer.apple.com/forums/thread/826364); the scheme is affected too. On 2026-12-23 the same tests

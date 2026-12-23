@@ -35,4 +35,8 @@
     <string name="android_accessibility">Accessibility</string>
     <string name="android_differentiate_without_colour">Differentiate without colour</string>
     <string name="android_differentiate_without_colour_hint">New words and selections in the reader are underlined, not only coloured.</string>
+    <string name="android_google_play_unavailable">Google Play is unavailable now. Check that you are signed in to Google Play and try again later.</string>
+    <string name="android_no_active_premium">No active Premium subscription was found for the Google Play account on this device.</string>
+    <string name="android_google_play_did_not_confirm">Google Play did not confirm this purchase.</string>
+    <string name="android_subscription_renewal">The subscription renews automatically at the same price until you cancel it. You can cancel at any time in Google Play: Premium stays until the paid period ends.</string>
 </resources>

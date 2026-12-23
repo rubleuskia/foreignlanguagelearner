@@ -3,6 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.cloud
 import com.rubleuskia.foreignlanguagelearner.catalog.alignmentJob
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +20,7 @@ import java.io.File
 class CloudAlignmentModelTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private class FakeRemote : CloudAlignmentRemote {
+    private open class FakeRemote : CloudAlignmentRemote {
         val calls = ArrayList<String>()
         var created: CloudAlignmentJob = alignmentJob("job-1", "awaiting_upload")
         var statuses = ArrayDeque<CloudAlignmentJob>()
@@ -103,6 +105,20 @@ class CloudAlignmentModelTest {
         model.select(ImportSource.of(rejected), audio = false)
         assertEquals("Choose UTF-8 TXT or EPUB.", model.state.value.error)
         assertEquals("Lalka.txt", model.state.value.draft.textName)
+    }
+
+    @Test fun usedUpHoursOpenTheLimitsInsteadOfAnError() = runBlocking {
+        val remote = object : FakeRemote() {
+            override suspend fun create(title: String, language: String, sizeBytes: Long, sha256: String, key: String): CloudAlignmentJob =
+                throw LibraryLimitException(LibraryLimit.ALIGNMENT_HOURS)
+        }
+        val model = CloudAlignmentModel(remote, folder.root)
+        model.select(ImportSource.of(folder.newFile("Lalka.mp3").apply { writeBytes(ByteArray(10) { 1 }) }), audio = true)
+        model.select(ImportSource.of(folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }), audio = false)
+        model.upload()
+        assertEquals(LibraryLimit.ALIGNMENT_HOURS, model.state.value.limit)
+        assertNull(model.state.value.error)
+        assertFalse(model.state.value.working)
     }
 
     @Test fun uploadBuildsThePackageOnceCreatesTheRequestOnceAndUploadsWhileAwaitingUpload() = runBlocking {

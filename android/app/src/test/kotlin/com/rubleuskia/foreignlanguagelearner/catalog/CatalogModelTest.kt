@@ -3,6 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.catalog
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -36,9 +38,9 @@ class CatalogModelTest {
     private fun model(
         browser: CatalogBrowsing,
         cache: CatalogCache = CatalogCache(folder.root),
-        operator: Boolean = true,
+        access: Boolean = true,
         now: Instant = date,
-    ) = CatalogModel(browser, cache, importer, folder.root, { operator }) { now }
+    ) = CatalogModel(browser, cache, importer, folder.root, { access }) { now }
 
     private suspend fun CatalogModel.ids(): List<String> = state.value.books.map { it.id }
 
@@ -55,17 +57,17 @@ class CatalogModelTest {
         assertNull(model.state.value.error)
     }
 
-    /** Guests and ordinary accounts get the free shelf only; the operator catalog is neither requested nor shown from cache. */
-    @Test fun withoutOperatorAccessOnlyReadyBooksAreShownAndTheCatalogIsNotRequested() = runBlocking {
+    /** Guests get the free shelf only; the catalog is neither requested nor shown from cache. */
+    @Test fun withoutAnAccountOnlyReadyBooksAreShownAndTheCatalogIsNotRequested() = runBlocking {
         CatalogCache(folder.root).save(CatalogSnapshot(catalog = listOf(catalogBook("saved")), catalogDate = date))
         val free = LibraryBook(id = "free", title = "Free", language = "pl", bytes = 1, sha256 = "a")
         val browser = FakeBrowser(pages = listOf(page(catalogBook("remote"))), ready = listOf(free))
-        val model = model(browser, operator = false)
+        val model = model(browser, access = false)
         model.reload()
-        assertFalse(model.state.value.hasOperatorAccess)
+        assertFalse(model.state.value.hasCatalogAccess)
         assertEquals(listOf("free"), model.ids())
         assertNull(model.state.value.error)
-        assertEquals("the catalog route answers only operators", 0, browser.cursors.size)
+        assertEquals("the catalog route answers only signed-in accounts", 0, browser.cursors.size)
         assertEquals(1, browser.readyCalls)
     }
 
@@ -203,6 +205,30 @@ class CatalogModelTest {
         model.poll()
         assertEquals(1, imported.size)
         assertFalse(model.busy.value)
+    }
+
+    @Test fun usedUpCatalogPlacesOpenTheLimitsInsteadOfAnError() = runBlocking {
+        val full = object : CatalogBrowsing by FakeBrowser(directory = folder.root) {
+            override suspend fun startImport(id: String) = throw LibraryLimitException(LibraryLimit.CATALOG_BOOKS)
+            override suspend fun downloadReady(book: LibraryBook) = throw LibraryLimitException(LibraryLimit.SIGN_IN_REQUIRED)
+        }
+        val model = model(full)
+        model.start(catalogBook("lalka"))
+        assertEquals(LibraryLimit.CATALOG_BOOKS, model.state.value.limit)
+        assertNull(model.state.value.error)
+        model.dismissLimit()
+        assertNull(model.state.value.limit)
+        model.download(CatalogBook.ready(LibraryBook(id = "ready", title = "Ready", language = "pl", bytes = 1, sha256 = "a")))
+        assertEquals(LibraryLimit.SIGN_IN_REQUIRED, model.state.value.limit)
+        assertTrue(model.state.value.downloading.isEmpty())
+    }
+
+    @Test fun partOfACollectionIsOnTheShelfOnlyWhenTheCollectionIsNotOffered() = runBlocking {
+        val part = catalogBook("part").copy(parentID = "collection")
+        val lonely = catalogBook("lonely").copy(parentID = "absent")
+        val model = model(FakeBrowser(pages = listOf(page(catalogBook("collection"), part, lonely))))
+        model.reload()
+        assertEquals(listOf("collection", "lonely"), model.state.value.shelfBooks.map { it.id })
     }
 
     @Test fun restoredImportsAndSuspendedSessionsWaitForTheUser() = runBlocking {

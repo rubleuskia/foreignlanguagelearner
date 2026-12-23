@@ -12,7 +12,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -64,6 +67,8 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
             onOpenAccount = { navController.navigate(Route.Account) { launchSingleTop = true } },
         )
         SectionDivider()
+        PremiumRow(onOpen = { navController.navigate(Route.Premium) { launchSingleTop = true } })
+        SectionDivider()
         InterfaceLanguageSection(selected, onSelect = viewModel::selectInterfaceLanguage)
         SectionDivider()
         HelpSection(
@@ -79,6 +84,22 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         ContextualTranslationSection(account, cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
         SectionDivider()
         PracticeSettingsSection()
+    }
+}
+
+/** "Premium and free books": the used free limits and the subscription. */
+@Composable
+private fun PremiumRow(onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 12.dp).testTag("settings.premium"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(
+            stringResource(R.string.premium_and_free_books),
+            Modifier.padding(start = 12.dp),
+            style = MaterialTheme.typography.bodyLarge,
+        )
     }
 }
 

@@ -285,6 +285,7 @@ class AccountTranslationClient(
         private const val TRIAL_EXHAUSTED = "TRIAL_EXHAUSTED"
         private const val INVALID_LANGUAGE = "INVALID_LANGUAGE"
         private const val QUESTION_LIMIT_REACHED = "QUESTION_LIMIT_REACHED"
+        private const val MONTHLY_LIMIT_REACHED = "MONTHLY_LIMIT_REACHED"
         private const val HTTP_OK = 200
         private const val HTTP_ACCEPTED = 202
         private const val HTTP_BAD_REQUEST = 400
@@ -308,13 +309,7 @@ class AccountTranslationClient(
             HTTP_UNAUTHORIZED -> ContextAnalysisError.UNAUTHORIZED
             // TRIAL_EXHAUSTED is the lifetime free trial of a user without the operator role.
             HTTP_FORBIDDEN -> if (code == TRIAL_EXHAUSTED) ContextAnalysisError.TRIAL_EXHAUSTED else ContextAnalysisError.FORBIDDEN
-            // The daily question quota of `v1/sentence-questions`, else the daily model limit (ADMISSION_UNAVAILABLE)
-            // or API Gateway throttling.
-            HTTP_TOO_MANY -> if (code == QUESTION_LIMIT_REACHED) {
-                ContextAnalysisError.QUESTION_LIMIT_REACHED
-            } else {
-                ContextAnalysisError.RATE_LIMITED
-            }
+            HTTP_TOO_MANY -> usedUp(code)
             // IDEMPOTENCY_CONFLICT: the key was reused for another body, an app defect.
             HTTP_CONFLICT -> ContextAnalysisError.INVALID_OUTPUT
             HTTP_GONE -> ContextAnalysisError.CLOUD_RESULT_EXPIRED
@@ -326,6 +321,16 @@ class AccountTranslationClient(
             }
             HTTP_REQUEST_TIMEOUT, HTTP_GATEWAY_TIMEOUT -> ContextAnalysisError.TIMEOUT
             else -> ContextAnalysisError.SERVER_ERROR
+        }
+
+        /**
+         * The daily question quota of `v1/sentence-questions`, the calendar month of Premium, else the daily model limit
+         * (ADMISSION_UNAVAILABLE) or API Gateway throttling.
+         */
+        private fun usedUp(code: String?): ContextAnalysisError = when (code) {
+            QUESTION_LIMIT_REACHED -> ContextAnalysisError.QUESTION_LIMIT_REACHED
+            MONTHLY_LIMIT_REACHED -> ContextAnalysisError.MONTHLY_LIMIT_REACHED
+            else -> ContextAnalysisError.RATE_LIMITED
         }
 
         fun map(error: IOException): ContextAnalysisError = when (HttpExchange.classify(error)) {

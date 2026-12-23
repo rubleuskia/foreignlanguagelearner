@@ -5,6 +5,8 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,12 +56,12 @@ class ClientCloudAlignmentRemote(private val client: CloudAlignmentClient) : Clo
     override suspend fun download(id: String): File = client.download(id)
 }
 
-/** The wizard's draft, saved as `draft.json` after every step so a restart resumes where the operator stopped. */
+/** The wizard's draft, saved as `draft.json` after every step so a restart resumes where the learner stopped. */
 @Serializable
 data class CloudAlignmentDraft(
     val title: String = "",
     val language: String = "pl",
-    /** The staged audio file name under the alignment directory, and the name the operator picked. */
+    /** The staged audio file name under the alignment directory, and the name the learner picked. */
     val audio: String? = null,
     val audioName: String? = null,
     val text: String? = null,
@@ -79,6 +81,8 @@ data class CloudAlignmentState(
     val activity: String = "",
     val error: String? = null,
     val statusError: String? = null,
+    /** Set when the account has no place or hours left; the screen shows the limits. */
+    val limit: LibraryLimit? = null,
     val jobs: List<CloudAlignmentJob> = emptyList(),
 ) {
     /** The files are frozen once the package was built or the request created. */
@@ -252,6 +256,8 @@ class CloudAlignmentModel(
         }
     }
 
+    fun showLimit(limit: LibraryLimit?) = _state.update { it.copy(limit = limit) }
+
     /** The result package of a finished job; the caller imports and deletes it. */
     suspend fun download(jobId: String): File = remote.download(jobId)
 
@@ -269,6 +275,8 @@ class CloudAlignmentModel(
             block()
         } catch (error: CancellationException) {
             throw error
+        } catch (error: LibraryLimitException) {
+            _state.update { it.copy(limit = error.limit) }
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             _state.update { it.copy(error = error.message ?: error.toString()) }
         } finally {

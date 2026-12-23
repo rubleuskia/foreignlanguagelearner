@@ -33,7 +33,7 @@ interface CatalogBrowsing {
     suspend fun downloadReady(book: LibraryBook): File
 }
 
-/** `CatalogBrowser`: the operator routes through [CloudAlignmentClient], the ready shelf through [BuiltinLibraryService]. */
+/** `CatalogBrowser`: the account routes through [CloudAlignmentClient], the ready shelf through [BuiltinLibraryService]. */
 class CatalogBrowser(
     private val service: CloudAlignmentClient,
     private val library: BuiltinLibraryService,

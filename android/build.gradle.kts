@@ -23,6 +23,8 @@ allprojects {
         source.setFrom(
             files(
                 "src/main/kotlin",
+                "src/debug/kotlin",
+                "src/release/kotlin",
                 "src/test/kotlin",
                 "src/androidTest/kotlin",
                 "build.gradle.kts",

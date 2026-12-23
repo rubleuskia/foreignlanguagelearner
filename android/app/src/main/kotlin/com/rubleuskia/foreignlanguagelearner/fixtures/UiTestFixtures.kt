@@ -31,6 +31,12 @@ object UiTestFixtures {
     const val BUILTIN_LIBRARY = "builtin-library"
     const val LEARNING_UX = "learning-ux"
 
+    /** `--book-limit-fixture`: every free own book is used and Premium is not on sale (Debug source set). */
+    const val BOOK_LIMIT = "book-limit"
+
+    /** `--premium-fixture`: the same account with a stand-in Google Play that sells Premium. */
+    const val PREMIUM = "premium"
+
     /** `--onboarding-fixture`: tips and the tour are allowed and start afresh. Without it UI tests see no tips. */
     const val ONBOARDING = "onboarding"
 

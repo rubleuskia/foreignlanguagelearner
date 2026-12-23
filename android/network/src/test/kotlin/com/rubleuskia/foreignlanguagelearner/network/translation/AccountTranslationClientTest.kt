@@ -179,6 +179,7 @@ class AccountTranslationClientTest {
                 ContextAnalysisError.FORBIDDEN,
             ),
             Triple(403, "TRIAL_EXHAUSTED", ContextAnalysisError.TRIAL_EXHAUSTED),
+            Triple(429, "MONTHLY_LIMIT_REACHED", ContextAnalysisError.MONTHLY_LIMIT_REACHED),
             Triple(
                 429,
                 "ADMISSION_UNAVAILABLE",
@@ -226,7 +227,7 @@ class AccountTranslationClientTest {
         assertEquals("forbidden", entries[0]["error"]!!.jsonPrimitive.content)
         assertEquals("OPERATOR_REQUIRED", entries[0]["serverCode"]!!.jsonPrimitive.content)
         assertEquals(403, entries[0]["httpStatus"]!!.jsonPrimitive.content.toInt())
-        assertNull(entries[3]["serverCode"])
+        assertNull(entries[4]["serverCode"])
     }
 
     @Test fun tooCloseDeadlineAndLostResponseAreResentWithTheSameKey() = runTest {
