@@ -1,3 +1,37 @@
+## 2026-12-23 — Android phase 6: practice rounds, listening practice and the cooldown settings (decision recorded in DECISIONS.md)
+
+- Android `data/learning`: `LearningSessionStore` over the `core` round objects — the pool from `DictionaryStore`
+  (listening misses first, then reviews, then new phrases with the preview pass), cooldowns from the practice settings
+  under the iOS `learning.cooldown.level.N` keys with the 24/72/96 h defaults, the checkpoint through
+  `LearningRoundCheckpoint` on `PreferenceSnapshot` under `learning.unfinished-round.v1` per source language, the
+  answer written in one Room transaction (level + `levelChangedAt` on the entry, the `level` event in the activity
+  history), undo within 3 s that reverts the event, listening misses cleared on answer, "add resting phrases",
+  `nextReview` for the summary. `ListeningSessionStore` (up to 10 translated phrases with resolvable audio, 4 choices
+  from `ListeningChoicesGateway` when cloud analysis is on, else 3 local distractors, `Unavailable` below that;
+  misses recorded through `ListeningMisses`). `ListeningChoicesGateway` is a `fun interface` with `ListeningRequest`
+  in `data`; the app binds `UnavailableListeningChoicesGateway` until the account client is wired (one binding).
+  `PracticeSettings` (cooldown hours, draft parsing, the swipe-hint counter).
+- Android `app/ui/practice`: `RoundStartSheet` (unfinished round, size picker, "add resting phrases", the ready/new
+  summary and the time estimate, link to the cooldown settings), `LearningSessionScreen` (the preview of new phrases
+  with I know it / Learn / next level / skip, the recall card with reveal, swipe right = right and left = wrong with
+  the iOS thresholds 30/80 dp and the 1.5× horizontal ratio, the swipe hint on the first three reveals, Undo in a
+  snackbar for 3 s with the level and the next-repeat time, "N of M" progress, phrase/sentence audio through
+  `PhraseAudioPlayer`, the context quote with "show the whole passage", "meaning in context" with generate/use,
+  the translation editor, the completion summary with level transitions, "5 more phrases", the back interception
+  with a Leave/Stay dialog), `ListeningPracticeScreen` (play, four options, right/wrong feedback, next/finish, the
+  summary), `PracticeSettingsSection` (hours for levels 1–3, validation, "Save cooldowns") added to the settings
+  screen. `Route.Practice(resume)` and `Route.Listening` open the real screens; the placeholders are gone.
+  `PracticeModule`/`ProfilePracticeModule`/`PracticeServices` in `app/di`. Android-only strings for the leave dialog
+  in `strings_android.xml` (ru/en/pl).
+- Tests: `LearningSessionStoreTest` (pool order and the preview split, the answer transaction with the activity
+  event, resume from a fresh store, checkpoint clearing, backfill of level dates, undo and its expiry),
+  `ListeningSessionStoreTest` (audio and translation gates, the 10-card cap, gateway vs local options, misses),
+  `PracticeSettingsTest`, `LearningSessionViewModelTest`, `ListeningPracticeViewModelTest` and the Compose
+  `LearningSessionScreenTest` (a two-card round: swipe right, undo, swipe left, finish; the Back dialog).
+- Verified: `./gradlew :data:testDebugUnitTest :app:testDebugUnitTest detekt lint assembleDebug`.
+- Not in this PR: the `ListeningChoicesGateway` binding to the account translation client, the audio recorder of the
+  activity tracker for the practice screens, and an instrumented round on the emulator (the round runs on Robolectric).
+
 ## 2026-12-23 — Android phase 9: the Catalog tab, the cloud alignment wizard and the sync report sheet (decision recorded in DECISIONS.md)
 
 - Android: `CatalogModel` (`android/app/src/main/kotlin/.../catalog`, the port of `CatalogService.swift`) keeps the
