@@ -51,6 +51,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 import java.util.Locale
 
 private const val PROGRESS_TOTAL = 100f
@@ -79,6 +80,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
     }
     var confirmingReset by remember { mutableStateOf(false) }
     val alignment = state.alignment
+    LibraryLimitSheet(alignment.limit ?: state.result.limit, onDismiss = viewModel::dismissLimit)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("alignment.screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -316,6 +318,7 @@ fun CloudAlignmentJobScreen(navController: NavController, viewModel: CloudAlignm
         viewModel.consumeImported()
         navController.navigate(Route.BookDetail(item.id.toString()))
     }
+    LibraryLimitSheet(state.result.limit, onDismiss = viewModel::dismissLimit)
     val job = state.job
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("alignment.job"),

@@ -4,6 +4,8 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -33,7 +35,7 @@ fun interface CatalogImporting {
 
 /** The catalog as the screens see it: one immutable value of the `@Observable` fields of `CatalogModel`. */
 data class CatalogState(
-    /** The ready shelf first, then the operator catalog (empty for everyone else). */
+    /** The ready shelf first, then the catalog (empty for guests). */
     val books: List<CatalogBook> = emptyList(),
     val pending: Map<String, PendingImport> = emptyMap(),
     val loading: Boolean = false,
@@ -43,18 +45,27 @@ data class CatalogState(
     /** The English message of the last ready-shelf failure. */
     val legacyError: String? = null,
     /**
-     * False for guests and ordinary accounts: they see the free shelf only, and the operator catalog is not requested.
-     * Starts false so a guest never sees the operator shelves flash before the first reload.
+     * False for guests: they see the free shelf only, and the catalog is not requested.
+     * Starts false so a guest never sees the catalog shelves flash before the first reload.
      */
-    val hasOperatorAccess: Boolean = false,
+    val hasCatalogAccess: Boolean = false,
+    /** Set when the account has no free catalog place left; the screen shows the limits. */
+    val limit: LibraryLimit? = null,
     /** Details fetched for the book pages: excerpt and chapters by book id. */
     val details: Map<String, CatalogBook> = emptyMap(),
 ) {
+    /** Books for the shelves. A work inside a collection is reached through it, unless the collection is not offered. */
+    val shelfBooks: List<CatalogBook>
+        get() {
+            val ids = books.mapTo(HashSet()) { it.id }
+            return books.filter { it.parentID == null || it.parentID !in ids }
+        }
+
     fun book(id: String): CatalogBook? = books.firstOrNull { it.id == id } ?: pending[id]?.book
 }
 
 /**
- * The operator catalog (`CatalogModel` on iOS): the ready shelf and the Wolne Lektury catalog with a one-hour cache,
+ * The catalog (`CatalogModel` on iOS): the ready shelf and the Wolne Lektury catalog with a one-hour cache,
  * the imports started on the server (`catalog-imports.json`), their polling and the download of a finished import
  * into the library. One instance per open profile; the screens observe [state].
  *
@@ -66,7 +77,7 @@ class CatalogModel(
     private val cache: CatalogCache,
     private val importer: CatalogImporting,
     private val directory: File,
-    private val operatorAccess: suspend () -> Boolean,
+    private val catalogAccess: suspend () -> Boolean,
     private val now: () -> Instant = { Instant.now() },
 ) {
     private val _state = MutableStateFlow(CatalogState())
@@ -109,8 +120,8 @@ class CatalogModel(
         if (!reloading.tryLock()) return
         try {
             _state.update { it.copy(loading = true, error = null, legacyError = null) }
-            val operator = operatorAccess()
-            _state.update { it.copy(hasOperatorAccess = operator) }
+            val access = catalogAccess()
+            _state.update { it.copy(hasCatalogAccess = access) }
             if (!restored) {
                 cache.load()?.let { saved -> snapshotLock.withLock { snapshot = saved } }
                 restored = true
@@ -134,14 +145,14 @@ class CatalogModel(
         _state.update { state ->
             state.copy(
                 books = current.ready.map(CatalogBook::ready) +
-                    if (state.hasOperatorAccess) catalog ?: current.catalog else emptyList(),
+                    if (state.hasCatalogAccess) catalog ?: current.catalog else emptyList(),
             )
         }
     }
 
     private suspend fun refreshCatalog(force: Boolean, date: Instant): Boolean {
-        // The catalog routes answer only operators; asking as a guest would just show "sign in" errors.
-        if (!_state.value.hasOperatorAccess) return false
+        // The catalog routes answer only signed-in accounts; asking as a guest would just show "sign in" errors.
+        if (!_state.value.hasCatalogAccess) return false
         val current = snapshotLock.withLock { snapshot }
         if (!force && CatalogSnapshot.isFresh(current.catalogDate, date)) return false
         val showPages = current.catalogDate == null
@@ -185,7 +196,7 @@ class CatalogModel(
             _state.update { state ->
                 state.copy(
                     books = ready.map(CatalogBook::ready) +
-                        if (state.hasOperatorAccess) state.books.filter { it.prepared == null } else emptyList(),
+                        if (state.hasCatalogAccess) state.books.filter { it.prepared == null } else emptyList(),
                 )
             }
             true
@@ -225,7 +236,7 @@ class CatalogModel(
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(error = error.message ?: error.toString()) }
+            fail(error)
         }
     }
 
@@ -251,7 +262,7 @@ class CatalogModel(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                    _state.update { it.copy(error = error.message ?: error.toString()) }
+                    fail(error)
                 }
             }
         } finally {
@@ -277,13 +288,24 @@ class CatalogModel(
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(error = error.message ?: error.toString()) }
+            fail(error)
         } finally {
             file?.delete()
             setDownloading(book.id, false)
             automatic.update { it - book.id }
         }
     }
+
+    /** A used up limit opens the limits screen instead of an error line. */
+    private fun fail(error: Exception) = _state.update {
+        if (error is LibraryLimitException) {
+            it.copy(limit = error.limit)
+        } else {
+            it.copy(error = error.message ?: error.toString())
+        }
+    }
+
+    fun dismissLimit() = _state.update { it.copy(limit = null) }
 
     private fun setDownloading(id: String, active: Boolean) {
         _state.update { it.copy(downloading = if (active) it.downloading + id else it.downloading - id) }

@@ -90,9 +90,9 @@ not acceptance. Keep created resources for use; cleanup remains an explicit oper
 
 ## Stage 2 — paid service (written, not deployed)
 
-Public accounts go through the shared account backend on the operator stack. Premium is sold there as an App Store subscription:
-purchase verification, notifications and entitlements are in the operator Lambda and stay off until `appleApiSecretArn` is set.
-See [purchases](PURCHASES.md). Refund support rules and Google Play purchases are still open.
+Public accounts go through the shared account backend on the operator stack. Premium is sold there as an App Store or Google Play subscription:
+purchase verification, notifications and entitlements are in the operator Lambda and stay off until `appleApiSecretArn` or `googlePlaySecretArn` is set.
+See [purchases](PURCHASES.md). Refund support rules are still open.
 
 Keep the privileged operator identity separate from ordinary customers. Paid-service changes must
 not expose operator data or require destructive replacement of stage-one files or request history.

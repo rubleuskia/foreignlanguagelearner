@@ -53,7 +53,7 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             FreeLibraryBooks = context.Optional("freeLibraryBooks") is { } free
                 ? free.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 : OperatorOptions.DefaultFreeLibraryBooks,
-            Apple = ApplePurchases(context),
+            Apple = ApplePurchases(context), GooglePlay = GooglePlayPurchases(context),
         }, zones);
     }
 
@@ -69,4 +69,8 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
                 : throw new ArgumentException("appleAppId must be an integer"),
         };
     }
+
+    /// <summary><c>googlePlaySecretArn</c> puts Premium on sale in Google Play; without it the other Google Play setting is ignored.</summary>
+    private static GooglePlayOptions? GooglePlayPurchases(CdkContext context) => context.Optional("googlePlaySecretArn") is not { } secret ? null
+        : new GooglePlayOptions { ServiceAccountSecretArn = secret, PushServiceAccount = context.Required("googlePlayPushAccount") };
 }

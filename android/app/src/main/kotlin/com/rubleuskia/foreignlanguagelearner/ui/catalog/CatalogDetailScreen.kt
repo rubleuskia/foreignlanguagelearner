@@ -40,6 +40,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentRemainingText
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusText
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private const val LICENSE_URL = "https://wolnelektury.pl/info/zasady-wykorzystania/"
 private const val PROGRESS_TOTAL = 100f
@@ -57,6 +58,7 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
         return
     }
     LaunchedEffect(book.id) { viewModel.loadDetail(book) }
+    LibraryLimitSheet(state.catalog.limit, onDismiss = viewModel::dismissLimit)
     val uriHandler = LocalUriHandler.current
     val existing = state.existing(book)
     val pending = state.catalog.pending[book.id]

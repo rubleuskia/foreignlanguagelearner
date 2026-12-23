@@ -20,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.security.MessageDigest
+import java.util.UUID
 
 class CloudAlignmentClientTest {
     @get:Rule val folder = TemporaryFolder()
@@ -184,5 +185,50 @@ class CloudAlignmentClientTest {
         assertEquals("HTTP_502", unknown.code)
         assertEquals("Cloud alignment is temporarily unavailable. Please try again.", unknown.message)
         assertEquals("Checking status", CloudAlignmentStatus.from("mystery").text)
+    }
+
+    private val library = """{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":1,"remaining":2},""" +
+        """"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":1000,"used":0,"remaining":1000},""" +
+        """"google_purchases":{"account_id":"account","products":["premium"]}}"""
+
+    @Test fun allowanceIsReadAndIsAbsentForOperators() = runTest {
+        server.enqueue(json("""{"library":$library}"""))
+        val allowance = client.libraryAllowance()!!
+        assertEquals(LibraryAllowance.Shelf(3, 3, 0), allowance.personalBooks)
+        assertEquals(LibraryAllowance.Offer("account", listOf("premium")), allowance.purchases)
+        assertEquals("/v1/me", server.takeRequest().path)
+        server.enqueue(json("""{"library":null}"""))
+        assertNull(client.libraryAllowance())
+    }
+
+    @Test fun ownBookIsClaimedByItsIdAndAPurchaseByItsToken() = runTest {
+        val id = UUID.fromString("5f0c2f0e-7a53-4a5e-9f0e-1d2c3b4a5968")
+        server.enqueue(json("""{"id":"$id"}"""))
+        client.claimPersonalBook(id)
+        val claim = server.takeRequest()
+        assertEquals("POST /v1/library/personal-books", "${claim.method} ${claim.path}")
+        assertEquals("""{"id":"$id"}""", claim.body.readUtf8())
+        server.enqueue(json("""{"schema_version":1,"library":$library}"""))
+        assertTrue(client.activatePurchase("token").premium)
+        val purchase = server.takeRequest()
+        assertEquals("POST /v1/purchases/google", "${purchase.method} ${purchase.path}")
+        assertEquals("""{"purchase_token":"token"}""", purchase.body.readUtf8())
+    }
+
+    @Test fun usedUpLimitsAndRefusedPurchasesAreTold() = runTest {
+        suspend fun refusal(status: Int, code: String): Throwable? {
+            server.enqueue(json("""{"error":{"code":"$code"}}""", status = status))
+            return runCatching { client.start("j") }.exceptionOrNull()
+        }
+        for (limit in LibraryLimit.entries) {
+            val code = limit.code ?: continue
+            assertEquals(limit, (refusal(403, code) as LibraryLimitException).limit)
+        }
+        val conflict = refusal(409, "PURCHASE_ACCOUNT_CONFLICT") as PurchaseProblemException
+        assertEquals(PurchaseProblem.OTHER_ACCOUNT, conflict.problem)
+        val invalid = refusal(400, "INVALID_GOOGLE_PURCHASE") as PurchaseProblemException
+        assertEquals(PurchaseProblem.REJECTED, invalid.problem)
+        // An outage is not a refusal: the purchase stays paid and is reported again.
+        assertTrue(refusal(503, "GOOGLE_STATUS_UNAVAILABLE") is CloudAlignmentException)
     }
 }

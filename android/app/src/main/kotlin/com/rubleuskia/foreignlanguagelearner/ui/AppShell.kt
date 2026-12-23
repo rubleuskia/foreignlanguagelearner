@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -61,6 +62,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingGuideScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.ListeningPracticeScreen
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumScreen
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
@@ -97,6 +100,10 @@ object Route {
     @Serializable
     data object Account
 
+    /** The used free limits and the subscription, reached from Settings. */
+    @Serializable
+    data object Premium
+
     /** "Quick guide", the onboarding page reached from "Help and tutorial" in Settings. */
     @Serializable
     data object QuickGuide
@@ -128,7 +135,7 @@ object Route {
     @Serializable
     data object CatalogRequests
 
-    /** The cloud alignment wizard and one request of its list (operators; opened from the library's menu). */
+    /** The cloud alignment wizard and one request of its list (opened from the library's menu). */
     @Serializable
     data object CloudAlignment
 
@@ -175,6 +182,7 @@ private data class ScreenChrome(@StringRes val title: Int, val isTab: Boolean = 
 private val screenTitles: Map<KClass<*>, Int> = mapOf(
     Route.Settings::class to R.string.settings,
     Route.Account::class to R.string.account,
+    Route.Premium::class to R.string.premium_and_free_books,
     Route.QuickGuide::class to R.string.quick_guide,
     Route.BookDetail::class to R.string.about_book,
     Route.BookFiles::class to R.string.book_files,
@@ -206,6 +214,12 @@ fun AppShell() {
     val accountViewModel: AccountViewModel = hiltViewModel()
     val account by accountViewModel.account.state.collectAsStateWithLifecycle()
     AccountHost(accountViewModel.account, account.profileGeneration)
+    // Purchases the backend may have missed: at launch, after a change of account and on every return to the app.
+    val premium: PremiumViewModel = hiltViewModel()
+    LifecycleResumeEffect(premium) {
+        premium.recover()
+        onPauseOrDispose { }
+    }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -298,6 +312,7 @@ fun AppShell() {
                 composable<Route.Activity> { ActivityScreen() }
                 composable<Route.Settings> { SettingsScreen(navController) }
                 composable<Route.Account> { AccountScreen() }
+                composable<Route.Premium> { PremiumScreen() }
                 composable<Route.QuickGuide> { OnboardingGuideScreen() }
                 composable<Route.BookDetail> { BookDetailScreen(navController, it.toRoute<Route.BookDetail>().itemID) }
                 composable<Route.BookFiles> { BookFilesScreen() }

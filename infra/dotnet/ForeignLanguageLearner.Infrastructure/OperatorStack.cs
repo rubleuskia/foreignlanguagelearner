@@ -44,8 +44,10 @@ internal sealed record OperatorOptions
     /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
     public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
     public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["saint-exupery-maly-ksiaze"];
-    /// <summary>App Store purchases; <c>null</c> keeps Premium off sale.</summary>
+    /// <summary>App Store purchases; <c>null</c> keeps Premium off sale there.</summary>
     public AppleOptions? Apple { get; init; }
+    /// <summary>Google Play purchases; <c>null</c> keeps Premium off sale there.</summary>
+    public GooglePlayOptions? GooglePlay { get; init; }
 }
 
 internal sealed record AppleOptions
@@ -61,6 +63,20 @@ internal sealed record AppleOptions
     public required IReadOnlyList<string> Environments { get; init; }
     /// <summary>The numeric Apple ID of the app, required for <c>Production</c>.</summary>
     public long? AppId { get; init; }
+}
+
+internal sealed record GooglePlayOptions
+{
+    /// <summary>The Android app (<c>applicationId</c> in <c>android/app/build.gradle.kts</c>).</summary>
+    public const string PackageName = "com.rubleuskia.foreignlanguagelearner";
+    /// <summary>One subscription whose base plans are the monthly and the yearly plan, so nobody can hold both at once. Google limits
+    /// product ids to 40 characters.</summary>
+    public static readonly IReadOnlyList<string> Products = ["premium"];
+
+    /// <summary>Secret with the key file (JSON) of the service account that reads and acknowledges purchases.</summary>
+    public required string ServiceAccountSecretArn { get; init; }
+    /// <summary>Email of the service account whose token the Pub/Sub push subscription adds to notifications.</summary>
+    public required string PushServiceAccount { get; init; }
 }
 
 /// <summary>
@@ -113,6 +129,13 @@ internal sealed class OperatorStack : Stack
                 throw new ArgumentException("appleEnvironments must be Sandbox, Production or both, comma-separated");
             if (apple.Environments.Contains("Production") && apple.AppId is not > 0)
                 throw new ArgumentException("Production purchases require appleAppId, the numeric Apple ID of the app");
+        }
+        if (options.GooglePlay is { } google)
+        {
+            if (!Regex.IsMatch(google.ServiceAccountSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
+                throw new ArgumentException("googlePlaySecretArn must be a complete secret ARN in the selected project and Region");
+            if (!Regex.IsMatch(google.PushServiceAccount, @"\A[a-z0-9-]+@[a-z0-9.-]+\.gserviceaccount\.com\z"))
+                throw new ArgumentException("googlePlayPushAccount must be the email of a Google service account");
         }
         var signIn = new OperatorSignIn(this, options);
         Table = OperatorStorage.Requests(this);

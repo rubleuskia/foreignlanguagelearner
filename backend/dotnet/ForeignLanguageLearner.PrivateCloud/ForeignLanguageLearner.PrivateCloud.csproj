@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.0.1" />
     <ProjectReference Include="../ForeignLanguageLearner.AppStore/ForeignLanguageLearner.AppStore.csproj" />
+    <ProjectReference Include="../ForeignLanguageLearner.GooglePlay/ForeignLanguageLearner.GooglePlay.csproj" />
     <ProjectReference Include="../ForeignLanguageLearner.Books/ForeignLanguageLearner.Books.csproj" />
     <ProjectReference Include="../ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
     <ProjectReference Include="../ForeignLanguageLearner.Exams.Storage/ForeignLanguageLearner.Exams.Storage.csproj" />

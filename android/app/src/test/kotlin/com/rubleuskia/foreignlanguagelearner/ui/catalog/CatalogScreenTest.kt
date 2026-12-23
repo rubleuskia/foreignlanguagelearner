@@ -25,7 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The catalog tab rendered for an operator and for a guest. */
+/** The catalog tab rendered for a signed-in account and for a guest. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "en")
@@ -53,7 +53,7 @@ class CatalogScreenTest {
         compose.setContent { ForeignLanguageLearnerTheme(darkTheme = false) { CatalogContent(state, actions) } }
     }
 
-    @Test fun operatorSeesTheShelvesTheRequestsLinkAndOpensBooks() {
+    @Test fun signedInAccountSeesTheShelvesTheRequestsLinkAndOpensBooks() {
         val lalka = catalogBook("lalka").copy(title = "Lalka", author = "Prus")
         val state = CatalogUiState(
             catalog = CatalogState(
@@ -63,7 +63,7 @@ class CatalogScreenTest {
                     catalogBook("ballady", shelves = listOf("poetry")).copy(title = "Ballady"),
                 ),
                 pending = mapOf("lalka" to PendingImport(lalka, alignmentJob("job-lalka", "aligning", 40))),
-                hasOperatorAccess = true,
+                hasCatalogAccess = true,
             ),
         )
         render(state)
@@ -87,16 +87,17 @@ class CatalogScreenTest {
         compose.onNodeWithText("Ballady").assertExists()
     }
 
-    @Test fun searchShowsAGridAndAnEmptyResultShowsTheOperatorHint() {
-        render(CatalogUiState(catalog = CatalogState(books = listOf(ready), hasOperatorAccess = true), search = "zzz"))
+    @Test fun searchShowsAGridAndAnEmptyResultShowsAHint() {
+        render(CatalogUiState(catalog = CatalogState(books = listOf(ready), hasCatalogAccess = true), search = "zzz"))
         compose.onNodeWithTag("catalog.shelf.ready").assertDoesNotExist()
         compose.onNodeWithTag("catalog.empty").assertExists()
-        compose.onNodeWithText("Check your operator sign-in or try another search.").assertExists()
+        compose.onNodeWithText("Try another search.").assertExists()
     }
 
     @Test fun guestSeesTheFreeShelfOnly() {
-        render(CatalogUiState(catalog = CatalogState(books = listOf(ready), hasOperatorAccess = false)))
+        render(CatalogUiState(catalog = CatalogState(books = listOf(ready), hasCatalogAccess = false)))
         compose.onNodeWithTag("catalog.free-shelf").assertExists()
+        compose.onNodeWithTag("catalog.sign-in-hint").assertExists()
         compose.onNodeWithText("Free books").assertExists()
         compose.onNodeWithTag("catalog.add-own-book").assertExists()
         compose.onNodeWithTag("catalog.genres").assertDoesNotExist()

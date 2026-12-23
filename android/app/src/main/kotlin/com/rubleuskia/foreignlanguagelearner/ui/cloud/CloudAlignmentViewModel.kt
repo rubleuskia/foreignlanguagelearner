@@ -12,6 +12,9 @@ import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
+import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 import javax.inject.Inject
 
 /** The download and import of a finished alignment (`CloudAlignmentStatus` on iOS). */
@@ -34,6 +38,9 @@ data class ResultImport(
     val error: String? = null,
     /** The book that just went into the library: the screen opens it once. */
     val imported: LearningItemEntity? = null,
+    /** The place the book takes; kept so that a retry does not use another one. */
+    val claimId: UUID = UUID.randomUUID(),
+    val limit: LibraryLimit? = null,
 )
 
 data class CloudAlignmentUiState(
@@ -46,6 +53,7 @@ data class CloudAlignmentUiState(
 class CloudAlignmentViewModel @Inject constructor(
     private val services: CatalogServices,
     @ApplicationContext private val context: Context,
+    private val gate: PersonalBookGate,
 ) : ViewModel() {
     private val model: CloudAlignmentModel get() = services.entry.cloudAlignment()
     private val result = MutableStateFlow(ResultImport())
@@ -60,6 +68,16 @@ class CloudAlignmentViewModel @Inject constructor(
     )
 
     val languages: List<String> = LANGUAGES
+
+    init {
+        // A book already sent holds its place, so its status stays reachable with every place used.
+        if (model.state.value.draft.job == null) viewModelScope.launch { model.showLimit(gate.obstacle()) }
+    }
+
+    fun dismissLimit() {
+        model.showLimit(null)
+        result.update { it.copy(limit = null) }
+    }
 
     fun setTitle(title: String) {
         viewModelScope.launch { model.setTitle(title) }
@@ -94,7 +112,7 @@ class CloudAlignmentViewModel @Inject constructor(
         polling?.cancel()
         polling = viewModelScope.launch {
             while (true) {
-                model.refresh()
+                if (gate.signedIn()) model.refresh()
                 delay(POLL_INTERVAL_MILLIS)
             }
         }
@@ -108,7 +126,7 @@ class CloudAlignmentViewModel @Inject constructor(
     fun importResult(job: CloudAlignmentJob) {
         if (result.value.downloading) return
         viewModelScope.launch {
-            importAlignment(services, result, model, job)
+            importAlignment(services, gate, result, model, job)
         }
     }
 
@@ -128,6 +146,7 @@ class CloudAlignmentViewModel @Inject constructor(
 /** Downloads the result of [job] and adds it to the library, reporting through [result]. */
 internal suspend fun importAlignment(
     services: CatalogServices,
+    gate: PersonalBookGate,
     result: MutableStateFlow<ResultImport>,
     model: CloudAlignmentModel,
     job: CloudAlignmentJob,
@@ -136,11 +155,14 @@ internal suspend fun importAlignment(
     var file: File? = null
     try {
         file = model.download(job.id)
+        gate.claim(job.personalBookId?.let(UUID::fromString) ?: result.value.claimId)
         val item = services.entry.cloudImporter().import(file, job.language)
         result.update { it.copy(downloading = false, imported = item) }
     } catch (error: CancellationException) {
         result.update { it.copy(downloading = false) }
         throw error
+    } catch (error: LibraryLimitException) {
+        result.update { it.copy(downloading = false, limit = error.limit) }
     } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
         result.update { it.copy(downloading = false, error = error.message ?: error.toString()) }
     } finally {
@@ -160,6 +182,7 @@ data class CloudAlignmentJobUiState(
 class CloudAlignmentJobViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val services: CatalogServices,
+    private val gate: PersonalBookGate,
 ) : ViewModel() {
     val id: String = handle.toRoute<Route.CloudAlignmentJob>().id
     private val model: CloudAlignmentModel get() = services.entry.cloudAlignment()
@@ -207,6 +230,8 @@ class CloudAlignmentJobViewModel @Inject constructor(
                 local.update { it.copy(job = started, error = null) }
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: LibraryLimitException) {
+                result.update { it.copy(limit = error.limit) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 local.update { it.copy(error = error.message ?: error.toString()) }
             } finally {
@@ -218,8 +243,10 @@ class CloudAlignmentJobViewModel @Inject constructor(
     fun importResult() {
         val job = state.value.job ?: return
         if (result.value.downloading) return
-        viewModelScope.launch { importAlignment(services, result, model, job) }
+        viewModelScope.launch { importAlignment(services, gate, result, model, job) }
     }
+
+    fun dismissLimit() = result.update { it.copy(limit = null) }
 
     fun consumeImported() = result.update { it.copy(imported = null) }
 

@@ -8,6 +8,9 @@ import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyStatistics
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
+import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -15,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 data class LegacyImportUiState(
@@ -29,6 +33,8 @@ data class LegacyImportUiState(
     val importing: Boolean = false,
     val error: String? = null,
     val result: LearningItemEntity? = null,
+    /** Set when the account has no place for a new own book; the screen shows the limits. */
+    val limit: LibraryLimit? = null,
 ) {
     val canImport: Boolean get() = media != null && transcript != null && reviewedFingerprint != null && !importing
 
@@ -41,10 +47,16 @@ data class LegacyImportUiState(
 
 /** "Add material": audio or video with an SRT/VTT/TXT transcript, split into parts (`ImportItemView`). */
 @HiltViewModel
-class LegacyImportViewModel @Inject constructor(private val services: ProfileServices) : ViewModel() {
+class LegacyImportViewModel @Inject constructor(
+    private val services: ProfileServices,
+    private val gate: PersonalBookGate,
+) : ViewModel() {
     private val local = MutableStateFlow(LegacyImportUiState())
     val state: StateFlow<LegacyImportUiState> = local
     private var previewJob: Job? = null
+
+    /** Names this new book to the account backend; a retry on the same screen does not use another free place. */
+    private val claimId = UUID.randomUUID()
 
     fun pickMedia(resolver: ContentResolver, uri: Uri) = local.update {
         it.copy(
@@ -76,6 +88,8 @@ class LegacyImportViewModel @Inject constructor(private val services: ProfileSer
         )
     }
 
+    fun dismissLimit() = local.update { it.copy(limit = null) }
+
     fun clearError() = local.update { it.copy(error = null) }
 
     private fun refreshPreview() {
@@ -103,6 +117,7 @@ class LegacyImportViewModel @Inject constructor(private val services: ProfileSer
         viewModelScope.launch {
             local.update { it.copy(importing = true, error = null) }
             try {
+                gate.claim(claimId)
                 val item = services.entry.importer().importMedia(
                     mediaSource = media,
                     transcript = transcript,
@@ -113,6 +128,8 @@ class LegacyImportViewModel @Inject constructor(private val services: ProfileSer
                 local.update { it.copy(importing = false, result = item) }
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: LibraryLimitException) {
+                local.update { it.copy(importing = false, limit = error.limit) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 local.update { it.copy(importing = false, error = error.message ?: error.toString()) }
             }

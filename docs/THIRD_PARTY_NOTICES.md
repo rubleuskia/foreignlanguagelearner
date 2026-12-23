@@ -25,6 +25,7 @@ License 2.0 unless noted; test and build tooling is listed separately and is not
 | Jetpack Compose (BOM 2025.06.01): UI, Foundation, Material 3, Material 3 adaptive navigation suite, Material icons extended, UI tooling preview | BOM 2025.06.01 | every screen and the reader text engine | Apache-2.0 |
 | AndroidX Media3 (`exoplayer`, `session`, `ui`) | 1.8.1 | audio and video playback, the media session notification and lock-screen controls | Apache-2.0 |
 | Google ML Kit on-device Translation (`com.google.mlkit:translate`) | 17.0.3 | on-device translation (en/fr/es/de/it/pl → ru); the language models are downloaded by Google Play services at the learner's request | Google APIs Terms of Service and the ML Kit Terms of Service (<https://developers.google.com/ml-kit/terms>); closed source |
+| Google Play Billing Library (`com.android.billingclient:billing`) | 9.2.1 | buying Premium in Google Play | Android Software Development Kit License (<https://developer.android.com/studio/terms.html>); closed source |
 | Apache Commons Compress | 1.28.0 | reading and writing ZIP packages (CRC, unix modes, streaming) | Apache-2.0 |
 | OkHttp (Square) | 4.12.0 | HTTP client for the account backend, S3 downloads and the catalog | Apache-2.0 |
 | Dagger Hilt (`hilt-android`) and AndroidX Hilt Navigation Compose | 2.57.2 / 1.2.0 | dependency injection, the per-profile component | Apache-2.0 |

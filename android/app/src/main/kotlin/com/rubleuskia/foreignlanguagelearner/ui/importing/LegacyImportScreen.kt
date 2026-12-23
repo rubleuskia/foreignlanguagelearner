@@ -40,6 +40,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private val MEDIA_TYPES = arrayOf("audio/*", "video/*", "application/octet-stream")
 private val TRANSCRIPT_TYPES = arrayOf("text/plain", "application/x-subrip", "text/vtt", "application/octet-stream")
@@ -49,6 +50,7 @@ private val TRANSCRIPT_TYPES = arrayOf("text/plain", "application/x-subrip", "te
 @Composable
 fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LibraryLimitSheet(state.limit, onDismiss = viewModel::dismissLimit)
     val resolver = LocalContext.current.contentResolver
     val mediaPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {

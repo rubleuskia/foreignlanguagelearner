@@ -22,10 +22,10 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
-import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
+import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
 import com.rubleuskia.foreignlanguagelearner.ui.syncreport.SyncReportSender
 import dagger.Binds
 import dagger.Module
@@ -45,7 +45,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The operator services of one profile: the catalog model with its cache under the profile's caches root and the
+ * The cloud services of one profile: the catalog model with its cache under the profile's caches root and the
  * cloud alignment wizard with its draft and files under `CloudAlignment/` of the profile's files root.
  */
 @Module
@@ -61,7 +61,7 @@ object CatalogProfileModule {
         storage: ProfileStorage,
         profile: AccountProfile,
         browser: CatalogBrowsing,
-        session: AccountSession,
+        premium: PremiumBackend,
         importer: LibraryBookImporter,
     ): CatalogModel = CatalogModel(
         browser = browser,
@@ -76,7 +76,7 @@ object CatalogProfileModule {
             )
         },
         directory = File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
-        operatorAccess = { session.isOperator() },
+        catalogAccess = { premium.account() != null },
     )
 
     @Provides
@@ -96,7 +96,7 @@ object CatalogProfileModule {
         CloudAlignmentImporter(service, importer)
 }
 
-/** The profile-scoped operator objects reachable from the active [ProfileComponent]. */
+/** The profile-scoped cloud objects reachable from the active [ProfileComponent]. */
 @EntryPoint
 @InstallIn(ProfileComponent::class)
 interface CatalogEntryPoint {
@@ -109,7 +109,7 @@ interface CatalogEntryPoint {
     fun libraryRepository(): LibraryRepository
 }
 
-/** What the catalog and alignment view models need: the active profile's operator services. Tests substitute it. */
+/** What the catalog and alignment view models need: the active profile's cloud services. Tests substitute it. */
 interface CatalogServices {
     val entry: CatalogEntryPoint
 }

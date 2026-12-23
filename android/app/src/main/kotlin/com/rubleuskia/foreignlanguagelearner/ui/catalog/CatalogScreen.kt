@@ -53,7 +53,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusLine
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
-/** The Catalog tab (`CatalogView`): shelves, genres and search for operators, the free shelf for everyone else. */
+/** The Catalog tab (`CatalogView`): shelves, genres and search for every signed-in account, the free shelf for guests. */
 @Composable
 fun CatalogScreen(navController: NavController, viewModel: CatalogViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -155,11 +155,11 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
                     }
                 }
             }
-            if (catalog.hasOperatorAccess) {
+            if (catalog.hasCatalogAccess) {
                 item { GenreChips(state.genre, actions.setGenre) }
             }
             when {
-                !catalog.hasOperatorAccess -> item { FreeShelf(filtered, actions) }
+                !catalog.hasCatalogAccess -> item { FreeShelf(filtered, actions) }
                 state.search.isNotBlank() -> item { CatalogGrid(filtered, actions.openBook) }
                 else -> items(CatalogShelf.entries.filter { state.shelf(it).isNotEmpty() }, key = { it.id }) { shelf ->
                     ShelfRow(shelf, state.shelf(shelf), actions)
@@ -173,13 +173,7 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
                     ) {
                         Text(stringResource(R.string.no_books_found), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            stringResource(
-                                if (catalog.hasOperatorAccess) {
-                                    R.string.check_your_operator_sign_in_or_try_another_search
-                                } else {
-                                    R.string.try_another_search
-                                },
-                            ),
+                            stringResource(R.string.try_another_search),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -209,7 +203,7 @@ private fun GenreChips(selected: String?, onSelect: (String?) -> Unit) {
     }
 }
 
-/** Guests and ordinary accounts: the free shelf, no operator-only genres or errors. */
+/** Guests: the free shelf, no catalog genres or errors. */
 @Composable
 private fun FreeShelf(books: List<CatalogBook>, actions: CatalogActions) {
     Column(Modifier.fillMaxWidth().testTag("catalog.free-shelf"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -222,6 +216,12 @@ private fun FreeShelf(books: List<CatalogBook>, actions: CatalogActions) {
             stringResource(R.string.every_book_here_comes_with_audio_and_synchronized_text_more),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.sign_in_with_google_in_settings_to_open_the_whole_catalog_3),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("catalog.sign-in-hint"),
         )
         CatalogGrid(books, actions.openBook)
         OutlinedButton(onClick = actions.addOwnBook, modifier = Modifier.testTag("catalog.add-own-book")) {
@@ -301,7 +301,7 @@ fun CatalogGrid(books: List<CatalogBook>, onOpen: (String) -> Unit) {
 fun CatalogGenreScreen(navController: NavController, id: String, viewModel: CatalogViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val shelf = CatalogShelf.byId(id)
-    val books = state.catalog.books.filter { it.parentID == null && id in it.shelves }
+    val books = state.catalog.shelfBooks.filter { id in it.shelves }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(140.dp),
         contentPadding = PaddingValues(16.dp),

@@ -84,8 +84,8 @@ trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHA
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
 gives 1000 model requests a month.
-Premium is an App Store subscription (StoreKit 2 in the app, verification and notifications in the operator Lambda), written and
-tested with stubs but not deployed and off until the App Store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
+Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
+paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
 removed before release without ever being deployed.
 In-app alignment UI and real release acceptance remain future work.
@@ -266,7 +266,8 @@ Different by design (`DECISIONS.md`, plan section 4): ML Kit on-device translati
 with explicit model downloads; the sign-in in a Chrome Custom Tab, which is not ephemeral, so "Switch Google account"
 goes through Cognito's logout URL; YouTube import through the share intent and a `WebView` bridge instead of the
 Share Extension; Material 3 instead of Liquid Glass; Room instead of SwiftData; no Sign in with Apple; devices
-without Google Play services get no on-device translation.
+without Google Play services get no on-device translation and cannot buy Premium. Google Play is replaced by a stand-in only in
+the Debug source set and tests.
 
 Release path: `.github/workflows/publish-android.yml` builds the signed app bundle (upload key from the `google-play`
 environment, Play App Signing holds the app key) and uploads it with `mapping.txt` to a Play testing track;

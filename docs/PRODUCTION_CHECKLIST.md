@@ -79,13 +79,41 @@ See [purchases](PURCHASES.md).
   Check also buying from a second Google account with the same Apple Account.
 - [ ] **Link the privacy policy and terms of use on the Premium screen** and in the App Store description. Why: App Review requires both next
   to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet.
-- [ ] **Keep notifications apart from the API limits.** The public notification route shares 2 requests per second and 2 Lambda executions with
+- [ ] **Keep notifications apart from the API limits.** The public notification routes of both stores share 2 requests per second and 2 Lambda executions with
   the whole API. Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
 - [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying.
 - [ ] **Recheck the StoreKit tests on a simulator newer than iOS 26.5.** Why: Apple's bug makes `StoreKitPurchaseStoreTests` skip there, so CI does
   not check the StoreKit client.
-- [ ] **Sell Premium on Android**, or say in the listing that it is bought on iOS. Needs Play Billing and its own verification; the entitlement record
-  already has the source `google`.
+
+### Google Play
+
+Needs the app record and a first uploaded build from [the section below](#google-play-android-app). How it works: [purchases](PURCHASES.md#google-play-flow).
+
+- [ ] **Create the payments profile** (Play Console → Settings → Payments profile) with bank and tax data. Why: without it subscriptions
+  cannot be created.
+- [ ] **Create the subscription** (Play Console → Monetize with Play → Products → Subscriptions) with the product id `premium` and two
+  auto-renewing base plans, 1 month and 1 year; set the prices; add to the yearly plan an offer with a 7-day free phase for new customers. Why: the backend
+  accepts only this id, ids cannot be changed or reused, and the app shows only plans of one month and one year.
+- [ ] **Create the service account that reads purchases:** in Google Cloud enable the Google Play Developer API and create a service account
+  with a JSON key; in Play Console → Users and permissions invite its e-mail with "View financial data, orders, and cancellation survey
+  responses" and "Manage orders and subscriptions" for this app. Use another account than the one that publishes builds. Why: the backend asks Google about
+  every purchase and acknowledges it; Google refunds unacknowledged purchases after three days.
+- [ ] **Put the JSON key in Secrets Manager** in the project's Region, never in Git. Its ARN is `googlePlaySecretArn`.
+- [ ] **Create the notification channel** in Google Cloud Pub/Sub: a topic on which `google-play-developer-notifications@system.gserviceaccount.com`
+  is Pub/Sub Publisher; a service account for the push; a push subscription to `https://<operator API>/v1/purchases/google/notifications`
+  with authentication on, that service account and the audience `com.rubleuskia.foreignlanguagelearner`. Give
+  `service-<project number>@gcp-sa-pubsub.iam.gserviceaccount.com` the role Service Account Token Creator on it. Why: the backend refuses pushes signed
+  by another account or for another audience.
+- [ ] **Deploy the operator stack with `googlePlaySecretArn` and `googlePlayPushAccount`.** Why: this puts Premium on sale in the Android app.
+- [ ] **Turn the notifications on** (Play Console → Monetize with Play → Monetization setup → Real-time developer notifications): enter the
+  topic and send a test notification, then check that Pub/Sub delivered it. Why: refunds and renewals reach the backend only this way while the
+  app is closed.
+- [ ] **Add licence testers** (Play Console → Settings → License testing) and with a build from a testing track buy both plans, cancel, restore,
+  buy with the slow test card (pending), buy again after expiry in Google Play, refund, and buy for a second app account. Why: all tests so far replace Google.
+  Testers are not charged, and a test month lasts 5 minutes.
+- [ ] **Put the privacy policy and terms next to the offer** on the Android Premium screen as on iOS. Why: the pages do not exist yet.
+- [ ] **Update the Data safety form** (purchase history is collected and tied to the account) and the content rating (digital purchases). Why: both were
+  described for an app without purchases.
 
 ## Google Play (Android app)
 
@@ -127,7 +155,7 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
       explanations) reach the backend over TLS, and signing in gives the Google account identity to the Cognito pool
       ([accounts](ACCOUNTS.md)). No analytics, no advertising ID. Same privacy policy as iOS.
 - [ ] **Complete the content rating questionnaire (IARC)** in Play Console → App content: no user-generated content
-      shared with others, no purchases yet; the YouTube import shows third-party web content in a `WebView`. Why: an
+      shared with others, digital purchases (Premium); the YouTube import shows third-party web content in a `WebView`. Why: an
       unrated app cannot be published, and the rating decides the countries.
 - [ ] Decide on ML Kit: devices without Google Play services get no on-device translation
       (`docs/ANDROID_IMPLEMENTATION_PLAN.md`, 4.1); state it in the listing or ship an alternative.
@@ -181,7 +209,8 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Describe uploads of own files to users.** Audio and text now leave the device for ordinary accounts: cover it in the privacy
   policy, the App Store privacy answers and the terms (the learner must have the right to the files). Artifacts expire after
   30 days, job records do not; account deletion must remove both.
-- [ ] **Enforce book limits on Android.** The Android alignment screen still shows operator wording and accepts audio ZIPs. The Android app does not ask for own-book places yet and does not show the limits.
+- [ ] **Bring the Android alignment screen to the iOS one.** It respects the limits, but still has three steps and accepts audio ZIPs instead of several
+  audio files, while iOS does everything with one button. Why: both apps should explain the main way of adding a book in the same way.
 - [ ] Catalog items deferred before release: measured large-book limits, entitlement policy, mobile
   download policy, source update UX, cache cleanup, full localization, accessibility and production
   acceptance. See [catalog](CATALOG.md) and [future improvements](FUTURE_IMPROVEMENTS.md).

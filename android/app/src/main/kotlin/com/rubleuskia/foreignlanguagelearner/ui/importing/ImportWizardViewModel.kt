@@ -16,6 +16,9 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyStatistics
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
+import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -65,6 +68,8 @@ data class ImportWizardUiState(
     val error: String? = null,
     val result: LearningItemEntity? = null,
     val alreadyImported: Boolean = false,
+    /** Set when the account has no place for a new own book; the screen shows the limits. */
+    val limit: LibraryLimit? = null,
 ) {
     val isUpdate: Boolean get() = update != null
 
@@ -113,11 +118,15 @@ data class ImportWizardUiState(
 class ImportWizardViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val services: ProfileServices,
+    private val gate: PersonalBookGate,
 ) : ViewModel() {
     private val route = handle.toRoute<Route.ImportWizard>()
     private val local = MutableStateFlow(ImportWizardUiState())
     val state: StateFlow<ImportWizardUiState> = local
     private var vocabularyJob: Job? = null
+
+    /** Names this new book to the account backend; kept for the whole wizard so a retry does not use another place. */
+    private val claimId = UUID.randomUUID()
 
     init {
         viewModelScope.launch {
@@ -127,6 +136,10 @@ class ImportWizardViewModel @Inject constructor(
             local.update { current ->
                 val kinds = current.copy(update = item, action = action).kinds
                 current.copy(update = item, action = action, kind = kinds.first(), title = item?.title.orEmpty())
+            }
+            if (item == null) {
+                val obstacle = gate.obstacle()
+                local.update { it.copy(limit = obstacle) }
             }
         }
     }
@@ -237,6 +250,8 @@ class ImportWizardViewModel @Inject constructor(
         }
     }
 
+    fun dismissLimit() = local.update { it.copy(limit = null) }
+
     fun clearError() = local.update { it.copy(error = null) }
 
     /** Where the preview staged the book folder, for the archive's own cover. */
@@ -293,12 +308,15 @@ class ImportWizardViewModel @Inject constructor(
                 val (item, already) = if (update != null && action != null) {
                     importer.commitUpdate(decision, update.id, action, update.resourceRevision, current.hasText) to false
                 } else {
+                    gate.claim(claimId)
                     val outcome = importer.commitNew(decision, current.hasText)
                     outcome.item to outcome.alreadyImported
                 }
                 local.update { it.copy(step = WizardStep.DONE, result = item, alreadyImported = already) }
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: LibraryLimitException) {
+                local.update { it.copy(step = WizardStep.REVIEW, limit = error.limit) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 local.update { it.copy(step = WizardStep.REVIEW, error = error.message ?: error.toString()) }
             }

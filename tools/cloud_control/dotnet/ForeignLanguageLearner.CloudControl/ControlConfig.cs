@@ -24,7 +24,7 @@ internal sealed class ControlConfig
     [
         "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "questionDailyLimit", "operatorAlignment",
         "workerRepositoryName", "workerImageDigest", "openaiSecretArn", "bookWorkerLimit",
-        "appleApiSecretArn", "appleEnvironments", "appleAppId",
+        "appleApiSecretArn", "appleEnvironments", "appleAppId", "googlePlaySecretArn", "googlePlayPushAccount",
     ];
 
     private readonly ControlSettings settings;
@@ -67,6 +67,7 @@ internal sealed class ControlConfig
             (!Regex.IsMatch(questions, @"\A[1-9][0-9]{0,3}\z") || int.Parse(questions, CultureInfo.InvariantCulture) > 1000))
             throw new ControlError("Дневной предел вопросов о предложении на человека: от 1 до 1000.");
         ValidateApple(context);
+        ValidateGooglePlay(context);
         // One worker until the App Store release, five after it (docs/PRODUCTION_CHECKLIST.md); each takes 2 vCPU of the Fargate quota.
         if (context.TryGetValue("bookWorkerLimit", out var workers) && !Regex.IsMatch(workers, @"\A(?:[1-9]|10)\z"))
             throw new ControlError("Предел одновременных обработчиков книг: от 1 до 10.");
@@ -83,6 +84,15 @@ internal sealed class ControlConfig
             throw new ControlError("Apple ID приложения — число из App Store Connect.");
         if (environments?.Contains("Production", StringComparison.Ordinal) == true && id is null)
             throw new ControlError("Для покупок в Production укажите appleAppId — числовой Apple ID приложения.");
+    }
+
+    private static void ValidateGooglePlay(IReadOnlyDictionary<string, string> context)
+    {
+        var push = context.GetValueOrDefault("googlePlayPushAccount");
+        if (push is not null && !Regex.IsMatch(push, @"\A[a-z0-9-]+@[a-z0-9.-]+\.gserviceaccount\.com\z"))
+            throw new ControlError("googlePlayPushAccount — адрес сервисного аккаунта Google вида имя@проект.iam.gserviceaccount.com.");
+        if (context.ContainsKey("googlePlaySecretArn") && push is null)
+            throw new ControlError("Для покупок в Google Play укажите googlePlayPushAccount — сервисный аккаунт подписки Pub/Sub.");
     }
 
     private static void ValidateImage(IReadOnlyDictionary<string, string> context)
@@ -119,7 +129,7 @@ internal sealed class ControlConfig
         {
             if (!ContextFields.Contains(key) || node.Value is not { } text || text.Length > 2048 || text.Contains('\n'))
                 throw new ControlError("Допускаются только перечисленные параметры CDK.");
-            if (key is "openaiSecretArn" or "googleClientSecretArn" or "appleApiSecretArn" &&
+            if (key is "openaiSecretArn" or "googleClientSecretArn" or "appleApiSecretArn" or "googlePlaySecretArn" &&
                 !Regex.IsMatch(text, $@"\Aarn:aws:secretsmanager:{Region}:{account}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
                 throw new ControlError($"Для {key} укажите полный ARN секрета в выбранном проекте.");
             if (key == "operatorAlignment" && text is not ("true" or "false"))

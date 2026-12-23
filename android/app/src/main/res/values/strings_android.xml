@@ -37,4 +37,8 @@
     <string name="android_accessibility">Доступность</string>
     <string name="android_differentiate_without_colour">Различать без цвета</string>
     <string name="android_differentiate_without_colour_hint">Новые слова и выделения в читалке подчёркиваются, а не только выделяются цветом.</string>
+    <string name="android_google_play_unavailable">Google Play сейчас недоступен. Проверьте, что вы вошли в Google Play, и попробуйте позже.</string>
+    <string name="android_no_active_premium">Для аккаунта Google в Google Play на этом устройстве не найдена активная подписка Premium.</string>
+    <string name="android_google_play_did_not_confirm">Google Play не подтвердил эту покупку.</string>
+    <string name="android_subscription_renewal">Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в любой момент в Google Play: Premium останется до конца оплаченного периода.</string>
 </resources>

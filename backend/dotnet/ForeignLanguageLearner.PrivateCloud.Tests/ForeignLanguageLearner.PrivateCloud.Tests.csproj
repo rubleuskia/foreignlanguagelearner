@@ -10,6 +10,7 @@
     <Compile Include="../Tests/LocalDynamo.cs" Link="LocalDynamo.cs" />
     <Compile Include="../ForeignLanguageLearner.AppStore.Tests/AppleCertificateFixture.cs" Link="AppleCertificateFixture.cs" />
     <Compile Include="../ForeignLanguageLearner.AppStore.Tests/FakeAppStore.cs" Link="FakeAppStore.cs" />
+    <Compile Include="../ForeignLanguageLearner.GooglePlay.Tests/FakeGooglePlay.cs" Link="FakeGooglePlay.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />

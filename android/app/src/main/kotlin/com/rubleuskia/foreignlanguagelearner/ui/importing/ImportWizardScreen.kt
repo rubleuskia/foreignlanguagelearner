@@ -47,11 +47,13 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.library.BookSynchronizationState
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 import java.io.File
 
 private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
@@ -61,8 +63,15 @@ private val AUDIO_TYPES = arrayOf("audio/*", "application/octet-stream")
 /** The book wizard: step 1 chooses the files, step 2 reviews the book, then "Book added" (`BookImportView`). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ImportWizardScreen(navController: NavController, viewModel: ImportWizardViewModel = hiltViewModel()) {
+fun ImportWizardScreen(
+    navController: NavController,
+    viewModel: ImportWizardViewModel = hiltViewModel(),
+    limitSheet: @Composable (LibraryLimit?, () -> Unit) -> Unit = { limit, dismiss ->
+        LibraryLimitSheet(limit, dismiss)
+    },
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    limitSheet(state.limit, viewModel::dismissLimit)
     val leave = {
         viewModel.cancel()
         navController.popBackStack()
