@@ -150,21 +150,13 @@ private val screenTitles: Map<KClass<*>, Int> = mapOf(
     Route.PhraseAudioEditor::class to R.string.edit_audio,
     Route.Practice::class to R.string.repeat_phrases,
     Route.Listening::class to R.string.listening_practice,
+    Route.YouTubeImport::class to R.string.import_youtube,
 )
 
 private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenChrome = when {
     currentTab != null -> ScreenChrome(currentTab.title, isTab = true)
     destination == null -> ScreenChrome(R.string.library, isTab = true)
     else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
-    destination.hasRoute(Route.Settings::class) -> ScreenChrome(R.string.settings)
-    destination.hasRoute(Route.Account::class) -> ScreenChrome(R.string.account)
-    destination.hasRoute(Route.BookDetail::class) -> ScreenChrome(R.string.about_book)
-    destination.hasRoute(Route.BookFiles::class) -> ScreenChrome(R.string.book_files)
-    destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
-    destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
-    destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
-    destination.hasRoute(Route.YouTubeImport::class) -> ScreenChrome(R.string.import_youtube)
-    else -> ScreenChrome(R.string.book)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -276,7 +268,6 @@ fun AppShell() {
                 composable<Route.Practice> { PracticeScreen() }
                 composable<Route.Listening> { ListeningScreen() }
                 composable<Route.Reader> { ReaderScreen(navController) }
-                composable<Route.Reader> { ReaderStubScreen() }
                 composable<Route.YouTubeImport> { YouTubeImportScreen(navController) }
                 composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }
             }
