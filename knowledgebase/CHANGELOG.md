@@ -1,3 +1,44 @@
+## 2026-12-23 — Android phase 5 without the network clients: dictionary store, translation coordinators, dictionary screens (decision recorded in DECISIONS.md)
+
+- Android `data/translation`: `OnDeviceTranslator` with the ML Kit implementation (`MlKitTranslator`: availability,
+  translate, explicit model download, never an implicit download), `LanguageModelDownloads` (per-pair download state,
+  Wi-Fi only unless the user allows cellular), `DictionaryTranslationCoordinator` (the port of the iOS queue: one job at a
+  time, revision fence, `recover` at start, `manual`/`imported` translations are never overwritten, model missing →
+  `needsDownload`, unsupported pair → `unsupported`), `SelectionTranslationCoordinator` + `SelectionTranslationCache`
+  (save before the translation arrives, late result, undo of the save, on-device fallback when the cloud analysis
+  fails), `ContextualTranslationCoordinator` (sentence translation of a saved phrase through the gateway),
+  `BookAutoTranslationCoordinator` + `BookAutoTranslationSession` (page sentences with unknown words, cache in
+  `sentence_translations`/`book_sentence_translations`, learnt forms written through `ReadingVocabularyStore`, the
+  "pending" gate that blocks a manual page turn). The cloud calls go through `ContextAnalysisGateway` and
+  `WordExplanationGateway`; the app binds the `Unavailable*` objects (error `missingConfiguration`) until the
+  `network` clients land in their own PR. `LevelChangeSink` (`NoOpLevelChangeSink` bound) receives level changes for
+  the phase 7 activity history.
+- Android `data/dictionary`: `DictionaryStore` (add from a selection with the duplicate check on
+  `DictionaryText.normalized`, delete with a 4 s undo window and `ListeningMisses` cleanup, set/promote/demote level
+  with `levelChangedAt`, translation, meaning and note, manual audio bounds), `DictionaryListing` (language groups,
+  filters, search, grouping by book, level counts, due labels, "next ready" message), `PhraseAudioBoundaryRules`
+  (the 5 s window, 0.1 s steps, shift amounts), `ProfilePhraseAudioEnvironment` over `LibraryPaths`,
+  `DictionaryLearningEntry`. `DictionaryEntryDao` and `SentenceTranslationDao` gained the single-row and count queries
+  the store needs. `core` gained `BookSentenceRanges` (the iOS sentence splitter) with a test.
+- Android `app/ui/dictionary`: `DictionaryScreen` (counters, source-language picker, "Continue round", "Review N
+  phrases", "Listen to phrases", filters, search, group by book, swipe-to-delete with Undo), `DictionaryEntryScreen`
+  (translation editor, translate now / download the language, context translation, breakdown with word explanations,
+  meaning and note, level, audio editing entry points, delete) and `PhraseAudioEditorScreen` (range slider, zoomed
+  window, boundary shift, preview, reset to automatic). Routes `Route.DictionaryEntry(entryID)`,
+  `Route.PhraseAudioEditor(entryID, mode)`, `Route.Practice(resume)` and `Route.Listening`; the last two open
+  placeholders until phase 6. `TranslationModule`/`ProfileTranslationModule` and `TranslationServices` in `app/di`.
+  New Android-only strings in `strings_android.xml` (ru/en/pl).
+- Tests: `DictionaryTranslationCoordinatorTest`, `SelectionTranslationCoordinatorTest`,
+  `ContextualTranslationCoordinatorTest`, `BookAutoTranslationCoordinatorTest`, `DictionaryStoreTest`,
+  `DictionaryListingTest`, `PhraseAudioBoundaryRulesTest` (Robolectric, in-memory Room with inline executors, the
+  `TestScope` as the coordinator scope), `DictionaryUiStateTest` for the tab derivation, `DictionaryFlowTest`
+  (Compose UI test: list, swipe-delete with Undo, phrase page edits; compiled, not run on a device in this PR).
+- Verified: `./gradlew :core:test :data:testDebugUnitTest :app:testDebugUnitTest detekt lint assembleDebug
+  :app:compileDebugAndroidTestKotlin` (188 + 66 + 8 tests).
+- Not in this PR: the account/translation network clients and their wiring to the gateways, the "Explain" sheet in
+  the reader (phase 3 owns the reader), settings, `recover()` at profile start (the dictionary view model calls it
+  when the tab opens).
+
 ## 2026-12-23 — Android phase 8: accounts, profile switching and the Settings screen (decision recorded in DECISIONS.md)
 
 - Android: `AccountModel` (`android/app/ui/account`, the port of `AccountModel.swift`) keeps the device-level account

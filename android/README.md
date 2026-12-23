@@ -16,6 +16,11 @@ vocabulary index, file transactions, import, the built-in library and the librar
 | `playback` | `PlaybackController` on Media3 ExoPlayer, `PlaybackSessionService` with the `MediaSession` notification and lock-screen controls, `BookPlaybackController` on the `core` timeline, `PhraseAudioPlayer`, `PlaybackPositionStore` (phase 4). |
 | `reader` | The reader text engine (phase 3): `ReaderText`, `BookTextPagination`, `VerticalTranscript`, `BookPagedTranscript`, selection with handles, the dock, the "Aa" menu, the chapter picker; `ReaderDemo` in the debug source set. |
 | `app` | Compose screens and view models (library, book, import wizard, built-in library, backup), navigation, theme, DI, resources, manifest, UI-test fixtures. |
+| `data` | Room (`default.db` per profile, seven record types), the vocabulary index (`index-v1.sqlite`), DataStore (device and profile), `ProfileStorage` folder layout, file transactions and journals, import services, `LibraryRepository`, Keystore-backed `SessionSecrets`, the Hilt `ProfileComponent`, `DictionaryStore` and the translation coordinators on ML Kit (phase 5). |
+| `network` | `BookDownloadService` (S3 allowlist, SHA-256) and the anonymous `BuiltinLibraryService`; Cognito and the operator API come with phases 8–9. |
+| `playback` | `PlaybackController` on Media3 ExoPlayer, `PlaybackSessionService` with the `MediaSession` notification and lock-screen controls, `BookPlaybackController` on the `core` timeline, `PhraseAudioPlayer`, `PlaybackPositionStore` (phase 4). |
+| `reader` | Pagination, selection, underlines (phase 3). Empty for now. |
+| `app` | Compose screens and view models (library, book, import wizard, built-in library, backup, dictionary, phrase page, phrase audio editor), navigation, theme, DI, resources, manifest, UI-test fixtures. |
 
 Application id `com.rubleuskia.foreignlanguagelearner`, minSdk 26, targetSdk 35. Hilt for DI, Compose BOM with
 Material 3, Navigation Compose with typed routes, kotlinx.serialization, detekt (with ktlint formatting rules) as the linter.
