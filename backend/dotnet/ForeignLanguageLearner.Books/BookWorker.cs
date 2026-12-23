@@ -39,7 +39,9 @@ internal sealed class BookWorker
         });
         using var sqs = new AmazonSQSClient(RegionEndpoint.EUNorth1);
         using var http = CloudHttp.CreateClient();
-        var catalog = new CatalogWorker(new WolneLekturySource(http), Dynamo, Required("BOOK_CATALOG_TABLE"), S3, bucket, Clock);
+        var source = new WolneLekturySource(http);
+        var catalog = new CatalogWorker(source, Dynamo, Required("BOOK_CATALOG_TABLE"), Clock);
+        var staging = new CatalogStaging(source, new SourceCache(S3, bucket));
         var repository = new BookRepository(Dynamo, jobsTable, Clock);
         var protection = TaskProtection.FromEnvironment(http);
         try
@@ -68,7 +70,7 @@ internal sealed class BookWorker
                     }, stopped.Token);
                     foreach (var message in response.Messages ?? [])
                     {
-                        try { await Handle(repository, catalog, sqs, protection, message, stopped.Token); }
+                        try { await Handle(repository, catalog, staging, sqs, protection, message, stopped.Token); }
                         catch (Exception error) when (!stopped.IsCancellationRequested)
                         {
                             // The type only: messages can carry provider URLs or request details.
@@ -92,7 +94,7 @@ internal sealed class BookWorker
     private async Task<bool> Paused(CancellationToken cancellation) =>
         (await new BookRepository(Dynamo, jobsTable, Clock).LoadControl(cancellation)).Control.Paused;
 
-    private async Task Handle(BookRepository repository, CatalogWorker catalog, IAmazonSQS sqs, TaskProtection protection, Message message,
+    private async Task Handle(BookRepository repository, CatalogWorker catalog, CatalogStaging staging, IAmazonSQS sqs, TaskProtection protection, Message message,
         CancellationToken stopped)
     {
         var pointer = BookQueueMessage.Read(message.Body);
@@ -134,7 +136,7 @@ internal sealed class BookWorker
                 return;
             }
             var source = kind == BookJobKind.CatalogImport
-                ? await catalog.StageBook(claim.SourceBook ?? throw new InvalidDataException("Missing DynamoDB record field source_book"),
+                ? await staging.StageBook(claim.SourceBook ?? throw new InvalidDataException("Missing DynamoDB record field source_book"),
                     scratch.FullName, Progress, cancellation)
                 : await DownloadInput(claim, scratch.FullName, cancellation);
             var (file, review) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress, cancellation);

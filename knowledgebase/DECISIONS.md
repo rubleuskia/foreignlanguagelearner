@@ -2094,3 +2094,12 @@ with no compatibility code; git history keeps it for reference. A paid plan will
 backend: entitlements in DynamoDB next to the trial counter, roles in Cognito groups, purchases verified by
 the same backend. Sign in with Apple will be added to the same Cognito pool.
 
+## Bulk catalog alignment runs locally (2026-12-23)
+
+Aligning the whole Wolne Lektury catalog (about 1800 hours of audio) is a one-off bulk job. It runs on a
+development Mac through `BookWorker catalog-align`, not through the Fargate queue: the same pipeline and archive
+format, CPU inference about nine times faster per process than the 2-vCPU task, and no Fargate spend (about
+$100 estimated for the catalog). The cloud worker stays for imports requested from the app. Running the queue
+worker locally against AWS was rejected because the capacity controller starts Fargate for any live lease.
+Publishing local results to the library is a separate step.
+

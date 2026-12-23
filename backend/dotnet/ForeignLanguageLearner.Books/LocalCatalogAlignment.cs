@@ -1,0 +1,164 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Amazon;
+using Amazon.DynamoDBv2;
+using ForeignLanguageLearner.Cloud;
+
+namespace ForeignLanguageLearner.Books;
+
+/// <summary>
+/// Aligns catalog books on this computer with the cloud worker's pipeline (provider download, <see cref="BookMedia"/>, book archive)
+/// and no AWS compute, queue, job table or bucket. <c>catalog-export</c> saves the published catalog once; <c>catalog-align</c> then
+/// works offline from that file, one result directory per book, and resumes by skipping books whose archive already exists.
+/// </summary>
+internal static class LocalCatalogAlignment
+{
+    private static readonly JsonSerializerOptions Lines = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
+    /// <summary>Writes every book of the active catalog generation to <paramref name="output"/> as one JSON array.</summary>
+    public static async Task<int> Export(string table, string output)
+    {
+        using var dynamo = new AmazonDynamoDBClient(RegionEndpoint.EUNorth1);
+        var catalog = new CatalogRepository(dynamo, table);
+        var generation = await catalog.ActiveGeneration(default) ?? throw new InvalidOperationException("The catalog has no published generation");
+        var books = new List<CatalogBook>();
+        string? after = null;
+        do
+        {
+            var (page, next) = await catalog.Page(generation, after, default);
+            books.AddRange(page.Select(book => book with { Generation = null }));
+            after = next;
+        } while (after is not null);
+        await File.WriteAllTextAsync(output, JsonSerializer.Serialize(books, BookJson.Storage));
+        Console.WriteLine($"{books.Count} books of generation {generation} written to {output}");
+        return 0;
+    }
+
+    /// <summary>
+    /// Aligns the books of <paramref name="catalogFile"/>, in the order of <paramref name="idsFile"/> (one id per line) when given.
+    /// Writes <c>&lt;output&gt;/&lt;id&gt;/book.book.zip</c> and <c>result.json</c>, and one line per event to <c>&lt;output&gt;/log.jsonl</c>.
+    /// A failed book is logged and left without an archive, so the next run tries it again.
+    /// </summary>
+    public static async Task<int> Align(string catalogFile, string? idsFile, string output, string modelDirectory, int parallel)
+    {
+        if (parallel < 1) throw new ArgumentException("--parallel must be at least 1");
+        var all = JsonSerializer.Deserialize<List<CatalogBook>>(await File.ReadAllTextAsync(catalogFile), BookJson.Storage)
+            ?? throw new InvalidDataException("Empty catalog file");
+        var byId = all.ToDictionary(book => book.Id, StringComparer.Ordinal);
+        var order = idsFile is null
+            ? all
+            : (await File.ReadAllLinesAsync(idsFile)).Select(line => line.Trim()).Where(line => line.Length > 0)
+                .Select(id => byId.GetValueOrDefault(id) ?? throw new InvalidDataException($"Book {id} is not in the catalog file")).ToList();
+        Directory.CreateDirectory(output);
+        var pending = new Queue<CatalogBook>(order.Where(book => !File.Exists(Path.Combine(output, book.Id, "book.book.zip"))));
+        // The model processes share the cores: each gets an equal slice of threads.
+        var threads = Math.Max(1, Environment.ProcessorCount / parallel).ToString();
+        Environment.SetEnvironmentVariable("OMP_NUM_THREADS", threads);
+        Environment.SetEnvironmentVariable("MKL_NUM_THREADS", threads);
+
+        using var stopped = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, args) =>
+        {
+            args.Cancel = true;
+            stopped.Cancel();
+        };
+        using var http = CloudHttp.CreateClient();
+        var staging = new CatalogStaging(new WolneLekturySource(http), cache: null);
+        var log = new SemaphoreSlim(1, 1);
+        await Log(new LocalEvent("start", Total: order.Count, Pending: pending.Count, Parallel: parallel));
+        var failed = 0;
+        var workers = Enumerable.Range(0, parallel).Select(async _ =>
+        {
+            while (!stopped.IsCancellationRequested)
+            {
+                CatalogBook book;
+                lock (pending)
+                {
+                    if (!pending.TryDequeue(out book!)) return;
+                }
+                if (!await AlignOne(book)) Interlocked.Increment(ref failed);
+            }
+        });
+        await Task.WhenAll(workers);
+        await Log(new LocalEvent(stopped.IsCancellationRequested ? "stopped" : "finished", Failed: failed));
+        return failed == 0 && !stopped.IsCancellationRequested ? 0 : 1;
+
+        async Task<bool> AlignOne(CatalogBook book)
+        {
+            var timer = Stopwatch.StartNew();
+            var scratch = Directory.CreateTempSubdirectory("local-book-");
+            var job = new BookPackage(book.Title, book.Language, book.Source.Tracks.Select(track => track.Title).ToArray());
+            await Log(new LocalEvent("started", book.Id, book.Title, Duration: book.Duration));
+            try
+            {
+                var archive = await staging.StageBook(book, scratch.FullName, NoProgress, stopped.Token);
+                var (file, review) = await new BookMedia(modelDirectory).Align(archive, scratch.FullName, job, NoProgress, stopped.Token);
+                var target = Directory.CreateDirectory(Path.Combine(output, book.Id)).FullName;
+                string sha;
+                await using (var stream = File.OpenRead(file)) sha = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, stopped.Token));
+                var bytes = new FileInfo(file).Length;
+                var result = new LocalResult(book.Id, book.Title, book.SourceVersion, review, bytes, sha, (long)timer.Elapsed.TotalSeconds,
+                    DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                await File.WriteAllTextAsync(Path.Combine(target, "result.json"), JsonSerializer.Serialize(result, Lines));
+                // The archive goes last: its presence marks the book done for the next run.
+                File.Move(file, Path.Combine(target, "book.book.zip"), overwrite: true);
+                await Log(new LocalEvent("done", book.Id, book.Title, Duration: book.Duration, Review: review, Bytes: bytes,
+                    Seconds: (long)timer.Elapsed.TotalSeconds));
+                return true;
+            }
+            catch (Exception error) when (!stopped.IsCancellationRequested)
+            {
+                await Log(new LocalEvent("failed", book.Id, book.Title, Duration: book.Duration,
+                    Error: error is CloudException cloud ? cloud.Code : $"{error.GetType().Name}: {error.Message}", Seconds: (long)timer.Elapsed.TotalSeconds));
+                return false;
+            }
+            finally
+            {
+                try { scratch.Delete(recursive: true); }
+                catch (IOException) { }
+            }
+        }
+
+        async Task Log(LocalEvent value)
+        {
+            var line = JsonSerializer.Serialize(value with { At = DateTimeOffset.UtcNow.ToString("O") }, Lines);
+            await log.WaitAsync();
+            try
+            {
+                await File.AppendAllTextAsync(Path.Combine(output, "log.jsonl"), line + "\n");
+                Console.WriteLine(line);
+            }
+            finally { log.Release(); }
+        }
+    }
+
+    private static Task NoProgress(BookJobStatus status, int percentage) => Task.CompletedTask;
+
+    private sealed record LocalEvent(
+        [property: JsonPropertyName("event")] string Event,
+        [property: JsonPropertyName("id")] string? Id = null,
+        [property: JsonPropertyName("title")] string? Title = null,
+        [property: JsonPropertyName("duration")] string? Duration = null,
+        [property: JsonPropertyName("review")] bool? Review = null,
+        [property: JsonPropertyName("bytes")] long? Bytes = null,
+        [property: JsonPropertyName("seconds")] long? Seconds = null,
+        [property: JsonPropertyName("error")] string? Error = null,
+        [property: JsonPropertyName("total")] int? Total = null,
+        [property: JsonPropertyName("pending")] int? Pending = null,
+        [property: JsonPropertyName("parallel")] int? Parallel = null,
+        [property: JsonPropertyName("failed")] int? Failed = null,
+        [property: JsonPropertyName("at")] string? At = null);
+
+    /// <summary>What a finished book left in its directory, next to <c>book.book.zip</c>.</summary>
+    private sealed record LocalResult(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("title")] string Title,
+        [property: JsonPropertyName("source_version")] string SourceVersion,
+        [property: JsonPropertyName("requires_review")] bool RequiresReview,
+        [property: JsonPropertyName("bytes")] long Bytes,
+        [property: JsonPropertyName("sha256")] string Sha256,
+        [property: JsonPropertyName("seconds")] long Seconds,
+        [property: JsonPropertyName("finished_at")] long FinishedAt);
+}

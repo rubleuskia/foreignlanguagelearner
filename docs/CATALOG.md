@@ -127,6 +127,32 @@ Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subt
 - **Retries.** A failed attempt restarts the book from the beginning; an infrastructure failure on the third
   attempt fails the job with `INFRASTRUCTURE_FAILURE`.
 
+## Local bulk alignment
+
+Bulk alignment of the catalog runs on a development Mac, not on Fargate. The `ForeignLanguageLearner.BookWorker`
+entry point has two local commands that reuse the worker's pipeline (`CatalogStaging` downloads from the provider,
+`BookMedia` aligns and packages) without the queue, job table, source cache or buckets:
+
+```sh
+eval "$(aws configure export-credentials --profile default --format env)"   # the .NET SDK cannot read `aws login` itself
+dotnet run --project backend/dotnet/ForeignLanguageLearner.BookWorker -- catalog-export \
+  --table <BooksCatalog table> --output catalog.json
+FLL_ALIGNMENT_PYTHON=tools/subtitle-aligner/.venv/bin/python \
+dotnet run -c Release --project backend/dotnet/ForeignLanguageLearner.BookWorker -- catalog-align \
+  --catalog catalog.json [--ids ids.txt] --output results [--model-dir ~/.cache/whisper] [--parallel 4]
+```
+
+`catalog-export` is the only AWS call: it saves the active catalog generation once. `catalog-align` then works
+offline, in `--ids` order when given, and writes `results/<book id>/book.book.zip` with `result.json` (source
+version, review flag, bytes, SHA-256, seconds) and one line per event to `results/log.jsonl`. The archive is
+written last, so a rerun skips finished books and retries failed ones. Parallel model processes split the CPU
+threads equally.
+
+Measured on 2026-12-23 on an Apple M5 Pro (18 cores, 24 GB), CPU inference, Whisper base: a 25-minute book took
+77 seconds with one process (about 0.05 of the audio length, about nine times faster than the 2-vCPU Fargate task),
+peak 1.4 GB. Results stay on the computer: they are not published to the library bucket or recorded as job
+results, so the app does not see them yet.
+
 ## Delivery and remaining acceptance
 
 A new digest-pinned image must declare `catalog-chapters-v1` as well as the existing book queue contract. The image builder and Cloud Control checks reject an older book-only worker. Build/publish an immutable image from a clean committed source and complete the normal verified-release/Cloud Control preparation, review and deployment workflow in eu-north-1. Do not manually overwrite running functions or deploy API routes against the old worker image.

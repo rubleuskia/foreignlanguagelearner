@@ -74,7 +74,7 @@ public sealed class CatalogWorkerTests
         var jobsTable = await local.Create("jobs", "owner", "job_id");
         var table = await local.Create("catalog", "generation", "id");
         var jobs = new BookRepository(local.Client, jobsTable, TimeProvider.System);
-        var worker = new CatalogWorker(new WolneLekturySource(http), local.Client, table, s3, "unused", TimeProvider.System);
+        var worker = new CatalogWorker(new WolneLekturySource(http), local.Client, table, TimeProvider.System);
         var first = await jobs.AdmitCatalog("first", new CatalogAdmission(), restart: false, default);
         var lease = Assert.IsType<BookJob>(await jobs.Claim(first, default));
         await jobs.Heartbeat(lease, default);

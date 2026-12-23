@@ -1,3 +1,13 @@
+## 2026-12-23 — Local bulk alignment of the catalog
+
+- `ForeignLanguageLearner.BookWorker` gains `catalog-export` (saves the active catalog generation) and
+  `catalog-align` (aligns catalog books on this computer with the cloud worker's pipeline, resumable, parallel).
+  Provider staging moved from `CatalogWorker` into `CatalogStaging`, whose S3 source cache is optional.
+  See `docs/CATALOG.md#local-bulk-alignment`.
+- The bulk run of the remaining catalog books moved off Fargate after 387 books; it runs locally about nine
+  times faster per process. Local results are not yet published to the library.
+- Decision recorded in `DECISIONS.md` (bulk catalog alignment runs locally).
+
 ## 2026-12-23 — Long catalog books: deployed and measured on Fargate
 
 - v0.0.1-backend.438 (worker image `sha256:2f621f52…`) is in production. *Wesele* (3.94 h, 107 tracks, formerly

@@ -8,11 +8,32 @@ return args switch
     ["benchmark-local"] => await AlignmentMeasurement.RunLocal(),
     ["benchmark-aws"] => await AlignmentMeasurement.RunCloud(),
     ["worker-contract"] => Contract(),
-    _ => throw new ArgumentException("Usage: worker | worker-contract | benchmark-local | benchmark-aws"),
+    ["catalog-export", "--table", var table, "--output", var output] => await LocalCatalogAlignment.Export(table, output),
+    ["catalog-align", .. var options] => await CatalogAlign(options),
+    _ => throw new ArgumentException(
+        "Usage: worker | worker-contract | benchmark-local | benchmark-aws | catalog-export --table T --output FILE | " +
+        "catalog-align --catalog FILE [--ids FILE] --output DIR [--model-dir DIR] [--parallel N]"),
 };
 
 static int Contract()
 {
     Console.WriteLine("""{"schema_version":1,"contracts":["alignment-input-v1","book-queue-v1","catalog-chapters-v1","book-worker-dotnet-v1","alignment-worker-dotnet-v1"]}""");
     return 0;
+}
+
+static async Task<int> CatalogAlign(string[] options)
+{
+    var values = new Dictionary<string, string>(StringComparer.Ordinal);
+    for (var index = 0; index < options.Length; index += 2)
+    {
+        if (index + 1 >= options.Length || options[index] is not ("--catalog" or "--ids" or "--output" or "--model-dir" or "--parallel"))
+            throw new ArgumentException($"Unexpected catalog-align option {options[index]}");
+        values[options[index]] = options[index + 1];
+    }
+    var model = values.GetValueOrDefault("--model-dir") ??
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "whisper");
+    return await LocalCatalogAlignment.Align(
+        values.GetValueOrDefault("--catalog") ?? throw new ArgumentException("--catalog is required"), values.GetValueOrDefault("--ids"),
+        values.GetValueOrDefault("--output") ?? throw new ArgumentException("--output is required"), model,
+        int.Parse(values.GetValueOrDefault("--parallel") ?? "1", System.Globalization.CultureInfo.InvariantCulture));
 }
