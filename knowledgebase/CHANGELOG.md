@@ -16,6 +16,21 @@
 - Android does not enforce the limits yet. Decision recorded in `DECISIONS.md`; `PROJECT.md` and the production checklist
   are updated.
 
+## 2026-12-23 — Backend v0.0.1-backend.463 deployed around the Cloud Control CI gate
+
+- v0.0.1-backend.463 (commit `0f63ac4`, worker image `sha256:42aeceb3…`) is in production: `POST /v1/sentence-questions`
+  with `QUESTION_DAILY_LIMIT` 30, and the worker with the merged-punctuation and generated-EPUB fixes. The rollback
+  image is `sha256:2f621f52…` (v0.0.1-backend.438).
+- The main CI run 463 had no successful conclusion: GitHub never assigned a macOS runner to "Compile iOS device
+  Release", so the iOS tests were skipped; the backend contracts and Android jobs passed. On the owner's decision the
+  tag was created by hand and the release was deployed with CDK instead of Cloud Control, repeating its steps: the
+  tag's archived source, the same context, a reviewed diff, the worker paused and drained, `cdk deploy --rollback`
+  with the `Control*` stack tags, the smoke checks, then the worker resumed.
+- Checked: both stacks `UPDATE_COMPLETE` with the new tags, the books service at 0/0/0 on the new image, protected
+  routes answer 401 without a session, profile and health answer 200 with one, and an empty question answers 400.
+  Not checked: a real model answer to a sentence question.
+- `docs/OPERATOR_CLOUD.md` now says that a hand-made tag does not open the panel. No decision changed.
+
 ## 2026-12-23 — Parallel text and "Ask about the sentence" on iOS, Android and the backend
 
 - The book reader's "Aa" menu gains a **Parallel text** section replacing the session-only Auto translate

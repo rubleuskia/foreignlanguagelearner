@@ -111,7 +111,8 @@ operator backend.
 
 1. Merge the implementation PR and wait for successful main CI and its automatic annotated
    `v<backend/VERSION>-backend.<CI run number>` tag (for example `v0.0.1-backend.123`). Older tags such as `backend-199-df7dc61bfc31` do not contain this assembly;
-   the dashboard explains/filter them in operator mode. Do not manually create a release tag.
+   the dashboard explains/filter them in operator mode. Do not manually create a release tag:
+   the dashboard also asks GitHub for the successful main CI run behind the tag, so a hand-made tag does not open it.
 2. Confirm the project Region in AWS Settings → View all projects → Overview → Additional Info.
    The configured SDK Region is Stockholm. Check spend status in AWS Settings → Billing.
 3. Prepare CDK infrastructure once if the readiness check reports no `CDKToolkit`. This creates
