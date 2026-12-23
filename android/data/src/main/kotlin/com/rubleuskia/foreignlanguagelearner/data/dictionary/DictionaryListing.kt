@@ -10,7 +10,6 @@ import com.rubleuskia.foreignlanguagelearner.core.util.PreferenceStore
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import java.time.Instant
-import java.util.UUID
 import kotlin.math.ceil
 
 /** `DictionaryFilter` of `DictionaryView.swift`. */
@@ -91,13 +90,12 @@ object DictionaryListing {
         entries: List<DictionaryEntryEntity>,
         filter: DictionaryFilter,
         search: String,
-        hidden: Set<UUID> = emptySet(),
         now: Instant = Instant.now(),
         preferences: PreferenceStore? = null,
     ): List<DictionaryEntryEntity> {
         val query = SwiftText.trimWhitespaceAndNewlines(search)
         return entries.filter { entry ->
-            if (entry.id in hidden || !filter.includes(entry, now, preferences)) return@filter false
+            if (!filter.includes(entry, now, preferences)) return@filter false
             if (query.isEmpty()) return@filter true
             entry.text.contains(query, ignoreCase = true) ||
                 entry.translationText?.contains(query, ignoreCase = true) == true ||
@@ -131,7 +129,11 @@ object DictionaryListing {
     }
 
     /** `DueText.label(for:)`. */
-    fun dueLabel(entry: DictionaryEntryEntity, now: Instant = Instant.now(), preferences: PreferenceStore? = null): DueLabel {
+    fun dueLabel(
+        entry: DictionaryEntryEntity,
+        now: Instant = Instant.now(),
+        preferences: PreferenceStore? = null,
+    ): DueLabel {
         val learning = entry.learningEntry()
         if (!learning.isReviewEligible) return if (entry.learningLevel == LearningLevel.NEW) DueLabel.New else DueLabel.None
         val remaining = LearningCooldown.remainingTime(learning, now, preferences) ?: return DueLabel.None

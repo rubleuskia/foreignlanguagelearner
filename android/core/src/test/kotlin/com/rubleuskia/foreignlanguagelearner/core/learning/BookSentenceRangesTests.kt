@@ -32,6 +32,9 @@ class BookSentenceRangesTests {
     @Test
     fun blankTextHasNoSentences() {
         assertEquals(emptyList<Any>(), BookSentenceRanges.ranges("  \n "))
-        assertEquals(listOf("Cats run.", "Cats sleep."), BookSentenceRanges.ranges("Cats run. Cats sleep.").map { it.substring("Cats run. Cats sleep.") })
+        assertEquals(
+            listOf("Cats run.", "Cats sleep."),
+            BookSentenceRanges.ranges("Cats run. Cats sleep.").map { it.substring("Cats run. Cats sleep.") },
+        )
     }
 }

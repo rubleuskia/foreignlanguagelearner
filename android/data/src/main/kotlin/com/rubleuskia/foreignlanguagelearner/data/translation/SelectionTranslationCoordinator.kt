@@ -144,7 +144,10 @@ class SelectionTranslationCoordinator(
         if (!matches(token, previewID)) return
         val direct = SwiftText.trimWhitespaceAndNewlines(result.directTranslation)
         val explanation = SwiftText.trimWhitespaceAndNewlines(result.contextExplanation)
-        val needsBreakdown = ContextAnalysisWords.wordsToExplain(preview.selectedText, preview.sourceLanguageCode).isNotEmpty()
+        val needsBreakdown = ContextAnalysisWords.wordsToExplain(
+            preview.selectedText,
+            preview.sourceLanguageCode,
+        ).isNotEmpty()
         if (direct.isEmpty() || (needsBreakdown && explanation.isEmpty())) {
             failLocked(ContextAnalysisError.INVALID_OUTPUT.userMessage, ContextAnalysisError.INVALID_OUTPUT)
             return

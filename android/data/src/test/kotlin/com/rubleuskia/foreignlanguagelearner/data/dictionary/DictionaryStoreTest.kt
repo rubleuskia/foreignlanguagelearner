@@ -9,6 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.TestDatabases
 import com.rubleuskia.foreignlanguagelearner.data.translation.TestEntries
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -21,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class DictionaryStoreTest {
     private val database = TestDatabases.inline()
@@ -113,7 +115,11 @@ class DictionaryStoreTest {
         val noted = store.saveInterpretation(entry.id, sense = " домашний кот ", note = "")!!
         assertEquals("домашний кот", noted.selectedSenseText)
         assertNull(noted.userNote)
-        val bounded = store.saveManualAudioBounds(entry.id, PhraseAudioMode.SENTENCE, PhraseAudioBoundaryRules.Bounds(1.5, 4.0))!!
+        val bounded = store.saveManualAudioBounds(
+            entry.id,
+            PhraseAudioMode.SENTENCE,
+            PhraseAudioBoundaryRules.Bounds(1.5, 4.0),
+        )!!
         assertEquals(1.5, bounded.manualPhraseAudioStart)
         assertEquals(4.0, bounded.manualPhraseAudioEnd)
         assertNull(bounded.manualAudioStart)

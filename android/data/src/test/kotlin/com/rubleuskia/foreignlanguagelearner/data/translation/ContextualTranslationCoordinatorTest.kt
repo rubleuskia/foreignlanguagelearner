@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.NoOpLevelChangeSink
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -13,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ContextualTranslationCoordinatorTest {
     private val database = TestDatabases.inline()
@@ -50,7 +52,10 @@ class ContextualTranslationCoordinatorTest {
         val store = DictionaryStore(database, null, NoOpLevelChangeSink, this)
         val coordinator = ContextualTranslationCoordinator(store, gateway, this)
         coordinator.translateContext(entry)
-        assertEquals(ContextualTranslationStatus.Failed(ContextualTranslationCoordinator.NO_SENTENCE_MESSAGE), coordinator.status.value)
+        assertEquals(
+            ContextualTranslationStatus.Failed(ContextualTranslationCoordinator.NO_SENTENCE_MESSAGE),
+            coordinator.status.value,
+        )
         coordinator.translateContext(entry, allowPhraseFallback = true)
         advanceUntilIdle()
         assertEquals("перевод", database.dictionaryEntries().get(entry.id)?.contextSelectedTranslationText)

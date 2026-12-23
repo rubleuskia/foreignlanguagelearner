@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.translation
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -13,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class DictionaryTranslationCoordinatorTest {
     private val database = TestDatabases.inline()
@@ -108,7 +110,10 @@ class DictionaryTranslationCoordinatorTest {
         translator.unsupported.add("xx>ru")
         database.learningItems().upsert(item)
         val pending = TestEntries.entry("pies", item)
-        val interrupted = TestEntries.entry("kot", item).copy(translationStatusRaw = TranslationStatus.TRANSLATING.rawValue)
+        val interrupted = TestEntries.entry(
+            "kot",
+            item,
+        ).copy(translationStatusRaw = TranslationStatus.TRANSLATING.rawValue)
         val imported = TestEntries.entry("dom", item).copy(
             translationText = "дом",
             translationOriginRaw = TranslationOrigin.IMPORTED.rawValue,

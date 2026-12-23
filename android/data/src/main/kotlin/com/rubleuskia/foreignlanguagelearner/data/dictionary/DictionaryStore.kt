@@ -150,6 +150,11 @@ class DictionaryStore(
     /** Deletes the pending entries now (the screen leaves, the profile closes). */
     suspend fun commitPendingDeletion() = deletionLock.withLock { deletion.value?.let { commit(it) } }
 
+    /** [commitPendingDeletion] from a scope that is closing, such as a view model's `onCleared`. */
+    fun commitPendingDeletionLater() {
+        if (deletion.value != null) scope.launch { commitPendingDeletion() }
+    }
+
     private suspend fun commit(pending: PendingDeletion) {
         if (deletion.value?.id != pending.id) return
         // The timer commits itself: cancelling it here would abort the delete that follows.

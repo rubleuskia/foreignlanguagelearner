@@ -22,15 +22,33 @@ class PhraseAudioBoundaryRulesTest {
     }
 
     @Test fun boundaryChangesRoundToTheGridAndKeepTheGap() {
-        assertEquals(Bounds(1.9, 2.0), PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), 2.6, isEnd = false, trackDuration = 10.0))
-        assertEquals(Bounds(1.0, 1.1), PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), 0.3, isEnd = true, trackDuration = 10.0))
-        assertEquals(Bounds(1.0, 10.0), PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), 12.0, isEnd = true, trackDuration = 10.0))
-        assertEquals(Bounds(0.0, 2.0), PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), -3.0, isEnd = false, trackDuration = 10.0))
+        assertEquals(
+            Bounds(1.9, 2.0),
+            PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), 2.6, isEnd = false, trackDuration = 10.0),
+        )
+        assertEquals(
+            Bounds(1.0, 1.1),
+            PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), 0.3, isEnd = true, trackDuration = 10.0),
+        )
+        assertEquals(
+            Bounds(1.0, 10.0),
+            PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), 12.0, isEnd = true, trackDuration = 10.0),
+        )
+        assertEquals(
+            Bounds(0.0, 2.0),
+            PhraseAudioBoundaryRules.changedBoundary(Bounds(1.0, 2.0), -3.0, isEnd = false, trackDuration = 10.0),
+        )
     }
 
     @Test fun shiftAndValidation() {
-        assertEquals(Bounds(0.5, 2.0), PhraseAudioBoundaryRules.shifted(Bounds(1.0, 2.0), 0.5, later = false, editingEnd = false))
-        assertEquals(Bounds(1.0, 2.5), PhraseAudioBoundaryRules.shifted(Bounds(1.0, 2.0), 0.5, later = true, editingEnd = true))
+        assertEquals(
+            Bounds(0.5, 2.0),
+            PhraseAudioBoundaryRules.shifted(Bounds(1.0, 2.0), 0.5, later = false, editingEnd = false),
+        )
+        assertEquals(
+            Bounds(1.0, 2.5),
+            PhraseAudioBoundaryRules.shifted(Bounds(1.0, 2.0), 0.5, later = true, editingEnd = true),
+        )
         assertTrue(PhraseAudioBoundaryRules.isValid(Bounds(1.0, 2.0), 10.0))
         assertFalse(PhraseAudioBoundaryRules.isValid(Bounds(-1.0, 2.0), 10.0))
         assertFalse(PhraseAudioBoundaryRules.isValid(Bounds(2.0, 2.0), 10.0))

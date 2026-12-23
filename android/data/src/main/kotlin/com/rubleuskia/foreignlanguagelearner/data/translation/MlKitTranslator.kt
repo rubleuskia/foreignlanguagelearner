@@ -18,7 +18,9 @@ import kotlinx.coroutines.tasks.await
  * knows both languages but a pack is missing, `UNSUPPORTED` otherwise. Nothing here downloads on its own: the
  * Dictionary shows its own download screen and calls [downloadModel] on the user's action.
  */
-class MlKitTranslator(private val modelManager: RemoteModelManager = RemoteModelManager.getInstance()) : OnDeviceTranslator {
+class MlKitTranslator(
+    private val modelManager: RemoteModelManager = RemoteModelManager.getInstance(),
+) : OnDeviceTranslator {
     override suspend fun availability(sourceLanguage: String, targetLanguage: String): LanguageAvailability {
         val source = language(sourceLanguage) ?: return LanguageAvailability.UNSUPPORTED
         val target = language(targetLanguage) ?: return LanguageAvailability.UNSUPPORTED
@@ -35,7 +37,11 @@ class MlKitTranslator(private val modelManager: RemoteModelManager = RemoteModel
     override suspend fun translate(text: String, sourceLanguage: String, targetLanguage: String): String {
         val source = language(sourceLanguage)
         val target = language(targetLanguage)
-        if (source == null || target == null) throw TranslationUnavailable(TranslationUnavailable.Reason.UNSUPPORTED_PAIR)
+        if (source == null || target == null) {
+            throw TranslationUnavailable(
+                TranslationUnavailable.Reason.UNSUPPORTED_PAIR,
+            )
+        }
         val translator = Translation.getClient(
             TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build(),
         )
@@ -60,7 +66,11 @@ class MlKitTranslator(private val modelManager: RemoteModelManager = RemoteModel
     override suspend fun downloadModel(sourceLanguage: String, targetLanguage: String, allowCellular: Boolean) {
         val source = language(sourceLanguage)
         val target = language(targetLanguage)
-        if (source == null || target == null) throw TranslationUnavailable(TranslationUnavailable.Reason.UNSUPPORTED_PAIR)
+        if (source == null || target == null) {
+            throw TranslationUnavailable(
+                TranslationUnavailable.Reason.UNSUPPORTED_PAIR,
+            )
+        }
         val conditions = DownloadConditions.Builder().apply { if (!allowCellular) requireWifi() }.build()
         try {
             for (language in listOf(source, target)) {

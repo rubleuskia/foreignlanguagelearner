@@ -9,8 +9,10 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
  * dialogue across ellipses, while subtitle and newline boundaries can split an actual sentence.
  */
 object BookSentenceRanges {
-    private val endings = setOf('\u002E', '\u0021', '\u003F', '\u2026', '\u3002', '\uFF01', '\uFF1F', '\u061F', '\u0964', '\u0965')
-    private val closings = setOf('\u0022', '\u0027', '\u0029', '\u005D', '\u007D', '\u00BB', '\u2019', '\u201D', '\u300D', '\u300F')
+    private val endings =
+        setOf('\u002E', '\u0021', '\u003F', '\u2026', '\u3002', '\uFF01', '\uFF1F', '\u061F', '\u0964', '\u0965')
+    private val closings =
+        setOf('\u0022', '\u0027', '\u0029', '\u005D', '\u007D', '\u00BB', '\u2019', '\u201D', '\u300D', '\u300F')
 
     fun ranges(text: String): List<Utf16Range> {
         val result = ArrayList<Utf16Range>()

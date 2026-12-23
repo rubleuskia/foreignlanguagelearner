@@ -11,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.NoOpLevelChangeSink
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -23,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class SelectionTranslationCoordinatorTest {
     private val database = TestDatabases.inline()
@@ -109,7 +111,8 @@ class SelectionTranslationCoordinatorTest {
         database.learningItems().upsert(item)
         translator.install()
         gateway.failure = ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION)
-        val queue = DictionaryTranslationCoordinator(database.dictionaryEntries(), database.learningItems(), translator, this)
+        val queue =
+            DictionaryTranslationCoordinator(database.dictionaryEntries(), database.learningItems(), translator, this)
         val coordinator = coordinator(store(), queue)
         coordinator.saveToDictionary()
         advanceUntilIdle()

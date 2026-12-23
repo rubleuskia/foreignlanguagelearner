@@ -33,11 +33,16 @@ class DictionaryListingTest {
         val polish = DictionaryListing.inLanguage(all, "pl-PL")
         assertEquals(listOf("kot", "pies", "dom"), polish.map { it.text })
         assertEquals(listOf("kot"), DictionaryListing.visible(polish, DictionaryFilter.ALL, "FURRY").map { it.text })
-        assertEquals(listOf("kot", "pies"), DictionaryListing.visible(polish, DictionaryFilter.LEARNING, "").map { it.text })
+        assertEquals(
+            listOf("kot", "pies"),
+            DictionaryListing.visible(polish, DictionaryFilter.LEARNING, "").map { it.text },
+        )
         assertEquals(listOf("dom"), DictionaryListing.visible(polish, DictionaryFilter.LEARNT, "").map { it.text })
         assertEquals(listOf("kot"), DictionaryListing.visible(polish, DictionaryFilter.READY, "").map { it.text })
-        assertEquals(listOf("pies"), DictionaryListing.visible(polish, DictionaryFilter.ALL, "", hidden = setOf(translated.id, learnt.id)).map { it.text })
-        assertEquals(listOf("Alpha" to 2, "Beta" to 1), DictionaryListing.groups(polish).map { it.title to it.entries.size })
+        assertEquals(
+            listOf("Alpha" to 2, "Beta" to 1),
+            DictionaryListing.groups(polish).map { it.title to it.entries.size },
+        )
         assertEquals(mapOf(1 to 2, 2 to 0, 3 to 0, 4 to 1), DictionaryListing.levelCounts(polish))
         assertEquals(mapOf("pl" to 3, "en" to 1), DictionaryListing.countsByLanguage(all))
     }

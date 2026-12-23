@@ -97,6 +97,13 @@ class DictionaryTranslationCoordinator(
     suspend fun recover(token: Any = this) {
         if (recoveredFor === token) return
         recoveredFor = token
+        repairStoredEntries()
+        for (stored in entries.all().filter { it.translationStatus == TranslationStatus.PENDING }) {
+            requeuePending(stored.id)
+        }
+    }
+
+    private suspend fun repairStoredEntries() {
         val localItemIDs = items.all().map { it.id }.toSet()
         for (entry in entries.all()) {
             var updated = entry
@@ -108,20 +115,19 @@ class DictionaryTranslationCoordinator(
             }
             if (updated != entry) entries.upsert(updated)
         }
-        for (stored in entries.all().filter { it.translationStatus == TranslationStatus.PENDING }) {
-            val availability = availabilityOrNull(stored.sourceLanguageCode, stored.targetLanguageCode)
-            val entry = entries.get(stored.id) ?: continue
-            if (entry.translationStatus != TranslationStatus.PENDING || entry.hasTranslation) continue
-            when (availability) {
-                LanguageAvailability.INSTALLED -> enqueue(entry)
-                LanguageAvailability.UNSUPPORTED -> entries.upsert(
-                    entry.copy(translationStatusRaw = TranslationStatus.UNSUPPORTED.rawValue),
-                )
-                LanguageAvailability.SUPPORTED, null -> entries.upsert(
-                    entry.copy(translationStatusRaw = TranslationStatus.NEEDS_DOWNLOAD.rawValue),
-                )
-            }
+    }
+
+    private suspend fun requeuePending(id: UUID) {
+        val stored = entries.get(id) ?: return
+        val availability = availabilityOrNull(stored.sourceLanguageCode, stored.targetLanguageCode)
+        val entry = entries.get(id) ?: return
+        if (entry.translationStatus != TranslationStatus.PENDING || entry.hasTranslation) return
+        val status = when (availability) {
+            LanguageAvailability.INSTALLED -> return enqueue(entry)
+            LanguageAvailability.UNSUPPORTED -> TranslationStatus.UNSUPPORTED
+            LanguageAvailability.SUPPORTED, null -> TranslationStatus.NEEDS_DOWNLOAD
         }
+        entries.upsert(entry.copy(translationStatusRaw = status.rawValue))
     }
 
     suspend fun cancel(id: UUID) {

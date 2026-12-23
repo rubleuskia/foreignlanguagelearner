@@ -7,6 +7,7 @@ import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -22,14 +23,19 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class BookAutoTranslationCoordinatorTest {
     @get:Rule val folder = TemporaryFolder()
     private val database = TestDatabases.inline()
-    private val vocabulary = ReadingVocabularyStore(database, { File(folder.root, it.toString()) }, VocabularyIndex(null))
+    private val vocabulary =
+        ReadingVocabularyStore(database, { File(folder.root, it.toString()) }, VocabularyIndex(null))
     private val gateway = FakeContextGateway()
     private val item = TestEntries.item()
-    private val document = TranscriptDocument(listOf(TranscriptSegment(0.0, 5.0, "Kot śpi. Pies biega."), TranscriptSegment(5.0, 9.0, "Dom stoi.")))
+    private val document =
+        TranscriptDocument(
+            listOf(TranscriptSegment(0.0, 5.0, "Kot śpi. Pies biega."), TranscriptSegment(5.0, 9.0, "Dom stoi.")),
+        )
 
     @After fun close() = database.close()
 
