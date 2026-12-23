@@ -10,6 +10,7 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.BookSentenceTranslationEntity
@@ -17,7 +18,6 @@ import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.SentenceTranslationEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.sha256Hex
-import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -165,7 +165,10 @@ class BookAutoTranslationCoordinator(
             visibleRange = range
             processedVisit = false
             mutable.update {
-                it.copy(retainedNewForms = if (changed || newVisit) emptySet() else it.retainedNewForms, revision = it.revision + 1)
+                it.copy(
+                    retainedNewForms = if (changed || newVisit) emptySet() else it.retainedNewForms,
+                    revision = it.revision + 1,
+                )
             }
         }
         processVisiblePage()
@@ -247,28 +250,37 @@ class BookAutoTranslationCoordinator(
         val retained = retainedNewForms + (VocabularyTokenizer.forms(visible.substring(current.text)) - known)
         mutable.update { it.copy(retainedNewForms = retained) }
         // Build the entire candidate set synchronously, before the worker can learn words.
-        for (range in sentenceRanges) {
-            if (!range.intersects(visible)) continue
-            val text = range.substring(current.text)
-            val overlap = range.intersection(visible)
-            if ((VocabularyTokenizer.forms(overlap.substring(current.text)) - known).isEmpty()) continue
-            val words = VocabularyTokenizer.forms(text) - known
-            if (words.isEmpty()) continue
-            if (currentKnowledge.containsAll(words) && translations.any { it.range == range }) continue
-            val translationKey = SentenceTranslationEntity.key(text, current.source.language, TARGET)
-            val id = BookSentenceTranslationEntity.key(
-                current.source.itemID,
-                current.source.scope,
-                current.source.digest,
-                range.location,
-                range.length,
-                translationKey,
-            )
-            if (containsJob(id) || failures.any { it.job.id == id }) continue
-            queue.addLast(PageJob(id, current, current.item.resourceRevision, range, text, words))
-        }
+        val candidates = sentenceRanges.filter { it.intersects(visible) }
+            .mapNotNull { candidate(it, current, visible, known, currentKnowledge) }
+        for (job in candidates) if (!containsJob(job.id) && failures.none { it.job.id == job.id }) queue.addLast(job)
         mutable.update { it.copy(revision = it.revision + 1) }
         startWorker()
+    }
+
+    /** A sentence of the page that still has unknown words in its visible part, or null. */
+    private fun candidate(
+        range: Utf16Range,
+        current: Environment,
+        visible: Utf16Range,
+        known: Set<String>,
+        currentKnowledge: Set<String>,
+    ): PageJob? {
+        val text = range.substring(current.text)
+        val overlap = range.intersection(visible)
+        if ((VocabularyTokenizer.forms(overlap.substring(current.text)) - known).isEmpty()) return null
+        val words = VocabularyTokenizer.forms(text) - known
+        if (words.isEmpty()) return null
+        if (currentKnowledge.containsAll(words) && translations.any { it.range == range }) return null
+        val translationKey = SentenceTranslationEntity.key(text, current.source.language, TARGET)
+        val id = BookSentenceTranslationEntity.key(
+            current.source.itemID,
+            current.source.scope,
+            current.source.digest,
+            range.location,
+            range.length,
+            translationKey,
+        )
+        return PageJob(id, current, current.item.resourceRevision, range, text, words)
     }
 
     private fun startWorker() {
@@ -320,9 +332,13 @@ class BookAutoTranslationCoordinator(
         } catch (error: CancellationException) {
             throw error
         } catch (error: ContextAnalysisException) {
-            fail(job, token, error.error.userMessage(sentenceTooLong = error.error == ContextAnalysisError.INPUT_TOO_LARGE))
+            fail(
+                job,
+                token,
+                error.error.userMessage(sentenceTooLong = error.error == ContextAnalysisError.INPUT_TOO_LARGE),
+            )
         } catch (error: ReadingVocabularyException) {
-            fail(job, token, ContextAnalysisError.PERSISTENCE.userMessage)
+            fail(job, token, error.error.message)
         }
     }
 
@@ -424,4 +440,3 @@ class BookAutoTranslationCoordinator(
         fun SentenceTranslationEntity.Companion.digest(text: String): String = sha256Hex(text)
     }
 }
-
