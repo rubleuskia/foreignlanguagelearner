@@ -1,0 +1,166 @@
+package com.rubleuskia.foreignlanguagelearner.ui.dictionary
+
+import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionContext
+import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
+import com.rubleuskia.foreignlanguagelearner.data.dictionary.NoOpLevelChangeSink
+import com.rubleuskia.foreignlanguagelearner.data.translation.ContextAnalysisGateway
+import com.rubleuskia.foreignlanguagelearner.data.translation.DictionaryTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageAvailability
+import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
+import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
+import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ExplanationState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.util.UUID
+
+/** `SelectionDictionaryActions` over in-memory Room: saving, undoing, the quick translation and the Explain sheet. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class SelectionDictionaryActionsTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val scope = CoroutineScope(dispatcher)
+    private lateinit var database: ProfileDatabase
+    private lateinit var store: DictionaryStore
+    private lateinit var actions: SelectionDictionaryActions
+    private var cloudEnabled = true
+    private var signedIn = true
+    private var gateway: ContextAnalysisGateway = ContextAnalysisGateway {
+        ContextualPhraseResult("дом", "dom — dom — дом")
+    }
+    private val item = LearningItemEntity(
+        id = UUID.randomUUID(),
+        title = "Book",
+        mediaKind = "text",
+        mediaFilename = "",
+        transcriptFilename = "text.txt",
+        duration = 0.0,
+        sourceLanguageCode = "pl",
+    )
+
+    private val translator = object : OnDeviceTranslator {
+        override suspend fun availability(
+            sourceLanguage: String,
+            targetLanguage: String,
+        ) = LanguageAvailability.INSTALLED
+
+        override suspend fun translate(text: String, sourceLanguage: String, targetLanguage: String) = "$text (ru)"
+
+        override suspend fun downloadModel(sourceLanguage: String, targetLanguage: String, allowCellular: Boolean) = Unit
+    }
+
+    @Before
+    fun setUp() {
+        database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
+        store = DictionaryStore(database, settings = null, NoOpLevelChangeSink, scope)
+        val translation = DictionaryTranslationCoordinator(
+            database.dictionaryEntries(),
+            database.learningItems(),
+            translator,
+            scope,
+        )
+        val selections = SelectionTranslationCache { preview ->
+            SelectionTranslationCoordinator(preview, store, { gateway.analyze(it) }, translation, translator, scope)
+        }
+        val services = object : SelectionDictionaryServices {
+            override val store: DictionaryStore get() = this@SelectionDictionaryActionsTest.store
+            override val selections: SelectionTranslationCache = selections
+        }
+        actions = SelectionDictionaryActions(services, translator, { cloudEnabled }, { signedIn }, scope)
+        kotlinx.coroutines.runBlocking { database.learningItems().upsert(item) }
+    }
+
+    @After
+    fun tearDown() = database.close()
+
+    private fun preview(text: String = "dom") = SelectionTranslationPreview(
+        selectedText = text,
+        sourceLanguageCode = "pl",
+        context = SelectionContext("To jest $text.", Utf16Range(8, text.length)),
+        sourceItemID = item.id,
+        sourceTitle = item.title,
+        audioRange = null,
+    )
+
+    @Test
+    fun addingSavesTheEntryAndUndoRemovesIt() = runTest(dispatcher) {
+        assertFalse(actions.isInDictionary(preview()))
+        val save = actions.addFromSelection(preview())
+        assertFalse(save.needsSetup)
+        assertTrue(actions.isInDictionary(preview()))
+        val entry = store.all().single()
+        assertEquals("dom", entry.text)
+        assertEquals(item.id, entry.sourceItemID)
+        assertEquals("To jest dom.", entry.contextText)
+
+        assertTrue(actions.undoLastAdd())
+        assertTrue(store.all().isEmpty())
+        assertFalse(actions.undoLastAdd())
+    }
+
+    /** The on-device fallback itself is `SelectionTranslationCoordinatorTest`'s; here the toast learns why it was needed. */
+    @Test
+    fun aSaveWithoutCloudAnalysisStoresThePhraseAndAsksForSetup() = runTest(dispatcher) {
+        gateway = ContextAnalysisGateway { throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION) }
+        val save = actions.addFromSelection(preview())
+        assertTrue(save.needsSetup)
+        assertEquals("dom", store.all().single().text)
+        gateway = ContextAnalysisGateway { throw ContextAnalysisException(ContextAnalysisError.TIMEOUT) }
+        assertTrue(actions.undoLastAdd())
+        assertFalse(actions.addFromSelection(preview("kot")).needsSetup)
+    }
+
+    @Test
+    fun quickTranslationIsTheSavedOneThenTheDeviceThenTheCloud() = runTest(dispatcher) {
+        assertEquals("dom (ru)", actions.quickTranslation(preview()).first())
+        actions.addFromSelection(preview())
+        testScheduler.advanceUntilIdle()
+        assertEquals("дом", actions.quickTranslation(preview()).first())
+    }
+
+    @Test
+    fun explainStartsTheRequestAndShowsTheResult() = runTest(dispatcher) {
+        val explanation = actions.explanation(preview("agitacja"))
+        assertEquals(ExplanationState.Status.IDLE, explanation.state.value.status)
+        explanation.start()
+        testScheduler.advanceUntilIdle()
+        val state = explanation.state.first { it.status == ExplanationState.Status.READY }
+        assertEquals("дом", state.translation)
+        assertEquals("dom — dom — дом", state.explanation)
+        assertEquals("To jest agitacja.", state.sourceSentence)
+        assertFalse(state.saved)
+        explanation.save()
+        testScheduler.advanceUntilIdle()
+        assertTrue(explanation.state.value.saved)
+        assertEquals("дом", store.all().single().translationText)
+    }
+
+    @Test
+    fun explainIsOfferedOnlyWithCloudAnalysisAndAnAccount() {
+        assertTrue(actions.canExplain)
+        signedIn = false
+        assertFalse(actions.canExplain)
+        signedIn = true
+        cloudEnabled = false
+        assertFalse(actions.canExplain)
+    }
+}

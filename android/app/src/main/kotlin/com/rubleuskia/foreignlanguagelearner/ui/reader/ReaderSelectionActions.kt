@@ -39,8 +39,8 @@ data class SelectionSource(
 /**
  * The dock's actions on the current selection (`readerSelectionDock` and `preview(for:)` on iOS): the preview
  * with its audio range, "Add to Dictionary" with undo through [ReaderDictionaryActions], "Listen" on the phrase
- * player, "Explain" as a sheet request. The transcript changing under a selection rejects the action instead
- * of saving a misaligned phrase.
+ * player, "Explain" and "Sentence" as the contextual sheet in [explanation]. The transcript changing under a
+ * selection rejects the action instead of saving a misaligned phrase.
  */
 class ReaderSelectionActions(
     private val scope: CoroutineScope,
@@ -54,6 +54,11 @@ class ReaderSelectionActions(
 
     private val mutableDock = MutableStateFlow(DockState(canExplain = dictionary.canExplain))
     val dock: StateFlow<DockState> = mutableDock
+
+    private val mutableExplanation = MutableStateFlow<SelectionExplanation?>(null)
+
+    /** The open "Explain" or "Sentence" sheet; `null` when none is shown. */
+    val explanation: StateFlow<SelectionExplanation?> = mutableExplanation
 
     private var lookupJob: Job? = null
     private var audioSource: PhraseAudioSource? = null
@@ -75,17 +80,20 @@ class ReaderSelectionActions(
         lookupJob?.cancel()
         audioSource = null
         sentenceSource = null
-        mutableDock.update { it.copy(inDictionary = false, quickTranslation = null, audio = null) }
+        mutableDock.update {
+            it.copy(inDictionary = false, quickTranslation = null, audio = null, canExplain = dictionary.canExplain)
+        }
         val current = selection ?: return
         val context = source() ?: return
+        val preview = preview(current, context, report = false) ?: return
         lookupJob = scope.launch {
-            val inDictionary = runCatching { dictionary.isInDictionary(current.text, context.item.id) }.getOrDefault(false)
+            val inDictionary = runCatching { dictionary.isInDictionary(preview) }.getOrDefault(false)
             val resolved = withContext(Dispatchers.IO) { resolveAudio(current, context) }
             audioSource = resolved
             sentenceSource = withContext(Dispatchers.IO) { resolveAudio(current, context, sentence = true) }
             mutableDock.update { it.copy(inDictionary = inDictionary, audio = resolved?.let { DockAudioState(false) }) }
             launch {
-                combine(dictionary.quickTranslation(current.text), audioState(resolved)) { translation, audio ->
+                combine(dictionary.quickTranslation(preview), audioState(resolved)) { translation, audio ->
                     translation to audio
                 }.collect { (translation, audio) -> mutableDock.update { it.copy(quickTranslation = translation, audio = audio) } }
             }
@@ -103,8 +111,8 @@ class ReaderSelectionActions(
         val preview = preview(selection, context) ?: return
         scope.launch {
             try {
-                dictionary.addFromSelection(selection, context.item.id, preview.sourceTrackID, preview.audioRange)
-                model.toast = ReaderSelectionModel.Toast(canUndo = true)
+                val save = dictionary.addFromSelection(preview)
+                model.toast = ReaderSelectionModel.Toast(canUndo = true, needsSetup = save.needsSetup)
                 clear()
             } catch (error: CancellationException) {
                 throw error
@@ -119,9 +127,36 @@ class ReaderSelectionActions(
         scope.launch { dictionary.undoLastAdd() }
     }
 
+    /** "Explain": the contextual translation of the selection in a sheet. */
     fun explain() {
         val selection = model.selection ?: return
-        model.sheetRequest = ReaderSelectionModel.SheetRequest(selection)
+        val context = source() ?: return
+        open(preview(selection, context) ?: return)
+    }
+
+    /** "Sentence": the saved auto-translation of the sentence around the selection, in the same sheet. */
+    fun sentence() {
+        val sentence = model.selection?.sentence ?: return
+        val context = source() ?: return
+        val preview = preview(sentence.selection, context) ?: return
+        open(preview.copy(cachedTranslation = sentence.translation))
+    }
+
+    fun closeExplanation() {
+        val current = mutableExplanation.value ?: return
+        mutableExplanation.value = null
+        scope.launch { current.dismiss() }
+    }
+
+    /** "Add to Dictionary" on the sheet; the dock's toast reports it, as the iOS sheet does on close. */
+    fun saveFromExplanation() {
+        val current = mutableExplanation.value ?: return
+        scope.launch { current.save() }
+    }
+
+    fun retryExplanation() {
+        val current = mutableExplanation.value ?: return
+        scope.launch { current.retry() }
     }
 
     /** Play the selection's audio, or the whole sentence around it ("Listen" and "Sentence" on the dock). */
@@ -137,8 +172,18 @@ class ReaderSelectionActions(
 
     fun release() {
         lookupJob?.cancel()
+        closeExplanation()
         player?.release()
         player = null
+    }
+
+    private fun open(preview: SelectionTranslationPreview) {
+        scope.launch {
+            val opened = dictionary.explanation(preview)
+            mutableExplanation.value?.dismiss()
+            mutableExplanation.value = opened
+            opened.start()
+        }
     }
 
     private fun audioState(resolved: PhraseAudioSource?) = kotlinx.coroutines.flow.flow {

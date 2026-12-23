@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.settings.ReaderSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionProposal
@@ -38,6 +39,17 @@ data class ReaderMessage(@StringRes val resource: Int? = null, val text: String?
     }
 }
 
+/** What the screen shows of `BookAutoTranslationCoordinator`: the switch, the marked sentences, progress and errors. */
+data class AutoTranslationUiState(
+    val enabled: Boolean = false,
+    val translatedSentences: List<Utf16Range> = emptyList(),
+    val pendingCount: Int = 0,
+    /** The English message of the first failed sentence on the page, or the storage error; the screen localizes it. */
+    val errorMessage: String? = null,
+    /** A manual page turn was refused while translations of the page are pending ("Translations in progress"). */
+    val showBlockedPopup: Boolean = false,
+)
+
 /** The "Mark read" confirmation: the proposal with its word count, and whether it covers the whole book. */
 data class CompletionPrompt(val proposal: ReadingCompletionProposal) {
     val isBook: Boolean get() = proposal.scope == ReadingScope.Book
@@ -64,6 +76,7 @@ data class ReaderUiState(
     val completion: CompletionPrompt? = null,
     val completing: Boolean = false,
     val dock: DockState = DockState(),
+    val autoTranslation: AutoTranslationUiState = AutoTranslationUiState(),
 ) {
     val hasAudio: Boolean get() = item?.hasAudio == true
     val hasText: Boolean get() = item?.hasText == true

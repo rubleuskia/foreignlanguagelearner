@@ -7,12 +7,14 @@ import androidx.media3.common.Player
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTextIndex
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
+import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionService
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
@@ -20,6 +22,8 @@ import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackItem
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelections
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -51,7 +56,8 @@ import kotlin.math.abs
  * The port of `BookReaderView` and the local `ReaderView`: opens the book on a [BookPlaybackController], loads
  * the active track's transcript or the full text, builds the reader text and vocabulary marks, and keeps the
  * reading state (positions every five seconds and on leaving, the reading offset, track completion at the end
- * of the audio). The screen renders [state] and calls the actions below; the dock goes through [selection].
+ * of the audio). The screen renders [state] and calls the actions below; the dock goes through [selection], the
+ * auto-translation of the visible page through the profile's `BookAutoTranslationCoordinator`.
  */
 @HiltViewModel
 @Suppress("TooManyFunctions")
@@ -66,6 +72,7 @@ class ReaderViewModel @Inject constructor(
     val itemID: UUID = UUID.fromString(handle.toRoute<Route.Reader>().itemID)
 
     private val controller = players.bookController(mediaLocator)
+    private val autoTranslation: BookAutoTranslationCoordinator get() = environment.autoTranslation
     private val local = MutableStateFlow(Local())
     private val document = MutableStateFlow<TranscriptDocument?>(null)
     private val textIndex = MutableStateFlow<Pair<String, VocabularyTextIndex>?>(null)
@@ -111,8 +118,14 @@ class ReaderViewModel @Inject constructor(
         environment.repository.observeItem(itemID),
         environment.settings.reader,
         environment.vocabulary.state,
-        combine(controller.state, document, textIndex, selection.dock) { playback, doc, index, dock ->
-            Playing(playback, doc, index, dock)
+        combine(
+            controller.state,
+            document,
+            textIndex,
+            selection.dock,
+            autoTranslation.state,
+        ) { playback, doc, index, dock, auto ->
+            Playing(playback, doc, index, dock, auto)
         },
     ) { current, item, settings, vocabularyState, playing ->
         val language = item?.sourceLanguageCode.orEmpty()
@@ -144,6 +157,13 @@ class ReaderViewModel @Inject constructor(
             completion = current.completion,
             completing = current.completing,
             dock = playing.dock,
+            autoTranslation = AutoTranslationUiState(
+                enabled = playing.auto.enabled,
+                translatedSentences = playing.auto.translations.map { it.range },
+                pendingCount = playing.auto.pendingCount,
+                errorMessage = playing.auto.errorMessage,
+                showBlockedPopup = playing.auto.showBlockedPopup,
+            ),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderUiState())
 
@@ -152,6 +172,7 @@ class ReaderViewModel @Inject constructor(
         val document: TranscriptDocument?,
         val index: Pair<String, VocabularyTextIndex>?,
         val dock: DockState,
+        val auto: BookAutoTranslationCoordinator.State,
     )
 
     init {
@@ -177,6 +198,10 @@ class ReaderViewModel @Inject constructor(
             controller.state.map { it.isPlaying }.distinctUntilChanged().collect { playing ->
                 if (playing) activity.startListening(itemID) else activity.startReading(itemID)
             }
+        }
+        viewModelScope.launch {
+            // Vocabulary readiness can arrive after the page was laid out (`onChange(of: vocabulary.revision)`).
+            environment.vocabulary.state.map { it.revision }.distinctUntilChanged().collect { autoTranslation.refresh() }
         }
         viewModelScope.launch {
             // A manual position change of five seconds or more is saved at once (`onChange(of: playback.localPosition)`).
@@ -263,7 +288,8 @@ class ReaderViewModel @Inject constructor(
 
     // Selection.
 
-    fun updateSelection(value: ReaderTextSelection?) = selection.update(value)
+    /** The selection with the saved auto-translation of its sentence, when there is one (`withSentence` on iOS). */
+    fun updateSelection(value: ReaderTextSelection?) = selection.update(value?.let(::withSentence))
 
     /** A selection gesture started: playback pauses and following stops, as on iOS. */
     fun selectionBegan() {
@@ -279,15 +305,44 @@ class ReaderViewModel @Inject constructor(
 
     fun setLayout(value: ReaderTextLayout) {
         selection.clear()
-        viewModelScope.launch { environment.settings.setReaderTextLayout(value.rawValue) }
+        viewModelScope.launch {
+            environment.settings.setReaderTextLayout(value.rawValue)
+            if (value != ReaderTextLayout.PAGES) autoTranslation.leavePages()
+        }
     }
 
     fun setShowsNewWords(value: Boolean) {
         viewModelScope.launch { environment.settings.setReaderShowsNewWords(value) }
     }
 
+    /** "Auto translate" in the "Aa" menu: the coordinator's switch, remembered in the profile settings. */
     fun setAutoTranslate(value: Boolean) {
-        viewModelScope.launch { environment.settings.setReaderAutoTranslate(value) }
+        viewModelScope.launch {
+            autoTranslation.setEnabled(value)
+            environment.settings.setReaderAutoTranslate(value)
+        }
+    }
+
+    // Auto-translation of the visible page.
+
+    /** The pager shows [range]; `newVisit` is false when the audio moved the page. */
+    fun onPageVisible(range: Utf16Range, newVisit: Boolean) {
+        val item = currentItem ?: return
+        val doc = document.value ?: return
+        viewModelScope.launch { autoTranslation.pageVisible(range, doc, item, sourceScope(), newVisit) }
+    }
+
+    /** True when a manual page turn may happen; otherwise the "Translations in progress" popup is requested. */
+    fun allowManualTurn(): Boolean {
+        if (!autoTranslation.blocksManualTurn) return true
+        viewModelScope.launch { autoTranslation.requestManualTurn() }
+        return false
+    }
+
+    fun dismissBlockedPopup() = autoTranslation.dismissBlockedPopup()
+
+    fun retryAutoTranslation() {
+        viewModelScope.launch { autoTranslation.retry() }
     }
 
     // Completion ("Complete" menu).
@@ -345,13 +400,21 @@ class ReaderViewModel @Inject constructor(
         controller.release()
         selection.release()
         activity.stop()
+        persistScope.launch { withContext(NonCancellable) { autoTranslation.close() } }
     }
 
     // Internals.
 
     private fun open(item: LearningItemEntity) {
         if (openedRevision == item.resourceRevision) return
+        val firstOpen = openedRevision == null
         openedRevision = item.resourceRevision
+        if (firstOpen) {
+            viewModelScope.launch {
+                autoTranslation.open(item.id)
+                if (environment.settings.reader.first().autoTranslate) autoTranslation.setEnabled(true)
+            }
+        }
         val tracks = ReaderUiState.playableTracks(item)
         local.update { it.copy(initialReadingOffset = item.readingCharacterOffset) }
         if (tracks.isEmpty()) {
@@ -399,6 +462,7 @@ class ReaderViewModel @Inject constructor(
                 val text = if (mode == ReadingMode.TRACK) ReaderText.of(loaded) else ReaderText.of(loaded).copy(timed = false)
                 document.value = loaded
                 local.update { it.copy(text = text, transcriptError = null) }
+                documentShown(item, loaded, mode, trackID)
                 val index = withContext(environment.computation) { VocabularyTokenizer.textIndex(text.text) }
                 textIndex.value = text.text to index
             } catch (error: CancellationException) {
@@ -420,6 +484,40 @@ class ReaderViewModel @Inject constructor(
             item.segments.isNotEmpty() -> TranscriptDocument(item.segments)
             else -> null
         }
+    }
+
+    /** `.task(id: document.text)`: the coordinator learns the document; the vertical layout has no pages to translate. */
+    private suspend fun documentShown(
+        item: LearningItemEntity,
+        loaded: TranscriptDocument,
+        mode: ReadingMode,
+        trackID: String?,
+    ) {
+        autoTranslation.pageVisible(Utf16Range(0, 0), loaded, item, sourceScope(mode, trackID))
+        if (ReaderTextLayout.from(environment.settings.reader.first().textLayout) != ReaderTextLayout.PAGES) {
+            autoTranslation.leavePages()
+        }
+    }
+
+    /** `sourceScope` of `BookReaderView`: the full text, or the active track's transcript. */
+    private fun sourceScope(
+        mode: ReadingMode = local.value.mode,
+        trackID: String? = controller.activeTrackID,
+    ): String = if (mode == ReadingMode.FULL) "full" else "track:${trackID.orEmpty()}"
+
+    private fun withSentence(value: ReaderTextSelection): ReaderTextSelection {
+        val text = local.value.text?.text ?: return value
+        val sentence = autoTranslation.translations.firstOrNull { it.range.intersects(value.range) } ?: return value
+        if (!sentence.range.isValidIn(text)) return value
+        return value.copy(
+            sentence = ReaderSentenceTranslation(
+                text = sentence.text,
+                range = sentence.range,
+                segment = local.value.text?.segment(sentence.range),
+                context = ReaderSelections.context(text, sentence.range),
+                translation = sentence.translation,
+            ),
+        )
     }
 
     private fun selectionSource(): SelectionSource? {

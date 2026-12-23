@@ -3,13 +3,14 @@ package com.rubleuskia.foreignlanguagelearner.di
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackControllerFactory
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
-import com.rubleuskia.foreignlanguagelearner.ui.reader.NoOpReaderActivityTracking
-import com.rubleuskia.foreignlanguagelearner.ui.reader.NoOpReaderDictionaryActions
+import com.rubleuskia.foreignlanguagelearner.ui.dictionary.SelectionDictionaryActions
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ActivityReaderTracking
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderActivityTracking
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderDictionaryActions
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderEnvironment
@@ -26,27 +27,33 @@ import java.util.UUID
 import javax.inject.Singleton
 
 /**
- * The reader's seams: the dictionary and the activity recorder are bound to no-ops here, and the dictionary and
- * activity PRs replace these two `@Binds` lines with their coordinators; the reader screen itself does not change.
+ * The reader's seams: the dictionary actions are the shared `SelectionDictionaryActions` (also behind the YouTube
+ * reader's dock) and the activity recorder is the app-wide `ActivityTracking`.
  */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ReaderModule {
     @Binds
-    abstract fun dictionaryActions(implementation: NoOpReaderDictionaryActions): ReaderDictionaryActions
+    @Singleton
+    abstract fun dictionaryActions(implementation: SelectionDictionaryActions): ReaderDictionaryActions
 
     @Binds
-    abstract fun activityTracking(implementation: NoOpReaderActivityTracking): ReaderActivityTracking
+    abstract fun activityTracking(implementation: ActivityReaderTracking): ReaderActivityTracking
 
     companion object {
         @Provides
         @Singleton
-        fun environment(profile: ProfileServices, progress: ReadingProgressStore): ReaderEnvironment =
+        fun environment(
+            profile: ProfileServices,
+            translation: TranslationServices,
+            progress: ReadingProgressStore,
+        ): ReaderEnvironment =
             object : ReaderEnvironment {
                 override val repository: LibraryRepository get() = profile.entry.libraryRepository()
                 override val vocabulary: ReadingVocabularyStore get() = profile.entry.vocabulary()
                 override val settings: ProfileSettings get() = profile.entry.settings()
                 override val readingProgress: ReadingProgressStore get() = progress
+                override val autoTranslation: BookAutoTranslationCoordinator get() = translation.entry.bookAutoTranslation()
                 override val io: CoroutineDispatcher get() = Dispatchers.IO
                 override val computation: CoroutineDispatcher get() = Dispatchers.Default
 
