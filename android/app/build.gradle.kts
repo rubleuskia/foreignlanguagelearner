@@ -79,6 +79,11 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        // The reader view-model tests run in-memory Room and a fake Media3 player under Robolectric.
+        unitTests.isIncludeAndroidResources = true
+    }
+
     lint {
         lintConfig = file("lint.xml")
         abortOnError = true
@@ -122,6 +127,7 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.datastore.preferences)
+    implementation(libs.media3.ui)
     implementation(libs.room.runtime)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
@@ -133,9 +139,12 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+<<<<<<< HEAD
     testImplementation(libs.androidx.test.junit)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
+=======
+>>>>>>> 5607d09 (Persist playback positions and reader settings in the profile database)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

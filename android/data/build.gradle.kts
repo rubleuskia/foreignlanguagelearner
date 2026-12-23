@@ -37,6 +37,8 @@ ksp {
 
 dependencies {
     api(project(":core"))
+    // PlaybackPositionStore, the interface the Room store implements.
+    implementation(project(":playback"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
