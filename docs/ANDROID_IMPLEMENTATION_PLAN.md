@@ -19,7 +19,8 @@
 | 4 Воспроизведение | готово 2026-12-23: Media3-контроллеры и сессия (ранее), `RoomPlaybackPositionStore`, панель плеера в читалке, отметка главы прочитанной по концу дорожки | см. записи в CHANGELOG за 2026-12-23 |
 | 10 YouTube | готово 2026-12-23: `data/youtube` (модель и проверка, allowlist, миниатюры, добавление и замена субтитров), экраны импорта и ридера с `WebView` + `addJavascriptInterface`, share-intent, copy-task для `Shared/YouTubeCapture.js`, Node-тест страницы плеера; пункт меню «Добавить видео» в библиотеке и диспетчеризация `Route.Reader` → `Route.YouTubeReader` остаются за экранами библиотеки и ридера | см. запись в CHANGELOG за 2026-12-23 |
 | 9 Операторские функции | готово 2026-12-23: вкладка «Каталог» (полки, жанры, поиск, страница книги, очередь импортов, кэш `BookCatalog/metadata.json` на час, опрос `book-alignments` раз в 5 с в foreground, автозагрузка импортов этой сессии), мастер облачного выравнивания (`Route.CloudAlignment`, пункт меню библиотеки добавит владелец ридера), `SyncReportSheet` (ридер подключит); модели живут в `app`, потому что `network` зависит от `data` | см. запись в CHANGELOG |
-| 6, 11, 12 | не начаты | — |
+| 6 Раунды повторения и аудирование | готово 2026-12-23: `data/learning` (`LearningSessionStore` поверх `core`: пул, чекпоинт под ключами iOS, ответ и событие активности в одной транзакции Room, Undo 3 с; `ListeningSessionStore`, `PracticeSettings`), экраны `RoundStartSheet`, `LearningSessionScreen` (свайпы 30/80 dp и 1,5×, подсказка на первых трёх, перехват «Назад»), `ListeningPracticeScreen`, секция интервалов в настройках; `ListeningChoicesGateway` пока заглушка — подключение к `AccountTranslationClient` отдельной строкой | см. запись в CHANGELOG за 2026-12-23 |
+| 11, 12 | не начаты | — |
 
 ## 1. Цель и критерий «полной копии»
 
