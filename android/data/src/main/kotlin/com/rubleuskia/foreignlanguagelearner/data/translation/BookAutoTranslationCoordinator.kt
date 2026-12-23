@@ -1,5 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.data.translation
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.room.withTransaction
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionContext
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
@@ -7,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisLimits
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequestBuilder
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisSubject
 import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
@@ -18,6 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.SentenceTranslationEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.sha256Hex
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -34,30 +41,40 @@ import java.util.UUID
 /** `TranslatedBookSentence`: a sentence of the page with its cached translation. */
 data class TranslatedBookSentence(val range: Utf16Range, val text: String, val translation: String)
 
-/** Books whose auto-translation the reader switched on this process (`BookAutoTranslationSession`). */
-class BookAutoTranslationSession {
-    private val enabledBooks = HashSet<UUID>()
+/** Whether the current network is unmetered (Wi‑Fi): "Translate ahead" waits for one. */
+fun interface NetworkMeter {
+    fun isUnmetered(): Boolean
+}
 
-    fun isEnabled(itemID: UUID): Boolean = itemID in enabledBooks
+/** [NetworkMeter] over `ConnectivityManager`: `NET_CAPABILITY_NOT_METERED` of the active network. */
+class ConnectivityNetworkMeter(context: Context) : NetworkMeter {
+    private val manager = context.getSystemService(ConnectivityManager::class.java)
 
-    fun setEnabled(itemID: UUID, value: Boolean) {
-        if (value) enabledBooks.add(itemID) else enabledBooks.remove(itemID)
+    override fun isUnmetered(): Boolean {
+        val network = manager?.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 }
 
 /**
  * The port of `BookAutoTranslationCoordinator.swift`: one serial worker per open reader translating the visible
- * page's sentences with unknown words through [ContextAnalysisGateway], caching them in `sentence_translations`
- * and anchoring them to the document in `book_sentence_translations`. Page changes snapshot eligibility before any
- * result changes vocabulary; jobs keep their own source identity when audio advances pages. The pager asks
- * [requestManualTurn] before turning while jobs for the visible page are pending.
+ * page's sentences through [ContextAnalysisGateway], caching them in `sentence_translations` and anchoring them to
+ * the document in `book_sentence_translations`. The worker runs while the book's parallel text mode
+ * (`reader.parallel-text.<item UUID>`, `docs/PARALLEL_TEXT.md` §1) is not `off`; "Only sentences with new words"
+ * decides whether a sentence without unknown words is a candidate, "Translate ahead" queues the next pages'
+ * sentences after the visible ones on an unmetered network. Page changes snapshot eligibility before any result
+ * changes vocabulary; jobs keep their own source identity when audio advances pages. The pager asks
+ * [requestManualTurn] before turning while jobs for the visible page are pending; prefetch jobs never block it,
+ * never report failures and never learn words.
  */
 @Suppress("TooManyFunctions")
 class BookAutoTranslationCoordinator(
     private val database: ProfileDatabase,
     private val vocabulary: ReadingVocabularyStore,
     private val gateway: ContextAnalysisGateway,
-    private val session: BookAutoTranslationSession,
+    private val settings: ProfileSettings,
+    private val network: NetworkMeter,
     private val scope: CoroutineScope,
 ) {
     private data class Source(val itemID: UUID, val scope: String, val digest: String, val language: String)
@@ -71,21 +88,28 @@ class BookAutoTranslationCoordinator(
         val range: Utf16Range,
         val text: String,
         val words: Set<String>,
+        /** Queued for a page that is not on screen: cached only, no learning, no error strip. */
+        val prefetch: Boolean,
     ) {
         val cacheKey: String get() = SentenceTranslationEntity.key(text, environment.source.language, TARGET)
     }
 
     private class Failure(val job: PageJob, val message: String)
 
+    private data class Options(val onlyNewWords: Boolean = true, val prefetch: Boolean = false)
+
     data class State(
-        val enabled: Boolean = false,
+        val mode: ParallelTextMode = ParallelTextMode.OFF,
         val translations: List<TranslatedBookSentence> = emptyList(),
         val retainedNewForms: Set<String> = emptySet(),
         val revision: Int = 0,
         val pendingCount: Int = 0,
         val errorMessage: String? = null,
         val showBlockedPopup: Boolean = false,
+        /** Bumped once the visible page's jobs are all done (or the cache was restored), so the pager repaginates once per page. */
+        val layoutRevision: Int = 0,
     ) {
+        val enabled: Boolean get() = mode.translates
         val blocksManualTurn: Boolean get() = enabled && pendingCount > 0
     }
 
@@ -95,7 +119,9 @@ class BookAutoTranslationCoordinator(
     private var itemID: UUID? = null
     private var isOpen = false
     private var visibleRange: Utf16Range? = null
+    private var lookaheadRanges: List<Utf16Range> = emptyList()
     private var processedVisit = false
+    private var options = Options()
     private val queue = ArrayDeque<PageJob>()
     private var activeJob: PageJob? = null
     private val failures = ArrayList<Failure>()
@@ -104,8 +130,10 @@ class BookAutoTranslationCoordinator(
     private var sentenceRanges: List<Utf16Range> = emptyList()
     private var worker: Job? = null
     private var generation = UUID.randomUUID()
+    private var layoutDirty = false
 
     val state: StateFlow<State> = mutable.asStateFlow()
+    val mode: ParallelTextMode get() = mutable.value.mode
     val enabled: Boolean get() = mutable.value.enabled
     val translations: List<TranslatedBookSentence> get() = mutable.value.translations
     val retainedNewForms: Set<String> get() = mutable.value.retainedNewForms
@@ -119,30 +147,51 @@ class BookAutoTranslationCoordinator(
         isOpen = false
         environment = null
         visibleRange = null
+        lookaheadRanges = emptyList()
         processedVisit = false
-        mutable.update { it.copy(enabled = false, retainedNewForms = emptySet()) }
+        mutable.update { it.copy(mode = ParallelTextMode.OFF, retainedNewForms = emptySet()) }
         publish()
     }
 
-    suspend fun setEnabled(value: Boolean) = lock.withLock { setEnabledLocked(value) }
+    /** The "Parallel text" mode of the open book, remembered for it across launches. */
+    suspend fun setMode(mode: ParallelTextMode) = lock.withLock {
+        val id = itemID
+        if (id != null) settings.setParallelTextMode(id, mode)
+        loadOptions()
+        mutable.update { it.copy(mode = mode) }
+        if (mode.translates) {
+            processedVisit = false
+            processVisiblePage()
+        } else {
+            cancelWork()
+        }
+        publish()
+    }
 
     suspend fun leavePages() = lock.withLock {
-        setEnabledLocked(false)
+        cancelWork()
         visibleRange = null
+        lookaheadRanges = emptyList()
         processedVisit = false
         mutable.update { it.copy(retainedNewForms = emptySet(), revision = it.revision + 1) }
         publish()
     }
 
-    /** The reader shows [range] of [document]; [newVisit] is false when audio moved the page. */
+    /**
+     * The reader shows [range] of [document]; [newVisit] is false when audio moved the page. [lookahead] holds the
+     * ranges of the pages after the visible one, the ones "Translate ahead" prefetches.
+     */
+    @Suppress("LongParameterList")
     suspend fun pageVisible(
         range: Utf16Range,
         document: TranscriptDocument,
         item: LearningItemEntity,
         scope: String,
         newVisit: Boolean = true,
+        lookahead: List<Utf16Range> = emptyList(),
     ) = lock.withLock {
         openLocked(item.id)
+        loadOptions()
         val previous = environment
         val sameText = previous?.text == document.text
         val source = Source(
@@ -161,9 +210,11 @@ class BookAutoTranslationCoordinator(
             restoreTranslations()
         }
         if (range.length == 0 && !changed && visibleRange != null) return
+        lookaheadRanges = lookahead
         if (changed || range != visibleRange) {
             visibleRange = range
             processedVisit = false
+            dropStalePrefetch()
             mutable.update {
                 it.copy(
                     retainedNewForms = if (changed || newVisit) emptySet() else it.retainedNewForms,
@@ -175,8 +226,9 @@ class BookAutoTranslationCoordinator(
         publish()
     }
 
-    /** Vocabulary readiness can arrive after the initial layout. */
+    /** Vocabulary readiness and the options can arrive after the initial layout. */
     suspend fun refresh() = lock.withLock {
+        loadOptions()
         processVisiblePage()
         publish()
     }
@@ -207,23 +259,23 @@ class BookAutoTranslationCoordinator(
 
     fun dismissBlockedPopup() = mutable.update { it.copy(showBlockedPopup = false) }
 
-    private fun openLocked(itemID: UUID) {
+    private suspend fun openLocked(itemID: UUID) {
         if (isOpen && this.itemID == itemID) return
         this.itemID = itemID
         isOpen = true
-        mutable.update { it.copy(enabled = session.isEnabled(itemID)) }
+        val mode = settings.parallelTextMode(itemID).first()
+        loadOptions()
+        mutable.update { it.copy(mode = mode) }
     }
 
-    private fun setEnabledLocked(value: Boolean) {
-        mutable.update { it.copy(enabled = value) }
-        itemID?.let { session.setEnabled(it, value) }
-        if (value) {
-            processedVisit = false
-            processVisiblePage()
-        } else {
-            cancelWork()
+    /** Re-reads the device-wide options; "Only sentences with new words" switched off makes the page a fresh visit. */
+    private suspend fun loadOptions() {
+        val reader = settings.reader.first()
+        val loaded = Options(onlyNewWords = reader.parallelTextOnlyNewWords, prefetch = reader.parallelTextPrefetch)
+        if (loaded != options) {
+            if (loaded.prefetch != options.prefetch || !loaded.onlyNewWords) processedVisit = false
+            options = loaded
         }
-        publish()
     }
 
     private fun isVisible(job: PageJob): Boolean {
@@ -235,9 +287,19 @@ class BookAutoTranslationCoordinator(
     private fun containsJob(id: String): Boolean = activeJob?.id == id || queue.any { it.id == id }
 
     private fun publish() {
+        val previous = mutable.value.pendingCount
         val pending = (queue + listOfNotNull(activeJob)).count { isVisible(it) }
         val error = storageError ?: failures.firstOrNull { isVisible(it.job) }?.message
-        mutable.update { it.copy(pendingCount = pending, errorMessage = error) }
+        val idle = queue.isEmpty() && activeJob == null
+        val settled = layoutDirty && pending == 0 && (previous > 0 || idle)
+        if (settled) layoutDirty = false
+        mutable.update {
+            it.copy(
+                pendingCount = pending,
+                errorMessage = error,
+                layoutRevision = if (settled) it.layoutRevision + 1 else it.layoutRevision,
+            )
+        }
     }
 
     private fun processVisiblePage() {
@@ -251,26 +313,63 @@ class BookAutoTranslationCoordinator(
         mutable.update { it.copy(retainedNewForms = retained) }
         // Build the entire candidate set synchronously, before the worker can learn words.
         val candidates = sentenceRanges.filter { it.intersects(visible) }
-            .mapNotNull { candidate(it, current, visible, known, currentKnowledge) }
-        for (job in candidates) if (!containsJob(job.id) && failures.none { it.job.id == job.id }) queue.addLast(job)
+            .mapNotNull { candidate(it, current, visible, known, currentKnowledge, prefetch = false) }
+        val ahead = if (options.prefetch && network.isUnmetered()) {
+            lookaheadRanges.flatMap { page ->
+                sentenceRanges.filter { it.intersects(page) && !it.intersects(visible) }
+                    .mapNotNull { candidate(it, current, page, known, currentKnowledge, prefetch = true) }
+            }.distinctBy { it.id }
+        } else {
+            emptyList()
+        }
+        enqueue(candidates, ahead)
         mutable.update { it.copy(revision = it.revision + 1) }
         startWorker()
     }
 
-    /** A sentence of the page that still has unknown words in its visible part, or null. */
+    /** Visible jobs go before every prefetch job; a prefetch job that became visible is upgraded in place. */
+    private fun enqueue(visible: List<PageJob>, ahead: List<PageJob>) {
+        val fresh = visible.filter { failures.none { failure -> failure.job.id == it.id } && activeJob?.id != it.id }
+        val upgraded = fresh.associateBy { it.id }
+        val kept = queue.map { upgraded[it.id] ?: it }
+        val existing = kept.map { it.id }.toHashSet()
+        val added = fresh.filter { it.id !in existing }
+        val aheadAdded = ahead.filter { it.id !in existing && !containsJob(it.id) && added.none { job -> job.id == it.id } }
+        queue.clear()
+        queue.addAll(kept.filter { !it.prefetch })
+        queue.addAll(added)
+        queue.addAll(kept.filter { it.prefetch })
+        queue.addAll(aheadAdded)
+    }
+
+    /** Queued prefetch jobs for pages that are neither visible nor ahead any more are not worth a request. */
+    private fun dropStalePrefetch() {
+        val visible = visibleRange ?: return
+        val wanted = listOf(visible) + lookaheadRanges
+        queue.removeAll { it.prefetch && wanted.none { page -> it.range.intersects(page) } }
+    }
+
+    /**
+     * A sentence of [window] that is still worth a request: with "Only sentences with new words" one whose part in
+     * the window has unknown words; otherwise any sentence without a translation yet.
+     */
+    @Suppress("LongParameterList")
     private fun candidate(
         range: Utf16Range,
         current: Environment,
-        visible: Utf16Range,
+        window: Utf16Range,
         known: Set<String>,
         currentKnowledge: Set<String>,
+        prefetch: Boolean,
     ): PageJob? {
         val text = range.substring(current.text)
-        val overlap = range.intersection(visible)
-        if ((VocabularyTokenizer.forms(overlap.substring(current.text)) - known).isEmpty()) return null
         val words = VocabularyTokenizer.forms(text) - known
-        if (words.isEmpty()) return null
-        if (currentKnowledge.containsAll(words) && translations.any { it.range == range }) return null
+        if (options.onlyNewWords) {
+            val overlap = range.intersection(window)
+            if ((VocabularyTokenizer.forms(overlap.substring(current.text)) - known).isEmpty()) return null
+            if (words.isEmpty()) return null
+        }
+        if (translations.any { it.range == range } && currentKnowledge.containsAll(words)) return null
         val translationKey = SentenceTranslationEntity.key(text, current.source.language, TARGET)
         val id = BookSentenceTranslationEntity.key(
             current.source.itemID,
@@ -280,7 +379,7 @@ class BookAutoTranslationCoordinator(
             range.length,
             translationKey,
         )
-        return PageJob(id, current, current.item.resourceRevision, range, text, words)
+        return PageJob(id, current, current.item.resourceRevision, range, text, words, prefetch)
     }
 
     private fun startWorker() {
@@ -307,6 +406,7 @@ class BookAutoTranslationCoordinator(
                 if (generation == token) {
                     activeJob = null
                     worker = null
+                    publish()
                 }
             }
         }
@@ -347,7 +447,8 @@ class BookAutoTranslationCoordinator(
 
     private suspend fun fail(job: PageJob, token: UUID, message: String) = lock.withLock {
         if (generation != token || !enabled) return
-        failures.add(Failure(job, message))
+        // A prefetched sentence that failed is simply asked for again when its page is visible.
+        if (!job.prefetch || isVisible(job)) failures.add(Failure(job, message))
         publish()
     }
 
@@ -366,12 +467,13 @@ class BookAutoTranslationCoordinator(
         return SwiftText.trimWhitespaceAndNewlines(gateway.analyze(request).directTranslation)
     }
 
+    /** The translation and its anchor; a sentence on screen also learns its new words, a prefetched one does not. */
     private suspend fun persist(job: PageJob, translation: String) {
         val source = job.environment.source
         val key = job.cacheKey
         val existing = sentences.get(key)
         val anchorExists = sentences.countBookSentence(job.id) > 0
-        vocabulary.learnTranslated(job.words, source.language) {
+        val write: suspend () -> Unit = {
             if (existing == null) {
                 sentences.upsert(
                     SentenceTranslationEntity(
@@ -397,7 +499,13 @@ class BookAutoTranslationCoordinator(
                 )
             }
         }
+        if (job.prefetch && !isVisible(job)) {
+            database.withTransaction { write() }
+        } else {
+            vocabulary.learnTranslated(job.words, source.language, write)
+        }
         if (environment?.source == source) {
+            layoutDirty = true
             mutable.update { state ->
                 val kept = state.translations.filter { it.range != job.range } +
                     TranslatedBookSentence(job.range, job.text, translation)
@@ -420,7 +528,10 @@ class BookAutoTranslationCoordinator(
             if (SentenceTranslationEntity.key(text, source.language, TARGET) != cached.key) return@mapNotNull null
             TranslatedBookSentence(range, text, cached.translation)
         }.sortedBy { it.range.location }
-        mutable.update { it.copy(translations = restored, revision = it.revision + 1) }
+        layoutDirty = false
+        mutable.update {
+            it.copy(translations = restored, revision = it.revision + 1, layoutRevision = it.layoutRevision + 1)
+        }
     }
 
     private fun cancelWork() {

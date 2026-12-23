@@ -65,12 +65,15 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.reader.BookPagedTranscript
+import com.rubleuskia.foreignlanguagelearner.reader.ParallelTextCallbacks
+import com.rubleuskia.foreignlanguagelearner.reader.ParallelTextOptions
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderDictionaryToast
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderDisplayMenu
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionDock
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.common.allowsParallelColumns
 import com.rubleuskia.foreignlanguagelearner.ui.common.anchor
 import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
 import com.rubleuskia.foreignlanguagelearner.ui.common.isWideWindow
@@ -198,8 +201,19 @@ private fun ReaderTopBar(
                 onLayoutChange = viewModel::setLayout,
                 showsNewWords = state.settings.showsNewWords,
                 onShowsNewWordsChange = viewModel::setShowsNewWords,
-                autoTranslate = state.autoTranslation.enabled,
-                onAutoTranslateChange = viewModel::setAutoTranslate,
+                parallelText = ParallelTextOptions(
+                    mode = state.autoTranslation.mode,
+                    onlyNewWords = state.settings.parallelTextOnlyNewWords,
+                    audioFirst = state.settings.parallelTextAudioFirst,
+                    prefetch = state.settings.parallelTextPrefetch,
+                    allowsColumns = allowsParallelColumns(),
+                ),
+                parallelTextCallbacks = ParallelTextCallbacks(
+                    onModeChange = viewModel::setParallelTextMode,
+                    onOnlyNewWordsChange = viewModel::setOnlyNewWords,
+                    onAudioFirstChange = viewModel::setAudioFirst,
+                    onPrefetchChange = viewModel::setPrefetch,
+                ),
             )
             OverflowMenu(state, viewModel, onFiles)
         },
@@ -318,10 +332,12 @@ private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, modifie
                 onCopy = { clipboard.setText(AnnotatedString(selection.text)) },
                 onClose = viewModel.selection::clear,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                onAsk = viewModel::askAboutSentence,
             )
         }
     }
     SelectionExplanationSheet(viewModel.selection)
+    SentenceQuestionSheet(viewModel.questions)
 }
 
 @Composable
@@ -344,7 +360,10 @@ private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifie
             onFollowAudio = followAudio,
             initialReadingOffset = state.initialReadingOffset,
             onReadingOffsetChanged = viewModel::onReadingOffsetChanged,
-            translatedSentences = state.autoTranslation.translatedSentences,
+            translations = state.autoTranslation.translations,
+            parallelText = state.autoTranslation.mode,
+            layoutRevision = state.autoTranslation.layoutRevision,
+            revealedEnd = state.revealedEnd,
             onPageVisible = viewModel::onPageVisible,
             allowManualTurn = viewModel::allowManualTurn,
             selectionClearGeneration = model.clearGeneration,

@@ -8,20 +8,32 @@ struct ReaderTextSelection: Equatable {
     let range: NSRange
     let segment: Int?
     let context: SelectionContext?
-    /// The saved auto-translation of the sentence around the selection, if any.
-    var sentence: ReaderSentenceTranslation? = nil
+    /// The sentence around the selection, with its automatic translation when one is saved.
+    var sentence: ReaderSentence? = nil
 }
 
-struct ReaderSentenceTranslation: Equatable {
+struct ReaderSentence: Equatable {
     let text: String
     let range: NSRange
     let segment: Int?
     let context: SelectionContext?
-    let translation: String
+    let translation: String?
 
     var selection: ReaderTextSelection {
         ReaderTextSelection(text: text, range: range, segment: segment, context: context)
     }
+
+    /// Questions go to the server with the sentence; an oversized one cannot be asked about.
+    var canAsk: Bool { text.utf16.count <= SentenceQuestionInput.maximumSentenceUTF16 }
+}
+
+/// A sentence the reader wants to ask about, with the phrase they had selected in it.
+struct SentenceQuestionRequest: Identifiable {
+    let id = UUID()
+    let sentence: ReaderSentence
+    /// `nil` when the selection is the whole sentence.
+    let selectedText: String?
+    let preview: SelectionTranslationPreview
 }
 
 /// Selection state shared by the transcript (which selects) and the dock
@@ -37,6 +49,7 @@ struct ReaderSentenceTranslation: Equatable {
     /// Incremented to tell the text views to drop their selection.
     private(set) var clearGeneration = 0
     var sheetPreview: SelectionTranslationPreview?
+    var question: SentenceQuestionRequest?
     var toast: Toast?
     var showsTranslationSettings = false
     var translationCache = SelectionTranslationCache()
@@ -55,6 +68,7 @@ struct ReaderSentenceTranslation: Equatable {
     func reset() {
         clear()
         sheetPreview = nil
+        question = nil
         translationCache = SelectionTranslationCache()
     }
 }
@@ -99,6 +113,7 @@ private struct ReaderSelectionDockModifier: ViewModifier {
             .sheet(item: $model.sheetPreview) {
                 SelectionTranslationView(coordinator: model.translationCache.coordinator(for: $0))
             }
+            .sheet(item: $model.question) { SentenceQuestionView(request: $0, model: model) }
             .sheet(isPresented: $model.showsTranslationSettings) {
                 NavigationStack {
                     TranslationHelpView()
@@ -148,6 +163,13 @@ private struct ReaderSelectionDock: View {
                             .font(.caption)
                             .foregroundStyle(Theme.textSecondary)
                     }
+                    if let sentence = selection.sentence?.translation, sentence != quickTranslation {
+                        Text(sentence)
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(2)
+                            .accessibilityIdentifier("reader.selection.sentence-translation")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
@@ -177,8 +199,12 @@ private struct ReaderSelectionDock: View {
             .accessibilityIdentifier("reader.selection.add")
             .tourStep(.add)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { secondaryActions }
-                VStack(alignment: .leading, spacing: 8) { secondaryActions }
+                HStack(spacing: 8) { translationActions; sentenceActions }
+                // Two rows: what the selection does, then what its sentence does.
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { translationActions }
+                    HStack(spacing: 8) { sentenceActions }
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -197,7 +223,7 @@ private struct ReaderSelectionDock: View {
         .onDisappear { stopAudio() }
     }
 
-    @ViewBuilder private var secondaryActions: some View {
+    @ViewBuilder private var translationActions: some View {
         Button(action: explain) {
             Label("Explain", systemImage: "text.magnifyingglass").lineLimit(1)
         }
@@ -215,7 +241,10 @@ private struct ReaderSelectionDock: View {
             .accessibilityIdentifier("reader.selection.listen")
             .tourStep(.listen)
         }
-        if let sentence = selection.sentence {
+    }
+
+    @ViewBuilder private var sentenceActions: some View {
+        if let sentence = selection.sentence, sentence.translation != nil {
             Button { openSentence(sentence) } label: {
                 Label("Sentence", systemImage: "text.quote").lineLimit(1)
             }
@@ -223,6 +252,15 @@ private struct ReaderSelectionDock: View {
             .accessibilityLabel(Text("Sentence translation"))
             .accessibilityIdentifier("reader.selection.sentence")
             .tourStep(.sentence)
+        }
+        if let sentence = selection.sentence, sentence.canAsk {
+            Button { ask(sentence) } label: {
+                Label("Ask", systemImage: "questionmark.bubble").lineLimit(1)
+            }
+            .nativeSecondaryAction()
+            .disabled(preview == nil)
+            .accessibilityLabel(Text("Ask about the sentence"))
+            .accessibilityIdentifier("reader.selection.ask")
         }
         Button {
             UIPasteboard.general.string = selection.text
@@ -290,11 +328,19 @@ private struct ReaderSelectionDock: View {
         model.sheetPreview = preview
     }
 
-    private func openSentence(_ sentence: ReaderSentenceTranslation) {
+    private func openSentence(_ sentence: ReaderSentence) {
         guard var preview = makePreview(sentence.selection) else { return }
         stopAudio()
         preview.cachedTranslation = sentence.translation
         model.sheetPreview = preview
+    }
+
+    private func ask(_ sentence: ReaderSentence) {
+        guard var preview = makePreview(sentence.selection) else { return }
+        stopAudio()
+        preview.cachedTranslation = sentence.translation
+        let whole = selection.range == sentence.range
+        model.question = SentenceQuestionRequest(sentence: sentence, selectedText: whole ? nil : selection.text, preview: preview)
     }
 
     private func toggleAudio(_ source: PhraseAudioSource) {

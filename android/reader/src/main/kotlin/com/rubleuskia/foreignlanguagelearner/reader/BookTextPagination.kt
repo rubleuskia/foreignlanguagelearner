@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.reader
 
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.GraphemeBoundaries
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -28,6 +29,15 @@ fun interface PageMeasurer {
 object BookTextPagination {
     /** Characters laid out in one measurement; a chunk grows by doubling only when it fits entirely. */
     const val CHUNK_LENGTH = 8_192
+
+    /** "Translate ahead" asks for this many pages after the visible one. */
+    const val LOOKAHEAD_PAGES = 3
+
+    /** The ranges of the pages after [index], at most [LOOKAHEAD_PAGES]. */
+    fun lookahead(pages: List<Utf16Range>, index: Int): List<Utf16Range> {
+        if (index < 0 || index >= pages.size - 1) return emptyList()
+        return pages.subList(index + 1, minOf(pages.size, index + 1 + LOOKAHEAD_PAGES))
+    }
 
     /** Timed cues, or sentences from the ICU break iterator for untimed text (`NLTokenizer(unit: .sentence)`). */
     fun phrases(text: ReaderText, language: String = ""): List<Utf16Range> {
@@ -124,7 +134,10 @@ object ReaderGraphemes {
     }
 }
 
-/** Pages are laid out once per text, page box and text size; the key tells the pager when to start over. */
+/**
+ * Pages are laid out once per text, page box, text size and parallel text layout; the key tells the pager when to
+ * start over. `layoutRevision` is the host's counter of translation arrivals that change page breaks.
+ */
 data class PageLayoutKey(
     val text: String,
     val timed: Boolean,
@@ -132,4 +145,6 @@ data class PageLayoutKey(
     val heightPx: Int,
     val fontScale: Double,
     val density: Float,
+    val mode: ParallelTextMode = ParallelTextMode.OFF,
+    val layoutRevision: Int = 0,
 )

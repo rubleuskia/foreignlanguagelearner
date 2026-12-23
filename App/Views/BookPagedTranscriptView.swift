@@ -22,10 +22,13 @@ enum BookTextPagination {
             .replacingOccurrences(of: "\n", with: " ")
     }
 
+    /// With a `plan`, the pages keep room for the translations the plan describes: the same delegate
+    /// that reserves the space on the page reserves it here, so breaks and drawing agree.
     nonisolated static func ranges(text: String, size: CGSize, scale: Double,
-                                   category: String, phrases: [NSRange] = []) throws -> [NSRange] {
+                                   category: String, phrases: [NSRange] = [],
+                                   plan: ParallelTextPlan? = nil) throws -> [NSRange] {
         let margin = max(24, (size.width - 680) / 2)
-        let available = CGSize(width: size.width - margin * 2, height: size.height - 32)
+        let available = CGSize(width: plan?.geometry.textWidth ?? (size.width - margin * 2), height: size.height - 32)
         guard available.width > 10, available.height > 10 else { return [] }
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(rawValue: category))
         let attributes: [NSAttributedString.Key: Any] = [
@@ -45,12 +48,15 @@ enum BookTextPagination {
                     NSRange(location: offset, length: count))
                 let storage = NSTextStorage(string: source.substring(with: chunk), attributes: attributes)
                 let manager = NSLayoutManager()
+                let spacing = plan.map { ParallelTextSpacing(plan: $0, base: chunk.location) }
+                manager.delegate = spacing
                 let container = NSTextContainer(size: available)
                 storage.addLayoutManager(manager)
                 manager.addTextContainer(container)
                 manager.ensureLayout(for: container)
                 let glyphs = manager.glyphRange(for: container)
                 consumed = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil).length
+                withExtendedLifetime(spacing) {}
                 if consumed < chunk.length || NSMaxRange(chunk) == source.length { break }
                 count = min(count * 2, source.length - offset)
             } while true
@@ -109,6 +115,9 @@ struct BookPagedTranscriptView: View {
     @State private var readingOffset = 0
     @State private var sourceText: String?
     @State private var layoutRevision = 0
+    @State private var plan: ParallelTextPlan?
+    /// "Audio first": the document offset the narrator has reached during this visit.
+    @State private var revealedEnd: Int?
 
     private struct LayoutKey: Equatable {
         let text: String
@@ -116,16 +125,23 @@ struct BookPagedTranscriptView: View {
         let size: CGSize
         let scale: Double
         let category: ContentSizeCategory
+        let mode: ParallelTextMode
+        /// The coordinator's layout revision; only matters while translations take space on the page.
+        let translations: Int
     }
+
+    private var isTimed: Bool { reader.document.segments.contains { $0.start != nil } }
 
     var body: some View {
         GeometryReader { geometry in
-            let showsFollow = onFollowAudio != nil && reader.document.segments.contains { $0.start != nil }
+            let showsFollow = onFollowAudio != nil && isTimed
             let footerHeight: CGFloat = showsFollow && verticalSizeClass != .compact ? 68 : 24
             let pageSize = CGSize(width: geometry.size.width, height: max(0, geometry.size.height - footerHeight))
-            let key = LayoutKey(text: reader.document.text,
-                                timed: reader.document.segments.contains { $0.start != nil },
-                                size: pageSize, scale: reader.fontScale, category: sizeCategory)
+            let mode = (reader.autoTranslation?.mode ?? .off).effective(forWidth: pageSize.width)
+            let key = LayoutKey(text: reader.document.text, timed: isTimed,
+                                size: pageSize, scale: reader.fontScale, category: sizeCategory,
+                                mode: mode.drawsOnPage ? mode : .off,
+                                translations: mode.drawsOnPage ? reader.autoTranslation?.layoutRevision ?? 0 : 0)
             VStack(spacing: 0) {
                 if pages.isEmpty || sourceText != reader.document.text {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -135,7 +151,8 @@ struct BookPagedTranscriptView: View {
                             index: reader.vocabularyIndex.map(ObjectIdentifier.init),
                             follow: reader.followGeneration, following: reader.following,
                             underline: reader.differentiateWithoutColor,
-                            translations: reader.autoTranslation?.revision ?? 0),
+                            translations: reader.autoTranslation?.revision ?? 0,
+                            reveal: revealedEnd),
                         makePage: { pageView($0) },
                         onManualStart: { reader.following = false },
                         onSelection: { move(to: $0) },
@@ -185,29 +202,47 @@ struct BookPagedTranscriptView: View {
                 }
             }
             .task(id: key) {
-                let text = BookTextPagination.readingText(reader.document)
+                let reading = BookTextPagination.readingText(reader.document)
                 let category = uiCategory.rawValue
                 let document = reader.document
-                let work = Task.detached(priority: .userInitiated) {
-                    try BookTextPagination.ranges(text: text, size: key.size,
-                                                  scale: key.scale, category: category,
-                                                  phrases: BookTextPagination.phrases(in: document))
+                let translations = reader.autoTranslation?.translations ?? []
+                let work = Task.detached(priority: .userInitiated) { () throws -> (ranges: [NSRange], text: String, plan: ParallelTextPlan?) in
+                    guard key.mode.drawsOnPage else {
+                        let ranges = try BookTextPagination.ranges(text: reading, size: key.size, scale: key.scale, category: category,
+                                                                  phrases: BookTextPagination.phrases(in: document))
+                        return (ranges, reading, nil)
+                    }
+                    // Every sentence is its own paragraph, with its translation under or beside it; a
+                    // sentence never straddles a page, so its translation is never split from it.
+                    let sentences = BookSentenceRanges.ranges(in: reading)
+                    let text = ParallelTextPlan.displayText(reading, sentences: sentences)
+                    let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(rawValue: category))
+                    let plan = ParallelTextPlan(mode: key.mode, translations: translations, width: key.size.width,
+                                                traits: traits, scale: key.scale)
+                    let ranges = try BookTextPagination.ranges(text: text, size: key.size, scale: key.scale, category: category,
+                                                              phrases: sentences, plan: plan)
+                    return (ranges, text, plan)
                 }
                 do {
                     let result = try await withTaskCancellationHandler(operation: { try await work.value },
                                                                        onCancel: { work.cancel() })
                     try Task.checkCancellation()
-                    if sourceText != key.text { readingOffset = reader.initialReadingOffset ?? 0 }
-                    displayedText = text
+                    if sourceText != key.text {
+                        readingOffset = reader.initialReadingOffset ?? 0
+                        revealedEnd = nil
+                    }
+                    displayedText = result.text
+                    plan = result.plan
                     sourceText = key.text
-                    pages = result
-                    page = BookTextPagination.page(containing: readingOffset, ranges: result)
+                    pages = result.ranges
+                    page = BookTextPagination.page(containing: readingOffset, ranges: result.ranges)
+                    updateReveal()
                     followAudio()
                     layoutRevision += 1
                     announceVisiblePage()
                 } catch { /* A newer document or geometry superseded this layout. */ }
             }
-            .onChange(of: reader.activeSegment) { _, _ in followAudio() }
+            .onChange(of: reader.activeSegment) { _, _ in updateReveal(); followAudio() }
             .onChange(of: reader.followGeneration) { _, _ in followAudio(force: true) }
             .onChange(of: reader.following) { _, value in if value { followAudio(force: true) } }
         }
@@ -219,6 +254,17 @@ struct BookPagedTranscriptView: View {
             .opacity(reader.following ? 0 : 1)
             .allowsHitTesting(!reader.following)
             .accessibilityHidden(reader.following)
+    }
+
+    /// The narrator reveals translations as the audio advances; without audio, or with the option off,
+    /// every translation shows at once.
+    private func updateReveal() {
+        guard plan != nil, isTimed, reader.autoTranslation?.options.audioFirst == true else {
+            revealedEnd = nil
+            return
+        }
+        let reached = reader.activeSegment.flatMap { reader.document.ranges.indices.contains($0) ? NSMaxRange(reader.document.ranges[$0]) : nil } ?? 0
+        revealedEnd = max(revealedEnd ?? 0, reached)
     }
 
     private func pageView(_ index: Int) -> TranscriptTextView {
@@ -247,7 +293,8 @@ struct BookPagedTranscriptView: View {
                 guard overlap.length > 0 else { return nil }
                 return TranslatedBookSentence(range: NSRange(location: overlap.location - range.location, length: overlap.length),
                                               text: sentence.text, translation: sentence.translation)
-            })
+            },
+            parallel: plan.map { ParallelTextPage(plan: $0, base: range.location, revealedEnd: revealedEnd) })
     }
 
     private func move(to destination: Int) {
@@ -262,7 +309,8 @@ struct BookPagedTranscriptView: View {
 
     private func announceVisiblePage(newVisit: Bool = false) {
         guard pages.indices.contains(page), sourceText == reader.document.text else { return }
-        reader.onPageVisible?(pages[page], newVisit)
+        let ahead = Array(pages[(page + 1)..<min(pages.count, page + 1 + ParallelTextSettings.prefetchPages)])
+        reader.onPageVisible?(pages[page], newVisit, ahead)
     }
 
     private func followAudio(force: Bool = false) {

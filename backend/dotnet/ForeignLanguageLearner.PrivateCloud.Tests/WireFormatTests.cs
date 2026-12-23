@@ -60,6 +60,29 @@ public sealed class WireFormatTests
     }
 
     [Fact]
+    public void SentenceQuestionsCarryTheDailyQuotaAfterTheResult()
+    {
+        var record = new OperatorRequest
+        {
+            Id = "id", RequestId = "id", Owner = "owner", Fingerprint = "f", State = OperatorRequestState.Succeeded, CreatedAt = 0, DeleteAfter = 10,
+            ResultJson = """{"answer":"Форма прошедшего времени."}""", TrialKey = "person", QuestionCounter = "askday:20758:person",
+        };
+        var view = OperatorRepository.Public(record, 1) with { QuestionQuota = new QuestionQuota(30, 12, 18) };
+        Assert.Equal("""{"schema_version":1,"request_id":"id","state":"succeeded","result":{"answer":"\u0424\u043E\u0440\u043C\u0430 \u043F\u0440\u043E\u0448\u0435\u0434\u0448\u0435\u0433\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438."},"question_quota":{"limit":30,"used":12,"remaining":18}}""",
+            PrivateCloudJson.Serialize(view));
+        // A question that did not succeed still reports the quota, after its unit was given back; other kinds omit the field.
+        Assert.Equal("""{"schema_version":1,"request_id":"id","state":"failed","question_quota":{"limit":30,"used":11,"remaining":19}}""",
+            PrivateCloudJson.Serialize(OperatorRepository.Public(record with { State = OperatorRequestState.Failed, ResultJson = "null" }, 1)
+                with { QuestionQuota = new QuestionQuota(30, 11, 19) }));
+        Assert.Equal("""{"schema_version":1,"request_id":"id","state":"running"}""",
+            PrivateCloudJson.Serialize(OperatorRepository.Public(record with { State = OperatorRequestState.Running, QuestionCounter = null }, 1)));
+        // The stored record keeps the counter id next to the trial key and omits it for other kinds.
+        var item = CloudDynamo.Item(record, PrivateCloudJson.Storage);
+        Assert.Equal("askday:20758:person", item["question_counter"].S);
+        Assert.False(CloudDynamo.Item(record with { QuestionCounter = null }, PrivateCloudJson.Storage).ContainsKey("question_counter"));
+    }
+
+    [Fact]
     public void BookJobsPublishOnlyTheirPublicFields()
     {
         var job = new BookJob

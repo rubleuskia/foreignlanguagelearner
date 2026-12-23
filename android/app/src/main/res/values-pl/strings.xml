@@ -27,6 +27,7 @@
     <string name="add_text_from_the_menu_to_read_and_save_phrases">Dodaj tekst z menu ⋮, aby czytać i zapisywać frazy.</string>
     <string name="add_text_optional">Dodaj tekst (opcjonalnie)</string>
     <string name="add_to_dictionary">Dodaj do słownika</string>
+    <string name="add_to_dictionary_with_audio">Do słownika z audio</string>
     <string name="add_to_library">Dodaj do biblioteki</string>
     <string name="add_txt_an_audio_file_audio_tracks_in_a_zip_or_a_complete">Dodaj TXT, plik audio, ścieżki audio w ZIP lub kompletny pakiet książki. Możesz czytać sam tekst albo słuchać samego audio.</string>
     <string name="add_your_own_book">Dodaj własną książkę</string>
@@ -50,10 +51,14 @@
     <string name="already_in_library">Już w bibliotece</string>
     <string name="already_studied">Już przerobione</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Inna analiza kontekstu czeka już w kolejce. Spróbuj ponownie po jej zakończeniu.</string>
+    <string name="answer_saved">Odpowiedź zapisana</string>
+    <string name="answered_by_the_app_server">Odpowiedź przez serwer aplikacji</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zaloguj się, aby uzyskać tłumaczenie kontekstowe, lub wpisz własne.</string>
     <string name="apply">Zastosuj</string>
     <string name="apply_shift">Zastosuj przesunięcie</string>
     <string name="artifacts_uploaded">Pliki przesłane</string>
+    <string name="ask">Zapytaj</string>
+    <string name="ask_about_the_sentence">Zapytaj o zdanie</string>
     <string name="audio_76c2dc5e">Audio: %1$s</string>
     <string name="audio_acdac205">Audio</string>
     <string name="audio_and_text_must_match_this_book_track_identities_and">Audio i tekst muszą pasować do tej książki. Identyfikatory ścieżek i ręczne granice audio zostaną zachowane; stare powiązania fraz z napisami zostaną usunięte, bo podział napisów może się zmienić.</string>
@@ -64,6 +69,7 @@
     <string name="audio_end">Koniec audio</string>
     <string name="audio_file">Plik audio</string>
     <string name="audio_files_are_not_included_saved_audio_links_work_only">Pliki audio nie są dołączone. Zapisane odnośniki do audio działają, dopóki książka źródłowa jest dostępna na tym urządzeniu.</string>
+    <string name="audio_first">Najpierw dźwięk</string>
     <string name="audio_fragment">Fragment audio</string>
     <string name="audio_only">Tylko audio</string>
     <string name="audio_or_video_with_srt_vtt_subtitles">Audio lub wideo z napisami SRT / VTT</string>
@@ -246,6 +252,7 @@
     <string name="d_new_unique_words_will_become_studied_this_cannot_be">Nowe przerobione formy słów: %1$d. %2$sTej czynności nie można cofnąć. Język książki zostanie zablokowany.</string>
     <string name="d_of_d">%1$d z %2$d</string>
     <string name="d_of_d_answered">Odpowiedzi: %1$d z %2$d</string>
+    <string name="d_of_d_questions_left_today">zostało %1$d z %2$d pytań dzisiaj</string>
     <string name="d_of_d_remembered_on_the_first_try">Za pierwszym razem: %1$d z %2$d</string>
     <string name="d_of_d_understood_by_ear">Zrozumiane ze słuchu: %1$d z %2$d</string>
     <string name="d_parts_d_transcript_segments">Części: %1$d · Fragmenty tekstu: %2$d</string>
@@ -339,6 +346,7 @@
     <string name="google_account">Konto Google</string>
     <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Logowanie przez Google jest chwilowo niedostępne. Spróbuj ponownie.</string>
     <string name="got_it">Rozumiem</string>
+    <string name="grammar">Gramatyka</string>
     <string name="green_marks_days_with_reading_listening_or_phrase_practice">Na zielono zaznaczono dni z czytaniem, słuchaniem lub ćwiczeniem fraz.</string>
     <string name="guest">Gość</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Posłuchaj dokładnie tej frazy z nagrania.</string>
@@ -466,6 +474,7 @@
     <string name="new_words_by_day">Nowe słowa według dni</string>
     <string name="new_words_d">Nowe słowa: %1$d</string>
     <string name="next">Dalej</string>
+    <string name="next_3_pages_wi_fi_only">Następne 3 strony, tylko przez Wi‑Fi</string>
     <string name="next_page">Następna strona</string>
     <string name="next_period">Następny okres</string>
     <string name="next_phrase_ready_in">Następna fraza będzie dostępna za %1$s</string>
@@ -508,9 +517,12 @@
     <string name="nothing_to_repeat_now_next_phrase_in">Na razie nie ma nic do powtórki. Następna fraza za %1$s.</string>
     <string name="novels">Powieści</string>
     <string name="now_tap_a_word">Teraz stuknij słowo</string>
+    <string name="off">Wyłączony</string>
     <string name="ok">OK</string>
     <string name="on_device_apple_translation">Na urządzeniu · Apple Translation</string>
+    <string name="on_tap">Po dotknięciu zdania</string>
     <string name="one_audio_file">Jeden plik audio</string>
+    <string name="only_sentences_with_new_words">Tylko zdania z nowymi słowami</string>
     <string name="open_a_book_in_library_tap_a_word_then_choose_add_to">Otwórz książkę w Bibliotece, stuknij słowo i wybierz „Dodaj do słownika”. Książka bez audio też się nada.</string>
     <string name="open_book">Otwórz książkę</string>
     <string name="open_full_text_to_read_the_book_without_synchronized_timing">Otwórz pełny tekst, aby czytać bez synchronizacji z audio.</string>
@@ -527,8 +539,10 @@
     <string name="original">Oryginał</string>
     <string name="original_exam_papers_with_interactive_tasks_and_recordings">Oryginalne egzaminy z interaktywnymi zadaniami i nagraniami.</string>
     <string name="original_order">Kolejność oryginalna</string>
+    <string name="other_meanings">Inne znaczenia</string>
     <string name="other_works">Inne utwory</string>
     <string name="overall_translation">Tłumaczenie całej frazy</string>
+    <string name="parallel_text">Tekst równoległy</string>
     <string name="part_d_of_d">Część %1$d z %2$d</string>
     <string name="part_of">Część zbioru: %1$s</string>
     <string name="partly_synchronized">Częściowo zsynchronizowano</string>
@@ -677,6 +691,7 @@
     <string name="save_a_few_more_translated_phrases_to_listen_offline_or_set">Zapisz jeszcze kilka fraz z tłumaczeniem, aby słuchać offline, lub skonfiguruj tłumaczenie kontekstowe.</string>
     <string name="save_a_phrase_from_a_book_and_add_a_russian_translation_to">Aby zacząć, zapisz frazę z książki i dodaj rosyjskie tłumaczenie.</string>
     <string name="save_and_close">Zapisz i zamknij</string>
+    <string name="save_answer">Zapisz odpowiedź</string>
     <string name="save_changes">Zapisz zmiany</string>
     <string name="save_cooldowns">Zapisz przerwy</string>
     <string name="save_meaning_and_note">Zapisz znaczenie i notatkę</string>
@@ -688,11 +703,13 @@
     <string name="saved_reading_position">Zapisana pozycja czytania</string>
     <string name="saved_word_explanations">Zapisane objaśnienia słów</string>
     <string name="saving_synchronized_book">Zapisywanie gotowej książki</string>
+    <string name="say_it_simpler">Powiedz prościej</string>
     <string name="search_by_title_or_author">Szukaj po tytule lub autorze</string>
     <string name="search_exams">Szukaj egzaminów</string>
     <string name="search_library">Szukaj w bibliotece</string>
     <string name="seconds">Sekundy</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Wybierz krótszą frazę lub zmniejsz kontekst.</string>
+    <string name="selected">Zaznaczono: %1$s</string>
     <string name="selected_size">Wybrany rozmiar</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_286ca01e">Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI. Aby z tego korzystać, zaloguj się przez Google na górze Ustawień.</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI.</string>
@@ -708,6 +725,7 @@
     <string name="share">Udostępnij</string>
     <string name="share_of_saved_phrases_in_this_language">Udział zapisanych fraz w tym języku</string>
     <string name="short_stories">Opowiadania</string>
+    <string name="shorten_the_question">Skróć pytanie.</string>
     <string name="show">Pokaż</string>
     <string name="show_or_hide_a_detailed_explanation_and_example_sentences">Pokaż lub ukryj szczegółowe objaśnienie i przykładowe zdania</string>
     <string name="show_the_whole_passage">Pokaż cały fragment</string>
@@ -825,6 +843,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Przesyłanie nie zostało ukończone. Prześlij pliki ponownie.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Przesłany plik nie przeszedł weryfikacji. Prześlij go ponownie.</string>
     <string name="the_video_streams_from_youtube_the_transcript_is_saved_on">Wideo jest odtwarzane z YouTube. Tekst jest zapisywany na tym urządzeniu. Do oglądania potrzebny jest internet.</string>
+    <string name="thinking">Myślę…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">To konto nie ma dostępu do tłumaczenia kontekstowego.</string>
     <string name="this_account_s_data_stays_on_this_device_and_returns_when">Dane tego konta zostaną na urządzeniu i wrócą po ponownym zalogowaniu. Aplikacja pokaże dane gościa.</string>
@@ -862,6 +881,7 @@
     <string name="transcript_must_be_nonempty_and_smaller_than_10_mb">Transkrypcja nie może być pusta i musi mieć mniej niż 10 MB.</string>
     <string name="transcript_unavailable">Transkrypcja niedostępna</string>
     <string name="translate_again">Przetłumacz ponownie</string>
+    <string name="translate_ahead">Tłumacz z wyprzedzeniem</string>
     <string name="translate_in_context">Przetłumacz w kontekście</string>
     <string name="translate_now">Przetłumacz teraz</string>
     <string name="translate_the_sentence">Tłumaczenie zdania</string>
@@ -879,12 +899,14 @@
     <string name="translation_queued">Tłumaczenie w kolejce</string>
     <string name="translation_updates">Zaktualizowane tłumaczenia</string>
     <string name="translation_will_appear_later">Tłumaczenie pojawi się później</string>
-    <string name="translations_are_still_running_wait_until_they_finish_or">Tłumaczenia wciąż trwają. Poczekaj na ich zakończenie lub wyłącz autotłumaczenie, aby przewrócić stronę.</string>
+    <string name="translations_are_still_running_wait_until_they_finish_or">Tłumaczenia wciąż trwają. Poczekaj na ich zakończenie lub wyłącz tekst równoległy, aby przewrócić stronę.</string>
     <string name="translations_in_progress">Trwa tłumaczenie</string>
     <string name="translations_only">Tylko tłumaczenia</string>
     <string name="try_another_search">Spróbuj innego zapytania.</string>
+    <string name="two_columns">Dwie kolumny</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio · gotowy ZIP do 100 MB</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Wpisz tłumaczenie samodzielnie na stronie frazy. Fraza od razu trafi do ćwiczeń.</string>
+    <string name="under_the_sentence">Pod zdaniem</string>
     <string name="undo">Cofnij</string>
     <string name="unfinished_round">Niedokończona runda</string>
     <string name="unique_word_forms_d">Unikalne formy słów: %1$d</string>
@@ -924,6 +946,7 @@
     <string name="what_is_wrong">Co jest nie tak?</string>
     <string name="what_moved_forward">Co poszło do przodu</string>
     <string name="whole_phrase">Cała fraza</string>
+    <string name="why_this_form">Dlaczego taka forma?</string>
     <string name="without_synchronization">Bez synchronizacji</string>
     <string name="word_explanations">Objaśnienia słów</string>
     <string name="word_statistics_require_book_text">Statystyki słów wymagają tekstu książki.</string>
@@ -938,6 +961,7 @@
     <string name="you_can_also_open_a_video_in_safari_enable_subtitles_and">Możesz też otworzyć wideo w Safari, włączyć napisy i udostępnić je do Language Learner.</string>
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.</string>
+    <string name="you_have_used_today_s_questions_more_tomorrow">Wykorzystano dzisiejsze pytania. Jutro będą nowe.</string>
     <string name="your_answer">twoja odpowiedź</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Twoje odpowiedzi i poziomy słów zostały zapisane. Możesz dokończyć tę rundę później.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.</string>
@@ -946,6 +970,7 @@
     <string name="your_interpretation">Twoja interpretacja</string>
     <string name="your_library_is_empty">Twoja biblioteka jest pusta</string>
     <string name="your_personal_dictionary">Twój osobisty słownik</string>
+    <string name="your_question_about_this_sentence">Twoje pytanie o to zdanie</string>
     <string name="youtube_actions">Działania YouTube</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube nie zwrócił napisów. Włącz napisy i spróbuj ponownie.</string>
     <string name="youtube_synchronized">YouTube · Zsynchronizowano</string>

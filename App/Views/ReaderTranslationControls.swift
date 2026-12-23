@@ -1,13 +1,18 @@
 import SwiftUI
 
 /// The reader's top bar is one row: back, title and a single "Aa" menu for how
-/// the page looks — text size, layout, new-word marks and automatic sentence
-/// translation. Readers without a translation coordinator get text size only.
+/// the page looks — text size, layout, new-word marks and the parallel text
+/// (automatic sentence translations). Readers without a translation coordinator get text size only.
 struct ReaderDisplayMenu: View {
     var translation: BookAutoTranslationCoordinator?
     @AppStorage("reader.font-scale") private var scale = 1.0
     @AppStorage("reader.highlight-new-words") private var highlights = true
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
+    @AppStorage(ParallelTextSettings.onlyNewWordsKey) private var onlyNewWords = true
+    @AppStorage(ParallelTextSettings.audioFirstKey) private var audioFirst = true
+    @AppStorage(ParallelTextSettings.prefetchKey) private var prefetch = false
+
+    private var pagesLayout: Bool { layout == ReaderTextLayout.pages.rawValue }
 
     var body: some View {
         Menu {
@@ -33,11 +38,34 @@ struct ReaderDisplayMenu: View {
                 Section {
                     Toggle("New words", systemImage: "highlighter", isOn: $highlights)
                         .accessibilityIdentifier("reader.new-words")
-                    Toggle("Auto translate", systemImage: "translate",
-                           isOn: Binding(get: { translation.enabled }, set: { translation.setEnabled($0) }))
-                        .disabled(layout != ReaderTextLayout.pages.rawValue)
-                        .accessibilityIdentifier("reader.auto-translate")
                 }
+                Section {
+                    Picker("Parallel text", selection: Binding(get: { translation.mode }, set: { translation.setMode($0) })) {
+                        ForEach(ParallelTextMode.allCases, id: \.self) { mode in
+                            Label(AppLanguage.text(mode.title), systemImage: mode.systemImage)
+                                .tag(mode)
+                                .accessibilityIdentifier("reader.parallel-text.\(mode.rawValue)")
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .disabled(!pagesLayout)
+                } header: {
+                    Text("Parallel text")
+                }
+                Section {
+                    Toggle("Only sentences with new words", systemImage: "sparkles", isOn: $onlyNewWords)
+                        .accessibilityIdentifier("reader.parallel-text.only-new-words")
+                    Toggle("Audio first", systemImage: "waveform", isOn: $audioFirst)
+                        .accessibilityIdentifier("reader.parallel-text.audio-first")
+                    Toggle(isOn: $prefetch) {
+                        Label {
+                            Text("Translate ahead")
+                            Text("Next 3 pages, Wi‑Fi only")
+                        } icon: { Image(systemName: "arrow.right.doc.on.clipboard") }
+                    }
+                    .accessibilityIdentifier("reader.parallel-text.prefetch")
+                }
+                .disabled(!pagesLayout)
             }
         } label: {
             Text(verbatim: "Aa").font(Theme.serif(.title3, weight: .medium))
@@ -46,6 +74,13 @@ struct ReaderDisplayMenu: View {
         .accessibilityLabel("Reading options")
         .accessibilityValue(scale.formatted(.percent.precision(.fractionLength(0))))
         .accessibilityIdentifier("reader.options")
+        .onChange(of: onlyNewWords) { _, _ in pushOptions() }
+        .onChange(of: audioFirst) { _, _ in pushOptions() }
+        .onChange(of: prefetch) { _, _ in pushOptions() }
+    }
+
+    private func pushOptions() {
+        translation?.setOptions(.init(onlyNewWords: onlyNewWords, audioFirst: audioFirst, prefetch: prefetch))
     }
 }
 

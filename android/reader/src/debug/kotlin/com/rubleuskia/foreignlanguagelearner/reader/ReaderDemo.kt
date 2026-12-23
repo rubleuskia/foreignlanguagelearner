@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
@@ -39,14 +41,19 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
     var fontScale by remember { mutableStateOf(ReaderFontScale.DEFAULT) }
     var layout by remember { mutableStateOf(ReaderTextLayout.PAGES) }
     var showsNewWords by remember { mutableStateOf(true) }
-    var autoTranslate by remember { mutableStateOf(false) }
+    var parallelText by remember { mutableStateOf(ParallelTextMode.OFF) }
+    var onlyNewWords by remember { mutableStateOf(true) }
+    var audioFirst by remember { mutableStateOf(true) }
+    var prefetch by remember { mutableStateOf(false) }
     var activeCue by remember { mutableStateOf<Int?>(null) }
     var following by remember { mutableStateOf(true) }
     var followGeneration by remember { mutableIntStateOf(0) }
     var readingOffset by remember { mutableStateOf<Int?>(null) }
     var playing by remember { mutableStateOf(false) }
     var inDictionary by remember { mutableStateOf(false) }
-    val translated = remember(text) { listOf(text.cues[2], text.cues[5]) }
+    val translated = remember(text) {
+        BookSentenceRanges.ranges(text.text).take(DEMO_TRANSLATED).map { TranslatedSentence(it, "Перевод предложения") }
+    }
 
     LaunchedEffect(playing) {
         while (playing) {
@@ -70,8 +77,19 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
                 },
                 showsNewWords = showsNewWords,
                 onShowsNewWordsChange = { showsNewWords = it },
-                autoTranslate = autoTranslate,
-                onAutoTranslateChange = { autoTranslate = it },
+                parallelText = ParallelTextOptions(
+                    parallelText,
+                    onlyNewWords,
+                    audioFirst,
+                    prefetch,
+                    allowsColumns = true,
+                ),
+                parallelTextCallbacks = ParallelTextCallbacks(
+                    onModeChange = { parallelText = it },
+                    onOnlyNewWordsChange = { onlyNewWords = it },
+                    onAudioFirstChange = { audioFirst = it },
+                    onPrefetchChange = { prefetch = it },
+                ),
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -84,7 +102,8 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
                     text = text,
                     fontScale = fontScale,
                     vocabulary = vocabulary,
-                    translatedSentences = if (autoTranslate) translated else emptyList(),
+                    translations = if (parallelText.translates) translated else emptyList(),
+                    parallelText = parallelText,
                     activeCue = activeCue,
                     following = following,
                     followGeneration = followGeneration,
@@ -100,7 +119,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
                     text = text,
                     fontScale = fontScale,
                     vocabulary = vocabulary,
-                    translatedSentences = if (autoTranslate) translated else emptyList(),
+                    translatedSentences = if (parallelText.translates) translated.map { it.range } else emptyList(),
                     activeCue = activeCue,
                     following = following,
                     followGeneration = followGeneration,
@@ -150,6 +169,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
 }
 
 private const val SAMPLE_CUES = 24
+private const val DEMO_TRANSLATED = 6
 private const val CUE_SECONDS = 2.5
 private const val CUE_LENGTH = 2.4
 

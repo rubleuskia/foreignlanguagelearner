@@ -7,6 +7,8 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequestBuilder
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisSubject
 import com.rubleuskia.foreignlanguagelearner.core.context.ListeningChoices
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
@@ -18,6 +20,7 @@ import com.rubleuskia.foreignlanguagelearner.network.diagnostics.DiagnosticLog
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -321,6 +324,106 @@ class AccountTranslationClientTest {
         assertError(ContextAnalysisError.INPUT_TOO_LARGE) { client().listeningChoices(long) }
         assertEquals(0, server.requestCount)
     }
+
+    // Sentence questions
+
+    @Test fun sentenceQuestionBodyIsExactContractAndTheReplyCarriesTheQuota() = runTest {
+        server.enqueue(
+            json(
+                """{"schema_version":1,"request_id":"request-1","state":"succeeded","result":{"answer":"Это дательный падеж."},""" +
+                    """"question_quota":{"limit":20,"used":3,"remaining":17}}""",
+            ),
+        )
+        val result = client().askSentence(question(SentenceQuestionKind.WHY_THIS_FORM, selected = "agitację"))
+        assertEquals("Это дательный падеж.", result.answer)
+        assertEquals(20, result.quota?.limit)
+        assertEquals(3, result.quota?.used)
+        assertEquals(17, result.quota?.remaining)
+        val sent = server.takeRequest()
+        assertEquals("/v1/sentence-questions", sent.path)
+        val body = jsonBody(sent)
+        assertEquals(
+            setOf(
+                "schema_version",
+                "sentence",
+                "selected_text",
+                "question_kind",
+                "question",
+                "source_language",
+                "target_language",
+            ),
+            body.keys,
+        )
+        assertEquals(1, body["schema_version"]!!.jsonPrimitive.content.toInt())
+        assertEquals("Prowadził agitację wyborczą.", body["sentence"]!!.jsonPrimitive.content)
+        assertEquals("agitację", body["selected_text"]!!.jsonPrimitive.content)
+        assertEquals("why_this_form", body["question_kind"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, body["question"])
+        assertEquals("pl", body["source_language"]!!.jsonPrimitive.content)
+        assertEquals("ru", body["target_language"]!!.jsonPrimitive.content)
+
+        server.enqueue(json(succeeded("""{"answer":"Проще: он агитировал."}""")))
+        val custom = client().askSentence(question(SentenceQuestionKind.CUSTOM, question = "Как сказать проще?"))
+        assertEquals("Проще: он агитировал.", custom.answer)
+        assertNull(custom.quota)
+        val customBody = jsonBody(server.takeRequest())
+        assertEquals(JsonNull, customBody["selected_text"])
+        assertEquals("custom", customBody["question_kind"]!!.jsonPrimitive.content)
+        assertEquals("Как сказать проще?", customBody["question"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun theDailyQuestionLimitMapsToQuestionLimitReached() = runTest {
+        server.enqueue(json(error("QUESTION_LIMIT_REACHED"), status = 429))
+        assertError(ContextAnalysisError.QUESTION_LIMIT_REACHED) {
+            client().askSentence(question(SentenceQuestionKind.GRAMMAR))
+        }
+        assertEquals(
+            "You have used today's questions. More tomorrow.",
+            ContextAnalysisError.QUESTION_LIMIT_REACHED.userMessage,
+        )
+        assertEquals(1, server.requestCount)
+        server.takeRequest()
+        server.enqueue(json(error("ADMISSION_UNAVAILABLE"), status = 429))
+        assertError(ContextAnalysisError.RATE_LIMITED) { client().askSentence(question(SentenceQuestionKind.GRAMMAR)) }
+    }
+
+    @Test fun invalidSentenceQuestionsAreRejectedBeforeAnyRequest() = runTest {
+        assertError(ContextAnalysisError.INPUT_TOO_LARGE, "long question") {
+            client().askSentence(question(SentenceQuestionKind.CUSTOM, question = "a".repeat(301)))
+        }
+        assertError(ContextAnalysisError.INVALID_CONTEXT, "why_this_form needs a selection") {
+            client().askSentence(question(SentenceQuestionKind.WHY_THIS_FORM))
+        }
+        assertError(ContextAnalysisError.INVALID_CONTEXT, "selection outside the sentence") {
+            client().askSentence(question(SentenceQuestionKind.OTHER_MEANINGS, selected = "kot"))
+        }
+        assertError(ContextAnalysisError.INVALID_CONTEXT, "question with a chip kind") {
+            client().askSentence(question(SentenceQuestionKind.GRAMMAR, question = "Dlaczego?"))
+        }
+        assertError(ContextAnalysisError.INVALID_CONTEXT, "custom without a question") {
+            client().askSentence(question(SentenceQuestionKind.CUSTOM))
+        }
+        assertError(ContextAnalysisError.INPUT_TOO_LARGE, "long sentence") {
+            client().askSentence(question(SentenceQuestionKind.SIMPLER).copy(sentence = "a".repeat(1_401)))
+        }
+        assertError(ContextAnalysisError.INVALID_LANGUAGE) {
+            client().askSentence(question(SentenceQuestionKind.SIMPLER).copy(sourceLanguage = "xx"))
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    private fun question(
+        kind: SentenceQuestionKind,
+        selected: String? = null,
+        question: String? = null,
+    ) = SentenceQuestionRequest(
+        sentence = "Prowadził agitację wyborczą.",
+        selectedText = selected,
+        kind = kind,
+        question = question,
+        sourceLanguage = "pl",
+        targetLanguage = "ru",
+    )
 
     // Helpers
 

@@ -42,7 +42,8 @@ internal sealed class HealthCheck
     {
         foreach (var (method, path) in new[]
         {
-            ("GET", "/v1/me"), ("POST", "/v1/context-analyses"), ("POST", "/v1/word-explanations"), ("GET", $"/v1/requests/{Guid.NewGuid():D}"),
+            ("GET", "/v1/me"), ("POST", "/v1/context-analyses"), ("POST", "/v1/word-explanations"), ("POST", "/v1/listening-choices"),
+            ("POST", "/v1/sentence-questions"), ("GET", $"/v1/requests/{Guid.NewGuid():D}"),
         })
             await Probe($"{method} {(path.StartsWith("/v1/requests/", StringComparison.Ordinal) ? "/v1/requests/{id}" : path)}: без входа",
                 path, 401, method, method == "POST" ? new EmptyRequest() : null);

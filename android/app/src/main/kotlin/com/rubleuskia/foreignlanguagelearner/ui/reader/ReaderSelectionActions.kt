@@ -13,11 +13,13 @@ import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -165,6 +167,19 @@ class ReaderSelectionActions(
         val active = player ?: phrasePlayer().also { player = it }
         active.play(audio)
     }
+
+    fun pause() {
+        player?.pause()
+    }
+
+    /** The preview of the sentence around the selection, for the "Ask about the sentence" sheet. */
+    internal fun sentencePreview(sentence: ReaderSentenceTranslation): SelectionTranslationPreview? {
+        val context = source() ?: return null
+        return preview(sentence.selection, context, report = false)?.copy(cachedTranslation = sentence.translation)
+    }
+
+    /** Whether the sentence's audio plays, or `null` when the sentence has no audio. */
+    internal fun sentenceAudio(): Flow<DockAudioState?> = audioState(sentenceSource)
 
     fun dismissToast() {
         model.toast = null

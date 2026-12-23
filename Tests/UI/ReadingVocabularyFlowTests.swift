@@ -9,7 +9,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         openReader(app)
         XCTAssertTrue(app.staticTexts["reader.page-number"].waitForExistence(timeout: 10))
-        app.readerOption("reader.auto-translate").tap()
+        app.readerOption("reader.parallel-text.tap").tap()
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             !app.progressIndicators["Translating page…"].exists
         }, object: nil)
@@ -38,7 +38,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         let number = app.staticTexts["reader.page-number"]
         XCTAssertTrue(number.waitForExistence(timeout: 10))
         let firstPage = number.label
-        let toggle = app.readerOption("reader.auto-translate")
+        let toggle = app.readerOption("reader.parallel-text.tap")
         XCTAssertTrue(toggle.exists)
         XCTAssertFalse(toggle.isSelected)
         toggle.tap()
@@ -51,9 +51,9 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertEqual(number.label, firstPage)
         alert.buttons["OK"].tap()
-        let enabled = app.readerOption("reader.auto-translate")
+        let enabled = app.readerOption("reader.parallel-text.tap")
         XCTAssertTrue(enabled.isSelected)
-        enabled.tap()
+        app.buttons["reader.parallel-text.off"].tap()
         app.buttons["Next page"].tap()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in number.label != firstPage }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
@@ -67,7 +67,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         openReader(app)
         XCTAssertTrue(app.staticTexts["reader.page-number"].waitForExistence(timeout: 10))
-        app.readerOption("reader.auto-translate").tap()
+        app.readerOption("reader.parallel-text.tap").tap()
         // Wait for the first saved anchor; tap through the text's normal hit-testing path.
         let text = app.textViews["reader.transcript"].firstMatch
         let point = text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 36, dy: 37))
@@ -137,13 +137,13 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["reader.vocabulary-details"].exists)
         // Reading options live in the "Aa" menu, not in a second row above the text.
         XCTAssertFalse(app.buttons["reader.new-words"].exists)
-        XCTAssertFalse(app.buttons["reader.auto-translate"].exists)
+        XCTAssertFalse(app.buttons["reader.parallel-text.tap"].exists)
         let options = app.buttons["reader.options"]
         XCTAssertTrue(options.isHittable)
         XCTAssertLessThan(options.frame.maxY, app.textViews["reader.transcript"].firstMatch.frame.minY + 1)
         let toggle = app.readerOption("reader.new-words")
         let wasOn = toggle.isSelected
-        XCTAssertTrue(app.buttons["reader.auto-translate"].exists)
+        XCTAssertTrue(app.buttons["reader.parallel-text.tap"].exists)
         XCTAssertTrue(app.buttons["Vertical scrolling"].exists)
         toggle.tap()
         XCTAssertNotEqual(app.readerOption("reader.new-words").isSelected, wasOn)

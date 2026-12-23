@@ -120,6 +120,19 @@ internal sealed class ControlHealth
     };
 }
 
+/// <summary>The sample sentence question used as the Swagger example of <c>POST /v1/sentence-questions</c>. The nullable fields are
+/// part of the body and are written as <c>null</c>.</summary>
+internal sealed record QuestionSample
+{
+    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
+    [JsonPropertyName("sentence")] public string Sentence { get; init; } = "To jest dom.";
+    [JsonPropertyName("selected_text")] public string? SelectedText { get; init; } = "jest";
+    [JsonPropertyName("question_kind")] public string QuestionKind { get; init; } = "why_this_form";
+    [JsonPropertyName("question")] public string? Question { get; init; }
+    [JsonPropertyName("source_language")] public string SourceLanguage { get; init; } = "pl";
+    [JsonPropertyName("target_language")] public string TargetLanguage { get; init; } = "ru";
+}
+
 /// <summary>The sample translation request used as the Swagger example and by the inference check.</summary>
 internal sealed record TranslationSample
 {

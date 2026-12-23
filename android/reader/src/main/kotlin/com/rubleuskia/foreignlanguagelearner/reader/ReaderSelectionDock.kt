@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -44,10 +45,11 @@ import kotlinx.coroutines.delay
 
 /**
  * The actions for a selection (`ReaderSelectionDock` on iOS): the selected text, a quick
- * translation when the host has one, "Add to Dictionary" (or "In Dictionary"), Explain, Listen or
- * Pause, Sentence (when a saved sentence translation exists), Copy and close. The dock holds no
- * services: every button is a callback, and `canAdd` / `canExplain` reflect whether the host has a
- * preview to act on.
+ * translation when the host has one, the sentence's saved translation as a third line, "Add to
+ * Dictionary" (or "In Dictionary"), Explain, Listen or Pause, Sentence (when a saved sentence
+ * translation exists), Ask (when the sentence is known and short enough for a question), Copy and
+ * close. The dock holds no services: every button is a callback, and `canAdd` / `canExplain` reflect
+ * whether the host has a preview to act on.
  */
 @Composable
 fun ReaderSelectionDock(
@@ -64,7 +66,9 @@ fun ReaderSelectionDock(
     onCopy: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onAsk: (() -> Unit)? = null,
 ) {
+    val sentence = selection.sentence
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -103,6 +107,16 @@ fun ReaderSelectionDock(
                             stringResource(R.string.reader_extend_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (sentence?.translation != null) {
+                        Text(
+                            sentence.translation,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("reader.selection.sentence-translation"),
                         )
                     }
                 }
@@ -169,7 +183,7 @@ fun ReaderSelectionDock(
                         )
                     }
                 }
-                if (selection.sentence != null) {
+                if (sentence?.translation != null) {
                     val sentenceLabel = stringResource(R.string.reader_sentence_translation)
                     OutlinedButton(
                         onClick = onSentence,
@@ -181,6 +195,16 @@ fun ReaderSelectionDock(
                         Icon(Icons.Filled.FormatQuote, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.reader_sentence), maxLines = 1)
+                    }
+                }
+                if (onAsk != null && sentence != null && sentence.text.length <= ASK_SENTENCE_LIMIT) {
+                    OutlinedButton(
+                        onClick = onAsk,
+                        modifier = Modifier.testTag("reader.selection.ask").readerAnchor("reader.selection.ask"),
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.reader_ask), maxLines = 1)
                     }
                 }
                 OutlinedButton(
@@ -263,5 +287,8 @@ fun ReaderDictionaryToast(
 }
 
 private val DOCK_CORNER = 16.dp
+
+/** `docs/PARALLEL_TEXT.md` §2: a question needs the sentence to fit the request (1400 UTF-16 units). */
+private const val ASK_SENTENCE_LIMIT = 1_400
 private const val TOAST_MILLIS = 4_000L
 private const val TOAST_BORDER_ALPHA = 0.4f

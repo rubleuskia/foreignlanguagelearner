@@ -38,6 +38,43 @@ public sealed class ControlTests
         fixture = Configuration();
         fixture["policy_file"] = "/tmp/policy.json";
         Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture));
+        // The daily question quota is an optional context value within the stack's 1..1000 range.
+        fixture = Configuration();
+        fixture["context"]!["questionDailyLimit"] = "45";
+        Assert.Equal("45", ControlConfig.Validate(fixture).DeploymentContext()["questionDailyLimit"]);
+        Assert.False(ControlConfig.Validate(Configuration()).DeploymentContext().ContainsKey("questionDailyLimit"));
+        foreach (var invalid in new[] { "0", "1001", "ten", "-5" })
+        {
+            fixture["context"]!["questionDailyLimit"] = invalid;
+            Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
+        }
+    }
+
+    [Fact]
+    public void OpenApiDocumentsSentenceQuestionsLikeTheOtherTranslationRoutes()
+    {
+        var stack = new StackSnapshot
+        {
+            Name = ControlConfig.Operator, Status = "CREATE_COMPLETE", Tags = new Dictionary<string, string?>(),
+            Outputs = new Dictionary<string, string?> { ["ApiUrl"] = "https://abc123.execute-api.eu-north-1.amazonaws.com/" },
+        };
+        var discovery = new Discovery([stack], [], [], "2026-01-01T00:00:00Z");
+        var routes = new[] { "POST /v1/sentence-questions", "POST /v1/word-explanations", "POST /v1/listening-choices" }
+            .Select(route => new ApiRoute(route, "JWT")).ToArray();
+        var api = ControlOpenApi.Specification(discovery, routes);
+        var operation = api["paths"]!["/v1/sentence-questions"]!["post"]!;
+        Assert.Equal("Переводы", operation["tags"]![0]!.ToString());
+        Assert.Contains(operation["parameters"]!.AsArray(), parameter => parameter!["name"]!.ToString() == "Idempotency-Key");
+        var body = operation["requestBody"]!["content"]!["application/json"]!;
+        Assert.Equal(["schema_version", "sentence", "selected_text", "question_kind", "question", "source_language", "target_language"],
+            body["schema"]!["required"]!.AsArray().Select(name => name!.ToString()).ToArray());
+        Assert.True(body["schema"]!["properties"]!["selected_text"]!["nullable"]!.GetValue<bool>());
+        Assert.Equal(5, body["schema"]!["properties"]!["question_kind"]!["enum"]!.AsArray().Count);
+        var example = body["example"]!.AsObject();
+        Assert.Equal("why_this_form", example["question_kind"]!.ToString());
+        // The nullable fields are present in the example as JSON null, as the API requires them in a body.
+        Assert.True(example.ContainsKey("question") && example["question"] is null);
+        Assert.Contains(api["paths"]!["/v1/word-explanations"]!["post"]!["parameters"]!.AsArray(), parameter => parameter!["name"]!.ToString() == "Idempotency-Key");
     }
 
     [Fact]

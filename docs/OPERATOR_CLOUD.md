@@ -25,7 +25,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 
 | Role | Who | Routes |
 | --- | --- | --- |
-| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation and listening requests and their status, within the free trial |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports and alignment, with model requests against `dailyModelLimit` instead of the trial |
 
 Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
@@ -37,11 +37,21 @@ and signing in again does not reset it. A used-up trial answers `403 TRIAL_EXHAU
 `trialDailyLimit` (default 1000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
+**Question quota.** Sentence questions (`POST /v1/sentence-questions`, kind `question`, see
+[PARALLEL_TEXT.md](PARALLEL_TEXT.md#4-backend-route-post-v1sentence-questions)) are model requests like the
+others, counted against the daily caps and the trial, and on top each person (operators included) may ask
+`questionDailyLimit` of them per UTC day (CDK context, default 30, 1..1000; Lambda env `QUESTION_DAILY_LIMIT`;
+Cloud Control may set it in the context). The counter is `askday:{UTC day}:{trial key}` in the request table
+(`used`, 48 h TTL), so a new account of the same person shares it. An exhausted quota answers
+`429 QUESTION_LIMIT_REACHED` and charges nothing; a question that fails or has an unknown outcome gives its unit
+back in the same transaction as the trial refund. The envelope of a question request (POST and both
+`GET /v1/requests/...` routes) carries `question_quota: {limit, used, remaining}`; other kinds omit the field.
+
 The model path has no SQS: it makes one OpenAI Responses API POST per key using `gpt-5-mini`,
 `reasoning.effort: minimal`, `store: false`, strict JSON Schema and a 2048-token output cap. The server
-chooses the model and owns the prompts (`TranslationPrompts`): translation, word explanation and listening
-bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`) carry no `model` or
-`reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
+chooses the model and owns the prompts (`TranslationPrompts`): translation, word explanation, listening and
+sentence question bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`,
+`/v1/sentence-questions`) carry no `model` or `reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
 The server also validates the returned JSON against the existing contract. A configurable 18-second HTTP
 timeout fits within the 28-second Lambda/30-second integration. A timeout or 5xx is an unknown outcome and is never retried; a known provider
 rejection or invalid output fails the operation.

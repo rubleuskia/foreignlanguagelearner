@@ -12,8 +12,13 @@ val WIDE_LAYOUT_MIN_WIDTH: Dp = 800.dp
 @Composable
 fun isWideWindow(): Boolean = LocalConfiguration.current.screenWidthDp.dp >= WIDE_LAYOUT_MIN_WIDTH
 
+/** Whether the reader is wide enough for the "Two columns" parallel text mode (`docs/PARALLEL_TEXT.md` §1: 600 dp). */
+@Composable
+fun allowsParallelColumns(): Boolean = LocalConfiguration.current.screenWidthDp.dp >= PARALLEL_COLUMNS_MIN_WIDTH
+
 /** A phone on its side: the compact vertical size class of iOS, where the reader drops its tip. */
 @Composable
 fun isCompactHeight(): Boolean = LocalConfiguration.current.screenHeightDp.dp < COMPACT_HEIGHT_MAX
 
 private val COMPACT_HEIGHT_MAX = 480.dp
+private val PARALLEL_COLUMNS_MIN_WIDTH = 600.dp

@@ -42,7 +42,7 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
         return new OperatorAssemblyOptions(new OperatorOptions
         {
             TrialRequests = Number(context, "trialRequests", 100), TrialDailyLimit = Number(context, "trialDailyLimit", 1000),
-            TrialModel = context.Optional("trialModel") ?? "gpt-5-nano",
+            TrialModel = context.Optional("trialModel") ?? "gpt-5-nano", QuestionDailyLimit = Number(context, "questionDailyLimit", 30),
             GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
             LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,

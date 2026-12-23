@@ -27,6 +27,7 @@
     <string name="add_text_from_the_menu_to_read_and_save_phrases">Добавьте текст через меню ⋮, чтобы читать и сохранять фразы.</string>
     <string name="add_text_optional">Добавить текст (необязательно)</string>
     <string name="add_to_dictionary">Добавить в словарь</string>
+    <string name="add_to_dictionary_with_audio">В словарь с аудио</string>
     <string name="add_to_library">Добавить в библиотеку</string>
     <string name="add_txt_an_audio_file_audio_tracks_in_a_zip_or_a_complete">Добавьте TXT, аудиофайл, дорожки в ZIP или готовый пакет книги. Можно читать только текст или слушать только аудио.</string>
     <string name="add_your_own_book">Добавить свою книгу</string>
@@ -50,10 +51,14 @@
     <string name="already_in_library">Уже в библиотеке</string>
     <string name="already_studied">Уже изучено</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Другой анализ контекста уже ожидает выполнения. Повторите после его завершения.</string>
+    <string name="answer_saved">Ответ сохранён</string>
+    <string name="answered_by_the_app_server">Ответ через сервер приложения</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">На этом устройстве у Apple Translate нет пакета для этой пары языков. Войдите в аккаунт для перевода с контекстом или введите свой перевод.</string>
     <string name="apply">Применить</string>
     <string name="apply_shift">Применить сдвиг</string>
     <string name="artifacts_uploaded">Файлы загружены</string>
+    <string name="ask">Спросить</string>
+    <string name="ask_about_the_sentence">Спроси о предложении</string>
     <string name="audio_76c2dc5e">Аудио: %1$s</string>
     <string name="audio_acdac205">Аудио</string>
     <string name="audio_and_text_must_match_this_book_track_identities_and">Аудио и текст должны соответствовать книге. Идентификаторы дорожек и ручные границы сохранятся; старые ссылки фраз на субтитры очистятся из-за возможного изменения разметки.</string>
@@ -64,6 +69,7 @@
     <string name="audio_end">Конец аудио</string>
     <string name="audio_file">Аудиофайл</string>
     <string name="audio_files_are_not_included_saved_audio_links_work_only">Аудиофайлы не включены. Сохранённые ссылки на аудио работают, пока исходная книга есть на устройстве.</string>
+    <string name="audio_first">Сначала звук</string>
     <string name="audio_fragment">Фрагмент аудио</string>
     <string name="audio_only">Только аудио</string>
     <string name="audio_or_video_with_srt_vtt_subtitles">Аудио или видео с субтитрами SRT / VTT</string>
@@ -246,6 +252,7 @@
     <string name="d_new_unique_words_will_become_studied_this_cannot_be">Новых изученных словоформ: %1$d. %2$sЭто действие нельзя отменить. Язык книги будет заблокирован.</string>
     <string name="d_of_d">%1$d из %2$d</string>
     <string name="d_of_d_answered">Отвечено %1$d из %2$d</string>
+    <string name="d_of_d_questions_left_today">осталось %1$d из %2$d вопросов сегодня</string>
     <string name="d_of_d_remembered_on_the_first_try">%1$d из %2$d вспомнили с первого раза</string>
     <string name="d_of_d_understood_by_ear">%1$d из %2$d поняли на слух</string>
     <string name="d_parts_d_transcript_segments">Частей: %1$d · Фрагментов текста: %2$d</string>
@@ -339,6 +346,7 @@
     <string name="google_account">Аккаунт Google</string>
     <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Вход через Google временно недоступен. Попробуйте ещё раз.</string>
     <string name="got_it">Понятно</string>
+    <string name="grammar">Грамматика</string>
     <string name="green_marks_days_with_reading_listening_or_phrase_practice">Зелёным отмечены дни чтения, прослушивания или практики фраз.</string>
     <string name="guest">Гость</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Послушайте именно эту фразу из записи.</string>
@@ -466,6 +474,7 @@
     <string name="new_words_by_day">Новые слова по дням</string>
     <string name="new_words_d">Новых слов: %1$d</string>
     <string name="next">Далее</string>
+    <string name="next_3_pages_wi_fi_only">Следующие 3 страницы, только по Wi‑Fi</string>
     <string name="next_page">Следующая страница</string>
     <string name="next_period">Следующий период</string>
     <string name="next_phrase_ready_in">Следующая фраза будет доступна через %1$s</string>
@@ -508,9 +517,12 @@
     <string name="nothing_to_repeat_now_next_phrase_in">Сейчас повторять нечего. Следующая фраза через %1$s.</string>
     <string name="novels">Романы</string>
     <string name="now_tap_a_word">Теперь нажмите на слово</string>
+    <string name="off">Выключен</string>
     <string name="ok">ОК</string>
     <string name="on_device_apple_translation">На устройстве · Apple Translation</string>
+    <string name="on_tap">По тапу на предложение</string>
     <string name="one_audio_file">Один аудиофайл</string>
+    <string name="only_sentences_with_new_words">Только предложения с новыми словами</string>
     <string name="open_a_book_in_library_tap_a_word_then_choose_add_to">Откройте книгу, коснитесь слова и выберите «Добавить в словарь». Подойдёт и книга без аудио.</string>
     <string name="open_book">Открыть книгу</string>
     <string name="open_full_text_to_read_the_book_without_synchronized_timing">Откройте полный текст, чтобы читать без синхронизации с аудио.</string>
@@ -527,8 +539,10 @@
     <string name="original">Оригинал</string>
     <string name="original_exam_papers_with_interactive_tasks_and_recordings">Оригинальные экзамены с интерактивными заданиями и аудиозаписями.</string>
     <string name="original_order">По порядку</string>
+    <string name="other_meanings">Другие значения</string>
     <string name="other_works">Другие произведения</string>
     <string name="overall_translation">Перевод всей фразы</string>
+    <string name="parallel_text">Параллельный текст</string>
     <string name="part_d_of_d">Часть %1$d из %2$d</string>
     <string name="part_of">В составе: %1$s</string>
     <string name="partly_synchronized">Частично синхронизировано</string>
@@ -677,6 +691,7 @@
     <string name="save_a_few_more_translated_phrases_to_listen_offline_or_set">Сохраните ещё несколько фраз с переводом, чтобы слушать без сети, или настройте контекстный перевод.</string>
     <string name="save_a_phrase_from_a_book_and_add_a_russian_translation_to">Сохраните фразу из книги и добавьте русский перевод, чтобы начать.</string>
     <string name="save_and_close">Сохранить и закрыть</string>
+    <string name="save_answer">Сохранить ответ</string>
     <string name="save_changes">Сохранить изменения</string>
     <string name="save_cooldowns">Сохранить интервалы</string>
     <string name="save_meaning_and_note">Сохранить значение и заметку</string>
@@ -688,11 +703,13 @@
     <string name="saved_reading_position">Сохранённая позиция чтения</string>
     <string name="saved_word_explanations">Сохранённые пояснения слов</string>
     <string name="saving_synchronized_book">Сохранение готовой книги</string>
+    <string name="say_it_simpler">Скажи проще</string>
     <string name="search_by_title_or_author">Поиск по названию или автору</string>
     <string name="search_exams">Поиск экзаменов</string>
     <string name="search_library">Поиск по библиотеке</string>
     <string name="seconds">Секунды</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Выберите более короткую фразу или уменьшите контекст.</string>
+    <string name="selected">Выделено: %1$s</string>
     <string name="selected_size">Выбранный размер</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_286ca01e">Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Чтобы пользоваться переводом, войдите через Google в начале настроек.</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI.</string>
@@ -708,6 +725,7 @@
     <string name="share">Поделиться</string>
     <string name="share_of_saved_phrases_in_this_language">Доля сохранённых фраз на этом языке</string>
     <string name="short_stories">Рассказы</string>
+    <string name="shorten_the_question">Сократите вопрос.</string>
     <string name="show">Показать</string>
     <string name="show_or_hide_a_detailed_explanation_and_example_sentences">Показать или скрыть подробное пояснение и примеры предложений</string>
     <string name="show_the_whole_passage">Показать весь отрывок</string>
@@ -825,6 +843,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Загрузка не завершена. Загрузите файлы повторно.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Загруженный файл не прошёл проверку. Повторите загрузку.</string>
     <string name="the_video_streams_from_youtube_the_transcript_is_saved_on">Видео воспроизводится с YouTube. Текст сохраняется на этом устройстве. Для просмотра нужен интернет.</string>
+    <string name="thinking">Думаю…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">У этого аккаунта нет доступа к переводу с контекстом.</string>
     <string name="this_account_s_data_stays_on_this_device_and_returns_when">Данные этого аккаунта останутся на устройстве и вернутся при следующем входе. Приложение покажет гостевые данные.</string>
@@ -862,6 +881,7 @@
     <string name="transcript_must_be_nonempty_and_smaller_than_10_mb">Текст записи должен быть непустым и меньше 10 МБ.</string>
     <string name="transcript_unavailable">Текст записи недоступен</string>
     <string name="translate_again">Перевести заново</string>
+    <string name="translate_ahead">Переводить заранее</string>
     <string name="translate_in_context">Перевести в контексте</string>
     <string name="translate_now">Перевести сейчас</string>
     <string name="translate_the_sentence">Перевод предложения</string>
@@ -879,12 +899,14 @@
     <string name="translation_queued">Перевод в очереди</string>
     <string name="translation_updates">Обновлённые переводы</string>
     <string name="translation_will_appear_later">Перевод появится позже</string>
-    <string name="translations_are_still_running_wait_until_they_finish_or">Переводы ещё выполняются. Дождитесь завершения или выключите автоперевод, чтобы перелистнуть страницу.</string>
+    <string name="translations_are_still_running_wait_until_they_finish_or">Переводы ещё выполняются. Дождитесь завершения или выключите параллельный текст, чтобы перелистнуть страницу.</string>
     <string name="translations_in_progress">Переводы выполняются</string>
     <string name="translations_only">Только переводы</string>
     <string name="try_another_search">Попробуйте другой запрос.</string>
+    <string name="two_columns">Две колонки</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · готовый ZIP до 100 МБ</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.</string>
+    <string name="under_the_sentence">Под предложением</string>
     <string name="undo">Отменить</string>
     <string name="unfinished_round">Незаконченный раунд</string>
     <string name="unique_word_forms_d">Уникальных словоформ: %1$d</string>
@@ -924,6 +946,7 @@
     <string name="what_is_wrong">Что не так?</string>
     <string name="what_moved_forward">Что продвинулось</string>
     <string name="whole_phrase">Вся фраза</string>
+    <string name="why_this_form">Почему такая форма?</string>
     <string name="without_synchronization">Без синхронизации</string>
     <string name="word_explanations">Пояснения слов</string>
     <string name="word_statistics_require_book_text">Для статистики слов нужен текст книги.</string>
@@ -938,6 +961,7 @@
     <string name="you_can_also_open_a_video_in_safari_enable_subtitles_and">Также можно открыть видео в Safari, включить субтитры и выбрать Language Learner в меню «Поделиться».</string>
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">Во время обработки можно закрыть приложение. Вернитесь на этот экран, чтобы увидеть актуальный статус. Файлы в облаке хранятся 30 дней.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Бесплатные запросы перевода с контекстом закончились.</string>
+    <string name="you_have_used_today_s_questions_more_tomorrow">Вопросы на сегодня закончились. Завтра будут новые.</string>
     <string name="your_answer">ваш ответ</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Ответы и уровни слов сохранены. Вы сможете продолжить раунд позже.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.</string>
@@ -946,6 +970,7 @@
     <string name="your_interpretation">Ваше толкование</string>
     <string name="your_library_is_empty">В библиотеке пока нет книг</string>
     <string name="your_personal_dictionary">Ваш личный словарь</string>
+    <string name="your_question_about_this_sentence">Свой вопрос об этом предложении</string>
     <string name="youtube_actions">Действия с YouTube</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube не вернул субтитры. Включите их и повторите попытку.</string>
     <string name="youtube_synchronized">YouTube · Синхронизировано</string>

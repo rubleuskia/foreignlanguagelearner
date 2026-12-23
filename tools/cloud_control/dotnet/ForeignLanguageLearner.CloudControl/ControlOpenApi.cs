@@ -34,12 +34,12 @@ internal static class ControlOpenApi
             {
                 ["name"] = match.Groups[1].Value, ["in"] = "path", ["required"] = true, ["schema"] = Text(),
             }).ToArray());
-            if (method == "POST" && Ends(path, "context-analyses", "word-explanations", "alignments"))
+            if (method == "POST" && Ends(path, "context-analyses", "word-explanations", "sentence-questions", "alignments"))
                 parameters.Add(new JsonObject { ["name"] = "Idempotency-Key", ["in"] = "header", ["required"] = true,
                     ["schema"] = new JsonObject { ["type"] = "string", ["format"] = "uuid" } });
             if (method == "GET" && path == "/v1/book-alignments") parameters.Add(new JsonObject { ["name"] = "cursor", ["in"] = "query", ["schema"] = Text() });
             var title = path.Contains("sync-reports", StringComparison.Ordinal) ? "Отчёты о рассинхроне" : path.Contains("book-alignments", StringComparison.Ordinal) ? "Книжный alignment" : path.Contains("alignments", StringComparison.Ordinal) ? "Alignment"
-                : new[] { "analyses", "explanations", "requests" }.Any(part => path.Contains(part, StringComparison.Ordinal)) ? "Переводы" : "Профиль и библиотека";
+                : new[] { "analyses", "explanations", "questions", "requests" }.Any(part => path.Contains(part, StringComparison.Ordinal)) ? "Переводы" : "Профиль и библиотека";
             var responses = new JsonObject();
             foreach (var (code, description) in new[] { ("200", "Результат"), ("202", "Принято"), ("400", "Некорректный запрос"), ("401", "Нужен вход"),
                 ("403", "Нет доступа"), ("404", "Не найдено"), ("409", "Конфликт состояния"), ("500", "Ошибка API") })
@@ -55,6 +55,7 @@ internal static class ControlOpenApi
             {
                 var media = new JsonObject { ["schema"] = Body(path) };
                 if (Ends(path, "context-analyses", "word-explanations")) media["example"] = JsonSerializer.SerializeToNode(ControlHealth.Sample(path.EndsWith("context-analyses", StringComparison.Ordinal) ? "context" : "word"));
+                else if (Ends(path, "sentence-questions")) media["example"] = JsonSerializer.SerializeToNode(new QuestionSample());
                 operation["requestBody"] = new JsonObject { ["required"] = true, ["content"] = new JsonObject { ["application/json"] = media } };
                 operation["description"] = "Реальный запрос к выбранному AWS API. Переводы расходуют квоту провайдера; start ставит задачу в очередь.";
             }
@@ -143,6 +144,16 @@ internal static class ControlOpenApi
             props["reasoning_effort"] = Enum("none", "minimal", "low", "medium", "high", "xhigh");
             return Schema(props, fields);
         }
+        if (Ends(path, "/sentence-questions"))
+            return Schema(new JsonObject
+            {
+                ["schema_version"] = new JsonObject { ["type"] = "integer", ["enum"] = new JsonArray(1) },
+                ["sentence"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1400 },
+                ["selected_text"] = new JsonObject { ["type"] = "string", ["nullable"] = true, ["minLength"] = 1, ["maxLength"] = 256 },
+                ["question_kind"] = Enum("why_this_form", "grammar", "other_meanings", "simpler", "custom"),
+                ["question"] = new JsonObject { ["type"] = "string", ["nullable"] = true, ["minLength"] = 1, ["maxLength"] = 300 },
+                ["source_language"] = Language(), ["target_language"] = Enum("ru"),
+            });
         if (Ends(path, "/upload-urls")) return Schema(new JsonObject { ["part_numbers"] = ArrayOf(Integer()), ["include_text"] = Primitive("boolean") }, ["part_numbers"]);
         if (Ends(path, "/complete-upload")) return Schema(new JsonObject { ["parts"] = ArrayOf(Schema(new JsonObject { ["part_number"] = Integer(), ["etag"] = Text() })) });
         return Ends(path, "/start", "/complete", "/cancel", "/upload") ? Schema(new JsonObject()) : Primitive("object");

@@ -28,7 +28,17 @@
     <string name="reader_book_pages">Book pages</string>
     <string name="reader_vertical_scrolling">Vertical scrolling</string>
     <string name="reader_new_words">New words</string>
-    <string name="reader_auto_translate">Auto translate</string>
+    <!-- The "Parallel text" section of the "Aa" menu and the "Ask" button of the dock (docs/PARALLEL_TEXT.md §5). -->
+    <string name="reader_parallel_text">Parallel text</string>
+    <string name="reader_parallel_off">Off</string>
+    <string name="reader_parallel_tap">On tap</string>
+    <string name="reader_parallel_under">Under the sentence</string>
+    <string name="reader_parallel_columns">Two columns</string>
+    <string name="reader_only_new_words">Only sentences with new words</string>
+    <string name="reader_audio_first">Audio first</string>
+    <string name="reader_translate_ahead">Translate ahead</string>
+    <string name="reader_translate_ahead_hint">Next 3 pages, Wi‑Fi only</string>
+    <string name="reader_ask">Ask</string>
     <string name="reader_reading_options">Reading options</string>
     <string name="reader_chapters">Chapters</string>
     <string name="reader_done">Done</string>

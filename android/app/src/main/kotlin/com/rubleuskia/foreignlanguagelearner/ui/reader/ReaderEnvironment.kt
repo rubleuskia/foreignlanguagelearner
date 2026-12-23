@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
@@ -24,6 +25,9 @@ interface ReaderEnvironment {
 
     /** The profile's auto-translation worker; the reader opens and closes it with the book. */
     val autoTranslation: BookAutoTranslationCoordinator
+
+    /** "Ask about the sentence": the account backend behind the sheet. */
+    val questions: SentenceQuestionGateway
 
     /** File reads and writes (`Dispatchers.IO` in the app, the test dispatcher in tests). */
     val io: CoroutineDispatcher

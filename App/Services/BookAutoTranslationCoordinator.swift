@@ -2,10 +2,6 @@ import Foundation
 import Observation
 import SwiftData
 
-@MainActor private enum BookAutoTranslationSession {
-    static var enabledBooks: Set<UUID> = []
-}
-
 enum BookSentenceRanges {
     /// Punctuation is authoritative: linguistic sentence tokenizers can merge dialogue
     /// across ellipses, while subtitle/newline boundaries can split an actual sentence.
@@ -37,6 +33,11 @@ enum BookSentenceRanges {
         return result
     }
 
+    /// The sentence that contains the start of `range`, or the first one it touches.
+    static func sentence(containing range: NSRange, in ranges: [NSRange]) -> NSRange? {
+        ranges.first { NSLocationInRange(range.location, $0) } ?? ranges.first { NSIntersectionRange($0, range).length > 0 }
+    }
+
     private static func isEnding(_ value: unichar) -> Bool {
         [0x002E, 0x0021, 0x003F, 0x2026, 0x3002, 0xFF01, 0xFF1F, 0x061F, 0x0964, 0x0965].contains(value)
     }
@@ -48,6 +49,7 @@ enum BookSentenceRanges {
 
 /// One serial worker per open reader. Page changes snapshot eligibility before any result
 /// changes vocabulary; jobs retain their own source identity when audio advances pages.
+/// The parallel-text mode is remembered per book (`ParallelTextSettings`); the options are device-wide.
 @MainActor @Observable final class BookAutoTranslationCoordinator {
     private struct Source: Equatable {
         let itemID: UUID
@@ -70,6 +72,8 @@ enum BookSentenceRanges {
         let range: NSRange
         let text: String
         let words: Set<String>
+        /// A visible sentence marks its new words learnt; a sentence translated ahead only fills the cache.
+        let learns: Bool
         var cacheKey: String {
             SentenceTranslation.key(text: text, sourceLanguage: environment.source.language, targetLanguage: "ru")
         }
@@ -79,23 +83,38 @@ enum BookSentenceRanges {
         let message: String
     }
 
+    private(set) var mode: ParallelTextMode = .off
+    /// Translating right now: the mode translates and the reader shows pages.
     private(set) var enabled = false
+    private(set) var options = ParallelTextSettings.Options()
     private(set) var translations: [TranslatedBookSentence] = []
     private(set) var retainedNewForms: Set<String> = []
     private(set) var revision = 0
+    /// Changes when the visible page's translations are complete (or restored), so the pager lays the
+    /// pages out once per page rather than once per sentence.
+    private(set) var layoutRevision = 0
     var showBlockedPopup = false
     private var itemID: UUID?
     private var isOpen = false
     private var visibleRange: NSRange?
+    private var lookaheadRanges: [NSRange] = []
     private var processedVisit = false
     private var queue: [Job] = []
     private var activeJob: Job?
     private var failures: [Failure] = []
     private var storageError: String?
+    private var layoutDirty = false
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored var networkIsUnmetered: () -> Bool
     @ObservationIgnored private var environment: Environment?
     @ObservationIgnored private var sentenceRanges: [NSRange] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
+
+    init(defaults: UserDefaults = .standard, networkIsUnmetered: @escaping () -> Bool = { NetworkMeter.shared.isUnmetered }) {
+        self.defaults = defaults
+        self.networkIsUnmetered = networkIsUnmetered
+    }
 
     var pendingCount: Int {
         (queue + (activeJob.map { [$0] } ?? [])).filter { isVisible($0) }.count
@@ -106,34 +125,56 @@ enum BookSentenceRanges {
     func open(itemID: UUID) {
         guard !isOpen || self.itemID != itemID else { return }
         self.itemID = itemID; isOpen = true
-        enabled = BookAutoTranslationSession.enabledBooks.contains(itemID)
+        mode = ParallelTextSettings.mode(for: itemID, defaults: defaults)
+        options = ParallelTextSettings.Options.current(defaults)
+        enabled = false
     }
 
     func close() {
         cancelWork()
-        isOpen = false; enabled = false; environment = nil; visibleRange = nil
+        isOpen = false; enabled = false; environment = nil; visibleRange = nil; lookaheadRanges = []
         retainedNewForms = []; processedVisit = false
     }
 
-    func setEnabled(_ value: Bool) {
-        enabled = value
-        if let itemID {
-            if value { BookAutoTranslationSession.enabledBooks.insert(itemID) }
-            else { BookAutoTranslationSession.enabledBooks.remove(itemID) }
+    /// The mode is saved for this book; translation starts at once when a page is visible.
+    func setMode(_ value: ParallelTextMode) {
+        guard value != mode else { return }
+        mode = value
+        if let itemID { ParallelTextSettings.setMode(value, for: itemID, defaults: defaults) }
+        if value.translates, visibleRange != nil {
+            enabled = true
+            processedVisit = false
+            processVisiblePage()
+        } else if !value.translates {
+            enabled = false
+            cancelWork()
         }
-        if value { processedVisit = false; processVisiblePage() }
-        else { cancelWork() }
+        layoutRevision += 1
     }
 
+    /// The options are device-wide: they are saved with the other reader preferences.
+    func setOptions(_ value: ParallelTextSettings.Options) {
+        guard value != options else { return }
+        let broadened = (options.onlyNewWords && !value.onlyNewWords) || (!options.prefetch && value.prefetch)
+        options = value
+        defaults.set(value.onlyNewWords, forKey: ParallelTextSettings.onlyNewWordsKey)
+        defaults.set(value.audioFirst, forKey: ParallelTextSettings.audioFirstKey)
+        defaults.set(value.prefetch, forKey: ParallelTextSettings.prefetchKey)
+        if broadened, enabled { processedVisit = false; processVisiblePage() }
+    }
+
+    /// Vertical scrolling has no pages: translation pauses until the reader shows pages again.
     func leavePages() {
-        setEnabled(false)
-        retainedNewForms = []; visibleRange = nil; processedVisit = false
+        enabled = false
+        cancelWork()
+        retainedNewForms = []; visibleRange = nil; lookaheadRanges = []; processedVisit = false
         revision += 1
     }
 
     func pageVisible(_ range: NSRange, document: TranscriptDocument, item: LearningItem,
                      scope: String, vocabulary: ReadingVocabularyStore,
-                     context: ModelContext, service: any ContextAnalysisServing, newVisit: Bool = true) {
+                     context: ModelContext, service: any ContextAnalysisServing, newVisit: Bool = true,
+                     lookahead: [NSRange] = []) {
         open(itemID: item.id)
         let previous = environment
         let sameText = previous?.text == document.text
@@ -149,6 +190,8 @@ enum BookSentenceRanges {
             restoreTranslations()
         }
         if range.length == 0, !changed, visibleRange != nil { return }
+        if range.length > 0 { enabled = mode.translates }
+        lookaheadRanges = lookahead
         if changed || range != visibleRange {
             visibleRange = range; processedVisit = false
             if changed || newVisit { retainedNewForms = [] }
@@ -166,6 +209,12 @@ enum BookSentenceRanges {
 
     func translation(at range: NSRange) -> TranslatedBookSentence? {
         translations.first { $0.range == range }
+    }
+
+    /// The sentence of the open document around `range`, for the dock's sentence actions.
+    func sentence(containing range: NSRange) -> (range: NSRange, text: String)? {
+        guard let environment, let sentence = BookSentenceRanges.sentence(containing: range, in: sentenceRanges) else { return nil }
+        return (sentence, (environment.text as NSString).substring(with: sentence))
     }
 
     func retry() {
@@ -203,22 +252,61 @@ enum BookSentenceRanges {
             // Build the entire candidate set synchronously, before the worker can learn words.
             for range in sentenceRanges where NSIntersectionRange(range, visibleRange).length > 0 {
                 let text = source.substring(with: range)
-                let overlap = NSIntersectionRange(range, visibleRange)
-                guard !(try VocabularyTokenizer.forms(in: source.substring(with: overlap)).subtracting(known)).isEmpty else { continue }
+                if options.onlyNewWords {
+                    let overlap = NSIntersectionRange(range, visibleRange)
+                    guard !(try VocabularyTokenizer.forms(in: source.substring(with: overlap)).subtracting(known)).isEmpty else { continue }
+                }
                 let words = try VocabularyTokenizer.forms(in: text).subtracting(known)
-                guard !words.isEmpty else { continue }
+                if options.onlyNewWords, words.isEmpty { continue }
                 if words.isSubset(of: currentKnowledge), translations.contains(where: { $0.range == range }) { continue }
-                let anchor = BookSentenceTranslation(itemID: environment.source.itemID, scope: environment.source.scope,
-                    documentDigest: environment.source.digest, range: range,
-                    translationKey: SentenceTranslation.key(text: text, sourceLanguage: environment.source.language, targetLanguage: "ru"))
-                let job = Job(id: anchor.key, environment: environment, itemRevision: environment.item.resourceRevision,
-                              range: range, text: text, words: words)
-                guard !containsJob(job.id), !failures.contains(where: { $0.job.id == job.id }) else { continue }
+                let job = makeJob(range: range, text: text, words: words, learns: true, environment: environment)
+                guard !failures.contains(where: { $0.job.id == job.id }) else { continue }
+                if let index = queue.firstIndex(where: { $0.id == job.id }) {
+                    // A sentence translated ahead is now visible: its words are learnt after all.
+                    if !queue[index].learns { queue[index] = job }
+                    continue
+                }
+                if let active = activeJob, active.id == job.id, active.learns { continue }
                 queue.append(job)
             }
+            prioritizeVisible(environment: environment)
+            if options.prefetch, networkIsUnmetered() { queuePrefetch(environment: environment, source: source) }
             revision += 1
             startWorker()
         } catch { storageError = ContextAnalysisError.persistence.userMessage }
+    }
+
+    /// The visible page never waits for sentences translated ahead, and those for pages that are no longer
+    /// next are not worth a request.
+    private func prioritizeVisible(environment: Environment) {
+        let ahead = queue.filter { job in
+            !job.learns && job.environment.source == environment.source
+                && lookaheadRanges.contains { NSIntersectionRange($0, job.range).length > 0 }
+        }
+        queue = queue.filter(\.learns) + ahead
+    }
+
+    /// Sentences of the next pages, after the visible ones. They never block a page turn, show no error
+    /// and learn no words; a cached translation is reused when the page becomes visible.
+    private func queuePrefetch(environment: Environment, source: NSString) {
+        guard let visibleRange else { return }
+        for ahead in lookaheadRanges {
+            for range in sentenceRanges where NSIntersectionRange(range, ahead).length > 0
+                && NSIntersectionRange(range, visibleRange).length == 0 {
+                guard !translations.contains(where: { $0.range == range }) else { continue }
+                let job = makeJob(range: range, text: source.substring(with: range), words: [], learns: false, environment: environment)
+                guard !containsJob(job.id), !failures.contains(where: { $0.job.id == job.id }) else { continue }
+                queue.append(job)
+            }
+        }
+    }
+
+    private func makeJob(range: NSRange, text: String, words: Set<String>, learns: Bool, environment: Environment) -> Job {
+        let anchor = BookSentenceTranslation(itemID: environment.source.itemID, scope: environment.source.scope,
+            documentDigest: environment.source.digest, range: range,
+            translationKey: SentenceTranslation.key(text: text, sourceLanguage: environment.source.language, targetLanguage: "ru"))
+        return Job(id: anchor.key, environment: environment, itemRevision: environment.item.resourceRevision,
+                   range: range, text: text, words: words, learns: learns)
     }
 
     private func startWorker() {
@@ -256,12 +344,21 @@ enum BookSentenceRanges {
                     let message = (error as? ContextAnalysisError) == .inputTooLarge
                         ? "This sentence is too long for automatic translation."
                         : (error as? ContextAnalysisError)?.userMessage ?? ContextAnalysisError.persistence.userMessage
-                    self.failures.append(Failure(job: job, message: message))
+                    // A sentence that failed ahead of time is simply asked for again when its page is visible.
+                    if job.learns { self.failures.append(Failure(job: job, message: message)) }
                 }
                 self.activeJob = nil
+                self.settleLayout()
             }
-            if self.generation == token { self.activeJob = nil; self.worker = nil }
+            if self.generation == token { self.activeJob = nil; self.worker = nil; self.settleLayout() }
         }
+    }
+
+    /// The pager lays the pages out again only once the visible page has nothing pending.
+    private func settleLayout() {
+        guard layoutDirty, pendingCount == 0 else { return }
+        layoutDirty = false
+        layoutRevision += 1
     }
 
     private func persist(_ job: Job, translation: String) throws {
@@ -270,7 +367,7 @@ enum BookSentenceRanges {
         let existing = try cached(key, context: context)
         let anchorID = job.id
         let anchorExists = try context.fetchCount(FetchDescriptor<BookSentenceTranslation>(predicate: #Predicate { $0.key == anchorID })) > 0
-        try job.environment.vocabulary.learnTranslated(job.words, language: job.environment.source.language, context: context) {
+        let insert = {
             if existing == nil {
                 context.insert(SentenceTranslation(text: job.text, sourceLanguage: job.environment.source.language,
                                                    targetLanguage: "ru", translation: translation))
@@ -280,11 +377,18 @@ enum BookSentenceRanges {
                     documentDigest: job.environment.source.digest, range: job.range, translationKey: key))
             }
         }
+        if job.learns {
+            try job.environment.vocabulary.learnTranslated(job.words, language: job.environment.source.language, context: context, insertTranslation: insert)
+        } else {
+            insert()
+            do { try context.save() } catch { context.rollback(); throw error }
+        }
         if environment?.source == job.environment.source {
             translations.removeAll { $0.range == job.range }
             translations.append(.init(range: job.range, text: job.text, translation: translation))
             translations.sort { $0.range.location < $1.range.location }
             revision += 1
+            layoutDirty = true
         }
     }
 
@@ -313,6 +417,8 @@ enum BookSentenceRanges {
                 return TranslatedBookSentence(range: range, text: text, translation: cached.translation)
             }.sorted { $0.range.location < $1.range.location }
             revision += 1
+            layoutRevision += 1
+            layoutDirty = false
         } catch { storageError = ContextAnalysisError.persistence.userMessage }
     }
 

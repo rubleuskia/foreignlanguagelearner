@@ -103,6 +103,8 @@ actor AccountTranslationClient {
     struct Reply<Result: Sendable>: Sendable {
         let requestID: String
         let result: Result
+        /// Sent with sentence questions: the person's questions left today.
+        var quota: SentenceQuestionQuota? = nil
     }
 
     private struct Envelope<Result: Decodable>: Decodable {
@@ -110,6 +112,7 @@ actor AccountTranslationClient {
         let request_id: String
         let state: String
         let result: Result?
+        let question_quota: SentenceQuestionQuota?
     }
     private struct ErrorBody: Decodable {
         struct Detail: Decodable { let code: String }
@@ -158,6 +161,13 @@ actor AccountTranslationClient {
         return try ListeningChoices(correct: input.dictionaryTranslation, distractors: reply.result.distractors).validated()
     }
 
+    func askSentence(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
+        try input.validate()
+        struct Value: Decodable, Sendable { let answer: String }
+        let reply = try await run("v1/sentence-questions", body: Self.encode(input), as: Value.self)
+        return try SentenceQuestionAnswer(answer: reply.result.answer, quota: reply.quota).validated()
+    }
+
     private static func encode(_ value: some Encodable) throws -> Data {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(value)
@@ -176,7 +186,7 @@ actor AccountTranslationClient {
                 switch envelope.state {
                 case "succeeded":
                     guard envelope.schema_version == 1, let result = envelope.result else { throw ContextAnalysisError.invalidOutput }
-                    return Reply(requestID: envelope.request_id, result: result)
+                    return Reply(requestID: envelope.request_id, result: result, quota: envelope.question_quota)
                 case "failed": throw ContextAnalysisError.serverError
                 case "outcome_unknown": throw ContextAnalysisError.cloudOutcomeUnknown
                 case "running": break
@@ -249,6 +259,7 @@ actor AccountTranslationClient {
         case (401, _): .unauthorized
         case (403, "TRIAL_EXHAUSTED"): .trialExhausted // The lifetime free trial of a user without the operator role.
         case (403, _): .forbidden
+        case (429, "QUESTION_LIMIT_REACHED"): .questionLimitReached // Today's sentence questions are spent.
         case (429, _): .rateLimited // The daily model limit (ADMISSION_UNAVAILABLE) or API Gateway throttling.
         case (409, _): .invalidOutput // IDEMPOTENCY_CONFLICT: the key was reused for another body, an app defect.
         case (410, _): .cloudResultExpired

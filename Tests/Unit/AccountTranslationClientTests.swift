@@ -191,6 +191,80 @@ final class AccountTranslationClientTests: XCTestCase {
         XCTAssertEqual(count, 0)
     }
 
+    // MARK: Sentence questions
+
+    func testRepeatedSentenceQuestionIsFreeAndKeepsTheNewestCount() async throws {
+        let enabled = ContextAnalysisSettings.isCloudAnalysisEnabled()
+        ContextAnalysisSettings.setCloudAnalysisEnabled(true)
+        defer { ContextAnalysisSettings.setCloudAnalysisEnabled(enabled) }
+        func reply(_ answer: String, used: Int) -> Data {
+            bytes(["schema_version": 1, "request_id": "request-\(used)", "state": "succeeded", "result": ["answer": answer],
+                   "question_quota": ["limit": 30, "used": used, "remaining": 30 - used]])
+        }
+        let http = AccountTestHTTP([.reply(200, reply("Первый", used: 1)), .reply(200, reply("Второй", used: 2))])
+        let service = SentenceQuestionService(client: client(http))
+        let first = SentenceQuestionInput(sentence: "Kot śpi.", selectedText: nil, questionKind: .grammar, question: nil, sourceLanguage: "pl")
+        let second = SentenceQuestionInput(sentence: "Kot śpi.", selectedText: nil, questionKind: .simpler, question: nil, sourceLanguage: "pl")
+        _ = try await service.ask(first)
+        _ = try await service.ask(second)
+        let repeated = try await service.ask(first)
+        XCTAssertEqual(repeated, SentenceQuestionAnswer(answer: "Первый", quota: .init(limit: 30, used: 2, remaining: 28)))
+        let requests = await http.requests
+        XCTAssertEqual(requests.count, 2)
+    }
+
+    func testSentenceQuestionSendsExactContractAndReadsTheQuota() async throws {
+        let http = AccountTestHTTP([.reply(200, bytes(["schema_version": 1, "request_id": "request-1", "state": "succeeded",
+            "result": ["answer": "Это форма прошедшего времени."], "question_quota": ["limit": 30, "used": 3, "remaining": 27]]))])
+        let input = SentenceQuestionInput(sentence: "Prowadził agitację wyborczą.", selectedText: "agitację",
+                                          questionKind: .whyThisForm, question: nil, sourceLanguage: "pl")
+        let answer = try await client(http).askSentence(input)
+        XCTAssertEqual(answer, SentenceQuestionAnswer(answer: "Это форма прошедшего времени.", quota: .init(limit: 30, used: 3, remaining: 27)))
+        let sentRequests = await http.requests
+        let sent = try XCTUnwrap(sentRequests.first)
+        XCTAssertEqual(sent.url, api.appending(path: "v1/sentence-questions"))
+        let body = try json(sent)
+        XCTAssertEqual(Set(body.keys), ["schema_version", "sentence", "selected_text", "question_kind", "question",
+                                        "source_language", "target_language"])
+        XCTAssertEqual(body["question_kind"] as? String, "why_this_form")
+        XCTAssertEqual(body["selected_text"] as? String, "agitację")
+        XCTAssertTrue(body["question"] is NSNull, "A fixed question sends question as null")
+        XCTAssertEqual(body["target_language"] as? String, "ru")
+    }
+
+    func testSentenceQuestionLimitAndValidationErrors() async throws {
+        let http = AccountTestHTTP([.reply(429, error("QUESTION_LIMIT_REACHED"))])
+        let input = SentenceQuestionInput(sentence: "He agreed.", selectedText: nil, questionKind: .grammar, question: nil, sourceLanguage: "en")
+        await assertError(.questionLimitReached) { _ = try await self.client(http).askSentence(input) }
+        let silent = AccountTestHTTP([])
+        await assertError(.invalidContext, "why_this_form needs a selection") {
+            _ = try await self.client(silent).askSentence(.init(sentence: "He agreed.", selectedText: nil, questionKind: .whyThisForm,
+                                                                 question: nil, sourceLanguage: "en"))
+        }
+        await assertError(.invalidContext, "the selection must be in the sentence") {
+            _ = try await self.client(silent).askSentence(.init(sentence: "He agreed.", selectedText: "refused", questionKind: .otherMeanings,
+                                                                 question: nil, sourceLanguage: "en"))
+        }
+        await assertError(.invalidContext, "custom needs a question") {
+            _ = try await self.client(silent).askSentence(.init(sentence: "He agreed.", selectedText: nil, questionKind: .custom,
+                                                                 question: "  ", sourceLanguage: "en"))
+        }
+        await assertError(.invalidContext, "a fixed kind carries no question") {
+            _ = try await self.client(silent).askSentence(.init(sentence: "He agreed.", selectedText: nil, questionKind: .simpler,
+                                                                 question: "Why?", sourceLanguage: "en"))
+        }
+        await assertError(.inputTooLarge) {
+            _ = try await self.client(silent).askSentence(.init(sentence: "He agreed.", selectedText: nil, questionKind: .custom,
+                                                                 question: String(repeating: "w", count: 301), sourceLanguage: "en"))
+        }
+        await assertError(.inputTooLarge) {
+            _ = try await self.client(silent).askSentence(.init(sentence: String(repeating: "a", count: 1_401), selectedText: nil,
+                                                                 questionKind: .grammar, question: nil, sourceLanguage: "en"))
+        }
+        let count = await silent.requests.count
+        XCTAssertEqual(count, 0)
+    }
+
     // MARK: Helpers
 
     private func session(_ http: AccountTestHTTP, credentials: AccountCredentials?? = .none) -> AccountSession {

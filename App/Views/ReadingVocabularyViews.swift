@@ -158,10 +158,11 @@ struct VocabularyTranscriptView: View {
                                initialReadingOffset: initialReadingOffset, onReadingOffsetChanged: onReadingOffsetChanged,
                                translatedSentences: autoTranslation?.translations ?? [],
                                autoTranslation: autoTranslation,
-                               onPageVisible: { range, newVisit in
+                               onPageVisible: { range, newVisit, lookahead in
                                    if let item {
                                        autoTranslation?.pageVisible(range, document: document, item: item, scope: sourceScope,
-                                           vocabulary: vocabulary, context: context, service: contextAnalysisService, newVisit: newVisit)
+                                           vocabulary: vocabulary, context: context, service: contextAnalysisService, newVisit: newVisit,
+                                           lookahead: lookahead)
                                    }
                                },
                                onSelectionChange: { selection.update($0.map(withSentence)) },
@@ -195,19 +196,24 @@ struct VocabularyTranscriptView: View {
 }
 
 extension VocabularyTranscriptView {
-    /// Attach the saved auto-translation of the surrounding sentence, so the dock
-    /// can offer it without a tap-to-open gesture competing with tap-to-select.
+    /// Attach the surrounding sentence, so the dock can offer its saved auto-translation and
+    /// questions about it without a tap-to-open gesture competing with tap-to-select.
     private func withSentence(_ value: ReaderTextSelection) -> ReaderTextSelection {
-        guard let sentence = autoTranslation?.translations.first(where: {
-            NSIntersectionRange($0.range, value.range).length > 0
-                || NSLocationInRange(value.range.location, $0.range)
-        }) else { return value }
+        let found: (range: NSRange, text: String)?
+        if let autoTranslation, let sentence = autoTranslation.sentence(containing: value.range) {
+            found = sentence
+        } else if let range = BookSentenceRanges.sentence(containing: value.range, in: BookSentenceRanges.ranges(in: document.text)) {
+            found = (range, (document.text as NSString).substring(with: range))
+        } else {
+            found = nil
+        }
+        guard let found else { return value }
         var result = value
-        let segment = document.ranges.firstIndex { NSIntersectionRange($0, sentence.range).length > 0 }
-        result.sentence = ReaderSentenceTranslation(
-            text: sentence.text, range: sentence.range, segment: segment,
-            context: TranscriptTextView.Coordinator.context(in: document.text, selection: sentence.range),
-            translation: sentence.translation)
+        let segment = document.ranges.firstIndex { NSIntersectionRange($0, found.range).length > 0 }
+        result.sentence = ReaderSentence(
+            text: found.text, range: found.range, segment: segment,
+            context: TranscriptTextView.Coordinator.context(in: document.text, selection: found.range),
+            translation: autoTranslation?.translation(at: found.range)?.translation)
         return result
     }
 }

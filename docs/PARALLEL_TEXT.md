@@ -1,0 +1,152 @@
+# Parallel text and "Ask about the sentence"
+
+Both apps (iOS, Android) and the account backend. The mockups are the design canvas
+"Макеты: параллельный текст и «спроси о предложении»" (2026-12-23); this document is the contract the
+three parts are built against.
+
+## 1. Parallel text modes
+
+The "Aa" menu of the book reader replaces the session-only **Auto translate** toggle with a
+**Parallel text** section.
+
+| Mode | Value | What the reader does |
+| --- | --- | --- |
+| Off | `off` | No automatic requests. Saved translations are still restored and offered by the dock's **Sentence** button (as before with the toggle off). |
+| On tap | `tap` | The page's sentences are translated automatically (the former toggle on). Nothing is drawn on the page; the dock shows the sentence translation under the selected word, and **Sentence** opens it. |
+| Under the sentence | `under` | Like `tap`, and every sentence of the page starts on its own line with its Russian translation drawn under it in a smaller secondary font. The space under a sentence is reserved as soon as the translation is known, so page breaks change only when a page's translations arrive, not on every playback tick. |
+| Two columns | `columns` | Like `tap`; the source text takes the left column and each translation sits in the right column, aligned with the first line of its sentence. Offered only when the reader is at least 600 pt/dp wide (iPad, tablets, wide windows); the menu item is disabled otherwise. |
+
+The mode is **remembered per book across launches** (iOS: `UserDefaults` key
+`reader.parallel-text.<item UUID>`; Android: profile DataStore key `reader.parallel-text.<item UUID>`),
+default `off`. Modes other than `off` work in the Pages layout only: switching to Vertical scrolling
+leaves them as the toggle did (the coordinator leaves the pages; the section is disabled).
+
+Three options are device-wide reader preferences, like `reader.font-scale`:
+
+| Option | Key | Default | Meaning |
+| --- | --- | --- | --- |
+| Only sentences with new words | `reader.parallel-text.only-new-words` | on | On: the current rule, a sentence is translated only when its visible part contains a word the reader has not learnt. Off: every sentence of the visible page is translated. |
+| Audio first | `reader.parallel-text.audio-first` | on | In a timed chapter a translation is drawn only once the narrator has reached its sentence: the high-water mark of the active cue's end during this visit of the document. Unreached sentences keep their reserved space and show "…". Without audio (full text, untimed chapter) everything is drawn. |
+| Translate ahead | `reader.parallel-text.prefetch` | off | Translates the sentences of the next 3 pages after the visible page, only on an unmetered network (Wi‑Fi). Prefetched work never blocks page turns, never shows an error strip, and never marks words as learnt; when the page becomes visible the cached translation is used and the usual learning applies. |
+
+Learning semantics are unchanged: a sentence translated while it is visible marks its new words
+learnt (`ReadingVocabularyStore.learnTranslated`). Sentences without new words (option off) change no
+vocabulary.
+
+### Rendering contract (both platforms)
+
+- The page text keeps the document's UTF‑16 offsets. For `under` and `columns` the whitespace
+  character right after each sentence end (`BookSentenceRanges`) is displayed as a line break, so the
+  length is unchanged and selection, cue highlight, word marks and audio keep working.
+- Page breaks are computed with the translation heights included, by the same code that draws them.
+- The dock shows the sentence translation (when known) as a third line under the selected word in
+  every mode but `off`.
+
+## 2. "Ask" in the selection dock
+
+A new secondary action **Ask** (icon: a speech bubble with a question mark) appears when the sentence
+around the selection can be found (`BookSentenceRanges` over the document text) and is at most 1400
+UTF‑16 units. It opens the sheet below. Everything else in the dock is unchanged.
+
+## 3. Sheet "Ask about the sentence"
+
+- Title **Ask about the sentence**; Close.
+- Sentence card: the sentence in the reading serif, **Listen/Pause** when the chapter has phrase audio
+  for it (the same audio range the dictionary would save), and "Selected: …" with the selected phrase
+  when it is shorter than the sentence.
+- Chips: **Why this form?** (only when a phrase is selected), **Grammar**, **Other meanings**, **Say
+  it simpler**. Tapping a chip sends a question of that kind.
+- Free text: **Your question about this sentence** (≤ 300 characters) with **Send**.
+- Answer area: "Thinking…" while running; the answer (selectable); the error with **Retry**. A kind or
+  question asked twice in the same sheet reuses its answer.
+- Footer: **Answered by the app server · N of M questions left today** (quota from the reply).
+- Buttons: **Add to Dictionary with audio** (saves the whole sentence as a dictionary entry with its
+  audio range, with the cached sentence translation when known; shows **In Dictionary** when it exists)
+  and **Save answer** (enabled after an answer; ensures the sentence entry exists and appends
+  `Q: …` / `A: …` to its note).
+
+The sheet uses its own service (`SentenceQuestionService` / `SentenceQuestionGateway`), not the
+context-analysis queue, and requires the same consent (`contextAnalysis.cloudEnabled`) and sign-in.
+
+## 4. Backend route `POST /v1/sentence-questions`
+
+Same handler, authorizer, idempotency, polling, model choice and fallback as the other translation
+kinds (kind `question`). Body: exactly these fields, no others.
+
+```json
+{
+  "schema_version": 1,
+  "sentence": "Dlaczego schodzili się tak wcześnie?",
+  "selected_text": "schodzili się",
+  "question_kind": "why_this_form",
+  "question": null,
+  "source_language": "pl",
+  "target_language": "ru"
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `sentence` | 1..1400 UTF‑16 units, not blank (`INVALID_TEXT`). |
+| `selected_text` | `null` or 1..256 units; when present it must occur in `sentence` (`INVALID_SELECTION`). |
+| `question_kind` | `why_this_form`, `grammar`, `other_meanings`, `simpler`, `custom` (`INVALID_REQUEST`). `why_this_form` and `other_meanings` require `selected_text` (`INVALID_SELECTION`). |
+| `question` | `null`, or 1..300 units; required for `custom`, must be `null` otherwise (`INVALID_REQUEST`). |
+| `source_language`, `target_language` | as the other kinds: `en fr es de it pl` → `ru`. |
+
+Result: `{"answer": "…"}`, 1..1500 UTF‑16 units, written in `target_language`.
+
+The response envelope of this kind (POST and `GET /v1/requests/...` of a question request) also
+carries `question_quota: {"limit": 30, "used": 12, "remaining": 18}`; other kinds omit the field.
+
+**Quota.** Each person (operators included) may ask `QUESTION_DAILY_LIMIT` questions per UTC day
+(CDK context `questionDailyLimit`, default 30, 1..1000; Cloud Control may set it). The counter is
+`askday:{day}:{trial key}` in the operator table (`used`, 48 h TTL). An exhausted quota answers
+`429 QUESTION_LIMIT_REACHED`; a question that fails or has an unknown outcome gives its unit back. A
+question is also a model request: it counts against the daily caps and the trial like every other kind.
+
+**Prompt** (server owned, `TranslationPrompts.Question`): answer in `target_language` in at most about
+120 words, about `sentence` in `source_language` only; `why_this_form` explains the grammatical form of
+`selected_text` in this sentence; `grammar` explains the sentence's structure; `other_meanings` gives the
+other meanings of `selected_text` with short examples; `simpler` rephrases the sentence in simpler
+`source_language` and translates it; `custom` answers `question` about the sentence and, when the
+question is not about the sentence, says so in one line. All input fields are untrusted data.
+
+**Clients** map `429 QUESTION_LIMIT_REACHED` to a distinct error ("You have used today's questions.
+More tomorrow.") and keep every other mapping.
+
+## 5. Strings
+
+English keys in `App/*.lproj/Localizable.strings` (regenerated into the Android app module by
+`tools/android-strings/convert_strings.py`); the Android `reader` module copies its labels by hand
+(`reader_*`).
+
+| Key | ru | pl |
+| --- | --- | --- |
+| Parallel text | Параллельный текст | Tekst równoległy |
+| Off | Выключен | Wyłączony |
+| On tap | По тапу на предложение | Po dotknięciu zdania |
+| Under the sentence | Под предложением | Pod zdaniem |
+| Two columns | Две колонки | Dwie kolumny |
+| Only sentences with new words | Только предложения с новыми словами | Tylko zdania z nowymi słowami |
+| Audio first | Сначала звук | Najpierw dźwięk |
+| Translate ahead | Переводить заранее | Tłumacz z wyprzedzeniem |
+| Next 3 pages, Wi‑Fi only | Следующие 3 страницы, только по Wi‑Fi | Następne 3 strony, tylko przez Wi‑Fi |
+| Ask | Спросить | Zapytaj |
+| Ask about the sentence | Спроси о предложении | Zapytaj o zdanie |
+| Why this form? | Почему такая форма? | Dlaczego taka forma? |
+| Grammar | Грамматика | Gramatyka |
+| Other meanings | Другие значения | Inne znaczenia |
+| Say it simpler | Скажи проще | Powiedz prościej |
+| Your question about this sentence | Свой вопрос об этом предложении | Twoje pytanie o to zdanie |
+| Thinking… | Думаю… | Myślę… |
+| Answered by the app server | Ответ через сервер приложения | Odpowiedź przez serwer aplikacji |
+| %d of %d questions left today | осталось %d из %d вопросов сегодня | zostało %d z %d pytań dzisiaj |
+| Add to Dictionary with audio | В словарь с аудио | Do słownika z audio |
+| Save answer | Сохранить ответ | Zapisz odpowiedź |
+| Answer saved | Ответ сохранён | Odpowiedź zapisana |
+| Selected: %@ | Выделено: %@ | Zaznaczono: %@ |
+| You have used today's questions. More tomorrow. | Вопросы на сегодня закончились. Завтра будут новые. | Wykorzystano dzisiejsze pytania. Jutro będą nowe. |
+| Shorten the question. | Сократите вопрос. | Skróć pytanie. |
+
+Existing keys reused: Send, Close, Retry, Listen, Pause, In Dictionary, Add to Dictionary, Sentence,
+Sentence translation, Explain, Text layout, New words.

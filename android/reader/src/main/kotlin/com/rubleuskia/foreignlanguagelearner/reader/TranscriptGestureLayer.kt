@@ -93,24 +93,38 @@ internal fun TranscriptGestureLayer(
     var boxSize by remember { mutableStateOf(Size.Zero) }
     val handles = remember { HandleOrigins() }
 
-    fun textPoint(point: Offset): Pair<PageGeometry, Offset>? {
+    /** The block nearest to `point` vertically (the one under it when there is one) and the point in its coordinates. */
+    fun textPoint(point: Offset): Pair<BlockGeometry, Offset>? {
         val geometry = host.geometry() ?: return null
         val box = boxCoordinates ?: return null
-        if (!geometry.coordinates.isAttached || !box.isAttached) return null
-        return geometry to geometry.coordinates.localPositionOf(box, point)
+        if (!box.isAttached) return null
+        var best: Pair<BlockGeometry, Offset>? = null
+        var bestDistance = Float.MAX_VALUE
+        for (block in geometry.blocks) {
+            if (!block.coordinates.isAttached) continue
+            val local = block.coordinates.localPositionOf(box, point)
+            val distance = when {
+                local.y < 0f -> -local.y
+                local.y > block.layout.size.height -> local.y - block.layout.size.height
+                else -> 0f
+            }
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = block to local
+            }
+        }
+        return best
     }
 
     fun wordAt(point: Offset): Utf16Range? {
-        val (geometry, local) = textPoint(point) ?: return null
-        val range = host.visibleRange() ?: return null
-        val offset = ReaderTextHit.offset(local, geometry.layout, slack) ?: return null
-        return controller.wordAt(range.location + offset)
+        val (block, local) = textPoint(point) ?: return null
+        val offset = ReaderTextHit.offset(local, block.layout, slack) ?: return null
+        return controller.wordAt(block.base + offset)
     }
 
     fun closestOffset(point: Offset): Int? {
-        val (geometry, local) = textPoint(point) ?: return null
-        val range = host.visibleRange() ?: return null
-        return range.location + ReaderTextHit.closest(local, geometry.layout)
+        val (block, local) = textPoint(point) ?: return null
+        return block.base + ReaderTextHit.closest(local, block.layout)
     }
 
     fun isOnHandle(point: Offset): Boolean {
@@ -182,16 +196,14 @@ private fun handlePositions(
 ): Pair<Offset, Offset>? {
     val geometry = host.geometry() ?: return null
     val visible = host.visibleRange() ?: return null
-    if (box == null || !box.isAttached || !geometry.coordinates.isAttached) return null
+    if (box == null || !box.isAttached || geometry.blocks.any { !it.coordinates.isAttached }) return null
     val half = handleSize / 2
     fun anchor(value: Int, isEnd: Boolean): Offset {
-        val local = (value - visible.location).coerceIn(
-            0,
-            minOf(visible.length, geometry.layout.layoutInput.text.length),
-        )
-        val caret = geometry.layout.getCursorRect(local)
+        val block = geometry.blockFor(value.coerceIn(visible.location, visible.end))
+        val local = (value - block.base).coerceIn(0, block.length)
+        val caret = block.layout.getCursorRect(local)
         val point = box.localPositionOf(
-            geometry.coordinates,
+            block.coordinates,
             Offset(caret.left, if (isEnd) caret.bottom else caret.top),
         )
         val x = point.x.coerceIn(half, maxOf(half, size.width - half))

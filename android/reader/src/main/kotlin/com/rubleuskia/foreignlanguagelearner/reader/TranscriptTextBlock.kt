@@ -32,21 +32,23 @@ internal fun TranscriptTextBlock(
     decorations: () -> TranscriptDecorations,
     selection: () -> Utf16Range?,
     modifier: Modifier = Modifier,
+    /** The block's position on the page: parallel-text pages hold one block per sentence. */
+    blockIndex: Int = 0,
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    DisposableEffect(registry, pageIndex) {
-        onDispose { registry.remove(pageIndex) }
+    DisposableEffect(registry, pageIndex, blockIndex) {
+        onDispose { registry.remove(pageIndex, blockIndex) }
     }
     BasicText(
         text = text,
         style = style,
         onTextLayout = { result ->
             layout = result
-            registry.layout(pageIndex, result)
+            registry.layout(pageIndex, result, blockIndex, base)
         },
         modifier = modifier
             .testTag("reader.transcript")
-            .onGloballyPositioned { registry.positioned(pageIndex, it) }
+            .onGloballyPositioned { registry.positioned(pageIndex, it, blockIndex) }
             .drawBehind {
                 val current = layout ?: return@drawBehind
                 drawTranscriptDecorations(current, base, decorations(), colors)

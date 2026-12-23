@@ -5,9 +5,14 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisExcepti
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
 import com.rubleuskia.foreignlanguagelearner.core.context.ListeningChoices
+import com.rubleuskia.foreignlanguagelearner.core.context.QuestionQuota
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionAnswer
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
+import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -47,7 +52,8 @@ class AccountTranslationClient(
     private val pollingBudgetMillis: Long = DEFAULT_POLLING_BUDGET_MILLIS,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) {
-    class Reply<Result>(val requestID: String, val result: Result)
+    /** [quota] is `question_quota`, carried by the envelopes of sentence questions only. */
+    class Reply<Result>(val requestID: String, val result: Result, val quota: QuestionQuota? = null)
 
     @Serializable
     private data class Envelope<Result>(
@@ -55,7 +61,16 @@ class AccountTranslationClient(
         @SerialName("request_id") val requestID: String,
         val state: String,
         val result: Result? = null,
+        @SerialName("question_quota") val questionQuota: QuotaBody? = null,
     )
+
+    @Serializable
+    private data class QuotaBody(val limit: Int, val used: Int, val remaining: Int) {
+        fun toQuota() = QuestionQuota(limit = limit, used = used, remaining = remaining)
+    }
+
+    @Serializable
+    private data class AnswerValue(val answer: String)
 
     @Serializable
     private data class ErrorBody(val error: Detail) {
@@ -108,6 +123,25 @@ class AccountTranslationClient(
         return ListeningChoices(input.dictionaryTranslation, reply.result.distractors).validated()
     }
 
+    /** `POST /v1/sentence-questions` (`docs/PARALLEL_TEXT.md` §4): the answer and the day's remaining quota. */
+    @Throws(ContextAnalysisException::class)
+    suspend fun askSentence(request: SentenceQuestionRequest): SentenceQuestionAnswer {
+        val payload = SentenceQuestionPayload(request)
+        payload.validate()
+        // The contract wants every field, `selected_text` and `question` as `null` when absent.
+        val body = SwiftJson.encodeToBytes(
+            SentenceQuestionPayload.serializer(),
+            payload,
+            SwiftJson.Format(sortedKeys = true, escapesSlashes = false, explicitNulls = true),
+        )
+        val reply = run("v1/sentence-questions", body, AnswerValue.serializer())
+        val answer = SwiftText.trimWhitespaceAndNewlines(reply.result.answer)
+        if (answer.isEmpty() || answer.length > SentenceQuestionLimits.MAXIMUM_ANSWER_UTF16) {
+            throw ContextAnalysisException(ContextAnalysisError.INVALID_OUTPUT)
+        }
+        return SentenceQuestionAnswer(answer, reply.quota)
+    }
+
     /**
      * Submits a request and waits for its result. `key` is fixed for every retry of this request: a lost response, an expired
      * access token or a too-close Lambda deadline resend the same key, so the server returns the original request.
@@ -132,7 +166,7 @@ class AccountTranslationClient(
                         if (envelope.schemaVersion != SCHEMA_VERSION || result == null) {
                             throw ContextAnalysisException(ContextAnalysisError.INVALID_OUTPUT)
                         }
-                        return Reply(envelope.requestID, result)
+                        return Reply(envelope.requestID, result, envelope.questionQuota?.toQuota())
                     }
                     STATE_FAILED -> throw ContextAnalysisException(ContextAnalysisError.SERVER_ERROR)
                     STATE_OUTCOME_UNKNOWN -> throw ContextAnalysisException(ContextAnalysisError.CLOUD_OUTCOME_UNKNOWN)
@@ -250,6 +284,7 @@ class AccountTranslationClient(
         private const val DEADLINE_TOO_CLOSE = "DEADLINE_TOO_CLOSE"
         private const val TRIAL_EXHAUSTED = "TRIAL_EXHAUSTED"
         private const val INVALID_LANGUAGE = "INVALID_LANGUAGE"
+        private const val QUESTION_LIMIT_REACHED = "QUESTION_LIMIT_REACHED"
         private const val HTTP_OK = 200
         private const val HTTP_ACCEPTED = 202
         private const val HTTP_BAD_REQUEST = 400
@@ -273,8 +308,13 @@ class AccountTranslationClient(
             HTTP_UNAUTHORIZED -> ContextAnalysisError.UNAUTHORIZED
             // TRIAL_EXHAUSTED is the lifetime free trial of a user without the operator role.
             HTTP_FORBIDDEN -> if (code == TRIAL_EXHAUSTED) ContextAnalysisError.TRIAL_EXHAUSTED else ContextAnalysisError.FORBIDDEN
-            // The daily model limit (ADMISSION_UNAVAILABLE) or API Gateway throttling.
-            HTTP_TOO_MANY -> ContextAnalysisError.RATE_LIMITED
+            // The daily question quota of `v1/sentence-questions`, else the daily model limit (ADMISSION_UNAVAILABLE)
+            // or API Gateway throttling.
+            HTTP_TOO_MANY -> if (code == QUESTION_LIMIT_REACHED) {
+                ContextAnalysisError.QUESTION_LIMIT_REACHED
+            } else {
+                ContextAnalysisError.RATE_LIMITED
+            }
             // IDEMPOTENCY_CONFLICT: the key was reused for another body, an app defect.
             HTTP_CONFLICT -> ContextAnalysisError.INVALID_OUTPUT
             HTTP_GONE -> ContextAnalysisError.CLOUD_RESULT_EXPIRED

@@ -28,7 +28,17 @@
     <string name="reader_book_pages">Strony książki</string>
     <string name="reader_vertical_scrolling">Przewijanie pionowe</string>
     <string name="reader_new_words">Nowe słowa</string>
-    <string name="reader_auto_translate">Autotłumaczenie</string>
+    <!-- The "Parallel text" section of the "Aa" menu and the "Ask" button of the dock (docs/PARALLEL_TEXT.md §5). -->
+    <string name="reader_parallel_text">Tekst równoległy</string>
+    <string name="reader_parallel_off">Wyłączony</string>
+    <string name="reader_parallel_tap">Po dotknięciu zdania</string>
+    <string name="reader_parallel_under">Pod zdaniem</string>
+    <string name="reader_parallel_columns">Dwie kolumny</string>
+    <string name="reader_only_new_words">Tylko zdania z nowymi słowami</string>
+    <string name="reader_audio_first">Najpierw dźwięk</string>
+    <string name="reader_translate_ahead">Tłumacz z wyprzedzeniem</string>
+    <string name="reader_translate_ahead_hint">Następne 3 strony, tylko przez Wi‑Fi</string>
+    <string name="reader_ask">Zapytaj</string>
     <string name="reader_reading_options">Opcje czytania</string>
     <string name="reader_chapters">Rozdziały</string>
     <string name="reader_done">Gotowe</string>

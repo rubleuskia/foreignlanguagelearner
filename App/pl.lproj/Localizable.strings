@@ -753,7 +753,7 @@
 "Auto translate" = "Autotłumaczenie";
 "Reading layout" = "Układ czytania";
 "Translations in progress" = "Trwa tłumaczenie";
-"Translations are still running. Wait until they finish or turn off Auto translate to turn the page." = "Tłumaczenia wciąż trwają. Poczekaj na ich zakończenie lub wyłącz autotłumaczenie, aby przewrócić stronę.";
+"Translations are still running. Wait until they finish or turn off Auto translate to turn the page." = "Tłumaczenia wciąż trwają. Poczekaj na ich zakończenie lub wyłącz tekst równoległy, aby przewrócić stronę.";
 "Translating page…" = "Tłumaczenie strony…";
 "This sentence is too long for automatic translation." = "To zdanie jest za długie do automatycznego tłumaczenia.";
 
@@ -1021,3 +1021,28 @@
 "level %d" = "poziom %d";
 "level %d → %d" = "poziom %d → %d";
 "Contextual translation needs a signed-in account." = "Tłumaczenie kontekstowe wymaga zalogowania.";
+"Parallel text" = "Tekst równoległy";
+"Off" = "Wyłączony";
+"On tap" = "Po dotknięciu zdania";
+"Under the sentence" = "Pod zdaniem";
+"Two columns" = "Dwie kolumny";
+"Only sentences with new words" = "Tylko zdania z nowymi słowami";
+"Audio first" = "Najpierw dźwięk";
+"Translate ahead" = "Tłumacz z wyprzedzeniem";
+"Next 3 pages, Wi‑Fi only" = "Następne 3 strony, tylko przez Wi‑Fi";
+"Ask" = "Zapytaj";
+"Ask about the sentence" = "Zapytaj o zdanie";
+"Why this form?" = "Dlaczego taka forma?";
+"Grammar" = "Gramatyka";
+"Other meanings" = "Inne znaczenia";
+"Say it simpler" = "Powiedz prościej";
+"Your question about this sentence" = "Twoje pytanie o to zdanie";
+"Thinking…" = "Myślę…";
+"Answered by the app server" = "Odpowiedź przez serwer aplikacji";
+"%d of %d questions left today" = "zostało %d z %d pytań dzisiaj";
+"Add to Dictionary with audio" = "Do słownika z audio";
+"Save answer" = "Zapisz odpowiedź";
+"Answer saved" = "Odpowiedź zapisana";
+"Selected: %@" = "Zaznaczono: %@";
+"You have used today's questions. More tomorrow." = "Wykorzystano dzisiejsze pytania. Jutro będą nowe.";
+"Shorten the question." = "Skróć pytanie.";
