@@ -9,30 +9,65 @@ public sealed class OperatorRepositoryTests
 {
     private static readonly ModelAdmission Operator = new(1, null);
 
+    private static async Task<int> Used(OperatorRepository repository, string person) =>
+        (await repository.Status(ModelAllowance.Trial(person, 1000), default)).Used;
+
+    [LocalDynamoFact]
+    public async Task PremiumCountsACalendarMonthApartFromTheTrial()
+    {
+        await using var local = new LocalDynamo();
+        var repository = new OperatorRepository(local.Client, await local.Create("operator", "id"));
+        var now = new DateTimeOffset(2026, 12, 31, 23, 59, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var january = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        ModelAllowance Month(long at) => ModelAllowance.PremiumMonth("person", 2, at);
+        async Task<OperatorRequest> Ask(ModelAllowance allowance, long at, int daily = 100) =>
+            (await repository.Admit("account", Guid.NewGuid().ToString(), "f", at, new ModelAdmission(daily, allowance), default)).Record;
+
+        // A used-up trial does not stop Premium, and Premium requests leave the trial as it was.
+        await Ask(ModelAllowance.Trial("person", 1), now);
+        var first = await Ask(Month(now), now);
+        await Ask(Month(now), now);
+        Assert.Equal(1, await Used(repository, "person"));
+        Assert.Equal(new ModelRequestStatus(2, 2, 0) { ResetsAt = january }, await repository.Status(Month(now), default));
+        var full = await Assert.ThrowsAsync<CloudException>(() => Ask(Month(now), now));
+        Assert.Equal(("MONTHLY_LIMIT_REACHED", 429), (full.Code, full.Status));
+
+        // A new month starts from zero; a December failure is given back to December.
+        await Ask(Month(january), january);
+        await repository.Finish(first, OperatorRequestState.Failed, default);
+        Assert.Equal((1, 1), ((await repository.Status(Month(now), default)).Used, (await repository.Status(Month(january), default)).Used));
+
+        // After Premium ends the used-up trial applies again, and free users cannot fill the Premium day.
+        Assert.Equal("TRIAL_EXHAUSTED", (await Assert.ThrowsAsync<CloudException>(() => Ask(ModelAllowance.Trial("person", 1), january))).Code);
+        await Ask(ModelAllowance.Trial("other", 5), january);
+        Assert.Equal("ADMISSION_UNAVAILABLE", (await Assert.ThrowsAsync<CloudException>(() => Ask(ModelAllowance.Trial("other", 5), january, daily: 1))).Code);
+        await Ask(Month(january), january, daily: 2);
+    }
+
     [LocalDynamoFact]
     public async Task TrialCountsLifetimeRequestsAndGivesBackFailures()
     {
         await using var local = new LocalDynamo();
         var repository = new OperatorRepository(local.Client, await local.Create("operator", "id"));
         const long now = 1793491200;
-        var trial = new ModelAdmission(100, new TrialAllowance("person", 2));
+        var trial = new ModelAdmission(100, ModelAllowance.Trial("person", 2));
         var first = (await repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now, trial, default)).Record;
-        Assert.Equal("person", first.TrialKey);
+        Assert.Equal("trial:person", first.AllowanceCounter);
         var second = (await repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now, trial, default)).Record;
-        Assert.Equal(2, await repository.TrialUsed("person", default));
+        Assert.Equal(2, await Used(repository, "person"));
         // A new account of the same person shares the trial, and the operator day counter is untouched.
         var exhausted = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("account-b", Guid.NewGuid().ToString(), "f", now, trial, default));
         Assert.Equal(("TRIAL_EXHAUSTED", 403), (exhausted.Code, exhausted.Status));
         await repository.Admit("operator", Guid.NewGuid().ToString(), "f", now, Operator, default);
         await repository.Finish(first, OperatorRequestState.Failed, default);
         await repository.Finish(second, OperatorRequestState.Succeeded, default, JsonSerializer.SerializeToElement(new { ok = true }));
-        Assert.Equal(1, await repository.TrialUsed("person", default));
+        Assert.Equal(1, await Used(repository, "person"));
         await repository.Admit("account-b", Guid.NewGuid().ToString(), "f", now, trial, default);
         // The shared trial-user day counter caps all trial users together.
-        var day = new ModelAdmission(3, new TrialAllowance("someone-else", 100));
+        var day = new ModelAdmission(3, ModelAllowance.Trial("someone-else", 100));
         var full = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("account-c", Guid.NewGuid().ToString(), "f", now, day, default));
         Assert.Equal("ADMISSION_UNAVAILABLE", full.Code);
-        Assert.Equal(0, await repository.TrialUsed("someone-else", default));
+        Assert.Equal(0, await Used(repository, "someone-else"));
     }
 
     [LocalDynamoFact]
@@ -42,32 +77,32 @@ public sealed class OperatorRepositoryTests
         var repository = new OperatorRepository(local.Client, await local.Create("operator", "id"));
         const long now = 1793491200;
         var counter = $"askday:{now / 86400}:person";
-        var question = new ModelAdmission(100, new TrialAllowance("person", 100), new QuestionAllowance("person", 2));
+        var question = new ModelAdmission(100, ModelAllowance.Trial("person", 100), new QuestionAllowance("person", 2));
         var first = (await repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now, question, default)).Record;
-        Assert.Equal((counter, "person"), (first.QuestionCounter, first.TrialKey));
+        Assert.Equal((counter, "trial:person"), (first.QuestionCounter, first.AllowanceCounter));
         var second = (await repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now, question, default)).Record;
-        Assert.Equal((2, 2), (await repository.QuestionUsed(counter, default), await repository.TrialUsed("person", default)));
+        Assert.Equal((2, 2), (await repository.QuestionUsed(counter, default), await Used(repository, "person")));
         // The quota is per person and per day: a new account of the same person shares it, a rejected question charges nothing.
         var exhausted = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("account-b", Guid.NewGuid().ToString(), "f", now, question, default));
         Assert.Equal(("QUESTION_LIMIT_REACHED", 429), (exhausted.Code, exhausted.Status));
-        Assert.Equal((2, 2), (await repository.QuestionUsed(counter, default), await repository.TrialUsed("person", default)));
+        Assert.Equal((2, 2), (await repository.QuestionUsed(counter, default), await Used(repository, "person")));
         var tomorrow = (await repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now + 86400, question, default)).Record;
         Assert.Equal($"askday:{now / 86400 + 1}:person", tomorrow.QuestionCounter);
         // A failed question gives its unit back to the quota and the trial; a successful one keeps both.
         await repository.Finish(first, OperatorRequestState.Failed, default);
         await repository.Finish(second, OperatorRequestState.Succeeded, default, JsonSerializer.SerializeToElement(new { answer = "ok" }));
-        Assert.Equal((1, 2), (await repository.QuestionUsed(counter, default), await repository.TrialUsed("person", default)));
+        Assert.Equal((1, 2), (await repository.QuestionUsed(counter, default), await Used(repository, "person")));
         await repository.Admit("account-b", Guid.NewGuid().ToString(), "f", now, question, default);
         // Other kinds leave the question counter alone; a used-up trial still wins over a free quota.
-        var translation = (await repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now, new ModelAdmission(100, new TrialAllowance("person", 100)), default)).Record;
+        var translation = (await repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now, new ModelAdmission(100, ModelAllowance.Trial("person", 100)), default)).Record;
         Assert.Null(translation.QuestionCounter);
         Assert.Equal(2, await repository.QuestionUsed(counter, default));
         var trialOut = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now,
-            new ModelAdmission(100, new TrialAllowance("person", 4), new QuestionAllowance("person", 100)), default));
+            new ModelAdmission(100, ModelAllowance.Trial("person", 4), new QuestionAllowance("person", 100)), default));
         Assert.Equal("TRIAL_EXHAUSTED", trialOut.Code);
         // Operators have no trial but the same daily quota.
         var operatorQuestion = (await repository.Admit("operator", Guid.NewGuid().ToString(), "f", now, new ModelAdmission(50, null, new QuestionAllowance("op", 1)), default)).Record;
-        Assert.Equal(($"askday:{now / 86400}:op", (string?)null), (operatorQuestion.QuestionCounter, operatorQuestion.TrialKey));
+        Assert.Equal(($"askday:{now / 86400}:op", (string?)null), (operatorQuestion.QuestionCounter, operatorQuestion.AllowanceCounter));
         var operatorOut = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("operator", Guid.NewGuid().ToString(), "f", now, new ModelAdmission(50, null, new QuestionAllowance("op", 1)), default));
         Assert.Equal("QUESTION_LIMIT_REACHED", operatorOut.Code);
         await repository.Finish(operatorQuestion, OperatorRequestState.OutcomeUnknown, default);

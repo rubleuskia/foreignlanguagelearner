@@ -21,6 +21,10 @@ internal sealed record OperatorOptions
     public int TrialRequests { get; init; } = 100;
     /// <summary>Model requests of all trial users together per UTC day: a cost ceiling against a flood of new accounts.</summary>
     public int TrialDailyLimit { get; init; } = 1000;
+    /// <summary>Model requests a person with Premium may make per UTC month.</summary>
+    public int PremiumRequests { get; init; } = 1000;
+    /// <summary>Model requests of all Premium users together per UTC day: a cost ceiling apart from the trial users' one.</summary>
+    public int PremiumDailyLimit { get; init; } = 5000;
     /// <summary>Catalog books a person may add for free, for life; Premium has no limit.</summary>
     public int FreeCatalogBooks { get; init; } = 3;
     /// <summary>Own books a person may import for free, for life; Premium has no limit.</summary>
@@ -78,6 +82,8 @@ internal sealed class OperatorStack : Stack
         if (options.DailyModelLimit is < 1 or > 1000) throw new ArgumentException("dailyModelLimit must be 1..1000");
         if (options.TrialRequests is < 1 or > 10000) throw new ArgumentException("trialRequests must be 1..10000");
         if (options.TrialDailyLimit is < 1 or > 100000) throw new ArgumentException("trialDailyLimit must be 1..100000");
+        if (options.PremiumRequests is < 1 or > 100000) throw new ArgumentException("premiumRequests must be 1..100000");
+        if (options.PremiumDailyLimit is < 1 or > 100000) throw new ArgumentException("premiumDailyLimit must be 1..100000");
         if (options.QuestionDailyLimit is < 1 or > 1000) throw new ArgumentException("questionDailyLimit must be 1..1000");
         if (options.FreeCatalogBooks is < 1 or > 1000) throw new ArgumentException("freeCatalogBooks must be 1..1000");
         if (options.FreePersonalBooks is < 1 or > 1000) throw new ArgumentException("freePersonalBooks must be 1..1000");

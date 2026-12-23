@@ -2189,4 +2189,6 @@ compute cost, while one book can last 20 minutes or 50 hours.
 - A subscription belongs to the app account that bought it (`appAccountToken`), not to the Apple Account. Buying again from another
   account moves it. Sharing one subscription between several accounts was rejected.
 - The token is derived from the person, not stored, so recreating the account keeps the subscription.
-- Prices, the trial and the unchanged 100-request trial for Premium were not decided here; they await the owner.
+- Decided by the owner: Premium has 1000 model requests a month. They are counted apart from the lifetime trial, so what is left of the
+  trial is still there after Premium ends, and per calendar month rather than per billing period, as the synchronization hours are.
+- Prices and the subscription trial were not decided here; they await the owner.

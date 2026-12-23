@@ -990,7 +990,6 @@
 "Premium is active" = "Premium активен";
 "Catalog books" = "Книги из каталога";
 "Own books" = "Личные книги";
-"Free books used" = "Использовано бесплатных книг";
 "3 catalog books and 3 own books, for all time. Books you delete still count." = "3 книги из каталога и 3 личные книги за всё время. Удалённые книги тоже считаются.";
 "The reader, dictionary, practice, YouTube videos and on-device translation have no limits." = "Чтение, словарь, повторение, видео с YouTube и перевод на устройстве — без ограничений.";
 "Free" = "Бесплатно";
@@ -1018,6 +1017,12 @@
 "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file." = "Текст: TXT в UTF-8 до 10 МБ. Аудио: один файл MP3, M4A или WAV.";
 "You have used all synchronization hours for this month. New hours start on the 1st." = "Часы синхронизации на этот месяц закончились. Новые появятся 1-го числа.";
 "Own books with audio and text are synchronized for you." = "Личные книги с аудио и текстом синхронизируются за вас.";
+"You have used all contextual translations for this month. New ones start on the 1st." = "Переводы с контекстом на этот месяц закончились. Новые появятся 1-го числа.";
+"1000 contextual translations, explanations and questions a month." = "1000 переводов с контекстом, объяснений и вопросов в месяц.";
+"100 contextual translations, explanations and questions, for all time." = "100 переводов с контекстом, объяснений и вопросов за всё время.";
+"Contextual translations" = "Переводы с контекстом";
+"Contextual translations this month" = "Переводы с контекстом в этом месяце";
+"Free limits used" = "Использовано бесплатно";
 "The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.";
 "Another book is being synchronized. Start this one when it is finished." = "Сейчас синхронизируется другая книга. Запустите эту, когда она будет готова.";
 "Too many synchronization requests today. Try again tomorrow." = "Сегодня слишком много запросов на синхронизацию. Попробуйте завтра.";

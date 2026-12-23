@@ -1,7 +1,7 @@
 import StoreKit
 import SwiftUI
 
-/// Free book places of the signed-in account, what Premium adds and, when the backend sells it, the subscription.
+/// Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription.
 struct PremiumView: View {
     /// `AppLanguage.text` reads UserDefaults, which SwiftUI does not track: observing the key re-renders on a language change.
     @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
@@ -21,10 +21,12 @@ struct PremiumView: View {
                 Section {
                     row("Catalog books", allowance.catalogBooks)
                     row("Own books", allowance.personalBooks)
-                } header: { Text(AppLanguage.text("Free books used")) }
+                    if let requests = allowance.modelRequests { row("Contextual translations", requests) }
+                } header: { Text(AppLanguage.text("Free limits used")) }
             }
             Section {
                 Text(AppLanguage.text("The whole catalog, any number of own books and 20 hours of audio synchronization a month."))
+                Text(AppLanguage.text("1000 contextual translations, explanations and questions a month."))
                 if model.onSale, !model.premium { offer }
                 if let message = model.message {
                     Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("premium.message")
@@ -35,6 +37,7 @@ struct PremiumView: View {
             } header: { Text("Premium") } footer: { footer }
             Section {
                 Text(AppLanguage.text("3 catalog books and 3 own books, for all time. Books you delete still count."))
+                Text(AppLanguage.text("100 contextual translations, explanations and questions, for all time."))
                 Text(AppLanguage.text("Own books with audio and text are synchronized for you."))
                 Text(AppLanguage.text("The reader, dictionary, practice, YouTube videos and on-device translation have no limits."))
             } header: { Text(AppLanguage.text("Free")) }
@@ -55,6 +58,7 @@ struct PremiumView: View {
                 LabeledContent(AppLanguage.text("Paid until"), value: Date(timeIntervalSince1970: TimeInterval(expires))
                     .formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: AppLanguage.current))))
             }
+            if let requests = model.allowance?.modelRequests { row("Contextual translations this month", requests) }
             if model.onSale {
                 Button(AppLanguage.text("Manage subscription")) { managesSubscription = true }
             }

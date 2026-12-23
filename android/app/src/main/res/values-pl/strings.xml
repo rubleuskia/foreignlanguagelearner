@@ -197,6 +197,8 @@
     <string name="contextual_translation_timed_out_try_again">Upłynął limit czasu tłumaczenia. Spróbuj ponownie.</string>
     <string name="contextual_translation_was_cancelled">Anulowano tłumaczenie z kontekstem.</string>
     <string name="contextual_translation_with_notes_on_grammar_and_word_use">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.</string>
+    <string name="contextual_translations">Tłumaczenia kontekstowe</string>
+    <string name="contextual_translations_this_month">Tłumaczenia kontekstowe w tym miesiącu</string>
     <string name="continue_">Kontynuuj</string>
     <string name="continue_from_your_saved_place">Kontynuuj od zapisanego miejsca</string>
     <string name="continue_learning">Kontynuuj naukę</string>
@@ -343,7 +345,7 @@
     <string name="forward_10_seconds">10 sekund do przodu</string>
     <string name="free">Za darmo</string>
     <string name="free_books">Darmowe książki</string>
-    <string name="free_books_used">Wykorzystane darmowe książki</string>
+    <string name="free_limits_used">Wykorzystane za darmo</string>
     <string name="free_trial_days_d">Bezpłatny okres próbny, dni: %1$d</string>
     <string name="full_text">Pełny tekst</string>
     <string name="future_day">Przyszły dzień</string>
@@ -465,6 +467,8 @@
     <string name="move_to_next_level">Przenieś na następny poziom</string>
     <string name="moved_on_d">Postęp · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">Ścieżki MP3, M4A lub WAV w ZIP. Osobny TXT możesz dodać teraz lub później.</string>
+    <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.</string>
+    <string name="n_100_contextual_translations_explanations_and_questions_for">100 tłumaczeń kontekstowych, wyjaśnień i pytań na zawsze.</string>
     <string name="n_1_choose_files">1. Wybór plików</string>
     <string name="n_1_sign_in_with_google">1. Zaloguj się przez Google</string>
     <string name="n_2_apple_language_pack">2. Pakiet językowy Apple</string>
@@ -998,6 +1002,7 @@
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">Dodano już wszystkie darmowe książki z katalogu. Usunięcie książki nie zwalnia miejsca.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">Dodano już wszystkie darmowe własne książki. Usunięcie książki nie zwalnia miejsca.</string>
+    <string name="you_have_used_all_contextual_translations_for_this_month">Wykorzystano tłumaczenia kontekstowe na ten miesiąc. Nowe pojawią się 1. dnia miesiąca.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Wykorzystano wszystkie godziny synchronizacji w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">Wykorzystano dzisiejsze pytania. Jutro będą nowe.</string>

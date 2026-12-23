@@ -23,6 +23,7 @@ final class PremiumUIFixture: @unchecked Sendable {
         let premium = expires.map { $0 > .now } ?? false
         return LibraryAllowance(premium: premium, premiumExpiresAt: premium ? expires.map { Int($0.timeIntervalSince1970) } : nil,
             catalogBooks: .init(limit: 3, used: 1, remaining: 2), personalBooks: .init(limit: 3, used: 3, remaining: 0),
+            modelRequests: premium ? .init(limit: 1000, used: 0, remaining: 1000) : .init(limit: 100, used: 40, remaining: 60),
             purchases: Self.has("--book-limit-fixture") ? nil : .init(appAccountToken: account, products: [PremiumProduct.yearly, PremiumProduct.monthly]))
     }
 

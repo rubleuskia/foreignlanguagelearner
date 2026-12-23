@@ -11,7 +11,7 @@ neither sells Premium nor enforces the book limits.
 | Catalog books | 3 for life | no limit |
 | Own books | 3 for life | no limit |
 | Audio synchronization | within the 3 own books | 20 hours a month |
-| Cloud translations and explanations | 100 requests for life | the same 100: undecided, see the checklist |
+| Cloud translations and explanations | 100 requests for life | 1000 a calendar month (UTC) |
 
 Products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
 listed in `PremiumProduct` (app) and `AppleOptions.Products` (CDK). Prices come from the App Store; the local StoreKit file

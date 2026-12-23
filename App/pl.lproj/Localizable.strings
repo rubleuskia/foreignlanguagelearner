@@ -1014,7 +1014,6 @@
 "Premium is active" = "Premium jest aktywne";
 "Catalog books" = "Książki z katalogu";
 "Own books" = "Własne książki";
-"Free books used" = "Wykorzystane darmowe książki";
 "3 catalog books and 3 own books, for all time. Books you delete still count." = "3 książki z katalogu i 3 własne książki na zawsze. Usunięte książki też się liczą.";
 "The reader, dictionary, practice, YouTube videos and on-device translation have no limits." = "Czytanie, słownik, powtórki, filmy z YouTube i tłumaczenie na urządzeniu są bez ograniczeń.";
 "Free" = "Za darmo";
@@ -1042,6 +1041,12 @@
 "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file." = "Tekst: TXT w UTF-8 do 10 MB. Nagranie: jeden plik MP3, M4A lub WAV.";
 "You have used all synchronization hours for this month. New hours start on the 1st." = "Wykorzystano wszystkie godziny synchronizacji w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.";
 "Own books with audio and text are synchronized for you." = "Własne książki z nagraniem i tekstem są synchronizowane za Ciebie.";
+"You have used all contextual translations for this month. New ones start on the 1st." = "Wykorzystano tłumaczenia kontekstowe na ten miesiąc. Nowe pojawią się 1. dnia miesiąca.";
+"1000 contextual translations, explanations and questions a month." = "1000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.";
+"100 contextual translations, explanations and questions, for all time." = "100 tłumaczeń kontekstowych, wyjaśnień i pytań na zawsze.";
+"Contextual translations" = "Tłumaczenia kontekstowe";
+"Contextual translations this month" = "Tłumaczenia kontekstowe w tym miesiącu";
+"Free limits used" = "Wykorzystane za darmo";
 "The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.";
 "Another book is being synchronized. Start this one when it is finished." = "Trwa synchronizacja innej książki. Uruchom tę, gdy tamta będzie gotowa.";
 "Too many synchronization requests today. Try again tomorrow." = "Zbyt wiele próśb o synchronizację dzisiaj. Spróbuj jutro.";

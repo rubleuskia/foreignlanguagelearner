@@ -1,13 +1,15 @@
 import Foundation
 
-/// What the signed-in account may still add to its library, as `GET /v1/me` reports it. The server counts for the
-/// person's whole life: a deleted book keeps its place.
+/// What the signed-in account may still use, as `GET /v1/me` reports it. Books are counted for the person's whole life: a
+/// deleted book keeps its place. Contextual translations are counted for life too, with Premium for a calendar month.
 struct LibraryAllowance: Decodable, Sendable, Equatable {
     struct Shelf: Decodable, Sendable, Equatable { let limit: Int; let used: Int; let remaining: Int }
     let premium: Bool
     let premiumExpiresAt: Int?
     let catalogBooks: Shelf
     let personalBooks: Shelf
+    /// Contextual translations, word explanations and questions together.
+    var modelRequests: Shelf? = nil
     /// Absent while Premium is not on sale.
     var purchases: Offer? = nil
 
@@ -18,7 +20,8 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
         enum CodingKeys: String, CodingKey { case appAccountToken = "app_account_token", products }
     }
     enum CodingKeys: String, CodingKey {
-        case premium, premiumExpiresAt = "premium_expires_at", catalogBooks = "catalog_books", personalBooks = "personal_books", purchases
+        case premium, premiumExpiresAt = "premium_expires_at", catalogBooks = "catalog_books", personalBooks = "personal_books",
+             modelRequests = "model_requests", purchases
     }
 }
 

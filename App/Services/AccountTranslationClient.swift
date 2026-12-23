@@ -260,6 +260,7 @@ actor AccountTranslationClient {
         case (403, "TRIAL_EXHAUSTED"): .trialExhausted // The lifetime free trial of a user without the operator role.
         case (403, _): .forbidden
         case (429, "QUESTION_LIMIT_REACHED"): .questionLimitReached // Today's sentence questions are spent.
+        case (429, "MONTHLY_LIMIT_REACHED"): .monthlyLimitReached // The month of a Premium user.
         case (429, _): .rateLimited // The daily model limit (ADMISSION_UNAVAILABLE) or API Gateway throttling.
         case (409, _): .invalidOutput // IDEMPOTENCY_CONFLICT: the key was reused for another body, an app defect.
         case (410, _): .cloudResultExpired

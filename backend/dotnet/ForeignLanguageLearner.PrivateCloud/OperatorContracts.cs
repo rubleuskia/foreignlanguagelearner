@@ -64,19 +64,18 @@ internal sealed record HealthResponse
     [JsonPropertyName("mode")] public string Mode { get; init; } = "account";
 }
 
-/// <summary><c>GET /v1/me</c>: the role (<c>operator</c> or <c>user</c>), its features and, for a user, the trial.</summary>
+/// <summary><c>GET /v1/me</c>: the role (<c>operator</c> or <c>user</c>), its features and, for a user, the limits.</summary>
 internal sealed record OperatorProfile
 {
     [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
     [JsonPropertyName("user_id")] public required string UserId { get; init; }
     [JsonPropertyName("role")] public required string Role { get; init; }
     [JsonPropertyName("features")] public required OperatorFeatures Features { get; init; }
-    [JsonPropertyName("trial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TrialStatus? Trial { get; init; }
-    /// <summary>Premium and free book places; absent for operators, who have no limits.</summary>
+    /// <summary>Premium, free book places and model requests; absent for operators, who have no limits.</summary>
     [JsonPropertyName("library"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LibraryAllowance? Library { get; init; }
 }
 
-/// <summary>What an account may still add to its library. The limits do not apply while <c>premium</c> is true.</summary>
+/// <summary>What an account may still use. The book limits do not apply while <c>premium</c> is true.</summary>
 internal sealed record LibraryAllowance
 {
     [JsonPropertyName("premium")] public required bool Premium { get; init; }
@@ -84,6 +83,7 @@ internal sealed record LibraryAllowance
     [JsonPropertyName("premium_expires_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PremiumExpiresAt { get; init; }
     [JsonPropertyName("catalog_books")] public required AllowanceStatus CatalogBooks { get; init; }
     [JsonPropertyName("personal_books")] public required AllowanceStatus PersonalBooks { get; init; }
+    [JsonPropertyName("model_requests")] public required ModelRequestStatus ModelRequests { get; init; }
     /// <summary>What the App Store may sell this person; absent while purchases are not configured.</summary>
     [JsonPropertyName("purchases"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PurchaseOffer? Purchases { get; init; }
 }
@@ -126,11 +126,16 @@ internal sealed record PersonalBookAdmitted
     [JsonPropertyName("id")] public required Guid Id { get; init; }
 }
 
-/// <summary>Model requests of the free trial: the lifetime limit, those used (running ones included) and those left.</summary>
-internal sealed record TrialStatus(
+/// <summary>Model requests of the free trial or the current Premium month: the limit, those used (running ones included) and those
+/// left.</summary>
+internal sealed record ModelRequestStatus(
     [property: JsonPropertyName("limit")] int Limit,
     [property: JsonPropertyName("used")] int Used,
-    [property: JsonPropertyName("remaining")] int Remaining);
+    [property: JsonPropertyName("remaining")] int Remaining)
+{
+    /// <summary>Unix seconds of the next month's start with Premium; absent for the lifetime trial.</summary>
+    [JsonPropertyName("resets_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? ResetsAt { get; init; }
+}
 
 internal sealed record OperatorFeatures(
     [property: JsonPropertyName("translations")] bool Translations,
@@ -245,8 +250,8 @@ internal sealed record OperatorRequest
     /// <summary>The model result as JSON text; <c>"null"</c> when the request did not succeed.</summary>
     [JsonPropertyName("result_json")] public string? ResultJson { get; init; }
     [JsonPropertyName("token_usage")] public StoredTokenUsage? TokenUsage { get; init; }
-    /// <summary>The trial the request is counted against; absent for operators.</summary>
-    [JsonPropertyName("trial_key")] public string? TrialKey { get; init; }
+    /// <summary>The trial or Premium month counter the request is counted against; absent for operators.</summary>
+    [JsonPropertyName("allowance_counter")] public string? AllowanceCounter { get; init; }
     /// <summary>The daily question counter (<c>askday:{day}:{trial key}</c>) a sentence question is counted against; absent for other
     /// kinds.</summary>
     [JsonPropertyName("question_counter")] public string? QuestionCounter { get; init; }

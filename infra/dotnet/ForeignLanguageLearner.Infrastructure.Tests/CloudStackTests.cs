@@ -48,6 +48,7 @@ public sealed class CloudStackTests
             .Select(function => function["Environment"]?["Variables"]).Single(variables => variables?["DAILY_MODEL_LIMIT"] is not null)!;
         Assert.Equal(("100", "1000", "gpt-5-nano", "30"), (operatorEnvironment["TRIAL_REQUESTS"]!.ToString(),
             operatorEnvironment["TRIAL_DAILY_LIMIT"]!.ToString(), operatorEnvironment["TRIAL_MODEL"]!.ToString(), operatorEnvironment["QUESTION_DAILY_LIMIT"]!.ToString()));
+        Assert.Equal(("1000", "5000"), (operatorEnvironment["PREMIUM_REQUESTS"]!.ToString(), operatorEnvironment["PREMIUM_DAILY_LIMIT"]!.ToString()));
         Assert.All(OfType(Resources(foundation), "AWS::Lambda::Function").Concat(OfType(Resources(audio), "AWS::Lambda::Function"))
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
             variables => Assert.Equal(("3", "3", "20", "10"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString(),

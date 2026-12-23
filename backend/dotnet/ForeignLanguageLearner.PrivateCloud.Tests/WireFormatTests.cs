@@ -65,7 +65,7 @@ public sealed class WireFormatTests
         var record = new OperatorRequest
         {
             Id = "id", RequestId = "id", Owner = "owner", Fingerprint = "f", State = OperatorRequestState.Succeeded, CreatedAt = 0, DeleteAfter = 10,
-            ResultJson = """{"answer":"Форма прошедшего времени."}""", TrialKey = "person", QuestionCounter = "askday:20758:person",
+            ResultJson = """{"answer":"Форма прошедшего времени."}""", AllowanceCounter = "trial:person", QuestionCounter = "askday:20758:person",
         };
         var view = OperatorRepository.Public(record, 1) with { QuestionQuota = new QuestionQuota(30, 12, 18) };
         Assert.Equal("""{"schema_version":1,"request_id":"id","state":"succeeded","result":{"answer":"\u0424\u043E\u0440\u043C\u0430 \u043F\u0440\u043E\u0448\u0435\u0434\u0448\u0435\u0433\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438."},"question_quota":{"limit":30,"used":12,"remaining":18}}""",

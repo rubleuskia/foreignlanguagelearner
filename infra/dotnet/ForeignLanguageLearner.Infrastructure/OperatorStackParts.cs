@@ -99,6 +99,8 @@ internal static class OperatorEnvironment
         ["DAILY_MODEL_LIMIT"] = options.DailyModelLimit.ToString(CultureInfo.InvariantCulture),
         ["TRIAL_REQUESTS"] = options.TrialRequests.ToString(CultureInfo.InvariantCulture),
         ["TRIAL_DAILY_LIMIT"] = options.TrialDailyLimit.ToString(CultureInfo.InvariantCulture),
+        ["PREMIUM_REQUESTS"] = options.PremiumRequests.ToString(CultureInfo.InvariantCulture),
+        ["PREMIUM_DAILY_LIMIT"] = options.PremiumDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["TRIAL_MODEL"] = options.TrialModel,
         ["FREE_CATALOG_BOOKS"] = options.FreeCatalogBooks.ToString(CultureInfo.InvariantCulture),
         ["FREE_PERSONAL_BOOKS"] = options.FreePersonalBooks.ToString(CultureInfo.InvariantCulture),

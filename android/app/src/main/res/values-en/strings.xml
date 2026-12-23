@@ -197,6 +197,8 @@
     <string name="contextual_translation_timed_out_try_again">Contextual translation timed out. Try again.</string>
     <string name="contextual_translation_was_cancelled">Contextual translation was cancelled.</string>
     <string name="contextual_translation_with_notes_on_grammar_and_word_use">Contextual translation with notes on grammar and word use. The first 100 requests are free.</string>
+    <string name="contextual_translations">Contextual translations</string>
+    <string name="contextual_translations_this_month">Contextual translations this month</string>
     <string name="continue_">Continue</string>
     <string name="continue_from_your_saved_place">Continue from your saved place</string>
     <string name="continue_learning">Continue learning</string>
@@ -343,7 +345,7 @@
     <string name="forward_10_seconds">Forward 10 seconds</string>
     <string name="free">Free</string>
     <string name="free_books">Free books</string>
-    <string name="free_books_used">Free books used</string>
+    <string name="free_limits_used">Free limits used</string>
     <string name="free_trial_days_d">Free trial, days: %1$d</string>
     <string name="full_text">Full text</string>
     <string name="future_day">Future day</string>
@@ -465,6 +467,8 @@
     <string name="move_to_next_level">Move to next level</string>
     <string name="moved_on_d">Moved on · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later.</string>
+    <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 contextual translations, explanations and questions a month.</string>
+    <string name="n_100_contextual_translations_explanations_and_questions_for">100 contextual translations, explanations and questions, for all time.</string>
     <string name="n_1_choose_files">1. Choose files</string>
     <string name="n_1_sign_in_with_google">1. Sign in with Google</string>
     <string name="n_2_apple_language_pack">2. Apple language pack</string>
@@ -998,6 +1002,7 @@
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">You have added all your free catalog books. Deleting a book does not free a place.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">You have added all your free own books. Deleting a book does not free a place.</string>
+    <string name="you_have_used_all_contextual_translations_for_this_month">You have used all contextual translations for this month. New ones start on the 1st.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">You have used all synchronization hours for this month. New hours start on the 1st.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">You have used today\'s questions. More tomorrow.</string>

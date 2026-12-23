@@ -37,13 +37,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Check the hosted login domain.** The pool's login page is `fll-operator-<account>.auth.eu-north-1.amazoncognito.com`;
   decide whether ordinary users should see an "operator" domain or a custom domain.
 
-- [ ] **Decide what follows the free trial.** Since the shared account backend, every Google user gets
-  `trialRequests` (100) model requests on `gpt-5-nano`; after that only operators can translate. A paid plan
-  or a larger allowance must exist before release, or users hit `TRIAL_EXHAUSTED` with nothing to buy. Premium does not raise this limit yet: a paying
-  learner would also stop at 100 requests.
-- [ ] **Measure trial cost and set `trialDailyLimit`.** The default of 1000 requests per day for all trial users
-  together is a guess; set it from measured token usage and the OpenAI project budget. Keep prepaid credits
-  without auto-recharge on the provider project. See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
+- [ ] **Put Premium on sale before the release**, see [Premium purchases](#premium-purchases). Why: after `trialRequests` (100) model
+  requests a free user gets `TRIAL_EXHAUSTED` and has nothing to buy until then.
+- [ ] **Measure request cost and set `trialDailyLimit`, `premiumRequests` and `premiumDailyLimit`.** The daily ceilings for all trial users
+  (1000) and all Premium users (5000) together are guesses, and nobody has compared 1000 Premium requests a month with the price; set them
+  from measured token usage and the OpenAI project budget. Keep prepaid credits without auto-recharge on the provider project.
+  See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
 - [ ] **Set `questionDailyLimit` from measured cost.** The default of 30 sentence questions per person per day
   (`POST /v1/sentence-questions`, CDK context `questionDailyLimit`, settable from Cloud Control) is a guess; one
   question is about one model request on the trial model, with a longer answer than a translation. Measure the

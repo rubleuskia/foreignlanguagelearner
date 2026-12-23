@@ -30,10 +30,11 @@ final class LibraryAllowanceTests: XCTestCase {
     }
 
     func testProfileReportsBothShelvesAndOperatorsHaveNoLimits() async throws {
-        let user = Client(200, #"{"role":"user","library":{"premium":false,"catalog_books":{"limit":3,"used":1,"remaining":2},"personal_books":{"limit":3,"used":3,"remaining":0}}}"#)
+        let user = Client(200, #"{"role":"user","library":{"premium":false,"catalog_books":{"limit":3,"used":1,"remaining":2},"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":1000,"used":1,"remaining":999,"resets_at":2000000000}}}"#)
         let value = try await service(user).libraryAllowance()
         XCTAssertEqual(value?.catalogBooks, .init(limit: 3, used: 1, remaining: 2))
         XCTAssertEqual(value?.personalBooks.remaining, 0)
+        XCTAssertEqual(value?.modelRequests, .init(limit: 1000, used: 1, remaining: 999))
         let unlimited = try await service(Client(200, #"{"role":"operator"}"#)).libraryAllowance()
         XCTAssertNil(unlimited)
     }

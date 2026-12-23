@@ -197,6 +197,8 @@
     <string name="contextual_translation_timed_out_try_again">Время ожидания перевода истекло. Повторите попытку.</string>
     <string name="contextual_translation_was_cancelled">Перевод с контекстом отменён.</string>
     <string name="contextual_translation_with_notes_on_grammar_and_word_use">Перевод с учётом контекста и пояснениями по грамматике и словам. Первые 100 запросов бесплатны.</string>
+    <string name="contextual_translations">Переводы с контекстом</string>
+    <string name="contextual_translations_this_month">Переводы с контекстом в этом месяце</string>
     <string name="continue_">Продолжить</string>
     <string name="continue_from_your_saved_place">Продолжить с сохранённого места</string>
     <string name="continue_learning">Продолжить обучение</string>
@@ -343,7 +345,7 @@
     <string name="forward_10_seconds">Вперёд на 10 секунд</string>
     <string name="free">Бесплатно</string>
     <string name="free_books">Бесплатные книги</string>
-    <string name="free_books_used">Использовано бесплатных книг</string>
+    <string name="free_limits_used">Использовано бесплатно</string>
     <string name="free_trial_days_d">Бесплатный период, дней: %1$d</string>
     <string name="full_text">Полный текст</string>
     <string name="future_day">Будущий день</string>
@@ -465,6 +467,8 @@
     <string name="move_to_next_level">Перевести на следующий уровень</string>
     <string name="moved_on_d">Продвинулись · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">Дорожки MP3, M4A или WAV в ZIP. Отдельный TXT можно добавить сейчас или позже.</string>
+    <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 переводов с контекстом, объяснений и вопросов в месяц.</string>
+    <string name="n_100_contextual_translations_explanations_and_questions_for">100 переводов с контекстом, объяснений и вопросов за всё время.</string>
     <string name="n_1_choose_files">1. Выбор файлов</string>
     <string name="n_1_sign_in_with_google">1. Войти через Google</string>
     <string name="n_2_apple_language_pack">2. Языковой пакет Apple</string>
@@ -998,6 +1002,7 @@
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">Во время обработки можно закрыть приложение. Вернитесь на этот экран, чтобы увидеть актуальный статус. Файлы в облаке хранятся 30 дней.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">Вы уже добавили все бесплатные книги из каталога. Удаление книги не освобождает место.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">Вы уже добавили все бесплатные личные книги. Удаление книги не освобождает место.</string>
+    <string name="you_have_used_all_contextual_translations_for_this_month">Переводы с контекстом на этот месяц закончились. Новые появятся 1-го числа.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Бесплатные запросы перевода с контекстом закончились.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Часы синхронизации на этот месяц закончились. Новые появятся 1-го числа.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">Вопросы на сегодня закончились. Завтра будут новые.</string>
