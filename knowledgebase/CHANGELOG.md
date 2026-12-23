@@ -6,8 +6,8 @@
   screen in Settings shows the places used. Premium is not on sale yet: there is no purchase, price or StoreKit code.
 - Backend: `POST /v1/library/personal-books`, `library` in `GET /v1/me`, `CATALOG_BOOK_LIMIT` and `PERSONAL_BOOK_LIMIT`,
   and a Premium entitlement record that lifts the limits. Not deployed; it must be deployed before the app build.
-- Recorded the decision that catalog books are added already aligned and cloud alignment serves own uploads only; the
-  server does not enforce it yet.
+- Catalog books are added already aligned, and cloud alignment serves own uploads only: ordinary accounts see and import only
+  prepared books (`409 BOOK_NOT_PREPARED` otherwise) and never start cloud compute for the catalog.
 - Android does not enforce the limits yet. Decision recorded in `DECISIONS.md`; `PROJECT.md` and the production checklist
   are updated.
 

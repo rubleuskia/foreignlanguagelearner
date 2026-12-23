@@ -2161,5 +2161,6 @@ exists for personal uploads, where nobody can prepare the result in advance.
 
 - A spending cap on catalog imports, considered earlier, is not needed once only prepared books are offered.
 - Books that a metadata refresh brings in or changes stay unavailable to ordinary accounts until a local run publishes them.
-- Still to implement: the import route queues a cloud job for an unprepared book. It must refuse that for ordinary accounts,
-  and the app must not offer such books. Tracked in the production checklist.
+- The server enforces it, not the app: for ordinary accounts the catalog list omits unprepared books and the import route
+  refuses them (`409 BOOK_NOT_PREPARED`) without taking a free place. Only the operator can start cloud alignment of a
+  catalog book.

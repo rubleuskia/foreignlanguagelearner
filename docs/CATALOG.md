@@ -10,7 +10,7 @@ account's free places or Premium ([free books and Premium](OPERATOR_CLOUD.md#wha
 - `GET /v1/catalog/books`: paginated public metadata, opaque generation/id cursor.
 - `GET /v1/catalog/books/{id}`: metadata and original chapter names.
 - `POST /v1/catalog/refresh`: create/join the shared refresh job; poll through the existing book-job status API. The same shared job is also admitted every Monday at 03:00 UTC by an EventBridge rule on the dispatcher, and by the worker when a catalog import fails with `SOURCE_UNAVAILABLE` or `SOURCE_CHANGED` (at most once per six hours after the previous refresh finished).
-- `POST /v1/catalog/books/{id}/import`: create/join the deterministic shared source-version/pipeline job, or regenerate a missing result. Only the operator restarts a failed import.
+- `POST /v1/catalog/books/{id}/import`: create/join the deterministic shared source-version/pipeline job, or regenerate a missing/failed result, for the operator; other accounts only get a finished result.
 - `GET /v1/catalog/books/{id}/import`: current source-version job, or `{job:null}` if absent.
 - Existing `GET /v1/book-alignments/{id}` and `/result` provide status/progress and version-pinned result download.
 
@@ -132,8 +132,9 @@ Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subt
 
 New catalog books are added with their alignment already prepared: align locally, publish, then offer the book to users.
 Cloud alignment is meant for users' own uploads only. The weekly metadata refresh can still bring in new or changed books
-without a result; they need a local run first. The import route does not enforce this yet (see the
-[production checklist](PRODUCTION_CHECKLIST.md)).
+without a result; they need a local run first. The server enforces it: ordinary accounts do not see unprepared books in
+`GET /v1/catalog/books` (so their pages may be shorter), and importing one answers `409 BOOK_NOT_PREPARED`, takes no free
+place and queues nothing. Only the operator can start cloud alignment of a catalog book.
 
 Bulk alignment of the catalog runs on a development Mac, not on Fargate. The `ForeignLanguageLearner.BookWorker`
 entry point has two local commands that reuse the worker's pipeline (`CatalogStaging` downloads from the provider,

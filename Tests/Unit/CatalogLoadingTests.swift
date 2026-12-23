@@ -4,15 +4,21 @@ import XCTest
 
 final class CatalogLoadingTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_800_000_000)
-    private func book(_ id: String) -> CatalogBook {
+    private func book(_ id: String, parent: String? = nil) -> CatalogBook {
         CatalogBook(id: id, title: id, language: "pl", author: "Author", genres: [], shelves: ["novels"],
-            coverURL: nil, duration: "1:00", chapterCount: 1, parentID: nil, parentTitle: nil,
+            coverURL: nil, duration: "1:00", chapterCount: 1, parentID: parent, parentTitle: parent,
             sourceURL: URL(string: "https://wolnelektury.pl/katalog/lektura/\(id)/")!, sourceVersion: "v1")
     }
     private func directory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+    @MainActor func testWorksOfAnUnpreparedCollectionStayOnTheShelves() throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let model = CatalogModel(browser: Browser(pages: []), cache: CatalogCache(directory: root), directory: root)
+        model.books = [book("collection"), book("inside", parent: "collection"), book("alone", parent: "not-offered")]
+        XCTAssertEqual(model.shelfBooks.map(\.id), ["collection", "alone"])
     }
     func testCacheRoundTripAndIsolationFromDifferentAPI() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }

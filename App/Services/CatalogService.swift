@@ -57,6 +57,11 @@ extension Error {
     static let shared = CatalogModel()
     struct Pending: Codable { let book: CatalogBook; var job: CloudAlignmentJob }
     var books: [CatalogBook] = []
+    /// Books for the shelves. A work inside a collection is reached through it, unless the collection itself is not offered.
+    var shelfBooks: [CatalogBook] {
+        let ids = Set(books.map(\.id))
+        return books.filter { book in book.parentID.map { !ids.contains($0) } ?? true }
+    }
     var pending: [String: Pending] = [:]
     var loading = false
     var downloading: Set<String> = []

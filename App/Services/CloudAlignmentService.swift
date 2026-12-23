@@ -91,6 +91,7 @@ actor CloudAlignmentService {
         case "INPUT_TOO_LARGE": "The prepared ZIP exceeds 100 MB. Choose smaller files."
         case "TRACK_LIMIT_EXCEEDED": "This book exceeds the current limit of 100 chapters."
         case "SOURCE_CHANGED": "The source book changed. Refresh the catalog before trying again."
+        case "BOOK_NOT_PREPARED": "This book is not ready yet. Refresh the catalog and choose another one."
         case "SOURCE_UNAVAILABLE": "The source file is unavailable. Try again later."
         case "CHECKSUM_MISMATCH": "The uploaded file failed verification. Upload it again."
         case "RESULT_EXPIRED": "The result has expired. Create a new alignment."

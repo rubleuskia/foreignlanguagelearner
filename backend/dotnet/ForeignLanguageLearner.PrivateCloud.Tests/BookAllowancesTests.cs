@@ -1,7 +1,9 @@
+using System.Net;
 using System.Text.Json;
 using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
+using Amazon.S3.Model;
 using ForeignLanguageLearner.Books;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Tests;
@@ -80,37 +82,63 @@ public sealed class BookAllowancesTests
         Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => BookFunctions.AuthorizeJob(access, ready, true, default)));
         await access.Claim("book", default);
         await BookFunctions.AuthorizeJob(access, ready, true, default);
-        // A failed import gives the place back.
-        await BookFunctions.AuthorizeJob(access, Job(BookJobKind.CatalogImport, BookJobStatus.Failed), false, default);
-        Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => BookFunctions.AuthorizeJob(access, ready, true, default)));
         await BookFunctions.AuthorizeJob(new CatalogBookAccess(new AccountAccess("op", true, "op"), Create(local, "unused")), Job(null, BookJobStatus.Failed), true, default);
     }
 
     [LocalDynamoFact]
-    public async Task ImportTakesAPlaceBeforeQueueingAndDoesNotRestartFailures()
+    public async Task AccountsImportOnlyPreparedBooksAndNeverStartCompute()
     {
         await using var local = new LocalDynamo();
         var allowances = Create(local, await local.Create("account", "id"));
         var catalogTable = await local.Create("catalog", "generation", "id");
-        var jobsTable = await local.Create("books", "owner", "job_id");
-        var jobs = new BookRepository(local.Client, jobsTable, TimeProvider.System);
-        using var s3 = new AmazonS3Client(new AnonymousAWSCredentials(), RegionEndpoint.EUNorth1);
+        var jobs = new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), TimeProvider.System);
+        using var s3 = new StoredObjects("one", "two", "three", "four");
         var api = new CatalogApi(local.Client, catalogTable, jobs, s3, "library");
-        await CatalogSeed.Publish(local.Client, catalogTable, "one", "two", "three", "four");
-        var access = new CatalogBookAccess(new AccountAccess("user", false, "person"), allowances);
-        Task<object> Import(string id) => api.Handle(Request("POST /v1/catalog/books/{id}/import", id), access, default);
+        await CatalogSeed.Publish(local.Client, catalogTable, "one", "two", "three", "four", "lost", "new", "failed", "queued");
+        foreach (var id in new[] { "one", "two", "three", "four", "lost" })
+            await jobs.RecordLocalResult(CatalogApi.ImportJobId(id, CatalogSeed.Version), Admission(id),
+                new BookArtifact { Key = id, VersionId = "1" }, review: id == "two", default);
+        var failed = await jobs.AdmitCatalog(CatalogApi.ImportJobId("failed", CatalogSeed.Version), Admission("failed"), false, default);
+        await jobs.Fail(failed, "ALIGNMENT_FAILED", default);
+        await jobs.AdmitCatalog(CatalogApi.ImportJobId("queued", CatalogSeed.Version), Admission("queued"), false, default);
+        var user = new CatalogBookAccess(new AccountAccess("user", false, "person"), allowances);
+        var operatorAccess = new CatalogBookAccess(new AccountAccess("op", true, "op"), allowances);
+        Task<object> Import(string id, ICatalogImportAccess access) => api.Handle(Request("POST /v1/catalog/books/{id}/import", id), access, default);
+        async Task<string[]> Listed(ICatalogImportAccess access) =>
+            Assert.IsType<CatalogPage>(await api.Handle(Request("GET /v1/catalog/books"), access, default)).Books.Select(book => book.Id).Order().ToArray();
 
-        var first = Assert.IsType<BookJobView>(await Import("one"));
-        Assert.Equal(BookJobStatus.Queued, first.Status);
-        await Import("two");
-        await Import("three");
-        Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => Import("four")));
-        Assert.Null(await jobs.Find(CatalogApi.ImportJobId("four", CatalogSeed.Version), default));
+        Assert.Equal(["four", "lost", "one", "three", "two"], await Listed(user));
+        Assert.Equal(8, (await Listed(operatorAccess)).Length);
 
-        await jobs.Change(await jobs.Get(first.JobId, default), BookJobStatus.Failed, 0, null, default);
-        Assert.Equal(BookJobStatus.Failed, Assert.IsType<BookJobView>(await Import("one")).Status);
-        await Import("four");
-        Assert.Equal("OPERATOR_REQUIRED", await Refusal(() => api.Handle(Request("POST /v1/catalog/refresh"), access, default)));
+        foreach (var id in new[] { "new", "failed", "queued", "lost" })
+        {
+            var refusal = await Assert.ThrowsAsync<CloudException>(() => Import(id, user));
+            Assert.Equal(("BOOK_NOT_PREPARED", 409), (refusal.Code, refusal.Status));
+        }
+        Assert.Null(await jobs.Find(CatalogApi.ImportJobId("new", CatalogSeed.Version), default));
+        Assert.Equal(BookJobStatus.Failed, (await jobs.Get(failed.JobId, default)).Status);
+        Assert.Equal(0, (await allowances.Status("person", BookShelf.Catalog, default)).Used);
+
+        foreach (var id in new[] { "one", "two", "three", "one" }) Assert.True(Assert.IsType<BookJobView>(await Import(id, user)).Status.IsSuccess());
+        Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => Import("four", user)));
+        Assert.Equal("OPERATOR_REQUIRED", await Refusal(() => api.Handle(Request("POST /v1/catalog/refresh"), user, default)));
+
+        // The operator still starts and restarts cloud alignment.
+        foreach (var id in new[] { "new", "failed", "lost" })
+            Assert.Equal(BookJobStatus.Queued, Assert.IsType<BookJobView>(await Import(id, operatorAccess)).Status);
+    }
+
+    private static CatalogAdmission Admission(string id) => new()
+    {
+        Kind = BookJobKind.CatalogImport, Title = id, Language = "pl", CatalogId = id, SourceVersion = CatalogSeed.Version, Pipeline = CatalogApi.Pipeline,
+    };
+
+    /// <summary>Library bucket that holds only the given result keys.</summary>
+    private sealed class StoredObjects(params string[] keys) : AmazonS3Client(new AnonymousAWSCredentials(), RegionEndpoint.EUNorth1)
+    {
+        public override Task<GetObjectMetadataResponse> GetObjectMetadataAsync(GetObjectMetadataRequest request, CancellationToken cancellationToken = default) =>
+            keys.Contains(request.Key) ? Task.FromResult(new GetObjectMetadataResponse())
+                : throw new AmazonS3Exception("missing") { StatusCode = HttpStatusCode.NotFound };
     }
 
     private static CloudRequest Request(string route, string? id = null) =>

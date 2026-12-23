@@ -41,12 +41,12 @@ and data. Removing a user from the group takes effect on their next token (at mo
 (CDK context, default 3 and 3; Lambda env `FREE_CATALOG_BOOKS`, `FREE_PERSONAL_BOOKS`) for life. A place is taken by
 `POST /v1/catalog/books/{id}/import` and by `POST /v1/library/personal-books` (`{"id": "<client UUID>"}`, repeated
 unchanged on a retry). The account table keeps the book ids that took a place in `books:{catalog|personal}:{trial key}`,
-without a TTL: the same id never costs twice, deleting a book in the app or recreating the account gives nothing back, and
-only a catalog import that failed is released. Without a place the answer is `403 CATALOG_BOOK_LIMIT` or
+without a TTL: the same id never costs twice, and deleting a book in the app or recreating the account gives nothing back.
+A catalog book takes a place only when its result is ready; otherwise the answer is `409 BOOK_NOT_PREPARED`. Without a place the answer is `403 CATALOG_BOOK_LIMIT` or
 `403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`: `source`, `expires_at`) lifts both
 limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, personal_books}`,
 absent for operators. Nothing writes entitlements yet: purchases are the next stage. A `user` cannot refresh the catalog,
-restart a failed import, see other jobs or align own files. The own-book limit is enforced by the app asking first, since
+start cloud alignment, see unprepared catalog books or other jobs. The own-book limit is enforced by the app asking first, since
 those books never reach the server; the catalog limit is enforced by the server.
 
 **Question quota.** Sentence questions (`POST /v1/sentence-questions`, kind `question`, see

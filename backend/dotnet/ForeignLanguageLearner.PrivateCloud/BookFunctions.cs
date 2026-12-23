@@ -68,8 +68,7 @@ internal static class BookFunctions
     {
         if (access.IsOperator) return;
         if (row.Kind != BookJobKind.CatalogImport || row.CatalogId is not { } book) throw new CloudException("NOT_FOUND", 404);
-        if (row.Status == BookJobStatus.Failed) await access.Release(book, cancellation);
-        else if (download) await access.RequireDownload(book, cancellation);
+        if (download) await access.RequireDownload(book, cancellation);
     }
 
     internal static async Task<BookUploadResponse> Upload(IAmazonS3 s3, string bucket, BookJob row, TimeProvider clock)

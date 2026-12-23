@@ -50,6 +50,32 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     public async Task<BookJob> Get(string id, CancellationToken cancellation) =>
         await Find(id, cancellation) ?? throw new CloudException("NOT_FOUND", 404);
 
+    /// <summary>Which of these jobs (at most 100, the size of a catalog page) ended with a result.</summary>
+    public async Task<IReadOnlySet<string>> Finished(IReadOnlyList<string> ids, CancellationToken cancellation)
+    {
+        var finished = new HashSet<string>();
+        if (ids.Count == 0) return finished;
+        var pending = new Dictionary<string, KeysAndAttributes>
+        {
+            [table] = new()
+            {
+                Keys = ids.Select(Key).ToList(), ProjectionExpression = "job_id, #status", ExpressionAttributeNames = new() { ["#status"] = "status" },
+            },
+        };
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            if (attempt > 0) await Task.Delay(TimeSpan.FromMilliseconds(50 << attempt), cancellation);
+            var response = await dynamo.BatchGetItemAsync(new BatchGetItemRequest { RequestItems = pending }, cancellation);
+            foreach (var item in response.Responses?.GetValueOrDefault(table) ?? [])
+                if (item["status"].S == Status(BookJobStatus.Succeeded).S || item["status"].S == Status(BookJobStatus.SucceededWithReview).S)
+                    finished.Add(item["job_id"].S);
+            if (response.UnprocessedKeys is not { Count: > 0 } rest) return finished;
+            pending = rest;
+        }
+        // A shorter page would look like a complete one to the client.
+        throw new CloudException("SERVICE_BUSY", 503);
+    }
+
     public async Task<BookJobPage> Page(string? cursor, CancellationToken cancellation)
     {
         if (cursor is { Length: > 0 } && !Hash().IsMatch(cursor)) throw new CloudException("INVALID_CURSOR");

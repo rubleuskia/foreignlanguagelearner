@@ -101,14 +101,6 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
         catch (ConditionalCheckFailedException) { throw LimitReached(shelf); }
     }
 
-    /// <summary>Gives back the place of a book the service failed to deliver. Never called for a book the learner deleted.</summary>
-    public Task Release(string person, BookShelf shelf, string book, CancellationToken cancellation) =>
-        client.UpdateItemAsync(new UpdateItemRequest
-        {
-            TableName = table, Key = Key(SlotsId(person, shelf)), UpdateExpression = "DELETE book_ids :books",
-            ExpressionAttributeValues = new() { [":books"] = new AttributeValue { SS = [book] } },
-        }, cancellation);
-
     public static CloudException LimitReached(BookShelf shelf) =>
         new(shelf == BookShelf.Catalog ? "CATALOG_BOOK_LIMIT" : "PERSONAL_BOOK_LIMIT", 403);
 
@@ -131,9 +123,6 @@ internal sealed class CatalogBookAccess(AccountAccess account, BookAllowances al
 
     public Task Claim(string book, CancellationToken cancellation) =>
         account.IsOperator ? Task.CompletedTask : allowances.Claim(account.TrialKey, BookShelf.Catalog, book, cancellation);
-
-    public Task Release(string book, CancellationToken cancellation) =>
-        account.IsOperator ? Task.CompletedTask : allowances.Release(account.TrialKey, BookShelf.Catalog, book, cancellation);
 
     /// <summary>A finished import is downloadable by the operator, with Premium, or when the book holds a free place.</summary>
     public async Task RequireDownload(string book, CancellationToken cancellation)

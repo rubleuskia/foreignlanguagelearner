@@ -39,9 +39,9 @@ struct CatalogView: View {
     @State private var genre: String?
     @State private var addingOwnBook = false
     private var filtered: [CatalogBook] {
-        model.books.filter { book in
+        (search.isEmpty ? model.shelfBooks : model.books).filter { book in
             let matches = search.isEmpty || "\(book.title) \(book.author)".localizedStandardContains(search)
-            return matches && (genre == nil || book.shelves.contains(genre!)) && (!search.isEmpty || book.parentID == nil)
+            return matches && (genre == nil || book.shelves.contains(genre!))
         }
     }
     var body: some View {
@@ -149,7 +149,7 @@ private struct CatalogGenreView: View {
     let id: String
     @State private var model = CatalogModel.shared
     private var title: String { CatalogView.shelves.first { $0.0 == id }?.1 ?? "Catalog" }
-    private var books: [CatalogBook] { model.books.filter { $0.parentID == nil && $0.shelves.contains(id) } }
+    private var books: [CatalogBook] { model.shelfBooks.filter { $0.shelves.contains(id) } }
     var body: some View { ScrollView { CatalogGrid(books: books).padding() }.navigationTitle(AppLanguage.text(title)).background(BookLibraryDesign.background) }
 }
 
