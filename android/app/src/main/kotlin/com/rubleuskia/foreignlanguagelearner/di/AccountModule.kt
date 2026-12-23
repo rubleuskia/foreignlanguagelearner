@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
@@ -21,10 +22,23 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Singleton
 
+/**
+ * Whether a Google account is open, as the translation gateways and the reader's "Explain" button read it: the
+ * active profile is not the guest. A cloud session that ended surfaces later as `unauthorized` from the client.
+ */
+fun interface AccountPresence {
+    fun isSignedIn(): Boolean
+}
+
 /** The account model and the two seams the network module leaves to the app (`AccountNetworkModule`). */
 @Module
 @InstallIn(SingletonComponent::class)
 object AccountModule {
+    @Provides
+    @Singleton
+    fun accountPresence(profiles: ProfileScopeManager): AccountPresence =
+        AccountPresence { profiles.active.value?.profile?.isGuest == false }
+
     @Provides
     @Singleton
     fun accountModel(

@@ -1,13 +1,20 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioEnvironment
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
+import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityHistoryRepository
+import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityLevelChangeSink
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponent
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScoped
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.LevelChangeSink
-import com.rubleuskia.foreignlanguagelearner.data.dictionary.NoOpLevelChangeSink
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.ProfilePhraseAudioEnvironment
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
@@ -21,10 +28,11 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.MlKitTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
-import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableContextAnalysisGateway
-import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
+import com.rubleuskia.foreignlanguagelearner.network.translation.CloudAnalysisAvailability
+import com.rubleuskia.foreignlanguagelearner.network.translation.ContextAnalysisService
+import com.rubleuskia.foreignlanguagelearner.network.translation.WordExplanationService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.EntryPoint
@@ -36,9 +44,45 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Translation bindings that outlive a profile: ML Kit on-device translation, and the contextual and word
- * explanation gateways. The account client of the `network` module replaces the unavailable gateways in a
- * follow-up PR; the activity phase replaces the no-op level sink.
+ * The account backend behind the dictionary's cloud gateways. Cloud analysis switched off surfaces as
+ * `missingConfiguration` from the `network` services themselves; a guest profile with cloud analysis on is refused
+ * here as `unauthorized` before any request is queued, the case `needsSetup` of the coordinators and the "Learn how"
+ * toast of the reader expect. Everything else, including a cloud session that ended, comes back from the client.
+ */
+class AccountContextAnalysisGateway(
+    private val delegate: ContextAnalysisGateway,
+    private val availability: CloudAnalysisAvailability,
+    private val presence: AccountPresence,
+) : ContextAnalysisGateway {
+    override suspend fun analyze(request: ContextAnalysisRequest): ContextualPhraseResult {
+        requireAccount(availability, presence)
+        return delegate.analyze(request)
+    }
+}
+
+class AccountWordExplanationGateway(
+    private val delegate: WordExplanationGateway,
+    private val availability: CloudAnalysisAvailability,
+    private val presence: AccountPresence,
+) : WordExplanationGateway {
+    override suspend fun explain(input: WordExplanationInput): WordExplanation {
+        requireAccount(availability, presence)
+        return delegate.explain(input)
+    }
+}
+
+private fun requireAccount(availability: CloudAnalysisAvailability, presence: AccountPresence) {
+    if (availability.isEnabled() && !presence.isSignedIn()) {
+        throw ContextAnalysisException(
+            ContextAnalysisError.UNAUTHORIZED,
+        )
+    }
+}
+
+/**
+ * Translation bindings that outlive a profile: ML Kit on-device translation and the contextual and word explanation
+ * gateways over the `network` module's `ContextAnalysisService` (one active request, one pending, the diagnostics
+ * log) and `WordExplanationService` (the 200-record cache).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -49,15 +93,19 @@ object TranslationModule {
 
     @Provides
     @Singleton
-    fun contextAnalysisGateway(): ContextAnalysisGateway = UnavailableContextAnalysisGateway
+    fun contextAnalysisGateway(
+        service: ContextAnalysisService,
+        availability: CloudAnalysisAvailability,
+        presence: AccountPresence,
+    ): ContextAnalysisGateway = AccountContextAnalysisGateway(service::analyze, availability, presence)
 
     @Provides
     @Singleton
-    fun wordExplanationGateway(): WordExplanationGateway = UnavailableWordExplanationGateway
-
-    @Provides
-    @Singleton
-    fun levelChangeSink(): LevelChangeSink = NoOpLevelChangeSink
+    fun wordExplanationGateway(
+        service: WordExplanationService,
+        availability: CloudAnalysisAvailability,
+        presence: AccountPresence,
+    ): WordExplanationGateway = AccountWordExplanationGateway(service::explain, availability, presence)
 
     @Provides
     @Singleton
@@ -68,6 +116,11 @@ object TranslationModule {
 @Module
 @InstallIn(ProfileComponent::class)
 object ProfileTranslationModule {
+    /** Level changes go to the activity history of the same profile (`ActivityHistory.levelChange`). */
+    @Provides
+    @ProfileScoped
+    fun levelChangeSink(history: ActivityHistoryRepository): LevelChangeSink = ActivityLevelChangeSink(history)
+
     @Provides
     @ProfileScoped
     fun dictionaryStore(
