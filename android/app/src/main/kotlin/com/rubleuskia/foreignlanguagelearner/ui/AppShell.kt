@@ -125,6 +125,7 @@ object Route {
     /** Listening practice (phase 6). */
     @Serializable
     data object Listening
+
     /** The YouTube import: a shared or pasted [url], or the subtitle replacement of [replacingItemID]. */
     @Serializable
     data class YouTubeImport(val url: String? = null, val replacingItemID: String? = null)
@@ -174,7 +175,7 @@ fun AppShell() {
     // The wizards and the reader draw their own top bars (the reader's carries the chapter button and the "Aa" menu).
     val inWizard = destination?.hasRoute(Route.ImportWizard::class) == true ||
         destination?.hasRoute(Route.LegacyImport::class) == true ||
-        destination?.hasRoute(Route.Reader::class) == true
+        destination?.hasRoute(Route.Reader::class) == true ||
         destination?.hasRoute(Route.YouTubeReader::class) == true
     // A YouTube link shared to the app opens the import screen on it (plan 4.2).
     val incomingLinks = hiltViewModel<YouTubeIncomingLinkViewModel>().links
