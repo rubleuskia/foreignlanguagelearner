@@ -28,6 +28,19 @@ val copyStringKeys by tasks.registering(Copy::class) {
     rename { "string-keys.json" }
 }
 
+// The version comes from the publish workflow (`-PversionName=X.Y.Z -PversionCode=N`, see docs/RELEASING.md);
+// a local build without them is 0.0.1 (1), which Google Play never sees.
+val releaseVersionName = providers.gradleProperty("versionName").orElse("0.0.1")
+val releaseVersionCode = providers.gradleProperty("versionCode").map(String::toInt).orElse(1)
+
+// The upload key is read from the environment (publish-android.yml decodes it from the repository secrets into
+// ANDROID_UPLOAD_KEYSTORE_PATH) or from Gradle properties of the same names. Without it the Release build is signed
+// with the debug keystore, so assembleRelease and bundleRelease work on every machine and in the CI job; such a
+// build installs on a device but Google Play rejects it.
+fun uploadSigningValue(name: String): Provider<String> =
+    providers.environmentVariable(name).orElse(providers.gradleProperty(name))
+val uploadKeystorePath = uploadSigningValue("ANDROID_UPLOAD_KEYSTORE_PATH")
+
 android {
     namespace = "com.rubleuskia.foreignlanguagelearner"
     compileSdk = 35
@@ -36,9 +49,23 @@ android {
         applicationId = "com.rubleuskia.foreignlanguagelearner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = releaseVersionCode.get()
+        versionName = releaseVersionName.get()
         testInstrumentationRunner = "com.rubleuskia.foreignlanguagelearner.HiltTestRunner"
+    }
+
+    signingConfigs {
+        if (uploadKeystorePath.isPresent) {
+            create("upload") {
+                storeFile = file(uploadKeystorePath.get())
+                storePassword = uploadSigningValue("ANDROID_UPLOAD_KEYSTORE_PASSWORD").orNull
+                    ?: error("ANDROID_UPLOAD_KEYSTORE_PASSWORD is not set")
+                keyAlias = uploadSigningValue("ANDROID_UPLOAD_KEY_ALIAS").orNull
+                    ?: error("ANDROID_UPLOAD_KEY_ALIAS is not set")
+                keyPassword = uploadSigningValue("ANDROID_UPLOAD_KEY_PASSWORD").orNull
+                    ?: error("ANDROID_UPLOAD_KEY_PASSWORD is not set")
+            }
+        }
     }
 
     sourceSets.getByName("main") {
@@ -73,7 +100,14 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
+    }
+
+    bundle {
+        // The learner picks the interface language in Settings (ru/en/pl, applied with setApplicationLocales), so
+        // all three must be in the base module: with language splits Play would deliver only the device's locales.
+        language { enableSplit = false }
     }
 
     compileOptions {
