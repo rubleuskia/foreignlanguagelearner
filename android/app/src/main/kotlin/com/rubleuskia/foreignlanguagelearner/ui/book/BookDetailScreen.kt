@@ -121,7 +121,7 @@ fun BookDetailScreen(navController: NavController, viewModel: BookDetailViewMode
             state.provenance?.let { ProvenanceSection(it) }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Button(
-                    onClick = { navController.navigate(Route.Reader(item.id.toString())) },
+                    onClick = { navController.navigate(Route.reader(item)) },
                     modifier = Modifier.fillMaxWidth().testTag("book.continue"),
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -136,7 +136,7 @@ fun BookDetailScreen(navController: NavController, viewModel: BookDetailViewMode
             }
             if (state.chapters.isNotEmpty()) {
                 Chapters(state, item, directory, onOrder = viewModel::setUnreadFirst) { chapter ->
-                    viewModel.openChapter(chapter) { navController.navigate(Route.Reader(item.id.toString())) }
+                    viewModel.openChapter(chapter) { navController.navigate(Route.reader(item)) }
                 }
             }
         }

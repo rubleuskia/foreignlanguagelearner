@@ -216,7 +216,7 @@ private fun ContextSection(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.canOpenBook) {
                 OutlinedButton(
-                    onClick = { navController.navigate(Route.Reader(entry.localSourceItemID.toString())) },
+                    onClick = { state.item?.let { navController.navigate(Route.reader(it)) } },
                     modifier = Modifier.testTag("dictionary.open-book"),
                 ) { Text(stringResource(R.string.open_the_book)) }
             }

@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -53,6 +54,15 @@ fun LibraryTopBarActions(navController: NavController) {
                 navController.navigate(Route.LegacyImport)
             },
             modifier = Modifier.testTag("library.add-material"),
+        )
+        DropdownMenuItem(
+            text = { androidx.compose.material3.Text(stringResource(R.string.youtube_video)) },
+            leadingIcon = { Icon(Icons.Filled.PlayCircleOutline, contentDescription = null) },
+            onClick = {
+                adding = false
+                navController.navigate(Route.YouTubeImport())
+            },
+            modifier = Modifier.testTag("library.youtube"),
         )
     }
 }

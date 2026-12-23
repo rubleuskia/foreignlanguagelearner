@@ -11,8 +11,14 @@ import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.di.YouTubeServices
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.reader.DockState
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderDictionaryActions
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderMessage
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderSelectionActions
+import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,19 +36,35 @@ data class YouTubeReaderContent(val item: LearningItemEntity, val document: Tran
 
 /**
  * `YouTubeReaderView`: the item, the player state and the saving of the position (every 5 s of progress and on
- * leave), of `lastPlayedAt` when playing starts, and of the reading offset.
+ * leave), of `lastPlayedAt` when playing starts, and of the reading offset. The dock goes through [selection],
+ * the same [ReaderDictionaryActions] as the book reader; a video has no phrase audio, so "Listen" never appears.
  */
 @HiltViewModel
 class YouTubeReaderViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val services: YouTubeServices,
     private val tracking: ActivityTracking,
-    val dictionary: YouTubeDictionaryActions,
+    dictionary: ReaderDictionaryActions,
 ) : ViewModel() {
     private val route = handle.toRoute<Route.YouTubeReader>()
     val itemID: UUID = UUID.fromString(route.itemID)
     private val repository: LibraryRepository get() = services.entry.libraryRepository()
     private var playback: YouTubePlayback? = null
+    private val mutableMessage = MutableStateFlow<ReaderMessage?>(null)
+
+    /** A rejected dock action ("The transcript changed…"), shown in an alert. */
+    val message: StateFlow<ReaderMessage?> = mutableMessage
+
+    val selection = ReaderSelectionActions(
+        scope = viewModelScope,
+        dictionary = dictionary,
+        phrasePlayer = { error("The YouTube reader has no phrase audio") },
+        bookDirectory = { services.entry.libraryPaths().bookDirectory(it) },
+        source = { content.value?.let { SelectionSource(it.item, it.document, track = null, timed = false) } },
+        onMessage = { mutableMessage.value = it },
+    )
+
+    val dock: StateFlow<DockState> get() = selection.dock
 
     val content: StateFlow<YouTubeReaderContent?> = repository.observeItem(itemID)
         .distinctUntilChanged { old, new -> old?.resourceRevision == new?.resourceRevision }
@@ -62,6 +84,10 @@ class YouTubeReaderViewModel @Inject constructor(
             playback = it
             observe(it)
         }
+    }
+
+    fun dismissMessage() {
+        mutableMessage.value = null
     }
 
     fun startReading() = tracking.startReading(itemID)
@@ -99,6 +125,8 @@ class YouTubeReaderViewModel @Inject constructor(
             playback.state.collect { state -> savePosition(state, force = false) }
         }
     }
+
+    override fun onCleared() = selection.release()
 
     private suspend fun savePosition(state: YouTubePlayback.State, force: Boolean) {
         if (!state.hasReceivedPosition) return

@@ -37,6 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountHost
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountScreen
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
@@ -156,6 +157,10 @@ object Route {
     /** The YouTube reader: the iframe player over the item's captured transcript. */
     @Serializable
     data class YouTubeReader(val itemID: String)
+
+    /** `ReaderView.swift`: a captured video opens the YouTube reader, every other item the book reader. */
+    fun reader(item: LearningItemEntity): Any =
+        if (item.youtubeVideoID != null) YouTubeReader(item.id.toString()) else Reader(item.id.toString())
 }
 
 /** The screens that are not tabs: their titles and whether a back arrow replaces the tab bar's context. */

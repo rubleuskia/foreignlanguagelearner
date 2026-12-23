@@ -9,7 +9,6 @@ import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.youtube.YouTubeCoverService
 import com.rubleuskia.foreignlanguagelearner.data.youtube.YouTubeImportService
 import com.rubleuskia.foreignlanguagelearner.data.youtube.YouTubeTranscriptUpdateService
-import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeDictionaryActions
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -47,6 +46,8 @@ interface YouTubeEntryPoint {
 
     fun libraryRepository(): LibraryRepository
 
+    fun libraryPaths(): LibraryPaths
+
     fun imports(): YouTubeImportService
 
     fun transcriptUpdates(): YouTubeTranscriptUpdateService
@@ -66,16 +67,10 @@ class ProfileYouTubeServices @Inject constructor(private val manager: ProfileSco
         )
 }
 
+/** The YouTube reader's dictionary is the reader's `ReaderDictionaryActions`, bound in `ReaderModule`. */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class YouTubeModule {
     @Binds
     abstract fun services(implementation: ProfileYouTubeServices): YouTubeServices
-
-    companion object {
-        /** The dictionary wiring of the YouTube reader; phase 5 replaces the no-op with its actions. */
-        @Provides
-        @Singleton
-        fun dictionaryActions(): YouTubeDictionaryActions = YouTubeDictionaryActions.None
-    }
 }

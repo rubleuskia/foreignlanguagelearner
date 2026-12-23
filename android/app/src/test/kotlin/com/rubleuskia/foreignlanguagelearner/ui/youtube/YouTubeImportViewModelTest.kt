@@ -56,6 +56,7 @@ class YouTubeImportViewModelTest {
         val entry = object : YouTubeEntryPoint {
             override fun database() = this@YouTubeImportViewModelTest.database
             override fun libraryRepository() = LibraryRepository(this@YouTubeImportViewModelTest.database, paths)
+            override fun libraryPaths() = paths
             override fun imports() = YouTubeImportService(
                 this@YouTubeImportViewModelTest.database,
                 paths,
