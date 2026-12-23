@@ -4,7 +4,9 @@ The Android client of Foreign Language Learner: a functional copy of the iOS app
 Compose. The plan, the inventory of what is copied and the phases are in
 [`docs/ANDROID_IMPLEMENTATION_PLAN.md`](../docs/ANDROID_IMPLEMENTATION_PLAN.md). Done so far: phase 0 (the Gradle
 skeleton, the four-tab shell, the theme, generated string resources, profile storage and CI) and phase 2 (Room schema,
-vocabulary index, file transactions, import, the built-in library and the library screens) and the playback part of phase 4 (Media3 controllers, media session, book timeline, phrase audio).
+vocabulary index, file transactions, import, the built-in library and the library screens), phase 3 (the reader text
+engine and the reader screen) and phase 4 (Media3 controllers, media session, book timeline, phrase audio, Room playback
+positions, the reader's player bar).
 
 ## Modules
 
@@ -16,6 +18,11 @@ vocabulary index, file transactions, import, the built-in library and the librar
 | `playback` | `PlaybackController` on Media3 ExoPlayer, `PlaybackSessionService` with the `MediaSession` notification and lock-screen controls, `BookPlaybackController` on the `core` timeline, `PhraseAudioPlayer`, `PlaybackPositionStore` (phase 4). |
 | `reader` | The reader text engine (phase 3): `ReaderText`, `BookTextPagination`, `VerticalTranscript`, `BookPagedTranscript`, selection with handles, the dock, the "Aa" menu, the chapter picker; `ReaderDemo` in the debug source set. |
 | `app` | Compose screens and view models (library, book, import wizard, built-in library, backup, dictionary, phrase page, phrase audio editor), navigation, theme, DI, resources, manifest, UI-test fixtures. |
+| `data` | Room (`default.db` per profile, seven record types), the vocabulary index (`index-v1.sqlite`), DataStore (device and profile, the `reader.*` settings), `ProfileStorage` folder layout, file transactions and journals, import services, `LibraryRepository`, `RoomPlaybackPositionStore` and `ReadingProgressStore` (`data/playback`), Keystore-backed `SessionSecrets`, the Hilt `ProfileComponent`. |
+| `network` | `BookDownloadService` (S3 allowlist, SHA-256), `BuiltinLibraryService` (anonymous and operator routes), `AccountSession` with the Cognito login (`CognitoLoginFlow`, Custom Tabs), `AccountTranslationClient` with `ContextAnalysisService`, `WordExplanationService` and `DiagnosticLog`, `SyncReportService`, the catalog and `CloudAlignmentClient`. |
+| `playback` | `PlaybackController` on Media3 ExoPlayer, `PlaybackSessionService` with the `MediaSession` notification and lock-screen controls, `BookPlaybackController` on the `core` timeline, `PhraseAudioPlayer`, `PlaybackPositionStore` (phase 4). |
+| `reader` | The reader text engine (phase 3): `ReaderText`, `BookTextPagination`, `VerticalTranscript`, `BookPagedTranscript`, selection with handles, the dock, the "Aa" menu, the chapter picker; `ReaderDemo` in the debug source set. |
+| `app` | Compose screens and view models (library, book, reader, import wizard, built-in library, backup), navigation, theme, DI (`ReaderModule` binds the reader's dictionary and activity seams), resources, manifest, UI-test fixtures. |
 
 Application id `com.rubleuskia.foreignlanguagelearner`, minSdk 26, targetSdk 35. Hilt for DI, Compose BOM with
 Material 3, Navigation Compose with typed routes, kotlinx.serialization, detekt (with ktlint formatting rules) as the linter.
