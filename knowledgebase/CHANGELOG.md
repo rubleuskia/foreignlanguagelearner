@@ -1,3 +1,33 @@
+## 2026-12-23 — Android phase 12: the release pipeline to Google Play and the release documents (decision recorded in DECISIONS.md)
+
+- `.github/workflows/publish-android.yml`: a manual run (`version` X.Y.Z, `version_code` or the run number, `track`
+  internal/alpha/beta, `release_status` completed/draft) that executes the CI workflow on `main`, then in the
+  `google-play` environment installs JDK 17 and the SDK components, decodes the upload keystore from
+  `ANDROID_UPLOAD_KEYSTORE_BASE64` into the runner's temporary directory, builds `:app:bundleRelease` with
+  `-PversionName/-PversionCode`, uploads `app-release.aab` and `mapping.txt` (deobfuscation file) to the track with
+  `r0adkll/upload-google-play` pinned to the v1.1.5 commit and `PLAY_SERVICE_ACCOUNT_JSON`, removes the keystore in
+  an always-run step and keeps the bundle and the mapping directory as the artifact `android-release-<run>-<attempt>`
+  for 30 days. Missing secrets stop the run at "Validate configuration".
+- `android/app/build.gradle.kts`: `versionName`/`versionCode` from the Gradle properties (`0.0.1 (1)` without them);
+  the signing config `upload` exists only when `ANDROID_UPLOAD_KEYSTORE_PATH` and the three secrets are set
+  (environment or `-P` properties of the same names) and the Release build otherwise uses the debug keystore, so
+  `assembleRelease` in the CI job and `bundleRelease` on a developer machine work without secrets (such a build is
+  debug-signed and not accepted by Play); `bundle.language.enableSplit = false` keeps ru/en/pl in the base module.
+- Documents: `docs/RELEASING.md` gains the Android section (versioning, Play App Signing and the upload key, the
+  `google-play` secrets, the service account, running the workflow, where `mapping.txt` goes, promotion from internal
+  testing); `docs/PRODUCTION_CHECKLIST.md` "Google Play" lists the owner actions (app record, Play App Signing and the
+  upload key, the GitHub secrets, the service account, the first draft upload, the target API level, listing, Data
+  safety, content rating, the account-deletion web link, third-party notices) and keeps the earlier Android items;
+  `knowledgebase/PROJECT.md` describes the Android client as the second client (modules, what is shared, what differs,
+  the release path) and adds `android/` to the repository map; `docs/THIRD_PARTY_NOTICES.md` lists the Android
+  dependencies with their licences (AppAuth and Vico from the plan are not used); `android/README.md` gains the
+  Release section; the plan's status table splits phase 12 from phase 11.
+- Verified: the workflow YAML parses; `./gradlew :app:assembleRelease :app:bundleRelease` without secrets (debug
+  certificate, `0.0.1 (1)`) and with a throwaway keystore plus `-PversionName=0.1.0 -PversionCode=42` (the test
+  certificate, `0.1.0 (42)`). `actionlint` is not installed locally.
+- Not in this PR: every Play Console, Google Cloud and GitHub action (listed in the checklist); the workflow has not
+  run against Play yet.
+
 ## 2026-12-23 — Android phase 6: practice rounds, listening practice and the cooldown settings (decision recorded in DECISIONS.md)
 
 - Android `data/learning`: `LearningSessionStore` over the `core` round objects — the pool from `DictionaryStore`
