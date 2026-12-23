@@ -57,9 +57,9 @@ import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
+import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionScreen
+import com.rubleuskia.foreignlanguagelearner.ui.practice.ListeningPracticeScreen
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinkViewModel
@@ -141,11 +141,11 @@ object Route {
     @Serializable
     data class PhraseAudioEditor(val entryID: String, val mode: String)
 
-    /** The practice round (phase 6); [resume] continues the unfinished round. */
+    /** The practice round; [resume] continues the unfinished round. */
     @Serializable
     data class Practice(val resume: Boolean = false)
 
-    /** Listening practice (phase 6). */
+    /** Listening practice. */
     @Serializable
     data object Listening
 
@@ -294,8 +294,8 @@ fun AppShell() {
                 composable<Route.LegacyImport> { LegacyImportScreen(navController) }
                 composable<Route.DictionaryEntry> { DictionaryEntryScreen(navController) }
                 composable<Route.PhraseAudioEditor> { PhraseAudioEditorScreen(navController) }
-                composable<Route.Practice> { PracticeScreen() }
-                composable<Route.Listening> { ListeningScreen() }
+                composable<Route.Practice> { LearningSessionScreen(navController) }
+                composable<Route.Listening> { ListeningPracticeScreen(navController) }
                 composable<Route.Reader> { ReaderScreen(navController) }
                 composable<Route.YouTubeImport> { YouTubeImportScreen(navController) }
                 composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }

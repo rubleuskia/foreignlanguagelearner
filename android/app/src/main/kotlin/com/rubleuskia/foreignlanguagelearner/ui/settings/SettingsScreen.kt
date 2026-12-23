@@ -33,11 +33,12 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountSection
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountUiState
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
+import com.rubleuskia.foreignlanguagelearner.ui.practice.PracticeSettingsSection
 
 /** Language names are endonyms and stay untranslated, as in the iOS Settings screen. */
 private val languageNames = mapOf("ru" to "Русский", "en" to "English", "pl" to "Polski")
 
-/** `ContextualTranslationSettingsView`: account, interface language, contextual translation. */
+/** `ContextualTranslationSettingsView`: account, interface language, contextual translation, practice cooldowns. */
 @Composable
 fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = hiltViewModel()) {
     val selected by viewModel.interfaceLanguage.collectAsStateWithLifecycle()
@@ -60,6 +61,8 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         InterfaceLanguageSection(selected, onSelect = viewModel::selectInterfaceLanguage)
         SectionDivider()
         ContextualTranslationSection(account, cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
+        SectionDivider()
+        PracticeSettingsSection()
     }
 }
 
