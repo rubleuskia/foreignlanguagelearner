@@ -53,12 +53,6 @@ public sealed class ControlTests
     [Fact]
     public void ApplePurchaseSettingsAreCheckedBeforeDeployment()
     {
-        Dictionary<string, string> Context(params (string Name, string Value)[] values)
-        {
-            var fixture = Configuration();
-            foreach (var (name, value) in values) fixture["context"]![name] = value;
-            return ControlConfig.Validate(fixture).DeploymentContext();
-        }
         var secret = ("appleApiSecretArn", $"arn:aws:secretsmanager:eu-north-1:{Configuration()["account_id"]}:secret:apple-iap-AbCdEf");
         Assert.False(Context().ContainsKey("appleApiSecretArn"));
         Assert.Equal("Production,Sandbox", Context(secret, ("appleEnvironments", "Production,Sandbox"), ("appleAppId", "1234567890"))["appleEnvironments"]);
@@ -66,6 +60,25 @@ public sealed class ControlTests
         Assert.Throws<ControlError>(() => Context(secret, ("appleEnvironments", "Xcode")));
         Assert.Throws<ControlError>(() => Context(secret, ("appleEnvironments", "Production")));
         Assert.Throws<ControlError>(() => Context(secret, ("appleAppId", "com.example")));
+    }
+
+    [Fact]
+    public void GooglePlaySettingsAreCheckedBeforeDeployment()
+    {
+        var secret = ("googlePlaySecretArn", $"arn:aws:secretsmanager:eu-north-1:{Configuration()["account_id"]}:secret:google-play-AbCdEf");
+        var push = ("googlePlayPushAccount", "play-push@reader-123.iam.gserviceaccount.com");
+        Assert.False(Context().ContainsKey("googlePlaySecretArn"));
+        Assert.Equal(push.Item2, Context(secret, push)["googlePlayPushAccount"]);
+        Assert.Throws<ControlError>(() => Context(secret));
+        Assert.Throws<ControlError>(() => Context(secret, ("googlePlayPushAccount", "someone@example.com")));
+        Assert.Throws<ControlError>(() => Context(("googlePlaySecretArn", """{"private_key":"x"}"""), push));
+    }
+
+    private static Dictionary<string, string> Context(params (string Name, string Value)[] values)
+    {
+        var fixture = Configuration();
+        foreach (var (name, value) in values) fixture["context"]![name] = value;
+        return ControlConfig.Validate(fixture).DeploymentContext();
     }
 
     [Fact]

@@ -21,7 +21,8 @@ internal enum EntitlementSource
 internal sealed record PremiumPeriod
 {
     [JsonPropertyName("source"), JsonRequired] public required EntitlementSource Source { get; init; }
-    /// <summary>The subscription (<c>{environment}:{original transaction id}</c>) or the name of the grant.</summary>
+    /// <summary>The subscription (App Store: <c>{environment}:{original transaction id}</c>, Google Play: <c>google:{hash of the purchase
+    /// token}</c>) or the name of the grant.</summary>
     [JsonPropertyName("id"), JsonRequired] public required string Id { get; init; }
     /// <summary>Unix seconds until which this period gives Premium. An ended or refunded subscription is a past time.</summary>
     [JsonPropertyName("expires_at"), JsonRequired] public required long ExpiresAt { get; init; }
@@ -43,7 +44,7 @@ internal sealed record PremiumEntitlement
     public long? ActiveUntil(long now) => Periods.Where(period => period.ExpiresAt > now).Select(period => (long?)period.ExpiresAt).Max();
 }
 
-/// <summary>The person a subscription belongs to, <c>id=purchase:{subscription id}</c>: App Store notifications name only the
+/// <summary>The person a subscription belongs to, <c>id=purchase:{subscription id}</c>: store notifications name only the
 /// subscription.</summary>
 internal sealed record PurchaseOwner
 {
@@ -77,7 +78,16 @@ internal sealed class PremiumEntitlements(IAmazonDynamoDB client, string table, 
     public async Task<string?> Owner(string subscription, CancellationToken cancellation) =>
         (await Read<PurchaseOwner>(OwnerId(subscription), cancellation))?.Person;
 
-    public Task SetOwner(string subscription, string person, CancellationToken cancellation) => client.PutItemAsync(new PutItemRequest
+    /// <summary>Records whose subscription it is, taking it away from its earlier owner.</summary>
+    public async Task Assign(EntitlementSource source, string subscription, string person, CancellationToken cancellation)
+    {
+        var previous = await Owner(subscription, cancellation);
+        if (previous == person) return;
+        if (previous is not null) await Remove(previous, source, subscription, cancellation);
+        await SetOwner(subscription, person, cancellation);
+    }
+
+    private Task SetOwner(string subscription, string person, CancellationToken cancellation) => client.PutItemAsync(new PutItemRequest
     {
         TableName = table, Item = Item(OwnerId(subscription), new PurchaseOwner { Person = person }),
     }, cancellation);

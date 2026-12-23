@@ -36,7 +36,7 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
         foundation.ResourceCountIs("AWS::DynamoDB::Table", 3);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 28);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 30);
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/listening-choices" });
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/sentence-questions" });
         var providerAlarms = OfType(Resources(foundation), "AWS::CloudWatch::Alarm").Where(alarm => alarm["Namespace"]?.ToString() == "FLL/Inference").ToArray();
@@ -88,9 +88,11 @@ public sealed class CloudStackTests
         Assert.Contains("secretsmanager:GetSecretValue", PolicyFor(baseResources, api).ToJsonString());
         Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
+        Assert.DoesNotContain("GOOGLE_SERVICE_ACCOUNT_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
         Assert.Equal("saint-exupery-maly-ksiaze", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
         var anonymous = OfType(baseResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
-        Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download", "POST /v1/purchases/apple/notifications"],
+        Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download", "POST /v1/purchases/apple/notifications",
+            "POST /v1/purchases/google/notifications"],
             anonymous.Select(route => route["RouteKey"]!.ToString()).Order(StringComparer.Ordinal).ToArray());
         foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Except(anonymous).Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route")))
         {
@@ -114,18 +116,6 @@ public sealed class CloudStackTests
     {
         using var fixture = new Fixture();
         const string secret = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:apple-iap-AbCdEf";
-        OperatorOptions Options(params (string Name, string Value)[] apple)
-        {
-            var app = new App(new AppProps
-            {
-                Context = new Dictionary<string, object>(apple.Select(item => KeyValuePair.Create(item.Name, (object)item.Value)))
-                {
-                    ["googleClientId"] = "123-abc.apps.googleusercontent.com", ["googleClientSecretArn"] = GoogleSecret, ["openaiSecretArn"] = OpenAi,
-                    ["operatorAlignment"] = "false",
-                },
-            });
-            return OperatorAssemblyOptions.FromContext(new CdkContext(app), Account).Operator;
-        }
         OperatorStack Stack(string id, OperatorOptions options) => new(fixture.App, id, Env, fixture.Code, options);
 
         Assert.Null(Options(("appleEnvironments", "Sandbox")).Apple);
@@ -143,6 +133,43 @@ public sealed class CloudStackTests
         Assert.Throws<ArgumentException>(() => Stack("NoAppId", Options(("appleApiSecretArn", secret), ("appleEnvironments", "Production"))));
         Assert.Throws<ArgumentException>(() => Stack("Xcode", Options(("appleApiSecretArn", secret), ("appleEnvironments", "Xcode"))));
         Assert.Throws<ArgumentException>(() => Stack("Foreign", Options(("appleApiSecretArn", secret.Replace("eu-north-1", "us-east-1")))));
+    }
+
+    [Fact]
+    public void GooglePlaySellsOnlyWithACompleteGoogleSetup()
+    {
+        using var fixture = new Fixture();
+        const string secret = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:google-play-AbCdEf";
+        const string push = "play-push@reader-123.iam.gserviceaccount.com";
+        OperatorStack Stack(string id, OperatorOptions options) => new(fixture.App, id, Env, fixture.Code, options);
+
+        Assert.Null(Options(("googlePlayPushAccount", push)).GooglePlay);
+        var resources = Resources(Template.FromStack(Stack("Sale", Options(("googlePlaySecretArn", secret), ("googlePlayPushAccount", push)))));
+        var handler = Assert.Single(OfType(resources, "AWS::Lambda::Function"));
+        var environment = handler["Environment"]!["Variables"]!;
+        Assert.Equal((secret, push, "com.rubleuskia.foreignlanguagelearner", "premium"), (environment["GOOGLE_SERVICE_ACCOUNT_SECRET_ARN"]!.ToString(),
+            environment["GOOGLE_PUSH_SERVICE_ACCOUNT"]!.ToString(), environment["GOOGLE_PACKAGE_NAME"]!.ToString(), environment["GOOGLE_PRODUCTS"]!.ToString()));
+        Assert.Null(environment["APPLE_API_SECRET_ARN"]);
+        Assert.Contains(secret, PolicyFor(resources, handler).ToJsonString());
+
+        Assert.Throws<ArgumentException>(() => Options(("googlePlaySecretArn", secret)));
+        Assert.Throws<ArgumentException>(() => Stack("Person", Options(("googlePlaySecretArn", secret), ("googlePlayPushAccount", "someone@example.com"))));
+        Assert.Throws<ArgumentException>(() => Stack("Foreign",
+            Options(("googlePlaySecretArn", secret.Replace("eu-north-1", "us-east-1")), ("googlePlayPushAccount", push))));
+    }
+
+    /// <summary>Operator options read from a minimal CDK context with these purchase settings.</summary>
+    private static OperatorOptions Options(params (string Name, string Value)[] purchases)
+    {
+        var app = new App(new AppProps
+        {
+            Context = new Dictionary<string, object>(purchases.Select(item => KeyValuePair.Create(item.Name, (object)item.Value)))
+            {
+                ["googleClientId"] = "123-abc.apps.googleusercontent.com", ["googleClientSecretArn"] = GoogleSecret, ["openaiSecretArn"] = OpenAi,
+                ["operatorAlignment"] = "false",
+            },
+        });
+        return OperatorAssemblyOptions.FromContext(new CdkContext(app), Account).Operator;
     }
 
     private static void AssertScaleToZero(Template audio, JsonObject resources)

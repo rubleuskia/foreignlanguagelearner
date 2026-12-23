@@ -42,7 +42,10 @@ internal static class OperatorFunctions
                 case "GET /v1/library/free-books/{id}/download":
                     return Respond(200, await Library().Download(request.Path("id"), cancellation, FreeBooks()));
                 case "POST /v1/purchases/apple/notifications":
-                    await (await PremiumSales.Open(Secrets, cancellation)).Notify(request.SingleStringField("signedPayload", 65_536, 60_000), cancellation);
+                    await (await PremiumSales.OpenAppStore(Secrets, cancellation)).Notify(request.SingleStringField("signedPayload", 65_536, 60_000), cancellation);
+                    return Respond(200, new NotificationAccepted());
+                case "POST /v1/purchases/google/notifications":
+                    await (await PremiumSales.OpenGooglePlay(Secrets, cancellation)).Notify(request.Header("authorization"), request.Body(65_536), cancellation);
                     return Respond(200, new NotificationAccepted());
             }
             var repository = new OperatorRepository(Dynamo, Required("OPERATOR_TABLE"));
@@ -61,7 +64,8 @@ internal static class OperatorFunctions
                     Library = access.IsOperator ? null : await LibraryStatus(),
                 }),
                 "POST /v1/library/personal-books" => Respond(200, await ClaimPersonalBook()),
-                "POST /v1/purchases/apple" => Respond(200, await ActivatePurchase()),
+                "POST /v1/purchases/apple" => Respond(200, await ActivateApplePurchase()),
+                "POST /v1/purchases/google" => Respond(200, await ActivateGooglePurchase()),
                 "GET /v1/library/books" => Respond(200, await RequireOperator(Library()).List(cancellation)),
                 "GET /v1/library/books/{id}/download" => Respond(200, await RequireOperator(Library()).Download(request.Path("id"), cancellation)),
                 "GET /v1/requests/{id}" => Respond(200, await Status(request.Path("id") ?? "")),
@@ -91,14 +95,21 @@ internal static class OperatorFunctions
                     CatalogBooks = await allowances.Status(access.TrialKey, BookShelf.Catalog, cancellation),
                     PersonalBooks = await allowances.Status(access.TrialKey, BookShelf.Personal, cancellation),
                     ModelRequests = await repository.Status(ModelRequests(premiumUntil is not null), cancellation),
-                    Purchases = PremiumSales.Offer(access.TrialKey),
+                    Purchases = PremiumSales.AppStoreOffer(access.TrialKey), GooglePurchases = PremiumSales.GooglePlayOffer(access.TrialKey),
                 };
             }
 
-            async Task<PurchaseActivated> ActivatePurchase()
+            async Task<PurchaseActivated> ActivateApplePurchase()
             {
                 var signed = request.SingleStringField("signed_transaction", 65_536, 60_000);
-                await (await PremiumSales.Open(Secrets, cancellation)).Sync(access.TrialKey, signed, cancellation);
+                await (await PremiumSales.OpenAppStore(Secrets, cancellation)).Sync(access.TrialKey, signed, cancellation);
+                return new PurchaseActivated { Library = await LibraryStatus() };
+            }
+
+            async Task<PurchaseActivated> ActivateGooglePurchase()
+            {
+                var purchaseToken = request.SingleStringField("purchase_token", 8_192, 4_096);
+                await (await PremiumSales.OpenGooglePlay(Secrets, cancellation)).Sync(access.TrialKey, purchaseToken, cancellation);
                 return new PurchaseActivated { Library = await LibraryStatus() };
             }
 

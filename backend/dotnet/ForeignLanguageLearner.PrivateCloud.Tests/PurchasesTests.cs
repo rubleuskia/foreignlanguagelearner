@@ -24,7 +24,7 @@ public sealed class PurchasesTests
         public Purchases Purchases => new(Store.Gateway, Premium, Store.Apple.Clock);
 
         public string Buy(string person, string id = "100", int hours = 2, string product = FakeAppStore.Monthly) =>
-            Store.Buy(id, Purchases.AccountToken(person), product, TimeSpan.FromHours(hours));
+            Store.Buy(id, PurchaseAccount.Token(person), product, TimeSpan.FromHours(hours));
         public Task Sync(string person, string signed) => Purchases.Sync(person, signed, default);
         public Task Notify(string type, string id = "100") => Purchases.Notify(Store.Notification(type, id), default);
         public Task<bool> IsPremium(string person) => Allowances.IsPremium(person, default);
@@ -113,13 +113,13 @@ public sealed class PurchasesTests
         await shop.Sync(Anna, signed);
 
         // The same Apple ID subscribes again from Jan's account.
-        shop.Store.Transaction("100")["appAccountToken"] = Purchases.AccountToken(Jan).ToString();
+        shop.Store.Transaction("100")["appAccountToken"] = PurchaseAccount.Token(Jan).ToString();
         await Refused("PURCHASE_ACCOUNT_CONFLICT", 409, () => shop.Sync(Anna, signed));
         await shop.Sync(Jan, shop.Store.Signed("100"));
         Assert.Equal((false, true), (await shop.IsPremium(Anna), await shop.IsPremium(Jan)));
 
         // When the notification comes first, Anna only loses it; Jan's app reports the purchase itself.
-        shop.Store.Transaction("100")["appAccountToken"] = Purchases.AccountToken(Anna).ToString();
+        shop.Store.Transaction("100")["appAccountToken"] = PurchaseAccount.Token(Anna).ToString();
         await shop.Notify("SUBSCRIBED");
         Assert.Equal((false, false), (await shop.IsPremium(Anna), await shop.IsPremium(Jan)));
     }
@@ -180,16 +180,16 @@ public sealed class PurchasesTests
     [Fact]
     public void AccountTokenIsAStableUuidOfThePerson()
     {
-        Assert.Equal(Purchases.AccountToken(Anna), Purchases.AccountToken(Anna));
-        Assert.NotEqual(Purchases.AccountToken(Anna), Purchases.AccountToken(Jan));
-        Assert.Equal((8, 0x8), (Purchases.AccountToken(Anna).Version, Purchases.AccountToken(Anna).Variant & 0xC));
+        Assert.Equal(PurchaseAccount.Token(Anna), PurchaseAccount.Token(Anna));
+        Assert.NotEqual(PurchaseAccount.Token(Anna), PurchaseAccount.Token(Jan));
+        Assert.Equal((8, 0x8), (PurchaseAccount.Token(Anna).Version, PurchaseAccount.Token(Anna).Variant & 0xC));
     }
 
     [Fact]
     public async Task WithoutAppleSettingsNothingIsOnSale()
     {
-        Assert.Null(PremiumSales.Offer(Anna));
+        Assert.Null(PremiumSales.AppStoreOffer(Anna));
         using var secrets = new AmazonSecretsManagerClient(new AnonymousAWSCredentials(), RegionEndpoint.EUNorth1);
-        await Refused("PURCHASES_UNAVAILABLE", 503, () => PremiumSales.Open(secrets, default));
+        await Refused("PURCHASES_UNAVAILABLE", 503, () => PremiumSales.OpenAppStore(secrets, default));
     }
 }

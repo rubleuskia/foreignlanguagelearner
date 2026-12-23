@@ -86,6 +86,9 @@ internal sealed record LibraryAllowance
     [JsonPropertyName("model_requests")] public required ModelRequestStatus ModelRequests { get; init; }
     /// <summary>What the App Store may sell this person; absent while purchases are not configured.</summary>
     [JsonPropertyName("purchases"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PurchaseOffer? Purchases { get; init; }
+    /// <summary>What Google Play may sell this person; absent while its purchases are not configured. Apart from <c>purchases</c>, because
+    /// each app reads the presence of its own store's offer as "on sale".</summary>
+    [JsonPropertyName("google_purchases"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public GooglePurchaseOffer? GooglePurchases { get; init; }
 }
 
 internal sealed record PurchaseOffer
@@ -95,14 +98,22 @@ internal sealed record PurchaseOffer
     [JsonPropertyName("products")] public required IReadOnlyList<string> Products { get; init; }
 }
 
-/// <summary><c>POST /v1/purchases/apple</c>: the allowance after activating the purchase, as in <c>GET /v1/me</c>.</summary>
+internal sealed record GooglePurchaseOffer
+{
+    /// <summary>The app attaches it to the purchase as <c>obfuscatedAccountId</c>.</summary>
+    [JsonPropertyName("account_id")] public required Guid AccountId { get; init; }
+    /// <summary>Subscriptions; their base plans are the billing periods.</summary>
+    [JsonPropertyName("products")] public required IReadOnlyList<string> Products { get; init; }
+}
+
+/// <summary><c>POST /v1/purchases/apple</c> and <c>/google</c>: the allowance after activating the purchase, as in <c>GET /v1/me</c>.</summary>
 internal sealed record PurchaseActivated
 {
     [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
     [JsonPropertyName("library")] public required LibraryAllowance Library { get; init; }
 }
 
-/// <summary>Answer to an App Store notification; Apple reads only the status code.</summary>
+/// <summary>Answer to a store notification; the store reads only the status code.</summary>
 internal sealed record NotificationAccepted
 {
     [JsonPropertyName("accepted")] public bool Accepted { get; init; } = true;
