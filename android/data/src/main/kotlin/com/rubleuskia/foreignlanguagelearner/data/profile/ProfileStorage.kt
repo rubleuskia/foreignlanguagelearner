@@ -93,6 +93,18 @@ class ProfileStorage internal constructor(
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create $directory")
     }
 
+    /**
+     * Deletes everything an account keeps on this device ("delete local account data"): both `Profiles/<id>/` roots.
+     * The guest cannot be deleted this way, and the profile's database and DataStore must already be closed.
+     */
+    @Throws(IOException::class)
+    fun deleteProfile(profileId: String) {
+        require(profileId != AccountProfile.GUEST_ID) { "The guest profile is never deleted" }
+        for (root in listOf(filesRoot(profileId), cachesRoot(profileId))) {
+            if (root.exists() && !root.deleteRecursively()) throw IOException("Cannot delete $root")
+        }
+    }
+
     fun removeCaches(profileId: String) {
         for (item in CacheItem.entries) {
             val cache = file(item, profileId)

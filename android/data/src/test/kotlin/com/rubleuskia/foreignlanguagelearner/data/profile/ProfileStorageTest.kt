@@ -123,4 +123,24 @@ class ProfileStorageTest {
         assertFalse(storage.file(CacheItem.VOCABULARY_POSITIONS, AccountProfile.GUEST_ID).exists())
         assertTrue(storage.file(Item.STORE, AccountProfile.GUEST_ID).exists())
     }
+
+    @Test
+    fun deletingAnAccountRemovesBothRootsAndSparesGuestAndDevice() {
+        val account = AccountProfile.google(subject = "s", email = null, name = null).id
+        write("db", storage.file(Item.STORE, account))
+        write("book", File(storage.file(Item.LIBRARY, account), "B/transcript.txt"))
+        write("stats", File(storage.file(CacheItem.ACTIVITY, account), "statistics-v1.json"))
+        write("guest", storage.file(Item.STORE, AccountProfile.GUEST_ID))
+        val device = File(roots.files, "Diagnostics/context-log.json")
+        write("log", device)
+
+        storage.deleteProfile(account)
+
+        assertTrue(storage.isEmpty(account))
+        assertFalse(storage.filesRoot(account).exists())
+        assertFalse(storage.cachesRoot(account).exists())
+        assertEquals("guest", storage.file(Item.STORE, AccountProfile.GUEST_ID).readText())
+        assertTrue(device.exists())
+        assertThrows(IllegalArgumentException::class.java) { storage.deleteProfile(AccountProfile.GUEST_ID) }
+    }
 }
