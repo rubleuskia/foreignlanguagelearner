@@ -58,9 +58,9 @@ import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingGuideScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.ListeningPracticeScreen
-import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingGuideScreen
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
