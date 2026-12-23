@@ -9,9 +9,9 @@ import java.util.UUID
  * first visible character of the full text (`item.readingCharacterOffset = $0` in the iOS readers). Written
  * read-modify-write in a transaction, so a position save never undoes a completion saved meanwhile.
  */
-class ReadingProgressStore(private val database: () -> ProfileDatabase) {
+class ReadingProgressStore(private val database: () -> ProfileDatabase?) {
     suspend fun saveReadingOffset(itemID: UUID, offset: Int) {
-        val db = database()
+        val db = database() ?: return
         db.withTransaction {
             val item = db.learningItems().get(itemID) ?: return@withTransaction
             if (item.readingCharacterOffset == offset) return@withTransaction

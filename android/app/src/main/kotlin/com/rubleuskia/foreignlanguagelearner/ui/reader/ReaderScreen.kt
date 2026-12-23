@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,6 +87,8 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Scaffold(
+        // The shell's scaffold already applies the window insets around the NavHost.
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             ReaderTopBar(
                 state = state,
@@ -139,6 +142,7 @@ private fun ReaderTopBar(
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        windowInsets = WindowInsets(0),
         navigationIcon = {
             IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
