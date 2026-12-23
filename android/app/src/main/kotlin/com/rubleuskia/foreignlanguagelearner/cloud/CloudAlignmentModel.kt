@@ -1,0 +1,281 @@
+package com.rubleuskia.foreignlanguagelearner.cloud
+
+import com.rubleuskia.foreignlanguagelearner.data.cloud.CloudAlignmentFiles
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+
+/** The alignment routes the wizard calls; [CloudAlignmentClient] in the app, a fake in tests. */
+interface CloudAlignmentRemote {
+    suspend fun jobs(): List<CloudAlignmentJob>
+
+    suspend fun status(id: String): CloudAlignmentJob
+
+    suspend fun create(title: String, language: String, sizeBytes: Long, sha256: String, key: String): CloudAlignmentJob
+
+    suspend fun upload(id: String, file: File): CloudAlignmentJob
+
+    suspend fun complete(id: String): CloudAlignmentJob
+
+    suspend fun start(id: String): CloudAlignmentJob
+
+    /** The aligned package of a finished job; the caller deletes the file. */
+    suspend fun download(id: String): File
+}
+
+class ClientCloudAlignmentRemote(private val client: CloudAlignmentClient) : CloudAlignmentRemote {
+    override suspend fun jobs(): List<CloudAlignmentJob> = client.jobs()
+
+    override suspend fun status(id: String): CloudAlignmentJob = client.status(id)
+
+    override suspend fun create(title: String, language: String, sizeBytes: Long, sha256: String, key: String) =
+        client.create(title, language, sizeBytes, sha256, key)
+
+    override suspend fun upload(id: String, file: File): CloudAlignmentJob = client.upload(id, file)
+
+    override suspend fun complete(id: String): CloudAlignmentJob = client.complete(id)
+
+    override suspend fun start(id: String): CloudAlignmentJob = client.start(id)
+
+    override suspend fun download(id: String): File = client.download(id)
+}
+
+/** The wizard's draft, saved as `draft.json` after every step so a restart resumes where the operator stopped. */
+@Serializable
+data class CloudAlignmentDraft(
+    val title: String = "",
+    val language: String = "pl",
+    /** The staged audio file name under the alignment directory, and the name the operator picked. */
+    val audio: String? = null,
+    val audioName: String? = null,
+    val text: String? = null,
+    val textName: String? = null,
+    /** The idempotency key of the create request: a retry after an ambiguous outcome returns the same job. */
+    val key: String = UUID.randomUUID().toString().lowercase(Locale.ROOT),
+    val packageBytes: Long? = null,
+    val packageSHA256: String? = null,
+    val job: CloudAlignmentJob? = null,
+)
+
+/** The wizard as the screen sees it (`CloudAlignmentModel` on iOS). */
+data class CloudAlignmentState(
+    val draft: CloudAlignmentDraft = CloudAlignmentDraft(),
+    val working: Boolean = false,
+    /** The English key of the step in progress; the screen localizes it. */
+    val activity: String = "",
+    val error: String? = null,
+    val statusError: String? = null,
+    val jobs: List<CloudAlignmentJob> = emptyList(),
+) {
+    /** The files are frozen once the package was built or the request created. */
+    val locked: Boolean get() = draft.packageSHA256 != null || draft.job != null
+
+    val canUpload: Boolean
+        get() = draft.audio != null && draft.text != null && draft.title.trim().length in 1..MAXIMUM_TITLE_LENGTH
+
+    private companion object {
+        const val MAXIMUM_TITLE_LENGTH = 200
+    }
+}
+
+/**
+ * The cloud alignment wizard: pick the audio and the text, build the ZIP, create the request, upload with the presigned
+ * PUT, mark it complete, start the alignment and follow its status. Every step writes the draft first, so a crash or
+ * a kill between two network calls resumes without duplicating the request.
+ */
+class CloudAlignmentModel(
+    private val remote: CloudAlignmentRemote,
+    private val directory: File,
+) {
+    private val _state = MutableStateFlow(CloudAlignmentState())
+    val state: StateFlow<CloudAlignmentState> = _state.asStateFlow()
+    private val stateFile = File(directory, DRAFT_FILE_NAME)
+    private val working = Mutex()
+
+    init {
+        if (stateFile.exists()) {
+            runCatching { json.decodeFromString(CloudAlignmentDraft.serializer(), stateFile.readText()) }
+                .onSuccess { draft -> _state.update { it.copy(draft = draft) } }
+                .onFailure { error -> _state.update { it.copy(error = error.message ?: error.toString()) } }
+        }
+    }
+
+    private fun save() {
+        if (!directory.isDirectory && !directory.mkdirs()) throw java.io.IOException("Cannot create $directory")
+        val temporary = File(directory, "$DRAFT_FILE_NAME.tmp")
+        temporary.writeText(json.encodeToString(CloudAlignmentDraft.serializer(), _state.value.draft))
+        if (!temporary.renameTo(stateFile)) {
+            temporary.copyTo(stateFile, overwrite = true)
+            temporary.delete()
+        }
+    }
+
+    private suspend fun saveQuietly() {
+        try {
+            withContext(Dispatchers.IO) { save() }
+        } catch (error: java.io.IOException) {
+            _state.update { it.copy(error = error.message ?: error.toString()) }
+        }
+    }
+
+    suspend fun setTitle(title: String) {
+        _state.update { it.copy(draft = it.draft.copy(title = title)) }
+        saveQuietly()
+    }
+
+    suspend fun setLanguage(language: String) {
+        _state.update { it.copy(draft = it.draft.copy(language = language)) }
+        saveQuietly()
+    }
+
+    /** Stages the selected audio (or audio ZIP) or text; the file is checked before it replaces the previous one. */
+    suspend fun select(source: ImportSource, audio: Boolean) = step("Checking selected file…", allowLocked = false) {
+        val name = withContext(Dispatchers.IO) { CloudAlignmentFiles.stage(source, audio, directory) }
+        val previous = if (audio) _state.value.draft.audio else _state.value.draft.text
+        _state.update { state ->
+            val draft = state.draft
+            state.copy(
+                draft = if (audio) {
+                    draft.copy(audio = name, audioName = source.displayName)
+                } else {
+                    draft.copy(
+                        text = name,
+                        textName = source.displayName,
+                        title = draft.title.ifEmpty { source.displayName.substringBeforeLast('.') },
+                    )
+                },
+            )
+        }
+        withContext(Dispatchers.IO) { save() }
+        if (previous != null) File(directory, previous).delete()
+    }
+
+    /** Builds the package once, creates the request once and uploads while the job still awaits the upload. */
+    suspend fun upload() {
+        val current = _state.value
+        if (!current.canUpload) return
+        val audio = current.draft.audio ?: return
+        val text = current.draft.text ?: return
+        step("Preparing upload ZIP…") {
+            val draft = _state.value.draft
+            val prepared = if (draft.packageBytes != null && draft.packageSHA256 != null) {
+                CloudAlignmentFiles.Package(draft.packageBytes, draft.packageSHA256)
+            } else {
+                val built = withContext(Dispatchers.IO) { CloudAlignmentFiles.buildPackage(audio, text, directory) }
+                _state.update { it.copy(draft = it.draft.copy(packageBytes = built.bytes, packageSHA256 = built.sha256)) }
+                withContext(Dispatchers.IO) { save() } // Freeze the exact payload before any ambiguous network outcome.
+                built
+            }
+            if (_state.value.draft.job == null) {
+                _state.update { it.copy(activity = "Creating alignment request…") }
+                val created = remote.create(draft.title, draft.language, prepared.bytes, prepared.sha256, draft.key)
+                _state.update { it.copy(draft = it.draft.copy(job = created)) }
+                withContext(Dispatchers.IO) { save() }
+            }
+            val job = _state.value.draft.job ?: return@step
+            var latest = remote.status(job.id)
+            _state.update { it.copy(draft = it.draft.copy(job = latest)) }
+            withContext(Dispatchers.IO) { save() }
+            if (latest.state == CloudAlignmentStatus.AWAITING_UPLOAD) {
+                _state.update { it.copy(activity = "Uploading artifacts…") }
+                latest = remote.upload(latest.id, File(directory, CloudAlignmentFiles.PACKAGE_NAME))
+                _state.update { it.copy(draft = it.draft.copy(job = latest)) }
+                withContext(Dispatchers.IO) { save() }
+            }
+        }
+    }
+
+    suspend fun start() {
+        val job = _state.value.draft.job ?: return
+        step("Adding book to queue…") {
+            val started = remote.start(job.id)
+            _state.update { it.copy(draft = it.draft.copy(job = started)) }
+            withContext(Dispatchers.IO) { save() }
+        }
+    }
+
+    /** The latest status of the draft's job and the job list; a PUT that finished just before a kill is completed. */
+    suspend fun refresh() {
+        if (working.isLocked) return
+        try {
+            val job = _state.value.draft.job
+            if (job != null) {
+                var latest = remote.status(job.id)
+                if (latest.state == CloudAlignmentStatus.AWAITING_UPLOAD) {
+                    runCatching { remote.complete(job.id) }.getOrNull()?.let { latest = it }
+                }
+                if (working.isLocked || _state.value.draft.job?.id != job.id) return
+                _state.update { it.copy(draft = it.draft.copy(job = latest)) }
+                withContext(Dispatchers.IO) { save() }
+            }
+            val jobs = remote.jobs()
+            _state.update { it.copy(jobs = jobs, statusError = null) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            _state.update { it.copy(statusError = error.message ?: error.toString()) }
+        }
+    }
+
+    /** "New alignment": clears the draft and its files; submitted requests stay in the list. */
+    suspend fun reset() {
+        if (working.isLocked) return
+        val previous = _state.value.draft
+        _state.update { it.copy(draft = CloudAlignmentDraft(), error = null) }
+        try {
+            withContext(Dispatchers.IO) {
+                save()
+                for (name in listOfNotNull(previous.audio, previous.text, CloudAlignmentFiles.PACKAGE_NAME)) {
+                    File(directory, name).delete()
+                }
+            }
+        } catch (error: java.io.IOException) {
+            _state.update { it.copy(error = error.message ?: error.toString()) }
+        }
+    }
+
+    /** The result package of a finished job; the caller imports and deletes it. */
+    suspend fun download(jobId: String): File = remote.download(jobId)
+
+    /** One step at a time: `working` with its activity text, the error cleared before and set on failure. */
+    private suspend fun step(activity: String, allowLocked: Boolean = true, block: suspend () -> Unit) {
+        if (!working.tryLock()) return
+        try {
+            if (!allowLocked && _state.value.locked) return
+            _state.update { it.copy(working = true, activity = activity, error = null) }
+            block()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            _state.update { it.copy(error = error.message ?: error.toString()) }
+        } finally {
+            _state.update { it.copy(working = false) }
+            working.unlock()
+        }
+    }
+
+    companion object {
+        const val DIRECTORY_NAME = "CloudAlignment"
+        private const val DRAFT_FILE_NAME = "draft.json"
+        private val json = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+            encodeDefaults = true
+        }
+    }
+}
