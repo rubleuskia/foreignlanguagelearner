@@ -11,4 +11,10 @@
     <string name="android_sort">Sortowanie</string>
     <string name="android_more">Więcej</string>
     <string name="android_try_again">Spróbuj ponownie</string>
+    <string name="android_operator">Operator</string>
+    <string name="android_signing_in">Logowanie…</string>
+    <string name="android_delete_local_account_data">Usuń dane konta z tego urządzenia</string>
+    <string name="android_delete_local_account_data_question">Usunąć dane konta z tego urządzenia?</string>
+    <string name="android_delete_local_account_data_message">Książki, słownik, postępy i statystyki tego konta zostaną usunięte z tego urządzenia; samo konto Google pozostanie. Aplikacja pokaże dane gościa.</string>
+    <string name="android_open_account">Otwórz konto</string>
 </resources>

@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -34,6 +36,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.activity.ActivityScreen
+import com.rubleuskia.foreignlanguagelearner.ui.account.AccountHost
+import com.rubleuskia.foreignlanguagelearner.ui.account.AccountScreen
+import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookFilesScreen
 import com.rubleuskia.foreignlanguagelearner.ui.builtin.BuiltinLibraryScreen
@@ -71,6 +76,10 @@ object Route {
     @Serializable
     data object Settings
 
+    /** The account page reached from the account row of Settings. */
+    @Serializable
+    data object Account
+
     @Serializable
     data class BookDetail(val itemID: String)
 
@@ -100,6 +109,7 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     currentTab != null -> ScreenChrome(currentTab.title, isTab = true)
     destination == null -> ScreenChrome(R.string.library, isTab = true)
     destination.hasRoute(Route.Settings::class) -> ScreenChrome(R.string.settings)
+    destination.hasRoute(Route.Account::class) -> ScreenChrome(R.string.account)
     destination.hasRoute(Route.BookDetail::class) -> ScreenChrome(R.string.about_book)
     destination.hasRoute(Route.BookFiles::class) -> ScreenChrome(R.string.book_files)
     destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
@@ -111,6 +121,10 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell() {
+    // A closed sign-in tab cancels the sign-in; a completed profile switch rebuilds the activity on the new profile.
+    val accountViewModel: AccountViewModel = hiltViewModel()
+    val account by accountViewModel.account.state.collectAsStateWithLifecycle()
+    AccountHost(accountViewModel.account, account.profileGeneration)
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
@@ -190,7 +204,8 @@ fun AppShell() {
                 composable<Route.Catalog> { CatalogScreen() }
                 composable<Route.Dictionary> { DictionaryScreen() }
                 composable<Route.Activity> { ActivityScreen() }
-                composable<Route.Settings> { SettingsScreen() }
+                composable<Route.Settings> { SettingsScreen(navController) }
+                composable<Route.Account> { AccountScreen() }
                 composable<Route.BookDetail> { BookDetailScreen(navController) }
                 composable<Route.BookFiles> { BookFilesScreen() }
                 composable<Route.BuiltinLibrary> { BuiltinLibraryScreen(navController) }
