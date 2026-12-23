@@ -20,7 +20,8 @@
 | 10 YouTube | готово 2026-12-23: `data/youtube` (модель и проверка, allowlist, миниатюры, добавление и замена субтитров), экраны импорта и ридера с `WebView` + `addJavascriptInterface`, share-intent, copy-task для `Shared/YouTubeCapture.js`, Node-тест страницы плеера; пункт меню «Добавить видео» в библиотеке и диспетчеризация `Route.Reader` → `Route.YouTubeReader` остаются за экранами библиотеки и ридера | см. запись в CHANGELOG за 2026-12-23 |
 | 9 Операторские функции | готово 2026-12-23: вкладка «Каталог» (полки, жанры, поиск, страница книги, очередь импортов, кэш `BookCatalog/metadata.json` на час, опрос `book-alignments` раз в 5 с в foreground, автозагрузка импортов этой сессии), мастер облачного выравнивания (`Route.CloudAlignment`, пункт меню библиотеки добавит владелец ридера), `SyncReportSheet` (ридер подключит); модели живут в `app`, потому что `network` зависит от `data` | см. запись в CHANGELOG |
 | 6 Раунды повторения и аудирование | готово 2026-12-23: `data/learning` (`LearningSessionStore` поверх `core`: пул, чекпоинт под ключами iOS, ответ и событие активности в одной транзакции Room, Undo 3 с; `ListeningSessionStore`, `PracticeSettings`), экраны `RoundStartSheet`, `LearningSessionScreen` (свайпы 30/80 dp и 1,5×, подсказка на первых трёх, перехват «Назад»), `ListeningPracticeScreen`, секция интервалов в настройках; `ListeningChoicesGateway` пока заглушка — подключение к `AccountTranslationClient` отдельной строкой | см. запись в CHANGELOG за 2026-12-23 |
-| 11, 12 | не начаты | — |
+| 11 Онбординг и планшеты | не начата | — |
+| 12 Релиз | механика готова 2026-12-23: `publish-android.yml` (ручной запуск: версия, versionCode, трек, статус релиза; CI → `bundleRelease` с upload-ключом из окружения `google-play` → internal testing через `r0adkll/upload-google-play` с `mapping.txt` → артефакт на 30 дней), signing config с fallback на debug-ключ, бандл без языковых сплитов, `docs/RELEASING.md` (Android), чеклист «Google Play», `knowledgebase/PROJECT.md`, `docs/THIRD_PARTY_NOTICES.md` (AppAuth и Vico не используются). Остались действия владельца: приложение в Play Console, Play App Signing и upload-ключ, секреты в GitHub, сервисный аккаунт, первый черновой релиз, листинг, Data safety, рейтинг, ссылка на удаление аккаунта, targetSdk 36 | см. запись в CHANGELOG за 2026-12-23 |
 
 ## 1. Цель и критерий «полной копии»
 
@@ -389,7 +390,7 @@ Material 3 вместо стекла iOS 26 и capsule-кнопок; sheet-ы �
 
 - Play Console: приложение `com.rubleuskia.foreignlanguagelearner`, upload key и Play App Signing, сервисный аккаунт для CI; workflow `publish-android.yml` (`bundleRelease` → internal testing через `r0adkll/upload-google-play`), хранение `mapping.txt` (аналог dSYM).
 - Листинг, форма Data safety (данные обучения не покидают устройство; в облако уходят только тексты запросов), возрастной рейтинг, политика конфиденциальности (общая с iOS), удаление аккаунта (ссылка на веб и в приложении).
-- `docs/PRODUCTION_CHECKLIST.md`: раздел «Google Play»; `docs/RELEASING.md`: Android; `knowledgebase/PROJECT.md`: второй клиент; `THIRD_PARTY_NOTICES.md`: Media3, ML Kit, AppAuth, Commons Compress, Vico.
+- `docs/PRODUCTION_CHECKLIST.md`: раздел «Google Play»; `docs/RELEASING.md`: Android; `knowledgebase/PROJECT.md`: второй клиент; `docs/THIRD_PARTY_NOTICES.md`: Media3, ML Kit, Commons Compress и остальные зависимости (AppAuth и Vico в итоге не используются).
 
 ### Сводная оценка
 
