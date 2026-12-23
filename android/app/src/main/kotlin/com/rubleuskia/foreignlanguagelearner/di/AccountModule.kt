@@ -7,12 +7,14 @@ import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.network.translation.CloudAnalysisAvailability
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountGateway
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountModel
+import com.rubleuskia.foreignlanguagelearner.ui.account.CatalogActivity
 import com.rubleuskia.foreignlanguagelearner.ui.account.CognitoAccountGateway
 import com.rubleuskia.foreignlanguagelearner.ui.account.HiltProfileScopes
 import com.rubleuskia.foreignlanguagelearner.ui.account.ProfileScopes
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
+import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
@@ -39,14 +41,25 @@ object AccountModule {
     fun accountPresence(profiles: ProfileScopeManager): AccountPresence =
         AccountPresence { profiles.active.value?.profile?.isGuest == false }
 
+    /** The active profile's `CatalogModel.busy`; no profile open means nothing is downloading. */
     @Provides
     @Singleton
+    fun catalogActivity(profiles: ProfileScopeManager): CatalogActivity = CatalogActivity {
+        profiles.active.value
+            ?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java).catalog().busy.value }
+            ?: false
+    }
+
+    @Provides
+    @Singleton
+    @Suppress("LongParameterList")
     fun accountModel(
         gateway: AccountGateway,
         profiles: ProfileScopes,
         transfer: GuestTransfer,
         storage: ProfileStorage,
         settings: DeviceSettings,
+        catalog: CatalogActivity,
     ): AccountModel = AccountModel(
         gateway,
         profiles,
@@ -54,6 +67,7 @@ object AccountModule {
         storage,
         settings,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        catalog = catalog,
     )
 
     /**

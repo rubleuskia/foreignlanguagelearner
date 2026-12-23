@@ -27,12 +27,21 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
+ * Whether the active profile's catalog has a download or import in flight (`CatalogModel.downloading` on iOS):
+ * the account must not change while files are still arriving into the profile.
+ */
+fun interface CatalogActivity {
+    fun isBusy(): Boolean
+}
+
+/**
  * Device-level account state, the `AccountModel` of iOS: which profile is active, the sign-in in flight and the
  * one-time guest transfer. One instance for the process; the view models expose [state] and forward the actions.
  *
  * A profile switch closes the active Hilt profile scope, moves or deletes files while nothing holds them, records
  * the new profile (`account.active-profile.v1`) and opens its scope; [AccountUiState.profileGeneration] then tells
- * the UI to rebuild itself on the new profile's services.
+ * the UI to rebuild itself on the new profile's services. Every action that changes the account is refused with a
+ * message while the catalog is busy ([CatalogActivity]).
  */
 class AccountModel(
     private val gateway: AccountGateway,
@@ -42,6 +51,7 @@ class AccountModel(
     private val settings: DeviceSettings,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val catalog: CatalogActivity = CatalogActivity { false },
 ) {
     private val _state = MutableStateFlow(AccountUiState())
     val state: StateFlow<AccountUiState> = _state.asStateFlow()
@@ -89,7 +99,7 @@ class AccountModel(
 
     /** Opens the hosted sign-in; returns once the account is open, the transfer question is up or the attempt ended. */
     suspend fun signInNow(context: Context) {
-        if (_state.value.busy) return
+        if (_state.value.busy || refusedWhileCatalogBusy()) return
         _state.update { it.copy(busy = true, message = null) }
         try {
             open(gateway.signIn(context))
@@ -111,7 +121,7 @@ class AccountModel(
      * Without a cloud session there is nothing to end and the sign-in starts at once.
      */
     fun switchAccount(context: Context) {
-        if (_state.value.busy) return
+        if (_state.value.busy || refusedWhileCatalogBusy()) return
         if (!_state.value.cloudSession) {
             signIn(context)
             return
@@ -195,7 +205,7 @@ class AccountModel(
 
     /** The session is cleared even when revocation fails, so the profile switches to the guest either way. */
     suspend fun signOutNow() {
-        if (_state.value.busy || profile.isGuest) return
+        if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
         _state.update { it.copy(busy = true, message = null) }
         try {
             endCloudSession()
@@ -211,7 +221,7 @@ class AccountModel(
 
     /** Signs out and removes everything the account kept on this device; the cloud account itself stays. */
     suspend fun deleteLocalDataNow() {
-        if (_state.value.busy || profile.isGuest) return
+        if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
         _state.update { it.copy(busy = true, message = null) }
         try {
             val previous = profile
@@ -269,7 +279,17 @@ class AccountModel(
         _state.update { it.copy(message = error.message ?: error.toString()) }
     }
 
-    private companion object {
-        const val TAG = "Login"
+    /** iOS: `guard CatalogModel.shared.downloading.isEmpty else { message = …; return }`. */
+    private fun refusedWhileCatalogBusy(): Boolean {
+        if (!catalog.isBusy()) return false
+        _state.update { it.copy(message = CATALOG_BUSY_MESSAGE) }
+        return true
+    }
+
+    companion object {
+        private const val TAG = "Login"
+
+        /** The English key the screen localizes, as the other messages of [AccountUiState.message]. */
+        const val CATALOG_BUSY_MESSAGE = "Wait for catalog downloads to finish before changing the account."
     }
 }
