@@ -1,0 +1,242 @@
+package com.rubleuskia.foreignlanguagelearner.data.cloud
+
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestException
+import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
+import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
+import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
+import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
+import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.Serializable
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
+import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
+import org.apache.commons.compress.archivers.zip.ZipFile
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import kotlin.coroutines.coroutineContext
+
+/** A refused file of the cloud alignment wizard; the message is the English key the UI localizes. */
+class CloudAlignmentFilesException(message: String) : IOException(message)
+
+/**
+ * The files of the cloud alignment wizard (`CloudAlignmentFiles.swift`): the selected audio and text are staged under
+ * [stage], then [buildPackage] builds `input.zip` — `audio-%04d.<ext>` tracks in natural filename order, `text.txt|epub`
+ * and `input.json` — whose size and SHA-256 the alignment request carries.
+ */
+object CloudAlignmentFiles {
+    const val MAXIMUM_BYTES = 100_000_000L
+    const val MAXIMUM_TEXT_BYTES = 10_000_000L
+    const val PACKAGE_NAME = "input.zip"
+    const val MANIFEST_NAME = "input.json"
+    val audioExtensions: Set<String> = setOf("mp3", "m4a", "wav")
+    private val textExtensions: Set<String> = setOf("txt", "epub")
+    private const val MAXIMUM_ZIP_ENTRIES = 1000
+    private const val MAXIMUM_ZIP_EXPANDED_BYTES = 1_000_000_000L
+    private const val MAXIMUM_TRACKS = 500
+    private const val MAXIMUM_EPUB_ENTRIES = 5000
+    private const val MAXIMUM_EPUB_EXPANDED_BYTES = 200_000_000L
+    private const val MAXIMUM_MIMETYPE_BYTES = 100L
+    private const val EPUB_MIMETYPE = "application/epub+zip"
+    private const val COPY_BUFFER = 1024 * 1024
+    private const val SCHEMA_VERSION = 1
+
+    /** What the alignment request describes: the size and digest of the prepared ZIP. */
+    data class Package(val bytes: Long, val sha256: String)
+
+    /** `input.json`: the manifest the aligner reads, with the tracks in playing order. */
+    @Serializable
+    data class Manifest(val schemaVersion: Int, val audio: List<String>, val text: String)
+
+    /**
+     * Copies a selected file into [directory] under a fresh name after checking its extension, its size and, for a
+     * ZIP, TXT or EPUB, its contents. Returns the staged file name.
+     */
+    @Throws(CloudAlignmentFilesException::class, IOException::class)
+    suspend fun stage(source: ImportSource, audio: Boolean, directory: File): String {
+        val extension = source.extension
+        val allowed = if (audio) audioExtensions + "zip" else textExtensions
+        if (extension !in allowed) {
+            throw CloudAlignmentFilesException(
+                if (audio) "Choose MP3, M4A, WAV or an audio ZIP." else "Choose UTF-8 TXT or EPUB.",
+            )
+        }
+        val limit = if (audio) MAXIMUM_BYTES else MAXIMUM_TEXT_BYTES
+        val sizeMessage = if (audio) {
+            "Audio or ZIP must be between 1 byte and 100 MB."
+        } else {
+            "Book text must be between 1 byte and 10 MB."
+        }
+        val known = source.size
+        if (known != null && (known <= 0 || known > limit)) throw CloudAlignmentFilesException(sizeMessage)
+        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create $directory")
+        val name = "${UUID.randomUUID().toString().uppercase(Locale.ROOT)}.$extension"
+        val target = File(directory, name)
+        try {
+            val copied = source.open().use { input -> copy(input, target, limit) }
+            if (copied <= 0) throw CloudAlignmentFilesException(sizeMessage)
+            when (extension) {
+                "zip" -> audioEntries(target)
+                "txt" -> validateText(target)
+                "epub" -> validateEpub(target)
+            }
+            return name
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+    }
+
+    /** Streams [input] into [target], refusing more than [limit] bytes; returns the byte count. */
+    @Throws(CloudAlignmentFilesException::class, IOException::class)
+    suspend fun copy(input: InputStream, target: File, limit: Long): Long {
+        val buffer = ByteArray(COPY_BUFFER)
+        var count = 0L
+        target.outputStream().use { output ->
+            while (true) {
+                coroutineContext.ensureActive()
+                val read = input.read(buffer)
+                if (read < 0) break
+                count += read
+                if (count > limit) throw CloudAlignmentFilesException("File exceeds the size limit.")
+                output.write(buffer, 0, read)
+            }
+        }
+        return count
+    }
+
+    private fun validateText(file: File) {
+        val text = BookManifestValidator.decodeUtf8(file.readBytes())
+        if (text == null || text.isBlank()) throw CloudAlignmentFilesException("Choose a nonempty UTF-8 TXT file.")
+    }
+
+    private fun validateEpub(file: File) {
+        ZipFile.builder().setFile(file).get().use { archive ->
+            val entries = archive.entries.toList()
+            val expanded = entries.sumOf { it.size.coerceAtLeast(0) }
+            val mimetype = archive.getEntry("mimetype")
+            if (entries.size > MAXIMUM_EPUB_ENTRIES || expanded > MAXIMUM_EPUB_EXPANDED_BYTES ||
+                mimetype == null || mimetype.size >= MAXIMUM_MIMETYPE_BYTES
+            ) {
+                throw CloudAlignmentFilesException("Invalid EPUB file.")
+            }
+            val declared = archive.getInputStream(mimetype).use { it.readBytes() }.decodeToString().trim()
+            if (declared != EPUB_MIMETYPE) throw CloudAlignmentFilesException("Invalid EPUB file.")
+        }
+    }
+
+    /** The audio tracks of a selected ZIP in Finder order, after the same path checks as a book package. */
+    @Throws(CloudAlignmentFilesException::class, IOException::class)
+    fun audioEntries(file: File): List<ZipArchiveEntry> = ZipFile.builder().setFile(file).get().use { audioEntries(it) }
+
+    private fun audioEntries(archive: ZipFile): List<ZipArchiveEntry> {
+        val entries = archive.entries.toList()
+        if (entries.size > MAXIMUM_ZIP_ENTRIES || entries.sumOf { it.size.coerceAtLeast(0) } > MAXIMUM_ZIP_EXPANDED_BYTES) {
+            throw CloudAlignmentFilesException("Audio ZIP contains too many files or expands beyond 1 GB.")
+        }
+        val seen = HashSet<String>()
+        val tracks = ArrayList<ZipArchiveEntry>()
+        for (entry in entries) {
+            val path = entry.name.removeSuffix("/")
+            try {
+                BookManifestValidator.validatePath(path)
+            } catch (error: BookManifestException) {
+                throw CloudAlignmentFilesException("Audio ZIP contains unsafe or duplicate paths.").apply { initCause(error) }
+            }
+            if (entry.isUnixSymlink || !seen.add(BookManifestValidator.normalizedCollisionKey(path))) {
+                throw CloudAlignmentFilesException("Audio ZIP contains unsafe or duplicate paths.")
+            }
+            if (entry.isDirectory) continue
+            val components = path.split('/')
+            if (components.any { it.startsWith(".") || it == "__MACOSX" }) continue
+            if (path.substringAfterLast('.', "").lowercase(Locale.ROOT) !in audioExtensions) {
+                throw CloudAlignmentFilesException("Audio ZIP must contain only MP3, M4A or WAV tracks.")
+            }
+            tracks += entry
+        }
+        if (tracks.isEmpty() || tracks.size > MAXIMUM_TRACKS) {
+            throw CloudAlignmentFilesException("Choose a ZIP with 1–500 audio tracks.")
+        }
+        return tracks.sortedWith(BookImportService.naturalPathOrder)
+    }
+
+    /**
+     * Builds `input.zip` in [directory] from the staged [audio] (a track or a ZIP of tracks) and [text]; the result
+     * replaces an earlier package. The ZIP may not exceed [MAXIMUM_BYTES].
+     */
+    @Throws(CloudAlignmentFilesException::class, IOException::class)
+    suspend fun buildPackage(audio: String, text: String, directory: File): Package {
+        val temporary = File(directory, "building-${UUID.randomUUID()}")
+        if (!temporary.mkdirs()) throw IOException("Cannot create $temporary")
+        try {
+            val names = extractTracks(File(directory, audio), temporary)
+            val textName = "text.${text.substringAfterLast('.', "").lowercase(Locale.ROOT)}"
+            File(directory, text).copyTo(File(temporary, textName))
+            File(temporary, MANIFEST_NAME).writeText(
+                SwiftJson.encode(Manifest.serializer(), Manifest(SCHEMA_VERSION, names, textName), SwiftJson.Format.compact),
+            )
+            val output = File(temporary, PACKAGE_NAME)
+            ZipArchiveOutputStream(output).use { zip ->
+                zip.setMethod(ZipEntry.DEFLATED)
+                for (name in names + listOf(textName, MANIFEST_NAME)) {
+                    coroutineContext.ensureActive()
+                    zip.putArchiveEntry(ZipArchiveEntry(name))
+                    File(temporary, name).inputStream().use { it.copyTo(zip, COPY_BUFFER) }
+                    zip.closeArchiveEntry()
+                    if (zip.bytesWritten > MAXIMUM_BYTES) throw CloudAlignmentFilesException(TOO_LARGE)
+                }
+            }
+            val result = inspect(output)
+            if (result.bytes > MAXIMUM_BYTES) throw CloudAlignmentFilesException(TOO_LARGE)
+            val final = File(directory, PACKAGE_NAME)
+            if (final.exists() && !final.delete()) throw IOException("Cannot replace $final")
+            if (!output.renameTo(final)) {
+                output.copyTo(final, overwrite = true)
+            }
+            return result
+        } finally {
+            temporary.deleteRecursively()
+        }
+    }
+
+    /** `audio-%04d.<ext>` for every track of a ZIP, else the single track as `audio.<ext>`. */
+    private suspend fun extractTracks(source: File, temporary: File): List<String> {
+        val extension = source.extension.lowercase(Locale.ROOT)
+        if (extension != "zip") {
+            val name = "audio.$extension"
+            source.copyTo(File(temporary, name))
+            return listOf(name)
+        }
+        return ZipFile.builder().setFile(source).get().use { archive ->
+            audioEntries(archive).mapIndexed { index, entry ->
+                coroutineContext.ensureActive()
+                val trackExtension = entry.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                val name = String.format(Locale.ROOT, "audio-%04d.%s", index, trackExtension)
+                val crc = CRC32()
+                archive.getInputStream(entry).use { input ->
+                    File(temporary, name).outputStream().use { output ->
+                        val buffer = ByteArray(COPY_BUFFER)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            crc.update(buffer, 0, read)
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                if (crc.value != entry.crc) throw CloudAlignmentFilesException("Audio ZIP is damaged.")
+                name
+            }
+        }
+    }
+
+    /** The size and lower-case SHA-256 of a file. */
+    @Throws(IOException::class)
+    fun inspect(file: File): Package = Package(file.length(), file.inputStream().use { Sha256.hex(it) })
+
+    private const val TOO_LARGE = "The prepared ZIP exceeds 100 MB. Choose smaller files."
+}
