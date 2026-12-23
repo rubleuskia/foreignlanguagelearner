@@ -1,3 +1,33 @@
+## 2026-12-23 — Android phase 8: accounts, profile switching and the Settings screen (decision recorded in DECISIONS.md)
+
+- Android: `AccountModel` (`android/app/ui/account`, the port of `AccountModel.swift`) keeps the device-level account
+  state: the active profile, a sign-in in flight, the one-time guest transfer and the last failure. Sign in with Google
+  runs through `CognitoLoginFlow` and `AccountSession` behind the `AccountGateway` seam; a sign-in whose browser tab
+  was closed is cancelled when the activity resumes (`AccountHost`); "Switch Google account" ends the hosted-UI
+  session in the browser first and signs in when the redirect brings the app back; sign-out clears and revokes the
+  session and returns to the guest even when revocation fails; "Delete account data from this device" (Android only)
+  signs out and removes `Profiles/<id>/` under both roots (`ProfileStorage.deleteProfile`).
+- Profile switching goes through the Hilt profile scope (`ProfileScopes` over `ProfileScopeManager` and
+  `LibraryStartup`): the active scope closes, the guest's data moves when the learner asked (`GuestTransfer`, offered
+  once, only into an empty account, all or nothing), the new profile is recorded in the device DataStore
+  (`account.active-profile.v1`, the iOS JSON) and opened, and the activity relaunches so every screen and view model
+  is rebuilt on the new profile. At launch `AppBootstrap` opens the stored account, else the account of a kept cloud
+  session, else the guest; an account whose cloud session ended stays on screen with "Sign in again".
+- Settings (`ContextualTranslationSettingsView`): the account section with avatar initials, name, e-mail, the
+  operator badge, sign in / switch / sign out / delete local data and the guest-transfer and sign-out dialogs; the
+  interface language; "Contextual translation" with the "Enable cloud analysis" switch (`contextAnalysis.cloudEnabled`,
+  a device setting as on iOS, available once signed in) and the consent sentence. The account row opens the new
+  account page (`Route.Account`: avatar, Google sign-in, busy state while the browser is open, error with Retry).
+  `CloudAnalysisAvailability` is bound to that setting and `BuiltinLibraryService` now receives the `AccountSession`,
+  so an `operator` group member gets the full catalog. Test tags repeat the iOS identifiers (`account.guest`,
+  `account.google`, `account.signed-in`, `settings.cloud-analysis`, `settings.provider-description`).
+- Tests: 14 JUnit tests of `AccountModel` with a fake cloud and fake profile scopes (restore at launch, sign-in success
+  switches the profile, failure and a closed tab keep the guest, switch account, sign-out with a failed revocation,
+  the transfer offered once, kept or cancelled, local deletion); `DeviceSettingsTest` and `ProfileStorageTest` cover
+  the new keys and `deleteProfile`; `AccountSectionTest` (instrumented) renders the section signed out, signed in as
+  an operator, with an ended cloud session and with the transfer offer. `SyncReport.currentClient(appVersion)` has no
+  caller yet; the report sheet (phase 9) passes `BuildConfig.VERSION_NAME`. Project overview unchanged.
+
 ## 2026-12-23 — Android phase 7: the Activity tab, history rows, statistics cache and time recorder (decision recorded in DECISIONS.md)
 
 - Android `data/activity`: `ActivityHistoryRepository` over the `user_activity_events` table, the port of
