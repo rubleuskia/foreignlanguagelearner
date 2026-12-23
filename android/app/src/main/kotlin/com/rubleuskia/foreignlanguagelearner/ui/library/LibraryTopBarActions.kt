@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MenuBook
@@ -22,7 +23,11 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 
-/** The trailing toolbar of the Library tab: built-in library, backup, add menu (Settings is the shell's). */
+/**
+ * The trailing toolbar of the Library tab: built-in library, backup, add menu (Settings is the shell's). The add
+ * menu follows the iOS `Menu`: "Add book", "Cloud alignment", "YouTube video", open to everyone (the alignment
+ * screen itself asks for the account); Android keeps the legacy "Add material" between the first two.
+ */
 @Composable
 fun LibraryTopBarActions(navController: NavController) {
     IconButton(
@@ -54,6 +59,15 @@ fun LibraryTopBarActions(navController: NavController) {
                 navController.navigate(Route.LegacyImport)
             },
             modifier = Modifier.testTag("library.add-material"),
+        )
+        DropdownMenuItem(
+            text = { androidx.compose.material3.Text(stringResource(R.string.cloud_alignment)) },
+            leadingIcon = { Icon(Icons.Filled.Cloud, contentDescription = null) },
+            onClick = {
+                adding = false
+                navController.navigate(Route.CloudAlignment)
+            },
+            modifier = Modifier.testTag("library.cloud-alignment"),
         )
         DropdownMenuItem(
             text = { androidx.compose.material3.Text(stringResource(R.string.youtube_video)) },
