@@ -54,6 +54,7 @@ class AccountModelTest {
     private lateinit var settings: DeviceSettings
     private lateinit var gateway: FakeGateway
     private lateinit var profiles: FakeProfileScopes
+    private var catalogBusy = false
 
     private val identity = GoogleIdentity(subject = "107", email = "a@example.com", name = "Anna B")
     private val account = AccountProfile.google(subject = "107", email = "a@example.com", name = "Anna B")
@@ -82,6 +83,7 @@ class AccountModelTest {
         settings,
         scope = modelScope,
         io = dispatcher,
+        catalog = { catalogBusy },
     )
 
     private fun credentials(isOperator: Boolean = false) = AccountCredentials(
@@ -314,6 +316,54 @@ class AccountModelTest {
         assertTrue(gateway.signedOut)
         assertEquals(AccountProfile.guest, model.profile)
         assertEquals(listOf(AccountProfile.guest), profiles.opened)
+    }
+
+    @Test
+    fun theAccountDoesNotChangeWhileTheCatalogDownloads() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        catalogBusy = true
+
+        model.signOutNow()
+        model.deleteLocalDataNow()
+        model.switchAccount(context)
+        advanceUntilIdle()
+
+        assertEquals(account, model.profile)
+        assertEquals(listOf(account), profiles.opened)
+        assertFalse(gateway.signedOut)
+        assertEquals(0, gateway.browserSignOuts)
+        assertEquals(AccountStatus.Error(AccountModel.CATALOG_BUSY_MESSAGE, account), model.state.value.status)
+        assertTrue(storage.filesRoot(account.id).exists())
+
+        // The guard lifts with the download; the next action clears the message.
+        catalogBusy = false
+        model.signOutNow()
+        advanceUntilIdle()
+        assertEquals(AccountProfile.guest, model.profile)
+        assertNull(model.state.value.message)
+    }
+
+    @Test
+    fun aGuestCannotSignInWhileTheCatalogDownloads() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        gateway.identity = identity
+        gateway.stored = credentials()
+        catalogBusy = true
+
+        model.signInNow(context)
+        advanceUntilIdle()
+
+        assertFalse(gateway.signInStarted)
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals(
+            AccountStatus.Error(AccountModel.CATALOG_BUSY_MESSAGE, AccountProfile.guest),
+            model.state.value.status,
+        )
     }
 
     @Test
