@@ -217,7 +217,10 @@ fun BookPagedTranscript(
                             key = { current.getOrNull(it)?.location ?: it },
                             modifier = Modifier.fillMaxSize().testTag("reader.pages"),
                         ) { index ->
-                            val range = current[index]
+                            // The pager reads the page count at layout time, so a re-pagination (the page height
+                            // changed: a tip above the text folded, an inset moved) can ask for a page this
+                            // composition does not have yet; the next composition brings the new list.
+                            val range = current.getOrNull(index) ?: return@HorizontalPager
                             TranscriptPage(
                                 text = text,
                                 range = range,
