@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentState
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
@@ -61,9 +62,6 @@ private val textTypes = arrayOf("text/plain", "application/epub+zip")
 @Composable
 fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignmentViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val alignment = state.alignment
-    val draft = alignment.draft
-    val context = LocalContext.current
     LifecycleStartEffect(viewModel) {
         viewModel.startPolling()
         onStopOrDispose { viewModel.stopPolling() }
@@ -80,122 +78,196 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         if (uri != null) viewModel.select(uri, audio = false)
     }
     var confirmingReset by remember { mutableStateOf(false) }
-    val filesEnabled = !alignment.locked && !alignment.working
+    val alignment = state.alignment
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("alignment.screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.upload_matching_book_audio_and_text_to_create_synchronized))
         Footnote(stringResource(R.string.txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum))
-        SectionTitle(stringResource(R.string.n_1_choose_files))
-        OutlinedTextField(
-            value = draft.title,
-            onValueChange = viewModel::setTitle,
-            label = { Text(Localize.text(context, "Book title")) },
-            enabled = filesEnabled,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("alignment.title"),
+        FilesSection(
+            alignment,
+            viewModel.languages,
+            onTitle = viewModel::setTitle,
+            onLanguage = viewModel::setLanguage,
+            onPickAudio = { pickAudio.launch(audioTypes) },
+            onPickText = { pickText.launch(textTypes) },
         )
-        Text(stringResource(R.string.source_language), style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            for (code in viewModel.languages) {
-                FilterChip(
-                    selected = draft.language == code,
-                    onClick = { viewModel.setLanguage(code) },
-                    enabled = filesEnabled,
-                    label = { Text(SourceLanguage.name(code, Locale.getDefault().language)) },
-                    modifier = Modifier.testTag("alignment.language.$code"),
-                )
-            }
-        }
-        OutlinedButton(
-            onClick = { pickAudio.launch(audioTypes) },
-            enabled = filesEnabled,
-            modifier = Modifier.fillMaxWidth().testTag("alignment.audio"),
-        ) { Text(draft.audioName ?: stringResource(R.string.choose_audio_or_audio_zip)) }
-        OutlinedButton(
-            onClick = { pickText.launch(textTypes) },
-            enabled = filesEnabled,
-            modifier = Modifier.fillMaxWidth().testTag("alignment.text"),
-        ) { Text(draft.textName ?: stringResource(R.string.choose_txt_or_epub)) }
-        Footnote(stringResource(R.string.zip_tracks_are_joined_in_filename_order_1_2_10_use_matching))
-        SectionTitle(stringResource(R.string.n_2_upload_artifacts))
-        draft.packageBytes?.let { Text(stringResource(R.string.prepared_zip_1f_mb, it / BYTES_PER_MB)) }
-        val job = draft.job
-        if (job != null && job.state != CloudAlignmentStatus.AWAITING_UPLOAD) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.artifacts_uploaded), Modifier.padding(start = 8.dp))
-            }
-        } else {
-            Button(
-                onClick = viewModel::upload,
-                enabled = alignment.canUpload && !alignment.working,
-                modifier = Modifier.testTag("alignment.upload"),
-            ) { Text(stringResource(R.string.upload_artifacts)) }
-        }
-        SectionTitle(stringResource(R.string.n_3_generate_alignment))
-        when {
-            job == null -> Text(stringResource(R.string.upload_both_artifacts_first), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            job.state == CloudAlignmentStatus.UPLOADED -> Button(
-                onClick = viewModel::start,
-                enabled = !alignment.working,
-                modifier = Modifier.testTag("alignment.generate"),
-            ) { Text(stringResource(R.string.generate_alignment)) }
-            job.state != CloudAlignmentStatus.AWAITING_UPLOAD -> CloudAlignmentStatusView(
-                job,
-                state.result,
-                onImport = { viewModel.importResult(job) },
-            )
-        }
+        UploadSection(alignment, onUpload = viewModel::upload)
+        GenerateSection(alignment, state.result, onStart = viewModel::start, onImport = viewModel::importResult)
         if (alignment.working) InlineProgress(localizedMessage(alignment.activity).orEmpty())
         (alignment.error ?: alignment.statusError)?.let { error ->
-            Text(localizedMessage(error).orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("alignment.error"))
-            TextButton(onClick = viewModel::refresh, enabled = !alignment.working) { Text(stringResource(R.string.refresh_status)) }
+            Text(
+                localizedMessage(error).orEmpty(),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("alignment.error"),
+            )
+            TextButton(
+                onClick = viewModel::refresh,
+                enabled = !alignment.working,
+            ) { Text(stringResource(R.string.refresh_status)) }
         }
-        if (alignment.jobs.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.alignment_requests))
-            for (request in alignment.jobs) {
-                Column(
-                    Modifier.fillMaxWidth().clickable { navController.navigate(Route.CloudAlignmentJob(request.id)) }
-                        .padding(vertical = 8.dp).testTag("alignment.job.${request.id}"),
-                ) {
-                    Text(request.title)
-                    Text(
-                        localizedMessage(request.statusText).orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                HorizontalDivider()
-            }
-        }
-        OutlinedButton(onClick = { confirmingReset = true }, enabled = !alignment.working, modifier = Modifier.testTag("alignment.reset")) {
+        JobList(alignment.jobs) { navController.navigate(Route.CloudAlignmentJob(it)) }
+        OutlinedButton(onClick = {
+            confirmingReset = true
+        }, enabled = !alignment.working, modifier = Modifier.testTag("alignment.reset")) {
             Text(stringResource(R.string.new_alignment))
         }
         Footnote(stringResource(R.string.you_can_close_the_app_during_processing_reopen_this_screen))
     }
     if (confirmingReset) {
-        AlertDialog(
-            onDismissRequest = { confirmingReset = false },
-            title = { Text(stringResource(R.string.start_a_new_alignment)) },
-            text = { Text(stringResource(R.string.this_clears_the_local_draft_submitted_requests_stay_in_the)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmingReset = false
-                        viewModel.reset()
-                    },
-                ) { Text(stringResource(R.string.new_alignment)) }
+        ResetDialog(
+            onConfirm = {
+                confirmingReset = false
+                viewModel.reset()
             },
-            dismissButton = { TextButton(onClick = { confirmingReset = false }) { Text(stringResource(R.string.cancel)) } },
+            onDismiss = { confirmingReset = false },
+        )
+    }
+}
+
+/** Section 1: the title, the source language and the two files. Disabled once a request exists. */
+@Composable
+private fun FilesSection(
+    alignment: CloudAlignmentState,
+    languages: List<String>,
+    onTitle: (String) -> Unit,
+    onLanguage: (String) -> Unit,
+    onPickAudio: () -> Unit,
+    onPickText: () -> Unit,
+) {
+    val context = LocalContext.current
+    val draft = alignment.draft
+    val enabled = !alignment.locked && !alignment.working
+    SectionTitle(stringResource(R.string.n_1_choose_files))
+    OutlinedTextField(
+        value = draft.title,
+        onValueChange = onTitle,
+        label = { Text(Localize.text(context, "Book title")) },
+        enabled = enabled,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("alignment.title"),
+    )
+    Text(stringResource(R.string.source_language), style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        for (code in languages) {
+            FilterChip(
+                selected = draft.language == code,
+                onClick = { onLanguage(code) },
+                enabled = enabled,
+                label = { Text(SourceLanguage.name(code, Locale.getDefault().language)) },
+                modifier = Modifier.testTag("alignment.language.$code"),
+            )
+        }
+    }
+    OutlinedButton(
+        onClick = onPickAudio,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag("alignment.audio"),
+    ) {
+        Text(draft.audioName ?: stringResource(R.string.choose_audio_or_audio_zip))
+    }
+    OutlinedButton(
+        onClick = onPickText,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag("alignment.text"),
+    ) {
+        Text(draft.textName ?: stringResource(R.string.choose_txt_or_epub))
+    }
+    Footnote(stringResource(R.string.zip_tracks_are_joined_in_filename_order_1_2_10_use_matching))
+}
+
+/** Section 2: the prepared ZIP and the upload, or the check mark once the artifacts are in. */
+@Composable
+private fun UploadSection(alignment: CloudAlignmentState, onUpload: () -> Unit) {
+    val draft = alignment.draft
+    SectionTitle(stringResource(R.string.n_2_upload_artifacts))
+    draft.packageBytes?.let { Text(stringResource(R.string.prepared_zip_1f_mb, it / BYTES_PER_MB)) }
+    val job = draft.job
+    if (job != null && job.state != CloudAlignmentStatus.AWAITING_UPLOAD) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.artifacts_uploaded), Modifier.padding(start = 8.dp))
+        }
+    } else {
+        Button(
+            onClick = onUpload,
+            enabled = alignment.canUpload && !alignment.working,
+            modifier = Modifier.testTag("alignment.upload"),
+        ) {
+            Text(stringResource(R.string.upload_artifacts))
+        }
+    }
+}
+
+/** Section 3: "Generate alignment" once uploaded, then the status of the request. */
+@Composable
+private fun GenerateSection(
+    alignment: CloudAlignmentState,
+    result: ResultImport,
+    onStart: () -> Unit,
+    onImport: (CloudAlignmentJob) -> Unit,
+) {
+    SectionTitle(stringResource(R.string.n_3_generate_alignment))
+    val job = alignment.draft.job
+    when {
+        job == null -> Text(
+            stringResource(R.string.upload_both_artifacts_first),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        job.state == CloudAlignmentStatus.UPLOADED -> Button(
+            onClick = onStart,
+            enabled = !alignment.working,
+            modifier = Modifier.testTag("alignment.generate"),
+        ) { Text(stringResource(R.string.generate_alignment)) }
+        job.state != CloudAlignmentStatus.AWAITING_UPLOAD -> CloudAlignmentStatusView(
+            job,
+            result,
+            onImport = { onImport(job) },
         )
     }
 }
 
 @Composable
+private fun JobList(jobs: List<CloudAlignmentJob>, onOpen: (String) -> Unit) {
+    if (jobs.isEmpty()) return
+    SectionTitle(stringResource(R.string.alignment_requests))
+    for (request in jobs) {
+        Column(
+            Modifier.fillMaxWidth().clickable {
+                onOpen(request.id)
+            }.padding(vertical = 8.dp).testTag("alignment.job.${request.id}"),
+        ) {
+            Text(request.title)
+            Text(
+                localizedMessage(request.statusText).orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun ResetDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.start_a_new_alignment)) },
+        text = { Text(stringResource(R.string.this_clears_the_local_draft_submitted_requests_stay_in_the)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.new_alignment)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 12.dp),
+    )
 }
 
 @Composable
@@ -212,9 +284,14 @@ fun CloudAlignmentStatusView(job: CloudAlignmentJob, result: ResultImport, onImp
         LinearProgressIndicator(progress = { job.progress / PROGRESS_TOTAL }, modifier = Modifier.fillMaxWidth())
         if (!job.terminal) Footnote(stringResource(R.string.progress_follows_processing_stages_the_alignment_stage_may))
         if (job.state == CloudAlignmentStatus.SUCCEEDED_WITH_REVIEW) {
-            Text(stringResource(R.string.listen_to_the_result_and_review_uncertain_word_timings), style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.listen_to_the_result_and_review_uncertain_word_timings),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
-        job.errorCode?.let { Text(localizedMessage(CloudAlignmentClient.message(it)).orEmpty(), color = MaterialTheme.colorScheme.error) }
+        job.errorCode?.let {
+            Text(localizedMessage(CloudAlignmentClient.message(it)).orEmpty(), color = MaterialTheme.colorScheme.error)
+        }
         if (job.succeeded) {
             Button(onClick = onImport, enabled = !result.downloading, modifier = Modifier.testTag("alignment.import")) {
                 Text(stringResource(R.string.download_and_import_book))
@@ -248,7 +325,11 @@ fun CloudAlignmentJobScreen(navController: NavController, viewModel: CloudAlignm
         } else {
             Text(job.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             if (job.state == CloudAlignmentStatus.UPLOADED) {
-                Button(onClick = viewModel::start, enabled = !state.starting, modifier = Modifier.testTag("alignment.generate")) {
+                Button(
+                    onClick = viewModel::start,
+                    enabled = !state.starting,
+                    modifier = Modifier.testTag("alignment.generate"),
+                ) {
                     Text(stringResource(R.string.generate_alignment))
                 }
             }

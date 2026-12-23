@@ -1,3 +1,35 @@
+## 2026-12-23 — Android phase 9: the Catalog tab, the cloud alignment wizard and the sync report sheet (decision recorded in DECISIONS.md)
+
+- Android: `CatalogModel` (`android/app/src/main/kotlin/.../catalog`, the port of `CatalogService.swift`) keeps the
+  free shelf and, for operators, the Wolne Lektury catalog: pages follow the cursor and a repeated cursor is refused,
+  the first pages and the ready shelf show before the remaining pages finish, a forced refresh keeps the complete
+  snapshot until its replacement is ready, a failed pagination is not cached, an empty refresh clears removed books.
+  `CatalogCache` writes `BookCatalog/metadata.json` under the profile's caches root with the iOS keys (`version`,
+  `api`, `snapshot`, dates as seconds since 2001) and treats it as fresh for one hour. Imports started from a book
+  page go to `CloudAlignment/catalog-imports.json`; `CatalogPoller` asks `book-alignments/{id}` every five seconds
+  while the process is in the foreground and downloads the result only for imports started in this session
+  (`suspendAutomaticDownloads` when the app leaves the foreground); the downloaded `.book.zip` goes through
+  `LibraryBookImporter.importPackage`. `CatalogModel.busy` is the "Wait for catalog downloads to finish before
+  changing the account" guard for `AccountModel` (not wired yet).
+- `CatalogScreen` (`android/app/ui/catalog`): search, genre chips, the ten shelves of `CatalogView.shelves` with up to
+  twenty cards each, the genre page, the book page with excerpt, chapters, collection and the per-book import state
+  ("Open book", progress, "Download and import book", "Add to library"), the import queue; guests and ordinary
+  accounts see the free shelf with "Add your own book". Covers load from `https://wolnelektury.pl` only.
+- `CloudAlignmentFiles` (`android/data/cloud`, the port of `CloudAlignmentFiles.swift`) stages the selected audio,
+  ZIP, TXT or EPUB with the iOS checks and messages and builds `input.zip` (`audio-%04d.<ext>` in natural order or
+  `audio.<ext>`, `text.txt|epub`, `input.json`) with its size and SHA-256, refusing more than 100 MB.
+  `CloudAlignmentModel` (`android/app/.../cloud`) is the wizard: `draft.json` with the iOS keys survives restarts,
+  the package is built once, the request is created once with the idempotency key, the PUT runs while the job is
+  `awaiting_upload`, `refresh` completes a PUT that finished before a kill and lists the requests. The wizard and
+  the request page are `Route.CloudAlignment` and `Route.CloudAlignmentJob`; the library's menu entry comes with the
+  library screen. A finished result is imported directly (`CloudAlignmentImporter`) instead of opening the wizard.
+- `SyncReportSheet(source, track, document, playback, onDismiss)` (`android/app/ui/syncreport`) captures the moment
+  once when it opens, offers the five kinds, trims and clips the comment to 1000 characters and sends through
+  `SyncReportService`; `SyncReport.currentClient(BuildConfig.VERSION_NAME)` names the client. The reader wires it.
+- Tests: `CloudAlignmentFilesTest` (data), `CatalogCacheTest`, `CatalogModelTest` (the `CatalogLoadingTests` cases
+  with a fake browser and a gate), `CloudAlignmentModelTest`, `SyncReportViewModelTest`, `CatalogViewModelTest`,
+  and the Compose tests `CatalogScreenTest` and `SyncReportSheetTest`.
+
 ## 2026-12-23 — Android phase 10: YouTube import, reader and share intents (decision recorded in DECISIONS.md)
 
 - Android `data/youtube`: `YouTubeImport`, the port of `Shared/YouTubeImport.swift` (`videoID(url)` for `youtu.be`,

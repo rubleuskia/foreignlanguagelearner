@@ -191,13 +191,16 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
     destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
     destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
-    destination.hasRoute(Route.CatalogGenre::class) -> ScreenChrome(R.string.catalog)
-    destination.hasRoute(Route.CatalogBook::class) -> ScreenChrome(R.string.catalog)
+    destination.hasAnyRoute(Route.CatalogGenre::class, Route.CatalogBook::class) -> ScreenChrome(R.string.catalog)
     destination.hasRoute(Route.CatalogRequests::class) -> ScreenChrome(R.string.import_requests)
-    destination.hasRoute(Route.CloudAlignment::class) -> ScreenChrome(R.string.cloud_alignment)
-    destination.hasRoute(Route.CloudAlignmentJob::class) -> ScreenChrome(R.string.cloud_alignment)
+    destination.hasAnyRoute(
+        Route.CloudAlignment::class,
+        Route.CloudAlignmentJob::class,
+    ) -> ScreenChrome(R.string.cloud_alignment)
     else -> ScreenChrome(R.string.book)
 }
+
+private fun NavDestination.hasAnyRoute(vararg routes: KClass<*>): Boolean = routes.any { hasRoute(it) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -313,7 +316,12 @@ fun AppShell() {
                 composable<Route.YouTubeImport> { YouTubeImportScreen(navController) }
                 composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }
                 composable<Route.Reader> { ReaderStubScreen() }
-                composable<Route.CatalogGenre> { CatalogGenreScreen(navController, it.toRoute<Route.CatalogGenre>().id) }
+                composable<Route.CatalogGenre> {
+                    CatalogGenreScreen(
+                        navController,
+                        it.toRoute<Route.CatalogGenre>().id,
+                    )
+                }
                 composable<Route.CatalogBook> { CatalogDetailScreen(navController, it.toRoute<Route.CatalogBook>().id) }
                 composable<Route.CatalogRequests> { CatalogRequestsScreen(navController) }
                 composable<Route.CloudAlignment> { CloudAlignmentScreen(navController) }

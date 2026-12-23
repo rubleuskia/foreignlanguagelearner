@@ -52,17 +52,6 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
-/** What the catalog tab can do; the stateless content below takes it so tests render without a view model. */
-data class CatalogActions(
-    val reload: () -> Unit,
-    val setSearch: (String) -> Unit,
-    val setGenre: (String?) -> Unit,
-    val openBook: (String) -> Unit,
-    val openGenre: (String) -> Unit,
-    val openRequests: () -> Unit,
-    val addOwnBook: () -> Unit,
-)
-
 /** The Catalog tab (`CatalogView`): shelves, genres and search for operators, the free shelf for everyone else. */
 @Composable
 fun CatalogScreen(navController: NavController, viewModel: CatalogViewModel = hiltViewModel()) {
@@ -86,8 +75,16 @@ fun CatalogScreen(navController: NavController, viewModel: CatalogViewModel = hi
 fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
     val catalog = state.catalog
     val filtered = state.filtered
-    PullToRefreshBox(isRefreshing = catalog.loading, onRefresh = actions.reload, modifier = Modifier.fillMaxSize().testTag("catalog.screen")) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    PullToRefreshBox(
+        isRefreshing = catalog.loading,
+        onRefresh = actions.reload,
+        modifier = Modifier.fillMaxSize().testTag("catalog.screen"),
+    ) {
+        LazyColumn(
+            Modifier.fillMaxSize().testTag("catalog.list"),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -98,14 +95,22 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
                         singleLine = true,
                         modifier = Modifier.weight(1f).testTag("catalog.search"),
                     )
-                    IconButton(onClick = actions.reload, enabled = !catalog.loading, modifier = Modifier.testTag("catalog.refresh")) {
+                    IconButton(
+                        onClick = actions.reload,
+                        enabled = !catalog.loading,
+                        modifier = Modifier.testTag("catalog.refresh"),
+                    ) {
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
                     }
                 }
             }
             if (catalog.loading) {
                 item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         CircularProgressIndicator(Modifier.padding(end = 12.dp))
                         Text(stringResource(R.string.loading_catalog))
                     }
@@ -114,24 +119,38 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
             catalog.error?.let { error ->
                 item {
                     Column {
-                        Text(localizedMessage(error).orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("catalog.error"))
+                        Text(
+                            localizedMessage(error).orEmpty(),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("catalog.error"),
+                        )
                         TextButton(onClick = actions.reload) { Text(stringResource(R.string.retry)) }
                     }
                 }
             }
             catalog.legacyError?.let { error ->
                 item {
-                    Text(localizedMessage(error).orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        localizedMessage(error).orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             if (catalog.pending.isNotEmpty()) {
                 item {
                     Row(
-                        Modifier.fillMaxWidth().clickable(onClick = actions.openRequests).padding(vertical = 8.dp).testTag("catalog.requests"),
+                        Modifier.fillMaxWidth().clickable(
+                            onClick = actions.openRequests,
+                        ).padding(vertical = 8.dp).testTag("catalog.requests"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Filled.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.import_requests), Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            stringResource(R.string.import_requests),
+                            Modifier.padding(start = 12.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
@@ -147,11 +166,18 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
             }
             if (!catalog.loading && filtered.isEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("catalog.empty"), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("catalog.empty"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(stringResource(R.string.no_books_found), style = MaterialTheme.typography.titleMedium)
                         Text(
                             stringResource(
-                                if (catalog.hasOperatorAccess) R.string.check_your_operator_sign_in_or_try_another_search else R.string.try_another_search,
+                                if (catalog.hasOperatorAccess) {
+                                    R.string.check_your_operator_sign_in_or_try_another_search
+                                } else {
+                                    R.string.try_another_search
+                                },
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -167,7 +193,9 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
 private fun GenreChips(selected: String?, onSelect: (String?) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("catalog.genres")) {
         item {
-            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.all_genres)) })
+            FilterChip(selected = selected == null, onClick = {
+                onSelect(null)
+            }, label = { Text(stringResource(R.string.all_genres)) })
         }
         items(CatalogShelf.entries, key = { it.id }) { shelf ->
             FilterChip(
@@ -184,7 +212,11 @@ private fun GenreChips(selected: String?, onSelect: (String?) -> Unit) {
 @Composable
 private fun FreeShelf(books: List<CatalogBook>, actions: CatalogActions) {
     Column(Modifier.fillMaxWidth().testTag("catalog.free-shelf"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(stringResource(R.string.free_books), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            stringResource(R.string.free_books),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
         Text(
             stringResource(R.string.every_book_here_comes_with_audio_and_synchronized_text_more),
             style = MaterialTheme.typography.bodyMedium,
@@ -200,12 +232,20 @@ private fun FreeShelf(books: List<CatalogBook>, actions: CatalogActions) {
 
 @Composable
 private fun ShelfRow(shelf: CatalogShelf, books: List<CatalogBook>, actions: CatalogActions) {
-    Column(Modifier.fillMaxWidth().testTag("catalog.shelf.${shelf.id}"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxWidth().testTag("catalog.shelf.${shelf.id}"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().clickable { actions.openGenre(shelf.id) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(shelf.title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(shelf.title),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -222,9 +262,18 @@ fun CatalogCard(book: CatalogBook, modifier: Modifier = Modifier) {
     Column(modifier.testTag("catalog.book.${book.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CatalogCover(book, Modifier.fillMaxWidth().height(188.dp).clip(RoundedCornerShape(8.dp)))
         Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-        Text(book.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(
+            book.author,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
         if (book.duration.isNotEmpty()) {
-            Text(book.duration, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                book.duration,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

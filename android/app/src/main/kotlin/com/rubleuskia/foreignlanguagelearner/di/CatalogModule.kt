@@ -7,6 +7,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowser
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowsing
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.cloud.ClientCloudAlignmentRemote
@@ -51,16 +52,19 @@ import javax.inject.Singleton
 @InstallIn(ProfileComponent::class)
 object CatalogProfileModule {
     @Provides
+    fun catalogBrowser(cloud: CloudAlignmentClient, library: BuiltinLibraryService): CatalogBrowsing =
+        CatalogBrowser(cloud, library)
+
+    @Provides
     @ProfileScoped
     fun catalogModel(
         storage: ProfileStorage,
         profile: AccountProfile,
-        cloud: CloudAlignmentClient,
-        library: BuiltinLibraryService,
+        browser: CatalogBrowsing,
         session: AccountSession,
         importer: LibraryBookImporter,
     ): CatalogModel = CatalogModel(
-        browser = CatalogBrowser(cloud, library),
+        browser = browser,
         cache = CatalogCache(File(storage.cachesRoot(profile.id), CatalogCache.DIRECTORY_NAME)),
         importer = { archive, book ->
             importer.importPackage(
@@ -131,7 +135,13 @@ class CatalogPoller @Inject constructor(private val manager: ProfileScopeManager
 
     init {
         val register = Runnable { ProcessLifecycleOwner.get().lifecycle.addObserver(this) }
-        if (Looper.myLooper() == Looper.getMainLooper()) register.run() else Handler(Looper.getMainLooper()).post(register)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            register.run()
+        } else {
+            Handler(
+                Looper.getMainLooper(),
+            ).post(register)
+        }
     }
 
     /** Nothing to do beyond construction; the call documents why a view model holds the poller. */

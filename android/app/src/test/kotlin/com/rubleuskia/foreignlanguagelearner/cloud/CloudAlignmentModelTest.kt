@@ -1,0 +1,165 @@
+package com.rubleuskia.foreignlanguagelearner.cloud
+
+import com.rubleuskia.foreignlanguagelearner.catalog.alignmentJob
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** `CloudAlignmentTests.testDraftAndRemoteStatusSurviveModelRecreation` and the wizard steps over a fake API. */
+class CloudAlignmentModelTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private class FakeRemote : CloudAlignmentRemote {
+        val calls = ArrayList<String>()
+        var created: CloudAlignmentJob = alignmentJob("job-1", "awaiting_upload")
+        var statuses = ArrayDeque<CloudAlignmentJob>()
+        var uploaded: File? = null
+        var list: List<CloudAlignmentJob> = emptyList()
+
+        override suspend fun jobs(): List<CloudAlignmentJob> = list.also { calls += "jobs" }
+
+        override suspend fun status(id: String): CloudAlignmentJob {
+            calls += "status $id"
+            return statuses.removeFirstOrNull() ?: created
+        }
+
+        override suspend fun create(title: String, language: String, sizeBytes: Long, sha256: String, key: String): CloudAlignmentJob {
+            calls += "create $title $language $sizeBytes ${sha256.length} $key"
+            return created
+        }
+
+        override suspend fun upload(id: String, file: File): CloudAlignmentJob {
+            calls += "upload $id ${file.name}"
+            uploaded = file
+            return alignmentJob(id, "uploaded")
+        }
+
+        override suspend fun complete(id: String): CloudAlignmentJob = alignmentJob(
+            id,
+            "uploaded",
+        ).also { calls += "complete $id" }
+
+        override suspend fun start(id: String): CloudAlignmentJob = alignmentJob(
+            id,
+            "queued",
+        ).also { calls += "start $id" }
+
+        override suspend fun download(id: String): File = folder().apply { writeText(id) }
+
+        private fun folder(): File = File.createTempFile("result", ".zip")
+    }
+
+    @Test fun draftAndRemoteStatusSurviveModelRecreation() = runBlocking {
+        val model = CloudAlignmentModel(FakeRemote(), folder.root)
+        model.setTitle("Book")
+        val first = model.state.value.draft
+        // The staged files and the job of an earlier session, as `save()` leaves them on disk.
+        val json = File(folder.root, "draft.json")
+        json.writeText(
+            json.readText().replace(
+                "\"title\":\"Book\"",
+                "\"title\":\"Book\",\"audio\":\"saved.mp3\",\"text\":\"saved.txt\"," +
+                    "\"job\":{\"job_id\":\"saved-id\",\"title\":\"Book\",\"language\":\"en\"," +
+                    "\"status\":\"aligning\",\"progress\":35,\"error_code\":null}",
+            ),
+        )
+        val restored = CloudAlignmentModel(FakeRemote(), folder.root)
+        assertEquals("aligning", restored.state.value.draft.job?.status)
+        assertEquals("saved.mp3", restored.state.value.draft.audio)
+        assertEquals(first.key, restored.state.value.draft.key)
+        assertTrue(restored.state.value.locked)
+        assertNull(restored.state.value.error)
+    }
+
+    @Test fun selectingFilesStagesThemAndTheTitleFollowsTheTextName() = runBlocking {
+        val model = CloudAlignmentModel(FakeRemote(), folder.root)
+        val audio = folder.newFile("Chapter 1.mp3").apply { writeBytes(ByteArray(10) { 1 }) }
+        val text = folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }
+        model.select(ImportSource.of(audio), audio = true)
+        model.select(ImportSource.of(text), audio = false)
+        val draft = model.state.value.draft
+        assertEquals("Chapter 1.mp3", draft.audioName)
+        assertEquals("Lalka.txt", draft.textName)
+        assertEquals("Lalka", draft.title)
+        assertTrue(File(folder.root, draft.audio!!).isFile)
+        assertTrue(File(folder.root, draft.text!!).isFile)
+        assertTrue(model.state.value.canUpload)
+        assertFalse(model.state.value.locked)
+        // A second audio replaces the first staged file.
+        val other = folder.newFile("Chapter 2.wav").apply { writeBytes(ByteArray(10) { 2 }) }
+        model.select(ImportSource.of(other), audio = true)
+        assertFalse(File(folder.root, draft.audio!!).exists())
+        assertTrue(File(folder.root, model.state.value.draft.audio!!).isFile)
+        val rejected = folder.newFile("notes.pdf").apply { writeText("x") }
+        model.select(ImportSource.of(rejected), audio = false)
+        assertEquals("Choose UTF-8 TXT or EPUB.", model.state.value.error)
+        assertEquals("Lalka.txt", model.state.value.draft.textName)
+    }
+
+    @Test fun uploadBuildsThePackageOnceCreatesTheRequestOnceAndUploadsWhileAwaitingUpload() = runBlocking {
+        val remote = FakeRemote()
+        val model = CloudAlignmentModel(remote, folder.root)
+        model.select(ImportSource.of(folder.newFile("a.mp3").apply { writeBytes(ByteArray(10) { 1 }) }), audio = true)
+        model.select(ImportSource.of(folder.newFile("book.txt").apply { writeText("Ala ma kota") }), audio = false)
+        model.setLanguage("en")
+        remote.statuses.addLast(alignmentJob("job-1", "awaiting_upload"))
+        model.upload()
+        val draft = model.state.value.draft
+        assertNotNull(draft.packageBytes)
+        assertEquals(64, draft.packageSHA256?.length)
+        assertEquals("uploaded", draft.job?.status)
+        assertTrue(model.state.value.locked)
+        assertEquals(
+            listOf("create book en ${draft.packageBytes} 64 ${draft.key}", "status job-1", "upload job-1 input.zip"),
+            remote.calls,
+        )
+        assertEquals(File(folder.root, "input.zip"), remote.uploaded)
+        // A retry after the upload keeps the package and the request: only the status is asked.
+        remote.calls.clear()
+        remote.statuses.addLast(alignmentJob("job-1", "uploaded"))
+        model.upload()
+        assertEquals(listOf("status job-1"), remote.calls)
+        model.start()
+        assertEquals("queued", model.state.value.draft.job?.status)
+        assertNull(model.state.value.error)
+    }
+
+    @Test fun refreshCompletesAPutThatFinishedBeforeAKillAndListsTheJobs() = runBlocking {
+        val remote = FakeRemote()
+        val model = CloudAlignmentModel(remote, folder.root)
+        File(folder.root, "draft.json").writeText(
+            """{"title":"Book","language":"pl","key":"k",""" +
+                """"job":{"job_id":"job-9","title":"Book","language":"pl","status":"awaiting_upload","progress":0}}""",
+        )
+        val restored = CloudAlignmentModel(remote, folder.root)
+        remote.statuses.addLast(alignmentJob("job-9", "awaiting_upload"))
+        remote.list = listOf(alignmentJob("job-9", "uploaded"), alignmentJob("job-2", "failed"))
+        restored.refresh()
+        assertEquals(listOf("status job-9", "complete job-9", "jobs"), remote.calls)
+        assertEquals("uploaded", restored.state.value.draft.job?.status)
+        assertEquals(listOf("job-9", "job-2"), restored.state.value.jobs.map { it.id })
+        assertNull(restored.state.value.statusError)
+        assertNotNull(model)
+    }
+
+    @Test fun resetClearsTheDraftAndItsFiles() = runBlocking {
+        val model = CloudAlignmentModel(FakeRemote(), folder.root)
+        model.select(ImportSource.of(folder.newFile("a.mp3").apply { writeBytes(ByteArray(10) { 1 }) }), audio = true)
+        val staged = model.state.value.draft.audio!!
+        val key = model.state.value.draft.key
+        model.reset()
+        assertNull(model.state.value.draft.audio)
+        assertFalse(File(folder.root, staged).exists())
+        assertTrue(key != model.state.value.draft.key)
+        assertEquals("", CloudAlignmentModel(FakeRemote(), folder.root).state.value.draft.title)
+    }
+}

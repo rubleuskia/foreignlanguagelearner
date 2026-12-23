@@ -1,0 +1,265 @@
+package com.rubleuskia.foreignlanguagelearner.catalog
+
+import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+
+/** `CatalogLoadingTests` and the import bookkeeping of `CatalogModel`. */
+class CatalogModelTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val date = Instant.ofEpochSecond(1_800_000_000)
+    private val imported = ArrayList<Pair<String, String>>()
+    private val importer = CatalogImporting { archive, book -> imported += book.id to archive.readText() }
+
+    private fun page(vararg books: CatalogBook, cursor: String? = null) = Result.success(
+        CatalogPage(books.toList(), cursor),
+    )
+
+    private fun model(
+        browser: CatalogBrowsing,
+        cache: CatalogCache = CatalogCache(folder.root),
+        operator: Boolean = true,
+        now: Instant = date,
+    ) = CatalogModel(browser, cache, importer, folder.root, { operator }) { now }
+
+    private suspend fun CatalogModel.ids(): List<String> = state.value.books.map { it.id }
+
+    @Test fun relaunchShowsFreshCacheWithoutNetwork() = runBlocking {
+        CatalogCache(
+            folder.root,
+        ).save(CatalogSnapshot(catalog = listOf(catalogBook("saved")), catalogDate = date, readyDate = date))
+        val browser = FakeBrowser()
+        val model = model(browser)
+        model.reload(force = false)
+        assertEquals(listOf("saved"), model.ids())
+        assertEquals(0, browser.cursors.size)
+        assertEquals(0, browser.readyCalls)
+        assertNull(model.state.value.error)
+    }
+
+    /** Guests and ordinary accounts get the free shelf only; the operator catalog is neither requested nor shown from cache. */
+    @Test fun withoutOperatorAccessOnlyReadyBooksAreShownAndTheCatalogIsNotRequested() = runBlocking {
+        CatalogCache(folder.root).save(CatalogSnapshot(catalog = listOf(catalogBook("saved")), catalogDate = date))
+        val free = LibraryBook(id = "free", title = "Free", language = "pl", bytes = 1, sha256 = "a")
+        val browser = FakeBrowser(pages = listOf(page(catalogBook("remote"))), ready = listOf(free))
+        val model = model(browser, operator = false)
+        model.reload()
+        assertFalse(model.state.value.hasOperatorAccess)
+        assertEquals(listOf("free"), model.ids())
+        assertNull(model.state.value.error)
+        assertEquals("the catalog route answers only operators", 0, browser.cursors.size)
+        assertEquals(1, browser.readyCalls)
+    }
+
+    @Test fun cancelledReloadIsNotShownAsAnError() = runBlocking {
+        val gate = Gate()
+        val browser = FakeBrowser(pages = listOf(page(catalogBook("first"), cursor = "next")), gate = gate)
+        val model = model(browser)
+        val job = launch(Dispatchers.IO) { model.reload() }
+        gate.waitUntilEntered()
+        job.cancel()
+        runCatching { job.join() }
+        assertNull(model.state.value.error)
+        assertFalse(model.state.value.loading)
+        assertNull(CatalogCache(folder.root).load())
+    }
+
+    @Test fun staleCacheRemainsVisibleWhenOffline() = runBlocking {
+        val old = date.minusSeconds(7200)
+        CatalogCache(
+            folder.root,
+        ).save(CatalogSnapshot(catalog = listOf(catalogBook("saved")), catalogDate = old, readyDate = old))
+        val browser = FakeBrowser(pages = listOf(Result.failure(IOException("Not connected"))), failReady = true)
+        val model = model(browser)
+        model.reload(force = false)
+        assertEquals(listOf("saved"), model.ids())
+        assertNotNull(model.state.value.error)
+        assertNotNull(model.state.value.legacyError)
+        assertEquals(old, CatalogCache(folder.root).load()?.catalogDate)
+    }
+
+    @Test fun firstPagesAndReadyBooksAppearBeforeRemainingPagesFinish() = runBlocking {
+        val gate = Gate()
+        val ready = LibraryBook(
+            id = "ready",
+            title = "Ready",
+            language = "pl",
+            bytes = 1,
+            sha256 = "hash",
+            author = "Author",
+        )
+        val browser = FakeBrowser(
+            pages = listOf(page(catalogBook("first"), cursor = "next"), page(catalogBook("second"))),
+            gate = gate,
+            ready = listOf(ready),
+        )
+        val model = model(browser)
+        val loading = launch(Dispatchers.IO) { model.reload() }
+        gate.waitUntilEntered()
+        assertTrue(model.ids().contains("first"))
+        // Ready books must not wait behind the remaining catalog pages.
+        browser.waitUntilReadyReturned()
+        withTimeout(5_000) { model.state.first { state -> state.books.any { it.id == "ready" } } }
+        assertTrue(model.state.value.loading)
+        assertNull(CatalogCache(folder.root).load())
+        gate.release()
+        loading.join()
+        assertEquals(listOf("ready", "first", "second"), model.ids())
+        assertEquals(listOf("first", "second"), CatalogCache(folder.root).load()?.catalog?.map { it.id })
+        assertEquals(listOf(null, "next"), browser.cursors)
+    }
+
+    @Test fun forcedRefreshKeepsCompleteSnapshotUntilReplacementIsReady() = runBlocking {
+        val gate = Gate()
+        CatalogCache(
+            folder.root,
+        ).save(CatalogSnapshot(catalog = listOf(catalogBook("old")), catalogDate = date, readyDate = date))
+        val browser = FakeBrowser(pages = listOf(page(catalogBook("new"), cursor = "next"), page()), gate = gate)
+        val model = model(browser)
+        val loading = launch(Dispatchers.IO) { model.reload() }
+        gate.waitUntilEntered()
+        assertEquals(listOf("old"), model.ids())
+        gate.release()
+        loading.join()
+        assertEquals(listOf("new"), model.ids())
+        assertEquals(listOf("new"), CatalogCache(folder.root).load()?.catalog?.map { it.id })
+    }
+
+    @Test fun failedPaginationDoesNotCachePartialCatalog() = runBlocking {
+        val browser = FakeBrowser(
+            pages = listOf(page(catalogBook("partial"), cursor = "next"), Result.failure(IOException("Lost"))),
+        )
+        val model = model(browser)
+        model.reload()
+        assertEquals(listOf("partial"), model.ids())
+        assertNotNull(model.state.value.error)
+        val stored = CatalogCache(folder.root).load()
+        assertNull(stored?.catalogDate)
+        assertTrue(stored?.catalog?.isEmpty() == true)
+    }
+
+    @Test fun repeatedCursorIsRefusedInsteadOfLoopingForever() = runBlocking {
+        val browser = FakeBrowser(
+            pages = listOf(page(catalogBook("first"), cursor = "next"), page(catalogBook("second"), cursor = "next")),
+        )
+        val model = model(browser)
+        model.reload()
+        assertEquals("Invalid catalog cursor.", model.state.value.error)
+        assertEquals(2, browser.cursors.size)
+    }
+
+    @Test fun emptySuccessfulRefreshClearsRemovedBooksAndCachesEmptyResult() = runBlocking {
+        CatalogCache(
+            folder.root,
+        ).save(CatalogSnapshot(catalog = listOf(catalogBook("removed")), catalogDate = date, readyDate = date))
+        val browser = FakeBrowser(pages = listOf(page()))
+        val model = model(browser)
+        model.reload()
+        model.reload(force = false)
+        assertTrue(model.ids().isEmpty())
+        assertEquals(1, browser.cursors.size)
+        assertEquals(1, browser.readyCalls)
+    }
+
+    @Test fun importStartedInThisSessionIsDownloadedOnceItSucceedsAndRecordedOnDisk() = runBlocking {
+        val browser = FakeBrowser(directory = folder.root)
+        browser.statuses["lalka"] = mutableListOf(
+            alignmentJob("job-lalka", "queued"),
+            alignmentJob("job-lalka", "aligning", 40),
+            alignmentJob("job-lalka", "succeeded", 100),
+        )
+        val model = model(browser)
+        model.start(catalogBook("lalka"))
+        assertEquals(listOf("lalka"), browser.started)
+        assertEquals("queued", model.state.value.pending["lalka"]?.job?.status)
+        val file = File(folder.root, "catalog-imports.json")
+        assertTrue(file.readText(), file.readText().contains("\"job_id\":\"job-lalka\""))
+        model.poll()
+        assertEquals(40, model.state.value.pending["lalka"]?.job?.progress)
+        assertTrue(imported.isEmpty())
+        model.poll()
+        assertEquals(listOf("lalka" to "job-lalka"), imported)
+        assertEquals(listOf("job-lalka"), browser.downloaded)
+        assertFalse(File(folder.root, "result-job-lalka.zip").exists())
+        // A terminal job is not asked again, and the download does not repeat.
+        model.poll()
+        assertEquals(1, imported.size)
+        assertFalse(model.busy.value)
+    }
+
+    @Test fun restoredImportsAndSuspendedSessionsWaitForTheUser() = runBlocking {
+        val browser = FakeBrowser(directory = folder.root)
+        browser.statuses["restored"] = mutableListOf(alignmentJob("job-restored", "succeeded", 100))
+        browser.statuses["mine"] = mutableListOf(alignmentJob("job-mine", "queued"), alignmentJob("job-mine", "succeeded", 100))
+        val first = model(browser)
+        first.start(catalogBook("restored"))
+        // A new process: the pending import comes back from catalog-imports.json, but not the automatic download.
+        val second = model(browser)
+        assertEquals(setOf("restored"), second.state.value.pending.keys)
+        second.start(catalogBook("mine"))
+        second.suspendAutomaticDownloads()
+        second.poll()
+        assertEquals("succeeded", second.state.value.pending["restored"]?.job?.status)
+        assertEquals("succeeded", second.state.value.pending["mine"]?.job?.status)
+        assertTrue(imported.isEmpty())
+        // The explicit download still works and clears nothing else.
+        second.download(catalogBook("mine"))
+        assertEquals(listOf("mine" to "job-mine"), imported)
+    }
+
+    @Test fun busyWhileADownloadRunsAndReadyBooksUseTheLibraryDownload() = runBlocking {
+        val gate = Gate()
+        val ready = LibraryBook(id = "ready", title = "Ready", language = "pl", bytes = 1, sha256 = "hash")
+        val slow = object : CatalogBrowsing by FakeBrowser(directory = folder.root) {
+            override suspend fun downloadReady(book: LibraryBook): File {
+                gate.enter()
+                return File(folder.root, "ready.zip").apply { writeText("ready") }
+            }
+        }
+        val model = model(slow)
+        val job = launch(Dispatchers.IO) { model.download(CatalogBook.ready(ready)) }
+        gate.waitUntilEntered()
+        assertTrue(model.busy.value)
+        assertEquals(setOf("ready"), model.state.value.downloading)
+        gate.release()
+        job.join()
+        assertFalse(model.busy.value)
+        assertEquals(listOf("ready" to "ready"), imported)
+    }
+
+    @Test fun detailIsFetchedOnceAndKeptForTheSession() = runBlocking {
+        val model = model(FakeBrowser())
+        val detail = model.detail(catalogBook("lalka"))
+        assertEquals(listOf("I", "II"), detail?.chapters)
+        assertEquals("Lorem", model.state.value.details["lalka"]?.excerpt)
+        val failing = object : CatalogBrowsing by FakeBrowser() {
+            override suspend fun detail(id: String): CatalogBook = throw IOException("offline")
+        }
+        assertNull(model(failing).detail(catalogBook("other")))
+        val cancelled = object : CatalogBrowsing by FakeBrowser() {
+            override suspend fun detail(id: String): CatalogBook = throw CancellationException("gone")
+        }
+        yield()
+        assertTrue(
+            runCatching { model(cancelled).detail(catalogBook("other")) }.exceptionOrNull() is CancellationException,
+        )
+    }
+}

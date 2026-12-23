@@ -53,7 +53,11 @@ class CloudAlignmentViewModel @Inject constructor(
 
     val state: StateFlow<CloudAlignmentUiState> = combine(model.state, result) { alignment, result ->
         CloudAlignmentUiState(alignment, result)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CloudAlignmentUiState(model.state.value))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        CloudAlignmentUiState(model.state.value),
+    )
 
     val languages: List<String> = LANGUAGES
 

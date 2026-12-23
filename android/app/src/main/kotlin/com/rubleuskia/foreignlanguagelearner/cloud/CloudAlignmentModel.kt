@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -177,7 +176,11 @@ class CloudAlignmentModel(
                 CloudAlignmentFiles.Package(draft.packageBytes, draft.packageSHA256)
             } else {
                 val built = withContext(Dispatchers.IO) { CloudAlignmentFiles.buildPackage(audio, text, directory) }
-                _state.update { it.copy(draft = it.draft.copy(packageBytes = built.bytes, packageSHA256 = built.sha256)) }
+                _state.update {
+                    it.copy(
+                        draft = it.draft.copy(packageBytes = built.bytes, packageSHA256 = built.sha256),
+                    )
+                }
                 withContext(Dispatchers.IO) { save() } // Freeze the exact payload before any ambiguous network outcome.
                 built
             }
