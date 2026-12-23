@@ -9,10 +9,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPicker
+import com.rubleuskia.foreignlanguagelearner.ui.syncreport.SyncReportSheet
 
-/** The chapter sheet, the "Mark read" confirmation, the playback error, the blocked page turn and the plain message alert. */
+/**
+ * The chapter sheet, the sync report sheet, the "Mark read" confirmation, the playback error, the blocked page turn
+ * and the plain message alert.
+ */
 @Composable
 internal fun ReaderDialogs(state: ReaderUiState, viewModel: ReaderViewModel) {
+    state.syncReport?.let { moment ->
+        SyncReportSheet(
+            source = moment.source,
+            track = moment.track,
+            document = moment.document,
+            playback = moment.playback,
+            onDismiss = viewModel::closeSyncReport,
+            onSent = viewModel::syncReportSent,
+        )
+    }
     if (state.autoTranslation.showBlockedPopup) {
         AlertDialog(
             onDismissRequest = viewModel::dismissBlockedPopup,
