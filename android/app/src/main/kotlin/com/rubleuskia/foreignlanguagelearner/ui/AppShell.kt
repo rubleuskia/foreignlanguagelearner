@@ -49,9 +49,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
-import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderStubScreen
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
@@ -244,7 +242,6 @@ fun AppShell() {
                 composable<Route.BuiltinLibrary> { BuiltinLibraryScreen(navController) }
                 composable<Route.ImportWizard> { ImportWizardScreen(navController) }
                 composable<Route.LegacyImport> { LegacyImportScreen(navController) }
-                composable<Route.Reader> { ReaderStubScreen() }
                 composable<Route.DictionaryEntry> { DictionaryEntryScreen(navController) }
                 composable<Route.PhraseAudioEditor> { PhraseAudioEditorScreen(navController) }
                 composable<Route.Practice> { PracticeScreen() }
