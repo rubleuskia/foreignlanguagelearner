@@ -44,6 +44,13 @@ class LibraryStartup @Inject constructor(private val manager: ProfileScopeManage
         start()
     }
 
+    /** Ends the startup of the current profile before its database and vocabulary index close (a profile switch). */
+    fun stop() {
+        job?.cancel()
+        job = null
+        startedFor = null
+    }
+
     fun clearError() {
         _error.value = null
     }

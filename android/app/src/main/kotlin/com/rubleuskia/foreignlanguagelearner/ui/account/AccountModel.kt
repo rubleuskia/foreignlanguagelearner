@@ -1,0 +1,275 @@
+package com.rubleuskia.foreignlanguagelearner.ui.account
+
+import android.content.Context
+import android.util.Log
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
+import com.rubleuskia.foreignlanguagelearner.network.account.GoogleIdentity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+/**
+ * Device-level account state, the `AccountModel` of iOS: which profile is active, the sign-in in flight and the
+ * one-time guest transfer. One instance for the process; the view models expose [state] and forward the actions.
+ *
+ * A profile switch closes the active Hilt profile scope, moves or deletes files while nothing holds them, records
+ * the new profile (`account.active-profile.v1`) and opens its scope; [AccountUiState.profileGeneration] then tells
+ * the UI to rebuild itself on the new profile's services.
+ */
+class AccountModel(
+    private val gateway: AccountGateway,
+    private val profiles: ProfileScopes,
+    private val transfer: GuestTransfer,
+    private val storage: ProfileStorage,
+    private val settings: DeviceSettings,
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val _state = MutableStateFlow(AccountUiState())
+    val state: StateFlow<AccountUiState> = _state.asStateFlow()
+
+    /** Serializes opening and switching profiles, so a restore cannot race a switch. */
+    private val switching = Mutex()
+
+    /** "Switch account": the hosted sign-out is open in the browser; the sign-in starts when the app resumes. */
+    @Volatile
+    private var switchAccountPending = false
+
+    val profile: AccountProfile get() = _state.value.profile
+
+    /**
+     * Opens the stored profile when none is open (process start, first activity): the saved account, else the
+     * account of a kept cloud session, else the guest. Cheap when a profile is already open.
+     */
+    suspend fun restore() {
+        switching.withLock {
+            if (profiles.activeProfile == null) {
+                val stored = settings.activeProfile.first()
+                val profile = stored ?: credentialsProfile() ?: AccountProfile.guest
+                if (stored == null && !profile.isGuest) settings.setActiveProfile(profile)
+                profiles.open(profile)
+                _state.update { it.copy(profile = profile) }
+            }
+        }
+        scope.launch { refreshCloudSession() }
+    }
+
+    private suspend fun credentialsProfile(): AccountProfile? = cloudCredentials()?.let {
+        AccountProfile.google(subject = it.subject, email = it.email, name = it.name)
+    }
+
+    private suspend fun cloudCredentials() = try {
+        gateway.credentials()
+    } catch (error: AccountSessionException) {
+        Log.e(TAG, "Account session unreadable: ${error.error}")
+        null
+    }
+
+    fun signIn(context: Context) {
+        scope.launch { signInNow(context) }
+    }
+
+    /** Opens the hosted sign-in; returns once the account is open, the transfer question is up or the attempt ended. */
+    suspend fun signInNow(context: Context) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, message = null) }
+        try {
+            open(gateway.signIn(context))
+        } catch (@Suppress("SwallowedException") error: CancellationException) {
+            // The learner closed the browser tab (`onResumed`): not an error, nothing changes. A cancellation of this
+            // coroutine itself is rethrown by `ensureActive`.
+            currentCoroutineContext().ensureActive()
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            Log.e(TAG, "Sign-in failed: $error")
+            setMessage(error)
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
+    }
+
+    /**
+     * "Switch Google account": ends the hosted-UI session in the browser first, because a Custom Tab keeps the
+     * Cognito cookies (`DECISIONS.md`); the sign-in itself starts in [onResumed], when the redirect brought the app back.
+     * Without a cloud session there is nothing to end and the sign-in starts at once.
+     */
+    fun switchAccount(context: Context) {
+        if (_state.value.busy) return
+        if (!_state.value.cloudSession) {
+            signIn(context)
+            return
+        }
+        _state.update { it.copy(message = null) }
+        switchAccountPending = true
+        try {
+            gateway.signOutOfBrowser(context)
+        } catch (error: AccountSessionException) {
+            switchAccountPending = false
+            setMessage(error)
+        }
+    }
+
+    /**
+     * The activity resumed. After the hosted sign-out of [switchAccount] the sign-in starts; otherwise a sign-in whose
+     * browser tab was closed without a callback is cancelled, as the browser gives no signal itself.
+     */
+    fun onResumed(context: Context) {
+        if (switchAccountPending) {
+            switchAccountPending = false
+            signIn(context)
+        } else {
+            gateway.cancelSignIn()
+        }
+    }
+
+    /** Opens the account for a verified identity, first offering the one-time guest transfer when it applies. */
+    private suspend fun open(identity: GoogleIdentity) {
+        val target = AccountProfile.google(subject = identity.subject, email = identity.email, name = identity.name)
+        val current = profile
+        if (target.id == current.id) {
+            settings.setActiveProfile(target)
+            _state.update { it.copy(profile = target) }
+            refreshCloudSession()
+            return
+        }
+        val guestHasData = current.isGuest && profiles.hasLearningData()
+        if (transfer.isOffered(current, target, guestHasLearningData = guestHasData)) {
+            _state.update { it.copy(transferOffer = target) }
+            return
+        }
+        switchProfile(target, moveGuest = false)
+    }
+
+    fun resolveTransfer(target: AccountProfile, move: Boolean) {
+        scope.launch { resolveTransferNow(target, move) }
+    }
+
+    /**
+     * Answers the transfer offer for [target]: `true` moves the guest's data into it, `false` keeps it with the guest.
+     * The target is passed in because dismissing the dialog clears the offer before the action runs.
+     */
+    suspend fun resolveTransferNow(target: AccountProfile, move: Boolean) {
+        if (_state.value.busy || target.isGuest || !profile.isGuest) return
+        _state.update { it.copy(transferOffer = null, busy = true, message = null) }
+        try {
+            switchProfile(target, moveGuest = move)
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
+    }
+
+    fun cancelTransfer() {
+        _state.update { it.copy(transferOffer = null) }
+    }
+
+    fun cancelSignIn() {
+        scope.launch { cancelSignInNow() }
+    }
+
+    /** Cancelling at the transfer question keeps the guest on screen, so the new account's cloud session ends. */
+    suspend fun cancelSignInNow() {
+        _state.update { it.copy(transferOffer = null) }
+        if (profile.isGuest) endCloudSession()
+    }
+
+    fun signOut() {
+        scope.launch { signOutNow() }
+    }
+
+    /** The session is cleared even when revocation fails, so the profile switches to the guest either way. */
+    suspend fun signOutNow() {
+        if (_state.value.busy || profile.isGuest) return
+        _state.update { it.copy(busy = true, message = null) }
+        try {
+            endCloudSession()
+            switchProfile(AccountProfile.guest, moveGuest = false)
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
+    }
+
+    fun deleteLocalData() {
+        scope.launch { deleteLocalDataNow() }
+    }
+
+    /** Signs out and removes everything the account kept on this device; the cloud account itself stays. */
+    suspend fun deleteLocalDataNow() {
+        if (_state.value.busy || profile.isGuest) return
+        _state.update { it.copy(busy = true, message = null) }
+        try {
+            val previous = profile
+            endCloudSession()
+            switchProfile(AccountProfile.guest, moveGuest = false, deleteProfile = previous.id)
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
+    }
+
+    private suspend fun endCloudSession() {
+        try {
+            gateway.signOut()
+        } catch (error: AccountSessionException) {
+            Log.e(TAG, "Sign-out failed: ${error.error}")
+            setMessage(error)
+        }
+    }
+
+    /**
+     * Releases the active profile, moves the guest's data when asked, records the new profile and opens it.
+     * On a failure the previous profile stays active with the error shown; a failed deletion leaves the guest active.
+     */
+    private suspend fun switchProfile(target: AccountProfile, moveGuest: Boolean, deleteProfile: String? = null) {
+        switching.withLock {
+            withContext(io) {
+                // The previous store is released before its files are touched, as iOS drops the ProfileSession first.
+                profiles.close()
+                try {
+                    if (moveGuest) transfer.transfer(target)
+                    settings.setActiveProfile(target)
+                    _state.update { it.copy(profile = target) }
+                    if (deleteProfile != null) storage.deleteProfile(deleteProfile)
+                } catch (error: IOException) {
+                    setMessage(error)
+                } catch (error: ProfileStorageException) {
+                    setMessage(error)
+                }
+                profiles.open(profile)
+            }
+            _state.update { it.copy(profileGeneration = it.profileGeneration + 1) }
+        }
+        refreshCloudSession()
+    }
+
+    private suspend fun refreshCloudSession() {
+        val current = profile
+        val credentials = if (current.isGuest) null else cloudCredentials()
+        _state.update {
+            it.copy(cloudSession = current.isGuest || credentials != null, isOperator = credentials?.isOperator == true)
+        }
+    }
+
+    private fun setMessage(error: Throwable) {
+        _state.update { it.copy(message = error.message ?: error.toString()) }
+    }
+
+    private companion object {
+        const val TAG = "Login"
+    }
+}

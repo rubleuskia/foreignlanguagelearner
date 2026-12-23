@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.di
 import android.content.Context
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,7 +21,9 @@ object NetworkModule {
     fun bookDownloads(@ApplicationContext context: Context): BookDownloadService =
         BookDownloadService(temporaryDirectory = File(context.cacheDir, "downloads"))
 
+    /** With the account session the service calls the operator routes for an `operator` group member. */
     @Provides
     @Singleton
-    fun builtinLibrary(downloads: BookDownloadService): BuiltinLibraryService = BuiltinLibraryService(downloads)
+    fun builtinLibrary(downloads: BookDownloadService, session: AccountSession): BuiltinLibraryService =
+        BuiltinLibraryService(downloads, authentication = session)
 }
