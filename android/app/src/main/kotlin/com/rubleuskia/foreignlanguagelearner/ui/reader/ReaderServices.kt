@@ -1,39 +1,82 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
-import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
+import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
+import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityTracking
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.StateFlow
 import java.util.UUID
 import javax.inject.Inject
 
 /**
- * What the reader needs from the dictionary (`SelectionTranslationCoordinator`, `DictionaryEntry` lookups and
- * the quick translation of `ReaderSelectionDock` on iOS). The reader screen depends on this interface only;
- * `ReaderModule` binds the no-op below until the dictionary layer replaces the binding with its coordinator.
+ * What the readers need from the dictionary (`SelectionTranslationCoordinator`, `DictionaryEntry` lookups and the
+ * quick translation of `ReaderSelectionDock` on iOS). The book reader and the YouTube reader depend on this
+ * interface only; `ReaderModule` binds `SelectionDictionaryActions` of `ui/dictionary`, the view-model tests a stub.
+ * Every call takes the `SelectionTranslationPreview` the reader builds for the selection (`preview(for:)`), which
+ * carries the text, the language, the context and the audio identity.
  */
 interface ReaderDictionaryActions {
-    /** Whether "Explain" has a sheet to open; the dock disables the button otherwise. */
-    val canExplain: Boolean get() = false
+    /** Whether "Explain" has a sheet to open: cloud analysis is on and an account is signed in. */
+    val canExplain: Boolean
 
-    /** True when the selected text is already a dictionary entry of this book ("In Dictionary"). */
-    suspend fun isInDictionary(text: String, itemID: UUID): Boolean
+    /** True when the selected text is already a dictionary entry in its language ("In Dictionary"). */
+    suspend fun isInDictionary(preview: SelectionTranslationPreview): Boolean
 
     /**
-     * Save the selection as a dictionary entry: [trackID] and [audioRange] come from the timed transcript
-     * when the selection has audio. Throws with the message the "Added" toast should show on failure.
+     * Save the selection as a dictionary entry now; the contextual or on-device translation fills it in later.
+     * Throws with the message the toast should show when the entry could not be stored.
      */
-    suspend fun addFromSelection(
-        selection: ReaderTextSelection,
-        itemID: UUID,
-        trackID: String?,
-        audioRange: ClosedFloatingPointRange<Double>?,
-    )
+    suspend fun addFromSelection(preview: SelectionTranslationPreview): DictionarySave
 
     /** Reverts the last [addFromSelection]; returns false when there is nothing to undo. */
     suspend fun undoLastAdd(): Boolean
 
-    /** The translation shown under the selected text: the saved one, then an on-device one; `null` while unknown. */
-    fun quickTranslation(text: String): Flow<String?>
+    /**
+     * The translation shown under the selected text: the saved one, else the on-device one, replaced by the
+     * contextual result once it arrives; `null` while unknown.
+     */
+    fun quickTranslation(preview: SelectionTranslationPreview): Flow<String?>
+
+    /** The contextual translation of the selection for the "Explain" and "Sentence" sheets. */
+    suspend fun explanation(preview: SelectionTranslationPreview): SelectionExplanation
+}
+
+/** The outcome of a save: [needsSetup] when contextual translation failed for want of an account or the setting. */
+data class DictionarySave(val needsSetup: Boolean)
+
+/** `SelectionTranslationView` on iOS: the request the sheet shows, its result and the save through it. */
+interface SelectionExplanation {
+    val state: StateFlow<ExplanationState>
+
+    /** Starts the contextual request unless a result is already there. */
+    suspend fun start()
+
+    /** "Add to Dictionary" on the sheet. */
+    suspend fun save()
+
+    suspend fun retry()
+
+    /** Closing the sheet abandons an unsaved request. */
+    suspend fun dismiss()
+}
+
+data class ExplanationState(
+    val original: String,
+    val sourceTitle: String,
+    /** The sheet opened on a saved sentence translation: no request, the translation is shown as is. */
+    val cached: Boolean = false,
+    val status: Status = Status.IDLE,
+    val translation: String? = null,
+    val explanation: String? = null,
+    val sourceSentence: String? = null,
+    val contextUnavailable: Boolean = false,
+    val saved: Boolean = false,
+    /** Why the request failed, already the English `userMessage`; the sheet localizes it. */
+    val failureMessage: String? = null,
+    val needsSetup: Boolean = false,
+    /** A persistence error of the save. */
+    val errorMessage: String? = null,
+) {
+    enum class Status { IDLE, TRANSLATING, READY, FAILED }
 }
 
 /** The reading-time recorder (`.readingActivity` on iOS): reading while the screen is open, listening while sound plays. */
@@ -45,28 +88,11 @@ interface ReaderActivityTracking {
     fun stop()
 }
 
-/** Until the dictionary arrives: nothing is in the dictionary and saving reports that the dictionary is not available. */
-class NoOpReaderDictionaryActions @Inject constructor() : ReaderDictionaryActions {
-    override suspend fun isInDictionary(text: String, itemID: UUID): Boolean = false
+/** The reader's recorder is the app-wide [ActivityTracking] of the activity phase. */
+class ActivityReaderTracking @Inject constructor(private val tracking: ActivityTracking) : ReaderActivityTracking {
+    override fun startReading(itemID: UUID) = tracking.startReading(itemID)
 
-    override suspend fun addFromSelection(
-        selection: ReaderTextSelection,
-        itemID: UUID,
-        trackID: String?,
-        audioRange: ClosedFloatingPointRange<Double>?,
-    ) {
-        error("The dictionary is not available yet.")
-    }
+    override fun startListening(itemID: UUID) = tracking.startListening(itemID)
 
-    override suspend fun undoLastAdd(): Boolean = false
-
-    override fun quickTranslation(text: String): Flow<String?> = flowOf(null)
-}
-
-class NoOpReaderActivityTracking @Inject constructor() : ReaderActivityTracking {
-    override fun startReading(itemID: UUID) = Unit
-
-    override fun startListening(itemID: UUID) = Unit
-
-    override fun stop() = Unit
+    override fun stop() = tracking.stop()
 }

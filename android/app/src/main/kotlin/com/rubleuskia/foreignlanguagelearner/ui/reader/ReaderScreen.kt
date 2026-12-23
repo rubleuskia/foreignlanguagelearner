@@ -166,7 +166,7 @@ private fun ReaderTopBar(
                 onLayoutChange = viewModel::setLayout,
                 showsNewWords = state.settings.showsNewWords,
                 onShowsNewWordsChange = viewModel::setShowsNewWords,
-                autoTranslate = state.settings.autoTranslate,
+                autoTranslate = state.autoTranslation.enabled,
                 onAutoTranslateChange = viewModel::setAutoTranslate,
             )
             OverflowMenu(state, viewModel, onFiles)
@@ -247,6 +247,7 @@ private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, modifie
                 Text(stringResource(R.string.loading_transcript), modifier = Modifier.padding(top = 12.dp))
             }
             else -> Column(Modifier.fillMaxSize()) {
+                AutoTranslationStatus(state.autoTranslation, viewModel::retryAutoTranslation)
                 if (state.hasAudio && state.mode == ReadingMode.FULL && state.tracks.isNotEmpty()) {
                     Text(
                         stringResource(R.string.no_timed_transcript_for_this_track),
@@ -278,13 +279,14 @@ private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, modifie
                 onAdd = viewModel.selection::add,
                 onExplain = viewModel.selection::explain,
                 onListen = { viewModel.selection.listen() },
-                onSentence = { viewModel.selection.listen(sentence = true) },
+                onSentence = viewModel.selection::sentence,
                 onCopy = { clipboard.setText(AnnotatedString(selection.text)) },
                 onClose = viewModel.selection::clear,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
             )
         }
     }
+    SelectionExplanationSheet(viewModel.selection)
 }
 
 @Composable
@@ -307,6 +309,9 @@ private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifie
             onFollowAudio = followAudio,
             initialReadingOffset = state.initialReadingOffset,
             onReadingOffsetChanged = viewModel::onReadingOffsetChanged,
+            translatedSentences = state.autoTranslation.translatedSentences,
+            onPageVisible = viewModel::onPageVisible,
+            allowManualTurn = viewModel::allowManualTurn,
             selectionClearGeneration = model.clearGeneration,
             onSelectionChange = viewModel::updateSelection,
             onSelectionBegan = viewModel::selectionBegan,
@@ -325,6 +330,7 @@ private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifie
             onFollowAudio = followAudio,
             initialReadingOffset = state.initialReadingOffset,
             onReadingOffsetChanged = viewModel::onReadingOffsetChanged,
+            translatedSentences = state.autoTranslation.translatedSentences,
             selectionClearGeneration = model.clearGeneration,
             onSelectionChange = viewModel::updateSelection,
             onSelectionBegan = viewModel::selectionBegan,

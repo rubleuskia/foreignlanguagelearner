@@ -10,9 +10,25 @@ import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPicker
 
-/** The chapter sheet, the "Mark read" confirmation, the playback error and the plain message alert. */
+/** The chapter sheet, the "Mark read" confirmation, the playback error, the blocked page turn and the plain message alert. */
 @Composable
 internal fun ReaderDialogs(state: ReaderUiState, viewModel: ReaderViewModel) {
+    if (state.autoTranslation.showBlockedPopup) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissBlockedPopup,
+            title = { Text(stringResource(R.string.translations_in_progress)) },
+            text = { Text(stringResource(R.string.translations_are_still_running_wait_until_they_finish_or)) },
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::dismissBlockedPopup,
+                    modifier = Modifier.testTag("reader.blocked-turn.ok"),
+                ) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+            modifier = Modifier.testTag("reader.blocked-turn"),
+        )
+    }
     state.chapterPicker?.let { snapshot ->
         ChapterPicker(snapshot = snapshot, onSelect = viewModel::selectTrack, onDismiss = viewModel::closeChapterPicker)
     }
