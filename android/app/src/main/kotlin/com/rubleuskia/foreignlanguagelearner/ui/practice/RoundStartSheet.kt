@@ -31,6 +31,9 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.data.learning.RoundStartSummary
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingController
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingTip
 import kotlin.math.ceil
 
 /** A short page in place of the old setup form: usually one tap on Start is enough (`RoundStartSheet.swift`). */
@@ -42,6 +45,7 @@ fun RoundStartSheet(
     onStart: () -> Unit,
     onResume: () -> Unit,
     onSettings: () -> Unit,
+    onboarding: OnboardingController,
     modifier: Modifier = Modifier,
 ) {
     val summary = start.summary
@@ -60,6 +64,8 @@ fun RoundStartSheet(
                 modifier = Modifier.testTag("practice.ready-count"),
             )
         }
+        // "Practise your phrases", under the heading as on iOS; only once the language has phrases.
+        OnboardingTip(OnboardingStep.PRACTICE, allowed = summary?.hasEntries == true, controller = onboarding)
         summary?.unfinished?.let { unfinished ->
             Row(
                 Modifier

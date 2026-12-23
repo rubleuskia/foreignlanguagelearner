@@ -29,17 +29,27 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.shortDuration
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingController
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingViewModel
 
 /** The practice round (`LearningSessionView.swift`): `Route.Practice(resume)`. */
 @Composable
 fun LearningSessionScreen(navController: NavController, viewModel: LearningSessionViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LearningSessionContent(state, rememberLearningSessionActions(viewModel, navController))
+    LearningSessionContent(
+        state,
+        rememberLearningSessionActions(viewModel, navController),
+        onboarding = hiltViewModel<OnboardingViewModel>(),
+    )
 }
 
-/** The stateless screen: the tests drive it with a recorded set of actions. */
+/** The stateless screen: the tests drive it with a recorded set of actions and an in-memory [onboarding]. */
 @Composable
-fun LearningSessionContent(state: LearningSessionUiState, actions: LearningSessionActions) {
+fun LearningSessionContent(
+    state: LearningSessionUiState,
+    actions: LearningSessionActions,
+    onboarding: OnboardingController,
+) {
     // Progress is saved after every answer; the system Back still asks, because it is easy to hit by accident.
     BackHandler(enabled = state.interceptsBack) { actions.requestLeave() }
     // The scaffold keeps the undo snackbar above the answer bar instead of over it.
@@ -47,14 +57,19 @@ fun LearningSessionContent(state: LearningSessionUiState, actions: LearningSessi
         modifier = Modifier.fillMaxSize().testTag("practice.screen"),
         bottomBar = { SessionBottomBar(state, actions) },
         snackbarHost = { state.pendingUndo?.let { UndoSnackbar(it, actions) } },
-    ) { padding -> PhaseContent(state, actions, Modifier.fillMaxSize().padding(padding)) }
+    ) { padding -> PhaseContent(state, actions, onboarding, Modifier.fillMaxSize().padding(padding)) }
     if (state.confirmLeave) LeaveDialog(actions)
     state.translationDraft?.let { draft -> TranslationEditor(draft, state, actions) }
     MessageAlert(stringResource(R.string.could_not_save_progress), state.error, actions.clearError)
 }
 
 @Composable
-private fun PhaseContent(state: LearningSessionUiState, actions: LearningSessionActions, modifier: Modifier) {
+private fun PhaseContent(
+    state: LearningSessionUiState,
+    actions: LearningSessionActions,
+    onboarding: OnboardingController,
+    modifier: Modifier,
+) {
     Box(modifier) {
         when (val phase = state.phase) {
             LearningPhase.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -65,6 +80,7 @@ private fun PhaseContent(state: LearningSessionUiState, actions: LearningSession
                 onStart = actions.start,
                 onResume = actions.resume,
                 onSettings = actions.openSettings,
+                onboarding = onboarding,
             )
             is LearningPhase.Preview, is LearningPhase.Round -> state.current?.let { LearningQuestionCard(state, it, actions) }
                 ?: CircularProgressIndicator(Modifier.align(Alignment.Center))
