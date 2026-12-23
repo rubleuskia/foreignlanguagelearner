@@ -58,11 +58,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -82,7 +82,16 @@ class PremiumFlowTest {
     @get:Rule(order = 0)
     val folder = TemporaryFolder()
 
+    /** Outside the activity rule: the wizard removes its draft from the profile when the activity is destroyed. */
     @get:Rule(order = 1)
+    val closing = object : ExternalResource() {
+        override fun after() {
+            scope.cancel()
+            profiles.close()
+        }
+    }
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -140,12 +149,6 @@ class PremiumFlowTest {
             },
         )
         profiles.open(AccountProfile.guest)
-    }
-
-    @After
-    fun tearDown() {
-        scope.cancel()
-        profiles.close()
     }
 
     private fun await(tag: String) =
