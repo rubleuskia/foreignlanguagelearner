@@ -1,3 +1,45 @@
+## 2026-12-23 — Android phase 7: the Activity tab, history rows, statistics cache and time recorder (decision recorded in DECISIONS.md)
+
+- Android `data/activity`: `ActivityHistoryRepository` over the `user_activity_events` table, the port of
+  `ActivityHistory`/`UserActivityEvent`: `levelChange(entry, from, origin)` through `core.activity.ActivityHistory`,
+  `insert` with the iOS `ActivityRecord.isValid` check, `event(entryID, date)`, `setReverted`, `events(interval,
+  language)` on the half-open period, `observe()`, and a synchronous `store: ActivityEventStore` (blocking DAO calls,
+  one commit per mutation) for the `core` learning transactions and the time recorder. `ActivitySnapshotLoader` is
+  `ActivitySnapshot.load`: reading words with their earliest dates (per-word rows and batches, tokenizer version
+  checked), every event, the languages of books, phrases, words and events. `ActivityStatistics` wraps
+  `core.activity.ActivityStatisticsCache` with the disk file at `<caches>/Activity/statistics-v1.json` in the iOS
+  format and marks the snapshot stale after every repository write, so the next report reloads; pull-to-refresh still
+  reloads explicitly. `ActivityTimeDriver` runs `core`'s `ActivityTimeRecorder` on Android: a 1 s tick on one
+  sequential dispatcher, wall time against `SystemClock.elapsedRealtime` (≥ 2 s divergence or > 5 s gaps are
+  discarded), midnight split, a save every 15 s of counted time and a forced save with a clock reset when the
+  session ends or the process enters or leaves the foreground; the language is the book's. The DAO gains `between`,
+  `get` and the blocking `upsertNow`/`deleteNow`/`findNow`/`setRevertedNow`/`setSecondsNow`; `LearningItemDao`
+  gains the `sourceLanguageCodes()` projection.
+- Android `app`: the Activity tab is `ActivityScreen`/`ActivityDashboard`, the port of `ActivityDashboardView`:
+  the Day/Week/Month segmented picker, previous/next arrows with the period title and "Today", the "Updated" line,
+  pull-to-refresh, the four metric cards (new reading words with the comparison subtitle, phrases advanced,
+  phrases learned, time with books), the new-words bar chart on a Compose `Canvas` with a tap selection, phrase
+  progress for levels 2–4, the consistency calendar with the streak, "What moved forward" with the level transitions
+  and the manual-change mark, the two footnotes and the iOS empty-state texts; two columns from 800 dp unless the
+  font scale is an accessibility size. `ActivityViewModel` observes the activity table and the active source language
+  and prepares reports through the cache. `testTag`s are the iOS identifiers (`activity.period`, `activity.previous`,
+  `activity.next`, `activity.dates`, `activity.metric.*`, `activity.card.*`, `activity.chart`, `activity.calendar`).
+- Android `app/di/ActivityModule.kt`: the profile-scoped `ActivityStatistics`, `ActivityHistoryRepository` and
+  `ActivityTimeDriver` with an `ActivityEntryPoint`, `ActivityServices` for the view model and the app-wide
+  `ActivityTracking` (`startReading(itemID)`, `startListening(itemID)`, `stop()`) that forwards to the active
+  profile's driver and feeds it the process lifecycle through `ProcessLifecycleOwner` (new `lifecycle-process`
+  dependency). No reader or playback screen calls it yet; they will in their own PRs.
+- Strings: every dashboard text already existed in the generated `strings.xml`; "Try again" is not localized on iOS
+  and is an Android string (`android_try_again`) in ru, en and pl.
+- Tests: Robolectric tests in `data` mirror `UserActivityTests` (answer, undo and failed save atomic; level change
+  records the entry; validation; period fetch; the recorder's suspension, midnight split and one growing row; history
+  surviving entry deletion with deduplicated words) and `ActivityStatisticsCacheTests` (frozen until refresh or a
+  repository write; the disk file in the profile caches root), plus the driver's foreground gating, drift and 15 s
+  saves on a virtual clock; in `app` a view-model test on an in-memory Room store and a Compose test of the dashboard
+  with the `ActivityUIFixture` data (cards, chart, calendar, streak, phrase list, empty hints, the wide layout). The
+  app module now runs Robolectric with Android resources for these.
+- Docs: the phase 7 row of `docs/ANDROID_IMPLEMENTATION_PLAN.md`. No project overview changed.
+
 ## 2026-12-23 — Android phase 3: the reader text engine (decision recorded in DECISIONS.md)
 
 - Android `reader`: `ReaderText` (UTF-16 offsets, cue ranges, timed or not, source indices) built from a
