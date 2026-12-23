@@ -1,3 +1,15 @@
+## 2026-12-23 — Subscription options: competitor paywalls, prices and a proposed Free/Premium boundary
+
+- `docs/SUBSCRIPTION_OPTIONS_2026-12.md` compares how 20+ language-learning readers and mass-market apps gate paid
+  features (free limits, paywall trigger and timing, month/year/lifetime prices, regional pricing, store channel),
+  collects Education benchmarks (RevenueCat and Adapty 2026), store commissions (Small Business Program, EU DMA,
+  Google Play fees) and the App Store Review constraints, and weighs five options for this app. It recommends
+  "free locally, paid cloud": two free catalog books and 10 model requests a day in Free; the whole catalog,
+  20 hours of alignment and 1,000 requests a month in Premium, at $5.99/month and $39.99/year with a 7-day trial
+  on the yearly plan, no lifetime in the first release, and regional prices for Poland. Documentation only.
+- No decision changed: the paid plan is still to be designed on the account backend (decision of 2026-12-21);
+  the document proposes quotas and prices for the owner to confirm. The project overview is unchanged.
+
 ## 2026-12-23 — Local bulk alignment of the catalog
 
 - `ForeignLanguageLearner.BookWorker` gains `catalog-export` (saves the active catalog generation) and
