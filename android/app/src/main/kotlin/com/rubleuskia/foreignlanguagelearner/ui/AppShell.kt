@@ -50,6 +50,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderStubScreen
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
+import com.rubleuskia.foreignlanguagelearner.ui.screens.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
@@ -159,8 +161,10 @@ fun AppShell() {
     val destination = backStackEntry?.destination
     val currentTab = MainTab.entries.firstOrNull { tab -> destination?.hasRoute(tab.route::class) == true }
     val chrome = chrome(currentTab, destination)
+    // The wizards and the reader draw their own top bars (the reader's carries the chapter button and the "Aa" menu).
     val inWizard = destination?.hasRoute(Route.ImportWizard::class) == true ||
-        destination?.hasRoute(Route.LegacyImport::class) == true
+        destination?.hasRoute(Route.LegacyImport::class) == true ||
+        destination?.hasRoute(Route.Reader::class) == true
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -245,6 +249,7 @@ fun AppShell() {
                 composable<Route.PhraseAudioEditor> { PhraseAudioEditorScreen(navController) }
                 composable<Route.Practice> { PracticeScreen() }
                 composable<Route.Listening> { ListeningScreen() }
+                composable<Route.Reader> { ReaderScreen(navController) }
             }
         }
     }

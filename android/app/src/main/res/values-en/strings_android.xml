@@ -6,7 +6,6 @@
     <string name="android_update_translations_only">Update translations only</string>
     <string name="android_move_up">Move up</string>
     <string name="android_move_down">Move down</string>
-    <string name="android_reader_arrives_later">The reader arrives in phase 3. Opened book: %1$s.</string>
     <string name="android_cancel_download">Cancel download</string>
     <string name="android_sort">Sort</string>
     <string name="android_more">More</string>

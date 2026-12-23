@@ -1,0 +1,282 @@
+package com.rubleuskia.foreignlanguagelearner.ui.reader
+
+import android.net.Uri
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.SavedStateHandle
+import androidx.media3.common.util.UnstableApi
+import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
+import com.rubleuskia.foreignlanguagelearner.data.playback.RoomPlaybackPositionStore
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
+import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
+import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.util.UUID
+
+/** `ReaderViewModel` on in-memory Room, a temporary library folder and a fake Media3 player. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
+@RunWith(RobolectricTestRunner::class)
+class ReaderViewModelTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val dispatcher = StandardTestDispatcher()
+    private val database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
+    private lateinit var paths: LibraryPaths
+    private lateinit var vocabulary: ReadingVocabularyStore
+    private lateinit var environment: ReaderEnvironment
+    private val player = ReaderFakePlayer()
+    private val listening = mutableListOf<String>()
+    private val itemID = UUID.randomUUID()
+    private var viewModel: ReaderViewModel? = null
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        val storage = ProfileStorage(ProfileStorage.Roots(folder.newFolder("files"), folder.newFolder("caches")))
+        paths = LibraryPaths(storage, "test")
+        vocabulary = ReadingVocabularyStore(database, paths::bookDirectory, VocabularyIndex(null))
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val store = PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("settings.preferences_pb") }
+        val settings = ProfileSettings(store)
+        val repository = LibraryRepository(database, paths)
+        environment = object : ReaderEnvironment {
+            override val repository: LibraryRepository = repository
+            override val vocabulary: ReadingVocabularyStore get() = this@ReaderViewModelTest.vocabulary
+            override val settings: ProfileSettings = settings
+            override val readingProgress = ReadingProgressStore { database }
+            override val io: CoroutineDispatcher = dispatcher
+            override val computation: CoroutineDispatcher = dispatcher
+
+            override fun bookDirectory(itemID: UUID): File = paths.bookDirectory(itemID)
+        }
+    }
+
+    @After
+    fun tearDown() {
+        viewModel?.onCleared()
+        settle(dispatcher)
+        database.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun seedBook(lastTrackID: String? = null, lastPosition: Double = 0.0, secondTrackPosition: Double = 0.0) {
+        val directory = paths.bookDirectory(itemID).apply { mkdirs() }
+        File(directory, "text.txt").writeText("Pierwszy rozdział. Drugi rozdział.")
+        File(directory, "01.srt").writeText("1\n00:00:00,000 --> 00:00:05,000\nPierwszy rozdział.\n")
+        File(directory, "01.mp3").writeBytes(ByteArray(1))
+        File(directory, "02.mp3").writeBytes(ByteArray(1))
+        val book = LearningItemEntity(
+            id = itemID,
+            title = "Book",
+            mediaKind = "audio",
+            mediaFilename = "",
+            transcriptFilename = "text.txt",
+            duration = 20.0,
+            sourceLanguageCode = "pl",
+            tracks = listOf(
+                LearningTrack(
+                    id = "t1",
+                    title = "One",
+                    mediaFilename = "01.mp3",
+                    subtitleFilename = "01.srt",
+                    duration = 10.0,
+                    alignmentStatus = TrackAlignmentStatus.ALIGNED,
+                ),
+                LearningTrack(
+                    id = "t2",
+                    title = "Two",
+                    mediaFilename = "02.mp3",
+                    duration = 10.0,
+                    lastPosition = secondTrackPosition,
+                ),
+            ),
+            lastTrackID = lastTrackID,
+            lastPosition = lastPosition,
+        )
+        runBlocking {
+            database.learningItems().upsert(book)
+            vocabulary.start()
+        }
+    }
+
+    private fun seedTextOnly() {
+        val directory = paths.bookDirectory(itemID).apply { mkdirs() }
+        File(directory, "text.txt").writeText("Tylko tekst.")
+        runBlocking {
+            database.learningItems().upsert(
+                LearningItemEntity(
+                    id = itemID,
+                    title = "Text",
+                    mediaKind = "text",
+                    mediaFilename = "",
+                    transcriptFilename = "text.txt",
+                    duration = 0.0,
+                    segments = listOf(TranscriptSegment(text = "Tylko tekst.")),
+                    readingCharacterOffset = 3,
+                ),
+            )
+        }
+    }
+
+    private fun open(): ReaderViewModel {
+        val players = object : ReaderPlayers {
+            override fun bookController(mediaLocator: BookMediaLocator): BookPlaybackController {
+                val scope = CoroutineScope(SupervisorJob() + dispatcher)
+                val controller = PlaybackController(player, ImmediateAudioSession(), scope)
+                return BookPlaybackController(
+                    controller,
+                    mediaLocator,
+                    RoomPlaybackPositionStore { database },
+                    CoroutineScope(SupervisorJob() + dispatcher),
+                )
+            }
+
+            override fun phrasePlayer(): PhraseAudioPlayer = error("not used")
+        }
+        val model = ReaderViewModel(
+            handle = SavedStateHandle(mapOf("itemID" to itemID.toString())),
+            environment = environment,
+            players = players,
+            mediaLocator = BookMediaLocator { id, filename -> Uri.fromFile(File(paths.bookDirectory(id), filename)) },
+            dictionary = NoDictionary(),
+            activity = object : ReaderActivityTracking {
+                override fun startReading(itemID: UUID) {
+                    listening += "reading"
+                }
+
+                override fun startListening(itemID: UUID) {
+                    listening += "listening"
+                }
+
+                override fun stop() {
+                    listening += "stop"
+                }
+            },
+        )
+        viewModel = model
+        settle(dispatcher)
+        player.finishSeek()
+        settle(dispatcher)
+        return model
+    }
+
+    @Test
+    fun openingRestoresTheLastTrackAndItsPositionAndLoadsTheText() {
+        seedBook(lastTrackID = "t2", lastPosition = 15.0, secondTrackPosition = 5.0)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val state = model.state.value
+        assertEquals("t2", state.playback.activeTrackID)
+        assertEquals(5.0, state.playback.localPosition, 0.0)
+        assertEquals(15.0, state.playback.globalPosition, 0.0)
+        assertTrue(player.currentUri!!.endsWith("/02.mp3"))
+        // The second track has no subtitles: the full text is shown without an active cue.
+        assertEquals(ReadingMode.FULL, state.mode)
+        assertEquals("Pierwszy rozdział. Drugi rozdział.", state.text?.text)
+        assertFalse(state.text!!.timed)
+        assertEquals("Two", state.activeTrack?.title)
+    }
+
+    @Test
+    fun theEndOfATrackMarksItReadAndAdvancesToTheNextOne() {
+        seedBook()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null && model.state.value.mode == ReadingMode.TRACK }
+        assertEquals("t1", model.state.value.playback.activeTrackID)
+        assertTrue(model.state.value.text!!.timed)
+
+        model.toggle()
+        settle(dispatcher)
+        awaitUntil(dispatcher) { model.state.value.playback.wantsToPlay }
+        player.advance(10.0)
+        player.end()
+        settle(dispatcher)
+
+        awaitUntil(dispatcher) {
+            runBlocking { database.learningItems().get(itemID) }?.tracks?.first { it.id == "t1" }?.isCompleted == true
+        }
+        awaitUntil(dispatcher) { model.state.value.playback.activeTrackID == "t2" }
+        assertTrue(model.state.value.playback.wantsToPlay)
+        awaitUntil(dispatcher) { vocabulary.forms("pl").isNotEmpty() }
+        assertEquals(setOf("pierwszy", "rozdział"), vocabulary.forms("pl"))
+        assertTrue(listening.contains("listening"))
+    }
+
+    @Test
+    fun leavingTheScreenSavesTheReadingOffsetAndThePlaybackPosition() {
+        seedBook(lastTrackID = "t2")
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        player.advance(4.0)
+        settle(dispatcher)
+        model.onReadingOffsetChanged(42)
+        model.onStop()
+        awaitUntil(dispatcher) {
+            val saved = runBlocking { database.learningItems().get(itemID) }
+            saved?.readingCharacterOffset == 42 && saved.lastTrackID == "t2" && saved.lastPosition > 0
+        }
+        assertEquals("stop", listening.last())
+    }
+
+    @Test
+    fun aTextOnlyBookOpensWithoutAPlayerAndRestoresTheOffset() {
+        seedTextOnly()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val state = model.state.value
+        assertFalse(state.hasAudio)
+        assertEquals(3, state.initialReadingOffset)
+        assertEquals("Tylko tekst.", state.text?.text)
+        assertEquals(null, state.playback.activeTrackID)
+    }
+
+    private class NoDictionary : ReaderDictionaryActions {
+        override suspend fun isInDictionary(text: String, itemID: UUID): Boolean = false
+
+        override suspend fun addFromSelection(
+            selection: ReaderTextSelection,
+            itemID: UUID,
+            trackID: String?,
+            audioRange: ClosedFloatingPointRange<Double>?,
+        ) = Unit
+
+        override suspend fun undoLastAdd(): Boolean = false
+
+        override fun quickTranslation(text: String): Flow<String?> = flowOf(null)
+    }
+}
