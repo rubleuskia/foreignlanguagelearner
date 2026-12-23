@@ -30,11 +30,22 @@ When an agent completes implementation work and creates a pull request, the same
 
 The update should:
 
-- add the user-visible feature, fix, or operational change to `knowledgebase/CHANGELOG.md`;
+- add the user-visible feature, fix, or operational change to `knowledgebase/CHANGELOG.md` (see the rules below);
 - record any new or changed architectural/product decision in `knowledgebase/DECISIONS.md`; and
 - update `knowledgebase/PROJECT.md` when the project purpose, supported workflow, or major boundaries change.
 
-If no decision or project overview changed, state that explicitly in the changelog entry. Documentation-only PRs still follow this rule when they change project knowledge.
+A PR that changes none of these needs no knowledgebase edit; say so in the PR description, not in the knowledgebase.
+
+### What belongs in the changelog
+
+An entry tells a later reader what works differently now and why: a feature, a fix with its cause, a changed API, data format, limit, infrastructure or working procedure, or a lesson from an incident. New entries go to the top. Before adding a line, ask whether it still says something useful in a month; if not, leave it out. Do not write:
+
+- that something was or was not deployed, released or published, or version numbers, image digests and smoke-check results. Release history is in the git tags, the stack tags and the Cloud Control journal. A deployment problem is worth an entry only for its cause and what changed because of it;
+- what must still be deployed, configured or checked. That is an item in `docs/PRODUCTION_CHECKLIST.md`;
+- that a decision was recorded, or that no decision or project overview changed. `DECISIONS.md` and `PROJECT.md` speak for themselves;
+- how the change was verified: test counts, lists of new tests, simulator names, CI runs and reruns. That is for the PR description;
+- entries only about plans, research, documentation, fixes of flaky tests, or refactoring that changes no behaviour, contract or procedure. Put the knowledge in the relevant document or code comment;
+- what the PR does not include. Deferred work goes to `docs/FUTURE_IMPROVEMENTS.md`.
 
 <!-- BEGIN AWS Agent Toolkit rules -->
 # AWS Guidance for the new AWS experience
