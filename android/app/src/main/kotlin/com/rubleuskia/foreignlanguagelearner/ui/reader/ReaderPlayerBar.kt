@@ -41,6 +41,7 @@ import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
+import com.rubleuskia.foreignlanguagelearner.ui.common.anchor
 import kotlin.math.roundToInt
 
 /**
@@ -82,7 +83,10 @@ fun ReaderPlayerBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RateMenu(state.rate, onRate)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.testTag("reader.player.transport").anchor("reader.player.transport"),
+                ) {
                     IconButton(
                         onClick = { onSkip(-PlaybackController.SKIP_INTERVAL) },
                         modifier = Modifier.testTag("reader.player.back"),
@@ -137,7 +141,8 @@ private fun PositionSlider(position: Double, duration: Double, onSeek: (Double) 
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { contentDescription = label }
-                .testTag("reader.player.slider"),
+                .testTag("reader.player.slider")
+                .anchor("reader.player.slider"),
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(ChapterPickerSnapshot.formattedDuration(shown), style = MaterialTheme.typography.labelSmall)
@@ -158,7 +163,8 @@ private fun RateMenu(rate: PlaybackRate, onRate: (PlaybackRate) -> Unit) {
             onClick = { expanded = true },
             modifier = Modifier
                 .semantics { contentDescription = description }
-                .testTag("reader.player.rate"),
+                .testTag("reader.player.rate")
+                .anchor("reader.player.rate"),
         ) {
             Text(rate.title, style = MaterialTheme.typography.labelLarge)
         }
