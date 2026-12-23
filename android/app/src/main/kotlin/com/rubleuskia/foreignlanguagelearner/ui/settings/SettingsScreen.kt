@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -39,11 +41,15 @@ import com.rubleuskia.foreignlanguagelearner.ui.practice.PracticeSettingsSection
 private val languageNames = mapOf("ru" to "Русский", "en" to "English", "pl" to "Polski")
 
 /** `ContextualTranslationSettingsView`: account, interface language, contextual translation, practice cooldowns. */
+/** `ContextualTranslationSettingsView`: account, interface language, help and tutorial, contextual translation. */
 @Composable
 fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = hiltViewModel()) {
     val selected by viewModel.interfaceLanguage.collectAsStateWithLifecycle()
     val cloudAnalysis by viewModel.cloudAnalysisEnabled.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
+    val onboarding by viewModel.onboarding.collectAsStateWithLifecycle()
+    val tipsReset by viewModel.tipsReset.collectAsStateWithLifecycle()
+    val reader by viewModel.reader.collectAsStateWithLifecycle()
     val actions = rememberAccountActions(viewModel.account)
     Column(
         modifier = Modifier
@@ -60,9 +66,124 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         SectionDivider()
         InterfaceLanguageSection(selected, onSelect = viewModel::selectInterfaceLanguage)
         SectionDivider()
+        HelpSection(
+            tipsEnabled = onboarding?.enabled ?: true,
+            tipsReset = tipsReset,
+            onOpenGuide = { navController.navigate(Route.QuickGuide) { launchSingleTop = true } },
+            onToggleTips = viewModel::setTipsEnabled,
+            onResetTips = viewModel::resetTips,
+        )
+        SectionDivider()
+        AccessibilitySection(reader.differentiateWithoutColor, onToggle = viewModel::setDifferentiateWithoutColor)
+        SectionDivider()
         ContextualTranslationSection(account, cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
         SectionDivider()
         PracticeSettingsSection()
+    }
+}
+
+/** "Help and tutorial" (`OnboardingHelpSection`): the quick guide, "Show tips" and "Reset tips". */
+@Composable
+fun HelpSection(
+    tipsEnabled: Boolean,
+    tipsReset: Boolean,
+    onOpenGuide: () -> Unit,
+    onToggleTips: (Boolean) -> Unit,
+    onResetTips: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().testTag("settings.help")) {
+        Text(
+            text = stringResource(R.string.help_and_tutorial),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        Text(
+            stringResource(R.string.quick_guide),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenGuide)
+                .padding(vertical = 12.dp)
+                .testTag("settings.quick-guide"),
+        )
+        SwitchRow(
+            label = stringResource(R.string.show_tips),
+            checked = tipsEnabled,
+            onToggle = onToggleTips,
+            tag = "settings.show-tips",
+        )
+        TextButton(onClick = onResetTips, modifier = Modifier.testTag("settings.reset-tips")) {
+            Text(stringResource(R.string.reset_tips))
+        }
+        if (tipsReset) {
+            Text(
+                stringResource(
+                    if (tipsEnabled) {
+                        R.string.tips_will_appear_next_time_you_open_the_relevant_screens
+                    } else {
+                        R.string.tips_reset_enable_show_tips_to_see_them_again
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp).testTag("settings.tips-reset"),
+            )
+        }
+    }
+}
+
+/** Android only: the reader's "differentiate without colour", which iOS takes from the system (see DECISIONS.md). */
+@Composable
+fun AccessibilitySection(
+    differentiateWithoutColor: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.android_accessibility),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        SwitchRow(
+            label = stringResource(R.string.android_differentiate_without_colour),
+            checked = differentiateWithoutColor,
+            onToggle = onToggle,
+            tag = "settings.differentiate-without-colour",
+        )
+        Text(
+            stringResource(R.string.android_differentiate_without_colour_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+    tag: String,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onToggle)
+            .padding(vertical = 8.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -119,22 +240,13 @@ fun ContextualTranslationSection(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(vertical = 8.dp),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = enabled, enabled = available, role = Role.Switch, onValueChange = onToggle)
-                .padding(vertical = 8.dp)
-                .testTag("settings.cloud-analysis"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.enable_cloud_analysis),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = enabled, onCheckedChange = null, enabled = available)
-        }
+        SwitchRow(
+            label = stringResource(R.string.enable_cloud_analysis),
+            checked = enabled,
+            onToggle = onToggle,
+            tag = "settings.cloud-analysis",
+            enabled = available,
+        )
         Text(
             stringResource(R.string.selected_text_and_bounded_context_are_sent_through_our_286ca01e),
             style = MaterialTheme.typography.bodySmall,

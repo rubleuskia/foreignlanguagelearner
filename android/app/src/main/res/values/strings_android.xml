@@ -34,4 +34,7 @@
     <string name="android_leave_the_round_message">Ответы сохранены. Продолжить раунд можно из словаря.</string>
     <string name="android_leave">Прервать</string>
     <string name="android_stay">Остаться</string>
+    <string name="android_accessibility">Доступность</string>
+    <string name="android_differentiate_without_colour">Различать без цвета</string>
+    <string name="android_differentiate_without_colour_hint">Новые слова и выделения в читалке подчёркиваются, а не только выделяются цветом.</string>
 </resources>

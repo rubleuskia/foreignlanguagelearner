@@ -32,4 +32,7 @@
     <string name="android_leave_the_round_message">Your answers are saved. You can continue the round from the dictionary.</string>
     <string name="android_leave">Leave</string>
     <string name="android_stay">Stay</string>
+    <string name="android_accessibility">Accessibility</string>
+    <string name="android_differentiate_without_colour">Differentiate without colour</string>
+    <string name="android_differentiate_without_colour_hint">New words and selections in the reader are underlined, not only coloured.</string>
 </resources>

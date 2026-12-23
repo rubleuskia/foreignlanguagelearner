@@ -32,4 +32,7 @@
     <string name="android_leave_the_round_message">Odpowiedzi są zapisane. Rundę można kontynuować ze słownika.</string>
     <string name="android_leave">Przerwij</string>
     <string name="android_stay">Zostań</string>
+    <string name="android_accessibility">Dostępność</string>
+    <string name="android_differentiate_without_colour">Rozróżniaj bez koloru</string>
+    <string name="android_differentiate_without_colour_hint">Nowe słowa i zaznaczenia w czytniku są podkreślane, a nie tylko oznaczane kolorem.</string>
 </resources>
