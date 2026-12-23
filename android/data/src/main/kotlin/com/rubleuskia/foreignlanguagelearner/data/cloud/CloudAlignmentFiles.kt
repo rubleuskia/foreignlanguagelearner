@@ -59,35 +59,51 @@ object CloudAlignmentFiles {
     @Throws(CloudAlignmentFilesException::class, IOException::class)
     suspend fun stage(source: ImportSource, audio: Boolean, directory: File): String {
         val extension = source.extension
-        val allowed = if (audio) audioExtensions + "zip" else textExtensions
-        if (extension !in allowed) {
-            throw CloudAlignmentFilesException(
-                if (audio) "Choose MP3, M4A, WAV or an audio ZIP." else "Choose UTF-8 TXT or EPUB.",
-            )
-        }
-        val limit = if (audio) MAXIMUM_BYTES else MAXIMUM_TEXT_BYTES
-        val sizeMessage = if (audio) {
-            "Audio or ZIP must be between 1 byte and 100 MB."
-        } else {
-            "Book text must be between 1 byte and 10 MB."
-        }
+        val rules = if (audio) AUDIO_RULES else TEXT_RULES
+        if (extension !in rules.extensions) throw CloudAlignmentFilesException(rules.formatMessage)
         val known = source.size
-        if (known != null && (known <= 0 || known > limit)) throw CloudAlignmentFilesException(sizeMessage)
+        if (known != null && (known <= 0 || known > rules.limit)) throw CloudAlignmentFilesException(rules.sizeMessage)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create $directory")
         val name = "${UUID.randomUUID().toString().uppercase(Locale.ROOT)}.$extension"
         val target = File(directory, name)
         try {
-            val copied = source.open().use { input -> copy(input, target, limit) }
-            if (copied <= 0) throw CloudAlignmentFilesException(sizeMessage)
-            when (extension) {
-                "zip" -> audioEntries(target)
-                "txt" -> validateText(target)
-                "epub" -> validateEpub(target)
-            }
+            val copied = source.open().use { input -> copy(input, target, rules.limit) }
+            if (copied <= 0) throw CloudAlignmentFilesException(rules.sizeMessage)
+            validateStaged(extension, target)
             return name
-        } catch (error: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             target.delete()
             throw error
+        }
+    }
+
+    /** What a selected audio or text file must satisfy before it is staged. */
+    private class SelectionRules(
+        val extensions: Set<String>,
+        val limit: Long,
+        val formatMessage: String,
+        val sizeMessage: String,
+    )
+
+    private val AUDIO_RULES = SelectionRules(
+        extensions = audioExtensions + "zip",
+        limit = MAXIMUM_BYTES,
+        formatMessage = "Choose MP3, M4A, WAV or an audio ZIP.",
+        sizeMessage = "Audio or ZIP must be between 1 byte and 100 MB.",
+    )
+
+    private val TEXT_RULES = SelectionRules(
+        extensions = textExtensions,
+        limit = MAXIMUM_TEXT_BYTES,
+        formatMessage = "Choose UTF-8 TXT or EPUB.",
+        sizeMessage = "Book text must be between 1 byte and 10 MB.",
+    )
+
+    private fun validateStaged(extension: String, target: File) {
+        when (extension) {
+            "zip" -> audioEntries(target)
+            "txt" -> validateText(target)
+            "epub" -> validateEpub(target)
         }
     }
 
@@ -142,14 +158,7 @@ object CloudAlignmentFiles {
         val tracks = ArrayList<ZipArchiveEntry>()
         for (entry in entries) {
             val path = entry.name.removeSuffix("/")
-            try {
-                BookManifestValidator.validatePath(path)
-            } catch (error: BookManifestException) {
-                throw CloudAlignmentFilesException("Audio ZIP contains unsafe or duplicate paths.").apply { initCause(error) }
-            }
-            if (entry.isUnixSymlink || !seen.add(BookManifestValidator.normalizedCollisionKey(path))) {
-                throw CloudAlignmentFilesException("Audio ZIP contains unsafe or duplicate paths.")
-            }
+            validateEntryPath(entry, path, seen)
             if (entry.isDirectory) continue
             val components = path.split('/')
             if (components.any { it.startsWith(".") || it == "__MACOSX" }) continue
@@ -162,6 +171,19 @@ object CloudAlignmentFiles {
             throw CloudAlignmentFilesException("Choose a ZIP with 1–500 audio tracks.")
         }
         return tracks.sortedWith(BookImportService.naturalPathOrder)
+    }
+
+    private fun validateEntryPath(entry: ZipArchiveEntry, path: String, seen: MutableSet<String>) {
+        try {
+            BookManifestValidator.validatePath(path)
+        } catch (error: BookManifestException) {
+            throw CloudAlignmentFilesException(
+                "Audio ZIP contains unsafe or duplicate paths.",
+            ).apply { initCause(error) }
+        }
+        if (entry.isUnixSymlink || !seen.add(BookManifestValidator.normalizedCollisionKey(path))) {
+            throw CloudAlignmentFilesException("Audio ZIP contains unsafe or duplicate paths.")
+        }
     }
 
     /**
@@ -177,7 +199,11 @@ object CloudAlignmentFiles {
             val textName = "text.${text.substringAfterLast('.', "").lowercase(Locale.ROOT)}"
             File(directory, text).copyTo(File(temporary, textName))
             File(temporary, MANIFEST_NAME).writeText(
-                SwiftJson.encode(Manifest.serializer(), Manifest(SCHEMA_VERSION, names, textName), SwiftJson.Format.compact),
+                SwiftJson.encode(
+                    Manifest.serializer(),
+                    Manifest(SCHEMA_VERSION, names, textName),
+                    SwiftJson.Format.compact,
+                ),
             )
             val output = File(temporary, PACKAGE_NAME)
             ZipArchiveOutputStream(output).use { zip ->

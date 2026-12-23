@@ -79,7 +79,11 @@ class CatalogViewModel @Inject constructor(
         filter,
     ) { catalog, items, local ->
         local.copy(catalog = catalog, items = items)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CatalogUiState(catalog = model.state.value))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        CatalogUiState(catalog = model.state.value),
+    )
 
     init {
         poller.ensureStarted()

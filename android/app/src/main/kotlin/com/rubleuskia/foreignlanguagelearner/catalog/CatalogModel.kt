@@ -203,7 +203,9 @@ class CatalogModel(
         if (book.chapters != null) return book
         if (book.prepared != null) return null
         return try {
-            browser.detail(book.id).also { detail -> _state.update { it.copy(details = it.details + (book.id to detail)) } }
+            browser.detail(
+                book.id,
+            ).also { detail -> _state.update { it.copy(details = it.details + (book.id to detail)) } }
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") error: Exception) {

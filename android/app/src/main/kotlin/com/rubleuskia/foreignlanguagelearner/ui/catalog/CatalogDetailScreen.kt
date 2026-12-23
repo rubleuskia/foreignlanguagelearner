@@ -30,6 +30,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.catalog.PendingImport
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
@@ -46,7 +48,10 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
     val state by viewModel.state.collectAsStateWithLifecycle()
     val book = state.book(id)
     if (book == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.no_books_found)) }
+        Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) { Text(stringResource(R.string.no_books_found)) }
         return
     }
     LaunchedEffect(book.id) { viewModel.loadDetail(book) }
@@ -60,58 +65,55 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
     ) {
         Text(book.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CatalogCard(book, Modifier.width(210.dp)) }
-        book.parentTitle?.let { Text(stringResource(R.string.part_of, it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (book.genres.isNotEmpty()) Text(book.genres.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(R.string.d_chapters, book.chapterCount))
-        when {
-            existing != null -> {
-                OutlinedButton(
-                    onClick = { navController.navigate(Route.BookDetail(existing.id.toString())) },
-                    modifier = Modifier.testTag("catalog.open-book"),
-                ) { Text(stringResource(R.string.open_book)) }
-                if (pending?.job?.state == CloudAlignmentStatus.SUCCEEDED_WITH_REVIEW) ReviewHint()
-            }
-            book.id in state.catalog.downloading -> InlineProgress(stringResource(R.string.downloading_and_verifying))
-            pending != null -> {
-                val job = pending.job
-                Text(localizedMessage(job.statusText).orEmpty(), modifier = Modifier.testTag("catalog.status"))
-                LinearProgressIndicator(progress = { job.progress / PROGRESS_TOTAL }, modifier = Modifier.fillMaxWidth())
-                job.errorCode?.takeIf { it.isNotEmpty() }?.let {
-                    Text(localizedMessage(CloudAlignmentClient.message(it)).orEmpty(), color = MaterialTheme.colorScheme.error)
-                }
-                if (job.succeeded) {
-                    if (job.state == CloudAlignmentStatus.SUCCEEDED_WITH_REVIEW) ReviewHint()
-                    Button(onClick = { viewModel.download(book) }, modifier = Modifier.testTag("catalog.import")) {
-                        Text(stringResource(R.string.download_and_import_book))
-                    }
-                } else if (job.terminal) {
-                    StartButton(book, viewModel)
-                }
-            }
-            book.prepared != null -> Button(onClick = { viewModel.download(book) }, modifier = Modifier.testTag("catalog.import")) {
-                Text(stringResource(R.string.add_to_library))
-            }
-            else -> StartButton(book, viewModel)
+        book.parentTitle?.let {
+            Text(
+                stringResource(R.string.part_of, it),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        if (book.genres.isNotEmpty()) {
+            Text(
+                book.genres.joinToString(" · "),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(stringResource(R.string.d_chapters, book.chapterCount))
+        ImportControls(book, state, existing, pending, navController, viewModel)
         state.catalog.error?.let { Text(localizedMessage(it).orEmpty(), color = MaterialTheme.colorScheme.error) }
         if (book.prepared == null) {
-            TextButton(onClick = { uriHandler.openUri(book.sourceURL) }) { Text(stringResource(R.string.source_wolne_lektury)) }
-            TextButton(onClick = { uriHandler.openUri(LICENSE_URL) }) { Text(stringResource(R.string.license_and_attribution)) }
+            TextButton(
+                onClick = { uriHandler.openUri(book.sourceURL) },
+            ) { Text(stringResource(R.string.source_wolne_lektury)) }
+            TextButton(
+                onClick = { uriHandler.openUri(LICENSE_URL) },
+            ) { Text(stringResource(R.string.license_and_attribution)) }
         }
         detail?.excerpt?.takeIf { it.isNotEmpty() }?.let { excerpt ->
             Text(stringResource(R.string.excerpt), style = MaterialTheme.typography.titleMedium)
-            Text(excerpt, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("catalog.excerpt"))
+            Text(
+                excerpt,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("catalog.excerpt"),
+            )
         }
         detail?.chapters?.forEachIndexed { index, name ->
             Text("${index + 1}. $name", style = MaterialTheme.typography.bodyMedium)
         }
         val children = state.catalog.books.filter { it.parentID == book.id }
         if (children.isNotEmpty()) {
-            Text(stringResource(R.string.works_in_this_collection), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.works_in_this_collection),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
             for (child in children) {
                 Text(
                     child.title,
-                    Modifier.fillMaxWidth().clickable { navController.navigate(Route.CatalogBook(child.id)) }.padding(vertical = 8.dp),
+                    Modifier.fillMaxWidth().clickable {
+                        navController.navigate(
+                            Route.CatalogBook(child.id),
+                        )
+                    }.padding(vertical = 8.dp),
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -119,9 +121,63 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
     }
 }
 
+/** The import state of the book: "Open book", the progress of a request, or the button that starts one. */
+@Composable
+private fun ImportControls(
+    book: CatalogBook,
+    state: CatalogUiState,
+    existing: LearningItemEntity?,
+    pending: PendingImport?,
+    navController: NavController,
+    viewModel: CatalogViewModel,
+) {
+    when {
+        existing != null -> {
+            OutlinedButton(
+                onClick = { navController.navigate(Route.BookDetail(existing.id.toString())) },
+                modifier = Modifier.testTag("catalog.open-book"),
+            ) { Text(stringResource(R.string.open_book)) }
+            if (pending?.job?.state == CloudAlignmentStatus.SUCCEEDED_WITH_REVIEW) ReviewHint()
+        }
+        book.id in state.catalog.downloading -> InlineProgress(stringResource(R.string.downloading_and_verifying))
+        pending != null -> {
+            val job = pending.job
+            Text(localizedMessage(job.statusText).orEmpty(), modifier = Modifier.testTag("catalog.status"))
+            LinearProgressIndicator(
+                progress = { job.progress / PROGRESS_TOTAL },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            job.errorCode?.takeIf { it.isNotEmpty() }?.let {
+                Text(
+                    localizedMessage(CloudAlignmentClient.message(it)).orEmpty(),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (job.succeeded) {
+                if (job.state == CloudAlignmentStatus.SUCCEEDED_WITH_REVIEW) ReviewHint()
+                Button(onClick = { viewModel.download(book) }, modifier = Modifier.testTag("catalog.import")) {
+                    Text(stringResource(R.string.download_and_import_book))
+                }
+            } else if (job.terminal) {
+                StartButton(book, viewModel)
+            }
+        }
+        book.prepared != null -> Button(
+            onClick = { viewModel.download(book) },
+            modifier = Modifier.testTag("catalog.import"),
+        ) {
+            Text(stringResource(R.string.add_to_library))
+        }
+        else -> StartButton(book, viewModel)
+    }
+}
+
 @Composable
 private fun ReviewHint() {
-    Text(stringResource(R.string.listen_to_the_result_and_review_uncertain_word_timings), style = MaterialTheme.typography.bodySmall)
+    Text(
+        stringResource(R.string.listen_to_the_result_and_review_uncertain_word_timings),
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable

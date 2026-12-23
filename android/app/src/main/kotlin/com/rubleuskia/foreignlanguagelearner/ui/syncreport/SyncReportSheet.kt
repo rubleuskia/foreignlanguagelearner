@@ -85,16 +85,27 @@ fun SyncReportForm(
 ) {
     val report = state.report
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp).testTag("sync-report.sheet"),
+        Modifier.fillMaxWidth().verticalScroll(
+            rememberScrollState(),
+        ).padding(horizontal = 20.dp, vertical = 8.dp).testTag("sync-report.sheet"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.report_a_sync_issue), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            stringResource(R.string.report_a_sync_issue),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
         Text(stringResource(R.string.captured_moment), style = MaterialTheme.typography.labelLarge)
         if (report != null) {
             LabeledRow(stringResource(R.string.track), report.track.title)
             LabeledRow(stringResource(R.string.position), formatTime(report.playback.position))
             state.activeText?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                )
             }
         }
         Text(
@@ -126,15 +137,33 @@ fun SyncReportForm(
             maxLines = 6,
             modifier = Modifier.fillMaxWidth().testTag("sync-report.comment"),
         )
-        state.error?.let { Text(localizedMessage(it).orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("sync-report.error")) }
-        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onCancel, enabled = !state.sending, modifier = Modifier.testTag("sync-report.cancel")) {
+        state.error?.let {
+            Text(
+                localizedMessage(it).orEmpty(),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("sync-report.error"),
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onCancel,
+                enabled = !state.sending,
+                modifier = Modifier.testTag("sync-report.cancel"),
+            ) {
                 Text(stringResource(R.string.cancel))
             }
             if (state.sending) {
                 CircularProgressIndicator(Modifier.size(24.dp).padding(start = 8.dp), strokeWidth = 2.dp)
             } else {
-                TextButton(onClick = onSend, enabled = report != null, modifier = Modifier.testTag("sync-report.send")) {
+                TextButton(
+                    onClick = onSend,
+                    enabled = report != null,
+                    modifier = Modifier.testTag("sync-report.send"),
+                ) {
                     Text(stringResource(R.string.send))
                 }
             }
@@ -154,7 +183,13 @@ private fun LabeledRow(label: String, value: String) {
 fun formatTime(seconds: Double): String {
     val total = seconds.toLong().coerceAtLeast(0)
     return if (total >= SECONDS_PER_HOUR) {
-        String.format(Locale.ROOT, "%d:%02d:%02d", total / SECONDS_PER_HOUR, total / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE, total % SECONDS_PER_MINUTE)
+        String.format(
+            Locale.ROOT,
+            "%d:%02d:%02d",
+            total / SECONDS_PER_HOUR,
+            total / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE,
+            total % SECONDS_PER_MINUTE,
+        )
     } else {
         String.format(Locale.ROOT, "%d:%02d", total / SECONDS_PER_MINUTE, total % SECONDS_PER_MINUTE)
     }

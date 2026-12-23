@@ -27,7 +27,12 @@ class CloudAlignmentFilesTest {
 
     @Test fun unsupportedFormatAndOversizeAreRejectedBeforeCopy() = runTest {
         val unsupported = folder.newFile("text.pdf").apply { writeText("text") }
-        assertEquals("Choose UTF-8 TXT or EPUB.", failure { CloudAlignmentFiles.stage(ImportSource.of(unsupported), false, root) })
+        assertEquals(
+            "Choose UTF-8 TXT or EPUB.",
+            failure {
+                CloudAlignmentFiles.stage(ImportSource.of(unsupported), false, root)
+            },
+        )
         val audio = folder.newFile("large.mp3")
         RandomAccessFile(audio, "rw").use { it.setLength(CloudAlignmentFiles.MAXIMUM_BYTES + 1) }
         assertEquals(
@@ -42,7 +47,12 @@ class CloudAlignmentFilesTest {
 
     @Test fun stagedTextMustBeNonemptyUtf8AndAnEpubMustDeclareItsMimetype() = runTest {
         val blank = folder.newFile("blank.txt").apply { writeText("  \n") }
-        assertEquals("Choose a nonempty UTF-8 TXT file.", failure { CloudAlignmentFiles.stage(ImportSource.of(blank), false, root) })
+        assertEquals(
+            "Choose a nonempty UTF-8 TXT file.",
+            failure {
+                CloudAlignmentFiles.stage(ImportSource.of(blank), false, root)
+            },
+        )
         val fake = zip(File(folder.root, "fake.epub"), mapOf("mimetype" to "text/plain".toByteArray()))
         assertEquals("Invalid EPUB file.", failure { CloudAlignmentFiles.stage(ImportSource.of(fake), false, root) })
         val epub = zip(File(folder.root, "book.epub"), mapOf("mimetype" to "application/epub+zip".toByteArray()))
@@ -60,11 +70,23 @@ class CloudAlignmentFilesTest {
             failure { CloudAlignmentFiles.stage(ImportSource.of(mixed), true, root) },
         )
         val empty = zip(File(folder.root, "empty.zip"), mapOf("__MACOSX/._1.mp3" to ByteArray(3)))
-        assertEquals("Choose a ZIP with 1–500 audio tracks.", failure { CloudAlignmentFiles.stage(ImportSource.of(empty), true, root) })
+        assertEquals(
+            "Choose a ZIP with 1–500 audio tracks.",
+            failure {
+                CloudAlignmentFiles.stage(ImportSource.of(empty), true, root)
+            },
+        )
     }
 
     @Test fun packagePreservesNaturalTrackOrderAndTextFormat() = runTest {
-        zip(File(root, "tracks.zip"), mapOf("10.mp3" to "10.mp3".toByteArray(), "2.mp3" to "2.mp3".toByteArray(), "1.mp3" to "1.mp3".toByteArray()))
+        zip(
+            File(root, "tracks.zip"),
+            mapOf(
+                "10.mp3" to "10.mp3".toByteArray(),
+                "2.mp3" to "2.mp3".toByteArray(),
+                "1.mp3" to "1.mp3".toByteArray(),
+            ),
+        )
         File(root, "book.txt").writeText("A long book")
         val result = CloudAlignmentFiles.buildPackage("tracks.zip", "book.txt", root)
         assertTrue(result.bytes > 0)
@@ -75,12 +97,22 @@ class CloudAlignmentFilesTest {
                 listOf("audio-0000.mp3", "audio-0001.mp3", "audio-0002.mp3", "text.txt", "input.json"),
                 output.entries.toList().map { it.name },
             )
-            assertEquals("2.mp3", output.getInputStream(output.getEntry("audio-0001.mp3")).use { it.readBytes() }.decodeToString())
+            assertEquals(
+                "2.mp3",
+                output.getInputStream(output.getEntry("audio-0001.mp3")).use { it.readBytes() }.decodeToString(),
+            )
             val manifest = SwiftJson.decode(
                 CloudAlignmentFiles.Manifest.serializer(),
                 output.getInputStream(output.getEntry("input.json")).use { it.readBytes() }.decodeToString(),
             )
-            assertEquals(CloudAlignmentFiles.Manifest(1, listOf("audio-0000.mp3", "audio-0001.mp3", "audio-0002.mp3"), "text.txt"), manifest)
+            assertEquals(
+                CloudAlignmentFiles.Manifest(
+                    1,
+                    listOf("audio-0000.mp3", "audio-0001.mp3", "audio-0002.mp3"),
+                    "text.txt",
+                ),
+                manifest,
+            )
         }
         assertFalse(root.listFiles().orEmpty().any { it.name.startsWith("building-") })
     }
