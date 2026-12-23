@@ -84,6 +84,7 @@ See [purchases](PURCHASES.md).
 - [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying.
 - [ ] **Recheck the StoreKit tests on a simulator newer than iOS 26.5.** Why: Apple's bug makes `StoreKitPurchaseStoreTests` skip there, so CI does
   not check the StoreKit client.
+
 ### Google Play
 
 Needs the app record and a first uploaded build from [the section below](#google-play-android-app). How it works: [purchases](PURCHASES.md#google-play-flow).

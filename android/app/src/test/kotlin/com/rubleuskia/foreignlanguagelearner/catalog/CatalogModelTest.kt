@@ -210,7 +210,9 @@ class CatalogModelTest {
     @Test fun usedUpCatalogPlacesOpenTheLimitsInsteadOfAnError() = runBlocking {
         val full = object : CatalogBrowsing by FakeBrowser(directory = folder.root) {
             override suspend fun startImport(id: String) = throw LibraryLimitException(LibraryLimit.CATALOG_BOOKS)
-            override suspend fun downloadReady(book: LibraryBook) = throw LibraryLimitException(LibraryLimit.SIGN_IN_REQUIRED)
+            override suspend fun downloadReady(
+                book: LibraryBook,
+            ) = throw LibraryLimitException(LibraryLimit.SIGN_IN_REQUIRED)
         }
         val model = model(full)
         model.start(catalogBook("lalka"))
@@ -218,7 +220,9 @@ class CatalogModelTest {
         assertNull(model.state.value.error)
         model.dismissLimit()
         assertNull(model.state.value.limit)
-        model.download(CatalogBook.ready(LibraryBook(id = "ready", title = "Ready", language = "pl", bytes = 1, sha256 = "a")))
+        model.download(
+            CatalogBook.ready(LibraryBook(id = "ready", title = "Ready", language = "pl", bytes = 1, sha256 = "a")),
+        )
         assertEquals(LibraryLimit.SIGN_IN_REQUIRED, model.state.value.limit)
         assertTrue(model.state.value.downloading.isEmpty())
     }

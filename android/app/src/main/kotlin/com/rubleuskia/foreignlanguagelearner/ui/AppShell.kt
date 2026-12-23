@@ -69,8 +69,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinkViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeReaderScreen
-import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
+import kotlin.reflect.KClass
 
 /** The four tabs of `ContentView.swift`; Exams stay out, as on iOS. */
 enum class MainTab(val route: Any, @StringRes val title: Int, val icon: ImageVector) {

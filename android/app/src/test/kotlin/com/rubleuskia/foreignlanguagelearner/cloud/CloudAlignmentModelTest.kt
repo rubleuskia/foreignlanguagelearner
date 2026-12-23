@@ -109,11 +109,20 @@ class CloudAlignmentModelTest {
 
     @Test fun usedUpHoursOpenTheLimitsInsteadOfAnError() = runBlocking {
         val remote = object : FakeRemote() {
-            override suspend fun create(title: String, language: String, sizeBytes: Long, sha256: String, key: String): CloudAlignmentJob =
+            override suspend fun create(
+                title: String,
+                language: String,
+                sizeBytes: Long,
+                sha256: String,
+                key: String,
+            ): CloudAlignmentJob =
                 throw LibraryLimitException(LibraryLimit.ALIGNMENT_HOURS)
         }
         val model = CloudAlignmentModel(remote, folder.root)
-        model.select(ImportSource.of(folder.newFile("Lalka.mp3").apply { writeBytes(ByteArray(10) { 1 }) }), audio = true)
+        model.select(
+            ImportSource.of(folder.newFile("Lalka.mp3").apply { writeBytes(ByteArray(10) { 1 }) }),
+            audio = true,
+        )
         model.select(ImportSource.of(folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }), audio = false)
         model.upload()
         assertEquals(LibraryLimit.ALIGNMENT_HOURS, model.state.value.limit)

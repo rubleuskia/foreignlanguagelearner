@@ -35,8 +35,8 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.MediaInfo
 import com.rubleuskia.foreignlanguagelearner.data.importing.MediaProbe
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
-import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
@@ -79,9 +79,11 @@ import javax.inject.Provider
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "en")
 class PremiumFlowTest {
-    @get:Rule(order = 0) val folder = TemporaryFolder()
+    @get:Rule(order = 0)
+    val folder = TemporaryFolder()
 
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val store = FakePurchaseStore()
@@ -115,7 +117,11 @@ class PremiumFlowTest {
         override fun vocabulary(): ReadingVocabularyStore = words
         override fun bookImport(): BookImportService = books
         override fun importer(): LibraryBookImporter = modules.importer(
-            database, paths, books, modules.mediaImportService(paths, probe), modules.resourceUpdates(database, paths),
+            database,
+            paths,
+            books,
+            modules.mediaImportService(paths, probe),
+            modules.resourceUpdates(database, paths),
         )
         override fun backup(): LibraryBackupService = error("unused")
     }
