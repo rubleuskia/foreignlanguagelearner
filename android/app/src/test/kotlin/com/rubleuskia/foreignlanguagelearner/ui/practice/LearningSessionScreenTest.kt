@@ -11,6 +11,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import com.rubleuskia.foreignlanguagelearner.data.settings.OnboardingSettings
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.FakeOnboardingController
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +40,10 @@ class LearningSessionScreenTest {
 
     private var now = Instant.parse("2026-10-28T12:00:00Z")
     private lateinit var services: PracticeTestServices
+
+    /** The practice tip is already dismissed; the first test resets it to see the tip once. */
+    private val onboarding =
+        FakeOnboardingController(OnboardingSettings(completed = setOf(OnboardingStep.PRACTICE.key)))
 
     @Before
     fun setUp() {
@@ -75,7 +82,7 @@ class LearningSessionScreenTest {
         compose.setContent {
             ForeignLanguageLearnerTheme {
                 val state by viewModel.state.collectAsState()
-                LearningSessionContent(state, actions)
+                LearningSessionContent(state, actions, onboarding)
             }
         }
     }
@@ -93,8 +100,13 @@ class LearningSessionScreenTest {
     @Test
     fun swipesAnswerTheCardsAndUndoTakesTheLastOneBack() {
         val viewModel = LearningSessionViewModel(services, RecordingPracticeAudio(), null, now = { now })
+        onboarding.reset()
         show(viewModel)
 
+        // "Practise your phrases" sits under the heading once the language has phrases (`RoundStartSheet.swift`).
+        awaitTag("onboarding.practice")
+        compose.onNodeWithTag("onboarding.got-it").performClick()
+        awaitGone("onboarding.practice")
         awaitTag("learn.start")
         compose.onNodeWithTag("practice.ready-count").assertTextContains("2 ready", substring = true)
         compose.onNodeWithTag("learn.start").performClick()
