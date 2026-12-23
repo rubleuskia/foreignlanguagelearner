@@ -145,7 +145,9 @@ dotnet run -c Release --project backend/dotnet/ForeignLanguageLearner.BookWorker
 `catalog-export` is the only AWS call: it saves the active catalog generation once. `catalog-align` then works
 offline, in `--ids` order when given, and writes `results/<book id>/book.book.zip` with `result.json` (source
 version, review flag, bytes, SHA-256, seconds) and one line per event to `results/log.jsonl`. The archive is
-written last, so a rerun skips finished books and retries failed ones. Parallel model processes split the CPU
+written last, so a rerun skips finished books and retries failed ones. Every failure, of alignment or of
+publishing, is also appended to `results/failures.jsonl` (stage, book, error, time): the list to work through
+once the run is over. Entries stay; a book that later succeeds has its archive or `published.json`. Parallel model processes split the CPU
 threads equally.
 
 Measured on 2026-12-23 on an Apple M5 Pro (18 cores, 24 GB), CPU inference, Whisper base: a 25-minute book took
