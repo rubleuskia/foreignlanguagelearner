@@ -1,9 +1,12 @@
 package com.rubleuskia.foreignlanguagelearner.core.text
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 
 class GraphemeBoundariesTests {
     private fun clusters(text: String): List<String> {
@@ -17,15 +20,21 @@ class GraphemeBoundariesTests {
         return result
     }
 
-    @Test
-    fun testClustersMatchSwiftCharacters() {
+    @TestFactory
+    fun testClustersMatchSwiftCharacters(): List<DynamicTest> {
         val family = "👨‍👩‍👧‍👦"
-        assertEquals(listOf("A", family, "B"), clusters("A${family}B"))
-        assertEquals(listOf("e\u0301", "x"), clusters("e\u0301x"))
-        assertEquals(listOf("👍🏽", "🇵🇱", "🇷🇺", "a"), clusters("👍🏽🇵🇱🇷🇺a"))
-        assertEquals(listOf("\r\n", "a", "\n"), clusters("\r\na\n"))
-        assertEquals(listOf("❤️", "z"), clusters("❤️z"))
-        assertEquals(listOf("ż", "ó", "ł", "ć"), clusters("żółć"))
+        return TestCases.of(
+            "testClustersMatchSwiftCharacters",
+            listOf(
+                "A${family}B" to listOf("A", family, "B"),
+                "e\u0301x" to listOf("e\u0301", "x"),
+                "👍🏽🇵🇱🇷🇺a" to listOf("👍🏽", "🇵🇱", "🇷🇺", "a"),
+                "\r\na\n" to listOf("\r\n", "a", "\n"),
+                "❤️z" to listOf("❤️", "z"),
+                "żółć" to listOf("ż", "ó", "ł", "ć"),
+            ),
+            label = { it.first },
+        ) { (text, expected) -> assertEquals(expected, clusters(text)) }
     }
 
     @Test

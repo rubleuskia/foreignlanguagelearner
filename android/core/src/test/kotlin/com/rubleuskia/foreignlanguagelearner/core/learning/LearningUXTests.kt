@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.learning
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSourceResolver
 import com.rubleuskia.foreignlanguagelearner.core.audio.TestAudioEnvironment
 import com.rubleuskia.foreignlanguagelearner.core.audio.entry
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -275,32 +277,34 @@ class LearningUXTests {
         assertEquals(choices.size, choices.toSet().size)
     }
 
-    @Test
-    fun testUndoRestoresRightAndWrongIncludingRoundCompletion() {
-        for (right in listOf(true, false)) {
-            val entry = trainingEntry(level = 3)
-            val before = LearningRoundState.start(LearningRoundSelection.FIVE, listOf(entry.id))
-            var round =
-                checkNotNull(answer(entry, before, right = right, presentationID = before.currentPresentationID))
-            val now = Instant.now()
-            val undo = LearningAnswerUndo(
-                entryID = entry.id,
-                previousLevel = 3,
-                savedLevel = entry.learningLevel,
-                previousRound = before,
-                answeredRound = round,
-                expiresAt = now.plusSeconds(3),
-            )
-            round = checkNotNull(undo.restore(entry, round, now) {})
-            assertEquals(3, entry.learningLevel)
-            assertEquals(before.pendingIDs, round.pendingIDs)
-            assertEquals(emptyList<UUID>(), round.completedIDs)
-            assertEquals(0, round.wrongAttemptCount)
-            assertFalse(round.isComplete)
-            assertTrue(round.hasValidPartition)
-            assertNotEquals(before.currentPresentationID, round.currentPresentationID)
-            assertNull(undo.restore(entry, round, now) {})
-        }
+    @TestFactory
+    fun testUndoRestoresRightAndWrongIncludingRoundCompletion() = TestCases.of(
+        "testUndoRestoresRightAndWrongIncludingRoundCompletion",
+        listOf(true, false),
+        label = { if (it) "right answer" else "wrong answer" },
+    ) { right ->
+        val entry = trainingEntry(level = 3)
+        val before = LearningRoundState.start(LearningRoundSelection.FIVE, listOf(entry.id))
+        var round =
+            checkNotNull(answer(entry, before, right = right, presentationID = before.currentPresentationID))
+        val now = Instant.now()
+        val undo = LearningAnswerUndo(
+            entryID = entry.id,
+            previousLevel = 3,
+            savedLevel = entry.learningLevel,
+            previousRound = before,
+            answeredRound = round,
+            expiresAt = now.plusSeconds(3),
+        )
+        round = checkNotNull(undo.restore(entry, round, now) {})
+        assertEquals(3, entry.learningLevel)
+        assertEquals(before.pendingIDs, round.pendingIDs)
+        assertEquals(emptyList<UUID>(), round.completedIDs)
+        assertEquals(0, round.wrongAttemptCount)
+        assertFalse(round.isComplete)
+        assertTrue(round.hasValidPartition)
+        assertNotEquals(before.currentPresentationID, round.currentPresentationID)
+        assertNull(undo.restore(entry, round, now) {})
     }
 
     @Test

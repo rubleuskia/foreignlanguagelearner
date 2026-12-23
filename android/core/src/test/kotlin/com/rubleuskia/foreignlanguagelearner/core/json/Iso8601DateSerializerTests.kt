@@ -1,10 +1,12 @@
 package com.rubleuskia.foreignlanguagelearner.core.json
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.time.Instant
 
 class Iso8601DateSerializerTests {
@@ -37,17 +39,18 @@ class Iso8601DateSerializerTests {
         )
     }
 
-    @Test
-    fun testRejectsOtherShapes() {
-        for (text in listOf(
+    @TestFactory
+    fun testRejectsOtherShapes() = TestCases.of(
+        "testRejectsOtherShapes",
+        listOf(
             "1970-01-01 00:01:40Z",
             "1970-01-01T00:01:40",
             "1970-01-01T00:01:40.1234567Z",
             "1970-13-01T00:01:40Z",
             "",
-        )) {
-            assertNull(Iso8601DateSerializer.parseOrNull(text), text)
-            assertThrows(SerializationException::class.java) { Iso8601DateSerializer.parse(text) }
-        }
+        ),
+    ) { text ->
+        assertNull(Iso8601DateSerializer.parseOrNull(text), text)
+        assertThrows(SerializationException::class.java) { Iso8601DateSerializer.parse(text) }
     }
 }

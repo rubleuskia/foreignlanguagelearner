@@ -1,12 +1,15 @@
 package com.rubleuskia.foreignlanguagelearner.core.book
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 
 /** The listing checks of the iOS supplement tests; extraction itself belongs to the phase 2 import service. */
 class BookPackageSupplementTests {
@@ -30,54 +33,53 @@ class BookPackageSupplementTests {
         (listOf("manifest.json" to 300L, "transcript.txt" to 14L, "chapter.wav" to 16_000L) + extra)
             .map { BookArchiveEntry(it.first, BookArchiveEntry.Type.FILE, it.second) }
 
-    @Test
-    fun testCatalogResourcesSurvivePrepareRetryAndLibraryMove() {
-        for (includeEPUB in listOf(false, true)) {
-            val listing = if (includeEPUB) {
-                entries(
-                    "provenance.json" to 120L,
-                    "source.epub" to 50L,
-                )
-            } else {
-                entries("provenance.json" to 120L)
-            }
-            BookArchiveValidation.validateEntries(listing)
-            BookArchiveValidation.validateSupplements(listing)
-            assertNull(BookArchiveValidation.unreferencedFile(listing, manifest))
-            assertEquals(0, listing.count { BookArchiveValidation.isSystemMetadata(it.path) })
+    @TestFactory
+    fun testCatalogResourcesSurvivePrepareRetryAndLibraryMove() = TestCases.of(
+        "testCatalogResourcesSurvivePrepareRetryAndLibraryMove",
+        listOf(false, true),
+        label = { if (it) "with source.epub" else "provenance only" },
+    ) { includeEPUB ->
+        val listing = if (includeEPUB) {
+            entries("provenance.json" to 120L, "source.epub" to 50L)
+        } else {
+            entries("provenance.json" to 120L)
         }
+        BookArchiveValidation.validateEntries(listing)
+        BookArchiveValidation.validateSupplements(listing)
+        assertNull(BookArchiveValidation.unreferencedFile(listing, manifest))
+        assertEquals(0, listing.count { BookArchiveValidation.isSystemMetadata(it.path) })
     }
 
-    @Test
-    fun testUnknownFilesAndNestedSupplementNamesAreStillRejected() {
-        for (path in listOf("notes.json", "nested/provenance.json", "nested/source.epub")) {
+    @TestFactory
+    fun testUnknownFilesAndNestedSupplementNamesAreStillRejected(): List<DynamicTest> {
+        val name = "testUnknownFilesAndNestedSupplementNamesAreStillRejected"
+        return TestCases.of(name, listOf("notes.json", "nested/provenance.json", "nested/source.epub")) { path ->
             val listing = entries(path to 20L)
-            assertEquals(
-                path,
-                BookArchiveValidation.unreferencedFile(listing, manifest),
-                "Unreferenced file accepted: $path",
-            )
-        }
-        assertNull(
-            BookArchiveValidation.unreferencedFile(
-                entries("cover.jpg" to 10L, "__MACOSX/x" to 1L, ".DS_Store" to 1L),
-                manifest,
-            ),
+            assertEquals(path, BookArchiveValidation.unreferencedFile(listing, manifest), "Unreferenced file accepted: $path")
+        } + TestCases.named(
+            name,
+            "cover and system metadata are not unreferenced" to {
+                assertNull(
+                    BookArchiveValidation.unreferencedFile(
+                        entries("cover.jpg" to 10L, "__MACOSX/x" to 1L, ".DS_Store" to 1L),
+                        manifest,
+                    ),
+                )
+            },
         )
     }
 
-    @Test
-    fun testOversizedSupplementsAreRejectedBeforeAudioProcessing() {
-        for ((path, maximum) in listOf("provenance.json" to 2_000_000L, "source.epub" to 10_000_000L)) {
-            val error = assertThrows(BookImportException::class.java) {
-                BookArchiveValidation.validateSupplements(entries(path to maximum + 1))
-            }
-            assertTrue(
-                error.message!!.contains("Package resource $path exceeds its $maximum-byte limit"),
-                error.message,
-            )
-            BookArchiveValidation.validateSupplements(entries(path to maximum))
+    @TestFactory
+    fun testOversizedSupplementsAreRejectedBeforeAudioProcessing() = TestCases.of(
+        "testOversizedSupplementsAreRejectedBeforeAudioProcessing",
+        listOf("provenance.json" to 2_000_000L, "source.epub" to 10_000_000L),
+        label = { it.first },
+    ) { (path, maximum) ->
+        val error = assertThrows(BookImportException::class.java) {
+            BookArchiveValidation.validateSupplements(entries(path to maximum + 1))
         }
+        assertTrue(error.message!!.contains("Package resource $path exceeds its $maximum-byte limit"), error.message)
+        BookArchiveValidation.validateSupplements(entries(path to maximum))
     }
 
     @Test

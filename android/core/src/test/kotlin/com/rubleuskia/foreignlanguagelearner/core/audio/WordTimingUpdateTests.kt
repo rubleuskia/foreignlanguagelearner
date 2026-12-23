@@ -1,11 +1,14 @@
 package com.rubleuskia.foreignlanguagelearner.core.audio
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 
 /** The resolver half of the iOS word-timing update tests; the archive update itself is a phase 2 service. */
 class WordTimingUpdateTests {
@@ -59,8 +62,8 @@ class WordTimingUpdateTests {
         )
     }
 
-    @Test
-    fun testInvalidManualRangesNeverFallBackToAutomaticPlayback() {
+    @TestFactory
+    fun testInvalidManualRangesNeverFallBackToAutomaticPlayback(): List<DynamicTest> {
         val environment = environment()
         val base = entry("two", item, segmentIndex = 0, audioStart = 0.0, audioEnd = 2.0, sourceTrackID = "001")
         val cases: List<Pair<Double?, Double?>> = listOf(
@@ -73,7 +76,11 @@ class WordTimingUpdateTests {
             Double.NaN to 1.0,
             0.0 to Double.POSITIVE_INFINITY,
         )
-        for ((start, end) in cases) {
+        return TestCases.of(
+            "testInvalidManualRangesNeverFallBackToAutomaticPlayback",
+            cases,
+            label = { "${it.first}..${it.second}" },
+        ) { (start, end) ->
             val entry = base.copy(manualAudioStart = start, manualAudioEnd = end)
             assertNull(PhraseAudioSourceResolver.resolve(entry, listOf(item), environment))
         }

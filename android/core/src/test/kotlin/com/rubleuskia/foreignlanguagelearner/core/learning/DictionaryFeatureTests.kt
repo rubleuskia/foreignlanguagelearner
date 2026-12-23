@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.learning
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftDate
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
@@ -11,7 +12,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.util.UUID
 
 /** The pure parts of the iOS `DictionaryFeatureTests`; the SwiftData, translation and backup scenarios live in phase 2 and item 9. */
@@ -93,14 +96,21 @@ class DictionaryFeatureTests {
         assertFalse(entry.isLearningEligible)
     }
 
-    @Test
-    fun testSupportedLanguageRegionalGroupingAndHistoricalIdentity() {
-        assertEquals(listOf("en", "fr", "es", "de", "it", "pl"), SourceLanguage.supportedCodes)
-        for ((input, expected) in listOf(" EN_us " to "en", "fr-CA" to "fr", "PL_pl" to "pl", "pt-BR" to "pt-br")) {
-            assertEquals(expected, SourceLanguage.canonical(input))
-        }
-        assertFalse(SourceLanguage.isSupported("pt-BR"))
-        assertTrue(SourceLanguage.groups(listOf("pt-BR")).any { it.code == "pt-br" })
+    @TestFactory
+    fun testSupportedLanguageRegionalGroupingAndHistoricalIdentity(): List<DynamicTest> {
+        val name = "testSupportedLanguageRegionalGroupingAndHistoricalIdentity"
+        return TestCases.named(
+            name,
+            "supported codes" to { assertEquals(listOf("en", "fr", "es", "de", "it", "pl"), SourceLanguage.supportedCodes) },
+            "pt-BR stays a historical group" to {
+                assertFalse(SourceLanguage.isSupported("pt-BR"))
+                assertTrue(SourceLanguage.groups(listOf("pt-BR")).any { it.code == "pt-br" })
+            },
+        ) + TestCases.of(
+            name,
+            listOf(" EN_us " to "en", "fr-CA" to "fr", "PL_pl" to "pl", "pt-BR" to "pt-br"),
+            label = { "'${it.first}' -> ${it.second}" },
+        ) { (input, expected) -> assertEquals(expected, SourceLanguage.canonical(input)) }
     }
 
     @Test
@@ -118,8 +128,8 @@ class DictionaryFeatureTests {
         )
     }
 
-    @Test
-    fun testTwoTenEntryGroupsUsePersistedEntryLanguageAndSeparatePracticePools() {
+    @TestFactory
+    fun testTwoTenEntryGroupsUsePersistedEntryLanguageAndSeparatePracticePools(): List<DynamicTest> {
         val entries = List(20) { index ->
             FakeLearningEntry(
                 text = "same phrase ${index % 10}",
@@ -128,13 +138,13 @@ class DictionaryFeatureTests {
                 levelChangedAt = SwiftDate.DISTANT_PAST,
             )
         }
-        for (language in listOf("en", "pl")) {
+        val name = "testTwoTenEntryGroupsUsePersistedEntryLanguageAndSeparatePracticePools"
+        return TestCases.of(name, listOf("en", "pl")) { language ->
             val scoped = LearningEntries.inLanguage(entries, language)
             assertEquals(10, scoped.size)
             assertEquals(10, LearningRoundPool.entries(scoped).size)
             assertTrue(scoped.all { SourceLanguage.canonical(it.sourceLanguageCode) == language })
-        }
-        assertTrue(LearningEntries.inLanguage(entries, "it").isEmpty())
+        } + TestCases.named(name, "no Italian entries" to { assertTrue(LearningEntries.inLanguage(entries, "it").isEmpty()) })
     }
 
     @Test

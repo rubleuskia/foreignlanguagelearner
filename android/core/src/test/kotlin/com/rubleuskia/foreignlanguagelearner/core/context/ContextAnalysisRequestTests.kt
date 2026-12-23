@@ -1,12 +1,15 @@
 package com.rubleuskia.foreignlanguagelearner.core.context
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionContext
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.util.UUID
 
 class ContextAnalysisRequestTests {
@@ -34,25 +37,36 @@ class ContextAnalysisRequestTests {
         assertEquals("zamek", castle.selectedText)
     }
 
-    @Test
-    fun testRejectsMissingNegativeNotFoundAndOverflowingRanges() {
-        assertEquals(
-            ContextAnalysisError.INVALID_CONTEXT,
-            assertThrows(ContextAnalysisException::class.java) { build(null, "a") }.error,
+    @TestFactory
+    fun testRejectsMissingNegativeNotFoundAndOverflowingRanges(): List<DynamicTest> {
+        val name = "testRejectsMissingNegativeNotFoundAndOverflowingRanges"
+        return TestCases.named(
+            name,
+            "missing context" to {
+                assertEquals(
+                    ContextAnalysisError.INVALID_CONTEXT,
+                    assertThrows(ContextAnalysisException::class.java) { build(null, "a") }.error,
+                )
+            },
+        ) + invalidCases(
+            name,
+            Triple("abc", "a", Utf16Range(-1, 1)),
+            Triple("abc", "a", Utf16Range(Utf16Range.NOT_FOUND, 1)),
+            Triple("abc", "a", Utf16Range(2, 2)),
+            Triple("abc", "a", Utf16Range(Int.MAX_VALUE - 1, 4)),
+            Triple("abc", "", Utf16Range(0, 0)),
         )
-        assertInvalid("abc", "a", Utf16Range(-1, 1))
-        assertInvalid("abc", "a", Utf16Range(Utf16Range.NOT_FOUND, 1))
-        assertInvalid("abc", "a", Utf16Range(2, 2))
-        assertInvalid("abc", "a", Utf16Range(Int.MAX_VALUE - 1, 4))
-        assertInvalid("abc", "", Utf16Range(0, 0))
     }
 
-    @Test
-    fun testRejectsRangesInsideSurrogateCombiningAndZWJGraphemes() {
-        assertInvalid("A😀B", "😀", Utf16Range(1, 1))
-        assertInvalid("Ae\u0301B", "e", Utf16Range(1, 1))
+    @TestFactory
+    fun testRejectsRangesInsideSurrogateCombiningAndZWJGraphemes(): List<DynamicTest> {
         val family = "👨‍👩‍👧‍👦"
-        assertInvalid("A${family}B", family, Utf16Range(1, 2))
+        return invalidCases(
+            "testRejectsRangesInsideSurrogateCombiningAndZWJGraphemes",
+            Triple("A😀B", "😀", Utf16Range(1, 1)),
+            Triple("Ae\u0301B", "e", Utf16Range(1, 1)),
+            Triple("A${family}B", family, Utf16Range(1, 2)),
+        )
     }
 
     @Test
@@ -194,6 +208,11 @@ class ContextAnalysisRequestTests {
             translationOnly = translationOnly,
         ),
     )
+
+    private fun invalidCases(name: String, vararg cases: Triple<String, String, Utf16Range>): List<DynamicTest> =
+        TestCases.of(name, cases.toList(), label = { "'${it.first}' ${it.third}" }) { (text, expected, range) ->
+            assertInvalid(text, expected, range)
+        }
 
     private fun assertInvalid(text: String, expected: String, range: Utf16Range) {
         val error = assertThrows(ContextAnalysisException::class.java, { build(text, expected, range) }, "$text $range")

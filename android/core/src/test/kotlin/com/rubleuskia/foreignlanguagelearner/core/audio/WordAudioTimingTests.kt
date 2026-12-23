@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.audio
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestException
 import com.rubleuskia.foreignlanguagelearner.core.book.BookTextNormalization
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
@@ -13,7 +14,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.util.UUID
 
 class WordAudioTimingTests {
@@ -239,8 +242,8 @@ class WordAudioTimingTests {
         assertEquals(1.0..8.0, PhraseAudioTiming.range(selection, aligned(2.0), duration = 8.0))
     }
 
-    @Test
-    fun testRejectsWrongTrackTextInvalidTimesAndMissingTokens() {
+    @TestFactory
+    fun testRejectsWrongTrackTextInvalidTimesAndMissingTokens(): List<DynamicTest> {
         val raw = TranscriptDocument(segments = listOf(TranscriptSegment(start = 0.0, end = 4.0, text = "one two")))
         fun file(
             track: String = "a",
@@ -254,14 +257,21 @@ class WordAudioTimingTests {
             words = words,
         )
         val valid = listOf(WordAudioTimingFile.Word("one", 0.0, 1.0), WordAudioTimingFile.Word("two", 1.0, 2.0))
-        assertThrows(BookManifestException::class.java) { file(track = "b", words = valid).applying(raw, "a", 4.0) }
-        assertThrows(
-            BookManifestException::class.java,
-        ) { file(hash = audioHash, words = valid).applying(raw, "a", 4.0) }
-        assertThrows(BookManifestException::class.java) { file(words = valid.take(1)).applying(raw, "a", 4.0) }
-        for ((start, end) in listOf(-1.0 to 1.0, 2.0 to 1.0, 1.0 to 5.0, Double.NaN to 2.0, 0.5 to 2.0)) {
-            val words = listOf(valid[0], WordAudioTimingFile.Word("two", start, end))
-            assertThrows(BookManifestException::class.java) { file(words = words).applying(raw, "a", 4.0) }
+        val name = "testRejectsWrongTrackTextInvalidTimesAndMissingTokens"
+        fun rejects(timing: WordAudioTimingFile) {
+            assertThrows(BookManifestException::class.java) { timing.applying(raw, "a", 4.0) }
+        }
+        return TestCases.named(
+            name,
+            "wrong track" to { rejects(file(track = "b", words = valid)) },
+            "wrong text hash" to { rejects(file(hash = audioHash, words = valid)) },
+            "missing token" to { rejects(file(words = valid.take(1))) },
+        ) + TestCases.of(
+            name,
+            listOf(-1.0 to 1.0, 2.0 to 1.0, 1.0 to 5.0, Double.NaN to 2.0, 0.5 to 2.0),
+            label = { "${it.first}..${it.second}" },
+        ) { (start, end) ->
+            rejects(file(words = listOf(valid[0], WordAudioTimingFile.Word("two", start, end))))
         }
     }
 
