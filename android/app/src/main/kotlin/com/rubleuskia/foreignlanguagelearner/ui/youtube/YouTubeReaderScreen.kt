@@ -1,0 +1,235 @@
+package com.rubleuskia.foreignlanguagelearner.ui.youtube
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionDock
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
+import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
+import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+
+/**
+ * `YouTubeReaderView`: the iframe player, the hints for a blocked autoplay or a player error, the play/pause and
+ * ±10 s bar with the resource menu, and the vertical transcript following the active cue. Selecting pauses the
+ * video; the dock's dictionary buttons go through [YouTubeDictionaryActions].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderViewModel = hiltViewModel()) {
+    val content by viewModel.content.collectAsStateWithLifecycle()
+    val playback by produceState<YouTubePlayback?>(null, viewModel) { value = viewModel.playback() }
+    val selection = remember { ReaderSelectionModel() }
+    val current = content
+    val player = playback
+    Column(Modifier.fillMaxSize().testTag("youtube.reader")) {
+        TopAppBar(
+            title = {
+                Text(
+                    current?.item?.title.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("reader.title"),
+                )
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            navigationIcon = {
+                IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.testTag("nav.back")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                }
+            },
+            actions = {
+                current?.item?.let { item ->
+                    YouTubeResourceMenu(
+                        item = item,
+                        onUpdateSubtitles = {
+                            viewModel.leave()
+                            navController.navigate(Route.YouTubeImport(replacingItemID = item.id.toString()))
+                        },
+                    )
+                }
+            },
+        )
+        if (current != null && player != null) {
+            ReaderBody(current, player, selection, viewModel)
+        }
+    }
+    ReaderLifecycle(viewModel)
+    LaunchedEffect(current?.item?.resourceRevision) { selection.reset() }
+}
+
+@Composable
+private fun ReaderBody(
+    content: YouTubeReaderContent,
+    playback: YouTubePlayback,
+    selection: ReaderSelectionModel,
+    viewModel: YouTubeReaderViewModel,
+) {
+    val state by playback.state.collectAsStateWithLifecycle()
+    val item = content.item
+    val videoID = item.youtubeVideoID ?: return
+    var following by remember(content) { mutableStateOf(true) }
+    var followGeneration by remember(content) { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    YouTubePlayerView(videoID, item.lastPosition, playback, Modifier.fillMaxWidth().height(PLAYER_HEIGHT))
+    localizedMessage(state.error)?.let { message ->
+        Text(
+            message,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("youtube.player-error"),
+        )
+    }
+    if (state.autoplayBlocked) {
+        Text(
+            stringResource(R.string.tap_play_in_the_video_to_continue_from_your_saved_position),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("youtube.autoplay-hint"),
+        )
+    }
+    PlaybackBar(state.isPlaying, playback)
+    Box(Modifier.fillMaxSize()) {
+        VerticalTranscript(
+            text = content.text,
+            vocabulary = ReaderVocabulary(language = item.sourceLanguageCode),
+            activeCue = content.document.activeSegment(state.position),
+            following = following,
+            followGeneration = followGeneration,
+            onFollowingChanged = { following = it },
+            onFollowAudio = {
+                following = true
+                followGeneration += 1
+            },
+            initialReadingOffset = item.readingCharacterOffset,
+            onReadingOffsetChanged = viewModel::saveReadingOffset,
+            selectionClearGeneration = selection.clearGeneration,
+            onSelectionChange = selection::update,
+            onSelectionBegan = {
+                playback.pause()
+                following = false
+            },
+        )
+        selection.selection?.let { selected ->
+            val dictionary = viewModel.dictionary
+            ReaderSelectionDock(
+                selection = selected,
+                quickTranslation = dictionary.quickTranslation(item, selected),
+                inDictionary = dictionary.isInDictionary(item, selected),
+                canAdd = dictionary.isAvailable(item),
+                canExplain = dictionary.isAvailable(item),
+                audio = null as DockAudioState?,
+                onAdd = { dictionary.add(item, selected) },
+                onExplain = { dictionary.explain(item, selected) },
+                onListen = {},
+                onSentence = { dictionary.sentence(item, selected) },
+                onCopy = { copy(context, selected.text) },
+                onClose = selection::clear,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaybackBar(isPlaying: Boolean, playback: YouTubePlayback) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("youtube.bar"),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = { playback.seekBy(-SEEK_SECONDS) }, modifier = Modifier.testTag("player.back")) {
+            Icon(Icons.Filled.Replay10, contentDescription = stringResource(R.string.back_10_seconds))
+        }
+        IconButton(
+            onClick = { if (isPlaying) playback.pause() else playback.play() },
+            modifier = Modifier.testTag("player.play"),
+        ) {
+            Icon(
+                if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+            )
+        }
+        IconButton(onClick = { playback.seekBy(SEEK_SECONDS) }, modifier = Modifier.testTag("player.forward")) {
+            Icon(Icons.Filled.Forward10, contentDescription = stringResource(R.string.forward_10_seconds))
+        }
+    }
+}
+
+/** Reading time counts while the screen is on; leaving the foreground or the screen saves the position and pauses. */
+@Composable
+private fun ReaderLifecycle(viewModel: YouTubeReaderViewModel) {
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.startReading()
+                Lifecycle.Event.ON_STOP -> {
+                    viewModel.leave()
+                    viewModel.stopReading()
+                }
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            viewModel.leave()
+            viewModel.stopReading()
+        }
+    }
+}
+
+private fun copy(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
+}
+
+private val PLAYER_HEIGHT = 220.dp
+private const val SEEK_SECONDS = 10

@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.library.LibraryStartup
 import com.rubleuskia.foreignlanguagelearner.locale.InterfaceLocale
 import com.rubleuskia.foreignlanguagelearner.ui.AppShell
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinks
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
@@ -26,6 +28,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var libraryStartup: LibraryStartup
 
+    @Inject
+    lateinit var youtubeLinks: YouTubeIncomingLinks
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -38,11 +43,19 @@ class MainActivity : AppCompatActivity() {
         // A recreated activity (locale change, rotation) keeps the data the test already acted on: seed on a fresh launch only.
         if (savedInstanceState == null) seedFixtures()
         libraryStartup.start()
+        // A YouTube link shared to the app or opened with it goes to the import screen (the share-intent path).
+        if (savedInstanceState == null) youtubeLinks.accept(intent)
         setContent {
             ForeignLanguageLearnerTheme {
                 AppShell()
             }
         }
+    }
+
+    /** `singleTask`: a link shared while the app runs arrives here instead of a new activity. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        youtubeLinks.accept(intent)
     }
 
     /** UI tests replace the guest's data before the first frame; the wait is a few milliseconds on an empty profile. */

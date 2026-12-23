@@ -20,6 +20,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +55,9 @@ import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
+import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
+import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinkViewModel
+import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeReaderScreen
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 
@@ -121,6 +125,13 @@ object Route {
     /** Listening practice (phase 6). */
     @Serializable
     data object Listening
+    /** The YouTube import: a shared or pasted [url], or the subtitle replacement of [replacingItemID]. */
+    @Serializable
+    data class YouTubeImport(val url: String? = null, val replacingItemID: String? = null)
+
+    /** The YouTube reader: the iframe player over the item's captured transcript. */
+    @Serializable
+    data class YouTubeReader(val itemID: String)
 }
 
 /** The screens that are not tabs: their titles and whether a back arrow replaces the tab bar's context. */
@@ -145,6 +156,15 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     currentTab != null -> ScreenChrome(currentTab.title, isTab = true)
     destination == null -> ScreenChrome(R.string.library, isTab = true)
     else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
+    destination.hasRoute(Route.Settings::class) -> ScreenChrome(R.string.settings)
+    destination.hasRoute(Route.Account::class) -> ScreenChrome(R.string.account)
+    destination.hasRoute(Route.BookDetail::class) -> ScreenChrome(R.string.about_book)
+    destination.hasRoute(Route.BookFiles::class) -> ScreenChrome(R.string.book_files)
+    destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
+    destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
+    destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
+    destination.hasRoute(Route.YouTubeImport::class) -> ScreenChrome(R.string.import_youtube)
+    else -> ScreenChrome(R.string.book)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -163,6 +183,15 @@ fun AppShell() {
     val inWizard = destination?.hasRoute(Route.ImportWizard::class) == true ||
         destination?.hasRoute(Route.LegacyImport::class) == true ||
         destination?.hasRoute(Route.Reader::class) == true
+        destination?.hasRoute(Route.YouTubeReader::class) == true
+    // A YouTube link shared to the app opens the import screen on it (plan 4.2).
+    val incomingLinks = hiltViewModel<YouTubeIncomingLinkViewModel>().links
+    val incomingLink by incomingLinks.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(incomingLink) {
+        val url = incomingLink ?: return@LaunchedEffect
+        incomingLinks.clear()
+        navController.navigate(Route.YouTubeImport(url = url)) { launchSingleTop = true }
+    }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -247,6 +276,9 @@ fun AppShell() {
                 composable<Route.Practice> { PracticeScreen() }
                 composable<Route.Listening> { ListeningScreen() }
                 composable<Route.Reader> { ReaderScreen(navController) }
+                composable<Route.Reader> { ReaderStubScreen() }
+                composable<Route.YouTubeImport> { YouTubeImportScreen(navController) }
+                composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }
             }
         }
     }

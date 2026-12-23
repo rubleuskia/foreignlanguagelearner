@@ -26,4 +26,6 @@
     <string name="android_language_downloaded">Język pobrany</string>
     <string name="android_wifi_only">Tylko przez Wi-Fi</string>
     <string name="android_no_pack_for_this_language_pair">Brak pakietu tłumaczeń dla tej pary języków na tym urządzeniu. Wpisz własne tłumaczenie.</string>
+    <string name="android_subtitle_segments">%1$d segmentów napisów</string>
+    <string name="android_youtube_share_hint">Możesz też otworzyć film w przeglądarce, włączyć napisy i udostępnić link do Language Learner.</string>
 </resources>
