@@ -136,8 +136,10 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Size the API for a public catalog.** The API stage allows 2 requests per second (burst 4) and the operator Lambda 2
   concurrent executions, set for one operator. One full catalog load is about 16 pages, so several learners at once get
   429. Raise the limits or serve the catalog from a cache, and measure download traffic.
-- [ ] **Cap cloud imports by ordinary accounts.** Each account may queue imports of catalog books that are not aligned yet,
-  which starts Fargate. Finish the bulk alignment or add a daily cap before opening sign-in to the public.
+- [ ] **Offer only prepared catalog books.** Catalog books are published already aligned (decision of 2026-12-23), but the
+  code does not enforce it yet: an ordinary account's import of an unprepared book still queues a job and starts Fargate.
+  Finish and publish the [local bulk alignment](CATALOG.md#local-bulk-alignment), then hide unprepared books from ordinary
+  accounts and refuse their import on the server. No spending cap on catalog imports is needed after that.
 - [ ] **Enforce book limits on Android.** The Android app does not ask for own-book places yet and does not show the limits.
 - [ ] Paid service, if it ships in the first release: there is no paid service in the code any more
   (the unreleased subscription backend was removed). Design it anew on the shared account backend:

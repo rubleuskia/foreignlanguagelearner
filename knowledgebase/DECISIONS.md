@@ -2129,7 +2129,7 @@ the same backend. Sign in with Apple will be added to the same Cognito pool.
 Aligning the whole Wolne Lektury catalog (about 1800 hours of audio) is a one-off bulk job. It runs on a
 development Mac through `BookWorker catalog-align`, not through the Fargate queue: the same pipeline and archive
 format, CPU inference about nine times faster per process than the 2-vCPU task, and no Fargate spend (about
-$100 estimated for the catalog). The cloud worker stays for imports requested from the app. Running the queue
+$100 estimated for the catalog). The cloud worker's role is set by "Catalog books arrive aligned" below. Running the queue
 worker locally against AWS was rejected because the capacity controller starts Fargate for any live lease.
 Local results are published by writing the archive to the library bucket and the import job directly in its
 terminal success status, never `queued`, so no cloud compute is triggered and the app's existing import and
@@ -2152,3 +2152,14 @@ person may add 3 catalog books and 3 own books for free, ever; adding and deleti
 
 These defaults for guests, alignment and what counts as an own book were chosen by the implementer and await the owner's
 confirmation.
+
+## 2026-12-23 — Catalog books arrive aligned; cloud alignment is for own uploads
+
+Decided by the owner: every new catalog book is added with its alignment already prepared by the local run. Adding a
+catalog book is then only a download of a finished package, the same for every user, and costs no compute. Cloud alignment
+exists for personal uploads, where nobody can prepare the result in advance.
+
+- A spending cap on catalog imports, considered earlier, is not needed once only prepared books are offered.
+- Books that a metadata refresh brings in or changes stay unavailable to ordinary accounts until a local run publishes them.
+- Still to implement: the import route queues a cloud job for an unprepared book. It must refuse that for ordinary accounts,
+  and the app must not offer such books. Tracked in the production checklist.

@@ -130,6 +130,11 @@ Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subt
 
 ## Local bulk alignment
 
+New catalog books are added with their alignment already prepared: align locally, publish, then offer the book to users.
+Cloud alignment is meant for users' own uploads only. The weekly metadata refresh can still bring in new or changed books
+without a result; they need a local run first. The import route does not enforce this yet (see the
+[production checklist](PRODUCTION_CHECKLIST.md)).
+
 Bulk alignment of the catalog runs on a development Mac, not on Fargate. The `ForeignLanguageLearner.BookWorker`
 entry point has two local commands that reuse the worker's pipeline (`CatalogStaging` downloads from the provider,
 `BookMedia` aligns and packages) without the queue, job table, source cache or buckets:
