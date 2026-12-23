@@ -32,6 +32,9 @@ class AccountSectionTest {
 
     private val account = AccountProfile.google(subject = "107", email = "anna@example.com", name = "Anna Bright")
 
+    /** The rows merge their children's semantics (clickable), so tags are looked up in the unmerged tree. */
+    private fun tag(value: String) = compose.onNodeWithTag(value, useUnmergedTree = true)
+
     @Test
     fun guestSeesTheGoogleSignInAndADisabledCloudSwitch() {
         val clicks = mutableListOf<String>()
@@ -47,14 +50,14 @@ class AccountSectionTest {
                 }
             }
         }
-        compose.onNodeWithTag("account.guest").assertIsDisplayed()
-        compose.onNodeWithTag("account.google").assertIsDisplayed().assertIsEnabled().performClick()
-        compose.onNodeWithTag("account.sign-out").assertDoesNotExist()
-        compose.onNodeWithTag("account.switch").assertDoesNotExist()
-        compose.onNodeWithTag("account.operator").assertDoesNotExist()
-        compose.onNodeWithTag("settings.cloud-analysis").assertIsNotEnabled().assertIsOff()
-        compose.onNodeWithTag("settings.provider-description").assertIsDisplayed()
-        compose.onNodeWithTag("account.open").performClick()
+        tag("account.guest").assertIsDisplayed()
+        tag("account.google").assertIsDisplayed().assertIsEnabled().performClick()
+        tag("account.sign-out").assertDoesNotExist()
+        tag("account.switch").assertDoesNotExist()
+        tag("account.operator").assertDoesNotExist()
+        tag("settings.cloud-analysis").assertIsNotEnabled().assertIsOff()
+        tag("settings.provider-description").assertIsDisplayed()
+        tag("account.open").performClick()
         assertEquals(listOf("signIn", "open"), clicks)
     }
 
@@ -77,36 +80,41 @@ class AccountSectionTest {
                 }
             }
         }
-        compose.onNodeWithTag("account.signed-in").assertTextEquals("Anna Bright")
+        tag("account.signed-in").assertTextEquals("Anna Bright")
         compose.onNodeWithText("anna@example.com").assertIsDisplayed()
-        compose.onNodeWithTag("account.operator").assertIsDisplayed()
-        compose.onNodeWithTag("account.google").assertDoesNotExist()
-        compose.onNodeWithTag("account.session-ended").assertDoesNotExist()
-        compose.onNodeWithTag("account.switch").assertIsEnabled().performClick()
-        compose.onNodeWithTag("settings.cloud-analysis").assertIsEnabled().performClick()
+        tag("account.operator").assertIsDisplayed()
+        tag("account.google").assertDoesNotExist()
+        tag("account.session-ended").assertDoesNotExist()
+        tag("account.switch").assertIsEnabled().performClick()
+        tag("settings.cloud-analysis").assertIsEnabled().performClick()
 
-        compose.onNodeWithTag("account.sign-out").performClick()
+        tag("account.sign-out").performClick()
         compose.onNodeWithText("Sign out?").assertIsDisplayed()
-        compose.onNodeWithTag("account.sign-out.confirm").performClick()
+        tag("account.sign-out.confirm").performClick()
         compose.onNodeWithText("Sign out?").assertDoesNotExist()
         assertEquals(listOf("switch", "toggle:true", "signOut"), clicks)
     }
 
     @Test
-    fun endedCloudSessionAsksToSignInAgainAndTheTransferOfferShowsThreeChoices() {
-        val decisions = mutableListOf<String>()
+    fun endedCloudSessionAsksToSignInAgain() {
         compose.setContent {
             ForeignLanguageLearnerTheme {
                 AccountSection(
-                    state = AccountUiState(profile = account, cloudSession = false, transferOffer = null),
+                    state = AccountUiState(profile = account, cloudSession = false),
                     actions = AccountActions.none,
                     onOpenAccount = {},
                 )
             }
         }
-        compose.onNodeWithTag("account.session-ended").assertIsDisplayed()
-        compose.onNodeWithTag("account.switch").assertTextEquals("Sign in again")
+        tag("account.session-ended").assertIsDisplayed()
+        tag("account.switch").assertIsDisplayed()
+        compose.onNodeWithText("Sign in again").assertIsDisplayed()
+        compose.onNodeWithText("Switch Google account").assertDoesNotExist()
+    }
 
+    @Test
+    fun theTransferOfferShowsThreeChoicesAndReportsTheDecision() {
+        val decisions = mutableListOf<String>()
         val offer = AccountProfile.google(subject = "108", email = "new@example.com", name = null)
         compose.setContent {
             ForeignLanguageLearnerTheme {
@@ -121,9 +129,9 @@ class AccountSectionTest {
         }
         compose.onNodeWithText("Move guest data to this account?").assertIsDisplayed()
         compose.onNodeWithText("new@example.com", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("account.transfer.keep").assertIsDisplayed()
-        compose.onNodeWithTag("account.transfer.cancel").assertIsDisplayed()
-        compose.onNodeWithTag("account.transfer.move").performClick()
+        tag("account.transfer.keep").assertIsDisplayed()
+        tag("account.transfer.cancel").assertIsDisplayed()
+        tag("account.transfer.move").performClick()
         assertEquals(listOf("new@example.com:true"), decisions)
     }
 }
