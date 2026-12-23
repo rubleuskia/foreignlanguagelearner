@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,6 +31,26 @@ data class ReaderSettings(
         const val LAYOUT_PAGES = "pages"
         const val LAYOUT_VERTICAL = "vertical"
     }
+}
+
+/**
+ * The onboarding tips and the first-run tour (`OnboardingPreferences` and `GuidedTour.Stage.key` on iOS). The
+ * `onboarding.*` keys are profile-scoped on iOS too (`ProfileStorage.prefixes`), so they live in the profile store.
+ */
+data class OnboardingSettings(
+    /** "Show tips" in Settings (`onboarding.enabled`). */
+    val enabled: Boolean = true,
+    /** "Skip tutorial" on any tip or tour step (`onboarding.skipped`). */
+    val skipped: Boolean = false,
+    /** Bumped by "Reset tips" so the screens already open show their tips again (`onboarding.generation`). */
+    val generation: Int = 0,
+    /** The completed tips and tour stages: the `onboarding.v1.*` and `onboarding.tour.*` keys that are true. */
+    val completed: Set<String> = emptySet(),
+) {
+    /** Whether tips and the tour may appear at all. */
+    val allowsTips: Boolean get() = enabled && !skipped
+
+    fun isCompleted(key: String): Boolean = key in completed
 }
 
 /**
@@ -62,7 +83,49 @@ class ProfileSettings(val store: DataStore<Preferences>) {
 
     suspend fun setReaderFollowAudio(value: Boolean) = store.edit { it[READER_FOLLOW_AUDIO] = value }
 
+    val onboarding: Flow<OnboardingSettings> = store.data.map { preferences ->
+        OnboardingSettings(
+            enabled = preferences[ONBOARDING_ENABLED] ?: true,
+            skipped = preferences[ONBOARDING_SKIPPED] ?: false,
+            generation = preferences[ONBOARDING_GENERATION] ?: 0,
+            completed = preferences.asMap().entries
+                .filter { isOnboardingProgressKey(it.key.name) && it.value == true }
+                .map { it.key.name }
+                .toSet(),
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setOnboardingEnabled(value: Boolean) = store.edit { it[ONBOARDING_ENABLED] = value }
+
+    suspend fun setOnboardingSkipped(value: Boolean) = store.edit { it[ONBOARDING_SKIPPED] = value }
+
+    /** Records a tip or a tour stage as completed; [key] is an `onboarding.v1.*` or `onboarding.tour.*` name. */
+    suspend fun markOnboardingCompleted(key: String) {
+        require(isOnboardingProgressKey(key)) { "Not an onboarding progress key: $key" }
+        store.edit { it[booleanPreferencesKey(key)] = true }
+    }
+
+    /** "Reset tips" (`OnboardingPreferences.reset`): forgets every tip and stage, un-skips, bumps the generation. */
+    suspend fun resetOnboarding() = store.edit { preferences ->
+        preferences.asMap().keys.filter { isOnboardingProgressKey(it.name) }.forEach { preferences.remove(it) }
+        preferences.remove(ONBOARDING_SKIPPED)
+        preferences[ONBOARDING_GENERATION] = (preferences[ONBOARDING_GENERATION] ?: 0) + 1
+    }
+
     companion object {
+        val ONBOARDING_ENABLED = booleanPreferencesKey("onboarding.enabled")
+        val ONBOARDING_SKIPPED = booleanPreferencesKey("onboarding.skipped")
+        val ONBOARDING_GENERATION = intPreferencesKey("onboarding.generation")
+
+        /** `OnboardingStep.key` on iOS: `onboarding.v1.<step>`. */
+        const val ONBOARDING_STEP_PREFIX = "onboarding.v1."
+
+        /** `GuidedTour.Stage.key` on iOS: `onboarding.tour.<stage>.v1`. */
+        const val ONBOARDING_TOUR_PREFIX = "onboarding.tour."
+
+        fun isOnboardingProgressKey(name: String): Boolean =
+            name.startsWith(ONBOARDING_STEP_PREFIX) || name.startsWith(ONBOARDING_TOUR_PREFIX)
+
         val READER_FONT_SCALE = doublePreferencesKey("reader.font-scale")
         val READER_TEXT_LAYOUT = stringPreferencesKey("reader.text-layout")
         val READER_HIGHLIGHT_NEW_WORDS = booleanPreferencesKey("reader.highlight-new-words")
