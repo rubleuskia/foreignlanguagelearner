@@ -10,7 +10,7 @@
 | Фаза | Состояние | PR |
 | --- | --- | --- |
 | 0 Фундамент | готово 2026-12-22 | #157 |
-| 1 Ядро `core` | готово 2026-12-22: 185 тестов, golden-фикстуры в `Tests/Fixtures/`; до 300 тестов не дотянули, кандидаты на перенос — `InterfaceLanguageTests`, `ReaderSelectionTapTests`, `SyncReportTests`, чистые части `VocabularyIndexTests` | см. запись в CHANGELOG |
+| 1 Ядро `core` | готово 2026-12-22, golden-фикстуры в `Tests/Fixtures/`; 2026-12-23 доведено до 311 тестов: циклы по входам в 26 тестах стали именованными под-кейсами (JUnit `@TestFactory`), добавлен `InterfaceLanguageTests`; `ReaderSelectionTapTests`, `CrossPageSelectionTests`, `SyncReportTests` и `VocabularyIndexTests` живут в `reader`, `network` и `data` рядом со своими реализациями | #161, см. записи в CHANGELOG за 2026-12-22 и 2026-12-23 |
 | 2 Хранилище, библиотека, импорт | готово 2026-12-22; временные копии алгоритмов в `data` заменены на `core` 2026-12-23, бэкап экспортирует и восстанавливает настоящий документ | #160, см. запись в CHANGELOG за 2026-12-23 |
 | 7 Активность | готово 2026-12-23: `data/activity` (история, снимок, кэш `statistics-v1.json`, драйвер рекордера), вкладка `ActivityScreen` с графиком на `Canvas`, `ActivityTracking` для ридера и плеера; ридеры и плеер подключены к нему 2026-12-23 (`ReaderActivityTracking` → `ActivityTracking`, `LevelChangeSink` → история активности) | см. записи в CHANGELOG за 2026-12-23 |
 | 8 Аккаунты | готово 2026-12-23: вход Google через Custom Tabs, `AccountModel` со сменой профиля через Hilt-скоуп, перенос гостя, экран настроек и аккаунта; «Сменить аккаунт» ждёт регистрации `fll://operator/callback` как sign-out URL, удаление аккаунта на сервере — отдельная задача (чеклист) | см. запись в CHANGELOG |

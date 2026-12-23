@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.context
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionContext
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
@@ -45,11 +47,12 @@ class WordExplanationTests {
         assertEquals(listOf("замок", "молния"), rows.map { it.meaning })
     }
 
-    @Test
-    fun testLegacyOrMismatchedBreakdownsDoNotGuessWordIdentity() {
-        for (explanation in listOf("zamek: замок", "other — other — другой", "zamek — zamek — ")) {
-            assertNull(ContextWordRows.build(explanation, "zamek", null, "pl", "ru"), explanation)
-        }
+    @TestFactory
+    fun testLegacyOrMismatchedBreakdownsDoNotGuessWordIdentity() = TestCases.of(
+        "testLegacyOrMismatchedBreakdownsDoNotGuessWordIdentity",
+        listOf("zamek: замок", "other — other — другой", "zamek — zamek — "),
+    ) { explanation ->
+        assertNull(ContextWordRows.build(explanation, "zamek", null, "pl", "ru"), explanation)
     }
 
     @Test
@@ -83,12 +86,18 @@ class WordExplanationTests {
         assertEquals(result, result.validated())
     }
 
-    @Test
-    fun testFunctionWordsAreFilteredByLanguageNotLength() {
-        assertEquals(listOf("Zamek", "dom."), ContextAnalysisWords.wordsToExplain("Zamek i dom.", "pl"))
-        assertEquals(listOf("i", "dom"), ContextAnalysisWords.wordsToExplain("i dom", "en-US"))
-        assertEquals(listOf("“Zamek”"), ContextAnalysisWords.wordsToExplain("“Zamek” — o", "pl"))
-        assertEquals(emptyList<String>(), ContextAnalysisWords.wordsToExplain("...", "pl"))
+    @TestFactory
+    fun testFunctionWordsAreFilteredByLanguageNotLength() = TestCases.of(
+        "testFunctionWordsAreFilteredByLanguageNotLength",
+        listOf(
+            Triple("Zamek i dom.", "pl", listOf("Zamek", "dom.")),
+            Triple("i dom", "en-US", listOf("i", "dom")),
+            Triple("“Zamek” — o", "pl", listOf("“Zamek”")),
+            Triple("...", "pl", emptyList()),
+        ),
+        label = { "${it.first} (${it.second})" },
+    ) { (text, language, expected) ->
+        assertEquals(expected, ContextAnalysisWords.wordsToExplain(text, language))
     }
 
     private fun input() = WordExplanationInput(

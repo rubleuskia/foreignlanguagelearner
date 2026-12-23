@@ -1,8 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.core.context
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 
 class ListeningPracticeTests {
     @Test
@@ -29,17 +31,17 @@ class ListeningPracticeTests {
         ListeningChoices("żółć", listOf("zolc", "нет", "возможно", "позже")).validated()
     }
 
-    @Test
-    fun testRejectsMissingDuplicateAndEmptyChoices() {
-        assertThrows(ContextAnalysisException::class.java) { ListeningChoices("да", listOf("нет")).validated() }
-        assertThrows(ContextAnalysisException::class.java) {
-            ListeningChoices("да", listOf(" Да ", "нет", "возможно", "позже")).validated()
-        }
-        assertThrows(ContextAnalysisException::class.java) {
-            ListeningChoices("да", listOf("", "нет", "возможно", "позже")).validated()
-        }
-        assertThrows(ContextAnalysisException::class.java) {
-            ListeningChoices("żółć", listOf("ZÓŁĆ", "нет", "возможно", "позже")).validated()
-        }
+    @TestFactory
+    fun testRejectsMissingDuplicateAndEmptyChoices() = TestCases.of(
+        "testRejectsMissingDuplicateAndEmptyChoices",
+        listOf(
+            ListeningChoices("да", listOf("нет")),
+            ListeningChoices("да", listOf(" Да ", "нет", "возможно", "позже")),
+            ListeningChoices("да", listOf("", "нет", "возможно", "позже")),
+            ListeningChoices("żółć", listOf("ZÓŁĆ", "нет", "возможно", "позже")),
+        ),
+        label = { "${it.correct}: ${it.distractors}" },
+    ) { choices ->
+        assertThrows(ContextAnalysisException::class.java) { choices.validated() }
     }
 }

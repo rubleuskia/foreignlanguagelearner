@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.transcript
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioTiming
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPartPlanner
@@ -9,7 +10,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 
 class TranscriptTests {
     private fun range(text: String, substring: String): Utf16Range = checkNotNull(Utf16Range.of(text, substring))
@@ -96,19 +99,24 @@ class TranscriptTests {
         assertEquals(1.25, document.segments[0].start)
     }
 
-    @Test
-    fun testInvalidSubtitlesAreRejected() {
-        for (input in listOf(
-            "",
-            "1\nmissing times\nHello",
-            "1\n00:00:03,000 --> 00:00:01,000\nHello",
-            "1\n00:00:00,000 --> 00:00:01,000",
-        )) {
+    @TestFactory
+    fun testInvalidSubtitlesAreRejected(): List<DynamicTest> {
+        val name = "testInvalidSubtitlesAreRejected"
+        val rejected = TestCases.of(
+            name,
+            listOf(
+                "",
+                "1\nmissing times\nHello",
+                "1\n00:00:03,000 --> 00:00:01,000\nHello",
+                "1\n00:00:00,000 --> 00:00:01,000",
+            ),
+        ) { input ->
             assertThrows(TranscriptParseException::class.java) { TranscriptParser.parse(input, extension = "srt") }
         }
-        assertNull(TranscriptParser.timestamp("00:61:00.000"))
-        assertNull(TranscriptParser.timestamp("00:00:nan"))
-        assertNull(TranscriptParser.timestamp("00:-1.000"))
+        val timestamps = TestCases.of(name, listOf("00:61:00.000", "00:00:nan", "00:-1.000")) { text ->
+            assertNull(TranscriptParser.timestamp(text), text)
+        }
+        return rejected + timestamps
     }
 
     @Test

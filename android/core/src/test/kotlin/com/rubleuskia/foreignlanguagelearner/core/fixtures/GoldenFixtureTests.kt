@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.fixtures
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionContext
 import com.rubleuskia.foreignlanguagelearner.core.audio.WordAudioTimingFile
 import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
@@ -28,7 +29,9 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.time.Instant
 import java.util.UUID
 
@@ -88,15 +91,16 @@ class GoldenFixtureTests {
         }
     }
 
-    @Test
-    fun testInvalidDictionaryFilesAreRejected() {
-        for (name in listOf("dictionary-wrong-format", "dictionary-unsupported-version", "dictionary-duplicate-id")) {
-            assertThrows(
-                DictionaryTransferException::class.java,
-                { DictionaryTransferService.decode(Fixtures.bytes("invalid/$name.json")) },
-                name,
-            )
-        }
+    @TestFactory
+    fun testInvalidDictionaryFilesAreRejected() = TestCases.of(
+        "testInvalidDictionaryFilesAreRejected",
+        listOf("dictionary-wrong-format", "dictionary-unsupported-version", "dictionary-duplicate-id"),
+    ) { name ->
+        assertThrows(
+            DictionaryTransferException::class.java,
+            { DictionaryTransferService.decode(Fixtures.bytes("invalid/$name.json")) },
+            name,
+        )
     }
 
     @Test
@@ -191,9 +195,13 @@ class GoldenFixtureTests {
         }
     }
 
-    @Test
-    fun testTranscriptsParseLikeIOS() {
-        for (name in listOf("crlf-unicode.srt", "metadata-markup.vtt", "whitespace-blocks.srt", "plain.txt")) {
+    @TestFactory
+    fun testTranscriptsParseLikeIOS(): List<DynamicTest> {
+        val test = "testTranscriptsParseLikeIOS"
+        val parsed = TestCases.of(
+            test,
+            listOf("crlf-unicode.srt", "metadata-markup.vtt", "whitespace-blocks.srt", "plain.txt"),
+        ) { name ->
             val document = TranscriptParser.parse(Fixtures.text("transcript/$name"), name.substringAfterLast('.'))
             val expected = SwiftJson.decode(
                 ListSerializer(ExpectedSegment.serializer()),
@@ -204,13 +212,17 @@ class GoldenFixtureTests {
                 assertEquals(document.segments[index].text, range.substring(document.text))
             }
         }
-        for (name in listOf("subtitles-missing-times", "subtitles-reversed", "subtitles-no-text")) {
+        val rejected = TestCases.of(
+            test,
+            listOf("subtitles-missing-times", "subtitles-reversed", "subtitles-no-text"),
+        ) { name ->
             assertThrows(
                 TranscriptParseException::class.java,
                 { TranscriptParser.parse(Fixtures.text("invalid/$name.srt"), "srt") },
                 name,
             )
         }
+        return parsed + rejected
     }
 
     @Test
@@ -227,14 +239,18 @@ class GoldenFixtureTests {
         assertEquals(fixture.key, WordExplanationRecords.key(fixture.input))
     }
 
-    @Test
-    fun testContextAnalysisRequestsMatchIOSCharacterBoundaries() {
+    @TestFactory
+    fun testContextAnalysisRequestsMatchIOSCharacterBoundaries(): List<DynamicTest> {
         val cases = SwiftJson.decode(
             ListSerializer(ContextCase.serializer()),
             Fixtures.bytes("context/context-analysis-requests.json"),
         )
         assertEquals(5, cases.size)
-        for (case in cases) {
+        return TestCases.of(
+            "testContextAnalysisRequestsMatchIOSCharacterBoundaries",
+            cases,
+            label = { it.name },
+        ) { case ->
             val request = ContextAnalysisRequestBuilder.build(
                 ContextAnalysisRequestBuilder.Input(
                     subject = ContextAnalysisSubject.DictionaryEntry(zamekID),

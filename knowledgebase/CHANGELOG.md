@@ -1,3 +1,15 @@
+## 2026-12-23 — Android core tests name every sub-case (no decision or project overview changed)
+
+- `android/core` now runs 311 JUnit tests instead of 185: the 26 tests that looped over inputs (invalid subtitles,
+  manifest bodies, archive paths, ISO-8601 shapes, manual audio ranges, dictionary and vocabulary backup mutations,
+  grapheme clusters, context-analysis ranges, listening choices, golden fixtures) are `@TestFactory` methods that
+  produce one dynamic test per input through the `TestCases` helper, so a report names the failing input while the
+  iOS test name stays the prefix. `InterfaceLanguageTests.testResolvedKeepsSupportedLanguagesAndFallsBackToRussian`
+  is ported; the Polish string coverage half stays with the app resources.
+- The phase 1 row of `docs/ANDROID_IMPLEMENTATION_PLAN.md` records this and that the remaining iOS candidates
+  (`ReaderSelectionTapTests`, `CrossPageSelectionTests`, `SyncReportTests`, `VocabularyIndexTests`) already live in
+  `reader`, `network` and `data` next to their implementations.
+
 ## 2026-12-23 — Two Android CI flakes on main fixed
 
 - `ContextAnalysisServiceTest.oneRunsOneWaitsAndTheThirdIsBusy` raced on the runner: one `yield()` after launching

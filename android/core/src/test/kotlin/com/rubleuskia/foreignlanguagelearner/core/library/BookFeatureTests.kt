@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.library
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSourceResolver
 import com.rubleuskia.foreignlanguagelearner.core.audio.TestAudioEnvironment
 import com.rubleuskia.foreignlanguagelearner.core.audio.legacyItem
@@ -11,7 +12,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.util.UUID
 
 class BookFeatureTests {
@@ -174,38 +177,46 @@ class BookFeatureTests {
         }
     }
 
-    @Test
-    fun testArchivePathValidationRejectsTraversalAndCollisions() {
-        for (path in listOf(
-            "../audio.mp3",
-            "/audio.mp3",
-            "C:/audio.mp3",
-            "audio\\one.mp3",
-            "a//b.mp3",
-            "./a.mp3",
-            "",
-            "a\u0007.mp3",
-        )) {
+    @TestFactory
+    fun testArchivePathValidationRejectsTraversalAndCollisions(): List<DynamicTest> {
+        val name = "testArchivePathValidationRejectsTraversalAndCollisions"
+        val rejected = TestCases.of(
+            name,
+            listOf(
+                "../audio.mp3",
+                "/audio.mp3",
+                "C:/audio.mp3",
+                "audio\\one.mp3",
+                "a//b.mp3",
+                "./a.mp3",
+                "",
+                "a\u0007.mp3",
+            ),
+        ) { path ->
             assertThrows(BookManifestException::class.java, { BookManifestValidator.validatePath(path) }, path)
         }
-        BookManifestValidator.validatePath("audio/one.mp3", setOf("mp3"))
-        assertThrows(
-            BookManifestException::class.java,
-        ) { BookManifestValidator.validatePath("audio/one.MP4", setOf("mp3")) }
-        assertEquals(
-            BookManifestValidator.normalizedCollisionKey("A/CAFÉ.MP3"),
-            BookManifestValidator.normalizedCollisionKey("a/cafe\u0301.mp3"),
+        return rejected + TestCases.named(
+            name,
+            "extension allow-list is case-sensitive" to {
+                BookManifestValidator.validatePath("audio/one.mp3", setOf("mp3"))
+                assertThrows(BookManifestException::class.java) { BookManifestValidator.validatePath("audio/one.MP4", setOf("mp3")) }
+            },
+            "collision keys fold case, width and diacritics" to {
+                assertEquals(
+                    BookManifestValidator.normalizedCollisionKey("A/CAFÉ.MP3"),
+                    BookManifestValidator.normalizedCollisionKey("a/cafe\u0301.mp3"),
+                )
+                assertEquals("strasse.mp3", BookManifestValidator.normalizedCollisionKey("Straße.mp3"))
+            },
         )
-        assertEquals("strasse.mp3", BookManifestValidator.normalizedCollisionKey("Straße.mp3"))
     }
 
-    @Test
-    fun testManifestValidationCoversTitlesLanguagesTracksAndSubtitles() {
+    @TestFactory
+    fun testManifestValidationCoversTitlesLanguagesTracksAndSubtitles(): List<DynamicTest> {
         fun manifest(
             body: String,
         ) = """{"format":"foreign-language-learner.book","schemaVersion":1,$body}""".toByteArray()
         val tracks = """"tracks":[{"id":"a","title":"A","audio":"a.mp3","alignmentStatus":"untimed"}]"""
-        BookManifestValidator.decode(manifest(HEAD + """"transcript":"t.txt",$tracks"""))
         val invalid = listOf(
             """"title":" ","sourceLanguage":"pl","transcript":"t.txt",$tracks""",
             """"title":"Book","sourceLanguage":"pl_PL","transcript":"t.txt",$tracks""",
@@ -223,16 +234,26 @@ class BookFeatureTests {
             HEAD + """"transcript":"t.txt","textMapping":{"normalization":"other","normalizedSHA256":"$ZEROS","wordCount":1},""" +
                 """"tracks":[""" + track("a", "a.mp3", extra = ""","textRange":{"startWord":0,"endWord":1}""") + "]",
         )
-        for (body in invalid) {
+        val name = "testManifestValidationCoversTitlesLanguagesTracksAndSubtitles"
+        return TestCases.named(
+            name,
+            "minimal manifest decodes" to {
+                BookManifestValidator.decode(manifest(HEAD + """"transcript":"t.txt",$tracks"""))
+            },
+            "oversized manifest is rejected" to {
+                assertThrows(BookManifestException::class.java) { BookManifestValidator.decode(ByteArray(1_024 * 1_024 + 1)) }
+            },
+            "review-required track with subtitles and word timings decodes" to {
+                BookManifestValidator.decode(
+                    manifest(
+                        HEAD + """"transcript":"t.txt","tracks":[""" +
+                            track("a", "a.mp3", "review-required", ""","subtitle":"a.vtt","wordTimings":"a.json"""") + "]",
+                    ),
+                )
+            },
+        ) + TestCases.of(name, invalid, label = { it.take(70) }) { body ->
             assertThrows(BookManifestException::class.java, { BookManifestValidator.decode(manifest(body)) }, body)
         }
-        assertThrows(BookManifestException::class.java) { BookManifestValidator.decode(ByteArray(1_024 * 1_024 + 1)) }
-        BookManifestValidator.decode(
-            manifest(
-                HEAD + """"transcript":"t.txt","tracks":[""" +
-                    track("a", "a.mp3", "review-required", ""","subtitle":"a.vtt","wordTimings":"a.json"""") + "]",
-            ),
-        )
     }
 
     @Test

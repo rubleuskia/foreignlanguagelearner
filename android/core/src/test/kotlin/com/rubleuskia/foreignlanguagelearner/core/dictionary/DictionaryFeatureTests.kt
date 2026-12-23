@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.dictionary
 
+import com.rubleuskia.foreignlanguagelearner.core.TestCases
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSourceResolver
 import com.rubleuskia.foreignlanguagelearner.core.audio.TestAudioEnvironment
 import com.rubleuskia.foreignlanguagelearner.core.audio.legacyItem
@@ -17,7 +18,9 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import java.time.Instant
 import java.util.UUID
 
@@ -299,17 +302,21 @@ class DictionaryFeatureTests {
         assertEquals(TranslationStatus.READY, restored.translationStatus)
     }
 
-    @Test
-    fun testBackupRejectsIncompleteAndInvalidAudioMetadata() {
+    @TestFactory
+    fun testBackupRejectsIncompleteAndInvalidAudioMetadata(): List<DynamicTest> {
         val (_, entry) = backupFixture()
         val root = JsonMutation.parse(exported(entry))
-        for (mutation in listOf(
-            "missing-details",
-            "partial-audio",
-            "reversed-audio",
-            "negative-index",
-            "overflow-context",
-        )) {
+        val name = "testBackupRejectsIncompleteAndInvalidAudioMetadata"
+        return TestCases.of(
+            name,
+            listOf(
+                "missing-details",
+                "partial-audio",
+                "reversed-audio",
+                "negative-index",
+                "overflow-context",
+            ),
+        ) { mutation ->
             val entries = root.array("entries")
             val first = entries[0] as kotlinx.serialization.json.JsonObject
             val details = first.obj("details")
@@ -336,8 +343,12 @@ class DictionaryFeatureTests {
                 { DictionaryTransferService.decode(JsonMutation.bytes(changed)) },
                 mutation,
             )
-        }
-        assertThrows(DictionaryTransferException::class.java) { exported(entry.copy(audioEnd = 1.0)) }
+        } + TestCases.named(
+            name,
+            "export refuses partial audio" to {
+                assertThrows(DictionaryTransferException::class.java) { exported(entry.copy(audioEnd = 1.0)) }
+            },
+        )
     }
 
     @Test
@@ -355,8 +366,8 @@ class DictionaryFeatureTests {
         assertNull(pending.translationOrigin)
     }
 
-    @Test
-    fun testDecodeRejectsForeignFormatsVersionsDuplicatesAndOversizedFiles() {
+    @TestFactory
+    fun testDecodeRejectsForeignFormatsVersionsDuplicatesAndOversizedFiles(): List<DynamicTest> {
         val (_, entry) = backupFixture()
         val root = JsonMutation.parse(exported(entry))
         val errors = mapOf(
@@ -365,20 +376,27 @@ class DictionaryFeatureTests {
             root.with("entries", kotlinx.serialization.json.JsonArray(listOf(root.array("entries")[0], root.array("entries")[0]))) to
                 DictionaryTransferError.DuplicateID,
         )
-        for ((document, error) in errors) {
+        val name = "testDecodeRejectsForeignFormatsVersionsDuplicatesAndOversizedFiles"
+        return TestCases.of(name, errors.entries.toList(), label = { it.value.toString() }) { (document, error) ->
             val thrown = assertThrows(
                 DictionaryTransferException::class.java,
             ) { DictionaryTransferService.decode(JsonMutation.bytes(document)) }
             assertEquals(error, thrown.error)
-        }
-        val tooLarge = assertThrows(DictionaryTransferException::class.java) {
-            DictionaryTransferService.decode(ByteArray(DictionaryTransferService.MAXIMUM_BYTES_V3 + 1))
-        }
-        assertEquals(DictionaryTransferError.TooLarge, tooLarge.error)
-        val unreadable = assertThrows(
-            DictionaryTransferException::class.java,
-        ) { DictionaryTransferService.decode("nope".toByteArray()) }
-        assertTrue(unreadable.error is DictionaryTransferError.InvalidEntry)
+        } + TestCases.named(
+            name,
+            "oversized file" to {
+                val tooLarge = assertThrows(DictionaryTransferException::class.java) {
+                    DictionaryTransferService.decode(ByteArray(DictionaryTransferService.MAXIMUM_BYTES_V3 + 1))
+                }
+                assertEquals(DictionaryTransferError.TooLarge, tooLarge.error)
+            },
+            "unreadable file" to {
+                val unreadable = assertThrows(
+                    DictionaryTransferException::class.java,
+                ) { DictionaryTransferService.decode("nope".toByteArray()) }
+                assertTrue(unreadable.error is DictionaryTransferError.InvalidEntry)
+            },
+        )
     }
 
     @Test
