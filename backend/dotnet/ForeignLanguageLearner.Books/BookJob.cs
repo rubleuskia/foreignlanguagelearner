@@ -92,13 +92,15 @@ internal sealed record BookJob
     [JsonPropertyName("ready_at")] public long? ReadyAt { get; init; }
     [JsonPropertyName("lease_token")] public string? LeaseToken { get; init; }
     [JsonPropertyName("lease_until")] public long? LeaseUntil { get; init; }
+    /// <summary>When the current lease was taken: the start of this attempt's processing, for estimates and controller progress.</summary>
+    [JsonPropertyName("claimed_at")] public long? ClaimedAt { get; init; }
 
     // Completion.
     [JsonPropertyName("error_code")] public string? ErrorCode { get; init; }
     /// <summary>The published archive; an empty map after a catalog import restart.</summary>
     [JsonPropertyName("result")] public BookArtifact? Result { get; init; }
     [JsonPropertyName("requires_review")] public bool? RequiresReview { get; init; }
-    /// <summary>Length of the aligned audio, as decoded by the worker.</summary>
+    /// <summary>Length of the aligned audio, as decoded by the worker; recorded when alignment starts, for estimates.</summary>
     [JsonPropertyName("audio_seconds")] public long? AudioSeconds { get; init; }
     [JsonPropertyName("catalog_count")] public int? CatalogCount { get; init; }
 

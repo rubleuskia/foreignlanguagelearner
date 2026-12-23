@@ -1,0 +1,43 @@
+package com.rubleuskia.foreignlanguagelearner.network.cloud
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** The queue fields of a job: the busy message with the queue place and the time left. */
+class CloudAlignmentJobTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private fun job(body: String): CloudAlignmentJob =
+        json.decodeFromString("""{"job_id":"j","title":"T","language":"pl","status":"queued","progress":5$body}""")
+
+    @Test fun busyWorkersNameTheQueuePlace() {
+        val busy = job(""","queue_position":3,"workers_busy":true,"remaining_seconds":7261""")
+        assertEquals(CloudAlignmentJob.StatusMessage(CloudAlignmentJob.BUSY, 3), busy.statusMessage)
+        assertEquals(CloudAlignmentJob.BUSY, busy.statusText)
+        assertEquals(122L, busy.remainingMinutes)
+    }
+
+    @Test fun aFreeSlotShowsThePlaceOnlyBehindOtherJobs() {
+        assertEquals(
+            CloudAlignmentJob.StatusMessage(CloudAlignmentJob.POSITION, 2),
+            job(""","queue_position":2,"workers_busy":false""").statusMessage,
+        )
+        assertEquals(
+            CloudAlignmentJob.StatusMessage("Waiting in queue", null),
+            job(""","queue_position":1,"workers_busy":false""").statusMessage,
+        )
+        assertEquals(CloudAlignmentJob.StatusMessage("Waiting in queue", null), job("").statusMessage)
+    }
+
+    @Test fun finishedJobsAndOldServersHaveNoTimeLeft() {
+        assertNull(job("").remainingMinutes)
+        assertEquals(1L, job(""","remaining_seconds":5""").remainingMinutes)
+        val done = json.decodeFromString<CloudAlignmentJob>(
+            """{"job_id":"j","title":"T","language":"pl","status":"succeeded","progress":100,"remaining_seconds":60}""",
+        )
+        assertNull(done.remainingMinutes)
+        assertEquals("Alignment complete", done.statusText)
+    }
+}

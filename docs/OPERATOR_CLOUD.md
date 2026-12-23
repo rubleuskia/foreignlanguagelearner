@@ -57,6 +57,10 @@ enforced by the app asking first, since they never reach the server; the catalog
 [aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits) are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
 `alignmentDailyLimit`, default 10; Lambda env `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`).
 
+**Alignment workers.** At most `bookWorkerLimit` Fargate workers align books at once (CDK context, default 1, 1..10;
+Lambda env `BOOK_WORKER_LIMIT`; Cloud Control may set it in the context). It is 1 until the App Store release and 5 after
+it; see [queue and estimate](CLOUD_BOOK_ALIGNMENT.md#queue-and-estimate) for what the apps show while books wait.
+
 **Question quota.** Sentence questions (`POST /v1/sentence-questions`, kind `question`, see
 [PARALLEL_TEXT.md](PARALLEL_TEXT.md#4-backend-route-post-v1sentence-questions)) are model requests like the
 others, counted against the daily caps and the trial or the Premium month, and on top each person (operators included) may ask

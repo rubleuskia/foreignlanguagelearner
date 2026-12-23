@@ -13,7 +13,10 @@ Library → + → Audio and text, or Library → + → Add book → Audio and te
    (≤100,000,000 bytes with text and manifest), uploads it directly to private versioned S3 with a signed length and
    SHA-256, and queues the job. The API independently checks actual S3 size/checksum and pins its VersionId before the job
    can start. Every step is saved, so pressing the button again continues where it stopped, also after a lost response.
-3. Progress follows server stages, not estimated elapsed time. After success the app downloads the SHA-256-verified book
+3. Progress follows server stages; during the long aligning stage it moves from 35 to 85 % as the engine transcribes its
+   windows and aligns its passages. A waiting book shows its place in the queue, and **All alignment servers are busy. Your
+   book is #N in the queue.** when every worker is taken; next to the status the app shows the server's estimate of the time
+   left (see [queue and estimate](#queue-and-estimate)). After success the app downloads the SHA-256-verified book
    ZIP and opens it in the book wizard for review and import. **Try again** after a failure sends the same files as a new
    request.
 
@@ -41,7 +44,7 @@ the files, so the last book of a month may pass the 20 hours. Hours belong to th
 | --- | --- | --- |
 | POST | `/v1/book-alignments` | UUID Idempotency-Key, title/language/size_bytes/sha256; durable draft |
 | GET | `/v1/book-alignments` | Owner-scoped request page, optional cursor |
-| GET | `/v1/book-alignments/{id}` | Status, stage progress, attempts, timestamps, safe error code |
+| GET | `/v1/book-alignments/{id}` | Status, stage progress, attempts, timestamps, safe error code, queue place and estimate |
 | POST | `/v1/book-alignments/{id}/upload` | Renew signed ZIP PUT (15 minutes) |
 | POST | `/v1/book-alignments/{id}/complete` | Validate uploaded S3 version; never starts processing |
 | POST | `/v1/book-alignments/{id}/start` | Check the limits and idempotently queue a validated input |
@@ -51,6 +54,31 @@ The server derives the owner from the token: `user-{trial key}` for an account, 
 catalog imports. Neither owner nor arbitrary S3 URLs/keys are accepted from clients. DynamoDB partitions and S3 keys are
 separate per owner, so an account cannot read, start or download another person's job, and neither can the operator through
 this API.
+
+## Queue and estimate
+
+The job views (`GET` and `POST …/start` of `/v1/book-alignments`, the list, and the operator's catalog import status) add
+three optional fields while a job is owed compute:
+
+| Field | When | Meaning |
+| --- | --- | --- |
+| `queue_position` | waiting (`queued`, or between attempts) | place among the waiting jobs, 1 = next to start |
+| `workers_busy` | waiting | every slot of `BOOK_WORKER_LIMIT` runs another book |
+| `remaining_seconds` | waiting or running | estimated seconds until the result, waiting included |
+
+`BookEstimate` (`backend/dotnet/ForeignLanguageLearner.Books/BookEstimate.cs`) is the one place of the time model. On
+Fargate 2 vCPU / 8 GiB, 390 catalog books took **7 s + 0.44 × audio length** from the start of the download to publication
+(0.42–0.45, r = 0.99): about 5 % preparing, 90 % aligning, 5 % packaging. The audio length is the one the worker decoded
+(stored as `audio_seconds` when alignment starts), else the catalog's `audio_length`, else the upload size read at 64 kbit/s.
+A running job's estimate is what the model leaves after the time since its claim (`claimed_at`); while aligning, the pace
+observed since the stage began takes over in proportion to the stage's progress. A waiting job is simulated: running jobs
+hold their slots until their estimate, a slot without a running job costs a 3-minute task start, and the waiting jobs ahead
+(ordered by when they entered `queued`) take the earliest free slot. SQS does not keep strict order, so the place is
+approximate. Change the coefficients there after new measurements (for example on 4 or 8 vCPU).
+
+Aligning progress comes from the engine log: `guided.py` prints `Transcribed window i/n` and then `Aligned passage i/n` to
+stderr, the worker reads them (`AlignmentProgress`) and stores at most one new percentage every 15 s. Transcription and
+passages count as half of the stage each (`TranscriptionShare`, not measured separately yet).
 
 ## Worker, durability and concurrency
 
@@ -68,20 +96,24 @@ after obtaining its durable lease; heartbeats refresh that lease every ≤20 sec
 Recovery is independent of SQS's maximum visibility period. Infrastructure failures retry up to
 three claimed attempts; deterministic input/alignment errors become terminal with a safe code.
 
-One ECS Fargate service runs at most one worker, processing one book at a time (2 vCPU, 8 GiB,
-40 GiB ephemeral storage). It scales to zero: the service is deployed and idles at desired count 0.
-The `BookScale` Lambda (reserved concurrency 1, so decisions are serialized) is the only actuator
-and sets the desired count to exactly 0 or 1. It is woken by queued-job stream records and by the
+One ECS Fargate service runs up to `bookWorkerLimit` workers (CDK context, default 1, 1..10; Lambda env
+`BOOK_WORKER_LIMIT`; Cloud Control may set it), each processing one book at a time (2 vCPU, 8 GiB, 40 GiB ephemeral
+storage). It stays at 1 until the App Store release and becomes 5 then (see the production checklist). It scales to zero:
+the service is deployed and idles at desired count 0. The `BookScale` Lambda (reserved concurrency 1, so decisions are
+serialized) is the only actuator and sets the desired count from 0 up to the limit. It is woken by queued-job stream records and by the
 once-per-minute recovery schedule, and decides from durable DynamoDB state (every active job in the
 Recovery index, each confirmed by a strongly consistent read), never from SQS depth:
 
-- a live lease always keeps the worker; runnable work with admission open wakes one worker;
+- each live lease keeps a worker; runnable work with admission open wakes one more worker per job, up to the limit
+  less any foreign task in the cluster; when jobs end, the count drops to the leases at once (ECS stops the idle,
+  unprotected task, never one holding a job);
 - with no runnable work or lease, two idle reconciliations at least a minute apart stop it;
-- work that gets no lease within 15 minutes counts as a failed launch; after three the controller
-  stops waking it (StarvedDemand alarm) until progress or a Cloud Control resume resets the counter;
+- free slots that see no new claim (`claimed_at`) within 15 minutes count as a failed launch; after three the controller
+  launches no more tasks (StarvedDemand alarm), keeping the running ones, until a worker claims a job again or a Cloud
+  Control resume resets the counter;
 - a job whose lease expired after its third attempt is failed without compute;
 - any other task in the worker cluster (the operator one-shot workflow, which stays closed to new
-  jobs in operator mode) occupies the single slot.
+  jobs in operator mode) occupies a slot of the limit.
 - while no worker task exists or is wanted and no job is runnable or leased, it deletes queue
   pointers to terminal jobs (a re-sent copy or SQS duplicate the worker never polled) and releases every other message,
   so a stale copy neither ages in the queue forever nor starts Fargate.
@@ -91,7 +123,7 @@ before it can receive a message and clears it when idle, so scale-in never inter
 A durable `paused` flag in the control item (`owner=control`, `job_id=book-worker`) stops new
 claims; Cloud Control sets it before deploying, waits for zero tasks, forces the service back to
 zero if CloudFormation rolls back, and resumes admission only after a verified deployment.
-Alarms: idle compute for five minutes, starved demand for 20 minutes, more than one worker task,
+Alarms: idle compute for five minutes, starved demand for 20 minutes, more worker tasks than the limit,
 and a silent controller. See the [deployment plan](DOTNET_AWS_DEPLOYMENT_PLAN.md).
 API/dispatch errors, queue age, DLQ messages and table throttles raise operational alarms.
 

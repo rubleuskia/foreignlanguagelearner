@@ -41,18 +41,28 @@ internal sealed record BookJobView
     [JsonPropertyName("requires_review"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? RequiresReview { get; init; }
     /// <summary>Own files only: the id the app claims when it imports the result.</summary>
     [JsonPropertyName("personal_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PersonalBookId { get; init; }
+    /// <summary>Jobs waiting for a worker: their place among the waiting jobs, 1 being the next to start.</summary>
+    [JsonPropertyName("queue_position"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? QueuePosition { get; init; }
+    /// <summary>Jobs waiting for a worker: every worker slot is processing another book.</summary>
+    [JsonPropertyName("workers_busy"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? WorkersBusy { get; init; }
+    /// <summary>Jobs owed compute: estimated seconds until the result, waiting included (<see cref="BookEstimate"/>).</summary>
+    [JsonPropertyName("remaining_seconds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? RemainingSeconds { get; init; }
 
-    public static BookJobView From(BookJob job) => new()
+    public static BookJobView From(BookJob job, BookQueueEstimate? estimate = null) => new()
     {
         JobId = job.JobId, Title = job.Title, Language = job.Language, Status = job.Status, Progress = job.Progress,
         CreatedAt = job.CreatedAt, UpdatedAt = job.UpdatedAt, ErrorCode = job.ErrorCode, Attempts = job.Attempts, RequiresReview = job.RequiresReview,
-        PersonalBookId = job.PersonalBookId,
+        PersonalBookId = job.PersonalBookId, QueuePosition = estimate?.Position, WorkersBusy = estimate?.AllBusy,
+        RemainingSeconds = estimate?.RemainingSeconds,
     };
 }
 
 internal sealed record BookJobPage(
     [property: JsonPropertyName("jobs")] IReadOnlyList<BookJobView> Jobs,
     [property: JsonPropertyName("cursor")] string? Cursor);
+
+/// <summary>One page of an owner's job records, newest first, and the cursor of the next page.</summary>
+internal sealed record BookJobRows(IReadOnlyList<BookJob> Jobs, string? Cursor);
 
 /// <summary>Import status of a catalog book that has no job yet.</summary>
 internal sealed record NoImportJob([property: JsonPropertyName("job")] object? Job);
@@ -208,6 +218,8 @@ internal sealed record CapacityReport
     [JsonPropertyName("applied")] public required bool Applied { get; init; }
     [JsonPropertyName("paused")] public required bool Paused { get; init; }
     [JsonPropertyName("failed_launches")] public required int FailedLaunches { get; init; }
+    /// <summary>Most worker tasks the controller may run (<c>BOOK_WORKER_LIMIT</c>).</summary>
+    [JsonPropertyName("limit")] public required int Limit { get; init; }
     [JsonPropertyName("desired")] public required int Desired { get; init; }
     [JsonPropertyName("tasks")] public required int Tasks { get; init; }
     [JsonPropertyName("runnable")] public required int Runnable { get; init; }

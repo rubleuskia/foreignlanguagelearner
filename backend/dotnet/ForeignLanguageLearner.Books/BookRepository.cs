@@ -112,7 +112,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         return new AlignmentUsage(created, seconds, running);
     }
 
-    public async Task<BookJobPage> Page(string owner, string? cursor, CancellationToken cancellation)
+    public async Task<BookJobRows> Page(string owner, string? cursor, CancellationToken cancellation)
     {
         if (cursor is { Length: > 0 } && !Hash().IsMatch(cursor)) throw new CloudException("INVALID_CURSOR");
         var response = await dynamo.QueryAsync(new QueryRequest
@@ -122,8 +122,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
             ExpressionAttributeValues = new() { [":owner"] = S(owner) },
             ExclusiveStartKey = cursor is { Length: > 0 } ? Key(owner, cursor) : null,
         }, cancellation);
-        return new BookJobPage((response.Items ?? []).Select(item => BookJobView.From(Entity(item))).ToArray(),
-            response.LastEvaluatedKey?.GetValueOrDefault("job_id")?.S);
+        return new BookJobRows((response.Items ?? []).Select(Entity).ToArray(), response.LastEvaluatedKey?.GetValueOrDefault("job_id")?.S);
     }
 
     /// <summary>Job id for an owner and idempotency key: SHA-256 of <c>owner:key</c>, the same form as operator request ids.</summary>
@@ -210,6 +209,14 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         return Change(job, status, progress, current => current with { LeaseUntil = until }, cancellation);
     }
 
+    /// <summary>Records the decoded audio length once the worker knows it (alignment starts), so estimates use it; extends the lease.</summary>
+    public Task<BookJob> Measure(BookJob job, double audioSeconds, CancellationToken cancellation)
+    {
+        var until = Now + LeaseSeconds;
+        return Change(job, job.Status, job.Progress,
+            current => current with { AudioSeconds = (long)Math.Ceiling(audioSeconds), LeaseUntil = until }, cancellation);
+    }
+
     public Task<BookJob> Succeed(BookJob job, BookArtifact artifact, bool review, long audioSeconds, CancellationToken cancellation) =>
         Change(job, review ? BookJobStatus.SucceededWithReview : BookJobStatus.Succeeded, 100,
             current => current with { Result = artifact, RequiresReview = review, AudioSeconds = audioSeconds, LeaseUntil = 0 }, cancellation);
@@ -268,7 +275,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         {
             return await Change(row, BookJobStatus.Downloading, 10, job => job with
             {
-                LeaseToken = Guid.NewGuid().ToString("D"), LeaseUntil = now + LeaseSeconds, Attempts = row.Attempts + 1,
+                LeaseToken = Guid.NewGuid().ToString("D"), LeaseUntil = now + LeaseSeconds, Attempts = row.Attempts + 1, ClaimedAt = now,
             }, cancellation, leaseMustExpireBy: now);
         }
         catch (CloudException error) when (error.Code == "STATE_CHANGED") { return null; }

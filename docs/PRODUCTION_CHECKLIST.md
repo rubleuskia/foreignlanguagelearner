@@ -170,8 +170,14 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Release the worker image with personal jobs.** An older worker rejects jobs whose owner is not `system`, so own books of
   ordinary accounts would stay queued. Publish the image together with `OperatorAlignment`, then run one alignment from an
   ordinary Google account end to end.
-- [ ] **Size alignment for many people.** One worker processes one book at a time for everybody, so a single 20-hour book delays
-  all others. Measure the queue and decide on parallel workers and a cost ceiling for the whole service.
+- [ ] **Turn on 5 alignment workers at release.** Set `"bookWorkerLimit": "5"` in the `context` of `.cloud-control/config.json`,
+  run Cloud Control plan and deploy (the worker image of this change must already be live). Before that, check the Fargate
+  On-Demand vCPU quota in eu-north-1 (12 now; 5 workers × 2 vCPU = 10 plus one-shot tasks) and raise it if the task size
+  grows to 4 or 8 vCPU. After the deploy, check that `BookScale` reports `limit: 5`, that the ConcurrencyAlarm threshold is 5
+  and that two books in a row run at the same time. Watch the Fargate cost: up to 5 tasks at once while books wait.
+- [ ] **Recheck the alignment time estimate.** `BookEstimate` uses 7 s + 0.44 × audio length (2 vCPU) and an unmeasured even
+  split between transcription and passages inside aligning. Update it after the 4/8 vCPU measurements and compare
+  `remaining_seconds` with real durations of the first production books.
 - [ ] **Describe uploads of own files to users.** Audio and text now leave the device for ordinary accounts: cover it in the privacy
   policy, the App Store privacy answers and the terms (the learner must have the right to the files). Artifacts expire after
   30 days, job records do not; account deletion must remove both.

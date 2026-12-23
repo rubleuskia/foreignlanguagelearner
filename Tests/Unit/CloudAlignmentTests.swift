@@ -77,4 +77,34 @@ final class CloudAlignmentTests: XCTestCase {
         XCTAssertEqual(restored.draft.key, model.draft.key)
         XCTAssertTrue(restored.locked)
     }
+
+    func testBusyServersShowTheQueuePlaceAndTheTimeLeft() throws {
+        // UI tests can persist Russian; these assertions exercise the English texts.
+        let previousLanguage = UserDefaults.standard.string(forKey: AppLanguage.key)
+        UserDefaults.standard.set("en", forKey: AppLanguage.key)
+        defer {
+            if let previousLanguage { UserDefaults.standard.set(previousLanguage, forKey: AppLanguage.key) }
+            else { UserDefaults.standard.removeObject(forKey: AppLanguage.key) }
+        }
+        let busy = try JSONDecoder().decode(CloudAlignmentJob.self, from: Data("""
+            {"job_id":"j","title":"Book","language":"pl","status":"queued","progress":5,"attempts":0,
+             "queue_position":3,"workers_busy":true,"remaining_seconds":4800}
+            """.utf8))
+        XCTAssertEqual(busy.statusText, "All alignment servers are busy. Your book is #3 in the queue.")
+        XCTAssertEqual(busy.remainingText, "About 1 hr, 20 min left")
+        XCTAssertEqual(busy.statusLine, "All alignment servers are busy. Your book is #3 in the queue. · About 1 hr, 20 min left")
+        var waiting = busy; waiting.workers_busy = false
+        XCTAssertEqual(waiting.statusText, "Waiting in queue: #3")
+        waiting.queue_position = 1
+        XCTAssertEqual(waiting.statusText, "Waiting in queue")
+        // Jobs from a server without estimates, and finished jobs, show no time.
+        let old = CloudAlignmentJob(job_id: "o", title: "Book", language: "pl", status: "aligning", progress: 40, error_code: nil)
+        XCTAssertNil(old.remainingText)
+        XCTAssertEqual(old.statusLine, "Aligning book")
+        let done = CloudAlignmentJob(job_id: "d", title: "Book", language: "pl", status: "succeeded", progress: 100, error_code: nil,
+                                     remaining_seconds: 30)
+        XCTAssertNil(done.remainingText)
+        XCTAssertEqual(CloudAlignmentJob.duration(5), "1 min")
+        XCTAssertEqual(CloudAlignmentJob.duration(27 * 3600 + 3599), "1 day, 4 hr")
+    }
 }

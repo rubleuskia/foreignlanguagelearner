@@ -19,7 +19,7 @@ public sealed class BookCapacityTests
     [Fact]
     public void EmptyQueueStaysAtZero()
     {
-        var decision = BookCapacity.Decide(new(0, 0), Zero, Initial, Now);
+        var decision = BookCapacity.Decide(new(0, 0), Zero, Initial, Now, 1);
         Assert.Equal(0, decision.Target);
         Assert.False(decision.IdleCompute);
         Assert.False(decision.Starved);
@@ -28,7 +28,7 @@ public sealed class BookCapacityTests
     [Fact]
     public void FirstRunnableJobWakesExactlyOneWorker()
     {
-        var decision = BookCapacity.Decide(new(3, 0), Zero, Initial, Now);
+        var decision = BookCapacity.Decide(new(3, 0), Zero, Initial, Now, 1);
         Assert.Equal(1, decision.Target);
         Assert.Equal("runnable", decision.Reason);
     }
@@ -37,7 +37,7 @@ public sealed class BookCapacityTests
     public void LiveLeaseKeepsTheWorkerEvenWhenPausedOrQueueIsEmpty()
     {
         var paused = Initial with { Paused = true, IdleChecks = 5, IdleSince = Now - 600 };
-        var decision = BookCapacity.Decide(new(0, 1), One, paused, Now);
+        var decision = BookCapacity.Decide(new(0, 1), One, paused, Now, 1);
         Assert.Equal(1, decision.Target);
         Assert.Equal(0, decision.Control.IdleChecks);
         Assert.False(decision.IdleCompute);
@@ -46,23 +46,23 @@ public sealed class BookCapacityTests
     [Fact]
     public void IdleWorkerStopsOnlyAfterTwoReconciliationsAMinuteApart()
     {
-        var first = BookCapacity.Decide(new(0, 0), One, Initial, Now);
+        var first = BookCapacity.Decide(new(0, 0), One, Initial, Now, 1);
         Assert.Equal(1, first.Target);
         Assert.True(first.IdleCompute);
-        var early = BookCapacity.Decide(new(0, 0), One, first.Control, Now + 10);
+        var early = BookCapacity.Decide(new(0, 0), One, first.Control, Now + 10, 1);
         Assert.Equal(1, early.Target);
-        var second = BookCapacity.Decide(new(0, 0), One, early.Control, Now + BookCapacity.IdleSeconds);
+        var second = BookCapacity.Decide(new(0, 0), One, early.Control, Now + BookCapacity.IdleSeconds, 1);
         Assert.Equal(0, second.Target);
     }
 
     [Fact]
     public void NewJobDuringDebounceCancelsScaleIn()
     {
-        var idle = BookCapacity.Decide(new(0, 0), One, Initial, Now).Control;
-        var busy = BookCapacity.Decide(new(1, 0), One, idle, Now + 30);
+        var idle = BookCapacity.Decide(new(0, 0), One, Initial, Now, 1).Control;
+        var busy = BookCapacity.Decide(new(1, 0), One, idle, Now + 30, 1);
         Assert.Equal(1, busy.Target);
         Assert.Equal(0, busy.Control.IdleChecks);
-        var idleAgain = BookCapacity.Decide(new(0, 0), One, busy.Control, Now + 61);
+        var idleAgain = BookCapacity.Decide(new(0, 0), One, busy.Control, Now + 61, 1);
         Assert.Equal(1, idleAgain.Target);
     }
 
@@ -70,9 +70,9 @@ public sealed class BookCapacityTests
     public void PauseHoldsQueuedWorkAndDrainsToZero()
     {
         var paused = Initial with { Paused = true };
-        Assert.Equal(0, BookCapacity.Decide(new(2, 0), Zero, paused, Now).Target);
-        var first = BookCapacity.Decide(new(2, 0), One, paused, Now);
-        var second = BookCapacity.Decide(new(2, 0), One, first.Control, Now + 60);
+        Assert.Equal(0, BookCapacity.Decide(new(2, 0), Zero, paused, Now, 1).Target);
+        var first = BookCapacity.Decide(new(2, 0), One, paused, Now, 1);
+        var second = BookCapacity.Decide(new(2, 0), One, first.Control, Now + 60, 1);
         Assert.Equal(0, second.Target);
         Assert.False(second.Starved);
     }
@@ -84,26 +84,26 @@ public sealed class BookCapacityTests
         var now = Now;
         for (var launch = 1; launch <= BookCapacity.MaxFailedLaunches; launch++)
         {
-            var wake = BookCapacity.Decide(new(1, 0), One, control, now);
+            var wake = BookCapacity.Decide(new(1, 0), One, control, now, 1);
             Assert.Equal(1, wake.Target);
-            var stuck = BookCapacity.Decide(new(1, 0), One, wake.Control, now + BookCapacity.StartupGraceSeconds);
+            var stuck = BookCapacity.Decide(new(1, 0), One, wake.Control, now + BookCapacity.StartupGraceSeconds, 1);
             Assert.Equal(0, stuck.Target);
             Assert.Equal(launch, stuck.Control.FailedLaunches);
             control = stuck.Control;
             now += BookCapacity.StartupGraceSeconds + 60;
         }
-        var blocked = BookCapacity.Decide(new(1, 0), Zero, control, now);
+        var blocked = BookCapacity.Decide(new(1, 0), Zero, control, now, 1);
         Assert.Equal(0, blocked.Target);
         Assert.Equal("launch_blocked", blocked.Reason);
         Assert.True(blocked.Starved);
-        var progress = BookCapacity.Decide(new(1, 1), One, control, now);
+        var progress = BookCapacity.Decide(new(1, 1), One, control, now, 1);
         Assert.Equal(0, progress.Control.FailedLaunches);
     }
 
     [Fact]
     public void ForeignOneShotTaskSharesTheSingleWorkerLimit()
     {
-        var decision = BookCapacity.Decide(new(1, 0), new(0, 0, 0, 1), Initial, Now);
+        var decision = BookCapacity.Decide(new(1, 0), new(0, 0, 0, 1), Initial, Now, 1);
         Assert.Equal(0, decision.Target);
         Assert.Equal("shared_limit", decision.Reason);
     }
@@ -113,17 +113,79 @@ public sealed class BookCapacityTests
     [InlineData(5, 0)]
     [InlineData(0, 3)]
     [InlineData(4, 2)]
-    public void TargetIsNeverAboveOne(int runnable, int leased)
+    [InlineData(9, 7)]
+    public void TargetIsNeverAboveTheLimit(int runnable, int leased)
     {
-        var fleets = new[] { Zero, One, new CapacityFleet(1, 0, 1, 0), new CapacityFleet(1, 1, 0, 2) };
+        var fleets = new[] { Zero, One, new CapacityFleet(1, 0, 1, 0), new CapacityFleet(1, 1, 0, 2), new CapacityFleet(5, 5, 0, 0) };
+        foreach (var limit in new[] { 1, 5 })
         foreach (var fleet in fleets)
-            Assert.InRange(BookCapacity.Decide(new(runnable, leased), fleet, Initial, Now).Target, 0, 1);
+            Assert.InRange(BookCapacity.Decide(new(runnable, leased), fleet, Initial, Now, limit).Target, 0, limit);
+    }
+
+    [Fact]
+    public void RunnableJobsWakeOneWorkerEachUpToTheLimit()
+    {
+        Assert.Equal(2, BookCapacity.Decide(new(2, 0), Zero, Initial, Now, 5).Target);
+        Assert.Equal(5, BookCapacity.Decide(new(7, 0), Zero, Initial, Now, 5).Target);
+        // Leased jobs keep their tasks and waiting work fills the free slots.
+        Assert.Equal(3, BookCapacity.Decide(new(1, 2), new(2, 2, 0, 0), Initial, Now, 5).Target);
+        Assert.Equal(5, BookCapacity.Decide(new(3, 2), new(2, 2, 0, 0), Initial, Now, 5).Target);
+    }
+
+    [Fact]
+    public void AllSlotsBusyKeepsTheLeasesWithoutCountingStarvation()
+    {
+        var waiting = Initial with { StarvedSince = Now - 600, FailedLaunches = 2 };
+        var decision = BookCapacity.Decide(new(4, 5, Now - 3000), new(5, 5, 0, 0), waiting, Now, 5);
+        Assert.Equal(5, decision.Target);
+        Assert.Equal("all_busy", decision.Reason);
+        Assert.False(decision.Starved);
+        Assert.Equal((0L, 0), (decision.Control.StarvedSince, decision.Control.FailedLaunches));
+    }
+
+    [Fact]
+    public void FinishedJobsScaleInToTheLeasesAtOnce()
+    {
+        var decision = BookCapacity.Decide(new(0, 2), new(5, 5, 0, 0), Initial, Now, 5);
+        Assert.Equal(2, decision.Target);
+        Assert.Equal("active_lease", decision.Reason);
+    }
+
+    [Fact]
+    public void ForeignTasksTakeSlotsOfTheLimit()
+    {
+        Assert.Equal(3, BookCapacity.Decide(new(5, 0), new(0, 0, 0, 2), Initial, Now, 5).Target);
+        Assert.Equal("shared_limit", BookCapacity.Decide(new(5, 0), new(0, 0, 0, 5), Initial, Now, 5).Reason);
+    }
+
+    [Fact]
+    public void ExtraLaunchesThatTakeNoWorkFailWhileOtherJobsRun()
+    {
+        // One job runs, claimed long ago; two more wait for tasks that never take them.
+        var wake = BookCapacity.Decide(new(2, 1, Now - 5000), One, Initial, Now, 5);
+        Assert.Equal((3, "runnable"), (wake.Target, wake.Reason));
+        var stuck = BookCapacity.Decide(new(2, 1, Now - 5000), new(3, 1, 2, 0), wake.Control, Now + BookCapacity.StartupGraceSeconds, 5);
+        Assert.Equal((1, "launch_without_progress", 1), (stuck.Target, stuck.Reason, stuck.Control.FailedLaunches));
+        // A claim since the window opened is progress: the count resets and the free slots are filled again.
+        var claimed = BookCapacity.Decide(new(1, 2, Now + BookCapacity.StartupGraceSeconds + 30), new(1, 1, 0, 0), stuck.Control,
+            Now + BookCapacity.StartupGraceSeconds + 60, 5);
+        Assert.Equal((3, "runnable", 0), (claimed.Target, claimed.Reason, claimed.Control.FailedLaunches));
+    }
+
+    [Fact]
+    public void BlockedLaunchesKeepRunningLeasesUntilAWorkerClaimsAgain()
+    {
+        var blocked = Initial with { FailedLaunches = BookCapacity.MaxFailedLaunches, StarvedSince = Now - 100 };
+        var held = BookCapacity.Decide(new(2, 1, Now - 5000), One, blocked, Now, 5);
+        Assert.Equal((1, "launch_blocked", true), (held.Target, held.Reason, held.Starved));
+        var resumed = BookCapacity.Decide(new(2, 1, Now - 10), One, held.Control, Now + 60, 5);
+        Assert.Equal((3, "runnable", 0), (resumed.Target, resumed.Reason, resumed.Control.FailedLaunches));
     }
 
     [Fact]
     public void MetricsCarryTasksIdleAndStarvationEveryReconciliation()
     {
-        var decision = BookCapacity.Decide(new(0, 0), One, Initial, Now);
+        var decision = BookCapacity.Decide(new(0, 0), One, Initial, Now, 1);
         var data = BookCapacityController.Data(One, decision).ToDictionary(datum => datum.MetricName, datum => datum.Value);
         Assert.Equal(new Dictionary<string, double?> { ["WorkerTasks"] = 1, ["IdleCompute"] = 1, ["StarvedDemand"] = 0 }, data);
     }
@@ -131,17 +193,17 @@ public sealed class BookCapacityTests
     [Fact]
     public void QueueIsSweptOnlyWhileNoWorkerExistsAndNoJobIsOwedCompute()
     {
-        var idle = BookCapacity.Decide(new(0, 0), Zero, Initial, Now);
+        var idle = BookCapacity.Decide(new(0, 0), Zero, Initial, Now, 1);
         Assert.True(BookQueueSweep.Due(new(0, 0), Zero, idle));
         // A paused controller with queued work keeps the pointers for the worker that resumes them.
-        var paused = BookCapacity.Decide(new(1, 0), Zero, Initial with { Paused = true }, Now);
+        var paused = BookCapacity.Decide(new(1, 0), Zero, Initial with { Paused = true }, Now, 1);
         Assert.False(BookQueueSweep.Due(new(1, 0), Zero, paused));
-        Assert.False(BookQueueSweep.Due(new(1, 0), Zero, BookCapacity.Decide(new(1, 0), Zero, Initial, Now)));
+        Assert.False(BookQueueSweep.Due(new(1, 0), Zero, BookCapacity.Decide(new(1, 0), Zero, Initial, Now, 1)));
         // A task that is still stopping may be polling: it drains terminal pointers itself.
         var stopping = new CapacityFleet(0, 1, 0, 0);
-        Assert.False(BookQueueSweep.Due(new(0, 0), stopping, BookCapacity.Decide(new(0, 0), stopping, Initial, Now)));
+        Assert.False(BookQueueSweep.Due(new(0, 0), stopping, BookCapacity.Decide(new(0, 0), stopping, Initial, Now, 1)));
         var foreign = new CapacityFleet(0, 0, 0, 1);
-        Assert.False(BookQueueSweep.Due(new(0, 0), foreign, BookCapacity.Decide(new(0, 0), foreign, Initial, Now)));
+        Assert.False(BookQueueSweep.Due(new(0, 0), foreign, BookCapacity.Decide(new(0, 0), foreign, Initial, Now, 1)));
     }
 
     [LocalDynamoFact]

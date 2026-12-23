@@ -101,12 +101,49 @@ public sealed class CloudStackTests
         Assert.All(OfType(audioResources, "AWS::ApiGatewayV2::Route"), route =>
             Assert.Matches("/v1/(book-alignments|catalog)", route["RouteKey"]!.ToString()));
         AssertScaleToZero(audio, audioResources);
+        AssertWorkerLimit(audioResources, 1);
         Assert.Contains(OfType(audioResources, "AWS::DynamoDB::Table"), table =>
             table["DeletionProtectionEnabled"]?.GetValue<bool>() == true && table["StreamSpecification"]?["StreamViewType"]?.ToString() == "NEW_AND_OLD_IMAGES");
         var tasks = OfType(audioResources, "AWS::ECS::TaskDefinition").Select(task => task["ContainerDefinitions"]!.ToJsonString());
         Assert.Contains(tasks, task => task.Contains("BOOK_ALIGNMENT_QUEUE", StringComparison.Ordinal) && !task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal));
         Assert.Contains(tasks, task => task.Contains("OPERATOR_ALIGNMENT_PILOT", StringComparison.Ordinal) && task.Contains("pl-300-v1", StringComparison.Ordinal));
         Assert.Empty(app.Synth().Manifest.Missing ?? []);
+    }
+
+    [Fact]
+    public void BookWorkerLimitReachesTheControllerTheApiAndTheConcurrencyAlarm()
+    {
+        using var fixture = new Fixture();
+        var account = new OperatorStack(fixture.App, "Operator", Env, fixture.Code, new OperatorOptions
+        {
+            GoogleClientId = "123-abc.apps.googleusercontent.com", GoogleClientSecretArn = GoogleSecret,
+            LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
+            BookWorkerLimit = 5,
+        });
+        var alignment = new AlignmentStack(fixture.App, "OperatorAlignment", Env, fixture.Code, operatorStack: account, availabilityZones: Zones,
+            bookCode: fixture.Code);
+        AssertWorkerLimit(Resources(Template.FromStack(alignment)), 5);
+        using var invalid = new Fixture();
+        Assert.Throws<ArgumentException>(() => new OperatorStack(invalid.App, "Operator", Env, invalid.Code, new OperatorOptions
+        {
+            GoogleClientId = "123-abc.apps.googleusercontent.com", GoogleClientSecretArn = GoogleSecret,
+            LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
+            BookWorkerLimit = 0,
+        }));
+    }
+
+    private static void AssertWorkerLimit(JsonObject resources, int limit)
+    {
+        foreach (var handler in new[] { "BookScale", "BookApi" })
+        {
+            var function = Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == handler);
+            Assert.Equal(limit.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                function["Environment"]!["Variables"]!["BOOK_WORKER_LIMIT"]!.ToString());
+        }
+        var concurrency = Assert.Single(OfType(resources, "AWS::CloudWatch::Alarm"), alarm =>
+            alarm["MetricName"]?.ToString() == "WorkerTasks" && alarm["Statistic"]?.ToString() == "Maximum");
+        Assert.Equal(limit, concurrency["Threshold"]!.GetValue<int>());
+        Assert.Equal("GreaterThanThreshold", concurrency["ComparisonOperator"]!.ToString());
     }
 
     [Fact]

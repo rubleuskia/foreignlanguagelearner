@@ -176,8 +176,11 @@ struct CatalogDetailView: View {
                 } else if model.downloading.contains(book.id) {
                     ProgressView("Downloading and verifying…")
                 } else if let pending = model.pending[book.id] {
-                    Text(pending.job.statusText)
+                    Text(pending.job.statusText).accessibilityIdentifier("catalog.status")
                     ProgressView(value: Double(pending.job.progress), total: 100)
+                    if let remaining = pending.job.remainingText {
+                        Text(remaining).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("catalog.remaining")
+                    }
                     if let code = pending.job.error_code, !code.isEmpty { Text(CloudAlignmentService.message(for: code)).foregroundStyle(.red) }
                     if pending.job.succeeded {
                         if pending.job.status == "succeeded_with_review" { Text("Listen to the result and review uncertain word timings.").font(.footnote) }
@@ -223,7 +226,7 @@ private struct CatalogRequestsView: View {
     var body: some View {
         List(Array(model.pending.values).sorted { $0.book.title < $1.book.title }, id: \.book.id) { value in
             NavigationLink(value: CatalogRoute.book(value.book.id)) {
-                VStack(alignment: .leading) { Text(value.book.title); Text(value.job.statusText).font(.caption).foregroundStyle(.secondary) }
+                VStack(alignment: .leading) { Text(value.book.title); Text(value.job.statusLine).font(.caption).foregroundStyle(.secondary) }
             }.accessibilityIdentifier("catalog.request.\(value.book.id)")
         }.navigationTitle("Import requests")
     }

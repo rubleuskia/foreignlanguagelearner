@@ -50,6 +50,7 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusLine
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /** The Catalog tab (`CatalogView`): shelves, genres and search for operators, the free shelf for everyone else. */
@@ -334,7 +335,7 @@ fun CatalogRequestsScreen(navController: NavController, viewModel: CatalogViewMo
             ) {
                 Text(request.book.title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    localizedMessage(request.job.statusText).orEmpty(),
+                    alignmentStatusLine(request.job),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

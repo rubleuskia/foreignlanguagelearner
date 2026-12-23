@@ -506,7 +506,8 @@ only if the pair is installed. The fixed-expression suggestion is not built yet.
 
 The production migration must not retain an idle ECS Fargate worker. No runnable
 alignment jobs and no active lease means zero worker containers; runnable work
-means at most one worker, processing sequentially. This supersedes the earlier
+means at most one worker, processing sequentially (amended 2026-12-23: at most
+`bookWorkerLimit` workers, see "Configurable alignment worker limit"). This supersedes the earlier
 always-on minimum of one. Use durable job/lease state and serverless wake/recovery,
 not SQS depth alone, because the worker acknowledges messages before completion.
 Protect active tasks from scale-in, drain safely before deployment and ensure
@@ -2192,3 +2193,21 @@ compute cost, while one book can last 20 minutes or 50 hours.
 - Decided by the owner: Premium has 1000 model requests a month. They are counted apart from the lifetime trial, so what is left of the
   trial is still there after Premium ends, and per calendar month rather than per billing period, as the synchronization hours are.
 - Prices and the subscription trial were not decided here; they await the owner.
+
+## 2026-12-23 — Configurable alignment worker limit, queue place and time estimate
+
+The number of alignment workers is a deployment setting, not a code constant: CDK context `bookWorkerLimit` (1..10,
+default 1), passed to every book Lambda as `BOOK_WORKER_LIMIT`, and allowed in Cloud Control's context. It stays 1 until
+the App Store release and becomes 5 at release (5 × 2 vCPU fits the project's Fargate quota of 12 vCPU). Scale-to-zero,
+the single actuator and the durable leases are unchanged; one more worker is woken per runnable job up to the limit, a
+foreign task takes a slot, and the target never exceeds the limit (leased tasks keep scale-in protection, so ECS stops
+only idle ones). Starvation now counts only when no worker claims a job (`claimed_at`) for 15 minutes, so a running long
+book does not count as a failed launch for the others. Lease claims stay conditional writes: of several workers only one
+wins a job (tested with five concurrent claims).
+
+Waiting jobs show their place in the queue and a "servers busy" flag; every job owed compute shows an estimate of the time
+left. The time model lives in one server class, `BookEstimate`: 7 s + 0.44 × audio length on 2 vCPU (390 books, r = 0.99),
+split 5/90/5 % into preparing, aligning and packaging; queue wait is simulated over the slots. Aligning progress follows the
+engine's `Transcribed window`/`Aligned passage` lines instead of jumping from 35 to 85 %. Why: with several people sharing
+the service a waiting book must say why it waits and for how long; the coefficients will change with the 4/8 vCPU
+measurements, so they are in one place.

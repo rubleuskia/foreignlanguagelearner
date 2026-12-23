@@ -48,6 +48,16 @@ public sealed class ControlTests
             fixture["context"]!["questionDailyLimit"] = invalid;
             Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
         }
+        // The book worker limit: 1 before the App Store release, 5 after it.
+        fixture = Configuration();
+        fixture["context"]!["bookWorkerLimit"] = "5";
+        Assert.Equal("5", ControlConfig.Validate(fixture).DeploymentContext()["bookWorkerLimit"]);
+        Assert.False(ControlConfig.Validate(Configuration()).DeploymentContext().ContainsKey("bookWorkerLimit"));
+        foreach (var invalid in new[] { "0", "11", "05", "five", "-1" })
+        {
+            fixture["context"]!["bookWorkerLimit"] = invalid;
+            Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
+        }
     }
 
     [Fact]

@@ -106,7 +106,7 @@ public sealed class BookMediaTests : IDisposable
             Write(zip, "text.txt", "A long book");
         });
         var stages = new List<(BookJobStatus, int)>();
-        var result = await new BookMedia(scratch.FullName, async (_, _, output, _, cancellation) =>
+        var result = await new BookMedia(scratch.FullName, async (_, _, output, _, _, cancellation) =>
         {
             Directory.CreateDirectory(output);
             await File.WriteAllTextAsync(Path.Combine(output, "subtitles.srt"), "1\n00:00:00,000 --> 00:05:05,000\nA long book\n", cancellation);
@@ -124,6 +124,40 @@ public sealed class BookMediaTests : IDisposable
     }
 
     [BookFfmpegFact]
+    public async Task AligningProgressFollowsTheEngineLogAndTheLengthIsReportedFirst()
+    {
+        var audio = await Tone(3);
+        var input = Archive(zip =>
+        {
+            zip.CreateEntryFromFile(audio, "audio.mp3");
+            Write(zip, "input.json", """{"schemaVersion":1,"audio":["audio.mp3"],"text":"text.txt"}""");
+            Write(zip, "text.txt", "A book");
+        });
+        var events = new List<string>();
+        var previous = BookMedia.ProgressInterval;
+        BookMedia.ProgressInterval = TimeSpan.FromMilliseconds(20);
+        try
+        {
+            await new BookMedia(scratch.FullName, async (_, _, output, _, log, cancellation) =>
+            {
+                await log.WriteAsync(System.Text.Encoding.UTF8.GetBytes("Transcribed window 1/1\nAligned passage 1/2\n"), cancellation);
+                await Task.Delay(300, cancellation);
+                Directory.CreateDirectory(output);
+                await File.WriteAllTextAsync(Path.Combine(output, "subtitles.srt"), "1\n00:00:00,000 --> 00:00:02,000\nA book\n", cancellation);
+                await File.WriteAllTextAsync(Path.Combine(output, "alignment.json"),
+                    """{"requires_review":false,"cues":[{"start":0,"end":2000,"text":"A book"}],"alignment":{"segments":[{"words":[{"word":"A","start":0,"end":1},{"word":" book","start":1,"end":2}]}]}}""", cancellation);
+            }).Align(input, scratch.CreateSubdirectory("work").FullName, new BookPackage("Book", "en", null),
+                (stage, progress) => { events.Add($"{stage}:{progress}"); return Task.CompletedTask; }, default,
+                seconds => { events.Add($"audio:{Math.Round(seconds)}"); return Task.CompletedTask; });
+        }
+        finally { BookMedia.ProgressInterval = previous; }
+        var aligning = events.IndexOf("Aligning:35");
+        Assert.Equal("audio:3", events[aligning + 1]);
+        Assert.Equal("Aligning:72", events[aligning + 2]);
+        Assert.Equal("Validating:85", events[aligning + 3]);
+    }
+
+    [BookFfmpegFact]
     public async Task ChaptersKeepTheOriginalBoundariesAndProvenance()
     {
         var audio = await Tone(2);
@@ -136,7 +170,7 @@ public sealed class BookMediaTests : IDisposable
             Write(zip, "input.json", """{"schemaVersion":1,"audio":["one.mp3","two.mp3"],"text":"text.txt"}""");
         });
         var job = new BookPackage("Book", "en", ["One", "Two"]);
-        var result = await new BookMedia(scratch.FullName, async (_, _, output, _, cancellation) =>
+        var result = await new BookMedia(scratch.FullName, async (_, _, output, _, _, cancellation) =>
         {
             Directory.CreateDirectory(output);
             await File.WriteAllTextAsync(Path.Combine(output, "alignment.json"),
@@ -176,7 +210,7 @@ public sealed class BookMediaTests : IDisposable
             alignment = new { segments = new[] { new { words } } },
         });
         var job = new BookPackage("Book", "pl", Enumerable.Range(1, tracks).Select(index => (string?)$"T{index}").ToArray());
-        var result = await new BookMedia(scratch.FullName, async (_, _, output, _, cancellation) =>
+        var result = await new BookMedia(scratch.FullName, async (_, _, output, _, _, cancellation) =>
         {
             Directory.CreateDirectory(output);
             await File.WriteAllTextAsync(Path.Combine(output, "alignment.json"), alignment, cancellation);

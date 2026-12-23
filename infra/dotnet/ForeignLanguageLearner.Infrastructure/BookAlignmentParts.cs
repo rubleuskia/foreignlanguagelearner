@@ -106,10 +106,14 @@ internal sealed class BookStorage
     private static Amazon.CDK.AWS.DynamoDB.Attribute Key(string name, AttributeType type = AttributeType.STRING) => new() { Name = name, Type = type };
 }
 
-/// <summary>Creates the book Lambdas with the shared package and the operator plus book environment.</summary>
-internal sealed class BookLambdaFactory(Construct scope, Code code, IReadOnlyDictionary<string, string> operatorEnvironment, BookStorage storage)
+/// <summary>
+/// Creates the book Lambdas with the shared package and the operator plus book environment. <c>BOOK_WORKER_LIMIT</c> is the
+/// controller's cap on worker tasks and the number of slots the API's queue estimate assumes.
+/// </summary>
+internal sealed class BookLambdaFactory(Construct scope, Code code, IReadOnlyDictionary<string, string> operatorEnvironment, BookStorage storage,
+    int workerLimit)
 {
-    private readonly Dictionary<string, string> environment = Environment(operatorEnvironment, storage);
+    private readonly Dictionary<string, string> environment = Environment(operatorEnvironment, storage, workerLimit);
 
     public Function Create(string name, string logs, string handler, int seconds, int? reserved = null) => new(scope, name, new FunctionProps
     {
@@ -118,10 +122,12 @@ internal sealed class BookLambdaFactory(Construct scope, Code code, IReadOnlyDic
         LogGroup = new LogGroup(scope, logs, new LogGroupProps { Retention = RetentionDays.ONE_WEEK }),
     });
 
-    private static Dictionary<string, string> Environment(IReadOnlyDictionary<string, string> operatorEnvironment, BookStorage storage)
+    private static Dictionary<string, string> Environment(IReadOnlyDictionary<string, string> operatorEnvironment, BookStorage storage,
+        int workerLimit)
     {
         var environment = new Dictionary<string, string>(operatorEnvironment);
         foreach (var (key, value) in storage.Variables) environment[key] = value;
+        environment["BOOK_WORKER_LIMIT"] = workerLimit.ToString(System.Globalization.CultureInfo.InvariantCulture);
         return environment;
     }
 }
@@ -217,8 +223,9 @@ internal sealed class BookWorkerService
         storage.Library.GrantPut(role, "library/catalog-results/*");
         storage.Bucket.GrantReadWrite(role, "sources/*");
         storage.Queue.GrantConsumeMessages(role);
-        // Scale to zero: the service starts and idles at zero tasks. Only the capacity controller changes the desired count,
-        // and only to 0 or 1. There is deliberately no Application Auto Scaling target: one actuator, no competing scale-out policy.
+        // Scale to zero: the service starts and idles at zero tasks. Only the capacity controller changes the desired count, from 0
+        // up to the worker limit (bookWorkerLimit). There is deliberately no Application Auto Scaling target: one actuator, no
+        // competing scale-out policy.
         Service = new Ecs.FargateService(scope, "Workers", new Ecs.FargateServiceProps
         {
             Cluster = Cluster, TaskDefinition = Task, DesiredCount = 0, MinHealthyPercent = 0, MaxHealthyPercent = 100, AssignPublicIp = true,
@@ -274,7 +281,7 @@ internal sealed class BookCapacityController
 /// <summary>Alarms on the capacity metrics the controller publishes.</summary>
 internal static class BookCapacityAlarms
 {
-    public static void Add(Construct scope, ITopic topic)
+    public static void Add(Construct scope, ITopic topic, int workerLimit)
     {
         // The controller publishes these with PutMetricData; JSON metric filters cannot parse Lambda's prefixed text log lines.
         Metric Field(string name, string statistic) => new(new MetricProps
@@ -288,18 +295,18 @@ internal static class BookCapacityAlarms
         // Starved demand: admitted work has had no live lease for 20 minutes, including a blocked or crash-looping launch.
         Watch("StarvedDemandAlarm", Field("StarvedDemand", "Minimum"), 20, ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             TreatMissingData.NOT_BREACHING);
-        // Concurrency: more than one worker task (service or one-shot) in the cluster at once.
+        // Concurrency: more worker tasks (service or one-shot) in the cluster at once than the worker limit.
         Watch("ConcurrencyAlarm", Field("WorkerTasks", "Maximum"), 1, ComparisonOperator.GREATER_THAN_THRESHOLD,
-            TreatMissingData.NOT_BREACHING);
+            TreatMissingData.NOT_BREACHING, workerLimit);
         // Controller health: reconciliations stopped arriving, so neither wake-up nor scale-in is guaranteed.
         Watch("ControllerSilentAlarm", Field("WorkerTasks", "SampleCount"), 10, ComparisonOperator.LESS_THAN_THRESHOLD,
             TreatMissingData.BREACHING);
 
-        void Watch(string id, Metric metric, int periods, ComparisonOperator comparison, TreatMissingData missing) =>
+        void Watch(string id, Metric metric, int periods, ComparisonOperator comparison, TreatMissingData missing, int threshold = 1) =>
             new Alarm(scope, id, new AlarmProps
             {
                 Metric = metric, EvaluationPeriods = periods, DatapointsToAlarm = periods, ComparisonOperator = comparison,
-                Threshold = 1, TreatMissingData = missing,
+                Threshold = threshold, TreatMissingData = missing,
             }).AddAlarmAction(new Amazon.CDK.AWS.CloudWatch.Actions.SnsAction(topic));
     }
 }
