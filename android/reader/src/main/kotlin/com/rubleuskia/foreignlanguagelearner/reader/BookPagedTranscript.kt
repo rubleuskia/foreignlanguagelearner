@@ -209,10 +209,12 @@ fun BookPagedTranscript(
                     CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("reader.pages.loading"))
                 } else {
                     TranscriptGestureLayer(controller, host, colors) {
+                        // The pager reads the page count from `pages` before this lambda is recomposed with the
+                        // re-paginated list, so an index past the stale list falls back to itself instead of crashing.
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 1,
-                            key = { current[it].location },
+                            key = { current.getOrNull(it)?.location ?: it },
                             modifier = Modifier.fillMaxSize().testTag("reader.pages"),
                         ) { index ->
                             val range = current[index]
