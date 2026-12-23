@@ -46,24 +46,6 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 @Composable
 fun LibraryScreen(navController: NavController, viewModel: LibraryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().testTag("library.screen")) {
-        ReadingVocabularyStatus(state.vocabulary, onRetry = viewModel::retryVocabulary)
-        when {
-            !state.loaded -> Box(Modifier.fillMaxSize())
-            state.isEmpty -> EmptyLibrary(
-                onOpenLibrary = { navController.navigate(Route.BuiltinLibrary(featured = true)) },
-                onAddBook = { navController.navigate(Route.ImportWizard()) },
-            )
-            else -> LibraryShelf(
-                state = state,
-                viewModel = viewModel,
-                onOpenBook = { navController.navigate(Route.BookDetail(it.id.toString())) },
-                onResume = { navController.navigate(Route.reader(it)) },
-                onUpdate = { item, action ->
-                    navController.navigate(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
-                },
-                onFiles = { navController.navigate(Route.BookFiles(it.id.toString())) },
-            )
     BoxWithConstraints(Modifier.fillMaxSize().testTag("library.screen")) {
         val wide = maxWidth >= WIDE_LAYOUT_MIN_WIDTH
         Column(Modifier.fillMaxSize()) {
@@ -95,7 +77,7 @@ private fun Shelf(
         state = state,
         viewModel = viewModel,
         onOpenBook = onOpenBook,
-        onResume = { navController.navigate(Route.Reader(it.id.toString())) },
+        onResume = { navController.navigate(Route.reader(it)) },
         onUpdate = { item, action ->
             navController.navigate(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
         },
