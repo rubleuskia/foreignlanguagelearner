@@ -28,6 +28,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
   must offer account deletion. Signing in creates a Cognito user `Google_<subject>`; deletion must
   remove it (and its server data) and the local profile.
+- [ ] **Register `fll://operator/callback` as a sign-out URL of the pool's app client.** The Android app's
+  "Switch Google account" opens Cognito's `/logout?client_id=…&logout_uri=fll://operator/callback` to drop the
+  hosted-UI cookies that a Chrome Custom Tab keeps (`CognitoLogin.logoutUrl`, decision of 2026-12-23). Cognito only
+  redirects to a registered sign-out URL; the client in `infra/dotnet/ForeignLanguageLearner.Infrastructure/OperatorStackParts.cs`
+  has `CallbackUrls` but no `LogoutUrls`, so until it is added and `OperatorStack` is deployed the logout page shows a
+  Cognito error and the learner closes the tab by hand, after which the sign-in starts anyway.
 - [ ] **Check the hosted login domain.** The pool's login page is `fll-operator-<account>.auth.eu-north-1.amazoncognito.com`;
   decide whether ordinary users should see an "operator" domain or a custom domain.
 
@@ -60,7 +66,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
       exclude everything); only request texts reach the backend. Same privacy policy as iOS.
 - [ ] Decide on ML Kit: devices without Google Play services get no on-device translation
       (`docs/ANDROID_IMPLEMENTATION_PLAN.md`, 4.1); state it in the listing or ship an alternative.
-- [ ] Account deletion in the app is a Google Play requirement; it needs the shared backend route listed above.
+- [ ] Account deletion in the app is a Google Play requirement; it needs the shared backend route listed above. The
+      Android Settings already offer "Delete account data from this device" (sign-out plus removal of `Profiles/<id>/`);
+      the Cognito user and its server data stay until that route exists, so the listing must not call it account deletion.
+- [ ] Check the Google sign-in on a real Android device against the production pool: the Custom Tab opens the hosted
+      UI, the callback returns through `CognitoCallbackActivity`, "Switch Google account" (after the sign-out URL above)
+      and the guest transfer. Why: `AccountSectionTest` renders the screen from state values; the browser round trip is
+      checked only by hand (`android/README.md`, "Profiles").
 - [ ] Run the Compose instrumented tests before a release build: `./gradlew :app:pixel7Api35DebugAndroidTest` (Gradle
       managed device, downloads the `aosp-atd` API 35 image once) or `./gradlew :app:connectedDebugAndroidTest` on a
       booted emulator. Why: CI runs only the JVM tests; the library, onboarding and built-in-library flows are checked

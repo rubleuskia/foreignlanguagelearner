@@ -109,6 +109,13 @@ move with the guest into an empty account exactly once (`account.guest-transferr
 opens the Hilt `ProfileComponent` for the active profile (its Room database and profile DataStore) and closes it before
 a switch.
 
+`AccountModel` (`app/ui/account`) decides which profile is open: at launch the account stored under
+`account.active-profile.v1` (else the account of a kept Cognito session, else the guest), after a sign-in the Google
+account's profile, after a sign-out the guest. A switch closes the scope, moves the guest's data when asked, records
+the profile and opens the new scope; the activity is then relaunched so every screen runs on the new profile. The
+sign-in itself is `CognitoLoginFlow` in a Chrome Custom Tab (`fll://operator/callback` returns through
+`CognitoCallbackActivity`); a tab closed without a callback is cancelled when the activity resumes.
+
 ## CI
 
 The `android` job in `.github/workflows/ci.yml` runs on Ubuntu with JDK 17 and the Gradle cache only when the change
