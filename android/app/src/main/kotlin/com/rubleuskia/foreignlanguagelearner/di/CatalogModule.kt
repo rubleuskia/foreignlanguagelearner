@@ -1,0 +1,181 @@
+package com.rubleuskia.foreignlanguagelearner.di
+
+import android.os.Handler
+import android.os.Looper
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.rubleuskia.foreignlanguagelearner.BuildConfig
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowser
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
+import com.rubleuskia.foreignlanguagelearner.cloud.ClientCloudAlignmentRemote
+import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
+import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponent
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScoped
+import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
+import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
+import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
+import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
+import com.rubleuskia.foreignlanguagelearner.ui.syncreport.SyncReportSender
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.EntryPoint
+import dagger.hilt.EntryPoints
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * The operator services of one profile: the catalog model with its cache under the profile's caches root and the
+ * cloud alignment wizard with its draft and files under `CloudAlignment/` of the profile's files root.
+ */
+@Module
+@InstallIn(ProfileComponent::class)
+object CatalogProfileModule {
+    @Provides
+    @ProfileScoped
+    fun catalogModel(
+        storage: ProfileStorage,
+        profile: AccountProfile,
+        cloud: CloudAlignmentClient,
+        library: BuiltinLibraryService,
+        session: AccountSession,
+        importer: LibraryBookImporter,
+    ): CatalogModel = CatalogModel(
+        browser = CatalogBrowser(cloud, library),
+        cache = CatalogCache(File(storage.cachesRoot(profile.id), CatalogCache.DIRECTORY_NAME)),
+        importer = { archive, book ->
+            importer.importPackage(
+                archive = archive,
+                bookID = book.id,
+                title = book.title,
+                language = book.language,
+                coverName = book.prepared?.metadata?.coverName,
+            )
+        },
+        directory = File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
+        operatorAccess = { session.isOperator() },
+    )
+
+    @Provides
+    @ProfileScoped
+    fun cloudAlignmentModel(
+        storage: ProfileStorage,
+        profile: AccountProfile,
+        cloud: CloudAlignmentClient,
+    ): CloudAlignmentModel = CloudAlignmentModel(
+        ClientCloudAlignmentRemote(cloud),
+        File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
+    )
+
+    @Provides
+    @ProfileScoped
+    fun cloudAlignmentImporter(service: BookImportService, importer: LibraryBookImporter): CloudAlignmentImporter =
+        CloudAlignmentImporter(service, importer)
+}
+
+/** The profile-scoped operator objects reachable from the active [ProfileComponent]. */
+@EntryPoint
+@InstallIn(ProfileComponent::class)
+interface CatalogEntryPoint {
+    fun catalog(): CatalogModel
+
+    fun cloudAlignment(): CloudAlignmentModel
+
+    fun cloudImporter(): CloudAlignmentImporter
+
+    fun libraryRepository(): LibraryRepository
+}
+
+/** What the catalog and alignment view models need: the active profile's operator services. Tests substitute it. */
+interface CatalogServices {
+    val entry: CatalogEntryPoint
+}
+
+@Singleton
+class ProfileCatalogServices @Inject constructor(private val manager: ProfileScopeManager) : CatalogServices {
+    override val entry: CatalogEntryPoint
+        get() = EntryPoints.get(
+            checkNotNull(manager.active.value) { "No profile is open" }.component,
+            CatalogEntryPoint::class.java,
+        )
+}
+
+/**
+ * `ContentView.task(id: scenePhase)`: polls the pending catalog imports of the active profile every five seconds while
+ * the process is in the foreground, and suspends the automatic downloads when it leaves it. Created with the first
+ * catalog view model and kept for the process; a profile opened later is polled from its next foreground tick.
+ */
+@Singleton
+class CatalogPoller @Inject constructor(private val manager: ProfileScopeManager) : DefaultLifecycleObserver {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var job: Job? = null
+
+    init {
+        val register = Runnable { ProcessLifecycleOwner.get().lifecycle.addObserver(this) }
+        if (Looper.myLooper() == Looper.getMainLooper()) register.run() else Handler(Looper.getMainLooper()).post(register)
+    }
+
+    /** Nothing to do beyond construction; the call documents why a view model holds the poller. */
+    fun ensureStarted() = Unit
+
+    private val model: CatalogModel?
+        get() = manager.active.value?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java).catalog() }
+
+    override fun onStart(owner: LifecycleOwner) {
+        job?.cancel()
+        job = scope.launch {
+            while (true) {
+                model?.poll()
+                delay(POLL_INTERVAL_MILLIS)
+            }
+        }
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        job?.cancel()
+        job = null
+        model?.suspendAutomaticDownloads()
+    }
+
+    companion object {
+        const val POLL_INTERVAL_MILLIS = 5_000L
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object SyncReportModule {
+    @Provides
+    @Singleton
+    fun syncReportSender(service: SyncReportService): SyncReportSender = SyncReportSender(service::send)
+
+    /** `SyncReport.currentClient`: the app version of this build, the OS, the device and the locale. */
+    @Provides
+    fun syncReportClient(): SyncReport.Client = SyncReport.currentClient(BuildConfig.VERSION_NAME)
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class CatalogModule {
+    @Binds
+    abstract fun catalogServices(implementation: ProfileCatalogServices): CatalogServices
+}

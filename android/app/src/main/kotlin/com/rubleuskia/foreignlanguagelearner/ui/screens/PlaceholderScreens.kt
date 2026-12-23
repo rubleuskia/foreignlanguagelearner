@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 
 /** Stubs of the tabs and practice screens whose real screens arrive in phases 6–9. */
+/** The stub of the Dictionary tab, whose screen arrives in phase 5. */
 @Composable
 private fun PlaceholderScreen(@StringRes title: Int, tag: String) {
     Box(
@@ -37,3 +38,4 @@ fun PracticeScreen() = PlaceholderScreen(R.string.repeat_phrases, tag = "practic
 
 @Composable
 fun ListeningScreen() = PlaceholderScreen(R.string.listening_practice, tag = "listening.screen")
+fun DictionaryScreen() = PlaceholderScreen(R.string.dictionary, tag = "dictionary.screen")

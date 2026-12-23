@@ -35,6 +35,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountHost
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountScreen
@@ -46,6 +47,12 @@ import com.rubleuskia.foreignlanguagelearner.ui.builtin.BuiltinLibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.DictionaryEntryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.DictionaryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.PhraseAudioEditorScreen
+import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogDetailScreen
+import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogGenreScreen
+import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogRequestsScreen
+import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogScreen
+import com.rubleuskia.foreignlanguagelearner.ui.cloud.CloudAlignmentJobScreen
+import com.rubleuskia.foreignlanguagelearner.ui.cloud.CloudAlignmentScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
@@ -54,6 +61,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
+import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderStubScreen
+import com.rubleuskia.foreignlanguagelearner.ui.screens.DictionaryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinkViewModel
@@ -105,6 +114,23 @@ object Route {
 
     @Serializable
     data object LegacyImport
+
+    /** The catalog pages: a genre shelf, a book with its import state, and the import queue. */
+    @Serializable
+    data class CatalogGenre(val id: String)
+
+    @Serializable
+    data class CatalogBook(val id: String)
+
+    @Serializable
+    data object CatalogRequests
+
+    /** The cloud alignment wizard and one request of its list (operators; opened from the library's menu). */
+    @Serializable
+    data object CloudAlignment
+
+    @Serializable
+    data class CloudAlignmentJob(val id: String)
 
     /** Phase 3 replaces this with the reader; until then the destination shows the book title. */
     @Serializable
@@ -158,6 +184,19 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     currentTab != null -> ScreenChrome(currentTab.title, isTab = true)
     destination == null -> ScreenChrome(R.string.library, isTab = true)
     else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
+    destination.hasRoute(Route.Settings::class) -> ScreenChrome(R.string.settings)
+    destination.hasRoute(Route.Account::class) -> ScreenChrome(R.string.account)
+    destination.hasRoute(Route.BookDetail::class) -> ScreenChrome(R.string.about_book)
+    destination.hasRoute(Route.BookFiles::class) -> ScreenChrome(R.string.book_files)
+    destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
+    destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
+    destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
+    destination.hasRoute(Route.CatalogGenre::class) -> ScreenChrome(R.string.catalog)
+    destination.hasRoute(Route.CatalogBook::class) -> ScreenChrome(R.string.catalog)
+    destination.hasRoute(Route.CatalogRequests::class) -> ScreenChrome(R.string.import_requests)
+    destination.hasRoute(Route.CloudAlignment::class) -> ScreenChrome(R.string.cloud_alignment)
+    destination.hasRoute(Route.CloudAlignmentJob::class) -> ScreenChrome(R.string.cloud_alignment)
+    else -> ScreenChrome(R.string.book)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -256,6 +295,8 @@ fun AppShell() {
                 composable<Route.Library> { LibraryScreen(navController) }
                 composable<Route.Catalog> { CatalogScreen() }
                 composable<Route.Dictionary> { DictionaryScreen(navController) }
+                composable<Route.Catalog> { CatalogScreen(navController) }
+                composable<Route.Dictionary> { DictionaryScreen() }
                 composable<Route.Activity> { ActivityScreen() }
                 composable<Route.Settings> { SettingsScreen(navController) }
                 composable<Route.Account> { AccountScreen() }
@@ -271,6 +312,12 @@ fun AppShell() {
                 composable<Route.Reader> { ReaderScreen(navController) }
                 composable<Route.YouTubeImport> { YouTubeImportScreen(navController) }
                 composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }
+                composable<Route.Reader> { ReaderStubScreen() }
+                composable<Route.CatalogGenre> { CatalogGenreScreen(navController, it.toRoute<Route.CatalogGenre>().id) }
+                composable<Route.CatalogBook> { CatalogDetailScreen(navController, it.toRoute<Route.CatalogBook>().id) }
+                composable<Route.CatalogRequests> { CatalogRequestsScreen(navController) }
+                composable<Route.CloudAlignment> { CloudAlignmentScreen(navController) }
+                composable<Route.CloudAlignmentJob> { CloudAlignmentJobScreen(navController) }
             }
         }
     }
