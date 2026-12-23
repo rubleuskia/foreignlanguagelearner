@@ -35,10 +35,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.R
-import com.rubleuskia.foreignlanguagelearner.ui.activity.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountHost
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountScreen
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
+import com.rubleuskia.foreignlanguagelearner.ui.activity.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookFilesScreen
 import com.rubleuskia.foreignlanguagelearner.ui.builtin.BuiltinLibraryScreen
