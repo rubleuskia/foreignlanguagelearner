@@ -40,9 +40,11 @@ jobs:
     env:
       RELEASE_VERSION: ${{ inputs.version }}
       RELEASE_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
-      ANDROID_UPLOAD_KEYSTORE_PATH: ${{ runner.temp }}/upload-keystore.jks
     steps:
       - uses: actions/checkout@v7
+      - name: Choose the keystore path
+        # runner.temp is not available in a job-level env, so the path is set here for the later steps.
+        run: echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
       - name: Validate configuration
         shell: bash
         env:
