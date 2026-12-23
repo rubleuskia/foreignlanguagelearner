@@ -47,6 +47,7 @@ actor CloudAlignmentService {
     }
     deinit { session.invalidateAndCancel() }
     struct Jobs: Decodable { let jobs: [CloudAlignmentJob]; let cursor: String? }
+    private struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
     private struct Upload: Decodable { let url: URL; let headers: [String: String] }
     func request<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil,
                                         key: String? = nil, cursor: String? = nil) async throws -> T {
@@ -69,10 +70,10 @@ actor CloudAlignmentService {
             try await authentication.validate(lease)
         }
         if response.statusCode == 401 { throw AccountSessionError.signInRequired }
-        if response.statusCode == 403 { throw AccountSessionError.denied }
         guard response.statusCode == 200 else {
-            let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            let code = (value?["error"] as? [String: String])?["code"] ?? "HTTP_\(response.statusCode)"
+            let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error.code ?? "HTTP_\(response.statusCode)"
+            if let limit = LibraryLimit(code: code) { throw limit }
+            if response.statusCode == 403 { throw AccountSessionError.denied }
             throw CloudAlignmentFiles.invalid(Self.message(for: code))
         }
         return try JSONDecoder().decode(T.self, from: data)

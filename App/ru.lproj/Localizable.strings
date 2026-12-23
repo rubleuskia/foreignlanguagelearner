@@ -1022,3 +1022,17 @@
 "Selected: %@" = "Выделено: %@";
 "You have used today's questions. More tomorrow." = "Вопросы на сегодня закончились. Завтра будут новые.";
 "Shorten the question." = "Сократите вопрос.";
+"Sign in with Google to add books. Free books are counted per account." = "Войдите через Google, чтобы добавлять книги. Бесплатные книги считаются для каждого аккаунта.";
+"You have added all your free catalog books. Deleting a book does not free a place." = "Вы уже добавили все бесплатные книги из каталога. Удаление книги не освобождает место.";
+"You have added all your free own books. Deleting a book does not free a place." = "Вы уже добавили все бесплатные личные книги. Удаление книги не освобождает место.";
+"Premium is active" = "Premium активен";
+"Catalog books" = "Книги из каталога";
+"Own books" = "Личные книги";
+"Free books used" = "Использовано бесплатных книг";
+"3 catalog books and 3 own books, for all time. Books you delete still count." = "3 книги из каталога и 3 личные книги за всё время. Удалённые книги тоже считаются.";
+"The reader, dictionary, practice, YouTube videos and on-device translation have no limits." = "Чтение, словарь, повторение, видео с YouTube и перевод на устройстве — без ограничений.";
+"Free" = "Бесплатно";
+"The whole catalog and any number of own books." = "Весь каталог и любое количество личных книг.";
+"Premium is not on sale yet. Books already in your library stay available." = "Premium пока не продаётся. Книги, которые уже есть в библиотеке, остаются доступны.";
+"Premium and free books" = "Premium и бесплатные книги";
+"Sign in with Google in Settings to open the whole catalog: 3 books are free." = "Войдите через Google в настройках, чтобы открыть весь каталог: 3 книги бесплатно.";

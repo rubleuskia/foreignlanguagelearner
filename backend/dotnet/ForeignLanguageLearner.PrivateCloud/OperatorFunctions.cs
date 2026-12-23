@@ -57,7 +57,9 @@ internal static class OperatorFunctions
                     Features = new OperatorFeatures(true,
                         access.IsOperator && (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true"),
                     Trial = trial is null ? null : await TrialStatus(trial),
+                    Library = access.IsOperator ? null : await LibraryStatus(),
                 }),
+                "POST /v1/library/personal-books" => Respond(200, await ClaimPersonalBook()),
                 "GET /v1/library/books" => Respond(200, await RequireOperator(Library()).List(cancellation)),
                 "GET /v1/library/books/{id}/download" => Respond(200, await RequireOperator(Library()).Download(request.Path("id"), cancellation)),
                 "GET /v1/requests/{id}" => Respond(200, await Status(request.Path("id") ?? "")),
@@ -76,6 +78,28 @@ internal static class OperatorFunctions
 
             OperatorLibrary Library() => new(S3, Required("BOOK_LIBRARY_BUCKET"), Clock);
             T RequireOperator<T>(T value) => access.IsOperator ? value : throw new CloudException("OPERATOR_REQUIRED", 403);
+
+            async Task<LibraryAllowance> LibraryStatus()
+            {
+                var allowances = Allowances();
+                var entitlement = await allowances.Entitlement(access.TrialKey, cancellation);
+                var premium = entitlement?.IsActive(Now()) == true;
+                return new LibraryAllowance
+                {
+                    Premium = premium, PremiumExpiresAt = premium ? entitlement!.ExpiresAt : null,
+                    CatalogBooks = await allowances.Status(access.TrialKey, BookShelf.Catalog, cancellation),
+                    PersonalBooks = await allowances.Status(access.TrialKey, BookShelf.Personal, cancellation),
+                };
+            }
+
+            async Task<PersonalBookAdmitted> ClaimPersonalBook()
+            {
+                PersonalBookClaim claim;
+                try { claim = request.Body(256).Deserialize<PersonalBookClaim>(PrivateCloudJson.Exact) ?? throw new CloudException("INVALID_REQUEST"); }
+                catch (JsonException) { throw new CloudException("INVALID_REQUEST"); }
+                if (!access.IsOperator) await Allowances().Claim(access.TrialKey, BookShelf.Personal, claim.Id.ToString("D"), cancellation);
+                return new PersonalBookAdmitted { Id = claim.Id };
+            }
 
             async Task<TrialStatus> TrialStatus(TrialAllowance allowance)
             {
@@ -193,7 +217,9 @@ internal static class OperatorFunctions
 
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
     private static long Now() => Clock.GetUtcNow().ToUnixTimeSeconds();
-    private static async Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
+    internal static BookAllowances Allowances() => new(Dynamo, Required("OPERATOR_TABLE"),
+        new BookLimits(Limit("FREE_CATALOG_BOOKS", 3), Limit("FREE_PERSONAL_BOOKS", 3)), Clock);
+    internal static async Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
         await new CognitoIdentity(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope)
             .AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);
 
@@ -209,12 +235,6 @@ internal static class OperatorFunctions
     private static string TrialModel() => Environment.GetEnvironmentVariable("TRIAL_MODEL") is { Length: > 0 } model
         ? TranslationProtocol.ModelReasoning.ContainsKey(model) ? model : throw new InvalidOperationException("Invalid TRIAL_MODEL")
         : "gpt-5-nano";
-
-    internal static async Task<string> Authenticate(CloudRequest request, OperatorRepository repository, CancellationToken cancellation)
-    {
-        var identity = new CognitoIdentity(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
-        return await identity.AuthenticateOperator(request, Required("OPERATOR_GROUP"), cancellation);
-    }
 
     internal static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value
         ? value : throw new InvalidOperationException($"Missing {name}");

@@ -23,22 +23,27 @@ internal static class BookFunctions
         var request = new CloudRequest(source);
         try
         {
-            await Authenticate(request, new OperatorRepository(Dynamo, Required("OPERATOR_TABLE")), cancellation);
+            // Any signed-in user may browse the catalog and import its books within the free places or Premium; refreshing the
+            // catalog and aligning one's own files stay with the operator.
+            var access = new CatalogBookAccess(await AuthenticateAccount(request, cancellation), Allowances());
             if ((Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") != "true")
                 throw new CloudException("ALIGNMENT_DISABLED", 503);
             var repository = Repository();
             var route = request.Route ?? "";
             if (route.StartsWith("GET /v1/catalog/", StringComparison.Ordinal) || route.StartsWith("POST /v1/catalog/", StringComparison.Ordinal))
                 return Respond(200, await new CatalogApi(Dynamo, Required("BOOK_CATALOG_TABLE"), repository, S3, Required("BOOK_LIBRARY_BUCKET"))
-                    .Handle(request, cancellation));
+                    .Handle(request, access, cancellation));
 
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
+            if (!access.IsOperator && route is not ("GET /v1/book-alignments/{id}" or "GET /v1/book-alignments/{id}/result"))
+                throw new CloudException("OPERATOR_REQUIRED", 403);
             if (route == "GET /v1/book-alignments") return Respond(200, await repository.Page(request.Query("cursor"), cancellation));
             if (route == "POST /v1/book-alignments")
                 return Respond(200, BookJobView.From(await repository.Create(request.Header("Idempotency-Key"), request.Body(16384), cancellation)));
             var id = request.Path("id") ?? "";
             if (!BookRepository.IsHash(id)) throw new CloudException("NOT_FOUND", 404);
             var row = await repository.Get(id, cancellation);
+            await AuthorizeJob(access, row, download: route == "GET /v1/book-alignments/{id}/result", cancellation);
             return route switch
             {
                 "GET /v1/book-alignments/{id}" => Respond(200, BookJobView.From(row)),
@@ -55,6 +60,16 @@ internal static class BookFunctions
             context.Logger.LogLine("""{"event":"book_alignment_api_error"}""");
             return Error("INFRASTRUCTURE_FAILURE", 500);
         }
+    }
+
+    /// <summary>Without the operator role only catalog imports exist, and their result needs a free place or Premium. A failed import
+    /// gives the place back.</summary>
+    internal static async Task AuthorizeJob(CatalogBookAccess access, BookJob row, bool download, CancellationToken cancellation)
+    {
+        if (access.IsOperator) return;
+        if (row.Kind != BookJobKind.CatalogImport || row.CatalogId is not { } book) throw new CloudException("NOT_FOUND", 404);
+        if (row.Status == BookJobStatus.Failed) await access.Release(book, cancellation);
+        else if (download) await access.RequireDownload(book, cancellation);
     }
 
     internal static async Task<BookUploadResponse> Upload(IAmazonS3 s3, string bucket, BookJob row, TimeProvider clock)

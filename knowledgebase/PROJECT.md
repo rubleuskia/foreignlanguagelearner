@@ -294,7 +294,9 @@ The interface defaults to Russian and can be switched to English in Settings wit
 
 There is one account backend, the deployed operator stack: any Google sign-in is a `user` with a free
 trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up),
-and the Cognito group `operator` adds library, exams, sync reports and alignment. The app has no personal
+3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
+library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits, but
+nothing sells or writes it yet. The app has no personal
 OpenAI key, no subscription, StoreKit or Apple sign-in code; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
 removed before release without ever being deployed; a paid plan is to be designed on the shared backend.

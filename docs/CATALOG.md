@@ -4,12 +4,13 @@ Status: implementation on `codex/wolnelektury-catalog`; no AWS deployment, metad
 
 ## API and storage
 
-The existing book-alignment API authenticates every catalog route through the pinned operator identity:
+Every signed-in account may use the catalog routes; a refresh needs the operator role, and an import takes one of the
+account's free places or Premium ([free books and Premium](OPERATOR_CLOUD.md#what-is-included)):
 
 - `GET /v1/catalog/books`: paginated public metadata, opaque generation/id cursor.
 - `GET /v1/catalog/books/{id}`: metadata and original chapter names.
 - `POST /v1/catalog/refresh`: create/join the shared refresh job; poll through the existing book-job status API. The same shared job is also admitted every Monday at 03:00 UTC by an EventBridge rule on the dispatcher, and by the worker when a catalog import fails with `SOURCE_UNAVAILABLE` or `SOURCE_CHANGED` (at most once per six hours after the previous refresh finished).
-- `POST /v1/catalog/books/{id}/import`: create/join the deterministic shared source-version/pipeline job, or regenerate a missing/failed result.
+- `POST /v1/catalog/books/{id}/import`: create/join the deterministic shared source-version/pipeline job, or regenerate a missing result. Only the operator restarts a failed import.
 - `GET /v1/catalog/books/{id}/import`: current source-version job, or `{job:null}` if absent.
 - Existing `GET /v1/book-alignments/{id}` and `/result` provide status/progress and version-pinned result download.
 

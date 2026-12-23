@@ -36,7 +36,7 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
         foundation.ResourceCountIs("AWS::DynamoDB::Table", 3);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 25);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 26);
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/listening-choices" });
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/sentence-questions" });
         var providerAlarms = OfType(Resources(foundation), "AWS::CloudWatch::Alarm").Where(alarm => alarm["Namespace"]?.ToString() == "FLL/Inference").ToArray();
@@ -48,6 +48,9 @@ public sealed class CloudStackTests
             .Select(function => function["Environment"]?["Variables"]).Single(variables => variables?["DAILY_MODEL_LIMIT"] is not null)!;
         Assert.Equal(("100", "1000", "gpt-5-nano", "30"), (operatorEnvironment["TRIAL_REQUESTS"]!.ToString(),
             operatorEnvironment["TRIAL_DAILY_LIMIT"]!.ToString(), operatorEnvironment["TRIAL_MODEL"]!.ToString(), operatorEnvironment["QUESTION_DAILY_LIMIT"]!.ToString()));
+        Assert.All(OfType(Resources(foundation), "AWS::Lambda::Function").Concat(OfType(Resources(audio), "AWS::Lambda::Function"))
+            .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
+            variables => Assert.Equal(("3", "3"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString())));
         audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 12);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);

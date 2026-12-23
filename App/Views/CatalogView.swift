@@ -54,7 +54,7 @@ struct CatalogView: View {
                     NavigationLink(value: CatalogRoute.requests) { Label("Import requests", systemImage: "arrow.down.circle") }
                         .accessibilityIdentifier("catalog.requests")
                 }
-                if model.hasOperatorAccess {
+                if model.hasCatalogAccess {
                     ScrollView(.horizontal) {
                         HStack {
                             chip("All genres", id: nil)
@@ -62,13 +62,16 @@ struct CatalogView: View {
                         }
                     }.scrollIndicators(.hidden)
                 }
-                if !model.hasOperatorAccess {
-                    // Guests and ordinary accounts: the free shelf, no operator-only genres or errors.
+                if !model.hasCatalogAccess {
+                    // Guests: the free shelf, no catalog genres or errors.
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Free books").font(.title2.bold())
                         Text("Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         CatalogGrid(books: filtered)
+                        Text("Sign in with Google in Settings to open the whole catalog: 3 books are free.")
+                            .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                            .accessibilityIdentifier("catalog.sign-in-hint")
                         Button("Add your own book", systemImage: "plus") { addingOwnBook = true }
                             .nativeSecondaryAction()
                             .accessibilityIdentifier("catalog.add-own-book")
@@ -98,7 +101,7 @@ struct CatalogView: View {
                 }
                 if !model.loading && filtered.isEmpty {
                     ContentUnavailableView("No books found", systemImage: "books.vertical",
-                        description: Text(model.hasOperatorAccess ? "Check your operator sign-in or try another search." : "Try another search."))
+                        description: Text("Try another search."))
                 }
             }.padding()
         }
@@ -202,6 +205,7 @@ struct CatalogDetailView: View {
                 }
             }.padding()
         }
+        .libraryLimitSheet($model.limit)
         .background(BookLibraryDesign.background).navigationTitle(book.title).navigationBarTitleDisplayMode(.inline)
         .task(id: book.id) {
             if book.chapters != nil { detail = book }

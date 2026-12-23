@@ -137,10 +137,10 @@ final class AccountModel {
         do { try await cloud.signOut() } catch { message = error.localizedDescription }
     }
 
-    /// True while a member of the `operator` group is signed in: only then does the app call the full catalog.
-    func hasOperatorAccess() async -> Bool {
+    /// True while an account with a live cloud session is open: guests get the free shelf only.
+    func hasCatalogAccess() async -> Bool {
         guard !profile.isGuest else { return false }
-        return (try? await cloud.isOperator()) == true
+        return await hasCloudSession()
     }
 
     /// False when the account is signed in locally but its cloud session ended (revoked or older than the refresh token).

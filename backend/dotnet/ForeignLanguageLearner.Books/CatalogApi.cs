@@ -9,16 +9,26 @@ using ForeignLanguageLearner.Cloud;
 
 namespace ForeignLanguageLearner.Books;
 
+/// <summary>The caller's right to import catalog books: the operator has no limit, other accounts take a free place per book.</summary>
+internal interface ICatalogImportAccess
+{
+    bool IsOperator { get; }
+    /// <summary>Takes a place for the book, or throws when none is left. Repeating it for the same book is free.</summary>
+    Task Claim(string book, CancellationToken cancellation);
+    /// <summary>Gives the place back after an import that failed.</summary>
+    Task Release(string book, CancellationToken cancellation);
+}
+
 internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library)
 {
     internal const string Pipeline = "wl-chapters-v1";
     private readonly CatalogRepository catalog = new(dynamo, table);
 
     /// <summary>Handles a catalog route and returns its response document.</summary>
-    public async Task<object> Handle(CloudRequest request, CancellationToken cancellation)
+    public async Task<object> Handle(CloudRequest request, ICatalogImportAccess access, CancellationToken cancellation)
     {
         if (request.Route == "POST /v1/catalog/refresh")
-            return BookJobView.From(await AdmitRefresh(jobs, cancellation));
+            return access.IsOperator ? BookJobView.From(await AdmitRefresh(jobs, cancellation)) : throw new CloudException("OPERATOR_REQUIRED", 403);
         if (request.Route == "GET /v1/catalog/books") return await Page(request.Query("cursor"), cancellation);
         var id = request.Path("id") ?? "";
         if (!BookId().IsMatch(id)) throw new CloudException("NOT_FOUND", 404);
@@ -37,16 +47,23 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
                     Chapters = book.Source.Tracks.Select(track => track.Title).ToArray(),
                 };
             case "GET /v1/catalog/books/{id}/import":
-                return await jobs.Find(jobId, cancellation) is { } result ? BookJobView.From(result) : new NoImportJob(null);
+                if (await jobs.Find(jobId, cancellation) is not { } result) return new NoImportJob(null);
+                if (result.Status == BookJobStatus.Failed) await access.Release(id, cancellation);
+                return BookJobView.From(result);
             case "POST /v1/catalog/books/{id}/import":
+                await access.Claim(id, cancellation);
                 var previous = await jobs.Find(jobId, cancellation);
-                var restart = previous is not null && previous.Status.IsTerminal() && !await HasResult(previous, cancellation);
+                // Only the operator restarts a failed import: other accounts could otherwise run paid compute on it again and again.
+                var restart = previous is not null && previous.Status.IsTerminal() && (access.IsOperator || previous.Status.IsSuccess()) &&
+                    !await HasResult(previous, cancellation);
                 var title = string.Concat(book.Title.EnumerateRunes().Take(200).Select(rune => rune.ToString()));
-                return BookJobView.From(await jobs.AdmitCatalog(jobId, new CatalogAdmission
+                var admitted = await jobs.AdmitCatalog(jobId, new CatalogAdmission
                 {
                     Kind = BookJobKind.CatalogImport, Title = title, Language = "pl", CatalogId = id, SourceVersion = version, SourceBook = book,
                     Pipeline = Pipeline,
-                }, restart, cancellation));
+                }, restart, cancellation);
+                if (admitted.Status == BookJobStatus.Failed) await access.Release(id, cancellation);
+                return BookJobView.From(admitted);
             default:
                 throw new CloudException("NOT_FOUND", 404);
         }

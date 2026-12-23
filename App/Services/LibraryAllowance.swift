@@ -1,0 +1,89 @@
+import Foundation
+
+/// What the signed-in account may still add to its library, as `GET /v1/me` reports it. The server counts for the
+/// person's whole life: a deleted book keeps its place.
+struct LibraryAllowance: Decodable, Sendable, Equatable {
+    struct Shelf: Decodable, Sendable, Equatable { let limit: Int; let used: Int; let remaining: Int }
+    let premium: Bool
+    let premiumExpiresAt: Int?
+    let catalogBooks: Shelf
+    let personalBooks: Shelf
+    enum CodingKeys: String, CodingKey {
+        case premium, premiumExpiresAt = "premium_expires_at", catalogBooks = "catalog_books", personalBooks = "personal_books"
+    }
+}
+
+/// Why a book cannot be added. The limits screen explains each case and offers the next step.
+enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
+    case signInRequired, catalogBooks, personalBooks
+    var id: Self { self }
+    init?(code: String) {
+        switch code {
+        case "CATALOG_BOOK_LIMIT": self = .catalogBooks
+        case "PERSONAL_BOOK_LIMIT": self = .personalBooks
+        default: return nil
+        }
+    }
+    var errorDescription: String? {
+        let message = switch self {
+        case .signInRequired: "Sign in with Google to add books. Free books are counted per account."
+        case .catalogBooks: "You have added all your free catalog books. Deleting a book does not free a place."
+        case .personalBooks: "You have added all your free own books. Deleting a book does not free a place."
+        }
+        return AppLanguage.text(message)
+    }
+}
+
+extension CloudAlignmentService {
+    private struct Profile: Decodable { let library: LibraryAllowance? }
+    private struct Admitted: Decodable { let id: UUID }
+
+    /// `nil` for operators, who have no limits.
+    func libraryAllowance() async throws -> LibraryAllowance? {
+        let profile: Profile = try await request("v1/me")
+        return profile.library
+    }
+    /// Takes a free place for an own book. Repeating the same `id` after a failed import costs nothing.
+    func claimPersonalBook(_ id: UUID) async throws {
+        let body = try JSONEncoder().encode(["id": id.uuidString.lowercased()])
+        let _: Admitted = try await request("v1/library/personal-books", method: "POST", body: body)
+    }
+}
+
+/// Asks the account backend before an own book enters the library. Replacing the files of an existing book, YouTube
+/// videos, the built-in free book and restoring a backup are not new books and do not come here.
+struct PersonalBookGate: Sendable {
+    var signedIn: @MainActor @Sendable () async -> Bool
+    var allowance: @Sendable () async throws -> LibraryAllowance?
+    var take: @Sendable (UUID) async throws -> Void
+
+    static let live: PersonalBookGate = {
+        #if DEBUG
+        // UI tests import as a guest without a backend.
+        if ProcessInfo.processInfo.arguments.contains("--uitesting") {
+            let blocked = ProcessInfo.processInfo.arguments.contains("--book-limit-fixture")
+            return PersonalBookGate(signedIn: { true },
+                allowance: { blocked ? LibraryAllowance(premium: false, premiumExpiresAt: nil,
+                    catalogBooks: .init(limit: 3, used: 1, remaining: 2), personalBooks: .init(limit: 3, used: 3, remaining: 0)) : nil },
+                take: { _ in if blocked { throw LibraryLimit.personalBooks } })
+        }
+        #endif
+        let service = CloudAlignmentService()
+        return PersonalBookGate(signedIn: { await AccountModel.shared.hasCatalogAccess() },
+                                allowance: { try await service.libraryAllowance() },
+                                take: { try await service.claimPersonalBook($0) })
+    }()
+
+    /// The reason to stop before the learner picks files; `nil` also when the backend cannot be reached, because
+    /// `claim` decides anyway.
+    @MainActor func obstacle() async -> LibraryLimit? {
+        guard await signedIn() else { return .signInRequired }
+        guard let value = try? await allowance(), !value.premium, value.personalBooks.remaining == 0 else { return nil }
+        return .personalBooks
+    }
+
+    @MainActor func claim(_ id: UUID) async throws {
+        guard await signedIn() else { throw LibraryLimit.signInRequired }
+        try await take(id)
+    }
+}

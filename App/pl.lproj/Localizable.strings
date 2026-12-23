@@ -1046,3 +1046,17 @@
 "Selected: %@" = "Zaznaczono: %@";
 "You have used today's questions. More tomorrow." = "Wykorzystano dzisiejsze pytania. Jutro będą nowe.";
 "Shorten the question." = "Skróć pytanie.";
+"Sign in with Google to add books. Free books are counted per account." = "Zaloguj się przez Google, aby dodawać książki. Darmowe książki są liczone dla konta.";
+"You have added all your free catalog books. Deleting a book does not free a place." = "Dodano już wszystkie darmowe książki z katalogu. Usunięcie książki nie zwalnia miejsca.";
+"You have added all your free own books. Deleting a book does not free a place." = "Dodano już wszystkie darmowe własne książki. Usunięcie książki nie zwalnia miejsca.";
+"Premium is active" = "Premium jest aktywne";
+"Catalog books" = "Książki z katalogu";
+"Own books" = "Własne książki";
+"Free books used" = "Wykorzystane darmowe książki";
+"3 catalog books and 3 own books, for all time. Books you delete still count." = "3 książki z katalogu i 3 własne książki na zawsze. Usunięte książki też się liczą.";
+"The reader, dictionary, practice, YouTube videos and on-device translation have no limits." = "Czytanie, słownik, powtórki, filmy z YouTube i tłumaczenie na urządzeniu są bez ograniczeń.";
+"Free" = "Za darmo";
+"The whole catalog and any number of own books." = "Cały katalog i dowolna liczba własnych książek.";
+"Premium is not on sale yet. Books already in your library stay available." = "Premium nie jest jeszcze w sprzedaży. Książki, które są już w bibliotece, pozostają dostępne.";
+"Premium and free books" = "Premium i darmowe książki";
+"Sign in with Google in Settings to open the whole catalog: 3 books are free." = "Zaloguj się przez Google w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.";

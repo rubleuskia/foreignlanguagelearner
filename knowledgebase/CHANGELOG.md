@@ -1,3 +1,14 @@
+## 2026-12-23 — Free book limits and the Premium entitlement (stage 1 of the subscription)
+
+- Signed-in accounts can browse the whole Wolne Lektury catalog on iOS and add 3 of its books for free, for life; before,
+  only the operator could. They can also import 3 own books for free. Deleted books still count, retries do not.
+- Adding a book now needs Google sign-in. Someone without a place sees the new Premium screen before choosing files; the same
+  screen in Settings shows the places used. Premium is not on sale yet: there is no purchase, price or StoreKit code.
+- Backend: `POST /v1/library/personal-books`, `library` in `GET /v1/me`, `CATALOG_BOOK_LIMIT` and `PERSONAL_BOOK_LIMIT`,
+  and a Premium entitlement record that lifts the limits. Not deployed; it must be deployed before the app build.
+- Android does not enforce the limits yet. Decision recorded in `DECISIONS.md`; `PROJECT.md` and the production checklist
+  are updated.
+
 ## 2026-12-23 — Parallel text and "Ask about the sentence" on iOS, Android and the backend
 
 - The book reader's "Aa" menu gains a **Parallel text** section replacing the session-only Auto translate

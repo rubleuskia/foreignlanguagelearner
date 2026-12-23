@@ -45,6 +45,11 @@ struct BookImportView: View {
     @State private var working = false
     @State private var error: String?
     @State private var work: Task<Void, Never>?
+    /// Names this new book to the account backend; kept for the whole wizard so a retry does not use another free place.
+    @State private var claimID = UUID()
+    @State private var limit: LibraryLimit?
+    private let gate = PersonalBookGate.live
+    private var addsPersonalBook: Bool { item == nil && libraryBook == nil }
     @State private var result: LearningItem?
     @State private var alreadyImported = false
     @State private var confirming = false
@@ -249,6 +254,8 @@ struct BookImportView: View {
                 Button("Cancel", role: .cancel) { }
             } message: { Text(action.map { AppLanguage.text(consequences($0)) } ?? "") }
             .sheet(isPresented: $legacyImport) { ImportItemView() }
+            .libraryLimitSheet($limit)
+            .task { if addsPersonalBook { limit = await gate.obstacle() } }
             .task(id: previewKey) { await countWords() }
             .onAppear {
                 if let suppliedArchive, step == 0 {
@@ -357,6 +364,7 @@ struct BookImportView: View {
                 } else {
                     let segments = prepared.tracks.isEmpty ? try TranscriptParser.parse(
                         String(contentsOf: prepared.stagedBookDirectory.appending(path: prepared.transcriptFilename), encoding: .utf8), extension: "txt").segments : []
+                    if addsPersonalBook { try await gate.claim(claimID); try Task.checkCancellation() }
                     try await service.movePreparedToLibrary(prepared)
                     pending = prepared
                     try Task.checkCancellation()
@@ -382,6 +390,7 @@ struct BookImportView: View {
                 }
             } catch {
                 if let pending { await service.rollback(pending) }
+                limit = error as? LibraryLimit
                 self.error = error.localizedDescription
             }
         }

@@ -25,7 +25,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 
 | Role | Who | Routes |
 | --- | --- | --- |
-| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial; the catalog and its imports, within the free book places (below) |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports and alignment, with model requests against `dailyModelLimit` instead of the trial |
 
 Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
@@ -36,6 +36,18 @@ and signing in again does not reset it. A used-up trial answers `403 TRIAL_EXHAU
 `role` and, for a user, `trial: {limit, used, remaining}`. All trial users together are capped at
 `trialDailyLimit` (default 1000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
+
+**Free books and Premium.** A `user` may add `freeCatalogBooks` catalog books and `freePersonalBooks` own books
+(CDK context, default 3 and 3; Lambda env `FREE_CATALOG_BOOKS`, `FREE_PERSONAL_BOOKS`) for life. A place is taken by
+`POST /v1/catalog/books/{id}/import` and by `POST /v1/library/personal-books` (`{"id": "<client UUID>"}`, repeated
+unchanged on a retry). The account table keeps the book ids that took a place in `books:{catalog|personal}:{trial key}`,
+without a TTL: the same id never costs twice, deleting a book in the app or recreating the account gives nothing back, and
+only a catalog import that failed is released. Without a place the answer is `403 CATALOG_BOOK_LIMIT` or
+`403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`: `source`, `expires_at`) lifts both
+limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, personal_books}`,
+absent for operators. Nothing writes entitlements yet: purchases are the next stage. A `user` cannot refresh the catalog,
+restart a failed import, see other jobs or align own files. The own-book limit is enforced by the app asking first, since
+those books never reach the server; the catalog limit is enforced by the server.
 
 **Question quota.** Sentence questions (`POST /v1/sentence-questions`, kind `question`, see
 [PARALLEL_TEXT.md](PARALLEL_TEXT.md#4-backend-route-post-v1sentence-questions)) are model requests like the
