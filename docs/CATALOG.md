@@ -150,8 +150,18 @@ threads equally.
 
 Measured on 2026-12-23 on an Apple M5 Pro (18 cores, 24 GB), CPU inference, Whisper base: a 25-minute book took
 77 seconds with one process (about 0.05 of the audio length, about nine times faster than the 2-vCPU Fargate task),
-peak 1.4 GB. Results stay on the computer: they are not published to the library bucket or recorded as job
-results, so the app does not see them yet.
+peak 1.4 GB.
+
+`catalog-publish --catalog catalog.json --results results --jobs-table <BooksRequests table> --library-bucket <library bucket>`
+makes finished local books visible to the app. It verifies each archive against `result.json` and the catalog's
+source version, uploads it to `library/catalog-results/<job>/local-<sha>/book.book.zip` in the versioned library
+bucket and records the book's deterministic import job (`CatalogApi.ImportJobId`) directly as `succeeded` or
+`succeeded_with_review` with that version-pinned result (`BookRepository.RecordLocalResult`). The row is never
+written as `queued`, so the stream outbox, dispatcher and capacity controller see no runnable work and Fargate
+stays at zero. Books whose cloud job is active or already succeeded are skipped; a failed one is replaced. A
+`published.json` marks a published book, so the command can run repeatedly next to `catalog-align`. Verified on
+2026-12-23: the API returned the job as `succeeded_with_review`, `/result` served a signed URL whose download
+matched the SHA-256, and the worker service stayed at 0/0.
 
 ## Delivery and remaining acceptance
 

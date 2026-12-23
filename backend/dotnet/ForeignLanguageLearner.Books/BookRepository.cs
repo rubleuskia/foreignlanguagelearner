@@ -106,6 +106,26 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         catch (CloudException error) when (error.Code == "STATE_CHANGED") { return await Get(id, cancellation); }
     }
 
+    /// <summary>
+    /// Records a catalog import aligned outside the worker as a finished job. The row is written directly in its terminal status, never
+    /// as <c>queued</c>, so neither the stream outbox nor the capacity controller sees runnable work. Returns null, and writes nothing,
+    /// when the job already succeeded or is still active in the cloud; a failed job is replaced.
+    /// </summary>
+    public async Task<BookJob?> RecordLocalResult(string id, CatalogAdmission fields, BookArtifact artifact, bool review, CancellationToken cancellation)
+    {
+        var status = review ? BookJobStatus.SucceededWithReview : BookJobStatus.Succeeded;
+        var candidate = New(id, status, 100) with
+        {
+            Kind = fields.Kind, Title = fields.Title, Language = fields.Language, CatalogId = fields.CatalogId, SourceVersion = fields.SourceVersion,
+            SourceBook = fields.SourceBook, Pipeline = fields.Pipeline, Result = artifact, RequiresReview = review,
+        };
+        if (await Insert(candidate, cancellation)) return candidate;
+        var previous = await Get(id, cancellation);
+        if (!previous.Status.IsTerminal() || previous.Status.IsSuccess()) return null;
+        return await Change(previous, status, 100,
+            job => job with { ErrorCode = "", Result = artifact, RequiresReview = review, LeaseUntil = 0 }, cancellation);
+    }
+
     public Task<BookJob> MarkUploaded(BookJob job, string inputVersion, CancellationToken cancellation) =>
         Change(job, BookJobStatus.Uploaded, 0, current => current with { InputVersion = inputVersion }, cancellation);
 

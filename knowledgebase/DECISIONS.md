@@ -2101,5 +2101,7 @@ development Mac through `BookWorker catalog-align`, not through the Fargate queu
 format, CPU inference about nine times faster per process than the 2-vCPU task, and no Fargate spend (about
 $100 estimated for the catalog). The cloud worker stays for imports requested from the app. Running the queue
 worker locally against AWS was rejected because the capacity controller starts Fargate for any live lease.
-Publishing local results to the library is a separate step.
+Local results are published by writing the archive to the library bucket and the import job directly in its
+terminal success status, never `queued`, so no cloud compute is triggered and the app's existing import and
+download path is unchanged.
 
