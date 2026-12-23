@@ -1,3 +1,53 @@
+## 2026-12-23 — Android: the phase seams are wired to their real implementations (no decision or project overview changed)
+
+- `TranslationModule`: `ContextAnalysisGateway` and `WordExplanationGateway` are `AccountContextAnalysisGateway` /
+  `AccountWordExplanationGateway` over the `network` module's `ContextAnalysisService` (one running request, one
+  pending, `busy` for a third, the diagnostics log) and `WordExplanationService` (the 200-record cache). Cloud
+  analysis off stays `missingConfiguration` from the services; a guest profile with cloud analysis on is refused as
+  `unauthorized` before anything is queued (`AccountPresence`, bound in `AccountModule` over the active profile), so
+  the coordinators' `needsSetup` and the reader's "Learn how" toast see the same two codes as on iOS. The
+  `UnavailableContextAnalysisGateway` defaults are no longer bound.
+- `LevelChangeSink` is `ActivityLevelChangeSink` in the profile component: a level set on the phrase page or by a
+  practice answer becomes a `levelChange` row of the same profile's `ActivityHistoryRepository`
+  (`ActivityHistory.levelChange`), which also drops the statistics cache.
+- Reader: `ReaderDictionaryActions` is reshaped around `SelectionTranslationPreview` and bound to the one
+  `SelectionDictionaryActions` (`ui/dictionary`) over the profile's `DictionaryStore` and `SelectionTranslationCache`:
+  "Add to Dictionary" stores the phrase at once through the selection coordinator and lets the contextual result or
+  the on-device fallback fill it in, "Undo" is the coordinator's `undoSave`, "In Dictionary" is `DictionaryStore.
+  existing`, the quick translation under the selection is the saved one, else the ML Kit one when the pack is
+  installed, replaced by the contextual result when it arrives; "Explain" is offered when cloud analysis is on and an
+  account is signed in. `ReaderActivityTracking` forwards to the activity phase's `ActivityTracking` (the reader
+  already switched between `startReading` and `startListening` on play/pause through the seam; playback of the
+  YouTube reader did the same directly).
+- "Explain" and "Sentence" open `SelectionExplanationSheet`, the Android form of `SelectionTranslationView`: the
+  original, the contextual translation with the word breakdown (or the saved sentence translation), the source
+  sentence, the book, "Add to Dictionary", "Retry"; a failure that signing in or enabling cloud analysis fixes shows
+  "Contextual translation is not set up." (There is no separate word-explanation sheet in `ui/dictionary`; word
+  explanations stay the inline rows of the phrase page, as on iOS.)
+- The reader now drives `BookAutoTranslationCoordinator`: `open` with the book, `pageVisible` from the pager and on
+  every transcript load (`"full"` or `"track:<id>"` as the source scope), `leavePages` when the layout is vertical,
+  `refresh` on a vocabulary revision, `close` with the screen; the marked `translatedSentences` reach
+  `BookPagedTranscript` / `VerticalTranscript`, `allowManualTurn` asks `requestManualTurn` and the refused turn shows
+  "Translations in progress"; a status line under the top bar shows "Translating page…" or the first failure with
+  "Retry". The "Auto translate" switch of the "Aa" menu is the coordinator's switch; the existing profile setting
+  `reader.autoTranslate` remembers it and switches it on when the book opens (iOS keeps it per process only).
+  A selection inside an auto-translated sentence carries it, so the dock offers "Sentence".
+- YouTube: the separate `YouTubeDictionaryActions` seam is gone; `YouTubeReaderViewModel` owns a
+  `ReaderSelectionActions` over the same `ReaderDictionaryActions` (no phrase audio, so no "Listen"), with the same
+  toast, sheet and "The transcript changed" alert as the book reader. The Library "+" menu gains "YouTube video"
+  (`library.youtube`, opens `Route.YouTubeImport()`), and `Route.reader(item)` sends items with `youtubeVideoID` to
+  `Route.YouTubeReader` and the rest to `Route.Reader` from the shelf, the book page and the phrase page's
+  "Open the book" (`ReaderView.swift`).
+- Tests: `AccountGatewaysTest` (cloud off → `missingConfiguration`, guest → `unauthorized` without a request,
+  signed in → result), `ActivityLevelChangeSinkTest` (a level set through `DictionaryStore` is an activity record),
+  `SelectionDictionaryActionsTest` (save, undo, the quick translation order, the Explain sheet states on in-memory
+  Room), `RouteTest` (the reader dispatch); `ReaderViewModelTest` runs with a real `BookAutoTranslationCoordinator`
+  whose gateway is unconfigured.
+- Fix found while checking on the emulator: `BookPagedTranscript` crashed with `IndexOutOfBoundsException` when the
+  page list was re-paginated to more pages (leaving the reader for a tab brings the bottom bar back and shrinks the
+  page), because the pager read the new page count before the `key` lambda saw the new list; the key now falls back
+  to the index for a page the stale list does not have.
+
 ## 2026-12-23 — Android phase 12: the release pipeline to Google Play and the release documents (decision recorded in DECISIONS.md)
 
 - `.github/workflows/publish-android.yml`: a manual run (`version` X.Y.Z, `version_code` or the run number, `track`
