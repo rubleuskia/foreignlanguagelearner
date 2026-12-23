@@ -22,14 +22,15 @@ data class ListeningRequest(
 }
 
 /**
- * The generated answer options of a listening card (`AccountTranslationClient.listeningChoices` on iOS). The
- * `network` module's account client implements it; until it is bound, [UnavailableListeningChoicesGateway] answers
- * and the round falls back to the offline distractors. Failures are [ContextAnalysisException]s.
+ * The generated answer options of a listening card (`AccountTranslationClient.listeningChoices` on iOS). The app
+ * binds it to the `network` module's account client behind the account gate; failures are [ContextAnalysisException]s
+ * and the round falls back to the offline distractors.
  */
 fun interface ListeningChoicesGateway {
     suspend fun choices(request: ListeningRequest): ListeningChoices
 }
 
+/** No backend: every request is `missingConfiguration`. Tests use it where the offline distractors are the point. */
 object UnavailableListeningChoicesGateway : ListeningChoicesGateway {
     override suspend fun choices(request: ListeningRequest): ListeningChoices =
         throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION)

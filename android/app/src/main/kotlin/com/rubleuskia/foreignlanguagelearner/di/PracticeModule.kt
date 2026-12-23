@@ -1,6 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioEnvironment
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
+import com.rubleuskia.foreignlanguagelearner.core.context.ListeningChoices
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityHistoryRepository
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponent
@@ -9,12 +12,15 @@ import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScoped
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
 import com.rubleuskia.foreignlanguagelearner.data.learning.LearningSessionStore
 import com.rubleuskia.foreignlanguagelearner.data.learning.ListeningChoicesGateway
+import com.rubleuskia.foreignlanguagelearner.data.learning.ListeningRequest
 import com.rubleuskia.foreignlanguagelearner.data.learning.ListeningSessionStore
 import com.rubleuskia.foreignlanguagelearner.data.learning.PracticeSettings
-import com.rubleuskia.foreignlanguagelearner.data.learning.UnavailableListeningChoicesGateway
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.network.translation.AccountTranslationClient
+import com.rubleuskia.foreignlanguagelearner.network.translation.CloudAnalysisAvailability
+import com.rubleuskia.foreignlanguagelearner.network.translation.ListeningInput
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -27,16 +33,41 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The listening-choices gateway outlives a profile. The `network` account client replaces the unavailable
- * binding in a follow-up PR (`AccountTranslationClient.listeningChoices(ListeningInput)`); until then the listening
- * round uses the offline distractors.
+ * The listening choices of the account backend (`AccountTranslationClient.listeningChoices` on iOS), gated like the
+ * dictionary's cloud gateways: cloud analysis switched off is `missingConfiguration`, a guest with cloud analysis
+ * on is `unauthorized` before any request goes out; everything else, a cloud session that ended included, comes
+ * back from the client as a `ContextAnalysisException`, and the listening round falls back to the offline distractors.
  */
+class AccountListeningChoicesGateway(
+    private val delegate: suspend (ListeningInput) -> ListeningChoices,
+    private val availability: CloudAnalysisAvailability,
+    private val presence: AccountPresence,
+) : ListeningChoicesGateway {
+    override suspend fun choices(request: ListeningRequest): ListeningChoices {
+        if (!availability.isEnabled()) throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION)
+        if (!presence.isSignedIn()) throw ContextAnalysisException(ContextAnalysisError.UNAUTHORIZED)
+        return delegate(
+            ListeningInput(
+                phrase = request.phrase,
+                dictionaryTranslation = request.dictionaryTranslation,
+                sourceLanguage = request.sourceLanguage,
+                targetLanguage = request.targetLanguage,
+            ),
+        )
+    }
+}
+
+/** The listening-choices gateway outlives a profile: the `network` account client behind the account gate. */
 @Module
 @InstallIn(SingletonComponent::class)
 object PracticeModule {
     @Provides
     @Singleton
-    fun listeningChoicesGateway(): ListeningChoicesGateway = UnavailableListeningChoicesGateway
+    fun listeningChoicesGateway(
+        client: AccountTranslationClient,
+        availability: CloudAnalysisAvailability,
+        presence: AccountPresence,
+    ): ListeningChoicesGateway = AccountListeningChoicesGateway(client::listeningChoices, availability, presence)
 }
 
 /** The practice stores of one profile: the round, listening practice and the cooldown settings. */
