@@ -154,7 +154,8 @@ class LearningSessionViewModelTest {
         assertTrue(summary.nextReview is NextReview.In)
         assertFalse(complete.interceptsBack)
         assertNull(services.learning.unfinishedRound("pl"))
-        assertEquals(4, services.history.all().count { !it.reverted })
+        // One wrong and two right answers; the undone one is reverted and the last card is not answered twice.
+        assertEquals(3, services.history.all().count { !it.reverted })
     }
 
     @Test
