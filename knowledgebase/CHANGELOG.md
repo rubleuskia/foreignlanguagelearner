@@ -1,3 +1,42 @@
+## 2026-12-23 — Android phase 10: YouTube import, reader and share intents (decision recorded in DECISIONS.md)
+
+- Android `data/youtube`: `YouTubeImport`, the port of `Shared/YouTubeImport.swift` (`videoID(url)` for `youtu.be`,
+  `/watch?v=`, `/shorts/`, `/embed/` on HTTPS YouTube hosts only; `validated()` with the same limits — 11-character
+  id, title up to 500 characters, BCP 47 language, duration up to 24 h, up to 100 000 monotonic cues inside the
+  duration and 5 MB of text; `fromCapture(json)` turns the script's `{ "error": … }` into the same message the iOS
+  app shows), `YouTubeBrowserPolicy` (the allowlist `youtube.com`, `*.youtube.com`, `consent.google.com` over HTTPS),
+  `YouTubeCoverService` (`maxresdefault.jpg`, then `hqdefault.jpg` from `i.ytimg.com`, re-encoded by
+  `BookCoverService`; optional, 6 s timeouts), `YouTubeImportService.add` (a `youtube` item without a media file,
+  the cues as its timed segments, the thumbnail as `cover.jpg`, idempotent on the capture id) and
+  `YouTubeTranscriptUpdateService.replace` (same video and primary language required, optional expected revision;
+  keeps the identity, position, cover and dictionary entries, resets the reading offset and completion, clears the
+  entries' cue indices, new `resourceRevision`; one Room transaction).
+- `YouTubeImportScreen` (`Route.YouTubeImport(url?, replacingItemID?)`): paste a link or "Open YouTube", the capture
+  browser on `m.youtube.com` with `Shared/YouTubeCapture.js` injected when a page starts and run by "Get subtitles"
+  (the JSON returns through `addJavascriptInterface`, capped at 10 MB), the review with "Captured subtitles: …",
+  "Choose different subtitles" (as on iOS: switch the track in the player and capture again), "Add to library" or
+  "Replace subtitles"; unsupported subtitle languages and the script's errors are shown with the iOS messages.
+  Test tags repeat the iOS identifiers (`youtube.link`, `youtube.open`, `youtube.browse`, `youtube.capture`,
+  `youtube.save`, `youtube.actions`, `youtube.update-subtitles`).
+- `YouTubeReaderScreen` (`Route.YouTubeReader(itemID)`): the iframe player page (`assets/youtube_player.html`) with
+  the `FllYouTube` bridge posting `{time, playing}` every 200 ms into `YouTubePlayback`'s `StateFlow`, autoplay from
+  the saved position, the "Tap Play in the video…" hint when autoplay is blocked, the player error line, play/pause
+  and ±10 s, the `reader` module's `VerticalTranscript` with the active cue and the selection dock; selecting pauses
+  the video, the position is saved every 5 s of progress and on leave, `lastPlayedAt` when playing starts, reading
+  and listening time through `ActivityTracking`. The dock's dictionary buttons call `YouTubeDictionaryActions`,
+  bound to a no-op in `YouTubeModule` until the dictionary screens land. `YouTubeResourceMenu`: "Open on YouTube",
+  "Update subtitles".
+- Share intents instead of a share extension: `ACTION_SEND text/plain` and `ACTION_VIEW` on `youtu.be` and
+  `youtube.com` links open the import screen on the video (`YouTubeIncomingLinks`, `MainActivity.onNewIntent`).
+  `app/build.gradle.kts` copies `Shared/YouTubeCapture.js` into the assets at build time, so the script exists once.
+- Tests: `YouTubeImportTest` (URL cases, timing and limits, capture parsing), `YouTubeBrowserPolicyTest`,
+  `YouTubeCoverServiceTest` (fallback, invalid image, offline), `YouTubeLibraryServicesTest` (add with and without
+  a thumbnail, the replacement rules), `YouTubePlaybackTest`, `YouTubeImportViewModelTest` (Robolectric, a fake
+  capture payload) and `Tests/YouTubeAndroidPlayback.test.cjs`, the port of `YouTubePlayback.test.cjs` run by the
+  existing `node --test` step of the cloud-backend job. Left for the shell: the "Add YouTube video" entry of the
+  Library add menu and the `Route.Reader` dispatch to `Route.YouTubeReader` for items with `youtubeVideoID` (one
+  line each, owned by the library and reader screens). Project overview unchanged.
+
 ## 2026-12-23 — Android phase 3/4: the reader screen, Room playback positions, reader settings (decision recorded in DECISIONS.md)
 
 - Android `app/ui/reader`: `ReaderScreen` replaces the stub (`ReaderStubScreen` deleted). The port of `BookReaderView`,
