@@ -1,0 +1,417 @@
+package com.rubleuskia.foreignlanguagelearner.ui.reader
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
+import androidx.media3.ui.PlayerView
+import androidx.navigation.NavController
+import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
+import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
+import com.rubleuskia.foreignlanguagelearner.reader.BookPagedTranscript
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderDictionaryToast
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderDisplayMenu
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionDock
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
+import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
+import com.rubleuskia.foreignlanguagelearner.ui.Route
+
+/**
+ * The reader (`BookReaderView` + `ReaderLayoutView` on iOS): the transcript of the active chapter or the full
+ * text, the playback bar, the chapter picker, the "Aa" menu and the selection dock. In landscape the player
+ * (or the video) sits beside the text; a book without audio shows the text alone.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ReaderLifecycle(viewModel)
+    KeepScreenOn()
+    val requestPlayback = rememberPlaybackStarter(viewModel)
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    Scaffold(
+        topBar = {
+            ReaderTopBar(
+                state = state,
+                onBack = { navController.popBackStack() },
+                onChapters = viewModel::openChapterPicker,
+                onFiles = { navController.navigate(Route.BookFiles(viewModel.itemID.toString())) },
+                viewModel = viewModel,
+            )
+        },
+    ) { padding ->
+        when {
+            state.missing -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.transcript_unavailable))
+            }
+            landscape && state.hasAudio -> Row(Modifier.fillMaxSize().padding(padding)) {
+                if (state.isVideo) {
+                    VideoSurface(viewModel.player, Modifier.fillMaxHeight().width(VIDEO_LANDSCAPE_WIDTH))
+                }
+                ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.width(SIDE_PLAYER_WIDTH).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
+                    PlayerBar(state, viewModel, requestPlayback, compact = true)
+                }
+            }
+            else -> Column(Modifier.fillMaxSize().padding(padding)) {
+                if (state.isVideo) VideoSurface(viewModel.player, Modifier.fillMaxWidth().height(VIDEO_PORTRAIT_HEIGHT))
+                ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxWidth())
+                if (state.hasAudio) PlayerBar(state, viewModel, requestPlayback, compact = false)
+            }
+        }
+    }
+    ReaderDialogs(state, viewModel)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReaderTopBar(
+    state: ReaderUiState,
+    onBack: () -> Unit,
+    onChapters: () -> Unit,
+    onFiles: () -> Unit,
+    viewModel: ReaderViewModel,
+) {
+    val chapterTitle = state.activeTrack?.title ?: stringResource(R.string.chapters)
+    TopAppBar(
+        title = {
+            Text(
+                state.item?.title.orEmpty(),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+        navigationIcon = {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("nav.back")) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+        },
+        actions = {
+            if (state.tracks.size > 1) {
+                IconButton(
+                    onClick = onChapters,
+                    modifier = Modifier
+                        .semantics { contentDescription = chapterTitle }
+                        .testTag("reader.choose-chapter"),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+                }
+            }
+            ReaderDisplayMenu(
+                fontScale = state.settings.fontScale,
+                onFontScaleChange = viewModel::setFontScale,
+                layout = state.layout,
+                onLayoutChange = viewModel::setLayout,
+                showsNewWords = state.settings.showsNewWords,
+                onShowsNewWordsChange = viewModel::setShowsNewWords,
+                autoTranslate = state.settings.autoTranslate,
+                onAutoTranslateChange = viewModel::setAutoTranslate,
+            )
+            OverflowMenu(state, viewModel, onFiles)
+        },
+    )
+}
+
+/** "Report a sync issue" (a stub until the sync report client arrives), the completion actions and "Book files". */
+@Composable
+private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFiles: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("reader.actions")) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (state.mode == ReadingMode.TRACK && state.activeTrackTimed) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.report_a_sync_issue)) },
+                    onClick = {
+                        expanded = false
+                        viewModel.showMessage(ReaderMessage(R.string.thank_you_the_sync_report_was_sent_for_review))
+                    },
+                    modifier = Modifier.testTag("reader.report-sync"),
+                )
+            }
+            state.chapterScope?.let { scope ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.mark_chapter_read_57b7b0f2)) },
+                    onClick = {
+                        expanded = false
+                        viewModel.requestCompletion(scope)
+                    },
+                    enabled = !state.completing && state.activeTrack?.isCompleted != true,
+                    modifier = Modifier.testTag("reader.complete-chapter"),
+                )
+            }
+            if (state.hasText) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.mark_whole_book_read_0755ef38)) },
+                    onClick = {
+                        expanded = false
+                        viewModel.requestCompletion(ReadingScope.Book)
+                    },
+                    enabled = !state.completing && state.item?.isBookCompleted != true,
+                    modifier = Modifier.testTag("reader.complete-book"),
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.book_files)) },
+                onClick = {
+                    expanded = false
+                    onFiles()
+                },
+                modifier = Modifier.testTag("reader.book-files"),
+            )
+        }
+    }
+}
+
+/** The transcript with the selection dock and the dictionary toast over it. */
+@Composable
+private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, modifier: Modifier) {
+    val model = viewModel.selection.model
+    val clipboard = LocalClipboardManager.current
+    Box(modifier) {
+        val text = state.text
+        when {
+            state.transcriptError != null -> Column(Modifier.align(Alignment.Center).padding(24.dp)) {
+                Text(stringResource(R.string.transcript_unavailable), style = MaterialTheme.typography.titleMedium)
+                Text(state.transcriptError, style = MaterialTheme.typography.bodyMedium)
+            }
+            text == null -> Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.loading_transcript), modifier = Modifier.padding(top = 12.dp))
+            }
+            else -> Column(Modifier.fillMaxSize()) {
+                if (state.hasAudio && state.mode == ReadingMode.FULL && state.tracks.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.no_timed_transcript_for_this_track),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("reader.untimed"),
+                    )
+                }
+                Transcript(state, viewModel, Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+        model.toast?.let { toast ->
+            ReaderDictionaryToast(
+                toast = toast,
+                onUndo = viewModel.selection::undo,
+                onLearnHow = viewModel.selection::dismissToast,
+                onDismiss = viewModel.selection::dismissToast,
+                modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),
+            )
+        }
+        model.selection?.let { selection ->
+            ReaderSelectionDock(
+                selection = selection,
+                quickTranslation = state.dock.quickTranslation,
+                inDictionary = state.dock.inDictionary,
+                canAdd = state.dock.canAdd,
+                canExplain = state.dock.canExplain,
+                audio = state.dock.audio,
+                onAdd = viewModel.selection::add,
+                onExplain = viewModel.selection::explain,
+                onListen = { viewModel.selection.listen() },
+                onSentence = { viewModel.selection.listen(sentence = true) },
+                onCopy = { clipboard.setText(AnnotatedString(selection.text)) },
+                onClose = viewModel.selection::clear,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifier: Modifier) {
+    val text = state.text ?: return
+    val model = viewModel.selection.model
+    val followAudio: (() -> Unit)? = if (state.hasAudio && state.mode == ReadingMode.TRACK) viewModel::followAudio else null
+    val activeCue = if (state.mode == ReadingMode.TRACK) state.activeCue else null
+    if (state.layout == ReaderTextLayout.PAGES) {
+        BookPagedTranscript(
+            text = text,
+            modifier = modifier,
+            fontScale = state.settings.fontScale,
+            differentiateWithoutColor = state.settings.differentiateWithoutColor,
+            vocabulary = state.vocabulary,
+            activeCue = activeCue,
+            following = state.following && followAudio != null,
+            followGeneration = state.followGeneration + state.chapterGeneration * CHAPTER_GENERATION_STRIDE,
+            onFollowingChanged = viewModel::setFollowing,
+            onFollowAudio = followAudio,
+            initialReadingOffset = state.initialReadingOffset,
+            onReadingOffsetChanged = viewModel::onReadingOffsetChanged,
+            selectionClearGeneration = model.clearGeneration,
+            onSelectionChange = viewModel::updateSelection,
+            onSelectionBegan = viewModel::selectionBegan,
+        )
+    } else {
+        VerticalTranscript(
+            text = text,
+            modifier = modifier,
+            fontScale = state.settings.fontScale,
+            differentiateWithoutColor = state.settings.differentiateWithoutColor,
+            vocabulary = state.vocabulary,
+            activeCue = activeCue,
+            following = state.following && followAudio != null,
+            followGeneration = state.followGeneration + state.chapterGeneration * CHAPTER_GENERATION_STRIDE,
+            onFollowingChanged = viewModel::setFollowing,
+            onFollowAudio = followAudio,
+            initialReadingOffset = state.initialReadingOffset,
+            onReadingOffsetChanged = viewModel::onReadingOffsetChanged,
+            selectionClearGeneration = model.clearGeneration,
+            onSelectionChange = viewModel::updateSelection,
+            onSelectionBegan = viewModel::selectionBegan,
+        )
+    }
+}
+
+@Composable
+private fun PlayerBar(
+    state: ReaderUiState,
+    viewModel: ReaderViewModel,
+    requestPlayback: () -> Unit,
+    compact: Boolean,
+) {
+    ReaderPlayerBar(
+        state = state.playback,
+        trackTitle = state.activeTrack?.title,
+        trackDuration = state.activeTrack?.duration ?: 0.0,
+        onToggle = requestPlayback,
+        onSkip = viewModel::skip,
+        onSeek = viewModel::seek,
+        onRate = viewModel::setRate,
+        compact = compact,
+    )
+}
+
+@Composable
+private fun VideoSurface(player: Player, modifier: Modifier) {
+    AndroidView(
+        modifier = modifier.testTag("reader.video"),
+        factory = { context ->
+            PlayerView(context).apply {
+                useController = false
+                this.player = player
+            }
+        },
+        update = { view -> view.player = player },
+        onRelease = { view -> view.player = null },
+    )
+}
+
+/** Positions are saved when the screen leaves the foreground; the activity recorder follows the same events. */
+@Composable
+private fun ReaderLifecycle(viewModel: ReaderViewModel) {
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onStart()
+                Lifecycle.Event.ON_STOP -> viewModel.onStop()
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            viewModel.onStop()
+        }
+    }
+}
+
+/** `UIApplication.isIdleTimerDisabled` while sound plays: the window stays awake with the shared player flag. */
+@Composable
+private fun KeepScreenOn() {
+    val awake by PlaybackController.keepScreenOn.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    DisposableEffect(view, awake) {
+        view.keepScreenOn = awake
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+/** On API 33+ the playback notification needs `POST_NOTIFICATIONS`; it is asked for once, before the first play. */
+@Composable
+private fun rememberPlaybackStarter(viewModel: ReaderViewModel): () -> Unit {
+    val context = LocalContext.current
+    var asked by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.toggle() }
+    return {
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !asked &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            asked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.toggle()
+        }
+    }
+}
+
+private val VIDEO_PORTRAIT_HEIGHT = 200.dp
+private val VIDEO_LANDSCAPE_WIDTH = 280.dp
+private val SIDE_PLAYER_WIDTH = 300.dp
+private const val CHAPTER_GENERATION_STRIDE = 1_000

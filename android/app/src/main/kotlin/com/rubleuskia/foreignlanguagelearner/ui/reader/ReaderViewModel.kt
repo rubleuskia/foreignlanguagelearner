@@ -1,0 +1,482 @@
+package com.rubleuskia.foreignlanguagelearner.ui.reader
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.Player
+import androidx.navigation.toRoute
+import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTextIndex
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionService
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
+import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackItem
+import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
+import com.rubleuskia.foreignlanguagelearner.ui.Route
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import kotlin.math.abs
+
+/**
+ * The port of `BookReaderView` and the local `ReaderView`: opens the book on a [BookPlaybackController], loads
+ * the active track's transcript or the full text, builds the reader text and vocabulary marks, and keeps the
+ * reading state (positions every five seconds and on leaving, the reading offset, track completion at the end
+ * of the audio). The screen renders [state] and calls the actions below; the dock goes through [selection].
+ */
+@HiltViewModel
+@Suppress("TooManyFunctions")
+class ReaderViewModel @Inject constructor(
+    handle: SavedStateHandle,
+    private val environment: ReaderEnvironment,
+    players: ReaderPlayers,
+    mediaLocator: BookMediaLocator,
+    dictionary: ReaderDictionaryActions,
+    private val activity: ReaderActivityTracking,
+) : ViewModel() {
+    val itemID: UUID = UUID.fromString(handle.toRoute<Route.Reader>().itemID)
+
+    private val controller = players.bookController(mediaLocator)
+    private val local = MutableStateFlow(Local())
+    private val document = MutableStateFlow<TranscriptDocument?>(null)
+    private val textIndex = MutableStateFlow<Pair<String, VocabularyTextIndex>?>(null)
+    private val persistScope = CoroutineScope(SupervisorJob() + environment.io)
+    private var currentItem: LearningItemEntity? = null
+    private var openedRevision: String? = null
+    private var transcriptKey: String? = null
+    private var transcriptJob: Job? = null
+    private var completionJob: Job? = null
+    private var offsetJob: Job? = null
+    private var pendingOffset: Int? = null
+    private var lastSavedLocal = 0.0
+
+    val selection = ReaderSelectionActions(
+        scope = viewModelScope,
+        dictionary = dictionary,
+        phrasePlayer = players::phrasePlayer,
+        bookDirectory = environment::bookDirectory,
+        source = ::selectionSource,
+        onMessage = { message -> local.update { it.copy(message = message) } },
+    )
+
+    /** The Media3 player behind the book controller, for the video surface. */
+    val player: Player get() = controller.playback.player
+
+    private data class Local(
+        val mode: ReadingMode = ReadingMode.FULL,
+        val text: ReaderText? = null,
+        val transcriptError: String? = null,
+        val chapterGeneration: Int = 0,
+        val following: Boolean = true,
+        val followGeneration: Int = 0,
+        val initialReadingOffset: Int? = null,
+        val message: ReaderMessage? = null,
+        val chapterPicker: ChapterPickerSnapshot? = null,
+        val completion: CompletionPrompt? = null,
+        val completing: Boolean = false,
+        val settingsApplied: Boolean = false,
+    )
+
+    val state: StateFlow<ReaderUiState> = combine(
+        local,
+        environment.repository.observeItem(itemID),
+        environment.settings.reader,
+        environment.vocabulary.state,
+        combine(controller.state, document, textIndex, selection.dock) { playback, doc, index, dock ->
+            Playing(playback, doc, index, dock)
+        },
+    ) { current, item, settings, vocabularyState, playing ->
+        val language = item?.sourceLanguageCode.orEmpty()
+        val text = current.text
+        ReaderUiState(
+            item = item,
+            missing = item == null,
+            mode = current.mode,
+            text = text,
+            transcriptError = current.transcriptError,
+            chapterGeneration = current.chapterGeneration,
+            settings = settings,
+            vocabulary = ReaderVocabulary(
+                index = playing.index?.takeIf { settings.showsNewWords && vocabularyState.ready && it.first == text?.text }?.second,
+                knownForms = environment.vocabulary.forms(language),
+                language = language,
+                revision = vocabularyState.revision,
+            ),
+            vocabularyReady = vocabularyState.ready,
+            playback = playing.playback,
+            activeCue = playing.document
+                ?.takeIf { current.mode == ReadingMode.TRACK }
+                ?.activeSegment(playing.playback.localPosition),
+            following = current.following,
+            followGeneration = current.followGeneration,
+            initialReadingOffset = current.initialReadingOffset,
+            message = current.message,
+            chapterPicker = current.chapterPicker,
+            completion = current.completion,
+            completing = current.completing,
+            dock = playing.dock,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderUiState())
+
+    private class Playing(
+        val playback: BookPlaybackController.State,
+        val document: TranscriptDocument?,
+        val index: Pair<String, VocabularyTextIndex>?,
+        val dock: DockState,
+    )
+
+    init {
+        viewModelScope.launch {
+            environment.repository.observeItem(itemID).collect { item ->
+                currentItem = item
+                if (item != null) open(item)
+            }
+        }
+        viewModelScope.launch {
+            environment.settings.reader.collect { settings ->
+                if (!local.value.settingsApplied) {
+                    local.update { it.copy(settingsApplied = true, following = settings.followAudio) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            controller.state.map { it.activeTrackID }.distinctUntilChanged().collect { trackID ->
+                if (trackID != null) trackChanged()
+            }
+        }
+        viewModelScope.launch {
+            controller.state.map { it.isPlaying }.distinctUntilChanged().collect { playing ->
+                if (playing) activity.startListening(itemID) else activity.startReading(itemID)
+            }
+        }
+        viewModelScope.launch {
+            // A manual position change of five seconds or more is saved at once (`onChange(of: playback.localPosition)`).
+            controller.state.map { it.localPosition }.collect { position ->
+                if (abs(position - lastSavedLocal) >= SAVE_THRESHOLD_SECONDS) {
+                    lastSavedLocal = position
+                    controller.save()
+                }
+            }
+        }
+    }
+
+    // Playback.
+
+    /** Play or pause; a fresh chapter skips the narrator's introduction to the first timed sentence. */
+    fun toggle() {
+        val wasPlaying = controller.wantsToPlay
+        if (!wasPlaying) {
+            narratorIntroductionEnd()?.let { if (controller.localPosition < 1) controller.seekLocal(it) }
+            viewModelScope.launch { runCatching { environment.repository.markPlayed(itemID) } }
+        }
+        controller.toggle()
+        if (controller.wantsToPlay) follow()
+    }
+
+    fun skip(seconds: Double) {
+        controller.skip(seconds)
+        follow()
+    }
+
+    /** The slider let go: seek inside the track and follow the audio again. */
+    fun seek(localSeconds: Double) {
+        controller.save()
+        controller.seekLocal(localSeconds)
+        follow()
+    }
+
+    fun setRate(rate: PlaybackRate) = controller.setRate(rate)
+
+    fun retryPlayback() = controller.retry()
+
+    fun stopPlayback() {
+        controller.pause()
+        controller.dismissError()
+    }
+
+    fun selectTrack(id: String) {
+        if (tracks().none { it.id == id }) return
+        controller.save()
+        controller.selectTrack(id)
+        local.update { it.copy(chapterGeneration = it.chapterGeneration + 1, chapterPicker = null) }
+        follow()
+    }
+
+    fun openChapterPicker() {
+        val chapters = tracks().map {
+            ChapterPickerSnapshot.Chapter(it.id, it.title, it.isCompleted, it.duration)
+        }
+        local.update { it.copy(chapterPicker = ChapterPickerSnapshot(chapters, controller.activeTrackID)) }
+    }
+
+    fun closeChapterPicker() = local.update { it.copy(chapterPicker = null) }
+
+    // Following and the reading position.
+
+    fun followAudio() = follow()
+
+    /** The reader scrolled or turned a page by hand: following stops until "Follow audio". */
+    fun setFollowing(value: Boolean) {
+        if (local.value.following == value) return
+        local.update { it.copy(following = value) }
+        viewModelScope.launch { environment.settings.setReaderFollowAudio(value) }
+    }
+
+    fun onReadingOffsetChanged(offset: Int) {
+        if (local.value.mode != ReadingMode.FULL) return
+        pendingOffset = offset
+        offsetJob?.cancel()
+        offsetJob = viewModelScope.launch {
+            delay(OFFSET_DEBOUNCE_MILLIS)
+            flushReadingOffset()
+        }
+    }
+
+    // Selection.
+
+    fun updateSelection(value: ReaderTextSelection?) = selection.update(value)
+
+    /** A selection gesture started: playback pauses and following stops, as on iOS. */
+    fun selectionBegan() {
+        controller.pause()
+        setFollowing(false)
+    }
+
+    // Display settings.
+
+    fun setFontScale(value: Double) {
+        viewModelScope.launch { environment.settings.setReaderFontScale(value) }
+    }
+
+    fun setLayout(value: ReaderTextLayout) {
+        selection.clear()
+        viewModelScope.launch { environment.settings.setReaderTextLayout(value.rawValue) }
+    }
+
+    fun setShowsNewWords(value: Boolean) {
+        viewModelScope.launch { environment.settings.setReaderShowsNewWords(value) }
+    }
+
+    fun setAutoTranslate(value: Boolean) {
+        viewModelScope.launch { environment.settings.setReaderAutoTranslate(value) }
+    }
+
+    // Completion ("Complete" menu).
+
+    fun requestCompletion(scope: ReadingScope) {
+        val item = currentItem ?: return
+        local.update { it.copy(completing = true) }
+        viewModelScope.launch {
+            try {
+                val proposal = environment.vocabulary.prepare(item, scope)
+                local.update { it.copy(completion = CompletionPrompt(proposal), completing = false) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                val message = ReaderMessage(text = error.message ?: error.toString())
+                local.update { it.copy(message = message, completing = false) }
+            }
+        }
+    }
+
+    fun confirmCompletion() {
+        val prompt = local.value.completion ?: return
+        local.update { it.copy(completion = null, completing = true) }
+        viewModelScope.launch {
+            try {
+                environment.vocabulary.complete(prompt.proposal)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                local.update { it.copy(message = ReaderMessage(text = error.message ?: error.toString())) }
+            }
+            local.update { it.copy(completing = false) }
+        }
+    }
+
+    fun cancelCompletion() = local.update { it.copy(completion = null) }
+
+    fun showMessage(message: ReaderMessage) = local.update { it.copy(message = message) }
+
+    fun dismissMessage() = local.update { it.copy(message = null) }
+
+    // Lifecycle.
+
+    fun onStart() = activity.startReading(itemID)
+
+    /** The screen left the foreground: positions and the reading offset are written now. */
+    fun onStop() {
+        controller.save()
+        flushReadingOffset()
+        activity.stop()
+    }
+
+    public override fun onCleared() {
+        flushReadingOffset()
+        controller.release()
+        selection.release()
+        activity.stop()
+    }
+
+    // Internals.
+
+    private fun open(item: LearningItemEntity) {
+        if (openedRevision == item.resourceRevision) return
+        openedRevision = item.resourceRevision
+        val tracks = ReaderUiState.playableTracks(item)
+        local.update { it.copy(initialReadingOffset = item.readingCharacterOffset) }
+        if (tracks.isEmpty()) {
+            local.update { it.copy(mode = ReadingMode.FULL) }
+            loadTranscript(item, ReadingMode.FULL, null)
+            return
+        }
+        controller.open(
+            BookPlaybackItem(
+                id = item.id,
+                title = item.title,
+                tracks = tracks,
+                lastTrackID = if (item.tracks.isEmpty()) ReaderUiState.LEGACY_TRACK_ID else item.lastTrackID,
+                lastPosition = item.lastPosition,
+            ),
+        )
+        // `open` closes the previous book, which drops the callback: it is installed after every open.
+        controller.didFinishTrack = ::completeTrack
+        lastSavedLocal = controller.localPosition
+    }
+
+    /** `onChange(of: playback.activeTrackID)`: a new chapter follows the audio and shows its own transcript. */
+    private fun trackChanged() {
+        val item = currentItem ?: return
+        val track = tracks().firstOrNull { it.id == controller.activeTrackID } ?: return
+        val mode = if (track.alignmentStatus.hasTimedTranscript) ReadingMode.TRACK else ReadingMode.FULL
+        local.update { it.copy(mode = mode, following = true, followGeneration = it.followGeneration + 1) }
+        lastSavedLocal = controller.localPosition
+        loadTranscript(item, mode, track.id)
+    }
+
+    private fun loadTranscript(item: LearningItemEntity, mode: ReadingMode, trackID: String?) {
+        val key = "${item.resourceRevision}:$mode:${if (mode == ReadingMode.TRACK) trackID else ""}:${item.transcriptFilename}"
+        if (key == transcriptKey) return
+        transcriptKey = key
+        transcriptJob?.cancel()
+        selection.clear()
+        local.update { it.copy(text = null, transcriptError = null) }
+        document.value = null
+        val track = ReaderUiState.playableTracks(item).firstOrNull { it.id == trackID }
+        transcriptJob = viewModelScope.launch {
+            try {
+                val loaded = withContext(environment.io) { parse(item, mode, track) }
+                if (loaded == null) return@launch
+                val text = if (mode == ReadingMode.TRACK) ReaderText.of(loaded) else ReaderText.of(loaded).copy(timed = false)
+                document.value = loaded
+                local.update { it.copy(text = text, transcriptError = null) }
+                val index = withContext(environment.computation) { VocabularyTokenizer.textIndex(text.text) }
+                textIndex.value = text.text to index
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                local.update { it.copy(transcriptError = error.message ?: error.toString()) }
+            }
+        }
+    }
+
+    /** `loadTrackTranscript` and `loadFullText`: the track's subtitles with word timings, or the book text. */
+    private fun parse(item: LearningItemEntity, mode: ReadingMode, track: LearningTrack?): TranscriptDocument? {
+        val directory = environment.bookDirectory(item.id)
+        return when {
+            mode == ReadingMode.TRACK && track != null && item.tracks.isEmpty() -> TranscriptDocument(item.segments)
+            mode == ReadingMode.TRACK && track != null -> TrackTranscriptLoader.load(track, directory)
+            item.transcriptFilename.isNotEmpty() ->
+                TranscriptParser.parse(File(directory, item.transcriptFilename).readText(Charsets.UTF_8), "txt")
+            item.segments.isNotEmpty() -> TranscriptDocument(item.segments)
+            else -> null
+        }
+    }
+
+    private fun selectionSource(): SelectionSource? {
+        val item = currentItem ?: return null
+        val doc = document.value ?: return null
+        val timed = local.value.mode == ReadingMode.TRACK
+        val track = tracks().firstOrNull { it.id == controller.activeTrackID }
+        return SelectionSource(item, doc, if (timed) track else null, timed)
+    }
+
+    private fun tracks(): List<LearningTrack> = currentItem?.let(ReaderUiState::playableTracks).orEmpty()
+
+    private fun follow() {
+        local.update { it.copy(following = true, followGeneration = it.followGeneration + 1) }
+        viewModelScope.launch { environment.settings.setReaderFollowAudio(true) }
+    }
+
+    /** Recordings open with credits the text lacks: play from the start jumps to the first timed sentence. */
+    private fun narratorIntroductionEnd(): Double? {
+        if (local.value.mode != ReadingMode.TRACK) return null
+        val first = document.value?.segments?.firstNotNullOfOrNull { it.start } ?: return null
+        return first.takeIf { it > NARRATOR_INTRODUCTION_SECONDS }
+    }
+
+    /** The audio of a track ended: the chapter is marked read with its words (`completeTrack` on iOS). */
+    private fun completeTrack(trackID: String) {
+        controller.save()
+        val item = currentItem ?: return
+        if (item.tracks.none { it.id == trackID }) return
+        val previous = completionJob
+        completionJob = viewModelScope.launch {
+            previous?.join()
+            val scope = ReadingScope.Track(trackID)
+            val current = environment.repository.item(itemID) ?: return@launch
+            if (ReadingCompletionService.completed(current, scope)) return@launch
+            try {
+                environment.vocabulary.complete(environment.vocabulary.prepare(current, scope))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                local.update { it.copy(message = ReaderMessage(R.string.could_not_mark_read, error.message ?: error.toString())) }
+            }
+        }
+    }
+
+    private fun flushReadingOffset() {
+        val offset = pendingOffset ?: return
+        pendingOffset = null
+        offsetJob?.cancel()
+        persistScope.launch {
+            withContext(NonCancellable) { environment.readingProgress.saveReadingOffset(itemID, offset) }
+        }
+    }
+
+    private companion object {
+        const val SAVE_THRESHOLD_SECONDS = 5.0
+        const val OFFSET_DEBOUNCE_MILLIS = 800L
+        const val NARRATOR_INTRODUCTION_SECONDS = 3.0
+    }
+}

@@ -1,0 +1,105 @@
+package com.rubleuskia.foreignlanguagelearner.ui.reader
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.settings.ReaderSettings
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionProposal
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
+import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
+import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
+
+/** `BookReaderView.ReadingMode`: the active track's timed transcript, or the full text of the book. */
+enum class ReadingMode { TRACK, FULL }
+
+/** What the dock shows for the current selection besides the text itself. */
+data class DockState(
+    val inDictionary: Boolean = false,
+    val quickTranslation: String? = null,
+    val canAdd: Boolean = true,
+    val canExplain: Boolean = false,
+    val audio: DockAudioState? = null,
+)
+
+/** A message for the reader's alert: a string resource, raw text from an exception, or both ("title: detail"). */
+data class ReaderMessage(@StringRes val resource: Int? = null, val text: String? = null) {
+    @Composable
+    fun resolve(): String = when {
+        resource != null && text != null -> "${stringResource(resource)}: $text"
+        resource != null -> stringResource(resource)
+        else -> text.orEmpty()
+    }
+}
+
+/** The "Mark read" confirmation: the proposal with its word count, and whether it covers the whole book. */
+data class CompletionPrompt(val proposal: ReadingCompletionProposal) {
+    val isBook: Boolean get() = proposal.scope == ReadingScope.Book
+}
+
+data class ReaderUiState(
+    val item: LearningItemEntity? = null,
+    val missing: Boolean = false,
+    val mode: ReadingMode = ReadingMode.FULL,
+    val text: ReaderText? = null,
+    val transcriptError: String? = null,
+    /** Bumped on a manual chapter switch so the transcript starts afresh (`manualChapterGeneration`). */
+    val chapterGeneration: Int = 0,
+    val settings: ReaderSettings = ReaderSettings(),
+    val vocabulary: ReaderVocabulary = ReaderVocabulary(),
+    val vocabularyReady: Boolean = false,
+    val playback: BookPlaybackController.State = BookPlaybackController.State(),
+    val activeCue: Int? = null,
+    val following: Boolean = true,
+    val followGeneration: Int = 0,
+    val initialReadingOffset: Int? = null,
+    val message: ReaderMessage? = null,
+    val chapterPicker: ChapterPickerSnapshot? = null,
+    val completion: CompletionPrompt? = null,
+    val completing: Boolean = false,
+    val dock: DockState = DockState(),
+) {
+    val hasAudio: Boolean get() = item?.hasAudio == true
+    val hasText: Boolean get() = item?.hasText == true
+    val isVideo: Boolean get() = item?.mediaKind == "video"
+    val layout: ReaderTextLayout get() = ReaderTextLayout.from(settings.textLayout)
+
+    /** The track that plays; a legacy single-file item is presented as one `legacy` track. */
+    val activeTrack: LearningTrack? get() = tracks.firstOrNull { it.id == playback.activeTrackID }
+
+    val tracks: List<LearningTrack> get() = item?.let(::playableTracks).orEmpty()
+
+    val activeTrackTimed: Boolean get() = activeTrack?.alignmentStatus?.hasTimedTranscript == true
+
+    /** The chapter scope of the "Complete" menu: the active track of a book, nothing for legacy items. */
+    val chapterScope: ReadingScope? get() = item?.takeIf { it.tracks.isNotEmpty() }?.let { playback.activeTrackID }
+        ?.let { ReadingScope.Track(it) }
+
+    companion object {
+        const val LEGACY_TRACK_ID = "legacy"
+
+        /** `BookMediaDescriptor.of`: a legacy item plays as one track with its inline segments' timing. */
+        fun playableTracks(item: LearningItemEntity): List<LearningTrack> {
+            if (item.tracks.isNotEmpty()) return item.tracks
+            if (item.mediaFilename.isEmpty()) return emptyList()
+            val timed = item.segments.firstOrNull()?.start != null
+            return listOf(
+                LearningTrack(
+                    id = LEGACY_TRACK_ID,
+                    title = item.title,
+                    mediaFilename = item.mediaFilename,
+                    subtitleFilename = item.transcriptFilename.takeIf { it.isNotEmpty() },
+                    duration = item.duration,
+                    alignmentStatus = if (timed) TrackAlignmentStatus.ALIGNED else TrackAlignmentStatus.UNTIMED,
+                    lastPosition = item.lastPosition,
+                ),
+            )
+        }
+    }
+}

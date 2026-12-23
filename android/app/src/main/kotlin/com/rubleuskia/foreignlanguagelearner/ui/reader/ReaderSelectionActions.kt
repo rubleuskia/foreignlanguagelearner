@@ -1,0 +1,203 @@
+package com.rubleuskia.foreignlanguagelearner.ui.reader
+
+import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioEnvironment
+import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSource
+import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSourceResolver
+import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioTiming
+import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
+import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
+import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+/** What the selection refers to: the document on screen, the book and the track it belongs to. */
+data class SelectionSource(
+    val item: LearningItemEntity,
+    val document: TranscriptDocument,
+    /** The active track while the track transcript is shown; `null` for the full text and legacy items. */
+    val track: LearningTrack?,
+    val timed: Boolean,
+)
+
+/**
+ * The dock's actions on the current selection (`readerSelectionDock` and `preview(for:)` on iOS): the preview
+ * with its audio range, "Add to Dictionary" with undo through [ReaderDictionaryActions], "Listen" on the phrase
+ * player, "Explain" as a sheet request. The transcript changing under a selection rejects the action instead
+ * of saving a misaligned phrase.
+ */
+class ReaderSelectionActions(
+    private val scope: CoroutineScope,
+    private val dictionary: ReaderDictionaryActions,
+    private val phrasePlayer: () -> PhraseAudioPlayer,
+    private val bookDirectory: (UUID) -> File,
+    private val source: () -> SelectionSource?,
+    private val onMessage: (ReaderMessage) -> Unit,
+) {
+    val model = ReaderSelectionModel()
+
+    private val mutableDock = MutableStateFlow(DockState(canExplain = dictionary.canExplain))
+    val dock: StateFlow<DockState> = mutableDock
+
+    private var lookupJob: Job? = null
+    private var audioSource: PhraseAudioSource? = null
+    private var sentenceSource: PhraseAudioSource? = null
+    private var player: PhraseAudioPlayer? = null
+
+    private val audioEnvironment = object : PhraseAudioEnvironment {
+        override fun mediaPath(itemID: UUID, filename: String): String = File(bookDirectory(itemID), filename).path
+
+        override fun fileExists(path: String): Boolean = File(path).isFile
+
+        override fun loadTrackDocument(itemID: UUID, track: LearningTrack): TranscriptDocument? =
+            runCatching { TrackTranscriptLoader.load(track, bookDirectory(itemID)) }.getOrNull()
+    }
+
+    /** The transcript reported a new selection (or none): refresh the dock's dictionary state and audio. */
+    fun update(selection: ReaderTextSelection?) {
+        model.update(selection)
+        lookupJob?.cancel()
+        audioSource = null
+        sentenceSource = null
+        mutableDock.update { it.copy(inDictionary = false, quickTranslation = null, audio = null) }
+        val current = selection ?: return
+        val context = source() ?: return
+        lookupJob = scope.launch {
+            val inDictionary = runCatching { dictionary.isInDictionary(current.text, context.item.id) }.getOrDefault(false)
+            val resolved = withContext(Dispatchers.IO) { resolveAudio(current, context) }
+            audioSource = resolved
+            sentenceSource = withContext(Dispatchers.IO) { resolveAudio(current, context, sentence = true) }
+            mutableDock.update { it.copy(inDictionary = inDictionary, audio = resolved?.let { DockAudioState(false) }) }
+            launch {
+                combine(dictionary.quickTranslation(current.text), audioState(resolved)) { translation, audio ->
+                    translation to audio
+                }.collect { (translation, audio) -> mutableDock.update { it.copy(quickTranslation = translation, audio = audio) } }
+            }
+        }
+    }
+
+    fun clear() {
+        model.clear()
+        update(null)
+    }
+
+    fun add() {
+        val selection = model.selection ?: return
+        val context = source() ?: return
+        val preview = preview(selection, context) ?: return
+        scope.launch {
+            try {
+                dictionary.addFromSelection(selection, context.item.id, preview.sourceTrackID, preview.audioRange)
+                model.toast = ReaderSelectionModel.Toast(canUndo = true)
+                clear()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                model.toast = ReaderSelectionModel.Toast(message = error.message ?: error.toString(), canUndo = false)
+            }
+        }
+    }
+
+    fun undo() {
+        model.toast = null
+        scope.launch { dictionary.undoLastAdd() }
+    }
+
+    fun explain() {
+        val selection = model.selection ?: return
+        model.sheetRequest = ReaderSelectionModel.SheetRequest(selection)
+    }
+
+    /** Play the selection's audio, or the whole sentence around it ("Listen" and "Sentence" on the dock). */
+    fun listen(sentence: Boolean = false) {
+        val audio = (if (sentence) sentenceSource ?: audioSource else audioSource) ?: return
+        val active = player ?: phrasePlayer().also { player = it }
+        active.play(audio)
+    }
+
+    fun dismissToast() {
+        model.toast = null
+    }
+
+    fun release() {
+        lookupJob?.cancel()
+        player?.release()
+        player = null
+    }
+
+    private fun audioState(resolved: PhraseAudioSource?) = kotlinx.coroutines.flow.flow {
+        if (resolved == null) {
+            emit(null)
+            return@flow
+        }
+        val active = player ?: phrasePlayer().also { player = it }
+        combine(active.state, active.openedIdentity) { state, opened ->
+            DockAudioState(isPlaying = opened == resolved.identity && state.wantsToPlay)
+        }.collect { emit(it) }
+    }
+
+    private fun resolveAudio(
+        selection: ReaderTextSelection,
+        context: SelectionSource,
+        sentence: Boolean = false,
+    ): PhraseAudioSource? {
+        var preview = preview(selection, context, report = false) ?: return null
+        if (sentence) preview = preview.copy(audioRange = preview.phraseAudioRange ?: return null)
+        val item = context.item
+        val snapshot = PhraseAudioSourceResolver.ItemSnapshot.of(
+            id = item.id,
+            title = item.title,
+            mediaFilename = item.mediaFilename,
+            duration = item.duration,
+            segments = item.segments,
+            resourceRevision = item.resourceRevision,
+            tracks = item.tracks,
+        )
+        return PhraseAudioSourceResolver.resolve(preview, listOf(snapshot), audioEnvironment)
+    }
+
+    /** `BookReaderView.preview(for:)`: built at action time; a stale selection is rejected, not misaligned. */
+    private fun preview(
+        selection: ReaderTextSelection,
+        context: SelectionSource,
+        report: Boolean = true,
+    ): SelectionTranslationPreview? {
+        val document = context.document
+        if (selection.range.end > document.text.length) {
+            if (report) onMessage(ReaderMessage(R.string.the_transcript_changed_select_the_text_again))
+            return null
+        }
+        val track = context.track
+        val duration = track?.duration ?: context.item.duration
+        val audio = if (context.timed) PhraseAudioTiming.range(selection.range, document, duration) else null
+        // The dictionary stores the book's own track id; a legacy item has no track rows and plays from the item file.
+        val trackID = track?.id?.takeIf { context.item.tracks.isNotEmpty() }
+        return SelectionTranslationPreview(
+            selectedText = selection.text,
+            sourceLanguageCode = context.item.sourceLanguageCode,
+            context = selection.context,
+            sourceItemID = context.item.id,
+            sourceTitle = context.item.title,
+            audioRange = audio,
+            phraseAudioRange = audio?.let { PhraseAudioTiming.sentenceRange(selection.range, document, duration) },
+            sourceTrackID = if (audio == null) null else trackID,
+            segmentIndex = if (context.timed) selection.segment else null,
+        )
+    }
+}

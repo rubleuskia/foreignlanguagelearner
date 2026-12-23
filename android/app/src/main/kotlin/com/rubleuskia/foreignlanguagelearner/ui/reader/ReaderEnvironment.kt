@@ -1,0 +1,38 @@
+package com.rubleuskia.foreignlanguagelearner.ui.reader
+
+import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
+import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
+import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
+import kotlinx.coroutines.CoroutineDispatcher
+import java.io.File
+import java.util.UUID
+
+/**
+ * The profile services the reader reads and writes, resolved on access because the active profile can change
+ * between screens. `ReaderModule` implements it over `ProfileServices`; the view-model tests over in-memory stores.
+ */
+interface ReaderEnvironment {
+    val repository: LibraryRepository
+    val vocabulary: ReadingVocabularyStore
+    val settings: ProfileSettings
+    val readingProgress: ReadingProgressStore
+
+    /** File reads and writes (`Dispatchers.IO` in the app, the test dispatcher in tests). */
+    val io: CoroutineDispatcher
+
+    /** Tokenizing and other CPU work (`Dispatchers.Default` in the app). */
+    val computation: CoroutineDispatcher
+
+    fun bookDirectory(itemID: UUID): File
+}
+
+/** The players the reader screen owns: `PlaybackControllerFactory` in the app, fakes in tests. */
+interface ReaderPlayers {
+    fun bookController(mediaLocator: BookMediaLocator): BookPlaybackController
+
+    fun phrasePlayer(): PhraseAudioPlayer
+}
