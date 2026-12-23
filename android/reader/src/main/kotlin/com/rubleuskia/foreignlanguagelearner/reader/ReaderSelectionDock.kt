@@ -106,7 +106,12 @@ fun ReaderSelectionDock(
                         )
                     }
                 }
-                IconButton(onClick = onClose, modifier = Modifier.size(44.dp).testTag("reader.selection.close")) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(
+                        44.dp,
+                    ).testTag("reader.selection.close").readerAnchor("reader.selection.close"),
+                ) {
                     Icon(
                         Icons.Filled.Close,
                         contentDescription = stringResource(R.string.reader_clear_selection),
@@ -117,7 +122,11 @@ fun ReaderSelectionDock(
             Button(
                 onClick = onAdd,
                 enabled = !inDictionary && canAdd,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).testTag("reader.selection.add"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp)
+                    .testTag("reader.selection.add")
+                    .readerAnchor("reader.selection.add"),
             ) {
                 Icon(if (inDictionary) Icons.Filled.CheckCircle else Icons.Filled.AddCircle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -135,16 +144,20 @@ fun ReaderSelectionDock(
                 OutlinedButton(
                     onClick = onExplain,
                     enabled = canExplain,
-                    modifier = Modifier.testTag(
-                        "reader.selection.explain",
-                    ).semantics { contentDescription = explainHint },
+                    modifier = Modifier
+                        .testTag("reader.selection.explain")
+                        .semantics { contentDescription = explainHint }
+                        .readerAnchor("reader.selection.explain"),
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.reader_explain), maxLines = 1)
                 }
                 if (audio != null) {
-                    OutlinedButton(onClick = onListen, modifier = Modifier.testTag("reader.selection.listen")) {
+                    OutlinedButton(
+                        onClick = onListen,
+                        modifier = Modifier.testTag("reader.selection.listen").readerAnchor("reader.selection.listen"),
+                    ) {
                         Icon(
                             if (audio.isPlaying) Icons.Filled.Pause else Icons.Filled.VolumeUp,
                             contentDescription = null,
@@ -160,16 +173,20 @@ fun ReaderSelectionDock(
                     val sentenceLabel = stringResource(R.string.reader_sentence_translation)
                     OutlinedButton(
                         onClick = onSentence,
-                        modifier = Modifier.testTag(
-                            "reader.selection.sentence",
-                        ).semantics { contentDescription = sentenceLabel },
+                        modifier = Modifier
+                            .testTag("reader.selection.sentence")
+                            .semantics { contentDescription = sentenceLabel }
+                            .readerAnchor("reader.selection.sentence"),
                     ) {
                         Icon(Icons.Filled.FormatQuote, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.reader_sentence), maxLines = 1)
                     }
                 }
-                OutlinedButton(onClick = onCopy, modifier = Modifier.testTag("reader.selection.copy")) {
+                OutlinedButton(
+                    onClick = onCopy,
+                    modifier = Modifier.testTag("reader.selection.copy").readerAnchor("reader.selection.copy"),
+                ) {
                     Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.reader_copy))
                 }
             }

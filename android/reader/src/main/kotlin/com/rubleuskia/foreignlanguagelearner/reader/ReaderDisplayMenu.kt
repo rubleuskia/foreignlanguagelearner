@@ -64,7 +64,8 @@ fun ReaderDisplayMenu(
                     contentDescription = label
                     stateDescription = percent
                 }
-                .testTag("reader.options"),
+                .testTag("reader.options")
+                .readerAnchor("reader.options"),
         ) {
             Text(
                 "Aa",
