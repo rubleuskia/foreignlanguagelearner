@@ -75,11 +75,12 @@ internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB d
     {
         var spec = book.Source;
         var tracks = spec.Tracks;
-        if (tracks.Count > 100) throw new CloudException("TRACK_LIMIT_EXCEEDED");
+        if (tracks.Count > BookPackage.MaxTracks) throw new CloudException("TRACK_LIMIT_EXCEEDED");
+        var limit = BookInputLimits.Catalog.Archive;
         var records = spec.Validators;
         var validators = records.GroupBy(value => value.Url, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-        if (records.Sum(validator => validator.Bytes) > BookRepository.ArchiveLimit)
+        if (records.Sum(validator => validator.Bytes) > limit)
             throw new CloudException("INPUT_TOO_LARGE", 413);
         var input = Directory.CreateDirectory(Path.Combine(root, "source")).FullName;
         var format = spec.TextFormat;
@@ -95,8 +96,8 @@ internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB d
             var path = Path.Combine(input, name);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var key = $"sources/{book.Id}/{book.SourceVersion}/{name}";
-            var limit = Math.Min(BookRepository.ArchiveLimit - used, index == 0 ? TextLimit : BookRepository.ArchiveLimit);
-            var (bytes, hash) = await FromCacheOrSource(url, path, key, limit, validators.GetValueOrDefault(url), cancellation);
+            var remaining = Math.Min(limit - used, index == 0 ? TextLimit : limit);
+            var (bytes, hash) = await FromCacheOrSource(url, path, key, remaining, validators.GetValueOrDefault(url), cancellation);
             used += bytes;
             hashes.Add(new ProvenanceFile(name, hash));
             await progress(BookJobStatus.Downloading, 10 + 4 * (index + 1) / definitions.Count);
@@ -121,7 +122,7 @@ internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB d
         if (book.CoverUrl is { Length: > 0 } cover && Path.GetExtension(cover) is ".jpg" or ".jpeg" or ".png")
         {
             var file = Path.Combine(input, "cover.jpg");
-            try { await source.Download(cover, file, Math.Min(2_000_000, BookRepository.ArchiveLimit - used), null, cancellation); }
+            try { await source.Download(cover, file, Math.Min(2_000_000, limit - used), null, cancellation); }
             catch (Exception error) when (error is CloudException or HttpRequestException or IOException) { File.Delete(file); }
         }
         await File.WriteAllTextAsync(Path.Combine(input, "provenance.json"), BookJson.Serialize(provenance), cancellation);
@@ -130,8 +131,9 @@ internal sealed class CatalogWorker(WolneLekturySource source, IAmazonDynamoDB d
             Audio = definitions.Skip(1).Select(item => item.Name).ToArray(), Text = text,
         }), cancellation);
         var archive = Path.Combine(root, "input.zip");
-        ZipFile.CreateFromDirectory(input, archive);
-        if (new FileInfo(archive).Length > BookRepository.ArchiveLimit) throw new CloudException("INPUT_TOO_LARGE", 413);
+        // Stored, not deflated: MP3 does not compress and a long book would spend minutes on it.
+        ZipFile.CreateFromDirectory(input, archive, CompressionLevel.NoCompression, includeBaseDirectory: false);
+        if (new FileInfo(archive).Length > limit) throw new CloudException("INPUT_TOO_LARGE", 413);
         return archive;
     }
 

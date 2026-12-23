@@ -20,7 +20,14 @@ namespace ForeignLanguageLearner.Books;
 internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string table, TimeProvider clock)
 {
     public const string Owner = "system";
+    /// <summary>Largest uploaded input ZIP: the size the API signs for a client upload.</summary>
     public const long ArchiveLimit = 100_000_000;
+
+    /// <summary>
+    /// Largest staged catalog input: all source media of one Wolne Lektury book. The longest catalog book (50.7 h of 64 kbit/s MP3)
+    /// is 1.47 GB; 2 GB leaves room while the decoded audio, the PCM copy and the package still fit the worker's 40 GiB disk.
+    /// </summary>
+    public const long CatalogArchiveLimit = 2_000_000_000;
     public const int MaxAttempts = 3;
     private const string ControlOwner = "control";
     private const string ControlId = "book-worker";

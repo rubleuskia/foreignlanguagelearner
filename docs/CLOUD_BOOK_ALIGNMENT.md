@@ -86,13 +86,18 @@ and a silent controller. See the [deployment plan](DOTNET_AWS_DEPLOYMENT_PLAN.md
 API/dispatch errors, queue age, DLQ messages and table throttles raise operational alarms.
 
 The worker independently checks pinned ZIP bytes and SHA-256; rejects unsafe/duplicate paths,
-symlinks, encrypted archives, >1,000 entries or >1 GB expanded input. It prepares EPUB text,
+symlinks, encrypted archives, >1,000 entries or >1 GB expanded input. (Catalog imports, which the worker
+stages itself, allow 2,000,000,000 bytes of input; see [catalog long books](CATALOG.md#long-books).) It prepares EPUB text,
 validates audio with FFprobe, normalizes tracks, joins them in the manifest's client-selected
 order, and creates one M4A timeline. Guided multilingual base alignment produces subtitles and
-word timings. Cue/word validation precedes publication of an importable single-track book ZIP.
+word timings. It decodes the timeline once to a raw 16 kHz PCM file in the job's scratch directory,
+transcribes it in windows of at most 20 minutes, locates matching passages (exact `difflib` up to 20,000
+words, otherwise split first at words that occur once in both the text and the transcription) and aligns
+each ≤3-minute passage read from that file, so memory does not grow with the length of the book. Cue/word validation precedes publication of an importable single-track book ZIP.
 ML runs in a child process so losing the lease or stopping the service terminates inference.
 There is no five-minute, one-hour or legacy watchdog duration admission limit on this path.
-Finite container memory/disk and model limitations still apply; alignment quality requires review.
+Finite container disk and model limitations still apply (a 50 h book needs about 21 GB of the 40 GiB and
+about a day); alignment quality requires review.
 
 S3 artifacts expire after 30 days; database request/history records are retained, encrypted and
 protected by PITR/deletion protection. Files are not added automatically to the curated catalog.
