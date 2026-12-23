@@ -1,9 +1,18 @@
 ---
-description: AWS guidance for the new AWS experience
-alwaysApply: true
+paths:
+  - "backend/**"
+  - "infra/**"
+  - "tools/cloud_control/**"
+  - "tools/deployment/**"
+  - ".github/workflows/**"
+  - ".cloud-control/**"
 ---
 
-Read and follow the repository contribution rules in `AGENTS.md` before changing this project.
+# AWS work in this project
+
+The block below is the AWS Agent Toolkit guidance for this account (region `eu-north-1`, profile `default`). It is kept
+in this one file; `AGENTS.md` points here and every agent reads it before AWS work, whatever tool it runs in. The toolkit
+may rewrite the text between the markers; leave the markers in place.
 
 <!-- BEGIN AWS Agent Toolkit rules -->
 # AWS Guidance for the new AWS experience
@@ -80,6 +89,8 @@ Constraints for each level:
 - MUST suggest alternatives when a better approach exists
 - MUST flag best practices and explain trade-offs
 - MUST still execute the user's choice if they disagree with a suggestion
+
+User help_level: HIGH.
 
 Selected project Region: `eu-north-1`. AWS CLI profile: `default`. The Agent Toolkit service endpoint uses `us-east-1`.
 <!-- END AWS Agent Toolkit rules -->

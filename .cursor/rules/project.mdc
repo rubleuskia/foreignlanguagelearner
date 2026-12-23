@@ -1,0 +1,7 @@
+---
+description: Repository contribution rules for every agent
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md` before changing this project; it maps where every kind of project knowledge lives.
+Before AWS work read `.claude/rules/aws-agent-toolkit.md` (the only copy of the AWS Agent Toolkit guidance).
