@@ -11,7 +11,7 @@ namespace ForeignLanguageLearner.Books;
 
 internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library)
 {
-    private const string Pipeline = "wl-chapters-v1";
+    internal const string Pipeline = "wl-chapters-v1";
     private readonly CatalogRepository catalog = new(dynamo, table);
 
     /// <summary>Handles a catalog route and returns its response document.</summary>
@@ -25,7 +25,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
         var generation = await catalog.ActiveGeneration(cancellation) ?? throw new CloudException("NOT_FOUND", 404);
         var book = await catalog.Get(generation, id, cancellation) ?? throw new CloudException("NOT_FOUND", 404);
         var version = book.SourceVersion;
-        var jobId = Sha($"{id}:{version}:{Pipeline}");
+        var jobId = ImportJobId(id, version);
         switch (request.Route)
         {
             case "GET /v1/catalog/books/{id}":
@@ -81,6 +81,9 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
     }
 
     internal static readonly string RefreshId = Sha("catalog-refresh");
+
+    /// <summary>The deterministic import job of a catalog book's source version.</summary>
+    internal static string ImportJobId(string bookId, string sourceVersion) => Sha($"{bookId}:{sourceVersion}:{Pipeline}");
 
     /// <summary>The single shared refresh job: a running refresh is joined, a finished one is restarted.</summary>
     internal static Task<BookJob> AdmitRefresh(BookRepository jobs, CancellationToken cancellation) =>

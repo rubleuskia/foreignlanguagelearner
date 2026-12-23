@@ -5,7 +5,8 @@
   Provider staging moved from `CatalogWorker` into `CatalogStaging`, whose S3 source cache is optional.
   See `docs/CATALOG.md#local-bulk-alignment`.
 - The bulk run of the remaining catalog books moved off Fargate after 387 books; it runs locally about nine
-  times faster per process. Local results are not yet published to the library.
+  times faster per process. `catalog-publish` uploads finished local books to the library bucket and records
+  their import jobs as succeeded without queueing them, so the app downloads them like cloud results.
 - Decision recorded in `DECISIONS.md` (bulk catalog alignment runs locally).
 
 ## 2026-12-23 — Long catalog books: deployed and measured on Fargate

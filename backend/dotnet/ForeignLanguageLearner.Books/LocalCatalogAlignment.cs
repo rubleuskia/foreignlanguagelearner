@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Amazon;
 using Amazon.DynamoDBv2;
+using Amazon.S3;
+using Amazon.S3.Model;
 using ForeignLanguageLearner.Cloud;
 
 namespace ForeignLanguageLearner.Books;
@@ -132,6 +134,73 @@ internal static class LocalCatalogAlignment
             }
             finally { log.Release(); }
         }
+    }
+
+    /// <summary>
+    /// Publishes finished local results so the app can download them: uploads each archive to the library bucket under
+    /// <c>library/catalog-results/&lt;job&gt;/local-&lt;sha&gt;/book.book.zip</c> and records the book's import job as succeeded.
+    /// A <c>published.json</c> marks a published book. Books whose import is active or already succeeded in the cloud are left alone.
+    /// </summary>
+    public static async Task<int> Publish(string catalogFile, string results, string jobsTable, string libraryBucket)
+    {
+        var byId = (JsonSerializer.Deserialize<List<CatalogBook>>(await File.ReadAllTextAsync(catalogFile), BookJson.Storage)
+            ?? throw new InvalidDataException("Empty catalog file")).ToDictionary(book => book.Id, StringComparer.Ordinal);
+        using var dynamo = new AmazonDynamoDBClient(RegionEndpoint.EUNorth1);
+        using var s3 = new AmazonS3Client(RegionEndpoint.EUNorth1);
+        var jobs = new BookRepository(dynamo, jobsTable, TimeProvider.System);
+        int published = 0, skipped = 0, failed = 0;
+        foreach (var directory in Directory.EnumerateDirectories(results).Order(StringComparer.Ordinal))
+        {
+            var archive = Path.Combine(directory, "book.book.zip");
+            var marker = Path.Combine(directory, "published.json");
+            if (!File.Exists(archive) || File.Exists(marker)) continue;
+            var result = JsonSerializer.Deserialize<LocalResult>(await File.ReadAllTextAsync(Path.Combine(directory, "result.json")))
+                ?? throw new InvalidDataException($"Empty result in {directory}");
+            try
+            {
+                var book = byId.GetValueOrDefault(result.Id) ?? throw new InvalidDataException("not in the catalog file");
+                if (book.SourceVersion != result.SourceVersion) throw new InvalidDataException("source version differs from the catalog");
+                string sha;
+                await using (var stream = File.OpenRead(archive)) sha = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream));
+                if (sha != result.Sha256) throw new InvalidDataException("archive checksum differs from result.json");
+                var id = CatalogApi.ImportJobId(book.Id, book.SourceVersion);
+                if (await jobs.Find(id, default) is { } existing && (!existing.Status.IsTerminal() || existing.Status.IsSuccess()))
+                {
+                    Console.WriteLine($"skip {book.Id}: cloud job is {BookJson.Name(existing.Status)}");
+                    skipped++;
+                    continue;
+                }
+                var key = $"library/catalog-results/{id}/local-{sha[..16]}/book.book.zip";
+                var put = await s3.PutObjectAsync(new PutObjectRequest
+                {
+                    BucketName = libraryBucket, Key = key, FilePath = archive, ContentType = "application/zip",
+                    ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256,
+                });
+                if (string.IsNullOrEmpty(put.VersionId) || put.VersionId == "null") throw new IOException("The library bucket returned no object version");
+                var artifact = new BookArtifact { Key = key, VersionId = put.VersionId, Bytes = new FileInfo(archive).Length, Sha256 = sha };
+                var title = string.Concat(book.Title.EnumerateRunes().Take(200).Select(rune => rune.ToString()));
+                var recorded = await jobs.RecordLocalResult(id, new CatalogAdmission
+                {
+                    Kind = BookJobKind.CatalogImport, Title = title, Language = book.Language, CatalogId = book.Id, SourceVersion = book.SourceVersion,
+                    SourceBook = book, Pipeline = CatalogApi.Pipeline,
+                }, artifact, result.RequiresReview, default);
+                if (recorded is null)
+                {
+                    Console.WriteLine($"skip {book.Id}: cloud job changed meanwhile");
+                    skipped++;
+                    continue;
+                }
+                await File.WriteAllTextAsync(marker, JsonSerializer.Serialize(new { job_id = id, key, version_id = put.VersionId }));
+                published++;
+            }
+            catch (Exception error) when (error is InvalidDataException or IOException or AmazonS3Exception or AmazonDynamoDBException or CloudException)
+            {
+                Console.WriteLine($"failed {result.Id}: {error.Message}");
+                failed++;
+            }
+        }
+        Console.WriteLine($"published {published}, skipped {skipped}, failed {failed}");
+        return failed == 0 ? 0 : 1;
     }
 
     private static Task NoProgress(BookJobStatus status, int percentage) => Task.CompletedTask;
