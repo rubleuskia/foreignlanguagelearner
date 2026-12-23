@@ -19,6 +19,10 @@ interface LearningItemDao {
     @Query("SELECT * FROM learning_items WHERE id = :id")
     fun observe(id: UUID): Flow<LearningItemEntity?>
 
+    /** The language of every book without loading its segments (`propertiesToFetch` on iOS). */
+    @Query("SELECT sourceLanguageCode FROM learning_items")
+    suspend fun sourceLanguageCodes(): List<String>
+
     @Query("SELECT * FROM learning_items WHERE id = :id")
     suspend fun get(id: UUID): LearningItemEntity?
 
