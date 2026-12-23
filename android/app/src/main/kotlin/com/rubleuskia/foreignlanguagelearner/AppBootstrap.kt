@@ -20,6 +20,9 @@ class AppBootstrap @Inject constructor(
     /** The stored interface language (`interface.language.v1`), the source of truth as on iOS; read fresh every time. */
     fun storedInterfaceLanguage(): String = runBlocking { deviceSettings.interfaceLanguage.first() }
 
+    /** A UI-test launch starts in the fixture's language: stored like a choice in Settings, so a later choice wins. */
+    fun storeInterfaceLanguage(tag: String) = runBlocking { deviceSettings.setInterfaceLanguage(tag) }
+
     /** Opens the stored profile (the signed-in account or the guest) when none is open; opening creates its database. */
     fun ensureProfileOpen() = runBlocking { accountModel.restore() }
 }
