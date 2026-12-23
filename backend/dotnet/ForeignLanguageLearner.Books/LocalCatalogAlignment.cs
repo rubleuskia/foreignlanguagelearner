@@ -112,8 +112,9 @@ internal static class LocalCatalogAlignment
             }
             catch (Exception error) when (!stopped.IsCancellationRequested)
             {
-                await Log(new LocalEvent("failed", book.Id, book.Title, Duration: book.Duration,
-                    Error: error is CloudException cloud ? cloud.Code : $"{error.GetType().Name}: {error.Message}", Seconds: (long)timer.Elapsed.TotalSeconds));
+                var reason = error is CloudException cloud ? cloud.Code : $"{error.GetType().Name}: {error.Message}";
+                await Log(new LocalEvent("failed", book.Id, book.Title, Duration: book.Duration, Error: reason, Seconds: (long)timer.Elapsed.TotalSeconds));
+                await RecordFailure(output, new LocalFailure("align", book.Id, book.Title, book.Duration, reason, DateTimeOffset.UtcNow.ToString("O")));
                 return false;
             }
             finally
@@ -196,11 +197,26 @@ internal static class LocalCatalogAlignment
             catch (Exception error) when (error is InvalidDataException or IOException or AmazonS3Exception or AmazonDynamoDBException or CloudException)
             {
                 Console.WriteLine($"failed {result.Id}: {error.Message}");
+                await RecordFailure(results, new LocalFailure("publish", result.Id, result.Title, null, $"{error.GetType().Name}: {error.Message}",
+                    DateTimeOffset.UtcNow.ToString("O")));
                 failed++;
             }
         }
         Console.WriteLine($"published {published}, skipped {skipped}, failed {failed}");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static readonly SemaphoreSlim FailureFile = new(1, 1);
+
+    /// <summary>
+    /// Appends a failure to <c>failures.jsonl</c> next to the results: the list to come back to once the run is over. Entries are never
+    /// removed; a book that later succeeds is recognised by its <c>book.book.zip</c> (align) or <c>published.json</c> (publish).
+    /// </summary>
+    private static async Task RecordFailure(string directory, LocalFailure failure)
+    {
+        await FailureFile.WaitAsync();
+        try { await File.AppendAllTextAsync(Path.Combine(directory, "failures.jsonl"), JsonSerializer.Serialize(failure, Lines) + "\n"); }
+        finally { FailureFile.Release(); }
     }
 
     private static Task NoProgress(BookJobStatus status, int percentage) => Task.CompletedTask;
@@ -219,6 +235,14 @@ internal static class LocalCatalogAlignment
         [property: JsonPropertyName("parallel")] int? Parallel = null,
         [property: JsonPropertyName("failed")] int? Failed = null,
         [property: JsonPropertyName("at")] string? At = null);
+
+    private sealed record LocalFailure(
+        [property: JsonPropertyName("stage")] string Stage,
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("title")] string Title,
+        [property: JsonPropertyName("duration")] string? Duration,
+        [property: JsonPropertyName("error")] string Error,
+        [property: JsonPropertyName("at")] string At);
 
     /// <summary>What a finished book left in its directory, next to <c>book.book.zip</c>.</summary>
     private sealed record LocalResult(
