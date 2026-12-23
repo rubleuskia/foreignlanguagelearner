@@ -28,7 +28,17 @@
     <string name="reader_book_pages">Книжное перелистывание</string>
     <string name="reader_vertical_scrolling">Вертикальная прокрутка</string>
     <string name="reader_new_words">Новые слова</string>
-    <string name="reader_auto_translate">Автоперевод</string>
+    <!-- The "Parallel text" section of the "Aa" menu and the "Ask" button of the dock (docs/PARALLEL_TEXT.md §5). -->
+    <string name="reader_parallel_text">Параллельный текст</string>
+    <string name="reader_parallel_off">Выключен</string>
+    <string name="reader_parallel_tap">По тапу на предложение</string>
+    <string name="reader_parallel_under">Под предложением</string>
+    <string name="reader_parallel_columns">Две колонки</string>
+    <string name="reader_only_new_words">Только предложения с новыми словами</string>
+    <string name="reader_audio_first">Сначала звук</string>
+    <string name="reader_translate_ahead">Переводить заранее</string>
+    <string name="reader_translate_ahead_hint">Следующие 3 страницы, только по Wi‑Fi</string>
+    <string name="reader_ask">Спросить</string>
     <string name="reader_reading_options">Настройки чтения</string>
     <string name="reader_chapters">Главы</string>
     <string name="reader_done">Готово</string>

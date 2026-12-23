@@ -68,6 +68,10 @@ enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
 
     @SerialName("trialExhausted")
     TRIAL_EXHAUSTED("trialExhausted", "You have used all free contextual translation requests."),
+
+    /** `429 QUESTION_LIMIT_REACHED` of `v1/sentence-questions`: the daily question quota is spent. */
+    @SerialName("questionLimitReached")
+    QUESTION_LIMIT_REACHED("questionLimitReached", "You have used today's questions. More tomorrow."),
     ;
 
     companion object {

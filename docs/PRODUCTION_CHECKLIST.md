@@ -43,6 +43,10 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Measure trial cost and set `trialDailyLimit`.** The default of 1000 requests per day for all trial users
   together is a guess; set it from measured token usage and the OpenAI project budget. Keep prepaid credits
   without auto-recharge on the provider project. See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
+- [ ] **Set `questionDailyLimit` from measured cost.** The default of 30 sentence questions per person per day
+  (`POST /v1/sentence-questions`, CDK context `questionDailyLimit`, settable from Cloud Control) is a guess; one
+  question is about one model request on the trial model, with a longer answer than a translation. Measure the
+  token usage of real questions and set the limit from it. See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
 
 ## Apple and App Store
 

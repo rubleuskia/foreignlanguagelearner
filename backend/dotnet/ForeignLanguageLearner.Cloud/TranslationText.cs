@@ -26,11 +26,15 @@ public static class TranslationText
         return (model, effort);
     }
 
-    /// <summary>Validates a raw request body of a translation kind: <c>context</c>, <c>word</c> or <c>listening</c>.</summary>
+    /// <summary>Validates a raw request body of a translation kind: <c>context</c>, <c>word</c>, <c>listening</c> or <c>question</c>.</summary>
     public static void ValidateInput(string kind, JsonElement value)
     {
-        if (kind == "listening") ParseListening(value);
-        else ParseInput(kind, value);
+        switch (kind)
+        {
+            case "listening": ParseListening(value); break;
+            case "question": ParseQuestion(value); break;
+            default: ParseInput(kind, value); break;
+        }
     }
 
 
@@ -90,6 +94,33 @@ public static class TranslationText
     }
 
     private const int ListeningChoiceLimit = 4000;
+    private const int AnswerLimit = 1500;
+
+    /// <summary>Validates a raw sentence question body (<c>POST /v1/sentence-questions</c>, docs/PARALLEL_TEXT.md section 4): the
+    /// sentence, an optional selection that must occur in it, the question kind and, for <c>custom</c> only, the question itself.
+    /// Nullable fields must be present (as <c>null</c>) like every other field.</summary>
+    public static QuestionInput ParseQuestion(JsonElement value)
+    {
+        if (!HasFields(value, ["schema_version", "sentence", "selected_text", "question_kind", "question", "source_language", "target_language"]))
+            throw new CloudException("INVALID_REQUEST");
+        if (value.Integer("schema_version") != 1) throw new CloudException("UNSUPPORTED_SCHEMA");
+        var sentence = Text(value.Child("sentence"), 1400);
+        var selected = Optional(value.Child("selected_text"), 256);
+        if (selected is not null && !sentence.Contains(selected, StringComparison.Ordinal)) throw new CloudException("INVALID_SELECTION");
+        var kind = value.Text("question_kind") switch
+        {
+            "why_this_form" => QuestionKind.WhyThisForm, "grammar" => QuestionKind.Grammar, "other_meanings" => QuestionKind.OtherMeanings,
+            "simpler" => QuestionKind.Simpler, "custom" => QuestionKind.Custom, _ => throw new CloudException("INVALID_REQUEST"),
+        };
+        if (kind is QuestionKind.WhyThisForm or QuestionKind.OtherMeanings && selected is null) throw new CloudException("INVALID_SELECTION");
+        var question = Optional(value.Child("question"), 300);
+        if ((kind == QuestionKind.Custom) != (question is not null)) throw new CloudException("INVALID_REQUEST");
+        return new QuestionInput
+        {
+            SchemaVersion = 1, Sentence = sentence, SelectedText = selected, QuestionKind = kind, Question = question,
+            SourceLanguage = Language(value), TargetLanguage = "ru",
+        };
+    }
 
     private static string Language(JsonElement value) =>
         value.Text("source_language") is { } language && Languages.Contains(language) && value.Text("target_language") == "ru"
@@ -99,6 +130,12 @@ public static class TranslationText
     /// it is, and its shape is fixed by the request's JSON schema rather than by a model here.</summary>
     public static void ValidateOutput(string kind, JsonElement value, JsonElement input)
     {
+        if (kind == "question")
+        {
+            if (!HasFields(value, ["answer"]) || value.Child("answer").ValueKind != JsonValueKind.String) throw new CloudException("INVALID_OUTPUT");
+            Text(value.Child("answer"), AnswerLimit);
+            return;
+        }
         if (kind == "listening")
         {
             var distractors = value.Child("distractors");
@@ -157,6 +194,7 @@ public static class TranslationText
             "context" => (TranslationPrompts.Context, "contextual_translation", JsonSerializer.SerializeToElement(ParseInput(kind, input), CloudJsonOptions.Wire)),
             "word" => (TranslationPrompts.Word, "word_explanation", JsonSerializer.SerializeToElement(ParseInput(kind, input), CloudJsonOptions.Wire)),
             "listening" => (TranslationPrompts.Listening, "listening_choices", JsonSerializer.SerializeToElement(ParseListening(input), CloudJsonOptions.Wire)),
+            "question" => (TranslationPrompts.Question, "sentence_question", JsonSerializer.SerializeToElement(ParseQuestion(input), CloudJsonOptions.Wire)),
             _ => throw new CloudException("INVALID_REQUEST"),
         };
         return new OpenAiRequest
@@ -177,6 +215,9 @@ public static class TranslationText
 
     private static bool HasFields(JsonElement value, string[] fields) => value.ValueKind == JsonValueKind.Object &&
         value.EnumerateObject().Count() == fields.Length && fields.All(field => value.TryGetProperty(field, out _));
+
+    /// <summary>A text field that may be JSON <c>null</c>; present text follows the rules of <see cref="Text"/>.</summary>
+    private static string? Optional(JsonElement value, int limit) => value.ValueKind == JsonValueKind.Null ? null : Text(value, limit);
 
     private static string Text(JsonElement value, int limit)
     {
@@ -208,6 +249,31 @@ public sealed record TranslationInput
     [JsonPropertyName("target_language")] public required string TargetLanguage { get; init; }
     [JsonPropertyName("words_to_explain"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? WordsToExplain { get; init; }
     [JsonPropertyName("lemma"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Lemma { get; init; }
+}
+
+/// <summary>Validated input of a sentence question (<c>POST /v1/sentence-questions</c>), as sent to the model. <c>selected_text</c> and
+/// <c>question</c> are written as <c>null</c> when absent, as in the request body.</summary>
+public sealed record QuestionInput
+{
+    [JsonPropertyName("schema_version")] public required int SchemaVersion { get; init; }
+    [JsonPropertyName("sentence")] public required string Sentence { get; init; }
+    [JsonPropertyName("selected_text")] public required string? SelectedText { get; init; }
+    [JsonPropertyName("question_kind")] public required QuestionKind QuestionKind { get; init; }
+    [JsonPropertyName("question")] public required string? Question { get; init; }
+    [JsonPropertyName("source_language")] public required string SourceLanguage { get; init; }
+    [JsonPropertyName("target_language")] public required string TargetLanguage { get; init; }
+}
+
+/// <summary>What a sentence question asks (<c>question_kind</c>). <see cref="WhyThisForm"/> and <see cref="OtherMeanings"/> need a
+/// selection; <see cref="Custom"/> carries the learner's own question.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<QuestionKind>))]
+public enum QuestionKind
+{
+    [JsonStringEnumMemberName("why_this_form")] WhyThisForm,
+    [JsonStringEnumMemberName("grammar")] Grammar,
+    [JsonStringEnumMemberName("other_meanings")] OtherMeanings,
+    [JsonStringEnumMemberName("simpler")] Simpler,
+    [JsonStringEnumMemberName("custom")] Custom,
 }
 
 /// <summary>Validated input of a listening request (<c>POST /v1/listening-choices</c>), as sent to the model.</summary>

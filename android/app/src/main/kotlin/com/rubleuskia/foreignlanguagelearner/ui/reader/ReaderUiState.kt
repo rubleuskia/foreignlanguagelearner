@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -19,6 +20,7 @@ import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
+import com.rubleuskia.foreignlanguagelearner.reader.TranslatedSentence
 
 /** `BookReaderView.ReadingMode`: the active track's timed transcript, or the full text of the book. */
 enum class ReadingMode { TRACK, FULL }
@@ -44,14 +46,20 @@ data class ReaderMessage(@StringRes val resource: Int? = null, val text: String?
 
 /** What the screen shows of `BookAutoTranslationCoordinator`: the switch, the marked sentences, progress and errors. */
 data class AutoTranslationUiState(
+    /** The book's parallel text mode (`reader.parallel-text.<item UUID>`). */
+    val mode: ParallelTextMode = ParallelTextMode.OFF,
     val enabled: Boolean = false,
-    val translatedSentences: List<Utf16Range> = emptyList(),
+    val translations: List<TranslatedSentence> = emptyList(),
     val pendingCount: Int = 0,
     /** The English message of the first failed sentence on the page, or the storage error; the screen localizes it. */
     val errorMessage: String? = null,
     /** A manual page turn was refused while translations of the page are pending ("Translations in progress"). */
     val showBlockedPopup: Boolean = false,
-)
+    /** Bumped when the visible page's translations are complete: the pager re-breaks pages once per page. */
+    val layoutRevision: Int = 0,
+) {
+    val translatedSentences: List<Utf16Range> get() = translations.map { it.range }
+}
 
 /** The "Mark read" confirmation: the proposal with its word count, and whether it covers the whole book. */
 data class CompletionPrompt(val proposal: ReadingCompletionProposal) {
@@ -104,6 +112,11 @@ data class ReaderUiState(
     val syncReport: SyncReportMoment? = null,
     val dock: DockState = DockState(),
     val autoTranslation: AutoTranslationUiState = AutoTranslationUiState(),
+    /**
+     * "Audio first": the end of the furthest cue the narrator reached in this document visit; sentences from there
+     * on show "…" instead of their translation. `null` for untimed text, the full text or the option off.
+     */
+    val revealedEnd: Int? = null,
 ) {
     val hasAudio: Boolean get() = item?.hasAudio == true
     val hasText: Boolean get() = item?.hasText == true

@@ -4,6 +4,9 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisLimits
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
@@ -143,5 +146,72 @@ data class ListeningPayload(
     companion object {
         const val MAXIMUM_PHRASE_UTF16 = ContextAnalysisLimits.MAXIMUM_SENTENCE_UTF16
         const val MAXIMUM_TRANSLATION_UTF16 = 4_000
+    }
+}
+
+/**
+ * Body of `v1/sentence-questions` (`docs/PARALLEL_TEXT.md` §4): exactly these fields, `selected_text` and `question`
+ * sent as `null` when absent.
+ */
+@Serializable
+data class SentenceQuestionPayload(
+    @SerialName("schema_version") val schemaVersion: Int = 1,
+    val sentence: String,
+    @SerialName("selected_text") val selectedText: String?,
+    @SerialName("question_kind") val questionKind: String,
+    val question: String?,
+    @SerialName("source_language") val sourceLanguage: String,
+    @SerialName("target_language") val targetLanguage: String,
+) {
+    constructor(request: SentenceQuestionRequest) : this(
+        sentence = request.sentence,
+        selectedText = request.selectedText,
+        questionKind = request.kind.rawValue,
+        question = request.question,
+        sourceLanguage = SourceLanguage.canonical(request.sourceLanguage),
+        targetLanguage = request.targetLanguage,
+    )
+
+    /** The server's own rules, run first so an invalid question never leaves the device. */
+    @Throws(ContextAnalysisException::class)
+    fun validate() {
+        if (sourceLanguage !in SourceLanguage.supportedCodes || targetLanguage != TranslationPayload.TARGET_LANGUAGE) {
+            throw ContextAnalysisException(ContextAnalysisError.INVALID_LANGUAGE)
+        }
+        if (SwiftText.trimWhitespaceAndNewlines(sentence).isEmpty()) {
+            throw ContextAnalysisException(ContextAnalysisError.INVALID_CONTEXT)
+        }
+        if (sentence.length > SentenceQuestionLimits.MAXIMUM_SENTENCE_UTF16) {
+            throw ContextAnalysisException(ContextAnalysisError.INPUT_TOO_LARGE)
+        }
+        val kind = SentenceQuestionKind.entries.firstOrNull { it.rawValue == questionKind }
+            ?: throw ContextAnalysisException(ContextAnalysisError.INVALID_CONTEXT)
+        validateSelection(kind)
+        validateQuestion(kind)
+    }
+
+    private fun validateSelection(kind: SentenceQuestionKind) {
+        val selected = selectedText
+        if (selected == null) {
+            if (kind.needsSelection) throw ContextAnalysisException(ContextAnalysisError.INVALID_CONTEXT)
+            return
+        }
+        val valid = selected.isNotEmpty() && selected.length <= SentenceQuestionLimits.MAXIMUM_SELECTION_UTF16 &&
+            sentence.contains(selected)
+        if (!valid) throw ContextAnalysisException(ContextAnalysisError.INVALID_CONTEXT)
+    }
+
+    private fun validateQuestion(kind: SentenceQuestionKind) {
+        val value = question
+        if (kind == SentenceQuestionKind.CUSTOM) {
+            if (value == null || SwiftText.trimWhitespaceAndNewlines(value).isEmpty()) {
+                throw ContextAnalysisException(ContextAnalysisError.INVALID_CONTEXT)
+            }
+            if (value.length > SentenceQuestionLimits.MAXIMUM_QUESTION_UTF16) {
+                throw ContextAnalysisException(ContextAnalysisError.INPUT_TOO_LARGE)
+            }
+        } else if (value != null) {
+            throw ContextAnalysisException(ContextAnalysisError.INVALID_CONTEXT)
+        }
     }
 }

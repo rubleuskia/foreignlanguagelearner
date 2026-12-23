@@ -13,6 +13,8 @@ struct StableBookPager: UIViewControllerRepresentable {
         let following: Bool
         let underline: Bool
         var translations: Int = 0
+        /// "Audio first": the document offset the narrator has reached.
+        var reveal: Int? = nil
     }
 
     let count: Int

@@ -43,8 +43,8 @@ internal static class OperatorFunctions
                     return Respond(200, await Library().Download(request.Path("id"), cancellation, FreeBooks()));
             }
             var repository = new OperatorRepository(Dynamo, Required("OPERATOR_TABLE"));
-            // Every signed-in user may translate, explain and practise listening within the free trial; the operator group adds the
-            // whole library, exams and sync reports and admits model requests against its own daily limit instead of a trial.
+            // Every signed-in user may translate, explain, ask about sentences and practise listening within the free trial; the operator
+            // group adds the whole library, exams and sync reports and admits model requests against its own daily limit instead of a trial.
             var access = await AuthenticateAccount(request, cancellation);
             var owner = access.UserId;
             var trial = access.IsOperator ? null : new TrialAllowance(access.TrialKey, Limit("TRIAL_REQUESTS", 100));
@@ -65,6 +65,7 @@ internal static class OperatorFunctions
                 "POST /v1/context-analyses" => await Submit("context"),
                 "POST /v1/word-explanations" => await Submit("word"),
                 "POST /v1/listening-choices" => await Submit("listening"),
+                "POST /v1/sentence-questions" => await Submit("question"),
                 "POST /v1/exam-assessments" => await Submit(RequireOperator("exam_assessment")),
                 "POST /v1/sync-reports" => Respond(201, await new SyncReportRepository(Dynamo, Required("SYNC_REPORTS_TABLE"))
                     .Store(RequireOperator(owner), SyncReportValidator.Read(request.Body(SyncReportValidator.MaximumBodyBytes)), Now(), cancellation)),
@@ -87,7 +88,17 @@ internal static class OperatorFunctions
             {
                 var previous = id.Length == 0 ? null : await repository.Get(id, cancellation);
                 if (previous is null || previous.Owner != owner) throw new CloudException("NOT_FOUND", 404);
-                return OperatorRepository.Public(previous, Now());
+                return await Present(previous);
+            }
+
+            // The public envelope; a sentence question also carries the person's daily question quota, read after any refund.
+            async Task<OperatorRequestView> Present(OperatorRequest row)
+            {
+                var view = OperatorRepository.Public(row, Now());
+                if (row.QuestionCounter is not { } counter) return view;
+                var limit = QuestionDailyLimit();
+                var used = Math.Min(limit, await repository.QuestionUsed(counter, cancellation));
+                return view with { QuestionQuota = new QuestionQuota(limit, used, limit - used) };
             }
 
             async Task<GatewayResponse> Submit(string kind)
@@ -101,7 +112,9 @@ internal static class OperatorFunctions
                     throw new CloudException("INVALID_IDEMPOTENCY_KEY");
                 if (context.RemainingTime < TimeSpan.FromSeconds(22)) throw new CloudException("DEADLINE_TOO_CLOSE", 503);
                 var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(new OperatorSubmission(kind, payload)));
-                var admission = new ModelAdmission(trial is null ? Limit("DAILY_MODEL_LIMIT", 50) : Limit("TRIAL_DAILY_LIMIT", 1000), trial);
+                // A sentence question is a model request like the others and, on top, draws on the person's daily question quota.
+                var question = kind == "question" ? new QuestionAllowance(access.TrialKey, QuestionDailyLimit()) : null;
+                var admission = new ModelAdmission(trial is null ? Limit("DAILY_MODEL_LIMIT", 50) : Limit("TRIAL_DAILY_LIMIT", 1000), trial, question);
                 var (row, fresh) = await repository.Admit(owner, rawKey, fingerprint, Now(), admission, cancellation);
                 if (fresh)
                 {
@@ -139,7 +152,7 @@ internal static class OperatorFunctions
                         context.Logger.LogLine(PrivateCloudJson.Serialize(new ModelFailedLog { State = state, RequestId = row.RequestId }));
                     }
                 }
-                var value = OperatorRepository.Public(row, Now());
+                var value = await Present(row);
                 return Respond(value.State == OperatorRequestState.Succeeded ? 200 : 202, value);
             }
         }
@@ -189,6 +202,9 @@ internal static class OperatorFunctions
         ? int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0 ? value
             : throw new InvalidOperationException($"Invalid {name}")
         : fallback;
+
+    /// <summary>Sentence questions each person may ask per UTC day (<c>questionDailyLimit</c> in the CDK context).</summary>
+    private static int QuestionDailyLimit() => Limit("QUESTION_DAILY_LIMIT", 30);
 
     private static string TrialModel() => Environment.GetEnvironmentVariable("TRIAL_MODEL") is { Length: > 0 } model
         ? TranslationProtocol.ModelReasoning.ContainsKey(model) ? model : throw new InvalidOperationException("Invalid TRIAL_MODEL")

@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackControllerFactory
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
@@ -47,6 +48,7 @@ abstract class ReaderModule {
             profile: ProfileServices,
             translation: TranslationServices,
             progress: ReadingProgressStore,
+            questions: SentenceQuestionGateway,
         ): ReaderEnvironment =
             object : ReaderEnvironment {
                 override val repository: LibraryRepository get() = profile.entry.libraryRepository()
@@ -54,6 +56,7 @@ abstract class ReaderModule {
                 override val settings: ProfileSettings get() = profile.entry.settings()
                 override val readingProgress: ReadingProgressStore get() = progress
                 override val autoTranslation: BookAutoTranslationCoordinator get() = translation.entry.bookAutoTranslation()
+                override val questions: SentenceQuestionGateway get() = questions
                 override val io: CoroutineDispatcher get() = Dispatchers.IO
                 override val computation: CoroutineDispatcher get() = Dispatchers.Default
 

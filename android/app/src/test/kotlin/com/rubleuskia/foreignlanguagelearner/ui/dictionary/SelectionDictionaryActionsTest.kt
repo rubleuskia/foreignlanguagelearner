@@ -102,6 +102,22 @@ class SelectionDictionaryActionsTest {
     )
 
     @Test
+    fun savingAnAnswerCreatesTheEntryAndAppendsToItsNote() = runTest(dispatcher) {
+        actions.saveAnswer(preview(), "Why this form?", "Because the noun is in the nominative.")
+        val entry = store.all().single()
+        assertEquals("dom", entry.text)
+        assertEquals("Q: Why this form?\nA: Because the noun is in the nominative.", entry.userNote)
+        store.saveInterpretation(entry.id, "дом (здание)", entry.userNote)
+        actions.saveAnswer(preview(), "Grammar", "A simple sentence.")
+        val updated = store.all().single()
+        assertEquals("дом (здание)", updated.selectedSenseText)
+        assertEquals(
+            "Q: Why this form?\nA: Because the noun is in the nominative.\n\nQ: Grammar\nA: A simple sentence.",
+            updated.userNote,
+        )
+    }
+
+    @Test
     fun addingSavesTheEntryAndUndoRemovesIt() = runTest(dispatcher) {
         assertFalse(actions.isInDictionary(preview()))
         val save = actions.addFromSelection(preview())

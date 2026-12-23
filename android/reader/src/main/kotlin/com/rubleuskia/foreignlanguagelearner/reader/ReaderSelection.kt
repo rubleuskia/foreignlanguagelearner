@@ -12,16 +12,17 @@ data class ReaderTextSelection(
     /** The first cue the selection touches, for audio actions; `null` for untimed text. */
     val segment: Int?,
     val context: SelectionContext?,
-    /** The saved auto-translation of the sentence around the selection, if any. */
+    /** The sentence around the selection (`BookSentenceRanges`), with its saved translation when one exists. */
     val sentence: ReaderSentenceTranslation? = null,
 )
 
+/** The sentence around a selection: the dock's "Ask" needs it, "Sentence" its [translation]. */
 data class ReaderSentenceTranslation(
     val text: String,
     val range: Utf16Range,
     val segment: Int?,
     val context: SelectionContext?,
-    val translation: String,
+    val translation: String?,
 ) {
     val selection: ReaderTextSelection get() = ReaderTextSelection(text, range, segment, context)
 }

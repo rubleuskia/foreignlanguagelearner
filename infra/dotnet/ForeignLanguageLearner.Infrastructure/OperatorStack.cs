@@ -22,6 +22,8 @@ internal sealed record OperatorOptions
     /// <summary>Model requests of all trial users together per UTC day: a cost ceiling against a flood of new accounts.</summary>
     public int TrialDailyLimit { get; init; } = 1000;
     public string TrialModel { get; init; } = "gpt-5-nano";
+    /// <summary>Sentence questions each person (operators included) may ask per UTC day.</summary>
+    public int QuestionDailyLimit { get; init; } = 30;
     /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
     public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
     public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["saint-exupery-maly-ksiaze"];
@@ -51,6 +53,7 @@ internal sealed class OperatorStack : Stack
         if (options.DailyModelLimit is < 1 or > 1000) throw new ArgumentException("dailyModelLimit must be 1..1000");
         if (options.TrialRequests is < 1 or > 10000) throw new ArgumentException("trialRequests must be 1..10000");
         if (options.TrialDailyLimit is < 1 or > 100000) throw new ArgumentException("trialDailyLimit must be 1..100000");
+        if (options.QuestionDailyLimit is < 1 or > 1000) throw new ArgumentException("questionDailyLimit must be 1..1000");
         // Kept in step with TranslationProtocol.ModelReasoning; the Lambda rejects any other model at start too.
         if (options.TrialModel is not ("gpt-5-nano" or "gpt-5-mini" or "gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
             throw new ArgumentException("trialModel must be a supported model");

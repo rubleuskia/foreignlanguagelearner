@@ -28,6 +28,12 @@ object ReadingTypography {
     val scrollingBottomInset: Dp = 48.dp
     val pageBottomInset: Dp = 8.dp
 
+    /** The translation under a sentence or in the right column: the same serif at 80 % of the text size. */
+    const val TRANSLATION_SCALE = 0.8f
+    val blockSpacing: Dp = 10.dp
+    val translationSpacing: Dp = 2.dp
+    val columnGap: Dp = 16.dp
+
     /** `max(24, (width - 680) / 2)`. */
     fun sideMargin(width: Dp): Dp = maxOf(minimumSideMargin, (width - maxWidth) / 2)
 
@@ -43,6 +49,9 @@ object ReadingTypography {
             platformStyle = PlatformTextStyle(includeFontPadding = false),
         )
     }
+
+    fun translationStyle(fontScale: Double, color: Color): TextStyle =
+        textStyle(fontScale * TRANSLATION_SCALE, color)
 }
 
 /** The colours of the transcript decorations; `fromTheme` derives them from the Material colour scheme. */
@@ -56,6 +65,8 @@ data class ReaderColors(
     /** Dots under new words inside an automatically translated sentence, and the selection handles. */
     val accent: Color,
     val selection: Color,
+    /** The translations drawn on the page in the `under` and `columns` modes: the secondary text colour. */
+    val translation: Color = newWord,
 ) {
     companion object {
         private const val ACTIVE_CUE_ALPHA = 0.2f

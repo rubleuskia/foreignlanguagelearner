@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
@@ -29,6 +31,7 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
+import com.rubleuskia.foreignlanguagelearner.reader.TranslatedSentence
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -96,6 +99,17 @@ class ReaderViewModel @Inject constructor(
         onMessage = { message -> local.update { it.copy(message = message) } },
     )
 
+    /** The "Ask about the sentence" sheet (`docs/PARALLEL_TEXT.md` §3). */
+    val questions = SentenceQuestionActions(
+        scope = viewModelScope,
+        gateway = environment.questions,
+        dictionary = dictionary,
+        selection = selection,
+        source = ::selectionSource,
+    )
+
+    private var sentenceRanges: Pair<String, List<Utf16Range>>? = null
+
     /** The Media3 player behind the book controller, for the video surface. */
     val player: Player get() = controller.playback.player
 
@@ -113,6 +127,8 @@ class ReaderViewModel @Inject constructor(
         val completing: Boolean = false,
         val syncReport: SyncReportMoment? = null,
         val settingsApplied: Boolean = false,
+        /** The high-water mark of the active cue's end in this document visit ("Audio first"). */
+        val revealedEnd: Int? = null,
     )
 
     val state: StateFlow<ReaderUiState> = combine(
@@ -142,7 +158,8 @@ class ReaderViewModel @Inject constructor(
             settings = settings,
             vocabulary = ReaderVocabulary(
                 index = playing.index?.takeIf { settings.showsNewWords && vocabularyState.ready && it.first == text?.text }?.second,
-                knownForms = environment.vocabulary.forms(language),
+                // Words learned from this page's translations stay marked until the page changes (`retainedNewForms`).
+                knownForms = environment.vocabulary.forms(language) - playing.auto.retainedNewForms,
                 language = language,
                 revision = vocabularyState.revision,
             ),
@@ -161,12 +178,19 @@ class ReaderViewModel @Inject constructor(
             syncReport = current.syncReport,
             dock = playing.dock,
             autoTranslation = AutoTranslationUiState(
+                mode = playing.auto.mode,
                 enabled = playing.auto.enabled,
-                translatedSentences = playing.auto.translations.map { it.range },
+                translations = playing.auto.translations.map { TranslatedSentence(it.range, it.translation) },
                 pendingCount = playing.auto.pendingCount,
                 errorMessage = playing.auto.errorMessage,
                 showBlockedPopup = playing.auto.showBlockedPopup,
+                layoutRevision = playing.auto.layoutRevision,
             ),
+            revealedEnd = if (settings.parallelTextAudioFirst && current.mode == ReadingMode.TRACK && text?.timed == true) {
+                current.revealedEnd ?: 0
+            } else {
+                null
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderUiState())
 
@@ -205,6 +229,18 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             // Vocabulary readiness can arrive after the page was laid out (`onChange(of: vocabulary.revision)`).
             environment.vocabulary.state.map { it.revision }.distinctUntilChanged().collect { autoTranslation.refresh() }
+        }
+        viewModelScope.launch {
+            // "Audio first": the narrator reveals translations up to the end of the furthest cue heard.
+            state.map {
+                it.activeCue?.let { cue ->
+                    it.text?.cues?.getOrNull(
+                        cue,
+                    )?.end
+                }
+            }.distinctUntilChanged().collect { end ->
+                if (end != null) local.update { it.copy(revealedEnd = maxOf(it.revealedEnd ?: 0, end)) }
+            }
         }
         viewModelScope.launch {
             // A manual position change of five seconds or more is saved at once (`onChange(of: playback.localPosition)`).
@@ -318,21 +354,42 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch { environment.settings.setReaderShowsNewWords(value) }
     }
 
-    /** "Auto translate" in the "Aa" menu: the coordinator's switch, remembered in the profile settings. */
-    fun setAutoTranslate(value: Boolean) {
+    /** "Parallel text" in the "Aa" menu: the book's mode, remembered per book by the coordinator. */
+    fun setParallelTextMode(mode: ParallelTextMode) {
+        viewModelScope.launch { autoTranslation.setMode(mode) }
+    }
+
+    fun setOnlyNewWords(value: Boolean) {
         viewModelScope.launch {
-            autoTranslation.setEnabled(value)
-            environment.settings.setReaderAutoTranslate(value)
+            environment.settings.setParallelTextOnlyNewWords(value)
+            autoTranslation.refresh()
+        }
+    }
+
+    fun setAudioFirst(value: Boolean) {
+        viewModelScope.launch { environment.settings.setParallelTextAudioFirst(value) }
+    }
+
+    fun setPrefetch(value: Boolean) {
+        viewModelScope.launch {
+            environment.settings.setParallelTextPrefetch(value)
+            autoTranslation.refresh()
         }
     }
 
     // Auto-translation of the visible page.
 
-    /** The pager shows [range]; `newVisit` is false when the audio moved the page. */
-    fun onPageVisible(range: Utf16Range, newVisit: Boolean) {
+    /** The pager shows [range]; `newVisit` is false when the audio moved the page; [lookahead] are the pages after it. */
+    fun onPageVisible(range: Utf16Range, newVisit: Boolean, lookahead: List<Utf16Range> = emptyList()) {
         val item = currentItem ?: return
         val doc = document.value ?: return
-        viewModelScope.launch { autoTranslation.pageVisible(range, doc, item, sourceScope(), newVisit) }
+        viewModelScope.launch { autoTranslation.pageVisible(range, doc, item, sourceScope(), newVisit, lookahead) }
+    }
+
+    /** "Ask" on the dock: the sheet for the sentence around the selection. */
+    fun askAboutSentence() {
+        val current = selection.model.selection ?: return
+        questions.open(current)
     }
 
     /** True when a manual page turn may happen; otherwise the "Translations in progress" popup is requested. */
@@ -432,6 +489,7 @@ class ReaderViewModel @Inject constructor(
         controller.release()
         selection.release()
         activity.stop()
+        questions.close()
         persistScope.launch { withContext(NonCancellable) { autoTranslation.close() } }
     }
 
@@ -441,12 +499,7 @@ class ReaderViewModel @Inject constructor(
         if (openedRevision == item.resourceRevision) return
         val firstOpen = openedRevision == null
         openedRevision = item.resourceRevision
-        if (firstOpen) {
-            viewModelScope.launch {
-                autoTranslation.open(item.id)
-                if (environment.settings.reader.first().autoTranslate) autoTranslation.setEnabled(true)
-            }
-        }
+        if (firstOpen) viewModelScope.launch { autoTranslation.open(item.id) }
         val tracks = ReaderUiState.playableTracks(item)
         local.update { it.copy(initialReadingOffset = item.readingCharacterOffset) }
         if (tracks.isEmpty()) {
@@ -525,6 +578,7 @@ class ReaderViewModel @Inject constructor(
         mode: ReadingMode,
         trackID: String?,
     ) {
+        local.update { it.copy(revealedEnd = null) }
         autoTranslation.pageVisible(Utf16Range(0, 0), loaded, item, sourceScope(mode, trackID))
         if (ReaderTextLayout.from(environment.settings.reader.first().textLayout) != ReaderTextLayout.PAGES) {
             autoTranslation.leavePages()
@@ -537,17 +591,23 @@ class ReaderViewModel @Inject constructor(
         trackID: String? = controller.activeTrackID,
     ): String = if (mode == ReadingMode.FULL) "full" else "track:${trackID.orEmpty()}"
 
+    /** The sentence around the selection (`BookSentenceRanges` over the document) with its saved translation, if any. */
     private fun withSentence(value: ReaderTextSelection): ReaderTextSelection {
-        val text = local.value.text?.text ?: return value
-        val sentence = autoTranslation.translations.firstOrNull { it.range.intersects(value.range) } ?: return value
-        if (!sentence.range.isValidIn(text)) return value
+        val reader = local.value.text ?: return value
+        val doc = document.value ?: return value
+        val text = doc.text
+        if (reader.text.length != text.length) return value
+        val ranges = sentenceRanges?.takeIf { it.first == text }?.second
+            ?: BookSentenceRanges.ranges(text).also { sentenceRanges = text to it }
+        val range = ranges.firstOrNull { it.intersects(value.range) } ?: return value
+        if (!range.isValidIn(text)) return value
         return value.copy(
             sentence = ReaderSentenceTranslation(
-                text = sentence.text,
-                range = sentence.range,
-                segment = local.value.text?.segment(sentence.range),
-                context = ReaderSelections.context(text, sentence.range),
-                translation = sentence.translation,
+                text = range.substring(text),
+                range = range,
+                segment = reader.segment(range),
+                context = ReaderSelections.context(text, range),
+                translation = autoTranslation.translations.firstOrNull { it.range == range }?.translation,
             ),
         )
     }

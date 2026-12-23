@@ -1,3 +1,32 @@
+## 2026-12-23 — Parallel text and "Ask about the sentence" on iOS, Android and the backend
+
+- The book reader's "Aa" menu gains a **Parallel text** section replacing the session-only Auto translate
+  toggle: four modes remembered per book (Off, On tap, Under the sentence, Two columns) and three device-wide
+  switches (Only sentences with new words, Audio first, Translate ahead — next 3 pages, Wi‑Fi only). The page
+  modes paginate with the translation heights (iOS: `ParallelTextPlan` + `ParallelTextSpacing` shared by
+  `BookTextPagination` and `TranscriptLayoutManager`; Android: a plan-aware page measurer and one text block
+  per sentence); "Audio first" reveals translations as the narrator reaches them and shows "…" before;
+  "Translate ahead" queues the next pages' sentences after the visible ones without learning words or
+  blocking turns. Contract and strings in `docs/PARALLEL_TEXT.md`.
+- The selection dock shows the sentence translation as a third line and offers **Ask** for every sentence
+  (translated or not): a sheet with the sentence and its audio, the chips "Why this form?" (with a selected
+  phrase), Grammar, Other meanings, Say it simpler, a free question (≤ 300), "Thinking…", the answer, the
+  footer "Answered by the app server · N of M questions left today", "Add to Dictionary with audio" and
+  "Save answer" (appends `Q: …` / `A: …` to the entry's note). iOS: `SentenceQuestionView`,
+  `SentenceQuestionService`, `AccountTranslationClient.askSentence`; Android: `SentenceQuestionSheet`,
+  `SentenceQuestionGateway`, `AccountTranslationClient.askSentence`.
+- Backend: `POST /v1/sentence-questions` (kind `question`, exact body with nullable `selected_text` and
+  `question`, result `{"answer"}` ≤ 1500), per-person daily quota `QUESTION_DAILY_LIMIT` (CDK
+  `questionDailyLimit`, default 30, Cloud Control allowlist) with an index-safe admission failure mapping,
+  refund on failure and `question_quota` in the envelope; `429 QUESTION_LIMIT_REACHED` maps to "You have used
+  today's questions. More tomorrow." on both clients. The route count in `CloudStackTests` is 25; the
+  anonymous health probe now also covers `/v1/listening-choices`. `docs/OPERATOR_CLOUD.md` documents the
+  quota; `docs/PRODUCTION_CHECKLIST.md` asks to set `questionDailyLimit` from measured cost.
+- Android also fixes the reader marking words retained on the visible page as known (it now subtracts the
+  coordinator's retained forms like iOS) and exposes translation text in `AutoTranslationUiState`.
+- Decision recorded in `DECISIONS.md` (parallel text: mode per book, options per device; question quota).
+  `PROJECT.md` describes the new reader behaviour and the new backend route.
+
 ## 2026-12-23 — Local bulk alignment of the catalog
 
 - `ForeignLanguageLearner.BookWorker` gains `catalog-export` (saves the active catalog generation) and

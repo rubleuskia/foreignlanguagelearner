@@ -78,6 +78,7 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
     case cloudOutcomeUnknown
     case cloudResultExpired
     case trialExhausted
+    case questionLimitReached
 }
 
 extension ContextAnalysisError {
@@ -100,6 +101,7 @@ extension ContextAnalysisError {
         case .cloudOutcomeUnknown: "The provider may have processed this request. It will not be sent again automatically. Your allowance was released."
         case .cloudResultExpired: "This cloud result has expired. Select the text again to make a new request."
         case .trialExhausted: "You have used all free contextual translation requests."
+        case .questionLimitReached: "You have used today's questions. More tomorrow."
         case .unknown: "Context analysis failed for an unknown reason."
         }
     }

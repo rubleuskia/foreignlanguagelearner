@@ -1,10 +1,13 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
+import android.content.Context
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioEnvironment
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionAnswer
+import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityHistoryRepository
@@ -19,17 +22,20 @@ import com.rubleuskia.foreignlanguagelearner.data.dictionary.ProfilePhraseAudioE
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
-import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationSession
+import com.rubleuskia.foreignlanguagelearner.data.translation.ConnectivityNetworkMeter
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextAnalysisGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.DictionaryTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageModelDownloads
 import com.rubleuskia.foreignlanguagelearner.data.translation.MlKitTranslator
+import com.rubleuskia.foreignlanguagelearner.data.translation.NetworkMeter
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
+import com.rubleuskia.foreignlanguagelearner.network.translation.AccountTranslationClient
 import com.rubleuskia.foreignlanguagelearner.network.translation.CloudAnalysisAvailability
 import com.rubleuskia.foreignlanguagelearner.network.translation.ContextAnalysisService
 import com.rubleuskia.foreignlanguagelearner.network.translation.WordExplanationService
@@ -38,6 +44,7 @@ import dagger.Provides
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import javax.inject.Inject
@@ -68,6 +75,19 @@ class AccountWordExplanationGateway(
     override suspend fun explain(input: WordExplanationInput): WordExplanation {
         requireAccount(availability, presence)
         return delegate.explain(input)
+    }
+}
+
+/** "Ask about the sentence" over the account client, gated like the other cloud calls (`docs/PARALLEL_TEXT.md` §4). */
+class AccountSentenceQuestionGateway(
+    private val delegate: SentenceQuestionGateway,
+    private val availability: CloudAnalysisAvailability,
+    private val presence: AccountPresence,
+) : SentenceQuestionGateway {
+    override suspend fun ask(request: SentenceQuestionRequest): SentenceQuestionAnswer {
+        if (!availability.isEnabled()) throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION)
+        requireAccount(availability, presence)
+        return delegate.ask(request)
     }
 }
 
@@ -109,7 +129,16 @@ object TranslationModule {
 
     @Provides
     @Singleton
-    fun bookAutoTranslationSession(): BookAutoTranslationSession = BookAutoTranslationSession()
+    fun sentenceQuestionGateway(
+        client: AccountTranslationClient,
+        availability: CloudAnalysisAvailability,
+        presence: AccountPresence,
+    ): SentenceQuestionGateway = AccountSentenceQuestionGateway(client::askSentence, availability, presence)
+
+    /** "Translate ahead" prefetches on unmetered networks only. */
+    @Provides
+    @Singleton
+    fun networkMeter(@ApplicationContext context: Context): NetworkMeter = ConnectivityNetworkMeter(context)
 }
 
 /** The dictionary store and the coordinators of one profile; the profile's scope runs their workers. */
@@ -152,15 +181,19 @@ object ProfileTranslationModule {
         scope: CoroutineScope,
     ): ContextualTranslationCoordinator = ContextualTranslationCoordinator(store, gateway, scope)
 
+    /** The coordinator's own dependencies, one each; the provider mirrors its constructor. */
+    @Suppress("LongParameterList")
     @Provides
     @ProfileScoped
     fun bookAutoTranslation(
         database: ProfileDatabase,
         vocabulary: ReadingVocabularyStore,
         gateway: ContextAnalysisGateway,
-        session: BookAutoTranslationSession,
+        settings: ProfileSettings,
+        network: NetworkMeter,
         scope: CoroutineScope,
-    ): BookAutoTranslationCoordinator = BookAutoTranslationCoordinator(database, vocabulary, gateway, session, scope)
+    ): BookAutoTranslationCoordinator =
+        BookAutoTranslationCoordinator(database, vocabulary, gateway, settings, network, scope)
 
     @Provides
     @ProfileScoped

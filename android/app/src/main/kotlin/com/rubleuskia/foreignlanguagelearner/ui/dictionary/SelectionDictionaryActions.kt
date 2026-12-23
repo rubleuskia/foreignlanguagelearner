@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.dictionary
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
+import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStoreException
 import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageAvailability
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
@@ -109,6 +110,19 @@ class SelectionDictionaryActions(
 
     override suspend fun explanation(preview: SelectionTranslationPreview): SelectionExplanation =
         CoordinatorExplanation(services.selections.coordinator(preview), preview, scope)
+
+    override suspend fun saveAnswer(preview: SelectionTranslationPreview, question: String, answer: String) {
+        val store = services.store
+        val entry = store.existing(preview.selectedText, preview.sourceLanguageCode)
+            ?: try {
+                store.addFromSelection(preview)
+            } catch (error: DictionaryStoreException) {
+                throw DictionaryUnavailableException(error.error.userMessage)
+            }
+        val record = "Q: $question\nA: $answer"
+        val note = listOfNotNull(entry.userNote?.takeIf { it.isNotBlank() }, record).joinToString("\n\n")
+        store.saveInterpretation(entry.id, entry.selectedSenseText, note)
+    }
 
     /** The on-device translation of the selection when its pack is installed; nothing otherwise. */
     private suspend fun onDeviceTranslation(preview: SelectionTranslationPreview): String? = runCatching {

@@ -134,37 +134,60 @@ class TranscriptSelectionController(text: String, language: String) {
     }
 }
 
-/** Where a laid-out block of the chapter is: its text layout and its coordinates for point conversion. */
-class PageGeometry(val layout: TextLayoutResult, val coordinates: LayoutCoordinates)
+/** Where a laid-out block of the chapter is: the chapter offset of its first character, its text layout and its coordinates. */
+class BlockGeometry(val base: Int, val layout: TextLayoutResult, val coordinates: LayoutCoordinates) {
+    val length: Int get() = layout.layoutInput.text.length
+}
+
+/** The laid-out blocks of one page, in reading order: one for a plain page, one per sentence in the parallel text modes. */
+class PageGeometry(val blocks: List<BlockGeometry>) {
+    /** The first block's layout: the vertical transcript and plain pages have exactly one. */
+    val layout: TextLayoutResult get() = blocks.first().layout
+    val coordinates: LayoutCoordinates get() = blocks.first().coordinates
+
+    /** The block holding the chapter offset [value]; offsets outside the page clamp to the first or last block. */
+    fun blockFor(value: Int): BlockGeometry = blocks.lastOrNull { value >= it.base } ?: blocks.first()
+}
 
 /** The laid-out blocks a transcript currently shows, by page index (the vertical transcript uses index 0). */
 @Stable
 class TranscriptGeometryRegistry {
-    val pages = mutableStateMapOf<Int, PageGeometry>()
-    private val layouts = HashMap<Int, TextLayoutResult>()
-    private val coordinates = HashMap<Int, LayoutCoordinates>()
+    private data class Key(val page: Int, val block: Int)
 
-    fun layout(index: Int, layout: TextLayoutResult) {
-        layouts[index] = layout
+    val pages = mutableStateMapOf<Int, PageGeometry>()
+    private val bases = HashMap<Key, Int>()
+    private val layouts = HashMap<Key, TextLayoutResult>()
+    private val coordinates = HashMap<Key, LayoutCoordinates>()
+
+    fun layout(index: Int, layout: TextLayoutResult, block: Int = 0, base: Int = 0) {
+        val key = Key(index, block)
+        bases[key] = base
+        layouts[key] = layout
         publish(index)
     }
 
-    fun positioned(index: Int, coordinates: LayoutCoordinates) {
-        val known = this.coordinates[index]
-        this.coordinates[index] = coordinates
+    fun positioned(index: Int, coordinates: LayoutCoordinates, block: Int = 0) {
+        val key = Key(index, block)
+        val known = this.coordinates[key]
+        this.coordinates[key] = coordinates
         if (known !== coordinates) publish(index)
     }
 
-    fun remove(index: Int) {
-        layouts.remove(index)
-        coordinates.remove(index)
-        pages.remove(index)
+    fun remove(index: Int, block: Int = 0) {
+        val key = Key(index, block)
+        bases.remove(key)
+        layouts.remove(key)
+        coordinates.remove(key)
+        publish(index)
     }
 
     private fun publish(index: Int) {
-        val layout = layouts[index] ?: return
-        val coordinates = coordinates[index] ?: return
-        pages[index] = PageGeometry(layout, coordinates)
+        val blocks = layouts.keys.filter { it.page == index }.sortedBy { it.block }.mapNotNull { key ->
+            val layout = layouts[key] ?: return@mapNotNull null
+            val coordinates = coordinates[key] ?: return@mapNotNull null
+            BlockGeometry(bases[key] ?: 0, layout, coordinates)
+        }
+        if (blocks.isEmpty()) pages.remove(index) else pages[index] = PageGeometry(blocks)
     }
 }
 

@@ -49,7 +49,10 @@ struct TranscriptTextView: UIViewRepresentable {
     var onReadingOffsetChanged: ((Int) -> Void)? = nil
     var translatedSentences: [TranslatedBookSentence] = []
     var autoTranslation: BookAutoTranslationCoordinator? = nil
-    var onPageVisible: ((NSRange, Bool) -> Void)? = nil
+    /// Translations drawn on this book page (`under` / `columns` parallel text).
+    var parallel: ParallelTextPage? = nil
+    /// The visible page, whether it is a new visit, and the pages after it (for translating ahead).
+    var onPageVisible: ((NSRange, Bool, [NSRange]) -> Void)? = nil
     /// Selection is reported, not acted on: the reader's dock owns the actions.
     var onSelectionChange: ((ReaderTextSelection?) -> Void)? = nil
     /// Incremented by the reader to clear the current selection.
@@ -128,10 +131,12 @@ struct TranscriptTextView: UIViewRepresentable {
     final class LayoutAwareTextView: UITextView {
         var isBookPage = false
         var didLayout: (() -> Void)?
+        /// Room kept free on the right for the translation column of parallel text.
+        var extraRightInset: CGFloat = 0 { didSet { if oldValue != extraRightInset { setNeedsLayout() } } }
         override func layoutSubviews() {
             let margin = max(24, (bounds.width - 680) / 2)
-            if textContainerInset.left != margin {
-                textContainerInset = UIEdgeInsets(top: 24, left: margin, bottom: isBookPage ? 8 : 48, right: margin)
+            if textContainerInset.left != margin || textContainerInset.right != margin + extraRightInset {
+                textContainerInset = UIEdgeInsets(top: 24, left: margin, bottom: isBookPage ? 8 : 48, right: margin + extraRightInset)
             }
             super.layoutSubviews()
             didLayout?()
@@ -161,6 +166,19 @@ struct TranscriptTextView: UIViewRepresentable {
         private(set) var isApplyingProgrammaticUpdate = false
         private var documentIdentity: DocumentIdentity?
         private var documentRevision = 0
+        /// Reserves the translation space while the page lays out; installed before the text is set.
+        private var parallelSpacing: ParallelTextSpacing?
+
+        private func applyParallel(to view: UITextView) {
+            let page = parent.parallel
+            if parallelSpacing?.plan !== page?.plan || parallelSpacing?.base != page?.base {
+                parallelSpacing = page.map { ParallelTextSpacing(plan: $0.plan, base: $0.base) }
+                view.layoutManager.delegate = parallelSpacing
+                view.layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: view.textStorage.length),
+                                                    actualCharacterRange: nil)
+            }
+            (view as? LayoutAwareTextView)?.extraRightInset = page?.plan.geometry.extraRightInset ?? 0
+        }
         private var lastFollowGeneration: Int
         private var followKey: FollowKey?
         private var appliedWordRevision: Int?
@@ -198,6 +216,7 @@ struct TranscriptTextView: UIViewRepresentable {
                 resetFollow(in: view)
                 wasFollowing = parent.following
             }
+            applyParallel(to: view)
             let identity = DocumentIdentity(text: parent.document.text,
                                             ranges: parent.document.ranges,
                                             sourceIndices: parent.document.sourceIndices)
@@ -220,6 +239,8 @@ struct TranscriptTextView: UIViewRepresentable {
                 pendingReadingOffset = parent.initialReadingOffset
             }
             (view.layoutManager as? TranscriptLayoutManager)?.setTranslatedSentences(parent.translatedSentences.map(\.range))
+            (view.layoutManager as? TranscriptLayoutManager)?.setParallel(parent.parallel?.plan, base: parent.parallel?.base ?? 0,
+                                                                          revealedEnd: parent.parallel?.revealedEnd)
 
             if parent.followGeneration != lastFollowGeneration {
                 isApplyingProgrammaticUpdate = true

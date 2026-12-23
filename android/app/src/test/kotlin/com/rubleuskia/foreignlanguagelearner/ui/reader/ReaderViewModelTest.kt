@@ -11,6 +11,8 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
@@ -21,13 +23,15 @@ import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
-import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationSession
+import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
+import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableSentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +40,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -85,7 +91,8 @@ class ReaderViewModelTest {
             database,
             vocabulary,
             { throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION) },
-            BookAutoTranslationSession(),
+            settings,
+            { false },
             scope,
         )
         environment = object : ReaderEnvironment {
@@ -94,6 +101,7 @@ class ReaderViewModelTest {
             override val settings: ProfileSettings = settings
             override val readingProgress = ReadingProgressStore { database }
             override val autoTranslation: BookAutoTranslationCoordinator = autoTranslation
+            override val questions: SentenceQuestionGateway = UnavailableSentenceQuestionGateway
             override val io: CoroutineDispatcher = dispatcher
             override val computation: CoroutineDispatcher = dispatcher
 
@@ -307,6 +315,44 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun parallelTextSettingsPersistThroughTheViewModel() {
+        seedTextOnly()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        assertEquals(ParallelTextMode.OFF, model.state.value.autoTranslation.mode)
+        model.setParallelTextMode(ParallelTextMode.UNDER)
+        awaitUntil(dispatcher) { model.state.value.autoTranslation.mode == ParallelTextMode.UNDER }
+        assertTrue(model.state.value.autoTranslation.enabled)
+        // The DataStore runs on the test dispatcher: read it from a coroutine, not with `runBlocking`.
+        var stored: ParallelTextMode? = null
+        CoroutineScope(dispatcher).launch { stored = environment.settings.parallelTextMode(itemID).first() }
+        awaitUntil(dispatcher) { stored != null }
+        assertEquals(ParallelTextMode.UNDER, stored)
+        model.setOnlyNewWords(false)
+        model.setAudioFirst(false)
+        model.setPrefetch(true)
+        awaitUntil(dispatcher) {
+            val reader = model.state.value.settings
+            !reader.parallelTextOnlyNewWords && !reader.parallelTextAudioFirst && reader.parallelTextPrefetch
+        }
+        // Untimed text: "Audio first" never hides anything.
+        assertEquals(null, model.state.value.revealedEnd)
+    }
+
+    @Test
+    fun aSelectionCarriesItsSentenceEvenWithoutATranslation() {
+        seedTextOnly()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.updateSelection(ReaderTextSelection("tekst", Utf16Range(6, 5), null, null))
+        settle(dispatcher)
+        val sentence = model.selection.model.selection?.sentence
+        assertEquals("Tylko tekst.", sentence?.text)
+        assertEquals(Utf16Range(0, 12), sentence?.range)
+        assertEquals(null, sentence?.translation)
+    }
+
+    @Test
     fun aTextOnlyBookOpensWithoutAPlayerAndRestoresTheOffset() {
         seedTextOnly()
         val model = open()
@@ -328,6 +374,8 @@ class ReaderViewModelTest {
         override suspend fun undoLastAdd(): Boolean = false
 
         override fun quickTranslation(preview: SelectionTranslationPreview): Flow<String?> = flowOf(null)
+
+        override suspend fun saveAnswer(preview: SelectionTranslationPreview, question: String, answer: String) = Unit
 
         override suspend fun explanation(preview: SelectionTranslationPreview): SelectionExplanation =
             object : SelectionExplanation {

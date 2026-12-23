@@ -69,16 +69,18 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 2.10 | «Aa» → «Vertical scrolling» | Текст прокручивается; пункт Auto translate в меню «Aa» неактивен | `reader.options`, `reader.layout.vertical`, `reader.auto-translate` |
+| 2.10 | «Aa» → «Vertical scrolling» | Текст прокручивается; раздел «Parallel text» в меню «Aa» неактивен | `reader.options`, `reader.layout.vertical`, `reader.parallel-text.tap` |
 | 2.11 | Тап, затем тап по соседнему слову | Как 2.1–2.2: выделение и тот же док; системное меню редактирования не появляется | `reader.selection.dock` |
 | 2.12 | При воспроизведении прокрутить текст | Появляется кнопка «Follow audio»; нажатие возвращает к текущему месту | — |
 
-### 2C. Автоперевод и плеер
+### 2C. Параллельный текст, вопрос о предложении и плеер
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 2.12 | «Aa» → «Book pages», затем «Aa» → Auto translate | Индикатор «Translating page…», переведённые предложения отмечены | `reader.auto-translate` |
-| 2.13 | Тап по слову в переведённом предложении → в доке «Sentence» | Лист с сохранённым переводом предложения | `reader.selection.sentence` |
+| 2.12 | «Aa» → «Book pages», затем «Aa» → Parallel text → «On tap» | Индикатор «Translating page…», переведённые предложения отмечены; режим запоминается для этой книги | `reader.parallel-text.tap` |
+| 2.12a | «Aa» → Parallel text → «Under the sentence» / «Two columns» | Страница перевёрстывается: перевод под каждым предложением (или справа, если ридер шире 600 pt); при «Audio first» непрослушанные предложения показывают «…» | `reader.parallel-text.under`, `reader.parallel-text.columns`, `reader.parallel-text.audio-first` |
+| 2.13 | Тап по слову в переведённом предложении → в доке «Sentence» | Третья строка дока — перевод предложения; лист с сохранённым переводом | `reader.selection.sentence`, `reader.selection.sentence-translation` |
+| 2.13a | Тап по слову → в доке «Ask» → чип или свой вопрос → Send | Лист «Ask about the sentence»: «Thinking…», ответ, строка «Answered by the app server · N of M questions left today»; «Add to Dictionary with audio», «Save answer» дописывает Q/A в заметку словарной записи | `reader.selection.ask`, `ask.chip.grammar`, `ask.question`, `ask.send`, `ask.answer`, `ask.footer`, `ask.add`, `ask.save-answer` |
 | 2.14 | Сразу перелистнуть, пока идёт перевод | Alert «Translations in progress» | — |
 | 2.15 | «▶», «↺10», «10↻», скорость, выбор главы | Аудио и подсветка текста синхронны; выбор главы — лист со списком | `reader.choose-chapter`, `reader.chapters-list` |
 | 2.16 | Повернуть устройство | Компактный плеер в одну строку | `reader.player` |
@@ -87,7 +89,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 - Сколько касаний нужно, чтобы собрать фразу из 2–4 слов тапами и ручками.
 - Были ли случайные выделения при попытке перелистнуть страницу свайпом.
 - Видна ли кнопка «Add to Dictionary» в листе 2.6 без прокрутки на SE (она закреплена внизу).
-- Понятно ли, что делает Auto translate, и почему он неактивен в 2.10.
+- Понятно ли, что делает Parallel text, и почему раздел неактивен в 2.10.
 - Виден ли цвет выделения на тёмной теме и поверх жёлтой подсветки новых слов.
 - Не подсвечен ли жёлтым весь текст страницы (статус «новые слова»).
 - Какая доля экрана остаётся тексту на SE (сверху навбар, строка перевода; снизу док или плеер).

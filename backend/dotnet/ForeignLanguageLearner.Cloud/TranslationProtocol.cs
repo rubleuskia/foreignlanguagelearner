@@ -20,19 +20,20 @@ public static class TranslationProtocol
         "gpt-5-mini" or "gpt-5-nano" => "minimal", "gpt-6-luna" or "gpt-6.1-terra" => "none", _ => "low",
     };
 
-    /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, <c>listening</c>, otherwise <c>word</c>.</summary>
-    public static JsonSchemaNode Schema(string kind)
+    /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, <c>word</c>, <c>listening</c> or
+    /// <c>question</c>. Any other kind is a programming error.</summary>
+    public static JsonSchemaNode Schema(string kind) => kind switch
     {
-        if (kind == "listening")
-            return JsonSchemaNode.Object(("distractors", JsonSchemaNode.Array(JsonSchemaNode.String, minItems: 4, maxItems: 4)));
-        if (kind == "context")
-            return JsonSchemaNode.Object(
-                ("phrase_translation", JsonSchemaNode.String),
-                ("word_explanations", JsonSchemaNode.Array(JsonSchemaNode.Strings("source_word", "lemma", "meaning"))));
-        return JsonSchemaNode.Object(
+        "listening" => JsonSchemaNode.Object(("distractors", JsonSchemaNode.Array(JsonSchemaNode.String, minItems: 4, maxItems: 4))),
+        "context" => JsonSchemaNode.Object(
+            ("phrase_translation", JsonSchemaNode.String),
+            ("word_explanations", JsonSchemaNode.Array(JsonSchemaNode.Strings("source_word", "lemma", "meaning")))),
+        "word" => JsonSchemaNode.Object(
             ("definition", JsonSchemaNode.String), ("meaningInContext", JsonSchemaNode.String),
-            ("examples", JsonSchemaNode.Array(JsonSchemaNode.Strings("phrase", "translation"), minItems: 1, maxItems: 2)));
-    }
+            ("examples", JsonSchemaNode.Array(JsonSchemaNode.Strings("phrase", "translation"), minItems: 1, maxItems: 2))),
+        "question" => JsonSchemaNode.Strings("answer"),
+        _ => throw new ArgumentException($"Unknown translation kind {kind}", nameof(kind)),
+    };
 }
 
 /// <summary>A node of a strict JSON schema for structured model output.</summary>

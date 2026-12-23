@@ -93,7 +93,15 @@ internal sealed record OperatorRequestView
     /// <summary>The validated model result. Its shape depends on the request kind and is defined by the translation and exam
     /// validators, so it is returned as stored.</summary>
     [JsonPropertyName("result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public JsonElement? Result { get; init; }
+    /// <summary>The person's daily question quota; only on sentence question requests.</summary>
+    [JsonPropertyName("question_quota"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public QuestionQuota? QuestionQuota { get; init; }
 }
+
+/// <summary>Sentence questions of the person per UTC day: the limit, those used (running ones included) and those left.</summary>
+internal sealed record QuestionQuota(
+    [property: JsonPropertyName("limit")] int Limit,
+    [property: JsonPropertyName("used")] int Used,
+    [property: JsonPropertyName("remaining")] int Remaining);
 
 /// <summary>Input of the idempotency fingerprint of a model request. The payload is the validated request body, which the
 /// translation and exam validators (Cloud, Exams) accept as JSON.</summary>
@@ -187,6 +195,9 @@ internal sealed record OperatorRequest
     [JsonPropertyName("token_usage")] public StoredTokenUsage? TokenUsage { get; init; }
     /// <summary>The trial the request is counted against; absent for operators.</summary>
     [JsonPropertyName("trial_key")] public string? TrialKey { get; init; }
+    /// <summary>The daily question counter (<c>askday:{day}:{trial key}</c>) a sentence question is counted against; absent for other
+    /// kinds.</summary>
+    [JsonPropertyName("question_counter")] public string? QuestionCounter { get; init; }
 }
 
 /// <summary>Provider token usage; an empty map when the provider reported none.</summary>

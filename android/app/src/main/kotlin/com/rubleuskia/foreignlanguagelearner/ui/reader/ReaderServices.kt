@@ -38,6 +38,13 @@ interface ReaderDictionaryActions {
 
     /** The contextual translation of the selection for the "Explain" and "Sentence" sheets. */
     suspend fun explanation(preview: SelectionTranslationPreview): SelectionExplanation
+
+    /**
+     * "Save answer" of the "Ask about the sentence" sheet: the sentence becomes a dictionary entry if it is not one
+     * yet (with the preview's audio and cached translation), and `Q: question / A: answer` is appended to its note.
+     * Throws with the message to show when the entry could not be stored.
+     */
+    suspend fun saveAnswer(preview: SelectionTranslationPreview, question: String, answer: String)
 }
 
 /** The outcome of a save: [needsSetup] when contextual translation failed for want of an account or the setting. */

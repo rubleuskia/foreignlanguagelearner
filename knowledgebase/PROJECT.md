@@ -186,8 +186,8 @@ source/Xcode/architecture; per-shard reports expose failures and incomplete cove
 
 ## Translation request configuration
 
-The backend chooses the model and owns the prompts for contextual translation, word explanations and listening
-answer choices, and rejects request bodies that name a model. The app has no personal-key mode, model picker
+The backend chooses the model and owns the prompts for contextual translation, word explanations, listening
+answer choices and sentence questions, and rejects request bodies that name a model. The app has no personal-key mode, model picker
 or prompt editors; it sends these requests to the account backend. Server
 token/time/admission limits remain authoritative. A refused primary OpenAI key, exhausted budget, rate limit
 or unavailable model is retried once on an optional fallback key with the cheapest model; provider failures
@@ -236,21 +236,28 @@ Reading controls automatically choose synchronized track text or full text. The
 reading canvas omits vocabulary statistics and the player omits completion
 percentage to preserve text space.
 
-Local book pages also offer per-book automatic sentence translation, off by default
-and remembered only for the app session. New-word sentences are translated without
-word breakdown and cached on the device. Strict sentence-ending punctuation bounds
-each request, including its context. Dotted markers appear only under yellow words
+Local book pages also offer **parallel text**: automatic sentence translation in one of four
+modes remembered per book (Off, On tap, Under the sentence, Two columns), with device-wide
+options "Only sentences with new words" (on), "Audio first" (on: the narrator reveals the
+translations as the audio advances) and "Translate ahead" (off: the next three pages on
+unmetered networks only, never learning words). The page modes reserve the translation
+heights in the pagination itself, so page breaks and drawing always agree. New-word
+sentences are translated without word breakdown and cached on the device. Strict
+sentence-ending punctuation bounds sentences. Yellow new-word highlights use dotted markers
 with a saved sentence translation; neighboring white words/spaces have no dots.
 Successful results atomically teach the sentence's new forms across books in that
-language; yellow remains until leaving the page. Manual page turns wait for pending
-translations or toggle-off; audio following continues. Saved translations reopen
+language; reading forward does not. A visible page keeps its yellow until leaving it, failed
+translations or turning the mode off; audio following continues. Saved translations reopen
 offline and can explicitly save the whole sentence to Dictionary without another
-request. Markers disappear together with yellow highlighting after leaving a page.
+request. The selection dock shows the sentence translation as a third line and offers
+"Ask" about the sentence: four fixed questions (Why this form?, Grammar, Other meanings,
+Say it simpler) and a free one go to the account backend (`POST /v1/sentence-questions`)
+within a per-person daily quota, with "Add to Dictionary with audio" and "Save answer"
+(the question and answer are appended to the entry's note).
 Vertical layout disables automatic work while retaining access to saved translations.
-Text anchors survive repagination; this local cache is outside portable library
-backups. Whole sentences support up to 1400 UTF-16 units (2800 for results); the
-extended cloud bound needs a backend release. See the
-[automatic translation specification](../docs/AUTO_TRANSLATION_REQUIREMENTS.md).
+Whole sentences support up to 1400 UTF-16 units (2800 for results); the
+[parallel text specification](../docs/PARALLEL_TEXT.md) is authoritative, the earlier
+[automatic translation specification](../docs/AUTO_TRANSLATION_REQUIREMENTS.md) describes the original behaviour.
 
 Native page transitions retain neighboring pages throughout swipes. Timed audio phrases stay whole on one page; an oversized phrase has its own vertically scrollable page. Follow audio is available in the fixed bottom reader footer.
 
@@ -278,7 +285,7 @@ The interface defaults to Russian and can be switched to English in Settings wit
 - Local Activity dashboard with day/week/month views, language-scoped reading-word counts, distinct phrase advancements and level-4 completions, reading/listening wall time, charts, monthly activity calendar, current streak and recent transitions. Phrase/time history starts with the update, survives source deletion and is included in library-state backups; reading words reuse their existing first-learned dates. Statistics reuse a persistent derived snapshot and prepared reports; pull down from the top of Activity to refresh explicitly. A missing cache is built once, and the last-update timestamp remains visible.
 - XcodeGen project generation, XCTest unit/UI coverage, GitHub Actions CI, and manually triggered signed publishing.
 - Local subtitle alignment with normal and guided modes, diagnostics, review flags, SRT/WebVTT output, and manifest-driven sequential audiobook batch/rerun support.
-- Google account sign-in through the Cognito pool; contextual translations, word explanations and listening choices through the account backend, within a free trial of 100 requests or the operator role.
+- Google account sign-in through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
 - AWS implementations for optional temporary audio + TXT alignment jobs. The private operator
   variant is deployed for Polish up to 5 minutes. The anonymous public-test variant with per-job
   bearer capabilities, strict global admission limits and a 60-minute ceiling remains undeployed.

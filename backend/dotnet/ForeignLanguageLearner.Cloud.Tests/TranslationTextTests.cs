@@ -59,6 +59,53 @@ public sealed class TranslationTextTests
     }
 
     [Fact]
+    public void SentenceQuestionsRequireTheSelectionTheirKindNeedsAndAnswerInOneField()
+    {
+        var input = JsonSerializer.SerializeToElement(Question());
+        TranslationText.ValidateInput("question", input);
+        var provider = TranslationText.ProviderBody("question", input, "gpt-5-nano", 2048, "minimal");
+        Assert.Equal(TranslationPrompts.Question, provider.Instructions);
+        Assert.Equal("sentence_question", provider.Text.Format.Name);
+        Assert.Equal("""{"answer":{"type":"string"}}""", JsonSerializer.Serialize(provider.Text.Format.Schema.Properties));
+        var typed = JsonSerializer.Deserialize<QuestionInput>(provider.Input)!;
+        Assert.Equal((QuestionKind.WhyThisForm, "schodzili się", (string?)null), (typed.QuestionKind, typed.SelectedText, typed.Question));
+        Assert.Contains("\"question\":null", provider.Input, StringComparison.Ordinal);
+        // The grammar and simpler kinds need no selection; custom needs its question, the others must leave it null.
+        TranslationText.ValidateInput("question", JsonSerializer.SerializeToElement(Question(kind: "grammar", selected: null)));
+        TranslationText.ValidateInput("question", JsonSerializer.SerializeToElement(Question(kind: "custom", question: "Czy to pytanie?")));
+        Assert.Equal("INVALID_SELECTION", Code(Question(kind: "why_this_form", selected: null)));
+        Assert.Equal("INVALID_SELECTION", Code(Question(kind: "other_meanings", selected: null)));
+        Assert.Equal("INVALID_SELECTION", Code(Question(selected: "schodzili sie")));
+        Assert.Equal("INVALID_REQUEST", Code(Question(kind: "grammar", question: "Dlaczego?")));
+        Assert.Equal("INVALID_REQUEST", Code(Question(kind: "custom")));
+        Assert.Equal("INVALID_REQUEST", Code(Question(kind: "translate")));
+        Assert.Equal("INVALID_TEXT", Code(Question(sentence: new string('a', 1401))));
+        Assert.Equal("INVALID_TEXT", Code(Question(sentence: new string('a', 300), selected: new string('a', 257))));
+        Assert.Equal("INVALID_TEXT", Code(Question(kind: "custom", question: new string('?', 301))));
+        Assert.Equal("INVALID_TEXT", Code(Question(sentence: "   ")));
+        Assert.Equal("INVALID_LANGUAGE", Code(Question(source: "ru")));
+        Assert.Equal("UNSUPPORTED_SCHEMA", Code(Question(schema: 2)));
+        var withoutSelection = Question();
+        withoutSelection.Remove("selected_text");
+        Assert.Equal("INVALID_REQUEST", Code(withoutSelection));
+        var withModel = Question();
+        withModel["model"] = "gpt-6.1-sol";
+        Assert.Equal("INVALID_REQUEST", Code(withModel));
+
+        TranslationText.ValidateOutput("question", Answer("Это форма прошедшего времени."), input);
+        Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("question", Answer(new string('я', 1501)), input));
+        Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("question", Answer(""), input));
+        Assert.Equal("INVALID_OUTPUT", Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("question",
+            JsonSerializer.SerializeToElement(new { answer = "a", note = "b" }), input)).Code);
+        Assert.Equal("INVALID_OUTPUT", Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("question",
+            JsonSerializer.SerializeToElement(new { text = "a" }), input)).Code);
+        Assert.Throws<ArgumentException>(() => TranslationProtocol.Schema("unknown"));
+
+        static string Code(JsonObject body) => Assert.Throws<CloudException>(() => TranslationText.ValidateInput("question", JsonSerializer.SerializeToElement(body))).Code;
+        static JsonElement Answer(string text) => JsonSerializer.SerializeToElement(new { answer = text });
+    }
+
+    [Fact]
     public void PhraseOnlySupportsLongContextAndExplicitlyOmitsWordExplanations()
     {
         var payload = Request();
@@ -120,6 +167,14 @@ public sealed class TranslationTextTests
         ["schema_version"] = 1, ["selected_text"] = "kot kot pies", ["context"] = "😀 kot kot pies!",
         ["selection_location_utf16"] = 3, ["selection_length_utf16"] = 12, ["source_language"] = "pl", ["target_language"] = "ru",
         ["words_to_explain"] = new JsonArray("kot", "kot", "pies"),
+    };
+
+    /// <summary>A sentence question body; <c>selected</c> and <c>question</c> stay in the body as <c>null</c> when not given.</summary>
+    private static JsonObject Question(int schema = 1, string sentence = "Dlaczego schodzili się tak wcześnie?", string? selected = "schodzili się",
+        string kind = "why_this_form", string? question = null, string source = "pl") => new()
+    {
+        ["schema_version"] = schema, ["sentence"] = sentence, ["selected_text"] = selected, ["question_kind"] = kind, ["question"] = question,
+        ["source_language"] = source, ["target_language"] = "ru",
     };
 
     private sealed class ResponseTransport(HttpStatusCode status, string body) : HttpMessageHandler

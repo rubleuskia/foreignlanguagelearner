@@ -29,6 +29,16 @@ struct ForeignLanguageLearnerApp: App {
         return liveWordExplanationService
     }
     private let liveWordExplanationService = WordExplanationService()
+    private var sentenceQuestionService: any SentenceQuestionServing {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--sentence-question-fixture") {
+            return SentenceQuestionUIFixture()
+        }
+        #endif
+        return liveSentenceQuestionService
+    }
+    private let liveSentenceQuestionService = SentenceQuestionService()
 
     init() {
         #if DEBUG
@@ -36,6 +46,10 @@ struct ForeignLanguageLearnerApp: App {
            ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
             UserDefaults.standard.set(ReaderTextLayout.pages.rawValue, forKey: "reader.text-layout")
             UserDefaults.standard.set(true, forKey: "reader.highlight-new-words")
+            // The parallel-text mode is remembered per book; every UI test starts from "Off".
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("reader.parallel-text.") {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
         }
         #endif
         Theme.applyAppearance()
@@ -63,6 +77,7 @@ struct ForeignLanguageLearnerApp: App {
                 .environment(session.readingVocabulary)
                 .environment(\.contextAnalysisService, contextAnalysisService)
                 .environment(\.wordExplanationService, wordExplanationService)
+                .environment(\.sentenceQuestionService, sentenceQuestionService)
         } else if let error = account.openError {
             ContentUnavailableView(AppLanguage.text("Could not open the library"), systemImage: "exclamationmark.triangle",
                                    description: Text(error))
@@ -78,6 +93,14 @@ private struct AutoTranslationUIFixture: ContextAnalysisServing {
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
         try await Task.sleep(for: .milliseconds(slow ? 60_000 : 100))
         return .init(directTranslation: "Кот и пёс читают книгу у окна.", contextExplanation: "")
+    }
+}
+
+private struct SentenceQuestionUIFixture: SentenceQuestionServing {
+    func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
+        try await Task.sleep(for: .milliseconds(100))
+        return .init(answer: "Здесь глагол стоит в прошедшем времени, потому что действие уже завершилось.",
+                     quota: .init(limit: 30, used: 1, remaining: 29))
     }
 }
 

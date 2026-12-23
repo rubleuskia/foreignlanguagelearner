@@ -78,7 +78,7 @@ class PagedTranscriptSelectionTest {
                     BookPagedTranscript(
                         text = text,
                         vocabulary = ReaderVocabulary(language = "en"),
-                        onPageVisible = { _, _ -> onPageVisible() },
+                        onPageVisible = { _, _, _ -> onPageVisible() },
                         selectionClearGeneration = clearGeneration,
                         onSelectionChange = model::update,
                     )

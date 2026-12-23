@@ -22,7 +22,7 @@ internal sealed class ControlConfig
     public static readonly string[] Stacks = [Operator, OperatorAlignment];
     private static readonly HashSet<string> ContextFields =
     [
-        "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "operatorAlignment",
+        "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "questionDailyLimit", "operatorAlignment",
         "workerRepositoryName", "workerImageDigest", "openaiSecretArn",
     ];
 
@@ -62,6 +62,9 @@ internal sealed class ControlConfig
         if (!Regex.IsMatch(context["dailyModelLimit"], @"\A[1-9][0-9]{0,3}\z") ||
             int.Parse(context["dailyModelLimit"], CultureInfo.InvariantCulture) > 1000)
             throw new ControlError("Дневной предел запросов к модели: от 1 до 1000.");
+        if (context.TryGetValue("questionDailyLimit", out var questions) &&
+            (!Regex.IsMatch(questions, @"\A[1-9][0-9]{0,3}\z") || int.Parse(questions, CultureInfo.InvariantCulture) > 1000))
+            throw new ControlError("Дневной предел вопросов о предложении на человека: от 1 до 1000.");
         if (AudioEnabled) ValidateImage(context);
         return context;
     }

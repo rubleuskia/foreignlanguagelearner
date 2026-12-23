@@ -729,7 +729,7 @@
 "Auto translate" = "Автоперевод";
 "Reading layout" = "Режим чтения";
 "Translations in progress" = "Переводы выполняются";
-"Translations are still running. Wait until they finish or turn off Auto translate to turn the page." = "Переводы ещё выполняются. Дождитесь завершения или выключите автоперевод, чтобы перелистнуть страницу.";
+"Translations are still running. Wait until they finish or turn off Auto translate to turn the page." = "Переводы ещё выполняются. Дождитесь завершения или выключите параллельный текст, чтобы перелистнуть страницу.";
 "Translating page…" = "Перевод страницы…";
 "This sentence is too long for automatic translation." = "Это предложение слишком длинное для автоматического перевода.";
 
@@ -997,3 +997,28 @@
 "level %d" = "уровень %d";
 "level %d → %d" = "уровень %d → %d";
 "Contextual translation needs a signed-in account." = "Для перевода с контекстом нужен вход в аккаунт.";
+"Parallel text" = "Параллельный текст";
+"Off" = "Выключен";
+"On tap" = "По тапу на предложение";
+"Under the sentence" = "Под предложением";
+"Two columns" = "Две колонки";
+"Only sentences with new words" = "Только предложения с новыми словами";
+"Audio first" = "Сначала звук";
+"Translate ahead" = "Переводить заранее";
+"Next 3 pages, Wi‑Fi only" = "Следующие 3 страницы, только по Wi‑Fi";
+"Ask" = "Спросить";
+"Ask about the sentence" = "Спроси о предложении";
+"Why this form?" = "Почему такая форма?";
+"Grammar" = "Грамматика";
+"Other meanings" = "Другие значения";
+"Say it simpler" = "Скажи проще";
+"Your question about this sentence" = "Свой вопрос об этом предложении";
+"Thinking…" = "Думаю…";
+"Answered by the app server" = "Ответ через сервер приложения";
+"%d of %d questions left today" = "осталось %d из %d вопросов сегодня";
+"Add to Dictionary with audio" = "В словарь с аудио";
+"Save answer" = "Сохранить ответ";
+"Answer saved" = "Ответ сохранён";
+"Selected: %@" = "Выделено: %@";
+"You have used today's questions. More tomorrow." = "Вопросы на сегодня закончились. Завтра будут новые.";
+"Shorten the question." = "Сократите вопрос.";

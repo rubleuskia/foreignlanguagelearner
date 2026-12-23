@@ -73,7 +73,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         let text = "Cats run. Cats sleep."
         show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
         XCTAssertFalse(coordinator.enabled)
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         XCTAssertFalse(coordinator.requestManualTurn())
         try await waitFor { coordinator.pendingCount == 0 }
         let requests = await service.requests
@@ -86,7 +86,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertTrue(coordinator.requestManualTurn())
         XCTAssertFalse(item.isBookCompleted)
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<DictionaryEntry>()), 0)
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
         XCTAssertEqual(coordinator.retainedNewForms.count, 3, "Toggle-off must not erase this visit's highlights")
         show(coordinator, text: text, range: NSRange(location: 0, length: 9), item: item,
              vocabulary: vocabulary, context: container.mainContext, service: service)
@@ -125,13 +125,13 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         try container.mainContext.save(); try vocabulary.reload(context: container.mainContext)
         let coordinator = BookAutoTranslationCoordinator(), service = SentenceAnalysisFixture()
         show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
         let requests = await service.requests
         XCTAssertEqual(requests.map(\.selectedText), [sentences[0], sentences[3], sentences[5]])
         XCTAssertTrue(requests.allSatisfy { $0.contextFragment == $0.selectedText })
         XCTAssertEqual(coordinator.retainedNewForms, new)
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
     }
 
     func testOldParagraphAnchorIsIgnoredWithoutRemovingValidSentenceCache() async throws {
@@ -148,20 +148,20 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         let coordinator = BookAutoTranslationCoordinator(), service = SentenceAnalysisFixture()
         show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
         XCTAssertEqual(coordinator.translations.map(\.text), ["Cats run."])
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
         let requests = await service.requests
         XCTAssertEqual(requests.map(\.selectedText), ["Dogs sleep!"])
         XCTAssertEqual(coordinator.translations.map(\.text), ["Cats run.", "Dogs sleep!"])
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<SentenceTranslation>()), 3)
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
     }
 
     func testCacheReusesAcrossBooksButPreservesWhitespacePunctuationAndLanguages() async throws {
         let (container, item, vocabulary) = try await fixture()
         let first = BookAutoTranslationCoordinator(), service = SentenceAnalysisFixture()
         show(first, text: "Cats run.", item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
-        first.setEnabled(true)
+        first.setMode(.tap)
         try await waitFor { first.pendingCount == 0 }
         first.close()
         let other = LearningItem(id: UUID(), title: "Other", mediaKind: "audio", mediaFilename: "",
@@ -182,7 +182,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         // Seed another occurrence with one new word, then reuse it in another scope.
         let second = BookAutoTranslationCoordinator()
         show(second, text: "CATS RUN.", item: other, vocabulary: fresh, context: container.mainContext, service: service)
-        second.setEnabled(true)
+        second.setMode(.tap)
         try await waitFor { second.pendingCount == 0 }
         let requests = await service.requests
         XCTAssertEqual(requests.count, 1)
@@ -203,13 +203,13 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         let (container, item, vocabulary) = try await fixture()
         let coordinator = BookAutoTranslationCoordinator(), service = DeferredSentenceFixture()
         show(coordinator, text: "Cats run.", item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         for _ in 0..<100 {
             if await service.calls == 1 { break }
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTAssertTrue(coordinator.blocksManualTurn)
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
         XCTAssertTrue(coordinator.requestManualTurn())
         await service.finish()
         try await Task.sleep(for: .milliseconds(30))
@@ -225,7 +225,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         let service = SentenceAnalysisFixture(failuresRemaining: 1)
         show(coordinator, text: "Cats. Cats!", item: item, vocabulary: vocabulary, context: container.mainContext,
              service: service)
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
         XCTAssertNotNil(coordinator.errorMessage)
         XCTAssertTrue(coordinator.requestManualTurn())
@@ -237,21 +237,21 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertEqual(coordinator.translations.count, 2)
         let requests = await service.requests
         XCTAssertEqual(requests.map(\.selectedText), ["Cats.", "Cats!", "Cats."])
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
     }
 
     func testPersistenceFailureRollsBackCacheAnchorAndLearnedWordsTogether() async throws {
         let (container, item, vocabulary) = try await fixture(commitSave: { _ in throw ContextAnalysisError.persistence })
         let coordinator = BookAutoTranslationCoordinator()
         show(coordinator, text: "Cats run.", item: item, vocabulary: vocabulary, context: container.mainContext, service: SentenceAnalysisFixture())
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
         XCTAssertNotNil(coordinator.errorMessage)
         XCTAssertTrue(vocabulary.forms(for: "en").isEmpty)
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<SentenceTranslation>()), 0)
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<BookSentenceTranslation>()), 0)
         XCTAssertEqual(try ReadingKnowledge.forms(context: container.mainContext)["en"] ?? [], [])
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
     }
 
     func testAudioCanAdvanceWhileOldPageRequestFinishesWithItsOriginalAnchor() async throws {
@@ -260,7 +260,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         let text = "Cats run. Dogs sleep."
         show(coordinator, text: text, range: NSRange(location: 0, length: 9), item: item,
              vocabulary: vocabulary, context: container.mainContext, service: service)
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         for _ in 0..<100 {
             if await service.calls == 1 { break }
             try await Task.sleep(for: .milliseconds(10))
@@ -277,7 +277,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         try await waitFor { coordinator.pendingCount == 0 }
         XCTAssertEqual(coordinator.translations.map(\.range), [NSRange(location: 0, length: 9), NSRange(location: 10, length: 11)])
         XCTAssertEqual(coordinator.retainedNewForms, ["dogs", "sleep"])
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
     }
 
     func testCachedPreviewSavesWholeSentenceWithoutCallingService() async throws {
@@ -298,19 +298,23 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertTrue(requests.isEmpty)
     }
 
-    func testSessionStateIsPerBookAndVerticalModeDisablesIt() async throws {
+    func testModeIsRememberedPerBookAndVerticalLayoutPausesIt() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "auto-translation-\(UUID().uuidString)"))
         let itemID = UUID()
-        let first = BookAutoTranslationCoordinator()
-        first.open(itemID: itemID); first.setEnabled(true); first.close()
-        let reopened = BookAutoTranslationCoordinator()
+        let first = BookAutoTranslationCoordinator(defaults: defaults)
+        first.open(itemID: itemID); first.setMode(.tap); first.close()
+        let reopened = BookAutoTranslationCoordinator(defaults: defaults)
         reopened.open(itemID: itemID)
-        XCTAssertTrue(reopened.enabled)
-        let another = BookAutoTranslationCoordinator()
+        XCTAssertEqual(reopened.mode, .tap)
+        XCTAssertFalse(reopened.enabled, "Translation starts once a page is visible")
+        let another = BookAutoTranslationCoordinator(defaults: defaults)
         another.open(itemID: UUID())
-        XCTAssertFalse(another.enabled)
+        XCTAssertEqual(another.mode, .off)
         reopened.leavePages()
-        reopened.close(); reopened.open(itemID: itemID)
+        XCTAssertEqual(reopened.mode, .tap, "Vertical scrolling pauses the work; the book keeps its mode")
         XCTAssertFalse(reopened.enabled)
+        reopened.close(); reopened.open(itemID: itemID)
+        XCTAssertEqual(reopened.mode, .tap)
     }
 
     func testFullSentenceModeRetainsLongTextWithoutChangingOrdinarySelectionLimit() throws {
@@ -332,7 +336,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         let text = "Cats run. Dogs sleep."
         show(coordinator, text: text, range: NSRange(location: 0, length: 9), item: item,
              vocabulary: vocabulary, context: container.mainContext, service: service)
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
         coordinator.pageVisible(NSRange(location: 0, length: text.utf16.count), document: document(text), item: item,
             scope: "full", vocabulary: vocabulary, context: container.mainContext, service: service, newVisit: false)
@@ -340,7 +344,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertEqual(coordinator.retainedNewForms, ["cats", "run", "dogs", "sleep"])
         let requests = await service.requests
         XCTAssertEqual(requests.map(\.selectedText), ["Cats run.", "Dogs sleep."])
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
     }
 
     func testTimedCueBreaksDoNotSplitSentencesAcrossPages() async throws {
@@ -351,7 +355,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
             .init(start: 1, end: 2, text: "runs quickly.")])
         coordinator.pageVisible(transcript.ranges[0], document: transcript, item: item, scope: "track:one",
             vocabulary: vocabulary, context: container.mainContext, service: service)
-        coordinator.setEnabled(true)
+        coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
         let requests = await service.requests
         XCTAssertEqual(requests.count, 1)
@@ -363,7 +367,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertEqual(coordinator.translations.count, 1)
         let afterTurn = await service.requests
         XCTAssertEqual(afterTurn.count, 1)
-        coordinator.setEnabled(false)
+        coordinator.setMode(.off)
     }
 
     func testExistingStoreUpgradesAndSavedAnchorsSurviveContainerReopen() async throws {

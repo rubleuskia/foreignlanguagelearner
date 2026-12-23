@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -44,8 +47,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -59,7 +65,12 @@ import kotlinx.coroutines.withContext
  * a "Follow audio" button and, while following, the page that holds the active cue. Swipes are
  * blocked while `allowManualTurn` returns `false` (auto-translation still running), and a manual
  * turn stops following. Selection is reported through `onSelectionChange`; `onPageVisible` tells
- * the host which range is on screen (for auto-translation), with `true` for a new visit.
+ * the host which range is on screen (for auto-translation), with `true` for a new visit and the
+ * ranges of the next pages for "Translate ahead". In the `under` and `columns` parallel text modes
+ * every sentence is its own block with the translation under or beside it, and the pages are built
+ * from whole blocks with the measured translation heights (`ParallelTextPagination`); `layoutRevision`
+ * says when the host's translations changed the page breaks, `revealedEnd` where "Audio first" still
+ * hides translations.
  */
 @Composable
 fun BookPagedTranscript(
@@ -68,7 +79,11 @@ fun BookPagedTranscript(
     fontScale: Double = ReaderFontScale.DEFAULT,
     differentiateWithoutColor: Boolean = false,
     vocabulary: ReaderVocabulary = ReaderVocabulary(),
-    translatedSentences: List<Utf16Range> = emptyList(),
+    translations: List<TranslatedSentence> = emptyList(),
+    parallelText: ParallelTextMode = ParallelTextMode.OFF,
+    layoutRevision: Int = 0,
+    /** "Audio first": sentences starting at or after this offset show "…" instead of their translation. */
+    revealedEnd: Int? = null,
     activeCue: Int? = null,
     following: Boolean = false,
     followGeneration: Int = 0,
@@ -76,7 +91,7 @@ fun BookPagedTranscript(
     onFollowAudio: (() -> Unit)? = null,
     initialReadingOffset: Int? = null,
     onReadingOffsetChanged: (Int) -> Unit = {},
-    onPageVisible: ((range: Utf16Range, newVisit: Boolean) -> Unit)? = null,
+    onPageVisible: ((range: Utf16Range, newVisit: Boolean, lookahead: List<Utf16Range>) -> Unit)? = null,
     allowManualTurn: () -> Boolean = { true },
     selectionClearGeneration: Int = 0,
     onSelectionChange: (ReaderTextSelection?) -> Unit = {},
@@ -101,8 +116,14 @@ fun BookPagedTranscript(
     controller.onSelectionBegan = { latestSelectionBegan() }
     controller.onManualStart = { latestFollowingChanged(false) }
 
-    var pages by remember(text.text) { mutableStateOf<List<Utf16Range>?>(null) }
+    var layout by remember(text.text) { mutableStateOf<PagedLayout?>(null) }
+    val pages = layout?.pages
+    val translatedRanges = remember(translations) { translations.map { it.range } }
     val pagerState = rememberPagerState { pages?.size ?: 0 }
+
+    fun pageVisible(current: List<Utf16Range>, index: Int, newVisit: Boolean) {
+        latestPageVisible?.invoke(current[index], newVisit, BookTextPagination.lookahead(current, index))
+    }
 
     /** Turns to `destination` as the reader asked (footer, edge hold, TalkBack): following stops. */
     suspend fun move(destination: Int, animate: Boolean = true): Boolean {
@@ -114,7 +135,7 @@ fun BookPagedTranscript(
         state.readingOffset = current[destination].location
         latestReadingOffsetChanged(state.readingOffset)
         if (animate) pagerState.animateScrollToPage(destination) else pagerState.scrollToPage(destination)
-        latestPageVisible?.invoke(current[destination], true)
+        pageVisible(current, destination, true)
         return true
     }
 
@@ -133,7 +154,7 @@ fun BookPagedTranscript(
             state.visiblePage = index
             state.readingOffset = current[index].location
             latestReadingOffsetChanged(state.readingOffset)
-            latestPageVisible?.invoke(current[index], true)
+            pageVisible(current, index, true)
         }
     }
     LaunchedEffect(following, followGeneration, activeCue, pages) {
@@ -150,7 +171,7 @@ fun BookPagedTranscript(
         latestReadingOffsetChanged(state.readingOffset)
         if (changed) {
             pagerState.animateScrollToPage(destination)
-            latestPageVisible?.invoke(current[destination], true)
+            pageVisible(current, destination, true)
         }
     }
 
@@ -175,6 +196,13 @@ fun BookPagedTranscript(
         val pageHeight = maxHeight - FOOTER_HEIGHT
         val margin = ReadingTypography.sideMargin(maxWidth)
         val style = ReadingTypography.textStyle(fontScale, colors.text)
+        val translationStyle = ReadingTypography.translationStyle(fontScale, colors.translation)
+        // "Two columns" needs room for both: narrower readers draw it under the sentence.
+        val mode = when {
+            parallelText == ParallelTextMode.COLUMNS && maxWidth < ParallelTextLayout.COLUMNS_MIN_WIDTH_DP.dp ->
+                ParallelTextMode.UNDER
+            else -> parallelText
+        }
         val key = PageLayoutKey(
             text = text.text,
             timed = text.timed,
@@ -182,6 +210,8 @@ fun BookPagedTranscript(
             heightPx = with(density) { pageHeight.roundToPx() },
             fontScale = fontScale,
             density = density.density,
+            mode = if (mode.drawsOnPage) mode else ParallelTextMode.OFF,
+            layoutRevision = if (mode.drawsOnPage) layoutRevision else 0,
         )
         LaunchedEffect(key) {
             if (key.widthPx <= 0 || key.heightPx <= 0) return@LaunchedEffect
@@ -190,19 +220,50 @@ fun BookPagedTranscript(
                 with(
                     density,
                 ) { (pageHeight - ReadingTypography.topInset - ReadingTypography.pageBottomInset).roundToPx() }
+            val metrics = with(density) {
+                ParallelTextMetrics(
+                    widthPx = availableWidth,
+                    blockSpacingPx = ReadingTypography.blockSpacing.roundToPx(),
+                    translationSpacingPx = ReadingTypography.translationSpacing.roundToPx(),
+                    columnGapPx = ReadingTypography.columnGap.roundToPx(),
+                )
+            }
             val phrases = BookTextPagination.phrases(text, vocabulary.language)
             val result = withContext(Dispatchers.Default) {
                 val measurer = TextMeasurer(fontFamilyResolver, density, layoutDirection, cacheSize = 0)
-                val pageMeasurer = ComposePageMeasurer(measurer, style, availableWidth, availableHeight)
-                BookTextPagination.ranges(text.text, pageMeasurer, phrases, isCancelled = { !isActive })
+                if (key.mode.drawsOnPage) {
+                    val paragraphs = ComposeParagraphMeasurer(measurer, style, translationStyle)
+                    val plan = ParallelTextLayout.plan(
+                        key.mode,
+                        text.text,
+                        translations,
+                        metrics,
+                        paragraphs,
+                    ) { !isActive }
+                    val ranges = ParallelTextPagination.ranges(
+                        text.text.length,
+                        plan.blocks,
+                        metrics.blockSpacingPx,
+                        availableHeight,
+                    ) { !isActive }
+                    PagedLayout(ranges, plan)
+                } else {
+                    val pageMeasurer = ComposePageMeasurer(measurer, style, availableWidth, availableHeight)
+                    PagedLayout(
+                        BookTextPagination.ranges(text.text, pageMeasurer, phrases, isCancelled = { !isActive }),
+                        null,
+                    )
+                }
             }
             ensureActive()
-            pages = result
-            state.visiblePage = BookTextPagination.page(state.readingOffset, result)
+            if (result.pages.isEmpty()) return@LaunchedEffect
+            layout = result
+            state.visiblePage = BookTextPagination.page(state.readingOffset, result.pages)
             pagerState.scrollToPage(state.visiblePage)
-            latestPageVisible?.invoke(result[state.visiblePage], false)
+            pageVisible(result.pages, state.visiblePage, false)
         }
         val current = pages
+        val plan = layout?.plan
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (current == null || current.isEmpty()) {
@@ -226,11 +287,14 @@ fun BookPagedTranscript(
                                 range = range,
                                 index = index,
                                 style = style,
+                                translationStyle = translationStyle,
                                 colors = colors,
                                 registry = registry,
                                 margin = margin,
                                 vocabulary = vocabulary,
-                                translatedSentences = translatedSentences,
+                                translatedSentences = translatedRanges,
+                                plan = plan,
+                                revealedEnd = revealedEnd,
                                 activeCue = activeCue,
                                 differentiateWithoutColor = differentiateWithoutColor,
                                 selection = { controller.range },
@@ -255,6 +319,9 @@ fun BookPagedTranscript(
 /** One row: previous, "N / M", "Follow audio" for timed text, next; 44 dp so the buttons stay touchable. */
 private val FOOTER_HEIGHT = 44.dp
 
+/** The page ranges and, in the `under` and `columns` modes, the plan they were built from. */
+private class PagedLayout(val pages: List<Utf16Range>, val plan: ParallelTextPlan?)
+
 /** Mutable bookkeeping of the pager that must not trigger recomposition. */
 private class PagedTranscriptState(initialReadingOffset: Int) {
     var readingOffset = initialReadingOffset
@@ -262,18 +329,25 @@ private class PagedTranscriptState(initialReadingOffset: Int) {
     var followKey: Int? = null
 }
 
-/** One page: the range's text at the page insets, scrollable only when an oversized cue overflows the page. */
+/**
+ * One page: the range's text at the page insets, scrollable only when an oversized cue (or sentence block)
+ * overflows the page. With a [plan] the page is the blocks that start in the range, each its own
+ * `TranscriptTextBlock` with the translation under it (`under`) or in the right column (`columns`).
+ */
 @Composable
 private fun TranscriptPage(
     text: ReaderText,
     range: Utf16Range,
     index: Int,
-    style: androidx.compose.ui.text.TextStyle,
+    style: TextStyle,
+    translationStyle: TextStyle,
     colors: ReaderColors,
     registry: TranscriptGeometryRegistry,
-    margin: androidx.compose.ui.unit.Dp,
+    margin: Dp,
     vocabulary: ReaderVocabulary,
     translatedSentences: List<Utf16Range>,
+    plan: ParallelTextPlan?,
+    revealedEnd: Int?,
     activeCue: Int?,
     differentiateWithoutColor: Boolean,
     selection: () -> Utf16Range?,
@@ -300,18 +374,80 @@ private fun TranscriptPage(
                 bottom = ReadingTypography.pageBottomInset,
             ),
     ) {
-        TranscriptTextBlock(
-            text = range.substring(text.text),
-            base = range.location,
-            style = style,
-            colors = colors,
-            registry = registry,
-            pageIndex = index,
-            decorations = { decorationsState.value },
-            selection = selection,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        val blocks = plan?.blocksIn(range).orEmpty()
+        if (plan == null || blocks.isEmpty()) {
+            TranscriptTextBlock(
+                text = range.substring(text.text),
+                base = range.location,
+                style = style,
+                colors = colors,
+                registry = registry,
+                pageIndex = index,
+                decorations = { decorationsState.value },
+                selection = selection,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            return@Column
+        }
+        blocks.forEachIndexed { blockIndex, block ->
+            if (blockIndex > 0) Spacer(Modifier.height(ReadingTypography.blockSpacing))
+            val sentence: @Composable (Modifier) -> Unit = { blockModifier ->
+                TranscriptTextBlock(
+                    text = block.range.substring(text.text),
+                    base = block.range.location,
+                    style = style,
+                    colors = colors,
+                    registry = registry,
+                    pageIndex = index,
+                    decorations = { decorationsState.value },
+                    selection = selection,
+                    modifier = blockModifier,
+                    blockIndex = blockIndex,
+                )
+            }
+            val translation = block.translation?.let { text ->
+                if (revealedEnd != null && block.range.location >= revealedEnd) ParallelTextLayout.PLACEHOLDER else text
+            }
+            if (plan.mode == ParallelTextMode.COLUMNS) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    sentence(Modifier.fillMaxWidth(ParallelTextLayout.LEFT_COLUMN_FRACTION))
+                    Spacer(Modifier.width(ReadingTypography.columnGap))
+                    if (translation != null) {
+                        SentenceTranslation(
+                            translation,
+                            translationStyle,
+                            block.translationHeightPx,
+                            Modifier.weight(1f),
+                        )
+                    }
+                }
+            } else {
+                sentence(Modifier.fillMaxWidth())
+                if (translation != null) {
+                    Spacer(Modifier.height(ReadingTypography.translationSpacing))
+                    SentenceTranslation(
+                        translation,
+                        translationStyle,
+                        block.translationHeightPx,
+                        Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
     }
+}
+
+/** The translation of one sentence; the reserved height stays when "Audio first" shows the placeholder. */
+@Composable
+private fun SentenceTranslation(text: String, style: TextStyle, reservedHeightPx: Int, modifier: Modifier) {
+    val density = LocalDensity.current
+    BasicText(
+        text = text,
+        style = style,
+        modifier = modifier
+            .heightIn(min = with(density) { reservedHeightPx.toDp() })
+            .testTag("reader.translation"),
+    )
 }
 
 @Composable
