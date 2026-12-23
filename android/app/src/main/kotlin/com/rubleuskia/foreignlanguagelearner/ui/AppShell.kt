@@ -42,13 +42,17 @@ import com.rubleuskia.foreignlanguagelearner.ui.activity.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookFilesScreen
 import com.rubleuskia.foreignlanguagelearner.ui.builtin.BuiltinLibraryScreen
+import com.rubleuskia.foreignlanguagelearner.ui.dictionary.DictionaryEntryScreen
+import com.rubleuskia.foreignlanguagelearner.ui.dictionary.DictionaryScreen
+import com.rubleuskia.foreignlanguagelearner.ui.dictionary.PhraseAudioEditorScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderStubScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.DictionaryScreen
+import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
+import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
@@ -100,6 +104,22 @@ object Route {
     /** Phase 3 replaces this with the reader; until then the destination shows the book title. */
     @Serializable
     data class Reader(val itemID: String)
+
+    /** The phrase page of a dictionary entry. */
+    @Serializable
+    data class DictionaryEntry(val entryID: String)
+
+    /** The audio boundary editor of an entry; [mode] is a `PhraseAudioMode` name. */
+    @Serializable
+    data class PhraseAudioEditor(val entryID: String, val mode: String)
+
+    /** The practice round (phase 6); [resume] continues the unfinished round. */
+    @Serializable
+    data class Practice(val resume: Boolean = false)
+
+    /** Listening practice (phase 6). */
+    @Serializable
+    data object Listening
 }
 
 /** The screens that are not tabs: their titles and whether a back arrow replaces the tab bar's context. */
@@ -115,6 +135,10 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
     destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
     destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
+    destination.hasRoute(Route.DictionaryEntry::class) -> ScreenChrome(R.string.phrase)
+    destination.hasRoute(Route.PhraseAudioEditor::class) -> ScreenChrome(R.string.edit_audio)
+    destination.hasRoute(Route.Practice::class) -> ScreenChrome(R.string.repeat_phrases)
+    destination.hasRoute(Route.Listening::class) -> ScreenChrome(R.string.listening_practice)
     else -> ScreenChrome(R.string.book)
 }
 
@@ -202,7 +226,7 @@ fun AppShell() {
             ) {
                 composable<Route.Library> { LibraryScreen(navController) }
                 composable<Route.Catalog> { CatalogScreen() }
-                composable<Route.Dictionary> { DictionaryScreen() }
+                composable<Route.Dictionary> { DictionaryScreen(navController) }
                 composable<Route.Activity> { ActivityScreen() }
                 composable<Route.Settings> { SettingsScreen(navController) }
                 composable<Route.Account> { AccountScreen() }
@@ -212,6 +236,10 @@ fun AppShell() {
                 composable<Route.ImportWizard> { ImportWizardScreen(navController) }
                 composable<Route.LegacyImport> { LegacyImportScreen(navController) }
                 composable<Route.Reader> { ReaderStubScreen() }
+                composable<Route.DictionaryEntry> { DictionaryEntryScreen(navController) }
+                composable<Route.PhraseAudioEditor> { PhraseAudioEditorScreen(navController) }
+                composable<Route.Practice> { PracticeScreen() }
+                composable<Route.Listening> { ListeningScreen() }
             }
         }
     }

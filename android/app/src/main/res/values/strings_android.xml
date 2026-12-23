@@ -19,4 +19,14 @@
     <string name="android_delete_local_account_data_question">Удалить данные аккаунта с устройства?</string>
     <string name="android_delete_local_account_data_message">Книги, словарь, прогресс и статистика этого аккаунта будут удалены с устройства, а сам аккаунт Google останется. Приложение покажет гостевые данные.</string>
     <string name="android_open_account">Открыть аккаунт</string>
+    <string name="android_listen_to_phrases">Слушать фразы</string>
+    <string name="android_group_by_book">По книгам</string>
+    <string name="android_in_simple_words">Простыми словами</string>
+    <string name="android_here">Здесь</string>
+    <string name="android_download_the_language">Скачать язык</string>
+    <string name="android_download_the_language_to_translate">Скачайте языковой пакет, чтобы переводить без сети, или введите свой перевод.</string>
+    <string name="android_downloading_language">Скачиваем язык…</string>
+    <string name="android_language_downloaded">Язык скачан</string>
+    <string name="android_wifi_only">Только по Wi-Fi</string>
+    <string name="android_no_pack_for_this_language_pair">Для этой языковой пары нет пакета перевода на устройстве. Введите свой перевод.</string>
 </resources>

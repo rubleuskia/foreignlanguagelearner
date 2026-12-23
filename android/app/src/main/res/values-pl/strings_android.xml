@@ -17,4 +17,14 @@
     <string name="android_delete_local_account_data_question">Usunąć dane konta z tego urządzenia?</string>
     <string name="android_delete_local_account_data_message">Książki, słownik, postępy i statystyki tego konta zostaną usunięte z tego urządzenia; samo konto Google pozostanie. Aplikacja pokaże dane gościa.</string>
     <string name="android_open_account">Otwórz konto</string>
+    <string name="android_listen_to_phrases">Słuchaj fraz</string>
+    <string name="android_group_by_book">Według książek</string>
+    <string name="android_in_simple_words">Prostymi słowami</string>
+    <string name="android_here">Tutaj</string>
+    <string name="android_download_the_language">Pobierz język</string>
+    <string name="android_download_the_language_to_translate">Pobierz pakiet językowy, aby tłumaczyć offline, albo wpisz własne tłumaczenie.</string>
+    <string name="android_downloading_language">Pobieranie języka…</string>
+    <string name="android_language_downloaded">Język pobrany</string>
+    <string name="android_wifi_only">Tylko przez Wi-Fi</string>
+    <string name="android_no_pack_for_this_language_pair">Brak pakietu tłumaczeń dla tej pary języków na tym urządzeniu. Wpisz własne tłumaczenie.</string>
 </resources>
