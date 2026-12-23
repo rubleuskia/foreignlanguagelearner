@@ -10,8 +10,8 @@ import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
@@ -78,7 +78,10 @@ class DeviceSettings(private val store: DataStore<Preferences>) {
         }
 
         companion object {
-            private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+            private val json = Json {
+                ignoreUnknownKeys = true
+                explicitNulls = false
+            }
 
             fun encode(profile: AccountProfile): String = json.encodeToString(
                 serializer(),

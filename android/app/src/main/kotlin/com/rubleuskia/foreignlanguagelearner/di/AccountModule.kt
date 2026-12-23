@@ -1,0 +1,66 @@
+package com.rubleuskia.foreignlanguagelearner.di
+
+import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
+import com.rubleuskia.foreignlanguagelearner.network.translation.CloudAnalysisAvailability
+import com.rubleuskia.foreignlanguagelearner.ui.account.AccountGateway
+import com.rubleuskia.foreignlanguagelearner.ui.account.AccountModel
+import com.rubleuskia.foreignlanguagelearner.ui.account.CognitoAccountGateway
+import com.rubleuskia.foreignlanguagelearner.ui.account.HiltProfileScopes
+import com.rubleuskia.foreignlanguagelearner.ui.account.ProfileScopes
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import javax.inject.Singleton
+
+/** The account model and the two seams the network module leaves to the app (`AccountNetworkModule`). */
+@Module
+@InstallIn(SingletonComponent::class)
+object AccountModule {
+    @Provides
+    @Singleton
+    fun accountModel(
+        gateway: AccountGateway,
+        profiles: ProfileScopes,
+        transfer: GuestTransfer,
+        storage: ProfileStorage,
+        settings: DeviceSettings,
+    ): AccountModel = AccountModel(
+        gateway,
+        profiles,
+        transfer,
+        storage,
+        settings,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    )
+
+    /**
+     * "Enable cloud analysis" as the translation services read it: a value kept in step with the device DataStore,
+     * so the non-suspending check never blocks a request.
+     */
+    @Provides
+    @Singleton
+    fun cloudAnalysisAvailability(settings: DeviceSettings): CloudAnalysisAvailability {
+        val enabled = settings.isCloudAnalysisEnabled
+            .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.IO), SharingStarted.Eagerly, false)
+        return CloudAnalysisAvailability { enabled.value }
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AccountBindings {
+    @Binds
+    abstract fun accountGateway(gateway: CognitoAccountGateway): AccountGateway
+
+    @Binds
+    abstract fun profileScopes(scopes: HiltProfileScopes): ProfileScopes
+}

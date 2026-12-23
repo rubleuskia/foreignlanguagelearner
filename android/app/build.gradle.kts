@@ -43,6 +43,8 @@ android {
     testOptions {
         // The activity view-model and dashboard tests run on Robolectric: Room in memory, Compose on the JVM.
         unitTests.isIncludeAndroidResources = true
+        // android.util.Log and Context in the account model return nothing instead of throwing in JVM tests.
+        unitTests.isReturnDefaultValues = true
         managedDevices {
             localDevices {
                 create("pixel7Api35") {

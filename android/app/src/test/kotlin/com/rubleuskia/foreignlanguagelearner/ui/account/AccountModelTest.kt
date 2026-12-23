@@ -1,0 +1,408 @@
+package com.rubleuskia.foreignlanguagelearner.ui.account
+
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
+import com.rubleuskia.foreignlanguagelearner.network.account.GoogleIdentity
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * The profile rules of `AccountModel` on iOS with a fake cloud and fake profile scopes: a sign-in switches to the
+ * account's profile, a failure or a closed browser keeps the guest, a sign-out returns to the guest, the guest's data
+ * moves once when the learner asks.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AccountModelTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val dispatcher = StandardTestDispatcher()
+
+    /** Everything, the DataStore included, runs on the test scheduler, so `advanceUntilIdle` completes a switch. */
+    private val storeScope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    /** The model's own scope on the test scheduler: `backgroundScope` tasks are not run by `advanceUntilIdle`. */
+    private val modelScope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val context: Context = ContextWrapper(null)
+    private lateinit var storage: ProfileStorage
+    private lateinit var settings: DeviceSettings
+    private lateinit var gateway: FakeGateway
+    private lateinit var profiles: FakeProfileScopes
+
+    private val identity = GoogleIdentity(subject = "107", email = "a@example.com", name = "Anna B")
+    private val account = AccountProfile.google(subject = "107", email = "a@example.com", name = "Anna B")
+
+    @Before
+    fun setUp() {
+        val files = temporary.newFolder("files")
+        storage = ProfileStorage(ProfileStorage.Roots(files = files, caches = temporary.newFolder("cache")))
+        val store = PreferenceDataStoreFactory.create(scope = storeScope) { File(files, DeviceSettings.FILE_NAME) }
+        settings = DeviceSettings(store)
+        gateway = FakeGateway()
+        profiles = FakeProfileScopes(storage)
+    }
+
+    @After
+    fun tearDown() {
+        modelScope.cancel()
+        storeScope.cancel()
+    }
+
+    private fun model(): AccountModel = AccountModel(
+        gateway,
+        profiles,
+        GuestTransfer(storage, settings),
+        storage,
+        settings,
+        scope = modelScope,
+        io = dispatcher,
+    )
+
+    private fun credentials(isOperator: Boolean = false) = AccountCredentials(
+        clientID = "client",
+        apiURL = "https://api.example.com/",
+        subject = identity.subject,
+        email = identity.email,
+        name = identity.name,
+        isOperator = isOperator,
+        accessToken = "access",
+        refreshToken = "refresh",
+        expiresAt = Long.MAX_VALUE,
+    )
+
+    @Test
+    fun launchOpensTheGuestWhenNothingIsStored() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals(listOf(AccountProfile.guest), profiles.opened)
+        assertEquals(AccountStatus.SignedOut, model.state.value.status)
+        assertTrue(model.state.value.cloudSession)
+    }
+
+    @Test
+    fun launchRestoresTheStoredAccountAndItsCloudSession() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials(isOperator = true)
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertEquals(listOf(account), profiles.opened)
+        assertEquals(AccountStatus.SignedIn(account, cloudSession = true, isOperator = true), model.state.value.status)
+        model.restore()
+        assertEquals("a second restore does not reopen", listOf(account), profiles.opened)
+    }
+
+    @Test
+    fun launchAdoptsAKeptCloudSessionWithoutAStoredProfile() = runTest(dispatcher) {
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertEquals(account, settings.activeProfile.first())
+    }
+
+    @Test
+    fun storedAccountWithoutCloudSessionStaysOnScreenAsSignedIn() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        assertEquals(
+            AccountStatus.SignedIn(account, cloudSession = false, isOperator = false),
+            model.state.value.status,
+        )
+    }
+
+    @Test
+    fun signInSwitchesTheGuestToTheAccountProfile() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        gateway.identity = identity
+        gateway.stored = credentials()
+
+        model.signInNow(context)
+        advanceUntilIdle()
+
+        assertEquals(account, model.profile)
+        assertEquals(listOf(AccountProfile.guest, account), profiles.opened)
+        assertEquals(1, profiles.closed)
+        assertEquals(account, settings.activeProfile.first())
+        assertEquals(1, model.state.value.profileGeneration)
+        assertEquals(AccountStatus.SignedIn(account, cloudSession = true, isOperator = false), model.state.value.status)
+        assertNull(model.state.value.transferOffer)
+        assertFalse("an empty guest is not offered", settings.isGuestTransferred())
+    }
+
+    @Test
+    fun signInFailureKeepsTheGuestAndShowsTheMessage() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        gateway.failure = AccountSessionException(AccountSessionError.DENIED)
+
+        model.signInNow(context)
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals(listOf(AccountProfile.guest), profiles.opened)
+        assertEquals(0, profiles.closed)
+        assertEquals(
+            AccountStatus.Error(AccountSessionError.DENIED.userMessage, AccountProfile.guest),
+            model.state.value.status,
+        )
+        assertNull(settings.activeProfile.first())
+    }
+
+    @Test
+    fun resumingWithoutACallbackCancelsTheSignInQuietly() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        gateway.hold = CompletableDeferred()
+        val attempt = launch { model.signInNow(context) }
+        advanceUntilIdle()
+        assertEquals(AccountStatus.SigningIn, model.state.value.status)
+        assertTrue(gateway.signInStarted)
+
+        model.onResumed(context)
+        advanceUntilIdle()
+
+        assertTrue(attempt.isCompleted)
+        assertEquals(AccountStatus.SignedOut, model.state.value.status)
+        assertEquals(AccountProfile.guest, model.profile)
+        assertNull(model.state.value.message)
+        assertEquals(listOf(AccountProfile.guest), profiles.opened)
+    }
+
+    @Test
+    fun switchAccountEndsTheBrowserSessionAndSignsInOnResume() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val other = GoogleIdentity(subject = "108", email = "b@example.com", name = null)
+        gateway.identity = other
+
+        model.switchAccount(context)
+        assertEquals(1, gateway.browserSignOuts)
+        assertFalse(gateway.signInStarted)
+        model.onResumed(context)
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.google("108", "b@example.com", null), model.profile)
+        assertEquals(listOf(account, model.profile), profiles.opened)
+    }
+
+    @Test
+    fun signOutReturnsToTheGuestEvenWhenRevocationFails() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        gateway.signOutFailure = AccountSessionException(AccountSessionError.UNAVAILABLE)
+
+        model.signOutNow()
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals(listOf(account, AccountProfile.guest), profiles.opened)
+        assertNull(settings.activeProfile.first())
+        assertTrue(gateway.signedOut)
+        assertEquals(
+            AccountStatus.Error(AccountSessionError.UNAVAILABLE.userMessage, AccountProfile.guest),
+            model.state.value.status,
+        )
+        assertTrue("the account keeps its data on the device", storage.filesRoot(account.id).exists())
+    }
+
+    @Test
+    fun guestDataIsOfferedOnceAndMovesWhenAccepted() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        profiles.learningData = true
+        gateway.identity = identity
+        gateway.stored = credentials()
+
+        model.signInNow(context)
+        advanceUntilIdle()
+        assertEquals("the question is asked before any switch", AccountProfile.guest, model.profile)
+        assertEquals(account, model.state.value.transferOffer)
+        assertEquals(AccountStatus.SignedOut, model.state.value.status)
+
+        model.resolveTransferNow(account, move = true)
+        advanceUntilIdle()
+
+        assertEquals(account, model.profile)
+        assertNull(model.state.value.transferOffer)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, account.id).readText())
+        assertTrue(storage.isEmpty(AccountProfile.GUEST_ID))
+        assertTrue(settings.isGuestTransferred())
+        assertEquals(listOf(AccountProfile.guest, account), profiles.opened)
+
+        // Signing out and in again returns to the account without a second question.
+        model.signOutNow()
+        advanceUntilIdle()
+        profiles.learningData = true
+        model.signInNow(context)
+        advanceUntilIdle()
+        assertNull(model.state.value.transferOffer)
+        assertEquals(account, model.profile)
+    }
+
+    @Test
+    fun keepingGuestDataLeavesItWithTheGuest() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        profiles.learningData = true
+        gateway.identity = identity
+        gateway.stored = credentials()
+        model.signInNow(context)
+        advanceUntilIdle()
+
+        model.resolveTransferNow(account, move = false)
+        advanceUntilIdle()
+
+        assertEquals(account, model.profile)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, AccountProfile.GUEST_ID).readText())
+        assertFalse(settings.isGuestTransferred())
+    }
+
+    @Test
+    fun cancellingAtTheTransferQuestionEndsTheNewCloudSession() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        profiles.learningData = true
+        gateway.identity = identity
+        gateway.stored = credentials()
+        model.signInNow(context)
+        advanceUntilIdle()
+
+        model.cancelSignInNow()
+        advanceUntilIdle()
+
+        assertNull(model.state.value.transferOffer)
+        assertTrue(gateway.signedOut)
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals(listOf(AccountProfile.guest), profiles.opened)
+    }
+
+    @Test
+    fun deletingLocalDataRemovesTheAccountProfileAndReturnsToTheGuest() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        assertTrue(storage.filesRoot(account.id).exists())
+
+        model.deleteLocalDataNow()
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertTrue(gateway.signedOut)
+        assertFalse(storage.filesRoot(account.id).exists())
+        assertTrue(storage.isEmpty(account.id))
+        assertEquals(listOf(account, AccountProfile.guest), profiles.opened)
+    }
+
+    @Test
+    fun displayNameAndInitialsFallBackToTheEmail() {
+        assertEquals("Anna B", account.displayName)
+        assertEquals("AB", account.initials)
+        val emailOnly = AccountProfile.google("1", "zoe@example.com", null)
+        assertEquals("zoe@example.com", emailOnly.displayName)
+        assertEquals("Z", emailOnly.initials)
+        assertEquals("Google", AccountProfile.google("1", null, null).displayName)
+    }
+
+    /** The cloud as a script: what the next sign-in returns, what is stored, whether a tab is waiting. */
+    private class FakeGateway : AccountGateway {
+        var identity: GoogleIdentity? = null
+        var failure: Exception? = null
+        var signOutFailure: Exception? = null
+        var stored: AccountCredentials? = null
+        var hold: CompletableDeferred<Unit>? = null
+        var signInStarted = false
+        var signedOut = false
+        var browserSignOuts = 0
+
+        override suspend fun signIn(context: Context): GoogleIdentity {
+            signInStarted = true
+            hold?.await()
+            failure?.let { throw it }
+            return checkNotNull(identity) { "No identity scripted" }
+        }
+
+        override suspend fun signOut() {
+            signedOut = true
+            stored = null
+            signOutFailure?.let { throw it }
+        }
+
+        override suspend fun credentials(): AccountCredentials? = stored
+
+        override fun signOutOfBrowser(context: Context) {
+            browserSignOuts += 1
+        }
+
+        override fun cancelSignIn() {
+            hold?.cancel()
+        }
+    }
+
+    /** Opening a profile creates its store file, as the real scope creates `default.db`. */
+    private class FakeProfileScopes(private val storage: ProfileStorage) : ProfileScopes {
+        val opened = mutableListOf<AccountProfile>()
+        var closed = 0
+        var learningData = false
+        override var activeProfile: AccountProfile? = null
+
+        override fun open(profile: AccountProfile) {
+            check(activeProfile == null) { "A profile is already open" }
+            activeProfile = profile
+            opened += profile
+            storage.file(ProfileStorage.Item.STORE, profile.id).let {
+                it.parentFile?.mkdirs()
+                if (!it.exists()) it.writeText(profile.id)
+            }
+        }
+
+        override fun close() {
+            check(activeProfile != null) { "No profile is open" }
+            activeProfile = null
+            closed += 1
+        }
+
+        override suspend fun hasLearningData(): Boolean = learningData
+    }
+}
