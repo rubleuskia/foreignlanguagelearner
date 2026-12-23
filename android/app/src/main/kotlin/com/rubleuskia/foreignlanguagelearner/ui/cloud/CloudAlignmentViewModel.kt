@@ -1,0 +1,229 @@
+package com.rubleuskia.foreignlanguagelearner.ui.cloud
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
+import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentState
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
+import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.ui.Route
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+/** The download and import of a finished alignment (`CloudAlignmentStatus` on iOS). */
+data class ResultImport(
+    val downloading: Boolean = false,
+    val error: String? = null,
+    /** The book that just went into the library: the screen opens it once. */
+    val imported: LearningItemEntity? = null,
+)
+
+data class CloudAlignmentUiState(
+    val alignment: CloudAlignmentState = CloudAlignmentState(),
+    val result: ResultImport = ResultImport(),
+)
+
+/** The wizard screen over the profile's [CloudAlignmentModel]; the status refreshes every five seconds while shown. */
+@HiltViewModel
+class CloudAlignmentViewModel @Inject constructor(
+    private val services: CatalogServices,
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
+    private val model: CloudAlignmentModel get() = services.entry.cloudAlignment()
+    private val result = MutableStateFlow(ResultImport())
+    private var polling: Job? = null
+
+    val state: StateFlow<CloudAlignmentUiState> = combine(model.state, result) { alignment, result ->
+        CloudAlignmentUiState(alignment, result)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CloudAlignmentUiState(model.state.value))
+
+    val languages: List<String> = LANGUAGES
+
+    fun setTitle(title: String) {
+        viewModelScope.launch { model.setTitle(title) }
+    }
+
+    fun setLanguage(language: String) {
+        viewModelScope.launch { model.setLanguage(language) }
+    }
+
+    fun select(uri: Uri, audio: Boolean) {
+        viewModelScope.launch { model.select(ImportSource.of(context.contentResolver, uri), audio) }
+    }
+
+    fun upload() {
+        viewModelScope.launch { model.upload() }
+    }
+
+    fun start() {
+        viewModelScope.launch { model.start() }
+    }
+
+    fun refresh() {
+        viewModelScope.launch { model.refresh() }
+    }
+
+    fun reset() {
+        viewModelScope.launch { model.reset() }
+    }
+
+    /** The screen is on: `.task(id: scenePhase)` refreshes the status until the screen goes away. */
+    fun startPolling() {
+        polling?.cancel()
+        polling = viewModelScope.launch {
+            while (true) {
+                model.refresh()
+                delay(POLL_INTERVAL_MILLIS)
+            }
+        }
+    }
+
+    fun stopPolling() {
+        polling?.cancel()
+        polling = null
+    }
+
+    fun importResult(job: CloudAlignmentJob) {
+        if (result.value.downloading) return
+        viewModelScope.launch {
+            importAlignment(services, result, model, job)
+        }
+    }
+
+    fun consumeImported() = result.update { it.copy(imported = null) }
+
+    override fun onCleared() {
+        stopPolling()
+    }
+
+    companion object {
+        val LANGUAGES = listOf("en", "fr", "es", "de", "it", "pl")
+        const val POLL_INTERVAL_MILLIS = 5_000L
+        private const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}
+
+/** Downloads the result of [job] and adds it to the library, reporting through [result]. */
+internal suspend fun importAlignment(
+    services: CatalogServices,
+    result: MutableStateFlow<ResultImport>,
+    model: CloudAlignmentModel,
+    job: CloudAlignmentJob,
+) {
+    result.update { it.copy(downloading = true, error = null) }
+    var file: File? = null
+    try {
+        file = model.download(job.id)
+        val item = services.entry.cloudImporter().import(file, job.language)
+        result.update { it.copy(downloading = false, imported = item) }
+    } catch (error: CancellationException) {
+        result.update { it.copy(downloading = false) }
+        throw error
+    } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+        result.update { it.copy(downloading = false, error = error.message ?: error.toString()) }
+    } finally {
+        file?.delete()
+    }
+}
+
+/** One request of the list (`CloudAlignmentJobView`): its latest status, "Generate alignment" and the import. */
+data class CloudAlignmentJobUiState(
+    val job: CloudAlignmentJob? = null,
+    val error: String? = null,
+    val starting: Boolean = false,
+    val result: ResultImport = ResultImport(),
+)
+
+@HiltViewModel
+class CloudAlignmentJobViewModel @Inject constructor(
+    handle: SavedStateHandle,
+    private val services: CatalogServices,
+) : ViewModel() {
+    val id: String = handle.toRoute<Route.CloudAlignmentJob>().id
+    private val model: CloudAlignmentModel get() = services.entry.cloudAlignment()
+    private val local = MutableStateFlow(CloudAlignmentJobUiState())
+    private val result = MutableStateFlow(ResultImport())
+    private var polling: Job? = null
+
+    val state: StateFlow<CloudAlignmentJobUiState> = combine(local, result, model.state) { state, result, alignment ->
+        state.copy(job = state.job ?: alignment.jobs.firstOrNull { it.id == id }, result = result)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CloudAlignmentJobUiState())
+
+    /** Polls the job every five seconds until it is terminal, as long as the screen is on. */
+    fun startPolling() {
+        polling?.cancel()
+        polling = viewModelScope.launch {
+            do {
+                refreshOnce()
+                delay(CloudAlignmentViewModel.POLL_INTERVAL_MILLIS)
+            } while (local.value.job?.terminal != true)
+        }
+    }
+
+    private suspend fun refreshOnce() {
+        try {
+            val latest = model.remoteStatus(id)
+            local.update { it.copy(job = latest, error = null) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            local.update { it.copy(error = error.message ?: error.toString()) }
+        }
+    }
+
+    fun stopPolling() {
+        polling?.cancel()
+        polling = null
+    }
+
+    fun start() {
+        if (local.value.starting) return
+        viewModelScope.launch {
+            local.update { it.copy(starting = true) }
+            try {
+                val started = model.remoteStart(id)
+                local.update { it.copy(job = started, error = null) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                local.update { it.copy(error = error.message ?: error.toString()) }
+            } finally {
+                local.update { it.copy(starting = false) }
+            }
+        }
+    }
+
+    fun importResult() {
+        val job = state.value.job ?: return
+        if (result.value.downloading) return
+        viewModelScope.launch { importAlignment(services, result, model, job) }
+    }
+
+    fun consumeImported() = result.update { it.copy(imported = null) }
+
+    override fun onCleared() {
+        stopPolling()
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}

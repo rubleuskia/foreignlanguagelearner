@@ -252,6 +252,11 @@ class CloudAlignmentModel(
     /** The result package of a finished job; the caller imports and deletes it. */
     suspend fun download(jobId: String): File = remote.download(jobId)
 
+    /** The latest status of any request of the list (the job page), without touching the draft. */
+    suspend fun remoteStatus(jobId: String): CloudAlignmentJob = remote.status(jobId)
+
+    suspend fun remoteStart(jobId: String): CloudAlignmentJob = remote.start(jobId)
+
     /** One step at a time: `working` with its activity text, the error cleared before and set on failure. */
     private suspend fun step(activity: String, allowLocked: Boolean = true, block: suspend () -> Unit) {
         if (!working.tryLock()) return
