@@ -12,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.security.MessageDigest
 
 class BookDownloadServiceTest {
@@ -38,6 +39,15 @@ class BookDownloadServiceTest {
         assertTrue(file.readBytes().contentEquals(payload))
         assertEquals(payload.size.toLong(), progress.last())
         assertTrue(file.name.startsWith("book-download-") && file.name.endsWith(".zip"))
+    }
+
+    @Test fun createsTheTemporaryDirectoryOfAFreshInstall() = runTest {
+        val missing = File(folder.root, "downloads")
+        val fresh = BookDownloadService(BookDownloadService.defaultClient(), missing) { it.host == server.hostName }
+        server.enqueue(MockResponse().setBody(Buffer().write(payload)))
+        val file = fresh.download(book())
+        assertEquals(missing, file.parentFile)
+        assertTrue(file.readBytes().contentEquals(payload))
     }
 
     @Test fun followsAllowedRedirectsOnlyAndInsistsOn200() = runTest {

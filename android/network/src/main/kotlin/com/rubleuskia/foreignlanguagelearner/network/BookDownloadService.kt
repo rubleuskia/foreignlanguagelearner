@@ -56,6 +56,9 @@ class BookDownloadService(
         val destination = File(temporaryDirectory, "book-download-${UUID.randomUUID()}.zip")
         var done = false
         try {
+            // The cache subfolder is not created by the app's installation: on a fresh install the first
+            // download failed with "Could not download the book" before a single byte was requested.
+            temporaryDirectory.mkdirs()
             open(url).use { response -> receive(response, book, destination, progress) }
             done = true
             destination

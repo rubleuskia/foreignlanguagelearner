@@ -313,15 +313,13 @@ class LearningSessionViewModel(
                     store.preferences(),
                 )?.takeIf { it > 0 }
                 val pending = PendingUndo(outcome.undo, right, wait)
-                controls.update { it.copy(pendingUndo = pending, revealed = false) }
-                scheduleUndoExpiry(pending)
-                if (outcome.round.isComplete) {
-                    complete(outcome.round)
-                } else {
-                    controls.update {
-                        it.copy(phase = LearningPhase.Round(outcome.round))
-                    }
+                // One update: observers must never see the undo of an answer next to the round before it.
+                controls.update {
+                    val phase = if (outcome.round.isComplete) it.phase else LearningPhase.Round(outcome.round)
+                    it.copy(phase = phase, pendingUndo = pending, revealed = false)
                 }
+                scheduleUndoExpiry(pending)
+                if (outcome.round.isComplete) complete(outcome.round)
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 controls.update { it.copy(error = error.message ?: error.toString()) }
             }
