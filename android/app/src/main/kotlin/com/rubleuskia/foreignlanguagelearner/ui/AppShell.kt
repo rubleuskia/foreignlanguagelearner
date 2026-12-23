@@ -55,6 +55,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
+import kotlin.reflect.KClass
 
 /** The four tabs of `ContentView.swift`; Exams stay out, as on iOS. */
 enum class MainTab(val route: Any, @StringRes val title: Int, val icon: ImageVector) {
@@ -125,21 +126,25 @@ object Route {
 /** The screens that are not tabs: their titles and whether a back arrow replaces the tab bar's context. */
 private data class ScreenChrome(@StringRes val title: Int, val isTab: Boolean = false)
 
+/** Titles of the pushed screens; a route outside the table is a reader screen. */
+private val screenTitles: Map<KClass<*>, Int> = mapOf(
+    Route.Settings::class to R.string.settings,
+    Route.Account::class to R.string.account,
+    Route.BookDetail::class to R.string.about_book,
+    Route.BookFiles::class to R.string.book_files,
+    Route.BuiltinLibrary::class to R.string.built_in_library,
+    Route.ImportWizard::class to R.string.add_book,
+    Route.LegacyImport::class to R.string.add_material,
+    Route.DictionaryEntry::class to R.string.phrase,
+    Route.PhraseAudioEditor::class to R.string.edit_audio,
+    Route.Practice::class to R.string.repeat_phrases,
+    Route.Listening::class to R.string.listening_practice,
+)
+
 private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenChrome = when {
     currentTab != null -> ScreenChrome(currentTab.title, isTab = true)
     destination == null -> ScreenChrome(R.string.library, isTab = true)
-    destination.hasRoute(Route.Settings::class) -> ScreenChrome(R.string.settings)
-    destination.hasRoute(Route.Account::class) -> ScreenChrome(R.string.account)
-    destination.hasRoute(Route.BookDetail::class) -> ScreenChrome(R.string.about_book)
-    destination.hasRoute(Route.BookFiles::class) -> ScreenChrome(R.string.book_files)
-    destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
-    destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
-    destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
-    destination.hasRoute(Route.DictionaryEntry::class) -> ScreenChrome(R.string.phrase)
-    destination.hasRoute(Route.PhraseAudioEditor::class) -> ScreenChrome(R.string.edit_audio)
-    destination.hasRoute(Route.Practice::class) -> ScreenChrome(R.string.repeat_phrases)
-    destination.hasRoute(Route.Listening::class) -> ScreenChrome(R.string.listening_practice)
-    else -> ScreenChrome(R.string.book)
+    else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
