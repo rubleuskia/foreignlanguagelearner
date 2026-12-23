@@ -99,8 +99,14 @@ chapters of *Lalka* from Wolne Lektury; peak RSS of the aligner process):
 Before, memory grew by about 183 MiB per hour of audio, so a 50.7 h book would have needed about 10 GiB and
 more than 8 GiB from roughly 38 h. After, the peak is the transcription of one window (repeating 300 passage
 alignments does not grow memory), so every book stays near 1.7 GiB. Both versions aligned every word of the
-text (the old one also produced two engine duplicates that the worker removes). Fargate peak cgroup memory,
-disk and run time for a long book still have to be recorded after deployment.
+text (the old one also produced two engine duplicates that the worker removes).
+
+On Fargate (v0.0.1-backend.438, 2026-12-23) *Wesele* — 3.94 h of audio in 107 tracks — took 89 minutes
+from submission to `succeeded_with_review` (0.38 × audio length, including download and packaging). The
+107 tracks became 54 chapters, each with word timings (23,522 words); the result package is 124 MB. The
+service's `MemoryUtilization` peaked at 17.8 % of 8 GiB (about 1.4 GiB) and CPU averaged 80 % (peak 93 %).
+Peak disk is not recorded: the cluster has no Container Insights. The memory and time of a book of tens of
+hours (for example *Hrabia Monte Christo*, 50.7 h) still have to be recorded when the queue reaches it.
 
 The whole-book `subtitles.srt` the aligner writes must stay under 10 MB (`OUTPUT_TOO_LARGE`); for a 50 h
 Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subtitles are packaged.
