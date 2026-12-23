@@ -71,11 +71,19 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionDock
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.common.anchor
+import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
+import com.rubleuskia.foreignlanguagelearner.ui.common.isWideWindow
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.ReaderOnboardingTip
+import com.rubleuskia.foreignlanguagelearner.ui.tour.GuidedTour
+import com.rubleuskia.foreignlanguagelearner.ui.tour.ReaderTourHost
 
 /**
  * The reader (`BookReaderView` + `ReaderLayoutView` on iOS): the transcript of the active chapter or the full
- * text, the playback bar, the chapter picker, the "Aa" menu and the selection dock. In landscape the player
- * (or the video) sits beside the text; a book without audio shows the text alone.
+ * text, the playback bar, the chapter picker, the "Aa" menu and the selection dock. In landscape and on a wide
+ * window (tablets, from 800 dp) the player (or the video) sits beside the text; a book without audio shows the
+ * text alone. The first-run tour and the reading tip are hosted here; their state lives in `ui/tour` and
+ * `ui/onboarding`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,37 +93,60 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
     KeepScreenOn()
     val requestPlayback = rememberPlaybackStarter(viewModel)
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val sidePlayer = landscape || isWideWindow()
+    val compactHeight = isCompactHeight()
+    val isTutorialBook = state.item?.builtinLibraryID == GuidedTour.BOOK_ID && state.hasText
+    val selecting = viewModel.selection.model.selection != null
 
-    Scaffold(
-        // The shell's scaffold already applies the window insets around the NavHost.
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            ReaderTopBar(
-                state = state,
-                onBack = { navController.popBackStack() },
-                onChapters = viewModel::openChapterPicker,
-                onFiles = { navController.navigate(Route.BookFiles(viewModel.itemID.toString())) },
-                viewModel = viewModel,
-            )
-        },
-    ) { padding ->
-        when {
-            state.missing -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.transcript_unavailable))
-            }
-            landscape && state.hasAudio -> Row(Modifier.fillMaxSize().padding(padding)) {
-                if (state.isVideo) {
-                    VideoSurface(viewModel.player, Modifier.fillMaxHeight().width(VIDEO_LANDSCAPE_WIDTH))
+    ReaderTourHost(isTutorialBook = isTutorialBook, hasSelection = selecting) {
+        Scaffold(
+            // The shell's scaffold already applies the window insets around the NavHost.
+            contentWindowInsets = WindowInsets(0),
+            topBar = {
+                ReaderTopBar(
+                    state = state,
+                    onBack = { navController.popBackStack() },
+                    onChapters = viewModel::openChapterPicker,
+                    onFiles = { navController.navigate(Route.BookFiles(viewModel.itemID.toString())) },
+                    viewModel = viewModel,
+                )
+            },
+        ) { padding ->
+            when {
+                state.missing -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.transcript_unavailable))
                 }
-                ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.width(SIDE_PLAYER_WIDTH).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                    PlayerBar(state, viewModel, requestPlayback, compact = true)
+                sidePlayer && state.hasAudio -> Row(Modifier.fillMaxSize().padding(padding)) {
+                    if (state.isVideo) {
+                        VideoSurface(viewModel.player, Modifier.fillMaxHeight().width(VIDEO_LANDSCAPE_WIDTH))
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (!compactHeight) {
+                            ReaderOnboardingTip(state, selecting, isTutorialBook, Modifier.padding(horizontal = 8.dp))
+                        }
+                        ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxWidth())
+                    }
+                    Column(
+                        Modifier.width(SIDE_PLAYER_WIDTH).fillMaxHeight(),
+                        verticalArrangement = Arrangement.Bottom,
+                    ) {
+                        PlayerBar(state, viewModel, requestPlayback, compact = true)
+                    }
                 }
-            }
-            else -> Column(Modifier.fillMaxSize().padding(padding)) {
-                if (state.isVideo) VideoSurface(viewModel.player, Modifier.fillMaxWidth().height(VIDEO_PORTRAIT_HEIGHT))
-                ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxWidth())
-                if (state.hasAudio) PlayerBar(state, viewModel, requestPlayback, compact = false)
+                else -> Column(Modifier.fillMaxSize().padding(padding)) {
+                    if (state.isVideo) {
+                        VideoSurface(
+                            viewModel.player,
+                            Modifier.fillMaxWidth().height(VIDEO_PORTRAIT_HEIGHT),
+                        )
+                    }
+                    // The reading tip sits above the text, as the top inset of `BookReaderView`; not on a phone on its side.
+                    if (!compactHeight) {
+                        ReaderOnboardingTip(state, selecting, isTutorialBook, Modifier.padding(horizontal = 8.dp))
+                    }
+                    ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxWidth())
+                    if (state.hasAudio) PlayerBar(state, viewModel, requestPlayback, compact = false)
+                }
             }
         }
     }
@@ -154,7 +185,8 @@ private fun ReaderTopBar(
                     onClick = onChapters,
                     modifier = Modifier
                         .semantics { contentDescription = chapterTitle }
-                        .testTag("reader.choose-chapter"),
+                        .testTag("reader.choose-chapter")
+                        .anchor("reader.choose-chapter"),
                 ) {
                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
                 }
@@ -179,7 +211,10 @@ private fun ReaderTopBar(
 private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFiles: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("reader.actions")) {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.testTag("reader.actions").anchor("reader.actions"),
+        ) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -232,7 +267,7 @@ private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFil
 private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, modifier: Modifier) {
     val model = viewModel.selection.model
     val clipboard = LocalClipboardManager.current
-    Box(modifier) {
+    Box(modifier.anchor("reader.text")) {
         val text = state.text
         when {
             state.transcriptError != null -> Column(Modifier.align(Alignment.Center).padding(24.dp)) {

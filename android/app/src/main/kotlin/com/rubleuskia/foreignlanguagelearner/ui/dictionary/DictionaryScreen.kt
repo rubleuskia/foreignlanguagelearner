@@ -49,6 +49,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingTip
 
 /** The Dictionary tab (`DictionaryView.swift`): counters, round entry, filters, search and the phrase list. */
 @Composable
@@ -56,6 +58,14 @@ fun DictionaryScreen(navController: NavController, viewModel: DictionaryViewMode
     val state by viewModel.state.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().testTag("dictionary.screen")) {
         LazyColumn(Modifier.fillMaxSize()) {
+            // "Your personal dictionary", the top inset of `DictionaryView`; shown once there are phrases.
+            item {
+                OnboardingTip(
+                    OnboardingStep.DICTIONARY,
+                    Modifier.padding(horizontal = 8.dp),
+                    allowed = !state.isEmpty,
+                )
+            }
             item {
                 DictionaryHeader(
                     state = state,

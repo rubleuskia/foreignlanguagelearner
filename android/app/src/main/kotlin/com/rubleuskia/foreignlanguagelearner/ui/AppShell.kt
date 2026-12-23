@@ -60,6 +60,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.ListeningPracticeScreen
+import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingGuideScreen
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
@@ -95,6 +96,10 @@ object Route {
     /** The account page reached from the account row of Settings. */
     @Serializable
     data object Account
+
+    /** "Quick guide", the onboarding page reached from "Help and tutorial" in Settings. */
+    @Serializable
+    data object QuickGuide
 
     @Serializable
     data class BookDetail(val itemID: String)
@@ -170,6 +175,7 @@ private data class ScreenChrome(@StringRes val title: Int, val isTab: Boolean = 
 private val screenTitles: Map<KClass<*>, Int> = mapOf(
     Route.Settings::class to R.string.settings,
     Route.Account::class to R.string.account,
+    Route.QuickGuide::class to R.string.quick_guide,
     Route.BookDetail::class to R.string.about_book,
     Route.BookFiles::class to R.string.book_files,
     Route.BuiltinLibrary::class to R.string.built_in_library,
@@ -292,7 +298,8 @@ fun AppShell() {
                 composable<Route.Activity> { ActivityScreen() }
                 composable<Route.Settings> { SettingsScreen(navController) }
                 composable<Route.Account> { AccountScreen() }
-                composable<Route.BookDetail> { BookDetailScreen(navController) }
+                composable<Route.QuickGuide> { OnboardingGuideScreen() }
+                composable<Route.BookDetail> { BookDetailScreen(navController, it.toRoute<Route.BookDetail>().itemID) }
                 composable<Route.BookFiles> { BookFilesScreen() }
                 composable<Route.BuiltinLibrary> { BuiltinLibraryScreen(navController) }
                 composable<Route.ImportWizard> { ImportWizardScreen(navController) }
