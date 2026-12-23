@@ -37,6 +37,3 @@ fun PracticeScreen() = PlaceholderScreen(R.string.repeat_phrases, tag = "practic
 
 @Composable
 fun ListeningScreen() = PlaceholderScreen(R.string.listening_practice, tag = "listening.screen")
-
-@Composable
-fun ActivityScreen() = PlaceholderScreen(R.string.activity, tag = "activity.screen")
