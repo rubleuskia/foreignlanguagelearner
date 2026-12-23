@@ -58,11 +58,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.CatalogScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.ListeningScreen
 import com.rubleuskia.foreignlanguagelearner.ui.screens.PracticeScreen
-import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderStubScreen
-import com.rubleuskia.foreignlanguagelearner.ui.screens.DictionaryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinkViewModel
@@ -178,29 +175,18 @@ private val screenTitles: Map<KClass<*>, Int> = mapOf(
     Route.Practice::class to R.string.repeat_phrases,
     Route.Listening::class to R.string.listening_practice,
     Route.YouTubeImport::class to R.string.import_youtube,
+    Route.CatalogGenre::class to R.string.catalog,
+    Route.CatalogBook::class to R.string.catalog,
+    Route.CatalogRequests::class to R.string.import_requests,
+    Route.CloudAlignment::class to R.string.cloud_alignment,
+    Route.CloudAlignmentJob::class to R.string.cloud_alignment,
 )
 
 private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenChrome = when {
     currentTab != null -> ScreenChrome(currentTab.title, isTab = true)
     destination == null -> ScreenChrome(R.string.library, isTab = true)
     else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
-    destination.hasRoute(Route.Settings::class) -> ScreenChrome(R.string.settings)
-    destination.hasRoute(Route.Account::class) -> ScreenChrome(R.string.account)
-    destination.hasRoute(Route.BookDetail::class) -> ScreenChrome(R.string.about_book)
-    destination.hasRoute(Route.BookFiles::class) -> ScreenChrome(R.string.book_files)
-    destination.hasRoute(Route.BuiltinLibrary::class) -> ScreenChrome(R.string.built_in_library)
-    destination.hasRoute(Route.ImportWizard::class) -> ScreenChrome(R.string.add_book)
-    destination.hasRoute(Route.LegacyImport::class) -> ScreenChrome(R.string.add_material)
-    destination.hasAnyRoute(Route.CatalogGenre::class, Route.CatalogBook::class) -> ScreenChrome(R.string.catalog)
-    destination.hasRoute(Route.CatalogRequests::class) -> ScreenChrome(R.string.import_requests)
-    destination.hasAnyRoute(
-        Route.CloudAlignment::class,
-        Route.CloudAlignmentJob::class,
-    ) -> ScreenChrome(R.string.cloud_alignment)
-    else -> ScreenChrome(R.string.book)
 }
-
-private fun NavDestination.hasAnyRoute(vararg routes: KClass<*>): Boolean = routes.any { hasRoute(it) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -296,10 +282,8 @@ fun AppShell() {
                 modifier = Modifier.padding(padding),
             ) {
                 composable<Route.Library> { LibraryScreen(navController) }
-                composable<Route.Catalog> { CatalogScreen() }
                 composable<Route.Dictionary> { DictionaryScreen(navController) }
                 composable<Route.Catalog> { CatalogScreen(navController) }
-                composable<Route.Dictionary> { DictionaryScreen() }
                 composable<Route.Activity> { ActivityScreen() }
                 composable<Route.Settings> { SettingsScreen(navController) }
                 composable<Route.Account> { AccountScreen() }
@@ -315,7 +299,6 @@ fun AppShell() {
                 composable<Route.Reader> { ReaderScreen(navController) }
                 composable<Route.YouTubeImport> { YouTubeImportScreen(navController) }
                 composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }
-                composable<Route.Reader> { ReaderStubScreen() }
                 composable<Route.CatalogGenre> {
                     CatalogGenreScreen(
                         navController,

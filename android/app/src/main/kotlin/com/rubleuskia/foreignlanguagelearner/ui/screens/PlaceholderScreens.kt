@@ -30,8 +30,6 @@ private fun PlaceholderScreen(@StringRes title: Int, tag: String) {
     }
 }
 
-@Composable
-fun CatalogScreen() = PlaceholderScreen(R.string.catalog, tag = "catalog.screen")
 
 @Composable
 fun PracticeScreen() = PlaceholderScreen(R.string.repeat_phrases, tag = "practice.screen")
