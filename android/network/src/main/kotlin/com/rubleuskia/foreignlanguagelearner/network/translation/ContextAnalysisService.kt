@@ -50,6 +50,9 @@ class ContextAnalysisService @Inject constructor(
     private var active: ActiveJob? = null
     private var pending: Job? = null
 
+    /** Whether a request runs and another waits behind it, so the next one is refused as busy; for tests. */
+    internal val isSaturated: Boolean get() = synchronized(lock) { active != null && pending != null }
+
     suspend fun analyze(request: ContextAnalysisRequest): ContextualPhraseResult {
         val result = runCatching { analyzeConfigured(request) }
         val error = result.exceptionOrNull()

@@ -1,3 +1,14 @@
+## 2026-12-23 — Two Android CI flakes on main fixed
+
+- `ContextAnalysisServiceTest.oneRunsOneWaitsAndTheThirdIsBusy` raced on the runner: one `yield()` after launching
+  the second request did not guarantee it was queued, so the third request waited instead of being refused and
+  the 5 s timeout surfaced as a `ClassCastException`. The service now exposes an internal `isSaturated` flag and
+  the test waits for it.
+- Robolectric classes (`ActivityScreenTest`, `ActivityViewModelTest`) failed when the runner could not download
+  the `android-all-instrumented` image into `~/.m2` mid-run; the `android` CI job now caches
+  `~/.m2/repository/org/robolectric` keyed by the version catalog.
+- No decision changed.
+
 ## 2026-12-23 — Android phase 11: onboarding tips, the first-run tour, tablets, accessibility (decision recorded in DECISIONS.md)
 
 - Android onboarding (`android/app/ui/onboarding`, the port of `OnboardingViews.swift`): the four tips with the iOS
