@@ -47,24 +47,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderDictionaryToast
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionDock
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionExplanationSheet
 
 /**
  * `YouTubeReaderView`: the iframe player, the hints for a blocked autoplay or a player error, the play/pause and
  * ±10 s bar with the resource menu, and the vertical transcript following the active cue. Selecting pauses the
- * video; the dock's dictionary buttons go through [YouTubeDictionaryActions].
+ * video; the dock's dictionary buttons go through the view model's `ReaderSelectionActions`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderViewModel = hiltViewModel()) {
     val content by viewModel.content.collectAsStateWithLifecycle()
     val playback by produceState<YouTubePlayback?>(null, viewModel) { value = viewModel.playback() }
-    val selection = remember { ReaderSelectionModel() }
+    val selection = viewModel.selection.model
     val current = content
     val player = playback
     Column(Modifier.fillMaxSize().testTag("youtube.reader")) {
@@ -101,7 +104,10 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
         }
     }
     ReaderLifecycle(viewModel)
-    LaunchedEffect(current?.item?.resourceRevision) { selection.reset() }
+    LaunchedEffect(current?.item?.resourceRevision) { viewModel.selection.clear() }
+    SelectionExplanationSheet(viewModel.selection)
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    MessageAlert(stringResource(R.string.dictionary), message?.resolve(), onDismiss = viewModel::dismissMessage)
 }
 
 @Composable
@@ -112,6 +118,7 @@ private fun ReaderBody(
     viewModel: YouTubeReaderViewModel,
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
+    val dock by viewModel.dock.collectAsStateWithLifecycle()
     val item = content.item
     val videoID = item.youtubeVideoID ?: return
     var following by remember(content) { mutableStateOf(true) }
@@ -150,27 +157,35 @@ private fun ReaderBody(
             initialReadingOffset = item.readingCharacterOffset,
             onReadingOffsetChanged = viewModel::saveReadingOffset,
             selectionClearGeneration = selection.clearGeneration,
-            onSelectionChange = selection::update,
+            onSelectionChange = viewModel.selection::update,
             onSelectionBegan = {
                 playback.pause()
                 following = false
             },
         )
+        selection.toast?.let { toast ->
+            ReaderDictionaryToast(
+                toast = toast,
+                onUndo = viewModel.selection::undo,
+                onLearnHow = viewModel.selection::dismissToast,
+                onDismiss = viewModel.selection::dismissToast,
+                modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),
+            )
+        }
         selection.selection?.let { selected ->
-            val dictionary = viewModel.dictionary
             ReaderSelectionDock(
                 selection = selected,
-                quickTranslation = dictionary.quickTranslation(item, selected),
-                inDictionary = dictionary.isInDictionary(item, selected),
-                canAdd = dictionary.isAvailable(item),
-                canExplain = dictionary.isAvailable(item),
+                quickTranslation = dock.quickTranslation,
+                inDictionary = dock.inDictionary,
+                canAdd = dock.canAdd,
+                canExplain = dock.canExplain,
                 audio = null as DockAudioState?,
-                onAdd = { dictionary.add(item, selected) },
-                onExplain = { dictionary.explain(item, selected) },
+                onAdd = viewModel.selection::add,
+                onExplain = viewModel.selection::explain,
                 onListen = {},
-                onSentence = { dictionary.sentence(item, selected) },
+                onSentence = viewModel.selection::sentence,
                 onCopy = { copy(context, selected.text) },
-                onClose = selection::clear,
+                onClose = viewModel.selection::clear,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
             )
         }

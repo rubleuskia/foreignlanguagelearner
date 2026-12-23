@@ -45,7 +45,7 @@ fun LibraryScreen(navController: NavController, viewModel: LibraryViewModel = hi
                 state = state,
                 viewModel = viewModel,
                 onOpenBook = { navController.navigate(Route.BookDetail(it.id.toString())) },
-                onResume = { navController.navigate(Route.Reader(it.id.toString())) },
+                onResume = { navController.navigate(Route.reader(it)) },
                 onUpdate = { item, action ->
                     navController.navigate(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
                 },
