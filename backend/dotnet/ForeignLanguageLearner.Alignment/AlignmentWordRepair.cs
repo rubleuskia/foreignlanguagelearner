@@ -75,4 +75,67 @@ public static class AlignmentWordRepair
         corrected["segments"] = fixedSegments;
         return corrected;
     }
+
+    /// <summary>
+    /// Splits engine records that hold more than one text token. Stable-ts merges a free-standing punctuation token into its neighbour
+    /// (" - cztery" for the source "- cztery"), which leaves one record for two tokens and fails the one-record-per-token word timings.
+    /// A record is split only when exactly one of its tokens contains a letter or digit: that token keeps the record's times and each
+    /// punctuation token becomes a zero-duration record at the record's start (before the word) or end (after it). Speech timing is never
+    /// shared out between words. The concatenated text is unchanged. Returns <paramref name="raw"/> itself when nothing is split.
+    /// </summary>
+    public static JsonObject SplitMergedWords(JsonObject raw)
+    {
+        var view = EngineAlignment.Read(raw);
+        if (view.Segments is not { } blocks || blocks.Any(block => block?.Words is null)) return raw;
+        var records = blocks.SelectMany(block => block!.Words!).ToArray();
+        if (!records.Any(word => Splittable(word) is not null)) return raw;
+
+        // The view proved that every segment is an object with a words array; records are edited as JSON to keep their other fields.
+        var corrected = raw.DeepClone().AsObject();
+        var split = new JsonArray();
+        var recordIndex = 0;
+        foreach (var segment in corrected["segments"]!.AsArray().Select(node => node!.AsObject()))
+        {
+            var words = new JsonArray();
+            foreach (var word in segment["words"]!.AsArray().Select(node => node!.AsObject()))
+            {
+                var record = records[recordIndex];
+                if (Splittable(record) is not { } tokens)
+                {
+                    words.Add(word.DeepClone());
+                    recordIndex++;
+                    continue;
+                }
+                var spoken = Array.FindIndex(tokens, IsSpoken);
+                for (var index = 0; index < tokens.Length; index++)
+                {
+                    var copy = word.DeepClone().AsObject();
+                    copy["word"] = " " + tokens[index];
+                    if (index != spoken)
+                    {
+                        var at = index < spoken ? record!.Start!.Value : record!.End!.Value;
+                        copy["start"] = at;
+                        copy["end"] = at;
+                    }
+                    words.Add(copy);
+                }
+                var original = word.DeepClone().AsObject();
+                original["original_index"] = recordIndex++;
+                split.Add(original);
+            }
+            segment["words"] = words;
+        }
+        corrected["engine_split_words"] = split;
+        return corrected;
+    }
+
+    /// <summary>The tokens of a record that <see cref="SplitMergedWords"/> splits, or null when it stays whole.</summary>
+    private static string[]? Splittable(EngineWord? word)
+    {
+        if (word is not { Word: { } text, Start: { } start, End: { } end } || !double.IsFinite(start) || !double.IsFinite(end) || end < start) return null;
+        var tokens = BookTimings.Clean(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return tokens.Length > 1 && tokens.Count(IsSpoken) == 1 ? tokens : null;
+    }
+
+    private static bool IsSpoken(string token) => token.Any(char.IsLetterOrDigit);
 }

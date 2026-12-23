@@ -60,8 +60,15 @@ internal sealed partial class WolneLekturySource(HttpClient http)
     {
         using var deadline = Timeout(cancellation);
         using var response = await Open(url, HttpMethod.Get, media: true, deadline.Token);
-        Check(expected?.Etag, "ETag");
-        Check(expected?.Modified, "Last-Modified");
+        if (expected is { Etag.Length: > 0 })
+        {
+            Check(expected.Etag, "ETag");
+            Check(expected.Modified, "Last-Modified");
+        }
+        // Without an ETag the file is generated per request (the EPUB of a text-only book): its Last-Modified is the time of the
+        // request, so only its length can show a changed source.
+        else if (expected is { Bytes: > 0 } && response.Content.Headers.ContentLength is { } length && length != expected.Bytes)
+            throw new CloudException("SOURCE_CHANGED", 409);
         await using var input = await response.Content.ReadAsStreamAsync(deadline.Token);
         return await Copy(input, path, limit, response.Content.Headers.ContentLength, deadline.Token);
 

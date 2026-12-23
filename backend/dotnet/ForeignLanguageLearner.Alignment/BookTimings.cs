@@ -30,6 +30,8 @@ public sealed record EngineAlignment
     [JsonPropertyName("segments"), JsonConverter(typeof(LenientList<EngineSegment>))] public IReadOnlyList<EngineSegment?>? Segments { get; init; }
     /// <summary>Records removed by <see cref="AlignmentWordRepair"/>; counted only.</summary>
     [JsonPropertyName("engine_duplicate_words"), JsonConverter(typeof(LenientList<EngineWord>))] public IReadOnlyList<EngineWord?>? EngineDuplicateWords { get; init; }
+    /// <summary>Records split by <see cref="AlignmentWordRepair.SplitMergedWords"/>, as the engine returned them.</summary>
+    [JsonPropertyName("engine_split_words"), JsonConverter(typeof(LenientList<EngineWord>))] public IReadOnlyList<EngineWord?>? EngineSplitWords { get; init; }
     /// <summary>Whether the engine ran in guided mode: only the presence of a non-null <c>guidance</c> value matters.</summary>
     [JsonPropertyName("guidance"), JsonConverter(typeof(Presence))] public bool HasGuidance { get; init; }
 
