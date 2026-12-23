@@ -68,7 +68,7 @@ jobs:
           node --check tools/cloud_control/web/monitor.js
           node --check tools/cloud_control/web/swagger.js
           node --check web/admin/app.mjs
-          node --test web/*/*.test.mjs Tests/YouTubeCapture.test.cjs Tests/YouTubePlayback.test.cjs
+          node --test web/*/*.test.mjs Tests/YouTubeCapture.test.cjs Tests/YouTubePlayback.test.cjs Tests/YouTubeAndroidPlayback.test.cjs
       - name: Build and verify the .NET solution
         run: dotnet build ForeignLanguageLearner.sln
   android:
