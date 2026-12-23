@@ -10,7 +10,8 @@
   titles separated by " / ". Books with up to 100 tracks are packaged exactly as before.
 - Guided alignment (`tools/subtitle-aligner/guided.py`) no longer holds the whole book in memory: it decodes
   the audio once to a raw 16 kHz PCM file, transcribes it in windows of at most 20 minutes and aligns each
-  passage read from that file. Passage matching over more than 20,000 words is split first at words that
+  passage read from that file; measured locally, peak memory is about 1.7 GiB whatever the length (it used to
+  grow by about 183 MiB per audio hour, about 10 GiB for 50.7 h). Passage matching over more than 20,000 words is split first at words that
   occur once in both the text and the transcription; a 460,000-word book takes about a second instead of
   not finishing in 17 minutes. Shorter books keep the exact `difflib` matching. The guidance transcription kept in
   `alignment.json` now holds only each word's text and times.
