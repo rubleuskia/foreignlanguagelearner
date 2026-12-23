@@ -21,7 +21,11 @@
 - One device DataStore per process: `DeviceDataStore` in `data/settings` keeps the `device.preferences_pb` store
   keyed by file, `DataModule` only wraps it in `DeviceSettings`. Instrumented tests, which get a fresh Hilt
   component per test, no longer fail with "There are multiple DataStores active for the same file"; unit tests keep
-  their own stores on temporary files.
+  their own stores on temporary files. The profile DataStore (`ProfileDefaults.preferences_pb`) needs the same
+  guarantee, so `ProfileScopeManager` keeps one open profile per process: opening a profile closes the one another
+  manager still holds (the previous test's Hilt component, whose process-wide DataStore crashed the instrumentation
+  run at the tour test and cut the suite short). The instrumented suite on the emulator now runs through: 21 tests,
+  20 pass, `tipsCanBeDismissedAndResetWithoutDeletingBooks` stays ignored.
 - Tests: `ReaderViewModelTest` (the capture and the pause), `SyncReportViewModelTest` (a sent moment is captured
   anew, `reset`), `AccountGatewaysTest` (the listening gate and the input conversion), `AccountModelTest` (the
   catalog guard). The plan's status rows for phases 0, 6, 9 and 11 record the closures.
