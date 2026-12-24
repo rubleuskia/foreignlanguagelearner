@@ -12,7 +12,7 @@ struct ExamAPIError: LocalizedError, Sendable {
         switch code {
         case "UNSUPPORTED_EXAM_SCHEMA": return AppLanguage.text("The exam catalog uses an unsupported format.")
         case "ACCOUNT_CHANGED": return AppLanguage.text("The account changed. Refresh the exam catalog.")
-        case "SIGN_IN_REQUIRED": return AppLanguage.text("Sign in with Google in Settings.")
+        case "SIGN_IN_REQUIRED": return AppLanguage.text("Sign in to your account in Settings.")
         case "DEVICE_LOCKED": return AppLanguage.text("Unlock your device to load the exam catalog.")
         default: return AppLanguage.format("Exam service unavailable (%@).", code)
         }

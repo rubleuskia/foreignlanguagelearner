@@ -24,6 +24,7 @@ internal sealed class ControlConfig
     [
         "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "questionDailyLimit", "operatorAlignment",
         "workerRepositoryName", "workerImageDigest", "openaiSecretArn", "bookWorkerLimit",
+        "appleSignInSecretArn", "appleSignInServicesId", "appleSignInTeamId", "appleSignInKeyId",
         "appleApiSecretArn", "appleEnvironments", "appleAppId", "googlePlaySecretArn", "googlePlayPushAccount",
     ];
 
@@ -66,6 +67,7 @@ internal sealed class ControlConfig
         if (context.TryGetValue("questionDailyLimit", out var questions) &&
             (!Regex.IsMatch(questions, @"\A[1-9][0-9]{0,3}\z") || int.Parse(questions, CultureInfo.InvariantCulture) > 1000))
             throw new ControlError("Дневной предел вопросов о предложении на человека: от 1 до 1000.");
+        ValidateAppleSignIn(context);
         ValidateApple(context);
         ValidateGooglePlay(context);
         // One worker until the App Store release, four after it (docs/PRODUCTION_CHECKLIST.md); each takes 8 vCPU of the Fargate quota of 32.
@@ -73,6 +75,16 @@ internal sealed class ControlConfig
             throw new ControlError("Предел одновременных обработчиков книг: от 1 до 10.");
         if (AudioEnabled) ValidateImage(context);
         return context;
+    }
+
+    private static void ValidateAppleSignIn(IReadOnlyDictionary<string, string> context)
+    {
+        if (!context.ContainsKey("appleSignInSecretArn")) return;
+        if (!Regex.IsMatch(context.GetValueOrDefault("appleSignInServicesId") ?? "", @"\A[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\z"))
+            throw new ControlError("Для входа через Apple укажите appleSignInServicesId — Services ID из портала Apple Developer.");
+        if (!Regex.IsMatch(context.GetValueOrDefault("appleSignInTeamId") ?? "", @"\A[A-Z0-9]{10}\z") ||
+            !Regex.IsMatch(context.GetValueOrDefault("appleSignInKeyId") ?? "", @"\A[A-Z0-9]{10}\z"))
+            throw new ControlError("Для входа через Apple укажите appleSignInTeamId и appleSignInKeyId — по 10 знаков.");
     }
 
     private static void ValidateApple(IReadOnlyDictionary<string, string> context)
@@ -129,7 +141,7 @@ internal sealed class ControlConfig
         {
             if (!ContextFields.Contains(key) || node.Value is not { } text || text.Length > 2048 || text.Contains('\n'))
                 throw new ControlError("Допускаются только перечисленные параметры CDK.");
-            if (key is "openaiSecretArn" or "googleClientSecretArn" or "appleApiSecretArn" or "googlePlaySecretArn" &&
+            if (key is "openaiSecretArn" or "googleClientSecretArn" or "appleSignInSecretArn" or "appleApiSecretArn" or "googlePlaySecretArn" &&
                 !Regex.IsMatch(text, $@"\Aarn:aws:secretsmanager:{Region}:{account}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
                 throw new ControlError($"Для {key} укажите полный ARN секрета в выбранном проекте.");
             if (key == "operatorAlignment" && text is not ("true" or "false"))

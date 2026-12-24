@@ -53,9 +53,17 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             FreeLibraryBooks = context.Optional("freeLibraryBooks") is { } free
                 ? free.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 : OperatorOptions.DefaultFreeLibraryBooks,
-            Apple = ApplePurchases(context), GooglePlay = GooglePlayPurchases(context),
+            AppleSignIn = AppleSignIn(context), Apple = ApplePurchases(context), GooglePlay = GooglePlayPurchases(context),
         }, zones);
     }
+
+    /// <summary><c>appleSignInSecretArn</c> adds Sign in with Apple and then requires the other three settings.</summary>
+    private static AppleSignInOptions? AppleSignIn(CdkContext context) => context.Optional("appleSignInSecretArn") is not { } secret ? null
+        : new AppleSignInOptions
+        {
+            SecretArn = secret, ServicesId = context.Required("appleSignInServicesId"),
+            TeamId = context.Required("appleSignInTeamId"), KeyId = context.Required("appleSignInKeyId"),
+        };
 
     /// <summary><c>appleApiSecretArn</c> puts Premium on sale; without it the other Apple settings are ignored.</summary>
     private static AppleOptions? ApplePurchases(CdkContext context)

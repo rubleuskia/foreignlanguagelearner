@@ -69,7 +69,7 @@ struct CatalogView: View {
                         Text("Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         CatalogGrid(books: filtered)
-                        Text("Sign in with Google in Settings to open the whole catalog: 3 books are free.")
+                        Text("Sign in to your account in Settings to open the whole catalog: 3 books are free.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
                             .accessibilityIdentifier("catalog.sign-in-hint")
                         Button("Add your own book", systemImage: "plus") { addingOwnBook = true }

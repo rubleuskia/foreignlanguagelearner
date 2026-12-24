@@ -87,9 +87,9 @@ class MemoryAccountCredentialStore(initial: AccountCredentials? = null) : Accoun
 
 /** The session failures of `AccountSessionError`; the messages are the English keys the UI localizes. */
 enum class AccountSessionError(val userMessage: String) {
-    SIGN_IN_REQUIRED("Sign in with Google in Settings."),
-    DENIED("This Google account has no access to this feature."),
-    UNAVAILABLE("Google sign-in is temporarily unavailable. Please try again."),
+    SIGN_IN_REQUIRED("Sign in to your account in Settings."),
+    DENIED("This account has no access to this feature."),
+    UNAVAILABLE("Sign-in is temporarily unavailable. Please try again."),
     STORAGE("Could not access the account session in the device's secure storage."),
     CHANGED("The account changed. Refresh and try again."),
     NOT_DELETED("The account was not deleted. Please try again."),

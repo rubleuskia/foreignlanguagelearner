@@ -426,7 +426,6 @@
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Otrzymaj tłumaczenie uwzględniające otaczający tekst, z objaśnieniami gramatycznymi.</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Globalne ustawienia nowych rund. Ustaw 0, aby wyłączyć przerwę dla poziomu. Zmiany zaczną obowiązywać po zapisaniu przerw.</string>
     <string name="google_account">Konto Google</string>
-    <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Logowanie przez Google jest chwilowo niedostępne. Spróbuj ponownie.</string>
     <string name="got_it">Rozumiem</string>
     <string name="grammar">Gramatyka</string>
     <string name="guest">Gość</string>
@@ -581,7 +580,7 @@
     <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.</string>
     <string name="n_100_contextual_translations_explanations_and_questions_for">100 tłumaczeń kontekstowych, wyjaśnień i pytań na zawsze.</string>
     <string name="n_1_choose_files">1. Wybór plików</string>
-    <string name="n_1_sign_in_with_google">1. Zaloguj się przez Google</string>
+    <string name="n_1_your_account">1. Twoje konto</string>
     <string name="n_2_apple_language_pack">2. Pakiet językowy Apple</string>
     <string name="n_2_upload_artifacts">2. Przesyłanie plików</string>
     <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">3 książki z katalogu i 3 własne książki na zawsze. Usunięte książki też się liczą.</string>
@@ -856,8 +855,8 @@
     <string name="selected">Zaznaczono: %1$s</string>
     <string name="selected_file_exceeds_its_size_limit">Wybrany plik jest za duży.</string>
     <string name="selected_size">Wybrany rozmiar</string>
-    <string name="selected_text_and_bounded_context_are_sent_through_our_286ca01e">Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI. Aby z tego korzystać, zaloguj się przez Google na górze Ustawień.</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI.</string>
+    <string name="selected_text_and_bounded_context_are_sent_through_our_7d923a64">Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI. Aby z tego korzystać, zaloguj się na górze Ustawień.</string>
     <string name="selected_word">Wybrane słowo</string>
     <string name="selection_end">Koniec zaznaczenia</string>
     <string name="selection_start">Początek zaznaczenia</string>
@@ -881,14 +880,16 @@
     <string name="sign_in">Zaloguj się</string>
     <string name="sign_in_again">Zaloguj się ponownie</string>
     <string name="sign_in_failed">Logowanie nie powiodło się</string>
+    <string name="sign_in_is_temporarily_unavailable_please_try_again">Logowanie jest chwilowo niedostępne. Spróbuj ponownie.</string>
     <string name="sign_in_returned_an_unexpected_response_try_again">Logowanie zwróciło nieoczekiwaną odpowiedź. Spróbuj ponownie.</string>
+    <string name="sign_in_to_add_books_free_books_are_counted_per_account">Zaloguj się, aby dodawać książki. Darmowe książki są liczone dla konta.</string>
+    <string name="sign_in_to_send_feedback_the_answer_comes_to_your_account">Zaloguj się, aby wysłać opinię: odpowiedź trafi na Twoje konto.</string>
+    <string name="sign_in_to_your_account_in_settings">Zaloguj się na konto w Ustawieniach.</string>
+    <string name="sign_in_to_your_account_in_settings_to_open_the_whole">Zaloguj się na konto w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.</string>
     <string name="sign_in_to_your_account_in_settings_to_use_contextual">Zaloguj się na konto w Ustawieniach, aby korzystać z tłumaczenia kontekstowego.</string>
     <string name="sign_in_to_your_cloud_library_in_settings_then_refresh_the">Zaloguj się do biblioteki w chmurze w Ustawieniach i odśwież katalog egzaminów.</string>
+    <string name="sign_in_with_apple">Zaloguj się przez Apple</string>
     <string name="sign_in_with_google">Zaloguj się przez Google</string>
-    <string name="sign_in_with_google_in_settings">Zaloguj się przez Google w Ustawieniach.</string>
-    <string name="sign_in_with_google_in_settings_to_open_the_whole_catalog_3">Zaloguj się przez Google w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.</string>
-    <string name="sign_in_with_google_to_add_books_free_books_are_counted_per">Zaloguj się przez Google, aby dodawać książki. Darmowe książki są liczone dla konta.</string>
-    <string name="sign_in_with_google_to_send_feedback_the_answer_comes_to">Zaloguj się przez Google, aby wysłać opinię: odpowiedź trafi na Twoje konto.</string>
     <string name="sign_out_b115557a">Wylogować się?</string>
     <string name="sign_out_dc1649a1">Wyloguj się</string>
     <string name="skip">Pomiń</string>
@@ -941,6 +942,7 @@
     <string name="sunrise">Wschód słońca</string>
     <string name="swipe_left_wrong">W lewo — źle</string>
     <string name="swipe_right_right">W prawo — dobrze</string>
+    <string name="switch_account">Zmień konto</string>
     <string name="switch_google_account">Zmień konto Google</string>
     <string name="switching_account">Przełączanie konta…</string>
     <string name="symbolic_links_are_not_allowed_in_book_archives">Archiwum książki nie może zawierać dowiązań symbolicznych.</string>
@@ -967,6 +969,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">Przycisk Aa u góry: powiększ lub pomniejsz tekst, zmień układ i włącz automatyczne tłumaczenie.</string>
     <string name="the_account_changed_refresh_and_try_again">Konto się zmieniło. Odśwież i spróbuj ponownie.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Konto się zmieniło. Odśwież katalog egzaminów.</string>
+    <string name="the_account_is_deleted_to_also_stop_using_your_apple">Konto zostało usunięte. Aby odłączyć od aplikacji także swoje konto Apple, otwórz Ustawienia iOS → swoje imię → Zaloguj się przez Apple, wybierz tę aplikację i zakończ jej używanie.</string>
     <string name="the_account_was_not_deleted_please_try_again">Konto nie zostało usunięte. Spróbuj ponownie.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Nie udało się zapisać analizy. Poprzedni wynik się nie zmienił.</string>
     <string name="the_app_store_did_not_confirm_this_purchase">App Store nie potwierdził tego zakupu.</string>
@@ -985,7 +988,6 @@
     <string name="the_file_is_damaged_download_the_book_again">Plik jest uszkodzony. Pobierz książkę ponownie.</string>
     <string name="the_file_is_not_a_zip_archive">Plik nie jest archiwum ZIP.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Nie udało się odczytać lub zapisać plików. Sprawdź wolne miejsce na urządzeniu i wybierz pliki ponownie.</string>
-    <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Sesja Google wygasła. Zaloguj się ponownie, aby przywrócić pełną bibliotekę.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">Zaznaczono dni z czytaniem, słuchaniem lub ćwiczeniem fraz.</string>
     <string name="the_media_has_no_valid_duration">Plik multimedialny ma nieprawidłowy czas trwania.</string>
@@ -1010,6 +1012,7 @@
     <string name="the_result_has_expired_create_a_new_alignment">Wynik wygasł. Utwórz nową synchronizację.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">Brak zapisanego kontekstu lub nie pasuje on już do tej frazy.</string>
     <string name="the_service_returned_an_unusable_response">Usługa zwróciła odpowiedź, której nie można użyć.</string>
+    <string name="the_session_has_ended_sign_in_again_to_restore_the_full">Sesja wygasła. Zaloguj się ponownie, aby przywrócić pełną bibliotekę.</string>
     <string name="the_source_book_changed_refresh_the_catalog_before_trying">Książka źródłowa się zmieniła. Odśwież katalog przed ponowną próbą.</string>
     <string name="the_source_file_is_unavailable_try_again_later">Plik źródłowy jest niedostępny. Spróbuj później.</string>
     <string name="the_source_or_target_language_code_is_invalid">Nieprawidłowy kod języka źródłowego lub docelowego.</string>
@@ -1027,6 +1030,7 @@
     <string name="thinking">Myślę…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">To konto nie ma dostępu do tłumaczenia kontekstowego.</string>
+    <string name="this_account_has_no_access_to_this_feature">To konto nie ma dostępu do tej funkcji.</string>
     <string name="this_account_s_data_stays_on_this_device_and_returns_when">Dane tego konta zostaną na urządzeniu i wrócą po ponownym zalogowaniu. Aplikacja pokaże dane gościa.</string>
     <string name="this_archive_has_different_tracks_from_the_open_book">Ścieżki w archiwum różnią się od ścieżek otwartej książki.</string>
     <string name="this_archive_s_word_timings_belong_to_different_audio_track">Czasy słów w archiwum dotyczą innego audio (ścieżka %1$s).</string>
@@ -1038,7 +1042,6 @@
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">Lokalna wersja robocza zostanie wyczyszczona. Wysłane zadania pozostaną na liście.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">Wynik z chmury wygasł. Zaznacz tekst ponownie, aby utworzyć nowe zapytanie.</string>
     <string name="this_dictionary_file_version_is_not_supported">Ta wersja pliku słownika nie jest obsługiwana.</string>
-    <string name="this_google_account_has_no_access_to_this_feature">To konto Google nie ma dostępu do tej funkcji.</string>
     <string name="this_is_not_a_foreign_language_learner_dictionary_file">To nie jest plik słownika tej aplikacji.</string>
     <string name="this_media_format_cannot_be_played_on_this_device">Tego formatu multimediów nie można odtworzyć na tym urządzeniu.</string>
     <string name="this_new_package_uses_an_unsupported_source_language">Język pakietu (%1$s) nie jest obsługiwany. Obsługiwane: en, fr, es, de, it, pl.</string>
@@ -1182,7 +1185,7 @@
     <string name="you_have_used_all_free_contextual_translation_requests">Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Wykorzystano wszystkie godziny synchronizacji w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">Wykorzystano dzisiejsze pytania. Jutro będą nowe.</string>
-    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Samo konto Google pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.</string>
+    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Konto w usłudze, przez którą się logujesz, pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.</string>
     <string name="your_answer">twoja odpowiedź</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Twoje odpowiedzi i poziomy słów zostały zapisane. Możesz dokończyć tę rundę później.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.</string>

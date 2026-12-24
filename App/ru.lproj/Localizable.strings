@@ -930,12 +930,15 @@
 "Guest" = "Гость";
 "Sign in with Google" = "Войти через Google";
 "Switch Google account" = "Сменить аккаунт Google";
+"Switch account" = "Сменить аккаунт";
+"Sign in with Apple" = "Войти с Apple";
+"The account is deleted. To also stop using your Apple Account with this app, open iOS Settings → your name → Sign in with Apple, choose this app and tap Stop Using." = "Аккаунт удалён. Чтобы отвязать от приложения и свой аккаунт Apple, откройте «Настройки» iOS → ваше имя → «Вход с Apple», выберите это приложение и нажмите «Прекратить использование».";
 "Sign out?" = "Выйти из аккаунта?";
 "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "У каждого аккаунта на этом устройстве свои книги, словарь, прогресс и статистика. После выхода показываются гостевые данные, а данные аккаунта остаются на устройстве до следующего входа.";
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "Данные этого аккаунта останутся на устройстве и вернутся при следующем входе. Приложение покажет гостевые данные.";
 "Delete account" = "Удалить аккаунт";
 "Delete account?" = "Удалить аккаунт?";
-"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Сам аккаунт Google останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.";
+"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Аккаунт в сервисе, через который вы входили, останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.";
 "The account was not deleted. Please try again." = "Аккаунт не удалён. Попробуйте ещё раз.";
 "Move guest data to this account?" = "Перенести гостевые данные в этот аккаунт?";
 "Move to account" = "Перенести в аккаунт";
@@ -997,11 +1000,11 @@
 "Copy the selected text." = "Скопируйте выделенный текст.";
 "Close the panel when you are done and keep reading." = "Закройте панель и продолжайте читать.";
 "Could not access the account session in Keychain." = "Не удалось получить доступ к сессии аккаунта в Связке ключей.";
-"Sign in with Google in Settings." = "Войдите через Google в настройках.";
-"This Google account has no access to this feature." = "У этого аккаунта Google нет доступа к этой функции.";
-"Google sign-in is temporarily unavailable. Please try again." = "Вход через Google временно недоступен. Попробуйте ещё раз.";
+"Sign in to your account in Settings." = "Войдите в аккаунт в настройках.";
+"This account has no access to this feature." = "У этого аккаунта нет доступа к этой функции.";
+"Sign-in is temporarily unavailable. Please try again." = "Вход временно недоступен. Попробуйте ещё раз.";
 "The account changed. Refresh and try again." = "Аккаунт сменился. Обновите и попробуйте ещё раз.";
-"The Google session has ended. Sign in again to restore the full library." = "Сессия Google закончилась. Войдите снова, чтобы вернуть полную библиотеку.";
+"The session has ended. Sign in again to restore the full library." = "Сессия закончилась. Войдите снова, чтобы вернуть полную библиотеку.";
 "Sign in again" = "Войти снова";
 "No books available. Please try again later." = "Книг пока нет. Попробуйте позже.";
 "Sign-in failed" = "Вход не выполнен";
@@ -1009,7 +1012,7 @@
 
 // Contextual translation through the account backend
 "Google account" = "Аккаунт Google";
-"Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Чтобы пользоваться переводом, войдите через Google в начале настроек.";
+"Selected text and bounded context are sent through our backend to OpenAI. Sign in at the top of Settings to use it." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Чтобы пользоваться переводом, войдите в аккаунт в начале настроек.";
 "Sign in to your account in Settings to use contextual translation." = "Чтобы пользоваться переводом с контекстом, войдите в аккаунт в настройках.";
 "This account does not have access to contextual translation." = "У этого аккаунта нет доступа к переводу с контекстом.";
 "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Текст книг, аудио, субтитры и синхронизация не включены. На новом устройстве снова войдите в аккаунт.";
@@ -1025,7 +1028,7 @@
 "Learn how" = "Как получить";
 "Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Для тренировки фразе нужен перевод на русский. Получить его можно тремя способами, достаточно любого.";
 "Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Перевод с учётом контекста и пояснениями по грамматике и словам. Первые 100 запросов бесплатны.";
-"1. Sign in with Google" = "1. Войти через Google";
+"1. Your account" = "1. Ваш аккаунт";
 "Selected text and bounded context are sent through our backend to OpenAI." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI.";
 "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Обычный перевод слов на русский делает Apple Translate без интернета. При первой необходимости iOS предложит скачать язык; его можно добавить и вручную: Настройки iOS → Приложения → Переводчик → Загруженные языки.";
 "2. Apple language pack" = "2. Языковой пакет Apple";
@@ -1065,7 +1068,7 @@
 "Selected: %@" = "Выделено: %@";
 "You have used today's questions. More tomorrow." = "Вопросы на сегодня закончились. Завтра будут новые.";
 "Shorten the question." = "Сократите вопрос.";
-"Sign in with Google to add books. Free books are counted per account." = "Войдите через Google, чтобы добавлять книги. Бесплатные книги считаются для каждого аккаунта.";
+"Sign in to add books. Free books are counted per account." = "Войдите в аккаунт, чтобы добавлять книги. Бесплатные книги считаются для каждого аккаунта.";
 "You have added all your free catalog books. Deleting a book does not free a place." = "Вы уже добавили все бесплатные книги из каталога. Удаление книги не освобождает место.";
 "You have added all your free own books. Deleting a book does not free a place." = "Вы уже добавили все бесплатные личные книги. Удаление книги не освобождает место.";
 "Premium is active" = "Premium активен";
@@ -1090,7 +1093,7 @@
 "%@ a year" = "%@ в год";
 "%@ a month" = "%@ в месяц";
 "Free trial, days: %d" = "Бесплатный период, дней: %d";
-"Sign in with Google in Settings to open the whole catalog: 3 books are free." = "Войдите через Google в настройках, чтобы открыть весь каталог: 3 книги бесплатно.";
+"Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Войдите в аккаунт в настройках, чтобы открыть весь каталог: 3 книги бесплатно.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "Эта книга ещё не готова. Обновите каталог и выберите другую.";
 "Audio and text" = "Аудио и текст";
 "Choose the recording and the text of one book. We synchronize them, so the text follows the voice." = "Выберите запись и текст одной книги. Мы синхронизируем их, и текст будет следовать за голосом.";
@@ -1219,7 +1222,7 @@
 "Waiting for an answer" = "Ждёт ответа";
 "Answered" = "Есть ответ";
 "Answer" = "Ответ";
-"Sign in with Google to send feedback: the answer comes to your account." = "Войдите через Google, чтобы отправить отзыв: ответ придёт в ваш аккаунт.";
+"Sign in to send feedback: the answer comes to your account." = "Войдите в аккаунт, чтобы отправить отзыв: ответ придёт в ваш аккаунт.";
 "Too many messages are waiting for an answer. You can write again after we answer one of them." = "Слишком много сообщений ждут ответа. Написать снова можно будет, когда мы ответим на одно из них.";
 "The app version, device model, system version and language are sent with the message. The answer will appear here." = "Вместе с сообщением отправляются версия приложения, модель устройства, версия системы и язык. Ответ появится здесь.";
 "The message is too long: %d of %d characters." = "Сообщение слишком длинное: %d из %d символов.";

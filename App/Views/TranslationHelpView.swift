@@ -21,7 +21,7 @@ struct TranslationHelpView: View {
                     Toggle(AppLanguage.text("Enable cloud analysis"), isOn: $cloudAnalysisEnabled)
                         .accessibilityIdentifier("translation-help.cloud-analysis")
                 }
-            } header: { Text(AppLanguage.text("1. Sign in with Google")) } footer: {
+            } header: { Text(AppLanguage.text("1. Your account")) } footer: {
                 Text(AppLanguage.text("Selected text and bounded context are sent through our backend to OpenAI."))
             }
             AccountSection()

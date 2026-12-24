@@ -198,7 +198,7 @@ private fun FreeShelf(books: List<CatalogBook>, actions: CatalogActions) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            stringResource(R.string.sign_in_with_google_in_settings_to_open_the_whole_catalog_3),
+            stringResource(R.string.sign_in_to_your_account_in_settings_to_open_the_whole),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("catalog.sign-in-hint"),

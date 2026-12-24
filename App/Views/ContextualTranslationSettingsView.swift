@@ -24,7 +24,7 @@ struct ContextualTranslationSettingsView: View {
             Section("Contextual translation") {
                 Toggle("Enable cloud analysis", isOn: $cloudAnalysisEnabled)
                     .accessibilityIdentifier("settings.cloud-analysis")
-                Text(AppLanguage.text("Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it."))
+                Text(AppLanguage.text("Selected text and bounded context are sent through our backend to OpenAI. Sign in at the top of Settings to use it."))
                     .font(.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("settings.provider-description")
             }

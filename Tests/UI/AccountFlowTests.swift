@@ -63,4 +63,32 @@ final class AccountFlowTests: XCTestCase {
         openSettings(app)
         XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 10))
     }
+
+    /// Apple's sign-in opens its own account. Deleting it tells how to unlink the Apple Account, which the app cannot do itself.
+    @MainActor func testAppleAccountIsDeletedWithTheUnlinkingHint() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--account-fixture"]
+        app.launch()
+        openSettings(app)
+        let apple = app.buttons["account.apple"].firstMatch
+        XCTAssertTrue(apple.waitForExistence(timeout: 10))
+        let screen = XCTAttachment(screenshot: app.screenshot())
+        screen.name = "sign-in-buttons"; screen.lifetime = .keepAlways
+        add(screen)
+        apple.tap()
+        app.waitForLibraryStartup()
+        openSettings(app)
+        XCTAssertTrue(app.descendants(matching: .any)["account.signed-in"].waitForExistence(timeout: 10))
+        let delete = app.buttons["account.delete"]
+        for _ in 0..<3 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirm = app.buttons["account.delete.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        app.waitForLibraryStartup()
+        openSettings(app)
+        XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'The account is deleted.'")).firstMatch.waitForExistence(timeout: 5))
+    }
 }

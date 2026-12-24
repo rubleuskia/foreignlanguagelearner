@@ -34,7 +34,7 @@ data class LibraryAllowance(
 
 /** Why a book cannot be added. The limits screen explains each case and offers the next step. */
 enum class LibraryLimit(val code: String?, val userMessage: String) {
-    SIGN_IN_REQUIRED(null, "Sign in with Google to add books. Free books are counted per account."),
+    SIGN_IN_REQUIRED(null, "Sign in to add books. Free books are counted per account."),
     CATALOG_BOOKS(
         "CATALOG_BOOK_LIMIT",
         "You have added all your free catalog books. Deleting a book does not free a place.",

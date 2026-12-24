@@ -59,26 +59,28 @@ final class AccountSessionTests: XCTestCase {
         }
         XCTAssertNotNil(store.value)
     }
-    func testLoginGoesStraightToGoogleWithPKCE() throws {
+    func testLoginGoesStraightToTheProviderWithPKCE() throws {
         let session = AccountSession(clientID: "client", store: LibraryMemoryStore(nil))
         let pkce = try CognitoPKCE()
-        let url = pkce.loginURL(session.login)
+        let login = session.login(.google)
+        let url = pkce.loginURL(login)
+        XCTAssertTrue(pkce.loginURL(session.login(.apple)).query()!.contains("identity_provider=SignInWithApple"))
         let query = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
         XCTAssertEqual(url.path, "/oauth2/authorize")
         XCTAssertEqual(query["identity_provider"], "Google")
         XCTAssertEqual(query["redirect_uri"], "fll://operator/callback")
         XCTAssertEqual(query["code_challenge_method"], "S256")
         XCTAssertTrue(query["scope"]!.split(separator: " ").contains("aws.cognito.signin.user.admin"))
-        XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)")!, login: session.login), "C")
-        XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://cloud/callback?code=C&state=\(pkce.state)")!, login: session.login))
+        XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)")!, login: login), "C")
+        XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://cloud/callback?code=C&state=\(pkce.state)")!, login: login))
         // Cognito ends its redirect with an empty fragment; only a fragment with content is refused.
-        XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#")!, login: session.login), "C")
-        XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#x")!, login: session.login))
+        XCTAssertEqual(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#")!, login: login), "C")
+        XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://operator/callback?code=C&state=\(pkce.state)#x")!, login: login))
         XCTAssertThrowsError(try pkce.code(from: URL(string: "fll://operator/callback?error=access_denied&error_description=Denied&state=\(pkce.state)")!,
-            login: session.login)) { XCTAssertEqual($0 as? CognitoLoginError, .provider("access_denied: Denied")) }
+            login: login)) { XCTAssertEqual($0 as? CognitoLoginError, .provider("access_denied: Denied")) }
     }
     func testPKCECallbackRequiresExactOriginStateAndSingleCode() throws {
-        let login = AccountSession(clientID: "client", store: LibraryMemoryStore(nil)).login
+        let login = AccountSession(clientID: "client", store: LibraryMemoryStore(nil)).login(.google)
         let pkce = try CognitoPKCE()
         XCTAssertEqual(43, pkce.verifier.count); XCTAssertEqual(43, pkce.challenge.count)
         XCTAssertNotEqual(pkce.verifier, pkce.challenge)
@@ -106,7 +108,7 @@ final class AccountSessionTests: XCTestCase {
                 "id_token": idToken(groups: groups), "expires_in": 900]))])
             let session = AccountSession(clientID: "client", store: store, client: client)
             let identity = try await session.signIn(code: "C", verifier: "V")
-            XCTAssertEqual(identity, GoogleIdentity(subject: "107", email: "operator@example.com", name: "Op"))
+            XCTAssertEqual(identity, AccountIdentity(provider: .google, subject: "107", email: "operator@example.com", name: "Op"))
             XCTAssertEqual(store.value?.refreshToken, "new-refresh")
             let isOperator = try await session.isOperator()
             XCTAssertEqual(isOperator, !groups.isEmpty)
@@ -116,7 +118,17 @@ final class AccountSessionTests: XCTestCase {
                 "redirect_uri": "fll://operator/callback", "code": "C", "code_verifier": "V"])
         }
     }
-    func testSignInWithoutGoogleIdentityIsNotSaved() async throws {
+    func testAppleAccountSignsInWithItsAppleSubject() async throws {
+        let payload = try JSONSerialization.data(withJSONObject: ["email": "x@privaterelay.appleid.com",
+            "identities": [["userId": "001.abc.12", "providerName": "SignInWithApple", "providerType": "SignInWithApple"]]])
+        let store = LibraryMemoryStore(nil)
+        let session = AccountSession(clientID: "client", store: store, client: LibraryHTTPClient([.success(try response(["access_token": "access",
+            "refresh_token": "refresh", "id_token": "e30.\(payload.base64URLEncoded).sig", "expires_in": 900]))]))
+        let identity = try await session.signIn(code: "C", verifier: "V")
+        XCTAssertEqual(identity, AccountIdentity(provider: .apple, subject: "001.abc.12", email: "x@privaterelay.appleid.com", name: nil))
+        XCTAssertEqual(store.value?.isOperator, false)
+    }
+    func testSignInWithoutAKnownIdentityIsNotSaved() async throws {
         let store = LibraryMemoryStore(nil)
         let payload = try JSONSerialization.data(withJSONObject: ["email": "a@example.com"])
         let client = LibraryHTTPClient([.success(try response(["access_token": "access", "refresh_token": "refresh",

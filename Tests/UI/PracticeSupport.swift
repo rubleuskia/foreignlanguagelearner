@@ -44,3 +44,20 @@ extension XCUIApplication {
         segmentedControls["dictionary.filter"].buttons.element(boundBy: index).tap()
     }
 }
+
+extension XCUIElement {
+    /// Waits until the element stops moving. XCTest does not always wait for a SwiftUI layout animation, and a tap aimed at a
+    /// moving button lands where the button was.
+    @MainActor
+    func waitUntilStill(timeout: TimeInterval = 5) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var last = frame
+        while Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let current = frame
+            if current == last { return }
+            last = current
+        }
+        XCTFail("\(self) is still moving after \(timeout) s")
+    }
+}

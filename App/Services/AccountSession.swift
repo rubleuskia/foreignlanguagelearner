@@ -2,9 +2,10 @@ import Foundation
 import Security
 import OSLog
 
-/// The Google account the learner signed in with. The subject is Google's stable user ID, so a profile keeps its
-/// local data across sign-ins.
-struct GoogleIdentity: Sendable, Equatable {
+/// The Google or Apple account the learner signed in with. The subject is the provider's stable user ID, so a profile keeps
+/// its local data across sign-ins.
+struct AccountIdentity: Sendable, Equatable {
+    let provider: SignInProvider
     let subject: String
     let email: String?
     let name: String?
@@ -16,7 +17,7 @@ struct AccountKeychainError: Error, LocalizedError, Equatable {
     var errorDescription: String? { AppLanguage.text("Could not access the account session in Keychain.") }
 }
 
-/// The cloud session of the signed-in Google account. `isOperator` only picks which library routes the app calls; the
+/// The cloud session of the signed-in account. `isOperator` only picks which library routes the app calls; the
 /// backend checks the `operator` group on every request.
 struct AccountCredentials: Codable, Sendable, Equatable {
     let clientID: String
@@ -74,9 +75,9 @@ enum AccountSessionError: Error, LocalizedError {
     case signInRequired, denied, unavailable, storage, changed, notDeleted
     var errorDescription: String? {
         let message = switch self {
-        case .signInRequired: "Sign in with Google in Settings."
-        case .denied: "This Google account has no access to this feature."
-        case .unavailable: "Google sign-in is temporarily unavailable. Please try again."
+        case .signInRequired: "Sign in to your account in Settings."
+        case .denied: "This account has no access to this feature."
+        case .unavailable: "Sign-in is temporarily unavailable. Please try again."
         case .storage: "Could not access the account session in Keychain."
         case .changed: "The account changed. Refresh and try again."
         case .notDeleted: "The account was not deleted. Please try again."
@@ -85,8 +86,8 @@ enum AccountSessionError: Error, LocalizedError {
     }
 }
 
-/// The app's single sign-in: Google through the Cognito pool's hosted login.
-/// Any Google account can sign in; membership in the pool's `operator` group additionally opens
+/// The app's sign-in: Google or Apple through the Cognito pool's hosted login.
+/// Any account of either can sign in; membership in the pool's `operator` group additionally opens
 /// the full library and the operator backend, which the backend confirms on each call.
 actor AccountSession {
     static let shared = AccountSession()
@@ -116,9 +117,9 @@ actor AccountSession {
             session: URLSession(configuration: .ephemeral))) {
         self.clientID = clientID; self.loginURL = loginURL; self.apiURL = apiURL; self.store = store; self.client = client
     }
-    /// The hosted sign-in that goes straight to Google's account chooser.
-    nonisolated var login: CognitoLogin {
-        CognitoLogin(loginURL: loginURL, clientID: clientID, callbackURL: Self.callbackURL, identityProvider: "Google",
+    /// The hosted sign-in that goes straight to the provider's own page.
+    nonisolated func login(_ provider: SignInProvider) -> CognitoLogin {
+        CognitoLogin(loginURL: loginURL, clientID: clientID, callbackURL: Self.callbackURL, identityProvider: provider.cognitoName,
             scope: "openid email profile aws.cognito.signin.user.admin")
     }
     func credentialsSnapshot() throws -> AccountCredentials? { try saved() }
@@ -132,16 +133,17 @@ actor AccountSession {
         generation += 1; refreshing?.cancel(); refreshing = nil; refreshID = nil
         try store.save(nil)
     }
-    /// Completes a Google sign-in: exchanges the authorization code, keeps the session and returns the Google identity.
-    func signIn(code: String, verifier: String) async throws -> GoogleIdentity {
+    /// Completes a sign-in: exchanges the authorization code, keeps the session and returns the provider's identity.
+    func signIn(code: String, verifier: String) async throws -> AccountIdentity {
         try clear()
         let expected = generation
-        let credentials = try await Self.tokens(client: client, loginURL: loginURL, clientID: clientID, apiURL: apiURL, fields: [
+        let (credentials, claims) = try await Self.tokens(client: client, loginURL: loginURL, clientID: clientID, apiURL: apiURL, fields: [
             "grant_type": "authorization_code", "client_id": clientID, "redirect_uri": Self.callbackURL.absoluteString,
             "code": code, "code_verifier": verifier], previous: nil)
         guard generation == expected else { throw AccountSessionError.changed }
+        guard let provider = claims?.identity?.provider else { throw AccountSessionError.unavailable }
         try store.save(credentials)
-        return GoogleIdentity(subject: credentials.subject, email: credentials.email, name: credentials.name)
+        return AccountIdentity(provider: provider, subject: credentials.subject, email: credentials.email, name: credentials.name)
     }
     func signOut() async throws {
         let previous = try saved()
@@ -191,7 +193,7 @@ actor AccountSession {
             let client = client, clientID = clientID, apiURL = apiURL, loginURL = loginURL
             task = Task {
                 try await Self.tokens(client: client, loginURL: loginURL, clientID: clientID, apiURL: apiURL, fields: [
-                    "grant_type": "refresh_token", "client_id": clientID, "refresh_token": saved.refreshToken], previous: saved)
+                    "grant_type": "refresh_token", "client_id": clientID, "refresh_token": saved.refreshToken], previous: saved).credentials
             }
             taskID = UUID(); refreshing = task; refreshID = taskID
         }
@@ -221,7 +223,7 @@ actor AccountSession {
     /// Calls the Cognito token endpoint. A refresh keeps the previous refresh token and identity and re-reads the group
     /// membership; a rejected grant means the session ended (revoked, expired or the user was removed).
     private static func tokens(client: any ContextAnalysisHTTPClient, loginURL: URL, clientID: String, apiURL: URL,
-        fields: [String: String], previous: AccountCredentials?) async throws -> AccountCredentials {
+        fields: [String: String], previous: AccountCredentials?) async throws -> (credentials: AccountCredentials, claims: Claims?) {
         struct Tokens: Decodable {
             let access_token: String; let refresh_token: String?; let id_token: String?; let expires_in: Double
         }
@@ -238,11 +240,12 @@ actor AccountSession {
         guard let tokens = try? JSONDecoder().decode(Tokens.self, from: data), !tokens.access_token.isEmpty, tokens.expires_in > 0,
               let refresh = tokens.refresh_token ?? previous?.refreshToken, !refresh.isEmpty else { throw AccountSessionError.unavailable }
         let claims = tokens.id_token.flatMap(Claims.init)
-        guard let subject = previous?.subject ?? claims?.googleSubject else { throw AccountSessionError.unavailable }
-        return AccountCredentials(clientID: clientID, apiURL: apiURL, subject: subject,
+        guard let subject = previous?.subject ?? claims?.identity?.subject else { throw AccountSessionError.unavailable }
+        let credentials = AccountCredentials(clientID: clientID, apiURL: apiURL, subject: subject,
             email: previous?.email ?? claims?.email, name: previous?.name ?? claims?.name,
             isOperator: claims.map { $0.groups.contains(operatorGroup) } ?? previous?.isOperator ?? false,
             accessToken: tokens.access_token, refreshToken: refresh, expiresAt: Date().addingTimeInterval(tokens.expires_in))
+        return (credentials, claims)
     }
 
     /// ID token claims, which came straight from the Cognito token endpoint over TLS. Authority never depends on them:
@@ -264,9 +267,12 @@ actor AccountSession {
                   let claims = try? JSONDecoder().decode(Self.self, from: payload) else { return nil }
             self = claims
         }
-        /// Google's own user ID, stable across sign-ins, so the account's local profile is found again.
-        var googleSubject: String? {
-            identities.first { $0.providerName == "Google" && !$0.userId.isEmpty }?.userId
+        /// The provider's own user ID, stable across sign-ins, so the account's local profile is found again.
+        var identity: (provider: SignInProvider, subject: String)? {
+            for item in identities where !item.userId.isEmpty {
+                if let provider = SignInProvider.allCases.first(where: { $0.cognitoName == item.providerName }) { return (provider, item.userId) }
+            }
+            return nil
         }
     }
 }

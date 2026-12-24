@@ -39,7 +39,7 @@ enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
     }
     var errorDescription: String? {
         let message = switch self {
-        case .signInRequired: "Sign in with Google to add books. Free books are counted per account."
+        case .signInRequired: "Sign in to add books. Free books are counted per account."
         case .catalogBooks: "You have added all your free catalog books. Deleting a book does not free a place."
         case .personalBooks: "You have added all your free own books. Deleting a book does not free a place."
         case .alignmentHours: "You have used all synchronization hours for this month. New hours start on the 1st."

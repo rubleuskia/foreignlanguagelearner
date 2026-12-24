@@ -31,6 +31,7 @@ superseded_by: <file name>     # optional
 ## Index (newest first)
 
 - 2026-12-24 — [Every date in a backup or dictionary file is rounded to the nearest millisecond on both platforms](decisions/2026-12-24-backup-dates-are-rounded-to-the-millisecond.md)
+- 2026-12-24 — [Sign in with Apple goes through the hosted login](decisions/2026-12-24-sign-in-with-apple-goes-through-the-hosted-login.md)
 - 2026-12-24 — [Consent to cloud analysis is given only by the user's own switch](decisions/2026-12-24-consent-to-cloud-analysis-is-given-only-by-the-users-own-switch.md)
 - 2026-12-24 — [YouTube import is withdrawn until learners bring their own subtitles](decisions/2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md)
 - 2026-12-24 — [Deleting an account removes the sign-in last and keeps the used limits under a hash](decisions/2026-12-24-deleting-an-account-removes-the-sign-in-last-and-keeps-the-used-limits.md)

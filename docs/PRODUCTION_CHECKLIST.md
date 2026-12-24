@@ -22,9 +22,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   and deploy), and refresh tokens issued before that keep their 30 days, so signed-in devices and the
   Cloud Control session file need one more sign-in. See [accounts](ACCOUNTS.md) and the decision of
   2026-12-21 in `knowledgebase/DECISIONS.md`.
-- [ ] **Add Sign in with Apple next to Google.** App Store Review Guideline 4.8 requires an equivalent
-  privacy-focused login when a third-party login is offered. Needs a paid Apple Developer team and an
-  Apple identity provider in the pool. See [accounts](ACCOUNTS.md#not-done-yet).
+- [x] **Add Sign in with Apple next to Google in the code.** App Store Review Guideline 4.8 requires an equivalent privacy-focused login
+  when a third-party login is offered. Done 2026-12-24 for the iOS app, the CDK stack and Cloud Control. See [accounts](ACCOUNTS.md#sign-in).
+- [ ] **Turn on Sign in with Apple before the App Store build.** Create the App ID capability, the Services ID and the key in the Apple Developer
+  portal, put the key in Secrets Manager, set the four `appleSignIn…` settings and deploy `OperatorStack`:
+  [the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). Then sign in on a device with a real Apple Account, once with
+  "Hide My Email", sign out, sign in again (the same data must return), and delete the account. Why: until the deploy the button ends in an
+  error, which App Review rejects, and Cognito's acceptance of the key was not tried without a real one.
 - [x] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
   must offer account deletion. Done 2026-12-24 in the code of both apps and the backend: Settings → Account → "Delete account"
   calls `DELETE /v1/me` and then removes the local profile. See [accounts](ACCOUNTS.md#deleting-an-account).
@@ -65,18 +69,51 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Declare feedback in the privacy forms of both stores:** the message text, app version, device model, OS version and
   language are stored with the account id, without expiry (App Store: user content and customer support; Play Data safety: other
   user-generated content). Why: the forms were described for an app that stores no messages.
-- [ ] Enroll in the Apple Developer Program, register the final bundle identifier, create the App Store
+- [ ] **Wait for Apple to confirm the developer account** (created and paid by 2026-12-24). Why: the bundle identifier, Sign in with Apple, the
+  agreements, the products and the upload all need it.
+- [ ] After the confirmation register the final bundle identifier, create the App Store
   Connect record, certificates, profiles and the API key; configure the `app-store` GitHub environment.
   See [releasing](RELEASING.md).
-- [ ] Replace the placeholder app icon and verify on a physical device.
+- [ ] Replace the placeholder app icon and verify on a physical device. Why: App Review rejects placeholder content (guideline 2.1).
 - [ ] **Fill the App Store privacy answers from `App/PrivacyInfo.xcprivacy`:** email, name, user ID, purchase history, other user content
   (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback) and other diagnostic data
   (operators' sync reports), all linked to the user, for app functionality, no tracking. Why: the answers and the manifest must agree. A new kind
   of data sent from the device changes both.
 - [ ] App Store metadata, screenshots, age rating and export compliance (`ITSAppUsesNonExemptEncryption` is `false`: the app uses only the
   system's HTTPS, Keychain and hashes). See [releasing](RELEASING.md#publish).
-- [ ] Privacy policy, terms and support pages reachable over https (also needed for the Google consent
-  screen).
+- [ ] **Publish the privacy policy, terms and support pages** over https (also needed for the Google consent screen). The policy names OpenAI, AWS
+  and Google, what is sent to each, how long it is kept, how to delete the account and how to withdraw the consent to cloud analysis.
+
+### Left from the App Review audit of 2026-12-24
+
+Already done in the code: account deletion, Sign in with Apple, the privacy manifest, consent to cloud analysis only by the learner's own
+switch, sync reports for operators only, no test switches in a release build, YouTube import withdrawn. Still to do:
+
+- [ ] **Choose and set a replacement for the starter book *Mały Książę*** (`saint-exupery-maly-ksiaze`). Wolne Lektury itself marks this work as under
+  copyright. The owner chooses a book whose text, translation and recording are all under a confirmed free licence; then change
+  `DefaultFreeLibraryBooks` in `OperatorStack.cs`, `GuidedTour.swift`, `GuidedTour.kt` and `BookLibraryMetadata.json`, move the tour to it and
+  deploy. Why: guideline 5.2.1, and it is the first book everyone sees.
+- [ ] **Link the privacy policy, terms and support in Settings** of both apps, not only on the Premium screen. Why: guideline 5.1.1(i) asks for
+  the policy inside the app.
+- [ ] **Say before the upload of own files that audio and text go to our server**, how long they are kept, and that the learner needs the right to
+  them. The iOS screen (`CloudAlignmentView.swift`) has only a footnote about 30 days. Why: guideline 5.1.1.
+- [ ] **Show the licence and attribution on every catalog book**, prepared books included, and ask Wolne Lektury in writing about a paid app and
+  synchronized versions. Why: guideline 5.2.1 and the [rules of use](https://wolnelektury.pl/info/zasady-wykorzystania/).
+- [ ] **Finish the Premium screen texts:** "7 days free, then <price> a year" instead of only the number of days, a retry button when the
+  products do not load, and a way to manage the subscription from the account deletion dialog. Why: guideline 3.1.2(c).
+- [ ] **Take the first interface language from the device** when it is Russian, English or Polish; now the app always starts in Russian. State in the
+  store description that translations are into Russian only. Why: the reviewer will probably not read Russian (guidelines 2.1, 2.3).
+- [ ] **Add a licences screen on iOS** with the MIT notice of ZIPFoundation (`docs/THIRD_PARTY_NOTICES.md`). Why: the licence asks for it.
+- [ ] **Check whether the counters of requests and books are usage data** for the App Store privacy answers. The manifest does not declare
+  "Product Interaction" or "Other Usage Data"; if they are, add them to both.
+- [ ] **Prepare the review access and Review Notes:** a demo account that signs in from an unfamiliar place, or a tested other way in; why
+  Premium needs an account (limits and Premium follow the account across devices); that AI answers come from OpenAI. Have the backend
+  deployed and on the paid AWS plan, and the API limits raised, before submitting. Why: guideline 2.1 requires a working backend and full access.
+- [ ] **Submit the first subscription together with the app version.** Why: Apple reviews the first subscription only with a new version.
+- [ ] **Declare the trader status for the EU (DSA)** in App Store Connect and decide which address, phone and email to show. Why: subscriptions
+  sold in the EU need it, and a trader's contacts are public on the app page.
+- [ ] **Check by hand what the tests do not cover:** on iOS "Report a sync issue" is visible to an operator and hidden from others; saving the
+  Cloud Control settings form in a browser keeps the `apple…` and `googlePlay…` settings.
 
 ## Premium purchases
 

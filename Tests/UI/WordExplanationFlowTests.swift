@@ -29,6 +29,7 @@ final class WordExplanationFlowTests: XCTestCase {
         if !word.isHittable { app.swipeDown() }
         word.tap()
         XCTAssertFalse(app.staticTexts["Простыми словами"].exists)
+        word.waitUntilStill()
         word.tap()
         XCTAssertTrue(app.staticTexts["Простыми словами"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["learn.translation"].label, "добрый день")

@@ -79,7 +79,7 @@ fun FeedbackContent(
     ) {
         if (!signedIn) {
             Text(
-                stringResource(R.string.sign_in_with_google_to_send_feedback_the_answer_comes_to),
+                stringResource(R.string.sign_in_to_send_feedback_the_answer_comes_to_your_account),
                 Modifier.testTag("feedback.sign-in"),
             )
             signIn()
