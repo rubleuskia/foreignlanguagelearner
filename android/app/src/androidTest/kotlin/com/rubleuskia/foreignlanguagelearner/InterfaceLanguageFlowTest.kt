@@ -16,6 +16,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import javax.inject.Inject
 
 /**
  * `Tests/UI/InterfaceLanguageFlowTests.swift`: Russian by default, then English and Polish chosen in Settings
@@ -29,6 +30,9 @@ class InterfaceLanguageFlowTest {
 
     @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
+
+    @Inject
+    lateinit var bootstrap: AppBootstrap
 
     private var scenario: ActivityScenario<MainActivity>? = null
 
@@ -68,5 +72,14 @@ class InterfaceLanguageFlowTest {
         compose.assertNoTag("tab.practice")
         compose.awaitTag("tab.dictionary").performClick()
         compose.awaitTag("dictionary.repeat")
+    }
+
+    /** R3-AND1-06: a restored backup stores its language past Settings, and the open screen kept the old one. */
+    @Test
+    fun aLanguageStoredOutsideSettingsIsAppliedAtOnce() {
+        scenario = UiTestLaunch.launch(UiTestFixtures.RUSSIAN_UI)
+        compose.awaitText("Библиотека")
+        bootstrap.storeInterfaceLanguage("pl")
+        compose.awaitText("Biblioteka")
     }
 }
