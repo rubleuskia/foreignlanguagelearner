@@ -443,6 +443,7 @@
 "Raw ZIP must contain 1–100 supported audio files." = "ZIP bez manifestu musi zawierać od 1 do 100 plików audio w obsługiwanych formatach.";
 "Extracted ZIP content exceeds 8 GiB." = "Zawartość ZIP po rozpakowaniu przekracza 8 GiB.";
 "Not enough free storage for this book plus the 256 MiB safety reserve." = "Za mało wolnego miejsca na tę książkę. Dodatkowe 256 MiB musi pozostać w rezerwie.";
+"The files could not be read or saved. Check the free space on the device and choose the files again." = "Nie udało się odczytać lub zapisać plików. Sprawdź wolne miejsce na urządzeniu i wybierz pliki ponownie.";
 "Symbolic links are not allowed in book archives." = "Archiwum książki nie może zawierać dowiązań symbolicznych.";
 "Archive contains duplicate or case/NFC-colliding paths." = "Archiwum zawiera powtórzone ścieżki plików lub ścieżki różniące się tylko wielkością liter albo zapisem znaków.";
 "Archive path is both a file and directory." = "Ta sama ścieżka w archiwum oznacza plik i folder.";

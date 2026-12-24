@@ -25,11 +25,9 @@ import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransaction
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.model.iosString
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingTextSource
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
@@ -92,7 +90,7 @@ class BookImportService(
     /** Stage independent resources through the same checked prepare/commit path as ZIP books. */
     @Throws(BookImportException::class)
     suspend fun previewFiles(audio: ImportSource?, text: ImportSource?): Preview = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             if (audio == null && text == null) throw BookImportException("Choose text or audio to start.")
             val id = UUID.randomUUID()
             val root = paths.openStaging(id)
@@ -151,7 +149,7 @@ class BookImportService(
 
     @Throws(BookImportException::class)
     suspend fun previewArchive(source: ImportSource): Preview = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val size = source.size
             if (size != null && (size <= 0 || size > limits.maximumArchiveBytes)) {
                 throw BookImportException("ZIP must be nonempty and no larger than 4 GiB.")
@@ -196,13 +194,13 @@ class BookImportService(
         externalTranscript: File?,
     ): VocabularyImportPreview =
         lock.withLock {
-            withContext(Dispatchers.IO) {
+            withImportFiles {
                 val root = paths.staging(preview.id)
                 val file = externalTranscript
                     ?: (transcriptPath ?: preview.selectedTranscript)?.let {
                         File(File(root, CANDIDATES_DIRECTORY), BookArchiveValidation.candidateName(it))
                     }
-                    ?: return@withContext VocabularyImportPreview.combined(emptyList())
+                    ?: return@withImportFiles VocabularyImportPreview.combined(emptyList())
                 val book = File(root, BOOK_DIRECTORY)
                 val values = mutableListOf(cachedVocabulary(file, "txt"))
                 for (track in preview.tracks) {
@@ -214,7 +212,7 @@ class BookImportService(
 
     @Throws(BookImportException::class)
     suspend fun vocabularyPreview(prepared: Prepared): VocabularyImportPreview = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val values = mutableListOf<VocabularyImportPreview>()
             if (prepared.transcriptFilename.isNotEmpty()) {
                 values += cachedVocabulary(File(prepared.stagedBookDirectory, prepared.transcriptFilename), "txt")
@@ -264,7 +262,7 @@ class BookImportService(
         coverData: ByteArray? = null,
         useArchiveCover: Boolean = true,
     ): Prepared = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val cleanTitle = title.trim()
             if (cleanTitle.isEmpty() || SwiftText.scalarCount(cleanTitle) > BookManifestValidator.MAXIMUM_TITLE_SCALARS) {
                 throw BookImportException("Book title must contain 1–500 Unicode scalars.")
@@ -388,7 +386,7 @@ class BookImportService(
     /** Writes the `prepared` journal, then moves `book/` to `Library/<item>/`; the caller inserts the record next. */
     @Throws(BookImportException::class)
     suspend fun movePreparedToLibrary(prepared: Prepared) = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             coroutineContext.ensureActive()
             val final = paths.bookDirectory(prepared.itemID)
             if (final.exists()) throw BookImportException("Import destination already exists.")
@@ -401,7 +399,7 @@ class BookImportService(
     }
 
     suspend fun complete(prepared: Prepared) = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             runCatching {
                 JournalFiles.write(
                     paths.importJournal(prepared.transactionID),
@@ -417,7 +415,7 @@ class BookImportService(
      * checked files can be added again.
      */
     suspend fun returnToStaging(prepared: Prepared) = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val final = paths.bookDirectory(prepared.itemID)
             if (final.exists()) LibraryFileTransactionService.move(final, prepared.stagedBookDirectory)
             paths.importJournal(prepared.transactionID).delete()
@@ -425,11 +423,11 @@ class BookImportService(
     }
 
     suspend fun rollback(prepared: Prepared) = lock.withLock {
-        withContext(Dispatchers.IO) { cleanup(prepared.transactionID, removeFinal = true, itemID = prepared.itemID) }
+        withImportFiles { cleanup(prepared.transactionID, removeFinal = true, itemID = prepared.itemID) }
     }
 
     suspend fun cancel(preview: Preview) = lock.withLock {
-        withContext(Dispatchers.IO) { cleanup(preview.id, removeFinal = false, itemID = preview.itemID) }
+        withImportFiles { cleanup(preview.id, removeFinal = false, itemID = preview.itemID) }
     }
 
     private fun cleanup(transactionID: UUID, removeFinal: Boolean, itemID: UUID) {

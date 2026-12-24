@@ -998,6 +998,7 @@
     <string name="the_exam_catalog_uses_an_unsupported_format">Katalog egzaminów ma nieobsługiwany format.</string>
     <string name="the_file_is_damaged_download_the_book_again">Plik jest uszkodzony. Pobierz książkę ponownie.</string>
     <string name="the_file_is_not_a_zip_archive">Plik nie jest archiwum ZIP.</string>
+    <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Nie udało się odczytać lub zapisać plików. Sprawdź wolne miejsce na urządzeniu i wybierz pliki ponownie.</string>
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Sesja Google wygasła. Zaloguj się ponownie, aby przywrócić pełną bibliotekę.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
     <string name="the_media_has_no_valid_duration">Plik multimedialny ma nieprawidłowy czas trwania.</string>

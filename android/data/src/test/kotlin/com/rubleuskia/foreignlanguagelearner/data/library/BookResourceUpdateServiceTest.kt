@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.data.library
 
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
@@ -23,6 +25,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.IOException
 
 /** What an update of an existing book may touch, and what a refused update leaves for the next attempt. */
 @RunWith(RobolectricTestRunner::class)
@@ -134,5 +137,20 @@ class BookResourceUpdateServiceTest {
         val outcome = importer.commitNew(decision, hasText = true)
         assertTrue(paths.bookDirectory(outcome.item.id).exists())
         assertTrue(paths.importStaging.listFiles().orEmpty().isEmpty())
+    }
+
+    /** The reason of the system names an internal path; the user gets a sentence with a translation instead. */
+    @Test fun aFailureOfTheFileSystemIsReportedWithoutPaths() = runBlocking {
+        val decision = decision(service.previewFiles(null, source("story.txt", "Another text.")))
+        paths.importJournals.deleteRecursively()
+        paths.importJournals.writeText("a file where the folder belongs")
+        val failure = runCatching { importer.commitNew(decision, hasText = true) }.exceptionOrNull()
+        assertEquals(
+            LocalizableMessage(
+                "The files could not be read or saved. Check the free space on the device and choose the files again.",
+            ),
+            failure?.localizableMessage,
+        )
+        assertTrue(failure?.cause is IOException)
     }
 }

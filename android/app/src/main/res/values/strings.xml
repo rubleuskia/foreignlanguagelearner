@@ -998,6 +998,7 @@
     <string name="the_exam_catalog_uses_an_unsupported_format">Каталог экзаменов в неподдерживаемом формате.</string>
     <string name="the_file_is_damaged_download_the_book_again">Файл повреждён. Скачайте книгу ещё раз.</string>
     <string name="the_file_is_not_a_zip_archive">Файл не является ZIP-архивом.</string>
+    <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Не удалось прочитать или сохранить файлы. Проверьте свободное место на устройстве и выберите файлы ещё раз.</string>
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Сессия Google закончилась. Войдите снова, чтобы вернуть полную библиотеку.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">После отметки текста прочитанным язык книги менять нельзя.</string>
     <string name="the_media_has_no_valid_duration">У медиафайла неверная длительность.</string>

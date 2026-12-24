@@ -15,7 +15,6 @@ import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateServ
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -203,7 +202,7 @@ class LibraryBookImporter(
         language: String,
         reviewedFingerprint: String?,
         partMinutes: Int?,
-    ): LearningItemEntity = withContext(Dispatchers.IO) {
+    ): LearningItemEntity = withImportFiles {
         val languageCode = VocabularyTokenizer.language(language)
         val latest = transcriptPreview(transcript)
         if (latest.fingerprint != reviewedFingerprint) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
@@ -259,7 +258,7 @@ class LibraryBookImporter(
 
     /** The words of a transcript about to be imported through the legacy path. */
     @Throws(BookImportException::class)
-    suspend fun transcriptPreview(transcript: ImportSource): VocabularyImportPreview = withContext(Dispatchers.IO) {
+    suspend fun transcriptPreview(transcript: ImportSource): VocabularyImportPreview = withImportFiles {
         val copy = tempCopy(transcript)
         try {
             VocabularyImportPreview.of(TranscriptParser.parse(readUtf8(copy), transcript.extension).text)

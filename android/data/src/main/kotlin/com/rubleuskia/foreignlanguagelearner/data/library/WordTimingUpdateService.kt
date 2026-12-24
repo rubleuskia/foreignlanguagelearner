@@ -21,9 +21,8 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.extractData
 import com.rubleuskia.foreignlanguagelearner.data.importing.importChecked
 import com.rubleuskia.foreignlanguagelearner.data.importing.openArchive
 import com.rubleuskia.foreignlanguagelearner.data.importing.pathExtension
+import com.rubleuskia.foreignlanguagelearner.data.importing.withImportFiles
 import com.rubleuskia.foreignlanguagelearner.data.model.iosString
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -42,7 +41,7 @@ class WordTimingUpdateService(
     /** The sidecars written under `word-timing-updates/<id>/`, not yet referenced by the book. */
     private class Prepared(val directory: File, val filenames: Map<String, String>)
 
-    suspend fun update(itemID: UUID, source: ImportSource): Result = withContext(Dispatchers.IO) {
+    suspend fun update(itemID: UUID, source: ImportSource): Result = withImportFiles {
         val item = database.learningItems().get(itemID) ?: throw BookImportException("The book is no longer in the library.")
         val staging = paths.openStaging(UUID.randomUUID())
         try {

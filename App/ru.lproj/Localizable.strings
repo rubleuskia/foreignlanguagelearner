@@ -443,6 +443,7 @@
 "Raw ZIP must contain 1–100 supported audio files." = "В ZIP без манифеста должно быть от 1 до 100 аудиофайлов поддерживаемых форматов.";
 "Extracted ZIP content exceeds 8 GiB." = "Содержимое ZIP после распаковки больше 8 ГиБ.";
 "Not enough free storage for this book plus the 256 MiB safety reserve." = "Для книги не хватает свободного места. Ещё 256 МиБ должны остаться в запасе.";
+"The files could not be read or saved. Check the free space on the device and choose the files again." = "Не удалось прочитать или сохранить файлы. Проверьте свободное место на устройстве и выберите файлы ещё раз.";
 "Symbolic links are not allowed in book archives." = "В архиве книги не должно быть символических ссылок.";
 "Archive contains duplicate or case/NFC-colliding paths." = "В архиве повторяются пути или есть пути, которые отличаются только регистром или формой символов.";
 "Archive path is both a file and directory." = "Один и тот же путь в архиве означает и файл, и папку.";

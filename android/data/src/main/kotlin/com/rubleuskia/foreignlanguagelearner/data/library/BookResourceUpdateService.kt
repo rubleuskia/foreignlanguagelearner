@@ -17,8 +17,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.importChecked
 import com.rubleuskia.foreignlanguagelearner.data.importing.isSafeRelativePath
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.rubleuskia.foreignlanguagelearner.data.importing.withImportFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -67,7 +66,7 @@ class BookResourceUpdateService(
     @Suppress("ThrowsCount")
     @Throws(BookImportException::class)
     suspend fun validateSynchronization(prepared: BookImportService.Prepared, item: LearningItemEntity) =
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val existing = synchronizationTracks(item)
             if (prepared.tracks.size != existing.size || prepared.tracks.none { it.alignmentStatus.hasTimedTranscript }) {
                 throw BookImportException(
@@ -118,7 +117,7 @@ class BookResourceUpdateService(
         itemID: UUID,
         action: BookResourceAction,
         expectedRevision: String,
-    ): LearningItemEntity = withContext(Dispatchers.IO) {
+    ): LearningItemEntity = withImportFiles {
         val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         // Its words follow the video through the captured cues; `YouTubeTranscriptUpdateService` is the only way to replace them.
         if (item.youtubeVideoID != null) {

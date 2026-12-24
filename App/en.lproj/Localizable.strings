@@ -396,6 +396,7 @@
 "Raw ZIP must contain 1–100 supported audio files." = "Raw ZIP must contain 1–100 supported audio files.";
 "Extracted ZIP content exceeds 8 GiB." = "Extracted ZIP content exceeds 8 GiB.";
 "Not enough free storage for this book plus the 256 MiB safety reserve." = "Not enough free storage for this book plus the 256 MiB safety reserve.";
+"The files could not be read or saved. Check the free space on the device and choose the files again." = "The files could not be read or saved. Check the free space on the device and choose the files again.";
 "Symbolic links are not allowed in book archives." = "Symbolic links are not allowed in book archives.";
 "Archive contains duplicate or case/NFC-colliding paths." = "Archive contains duplicate or case/NFC-colliding paths.";
 "Archive path is both a file and directory." = "Archive path is both a file and directory.";
