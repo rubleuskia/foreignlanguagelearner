@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-24 — [CI compiles the iOS device Release only for iOS changes](decisions/2026-12-24-ios-device-release-is-compiled-only-for-ios-changes.md)
 - 2026-12-24 — [Feedback has its own table, is answered from Cloud Control, and three messages may wait at once](decisions/2026-12-24-feedback-is-answered-in-cloud-control-and-limited-by-a-transactional-set.md)
 - 2026-12-24 — [Alignment workers run on 8 vCPU, four of them at release](decisions/2026-12-24-alignment-workers-run-on-8-vcpu-four-at-release.md)
 - 2026-12-24 — [Listening practice is withdrawn from the interface until it is redesigned](decisions/2026-12-24-listening-practice-is-withdrawn-from-the-interface-until-it-is-redesigned.md)

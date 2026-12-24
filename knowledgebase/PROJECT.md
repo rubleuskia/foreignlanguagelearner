@@ -236,13 +236,13 @@ core comes from `backend/VERSION`; the suffix is the successful main CI run numb
 run identity live in verified annotation metadata. Cloud Control lists/selects these versions and
 keeps old `backend-<run>-<sha>` tags usable for rollback. No tag is moved or manually rewritten.
 
-CI builds test products once, runs all discovered unit tests, and compiles device Release independently.
+CI builds test products once, runs all discovered unit tests, and compiles device Release independently; without iOS changes these macOS jobs are skipped.
 When UI is not selected, simulator boot overlaps compilation and full unit discovery/execution share
 one owned device on the producer, with no separate unit artifact transfer or second runner.
 Only PRs into main that change iOS app inputs or UI scenarios additionally run eight exhaustive UI shards on separate standard arm64 macOS
 runners. Documentation/backend/agent-rule/CI-tooling-only PRs omit UI discovery
 and execution; XCTest products and consumers share their architecture/toolchain. Push/merge
-CI for release tagging omits UI discovery/execution while requiring backend, unit and Release checks. The existing `Build and test` aggregate and
+CI for release tagging omits UI discovery/execution while requiring backend checks and, for iOS changes, unit and Release checks. The existing `Build and test` aggregate and
 full-workflow success remain required for verified main release tags. Main push CI is grouped by
 commit/event so subsequent merges cannot cancel its verification; only superseded PR checks are cancelled. Test products are bound to
 source/Xcode/architecture; per-shard reports expose failures and incomplete coverage. Local reproduction:

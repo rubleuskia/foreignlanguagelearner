@@ -6,7 +6,7 @@ its line here). The rules for an entry are in `AGENTS.md`.
 
 ## Months
 
-- [2026-12](changelog/2026-12.md) — 85 entries
+- [2026-12](changelog/2026-12.md) — 86 entries
 - [2026-11](changelog/2026-11.md) — 52 entries
 - [2026-10](changelog/2026-10.md) — 56 entries
 - [2026-09](changelog/2026-09.md) — 17 entries
