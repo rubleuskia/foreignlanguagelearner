@@ -32,6 +32,16 @@ struct YouTubeReaderView: View {
                     .frame(height: beside ? videoWidth * 9 / 16 : 220)
                     .accessibilityIdentifier("youtube.player")
                 if let error = playback.error { Text(AppLanguage.text(error)).font(.caption).foregroundStyle(.red).padding() }
+                if playback.isUnreachable {
+                    VStack(spacing: 8) {
+                        WholeWords(AppLanguage.text("The video needs an internet connection. The subtitles can be read without it."))
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
+                        Button { playback.retry() } label: { WholeWords(AppLanguage.text("Retry")) }
+                            .nativeSecondaryAction()
+                            .accessibilityIdentifier("youtube.retry")
+                    }
+                    .padding(.horizontal).padding(.vertical, 8)
+                }
                 if playback.autoplayBlocked {
                     Text("Tap Play in the video to continue from your saved position.")
                         .font(.caption).foregroundStyle(.secondary).padding()
@@ -53,6 +63,7 @@ struct YouTubeReaderView: View {
                     Color.clear.frame(height: 0).readerSelectionDock(selection, makePreview: preview(for:))
                 }
         }
+        .background(Theme.background)
         .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {

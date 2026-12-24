@@ -181,6 +181,9 @@
 "Sentence" = "Sentence";
 "Sentence translation" = "Sentence translation";
 
+// YouTube
+"The video needs an internet connection. The subtitles can be read without it." = "The video needs an internet connection. The subtitles can be read without it.";
+
 // Word explanation
 "In simple words" = "In simple words";
 "Here" = "Here";

@@ -1258,6 +1258,7 @@
 "Could not count words: %@" = "Nie udało się policzyć słów: %@";
 "Could not open %@." = "Nie udało się otworzyć „%@”.";
 "YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube nie może odtworzyć tutaj tego filmu (%d). Film może być niedostępny lub nie można go osadzać.";
+"The video needs an internet connection. The subtitles can be read without it." = "Film wymaga połączenia z internetem. Napisy można czytać bez niego.";
 "Could not update reading vocabulary for %@: %@" = "Nie udało się zaktualizować słownictwa z lektury dla „%@”: %@";
 "Could not update reading vocabulary: %@" = "Nie udało się zaktualizować słownictwa z lektury: %@";
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Nie można wznowić starszego niedokończonego treningu: brakuje jego fraz lub są w różnych językach. Zapisane poziomy nauki się nie zmieniły.";
