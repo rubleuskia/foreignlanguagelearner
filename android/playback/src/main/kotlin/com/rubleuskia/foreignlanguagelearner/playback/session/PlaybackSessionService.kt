@@ -15,13 +15,16 @@ import kotlinx.coroutines.cancel
 /**
  * The foreground `mediaPlayback` service that owns the [MediaSession]: the MediaStyle notification, the lock screen
  * and Bluetooth controls with title, book, clip-relative elapsed time and duration, play/pause, seek and ±10 s.
- * Started by the audio session when a controller plays; Media3 moves it to the foreground while the mirrored owner
- * plays and drops the notification when nothing is open.
+ * Started by the audio session when a controller plays. The session is registered with [addSession] as soon as it
+ * is built: Media3 only registers a session on its own when a controller binds or a media button starts the
+ * service, and only a registered session gets the notification manager that posts the notification and moves the
+ * service to the foreground while the mirrored owner plays (and drops the notification when nothing is open).
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackSessionService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var session: MediaSession? = null
+    internal var session: MediaSession? = null
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -48,7 +51,7 @@ class PlaybackSessionService : MediaSessionService() {
                 ),
             )
         }
-        session = builder.build()
+        session = builder.build().also(::addSession)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
