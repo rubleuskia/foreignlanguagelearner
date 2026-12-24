@@ -30,13 +30,14 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-24 — [Every date in a backup or dictionary file is rounded to the nearest millisecond on both platforms](decisions/2026-12-24-backup-dates-are-rounded-to-the-millisecond.md)
 - 2026-12-24 — [Deleting an account removes the sign-in last and keeps the used limits under a hash](decisions/2026-12-24-deleting-an-account-removes-the-sign-in-last-and-keeps-the-used-limits.md)
 - 2026-12-24 — [CI compiles the iOS device Release only for iOS changes](decisions/2026-12-24-ios-device-release-is-compiled-only-for-ios-changes.md)
 - 2026-12-24 — [Feedback has its own table, is answered from Cloud Control, and three messages may wait at once](decisions/2026-12-24-feedback-is-answered-in-cloud-control-and-limited-by-a-transactional-set.md)
 - 2026-12-24 — [Alignment workers run on 8 vCPU, four of them at release](decisions/2026-12-24-alignment-workers-run-on-8-vcpu-four-at-release.md)
 - 2026-12-24 — [Listening practice is withdrawn from the interface until it is redesigned](decisions/2026-12-24-listening-practice-is-withdrawn-from-the-interface-until-it-is-redesigned.md)
 - 2026-12-24 — [The backup fingerprint identifies a book's audio by file size, not by decoded duration](decisions/2026-12-24-backup-fingerprint-identifies-audio-by-file-size-not-decoded-duration.md)
-- 2026-12-24 — [Backup identity of activity events is compared at millisecond precision on both platforms](decisions/2026-12-24-activity-events-are-the-same-event-at-millisecond-precision.md)
+- 2026-12-24 — [Backup identity of activity events is compared at millisecond precision on both platforms](decisions/2026-12-24-activity-events-are-the-same-event-at-millisecond-precision.md) — superseded by the 2026-12-24 decision on rounded backup dates
 - 2026-12-23 — [Google Play purchases follow the App Store rules; the backend acknowledges them](decisions/2026-12-23-google-play-purchases-follow-the-app-store-rules.md)
 - 2026-12-23 — [Project knowledge is split for agents: a thin AGENTS.md, one file per decision, one changelog file per month, indexes](decisions/2026-12-23-project-knowledge-is-split-for-agents.md)
 - 2026-12-23 — [Parallel text: the mode is remembered per book, the options per device; questions have a daily quota](decisions/2026-12-23-parallel-text-the-mode-is-remembered-per-book-the-options.md)

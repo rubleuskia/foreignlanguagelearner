@@ -1,7 +1,8 @@
 ---
 title: "Backup identity of activity events is compared at millisecond precision on both platforms"
 date: 2026-12-24
-status: accepted
+status: superseded
+superseded_by: 2026-12-24-backup-dates-are-rounded-to-the-millisecond.md
 ---
 
 # Backup identity of activity events is compared at millisecond precision on both platforms
