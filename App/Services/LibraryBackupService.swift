@@ -165,13 +165,15 @@ enum LibraryBackupError: LocalizedError {
         }
         let languages = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0.sourceLanguageCode) })
         let savedRound = LearningRoundCheckpoint.load(defaults: defaults)
-        let round = savedRound.flatMap { LearningRoundCheckpoint.validated($0, languagesByID: languages) }
+        // Without its deleted phrases a round may have no answers left, and such a round is not saved anywhere.
+        func resumable(_ round: LearningRoundState) -> LearningRoundState? {
+            LearningRoundCheckpoint.validated(round, languagesByID: languages).flatMap { $0.canResume ? $0 : nil }
+        }
+        let round = savedRound.flatMap(resumable)
         var document = LibraryBackupDocument(format: format, schemaVersion: 1, exportedAt: .now,
             dictionary: dictionary.data, books: books, settings: .init(defaults: defaults), round: round,
             wordExplanations: try WordExplanationCache.backupRecords(at: cacheURL))
-        document.rounds = LearningRoundCheckpoint.all(defaults: defaults).compactMapValues {
-            LearningRoundCheckpoint.validated($0, languagesByID: languages)
-        }
+        document.rounds = LearningRoundCheckpoint.all(defaults: defaults).compactMapValues(resumable)
         if let legacy = round, let code = legacy.sourceLanguage {
             document.rounds?[code] = legacy
         }

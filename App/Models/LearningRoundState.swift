@@ -32,7 +32,7 @@ struct LearningRoundState: Codable, Equatable, Sendable {
     var initialLevels: [UUID: Int]? = nil
     private(set) var wrongAttemptsByEntry: [UUID: Int]? = nil
     let selection: LearningRoundSelection
-    let selectedIDs: [UUID]
+    private(set) var selectedIDs: [UUID]
     private(set) var pendingIDs: [UUID]
     private(set) var completedIDs: [UUID]
     private(set) var skippedIDs: [UUID]
@@ -91,6 +91,19 @@ struct LearningRoundState: Codable, Equatable, Sendable {
 
     mutating func renewPresentation() {
         currentPresentationID = UUID()
+    }
+
+    /// The round as if the phrases outside `ids` had never been in it.
+    func keeping(_ ids: Set<UUID>) -> LearningRoundState {
+        var result = self
+        result.selectedIDs.removeAll { !ids.contains($0) }
+        result.pendingIDs.removeAll { !ids.contains($0) }
+        result.completedIDs.removeAll { !ids.contains($0) }
+        result.skippedIDs.removeAll { !ids.contains($0) }
+        result.initialLevels = initialLevels?.filter { ids.contains($0.key) }
+        result.wrongAttemptsByEntry = wrongAttemptsByEntry?.filter { ids.contains($0.key) }
+        result.wrongAttemptCount -= (wrongAttemptsByEntry ?? [:]).filter { !ids.contains($0.key) }.values.reduce(0, +)
+        return result
     }
 
     var hasValidPartition: Bool {
@@ -344,14 +357,13 @@ enum LearningRoundCheckpoint {
         validated(round, languagesByID: Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0.sourceLanguageCode) }))
     }
 
+    /// A round goes on without the phrases deleted from the dictionary, while there is something left to ask.
     static func validated(_ round: LearningRoundState, languagesByID: [UUID: String]) -> LearningRoundState? {
         guard round.canResume else { return nil }
-        let referenced = round.selectedIDs.compactMap { languagesByID[$0] }
-        let languages = Set(referenced.map(SourceLanguage.canonical))
-        guard referenced.count == round.selectedIDs.count, languages.count == 1,
-              let language = languages.first,
+        var result = round.keeping(Set(languagesByID.keys))
+        let languages = Set(result.selectedIDs.compactMap { languagesByID[$0] }.map(SourceLanguage.canonical))
+        guard !result.pendingIDs.isEmpty, languages.count == 1, let language = languages.first,
               round.sourceLanguage == nil || round.sourceLanguage == language else { return nil }
-        var result = round
         result.sourceLanguage = language
         return result
     }
