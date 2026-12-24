@@ -11,11 +11,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -309,6 +311,34 @@ class LearningSessionScreenTest {
         compose.assertNoBrokenWords()
     }
 
+    /** R4-IOS2-03: on a phone on its side the answers lay over a new phrase, which could be marked known unseen. */
+    @Test
+    @Config(qualifiers = "ru-w891dp-h300dp-land")
+    fun onAPhoneOnItsSideTheActionsDoNotCoverTheCard() {
+        services.insert(services.phrase("ulica", "улица", level = 1))
+        startRound()
+        awaitTag("learn.preview-known")
+        val phrase = compose.onNodeWithTag("learn.original").getUnclippedBoundsInRoot()
+        assertTrue(
+            "The phrase ends at ${phrase.bottom}",
+            phrase.bottom <= compose.onRoot().getUnclippedBoundsInRoot().bottom,
+        )
+        for (tag in listOf("learn.preview-known", "learn.preview-learn")) {
+            val action = compose.onNodeWithTag(tag).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("$tag at $action covers $phrase", action.left >= phrase.right || action.top >= phrase.bottom)
+        }
+        compose.onNodeWithTag("learn.preview-learn").performClick()
+        awaitTag("learn.check")
+        compose.onNodeWithTag("learn.check").performClick()
+        awaitTag("learn.wrong")
+        val original = compose.onNodeWithTag("learn.original").getUnclippedBoundsInRoot()
+        val wrong = compose.onNodeWithTag("learn.wrong").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val right = compose.onNodeWithTag("learn.right").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("$wrong covers $original", wrong.left >= original.right || wrong.top >= original.bottom)
+        assertTrue("$right covers $original", right.left >= original.right || right.top >= original.bottom)
+        compose.assertNoBrokenWords()
+    }
+
     private fun savedAnswers(): Int = runBlocking { services.history.all().size }
 
     private fun centerOf(tag: String): Offset = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
@@ -326,7 +356,7 @@ class LearningSessionScreenTest {
     private fun startRound(close: () -> Unit = {}) {
         show(LearningSessionViewModel(services, RecordingPracticeAudio(), null, now = { now }), close = close)
         awaitTag("learn.start")
-        compose.onNodeWithTag("learn.start").performClick()
+        compose.onNodeWithTag("learn.start").performScrollTo().performClick()
     }
 
     /** `learn.edit-audio` on a revealed card opens the boundary editor after the card's clip stops (PAR-17). */
