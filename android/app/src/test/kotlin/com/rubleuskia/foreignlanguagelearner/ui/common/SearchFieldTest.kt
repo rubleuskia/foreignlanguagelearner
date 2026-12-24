@@ -35,6 +35,8 @@ class SearchFieldTest {
         }
         assertTrue("a text field", info.inputType and InputType.TYPE_CLASS_TEXT != 0)
         assertEquals(0, info.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        // Gboard replaces words unless this flag is set too.
+        assertTrue("no suggestions", info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
     }
 
     private fun View.descendants(): Sequence<View> = sequence {
