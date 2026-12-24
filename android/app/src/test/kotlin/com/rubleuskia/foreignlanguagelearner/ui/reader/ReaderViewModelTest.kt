@@ -74,6 +74,8 @@ class ReaderViewModelTest {
     private lateinit var paths: LibraryPaths
     private lateinit var vocabulary: ReadingVocabularyStore
     private lateinit var environment: ReaderEnvironment
+    private lateinit var autoTranslation: BookAutoTranslationCoordinator
+    private var profileOpen = true
     private val player = ReaderFakePlayer()
     private val listening = mutableListOf<String>()
     private val itemID = UUID.randomUUID()
@@ -89,7 +91,7 @@ class ReaderViewModelTest {
         val store = PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("settings.preferences_pb") }
         val settings = DeviceSettings(store)
         val repository = LibraryRepository(database, paths)
-        val autoTranslation = BookAutoTranslationCoordinator(
+        autoTranslation = BookAutoTranslationCoordinator(
             database,
             vocabulary,
             { throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION) },
@@ -102,7 +104,8 @@ class ReaderViewModelTest {
             override val vocabulary: ReadingVocabularyStore get() = this@ReaderViewModelTest.vocabulary
             override val settings: DeviceSettings = settings
             override val readingProgress = ReadingProgressStore { database }
-            override val autoTranslation: BookAutoTranslationCoordinator = autoTranslation
+            override val autoTranslation: BookAutoTranslationCoordinator
+                get() = if (profileOpen) this@ReaderViewModelTest.autoTranslation else error("No profile is open")
             override val questions: SentenceQuestionGateway = UnavailableSentenceQuestionGateway
             override val wordTimings = WordTimingUpdateService(database, paths)
             override val io: CoroutineDispatcher = dispatcher
@@ -379,6 +382,20 @@ class ReaderViewModelTest {
             saved?.readingCharacterOffset == 42 && saved.lastTrackID == "t2" && saved.lastPosition > 0
         }
         assertEquals("stop", listening.last())
+    }
+
+    /** Signing out with a book open closes the profile first; the reader still closes the coordinator it opened. */
+    @Test
+    fun closingAfterTheProfileIsGoneClosesTheCoordinatorOfTheOpenedBook() {
+        seedTextOnly()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.setParallelTextMode(ParallelTextMode.UNDER)
+        awaitUntil(dispatcher) { autoTranslation.state.value.mode == ParallelTextMode.UNDER }
+        profileOpen = false
+        model.onCleared()
+        settle(dispatcher)
+        assertEquals(ParallelTextMode.OFF, autoTranslation.state.value.mode)
     }
 
     @Test

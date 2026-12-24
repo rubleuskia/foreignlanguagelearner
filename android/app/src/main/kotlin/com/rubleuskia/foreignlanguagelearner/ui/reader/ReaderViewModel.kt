@@ -77,7 +77,9 @@ class ReaderViewModel @Inject constructor(
     val itemID: UUID = UUID.fromString(handle.toRoute<Route.Reader>().itemID)
 
     private val controller = players.bookController(mediaLocator)
-    private val autoTranslation: BookAutoTranslationCoordinator get() = environment.autoTranslation
+
+    /** Held, not looked up again: the profile may be closed or switched by the time [onCleared] closes it. */
+    private val autoTranslation: BookAutoTranslationCoordinator = environment.autoTranslation
     private val local = MutableStateFlow(Local())
     private val document = MutableStateFlow<TranscriptDocument?>(null)
     private val textIndex = MutableStateFlow<Pair<String, VocabularyTextIndex>?>(null)

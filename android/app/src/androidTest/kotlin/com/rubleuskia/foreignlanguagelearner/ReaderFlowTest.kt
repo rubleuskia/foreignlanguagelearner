@@ -3,7 +3,6 @@ package com.rubleuskia.foreignlanguagelearner
 import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -11,7 +10,6 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -81,8 +79,7 @@ class ReaderFlowTest {
         compose.assertNoTag("tab.library")
 
         // A tap on the text selects the word under the finger and shows the dock (the pager also holds the next page).
-        compose.onAllNodes(hasTestTag("reader.transcript"), useUnmergedTree = true)[0]
-            .performTouchInput { click(center) }
+        compose.tapFirstLineOfTheText()
         compose.awaitTag("reader.selection.dock")
         compose.awaitTag("reader.selection.text").assertExists()
         // The dock takes the player's place under the text instead of covering the selection or the player.
@@ -117,8 +114,7 @@ class ReaderFlowTest {
         compose.awaitTag("book.detail")
         compose.awaitTag("book.continue").performClick()
         compose.awaitTag("reader.transcript")
-        compose.onAllNodes(hasTestTag("reader.transcript"), useUnmergedTree = true)[0]
-            .performTouchInput { click(center) }
+        compose.tapFirstLineOfTheText()
         // A guest without cloud analysis saves the phrase without a contextual translation: the toast offers the help.
         compose.awaitTag("reader.selection.add").performClick()
         compose.awaitTag("reader.toast.settings").performClick()
