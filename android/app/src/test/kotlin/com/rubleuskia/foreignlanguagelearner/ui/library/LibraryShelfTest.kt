@@ -1,0 +1,114 @@
+package com.rubleuskia.foreignlanguagelearner.ui.library
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
+import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
+import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.UUID
+import kotlin.math.abs
+
+/** The shelf pieces that do not need the view model: the filter chips, a book row, the metadata line. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "pl-rPL-w411dp-h891dp-xxhdpi")
+class LibraryShelfTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private fun book(title: String, youtube: String? = null) = LearningItemEntity(
+        id = UUID.randomUUID(),
+        title = title,
+        mediaKind = if (youtube != null) "video" else "text",
+        mediaFilename = "",
+        transcriptFilename = "text.txt",
+        duration = if (youtube != null) 300.0 else 0.0,
+        sourceLanguageCode = "pl",
+        youtubeVideoID = youtube,
+    )
+
+    @Test
+    fun thePolishAllBooksChipStaysOnOneLine() {
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { LibraryFilterRow(LibraryFilter.ALL, onSelect = {}) }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        val node = compose.onNodeWithText("Wszystkie książki", useUnmergedTree = true).fetchSemanticsNode()
+        checkNotNull(node.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
+        assertEquals(1, layouts.single().lineCount)
+    }
+
+    @Test
+    fun theDeleteIconStaysHiddenBehindAnUnswipedRow() {
+        val item = book("Lalka")
+        var error = Color.Unspecified
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                error = MaterialTheme.colorScheme.error
+                BookRow(
+                    item = item,
+                    directory = File("missing"),
+                    phraseCount = 0,
+                    vocabulary = ReadingVocabularyState(),
+                    onOpen = {},
+                    onDelete = {},
+                    onRebuildVocabulary = {},
+                    onUpdate = {},
+                    onFiles = {},
+                )
+            }
+        }
+        // Robolectric cannot capture the window (`captureToImage` waits for a draw that never comes), so the
+        // activity's view hierarchy is drawn into a bitmap by hand.
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { view.draw(Canvas(bitmap)) }
+        val bounds = compose.onNodeWithTag("library.row.${item.id}").fetchSemanticsNode().boundsInWindow
+        var tinted = 0
+        var opaque = 0
+        for (x in bounds.left.toInt() until bounds.right.toInt()) {
+            for (y in bounds.top.toInt() until bounds.bottom.toInt()) {
+                val pixel = Color(bitmap.getPixel(x, y))
+                if (pixel.alpha > 0f) opaque += 1
+                if (pixel.near(error)) tinted += 1
+            }
+        }
+        assertTrue("the row was drawn", opaque > 0)
+        assertEquals("pixels in the delete colour", 0, tinted)
+    }
+
+    @Test
+    fun aCapturedVideoCarriesTheYouTubeLabelAndATextBookDoesNot() {
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                BookMetadataLine(book("Wideo", youtube = "abc"))
+                BookMetadataLine(book("Lalka"))
+            }
+        }
+        assertEquals(1, compose.onAllNodes(hasText("YouTube")).fetchSemanticsNodes().size)
+        compose.onNodeWithTag("book.youtube-badge", useUnmergedTree = true).assertExists()
+        assertTrue(compose.onAllNodes(hasText("5:00", substring = true)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    private fun Color.near(other: Color): Boolean =
+        abs(red - other.red) < TOLERANCE && abs(green - other.green) < TOLERANCE && abs(blue - other.blue) < TOLERANCE
+}
+
+private const val TOLERANCE = 0.05f
