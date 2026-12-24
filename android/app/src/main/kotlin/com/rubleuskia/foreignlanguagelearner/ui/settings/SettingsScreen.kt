@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,8 +40,9 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.settings.InterfaceLanguage
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountSection
-import com.rubleuskia.foreignlanguagelearner.ui.account.AccountUiState
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
+import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.practice.PracticeSettingsSection
 
 /** Language names are endonyms and stay untranslated, as in the iOS Settings screen. */
@@ -81,9 +86,41 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         SectionDivider()
         AccessibilitySection(reader.differentiateWithoutColor, onToggle = viewModel::setDifferentiateWithoutColor)
         SectionDivider()
-        ContextualTranslationSection(account, cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
+        ContextualTranslationSection(cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
         SectionDivider()
         PracticeSettingsSection()
+        SectionDivider()
+        val context = LocalContext.current
+        val exportLogs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(LOGS_MIME)) { uri ->
+            if (uri != null) viewModel.exportLogs(context.contentResolver, uri)
+        }
+        DiagnosticsSection(onExport = { exportLogs.launch(LOGS_FILE_NAME) })
+    }
+    val exportError by viewModel.exportError.collectAsStateWithLifecycle()
+    MessageAlert(
+        stringResource(R.string.could_not_export_logs),
+        localizedMessage(exportError),
+        onDismiss = viewModel::clearExportError,
+    )
+}
+
+/** `ExportLogsButton`: the name the save sheet proposes and the type of the document. */
+private const val LOGS_FILE_NAME = "language-learner-logs.json"
+private const val LOGS_MIME = "application/json"
+
+/** "Diagnostics" with `ExportLogsButton`: the contextual-translation log as a JSON document the user saves anywhere. */
+@Composable
+fun DiagnosticsSection(onExport: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.diagnostics),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        TextButton(onClick = onExport, modifier = Modifier.testTag("diagnostics.export-logs")) {
+            Icon(Icons.Filled.Share, contentDescription = null)
+            Text(stringResource(R.string.export_logs), Modifier.padding(start = 8.dp))
+        }
     }
 }
 
@@ -244,17 +281,15 @@ private fun InterfaceLanguageSection(selected: String, onSelect: (String) -> Uni
 }
 
 /**
- * "Enable cloud analysis" with the consent sentence of iOS. The switch needs a signed-in account: requests go
- * through the account's cloud session, so the guest sees it disabled with the explanation.
+ * "Enable cloud analysis" with the consent sentence of iOS, which asks the guest to sign in. The switch itself is
+ * always enabled, as the iOS toggle: the choice is a device setting, kept for when an account is signed in.
  */
 @Composable
 fun ContextualTranslationSection(
-    account: AccountUiState,
     enabled: Boolean,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val available = !account.profile.isGuest && !account.busy
     Column(modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.contextual_translation),
@@ -266,7 +301,6 @@ fun ContextualTranslationSection(
             checked = enabled,
             onToggle = onToggle,
             tag = "settings.cloud-analysis",
-            enabled = available,
         )
         Text(
             stringResource(R.string.selected_text_and_bounded_context_are_sent_through_our_286ca01e),

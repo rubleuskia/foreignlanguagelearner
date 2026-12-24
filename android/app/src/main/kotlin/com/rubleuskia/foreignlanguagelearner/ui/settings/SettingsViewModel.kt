@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.settings
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
@@ -11,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.locale.InterfaceLocale
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +31,12 @@ class SettingsViewModel @Inject constructor(
     private val deviceSettings: DeviceSettings,
     private val services: ProfileServices,
     val account: AccountModel,
+    private val logExport: DiagnosticLogExport,
 ) : ViewModel() {
+    /** Why the last "Export logs" failed (`ExportLogsButton.errorMessage`); null while there is nothing to show. */
+    val exportError: StateFlow<String?> get() = mutableExportError
+    private val mutableExportError = MutableStateFlow<String?>(null)
+
     private val profileSettings: ProfileSettings get() = services.entry.settings()
 
     val interfaceLanguage: StateFlow<String> = deviceSettings.interfaceLanguage
@@ -80,6 +88,23 @@ class SettingsViewModel @Inject constructor(
      */
     fun setDifferentiateWithoutColor(enabled: Boolean) {
         viewModelScope.launch { profileSettings.setReaderDifferentiateWithoutColor(enabled) }
+    }
+
+    /** The save sheet returned a document: the diagnostic log is written into it. */
+    fun exportLogs(resolver: ContentResolver, target: Uri) {
+        viewModelScope.launch {
+            try {
+                logExport.write(resolver, target)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                mutableExportError.value = error.message ?: error.toString()
+            }
+        }
+    }
+
+    fun clearExportError() {
+        mutableExportError.value = null
     }
 
     private companion object {
