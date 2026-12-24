@@ -56,15 +56,15 @@ class InterfaceLanguageFlowTest {
         compose.awaitTag("account.google")
         compose.onNodeWithTag("account.google").assertTextEquals("Войти через Google")
 
-        compose.awaitTag("settings.language.en").performClick()
+        chooseLanguage("en")
         compose.awaitText("Settings")
         compose.onNodeWithTag("account.google").assertTextEquals("Sign in with Google")
 
-        compose.awaitTag("settings.language.pl").performClick()
+        chooseLanguage("pl")
         compose.awaitText("Ustawienia")
         compose.onNodeWithTag("account.google").assertTextEquals("Zaloguj się przez Google")
 
-        compose.awaitTag("settings.language.en").performClick()
+        chooseLanguage("en")
         compose.awaitText("Settings")
         compose.awaitTag("nav.back").performClick()
         compose.awaitTag("tab.library")
@@ -84,6 +84,11 @@ class InterfaceLanguageFlowTest {
         bootstrap.storeInterfaceLanguage("pl")
         awaitActivityLanguage("pl")
         compose.awaitText("Biblioteka")
+    }
+
+    private fun chooseLanguage(language: String) {
+        compose.awaitTag("settings.language.$language").performClick()
+        awaitActivityLanguage(language)
     }
 
     /** Not through the compose rule: its idle check never ends when it starts while the activity is being recreated. */
