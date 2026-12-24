@@ -111,8 +111,8 @@ class ProfileCloseTest {
         val waited = closeWaits()
         runBlocking { query.join() }
 
-        assertTrue("the close waits for the running query", waited)
         assertEquals("a query reached the closed database", emptyList<Throwable>(), uncaught)
+        assertTrue("the close waits for the running query", waited)
     }
 
     @Test
@@ -123,10 +123,11 @@ class ProfileCloseTest {
         // Behind another write of the same database, when the profile starts to close.
         screen.launch(start = CoroutineStart.UNDISPATCHED) { progress.saveReadingOffset(book.id, 42) }
 
-        assertTrue(closeWaits())
+        val waited = closeWaits()
 
         assertEquals(emptyList<Throwable>(), uncaught)
         assertEquals(42, storedOffset())
+        assertTrue(waited)
     }
 
     /** The file would come back to life, and with it an account the learner deleted. */

@@ -75,10 +75,11 @@ class ProfileWorkTest {
         import.cancel()
         val close = launch { profile.coroutineContext.job.cancelAndJoin() }
         runCurrent()
-        assertFalse(close.isCompleted)
-
+        val waits = !close.isCompleted
+        // Before the check: nothing else would let the import, and with it a failed test, end.
         slow.complete(Unit)
         close.join()
+        assertTrue(waits)
         assertTrue(import.isCompleted)
     }
 }
