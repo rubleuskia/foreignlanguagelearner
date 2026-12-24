@@ -158,7 +158,7 @@ substitution; it neither derives answers nor certifies the candidate. Review tas
 readability, examples, banks, keys and input limits against original pages before building.
 
 ```sh
-dotnet test tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer.Tests
+dotnet test tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer.Tests -p:RunExamTests=true
 node tools/exam-digitizer/web/test.mjs
 ```
 

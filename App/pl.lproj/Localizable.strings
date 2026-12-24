@@ -1216,3 +1216,15 @@
 "Choose a ZIP with 1–500 audio tracks." = "Wybierz ZIP z 1–500 ścieżkami audio.";
 "The prepared ZIP exceeds 100 MB. Choose smaller files." = "Przygotowany ZIP przekracza 100 MB. Wybierz mniejsze pliki.";
 "Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context." = "Zaktualizowano dźwięk zwrotów. Rozdziały: %d, zapisane zwroty: %d. Słowa bez dokładnych czasów nadal są odtwarzane z kontekstem.";
+"Send feedback" = "Wyślij opinię";
+"What does not work or what is missing?" = "Co nie działa lub czego brakuje?";
+"Your messages" = "Twoje wiadomości";
+"Waiting for an answer" = "Czeka na odpowiedź";
+"Answered" = "Jest odpowiedź";
+"Answer" = "Odpowiedź";
+"Sign in with Google to send feedback: the answer comes to your account." = "Zaloguj się przez Google, aby wysłać opinię: odpowiedź trafi na Twoje konto.";
+"Too many messages are waiting for an answer. You can write again after we answer one of them." = "Zbyt wiele wiadomości czeka na odpowiedź. Napiszesz ponownie, gdy odpowiemy na jedną z nich.";
+"The app version, device model, system version and language are sent with the message. The answer will appear here." = "Razem z wiadomością wysyłane są wersja aplikacji, model urządzenia, wersja systemu i język. Odpowiedź pojawi się tutaj.";
+"The message is too long: %d of %d characters." = "Wiadomość jest za długa: %d z %d znaków.";
+"The message was not sent (%d). Please try again." = "Wiadomość nie została wysłana (%d). Spróbuj ponownie.";
+"Your messages could not be loaded (%d). Please try again." = "Nie udało się wczytać Twoich wiadomości (%d). Spróbuj ponownie.";

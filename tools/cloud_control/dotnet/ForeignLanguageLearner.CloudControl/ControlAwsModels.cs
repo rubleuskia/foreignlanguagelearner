@@ -111,8 +111,22 @@ internal sealed record DynamoValue
     [JsonPropertyName("BOOL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Bool { get; init; }
     [JsonPropertyName("M"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, DynamoValue>? M { get; init; }
     [JsonPropertyName("L"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<DynamoValue>? L { get; init; }
+    [JsonPropertyName("SS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? StringSet { get; init; }
 
     public static DynamoValue Number(long value) => new() { N = value.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+}
+
+/// <summary>One element of <c>dynamodb transact-write-items --transact-items</c>.</summary>
+internal sealed record DynamoTransactItem([property: JsonPropertyName("Update")] DynamoUpdate Update);
+
+internal sealed record DynamoUpdate
+{
+    [JsonPropertyName("TableName")] public required string TableName { get; init; }
+    [JsonPropertyName("Key")] public required Dictionary<string, DynamoValue> Key { get; init; }
+    [JsonPropertyName("UpdateExpression")] public required string UpdateExpression { get; init; }
+    [JsonPropertyName("ConditionExpression"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ConditionExpression { get; init; }
+    [JsonPropertyName("ExpressionAttributeNames"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string, string>? ExpressionAttributeNames { get; init; }
+    [JsonPropertyName("ExpressionAttributeValues")] public required Dictionary<string, DynamoValue> ExpressionAttributeValues { get; init; }
 }
 
 internal sealed record DynamoScan(

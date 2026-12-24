@@ -11,7 +11,7 @@ public sealed class BookEstimateTests
     [Fact]
     public void ProcessingFollowsTheMeasuredFit()
     {
-        Assert.Equal(7 + 0.44 * 3600, BookEstimate.Processing(3600), 6);
+        Assert.Equal(7 + 0.19 * 3600, BookEstimate.Processing(3600), 6);
         Assert.Equal(BookEstimate.Processing(3600), BookEstimate.Total(Job("a") with { AudioSeconds = 3600 }), 6);
     }
 
@@ -58,8 +58,8 @@ public sealed class BookEstimateTests
     public void PreparationNeverPromisesLessThanTheStagesAhead()
     {
         var total = BookEstimate.Processing(1000);
-        var fresh = Running("a", BookJobStatus.Downloading, 10) with { AudioSeconds = 1000, ClaimedAt = Now - 10 };
-        Assert.Equal(total - 10, BookEstimate.Remaining(fresh, Now), 3);
+        var fresh = Running("a", BookJobStatus.Downloading, 10) with { AudioSeconds = 1000, ClaimedAt = Now - 5 };
+        Assert.Equal(total - 5, BookEstimate.Remaining(fresh, Now), 3);
         var slow = fresh with { ClaimedAt = Now - 100_000 };
         Assert.Equal(total * 0.95, BookEstimate.Remaining(slow, Now), 3);
     }

@@ -30,6 +30,8 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-24 — [Feedback has its own table, is answered from Cloud Control, and three messages may wait at once](decisions/2026-12-24-feedback-is-answered-in-cloud-control-and-limited-by-a-transactional-set.md)
+- 2026-12-24 — [Alignment workers run on 8 vCPU, four of them at release](decisions/2026-12-24-alignment-workers-run-on-8-vcpu-four-at-release.md)
 - 2026-12-24 — [Listening practice is withdrawn from the interface until it is redesigned](decisions/2026-12-24-listening-practice-is-withdrawn-from-the-interface-until-it-is-redesigned.md)
 - 2026-12-24 — [The backup fingerprint identifies a book's audio by file size, not by decoded duration](decisions/2026-12-24-backup-fingerprint-identifies-audio-by-file-size-not-decoded-duration.md)
 - 2026-12-24 — [Backup identity of activity events is compared at millisecond precision on both platforms](decisions/2026-12-24-activity-events-are-the-same-event-at-millisecond-precision.md)
@@ -54,7 +56,7 @@ superseded_by: <file name>     # optional
 - 2026-12-23 — [Catalog books arrive aligned; cloud alignment is for own uploads](decisions/2026-12-23-catalog-books-arrive-aligned-cloud-alignment-is-for-own-uploads.md)
 - 2026-12-23 — [Every account can align its own books; adding a book is audio plus text](decisions/2026-12-23-every-account-can-align-its-own-books-adding-a-book-is-audio.md)
 - 2026-12-23 — [Premium is granted from the App Store's current state, and only the backend grants it](decisions/2026-12-23-premium-is-granted-from-the-app-store-s-current-state-and-only.md)
-- 2026-12-23 — [Configurable alignment worker limit, queue place and time estimate](decisions/2026-12-23-configurable-alignment-worker-limit-queue-place-and-time.md)
+- 2026-12-23 — [Configurable alignment worker limit, queue place and time estimate](decisions/2026-12-23-configurable-alignment-worker-limit-queue-place-and-time.md) — superseded by the 2026-12-24 decision on 8 vCPU workers
 - 2026-12-22 — [Shared golden fixtures and a Swift-compatible JSON layer are the Android compatibility contract](decisions/2026-12-22-shared-golden-fixtures-and-a-swift-compatible-json-layer.md)
 - 2026-12-22 — [Android phase 2: data layer copies the iOS services; UI tests on an emulator, not in CI](decisions/2026-12-22-android-phase-2-data-layer-copies-the-ios-services-ui-tests.md)
 - 2026-12-22 — [Free books skip the wizard; non-operators never see the operator catalog; covers are generated](decisions/2026-12-22-free-books-skip-the-wizard-non-operators-never-see-the-operator.md)
