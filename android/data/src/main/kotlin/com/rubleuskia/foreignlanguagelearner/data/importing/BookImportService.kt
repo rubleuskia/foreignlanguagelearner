@@ -13,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
@@ -24,11 +25,9 @@ import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransaction
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.model.iosString
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingTextSource
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
@@ -91,10 +90,10 @@ class BookImportService(
     /** Stage independent resources through the same checked prepare/commit path as ZIP books. */
     @Throws(BookImportException::class)
     suspend fun previewFiles(audio: ImportSource?, text: ImportSource?): Preview = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             if (audio == null && text == null) throw BookImportException("Choose text or audio to start.")
             val id = UUID.randomUUID()
-            val root = paths.staging(id)
+            val root = paths.openStaging(id)
             val book = File(root, BOOK_DIRECTORY)
             LibraryFileTransactionService.createDirectory(book)
             var done = false
@@ -150,13 +149,13 @@ class BookImportService(
 
     @Throws(BookImportException::class)
     suspend fun previewArchive(source: ImportSource): Preview = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val size = source.size
             if (size != null && (size <= 0 || size > limits.maximumArchiveBytes)) {
                 throw BookImportException("ZIP must be nonempty and no larger than 4 GiB.")
             }
             val transactionID = UUID.randomUUID()
-            val root = paths.staging(transactionID)
+            val root = paths.openStaging(transactionID)
             val archiveFile = File(root, ARCHIVE_NAME)
             LibraryFileTransactionService.createDirectory(root)
             var done = false
@@ -195,13 +194,13 @@ class BookImportService(
         externalTranscript: File?,
     ): VocabularyImportPreview =
         lock.withLock {
-            withContext(Dispatchers.IO) {
+            withImportFiles {
                 val root = paths.staging(preview.id)
                 val file = externalTranscript
                     ?: (transcriptPath ?: preview.selectedTranscript)?.let {
                         File(File(root, CANDIDATES_DIRECTORY), BookArchiveValidation.candidateName(it))
                     }
-                    ?: return@withContext VocabularyImportPreview.combined(emptyList())
+                    ?: return@withImportFiles VocabularyImportPreview.combined(emptyList())
                 val book = File(root, BOOK_DIRECTORY)
                 val values = mutableListOf(cachedVocabulary(file, "txt"))
                 for (track in preview.tracks) {
@@ -213,7 +212,7 @@ class BookImportService(
 
     @Throws(BookImportException::class)
     suspend fun vocabularyPreview(prepared: Prepared): VocabularyImportPreview = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val values = mutableListOf<VocabularyImportPreview>()
             if (prepared.transcriptFilename.isNotEmpty()) {
                 values += cachedVocabulary(File(prepared.stagedBookDirectory, prepared.transcriptFilename), "txt")
@@ -242,7 +241,10 @@ class BookImportService(
     private fun supportedManifestLanguage(language: String): String {
         if (!SourceLanguage.isSupported(language)) {
             throw BookImportException(
-                "This new package uses an unsupported source language ($language). Supported: en, fr, es, de, it, pl.",
+                LocalizableMessage(
+                    "This new package uses an unsupported source language (%@). Supported: en, fr, es, de, it, pl.",
+                    language,
+                ),
             )
         }
         return SourceLanguage.canonical(language)
@@ -260,7 +262,7 @@ class BookImportService(
         coverData: ByteArray? = null,
         useArchiveCover: Boolean = true,
     ): Prepared = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val cleanTitle = title.trim()
             if (cleanTitle.isEmpty() || SwiftText.scalarCount(cleanTitle) > BookManifestValidator.MAXIMUM_TITLE_SCALARS) {
                 throw BookImportException("Book title must contain 1–500 Unicode scalars.")
@@ -384,7 +386,7 @@ class BookImportService(
     /** Writes the `prepared` journal, then moves `book/` to `Library/<item>/`; the caller inserts the record next. */
     @Throws(BookImportException::class)
     suspend fun movePreparedToLibrary(prepared: Prepared) = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             coroutineContext.ensureActive()
             val final = paths.bookDirectory(prepared.itemID)
             if (final.exists()) throw BookImportException("Import destination already exists.")
@@ -397,7 +399,7 @@ class BookImportService(
     }
 
     suspend fun complete(prepared: Prepared) = lock.withLock {
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             runCatching {
                 JournalFiles.write(
                     paths.importJournal(prepared.transactionID),
@@ -408,12 +410,24 @@ class BookImportService(
         }
     }
 
+    /**
+     * Undoes [movePreparedToLibrary] when the record could not be saved: the files go back to staging, so the same
+     * checked files can be added again.
+     */
+    suspend fun returnToStaging(prepared: Prepared) = lock.withLock {
+        withImportFiles {
+            val final = paths.bookDirectory(prepared.itemID)
+            if (final.exists()) LibraryFileTransactionService.move(final, prepared.stagedBookDirectory)
+            paths.importJournal(prepared.transactionID).delete()
+        }
+    }
+
     suspend fun rollback(prepared: Prepared) = lock.withLock {
-        withContext(Dispatchers.IO) { cleanup(prepared.transactionID, removeFinal = true, itemID = prepared.itemID) }
+        withImportFiles { cleanup(prepared.transactionID, removeFinal = true, itemID = prepared.itemID) }
     }
 
     suspend fun cancel(preview: Preview) = lock.withLock {
-        withContext(Dispatchers.IO) { cleanup(preview.id, removeFinal = false, itemID = preview.itemID) }
+        withImportFiles { cleanup(preview.id, removeFinal = false, itemID = preview.itemID) }
     }
 
     private fun cleanup(transactionID: UUID, removeFinal: Boolean, itemID: UUID) {
@@ -437,7 +451,7 @@ class BookImportService(
         val byPath = entries.associateBy { it.name }
         val archiveEntries = entries.map { it.archiveEntry() }
         BookArchiveValidation.unreferencedFile(archiveEntries, manifest)?.let {
-            throw BookImportException("Strict package contains unreferenced file: $it")
+            throw BookImportException(LocalizableMessage("Strict package contains unreferenced file: %@", it))
         }
         BookArchiveValidation.validateSupplements(archiveEntries)
         val transcriptEntry = byPath[manifest.transcript]?.takeIf { it.isFile }
@@ -459,9 +473,9 @@ class BookImportService(
         for (track in manifest.tracks) {
             coroutineContext.ensureActive()
             val audioEntry = byPath[track.audio]?.takeIf { it.isFile }
-                ?: throw BookImportException("Missing audio for track ${track.id}.")
+                ?: throw BookImportException(LocalizableMessage("Missing audio for track %@.", track.id))
             if (audioEntry.size > limits.maximumAudioBytes) {
-                throw BookImportException("Track ${track.id} exceeds the 2 GiB audio limit.")
+                throw BookImportException(LocalizableMessage("Track %@ exceeds the 2 GiB audio limit.", track.id))
             }
             val mediaFilename = "audio/${track.id}.${pathExtension(track.audio)}"
             val audioDestination = File(book, mediaFilename)
@@ -470,9 +484,9 @@ class BookImportService(
             var subtitleFilename: String? = null
             track.subtitle?.let { subtitle ->
                 val subtitleEntry = byPath[subtitle]?.takeIf { it.isFile }
-                    ?: throw BookImportException("Missing subtitles for track ${track.id}.")
+                    ?: throw BookImportException(LocalizableMessage("Missing subtitles for track %@.", track.id))
                 if (subtitleEntry.size >= limits.maximumSubtitleBytes) {
-                    throw BookImportException("Track ${track.id} subtitles reach the 10 MB limit.")
+                    throw BookImportException(LocalizableMessage("Track %@ subtitles reach the 10 MB limit.", track.id))
                 }
                 subtitleTotal += subtitleEntry.size
                 if (subtitleTotal > limits.maximumCombinedSubtitleBytes) {
@@ -489,7 +503,9 @@ class BookImportService(
                 val entry = byPath[path]?.takeIf { it.isFile && it.size <= WordAudioTimingFile.MAXIMUM_BYTES }
                 val subtitles = subtitleFilename
                 if (entry == null || subtitles == null) {
-                    throw BookImportException("Missing or oversized word timings for track ${track.id}.")
+                    throw BookImportException(
+                        LocalizableMessage("Missing or oversized word timings for track %@.", track.id),
+                    )
                 }
                 wordTimingTotal += entry.size
                 if (wordTimingTotal > WordAudioTimingFile.MAXIMUM_COMBINED_BYTES) {
@@ -564,7 +580,7 @@ class BookImportService(
         for (entry in audio) {
             coroutineContext.ensureActive()
             if (entry.size > limits.maximumAudioBytes) {
-                throw BookImportException("Audio file exceeds 2 GiB: ${entry.name}")
+                throw BookImportException(LocalizableMessage("Audio file exceeds 2 GiB: %@", entry.name))
             }
             val id = UUID.randomUUID().iosString()
             val mediaFilename = "audio/$id.${pathExtension(entry.name)}"
@@ -625,7 +641,7 @@ class BookImportService(
 
     private fun extractFile(archive: ZipFile, entry: ZipArchiveEntry, destination: File, maximumBytes: Long) {
         if (!entry.isFile || entry.size > maximumBytes) {
-            throw BookImportException("Archive entry exceeds its size limit: ${entry.name}")
+            throw BookImportException(LocalizableMessage("Archive entry exceeds its size limit: %@", entry.name))
         }
         destination.parentFile?.let(LibraryFileTransactionService::createDirectory)
         if (destination.exists()) throw BookImportException("Refusing to overwrite an extracted file.")
@@ -639,7 +655,7 @@ class BookImportService(
                 }
             }
             if (checksum.value != entry.crc || count != entry.size) {
-                throw BookImportException("CRC or decoded size mismatch for ${entry.name}.")
+                throw BookImportException(LocalizableMessage("CRC or decoded size mismatch for %@.", entry.name))
             }
             done = true
         } finally {
@@ -649,7 +665,7 @@ class BookImportService(
 
     private suspend fun probeAudio(file: File): Double {
         val info = probe.probe(file)
-        if (!info.hasAudio) throw BookImportException("File has no audio track: ${file.name}")
+        if (!info.hasAudio) throw BookImportException(LocalizableMessage("File has no audio track: %@", file.name))
         return info.duration
     }
 
@@ -662,7 +678,7 @@ class BookImportService(
             if (start == null || end == null || !start.isFinite() || !end.isFinite() ||
                 start < 0 || start >= end || end > duration + SUBTITLE_TOLERANCE
             ) {
-                throw BookImportException("Subtitle cue exceeds track duration in ${file.name}.")
+                throw BookImportException(LocalizableMessage("Subtitle cue exceeds track duration in %@.", file.name))
             }
         }
     }
@@ -683,7 +699,7 @@ class BookImportService(
         importChecked { file.applying(document, trackID, duration) }
         val hash = audio.inputStream().use { Sha256.hex(it) }
         if (file.audioSHA256 != hash) {
-            throw BookImportException("Word timings do not match the audio for track $trackID.")
+            throw BookImportException(LocalizableMessage("Word timings do not match the audio for track %@.", trackID))
         }
     }
 

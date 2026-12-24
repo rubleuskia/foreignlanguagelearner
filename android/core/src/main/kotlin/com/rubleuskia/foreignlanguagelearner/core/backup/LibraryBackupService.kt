@@ -19,6 +19,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.BookCovers
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.PreferenceStore
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
@@ -30,8 +31,9 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.math.abs
 
-class LibraryBackupException(val text: LocalizableMessage, cause: Throwable? = null) :
-    Exception(text.toString(), cause) {
+class LibraryBackupException(override val text: LocalizableMessage, cause: Throwable? = null) :
+    Exception(text.toString(), cause),
+    LocalizableFailure {
     constructor(key: String, cause: Throwable? = null) : this(LocalizableMessage(key), cause)
 }
 

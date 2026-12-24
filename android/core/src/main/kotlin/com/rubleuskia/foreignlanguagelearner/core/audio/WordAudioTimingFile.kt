@@ -7,6 +7,7 @@ import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptWordTiming
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
@@ -31,7 +32,9 @@ data class WordAudioTimingFile(
             textSHA256 != BookTextNormalization.sha256(normalized) || words.isEmpty() || words.size != tokens.size ||
             !duration.isFinite() || duration <= 0
         ) {
-            throw BookManifestException("Word timings do not match track $trackID and its subtitles.")
+            throw BookManifestException(
+                LocalizableMessage("Word timings do not match track %@ and its subtitles.", trackID),
+            )
         }
         var previousEnd = 0.0
         val timings = words.zip(tokens).map { (word, token) ->
@@ -40,7 +43,7 @@ data class WordAudioTimingFile(
                 !word.start.isFinite() || !word.end.isFinite() || word.start < 0 ||
                 word.end < word.start || word.start + MONOTONIC_TOLERANCE < previousEnd || end == null
             ) {
-                throw BookManifestException("Invalid word timing in track $trackID.")
+                throw BookManifestException(LocalizableMessage("Invalid word timing in track %@.", trackID))
             }
             previousEnd = word.end
             TranscriptWordTiming(
@@ -72,9 +75,15 @@ data class WordAudioTimingFile(
             return try {
                 SwiftJson.decode(serializer(), data)
             } catch (error: SerializationException) {
-                throw BookManifestException("Word timings are not valid JSON: ${error.message}", error)
+                throw BookManifestException(
+                    LocalizableMessage("Word timings are not valid JSON: %@", error.message.orEmpty()),
+                    error,
+                )
             } catch (error: IllegalArgumentException) {
-                throw BookManifestException("Word timings are not valid JSON: ${error.message}", error)
+                throw BookManifestException(
+                    LocalizableMessage("Word timings are not valid JSON: %@", error.message.orEmpty()),
+                    error,
+                )
             }
         }
     }

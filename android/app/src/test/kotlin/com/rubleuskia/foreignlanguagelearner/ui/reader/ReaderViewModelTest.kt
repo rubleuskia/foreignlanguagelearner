@@ -14,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
@@ -235,7 +236,7 @@ class ReaderViewModelTest {
         model.updateWordTimings(ImportSource.of(file))
         assertTrue(model.state.value.updatingWordTimings || model.state.value.message == null)
         awaitUntil(dispatcher) { model.state.value.message != null }
-        assertEquals("The file is not a ZIP archive.", model.state.value.message?.text)
+        assertEquals(LocalizableMessage("The file is not a ZIP archive."), model.state.value.message?.failure)
         assertFalse(model.state.value.updatingWordTimings)
         assertEquals(text, model.state.value.text)
     }

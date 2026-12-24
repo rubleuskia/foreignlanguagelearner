@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.data.library
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.isSafeRelativePath
@@ -9,17 +11,21 @@ import java.io.IOException
  * Runs once when a profile opens: finishes or undoes the file transactions whose journals survived a crash.
  * Resource updates first (their generations live inside the book folder), then imports, then deletes.
  * The rule for every journal: the database decides. A record that exists keeps its files; one that does not
- * loses the files staged for it. Mirrors `LibraryRecoveryService` and `BookResourceUpdateService.recover`.
+ * loses the files staged for it. Stagings without a journal belong to imports that never reached the library.
+ * Mirrors `LibraryRecoveryService` and `BookResourceUpdateService.recover`.
  */
 class LibraryRecoveryService(
     private val database: ProfileDatabase,
     private val paths: LibraryPaths,
     private val transactions: LibraryFileTransactionService = LibraryFileTransactionService(paths),
 ) {
-    class LibraryRecoveryException(message: String) : IOException(message)
+    class LibraryRecoveryException(override val text: LocalizableMessage) :
+        IOException(text.toString()),
+        LocalizableFailure
 
     @Throws(LibraryRecoveryException::class)
     suspend fun recover() {
+        paths.abandonedStagings().forEach { it.deleteRecursively() }
         val items = database.learningItems().all().associateBy { it.id }
         recoverResourceUpdates(items)
         recoverImports(items)
@@ -36,7 +42,10 @@ class LibraryRecoveryService(
                 // The record already points into the new generation: its files must be there.
                 if (!generation.exists()) {
                     throw LibraryRecoveryException(
-                        "A recovered library record is missing its resource update ${journal.id}.",
+                        LocalizableMessage(
+                            "A recovered library record is missing its resource update %@.",
+                            journal.id.toString(),
+                        ),
                     )
                 }
                 cleanup(journal, item)
@@ -67,7 +76,9 @@ class LibraryRecoveryService(
             if (journal.itemID in items) {
                 if (!final.exists()) {
                     throw LibraryRecoveryException(
-                        "A recovered library record is missing its book files. Keep the database for repair.",
+                        LocalizableMessage(
+                            "A recovered library record is missing its book files. Keep the database for repair.",
+                        ),
                     )
                 }
             } else {

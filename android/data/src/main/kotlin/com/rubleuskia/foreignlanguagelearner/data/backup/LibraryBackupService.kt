@@ -25,6 +25,7 @@ import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
 import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.toEntity
@@ -68,11 +69,25 @@ data class DictionaryImportSummary(
 
 /** A reviewed file: the summary the sheet shows and the `core` preview the restore is planned from. */
 sealed class BackupImportPreview {
-    data class Library(val preview: LibraryBackupSummary, val plan: LibraryBackupPreview) : BackupImportPreview()
+    /** Why the reviewed plan no longer holds, given the [current] preview of the same file; null when it still does. */
+    abstract fun change(current: BackupImportPreview): LocalizableMessage?
+
+    data class Library(val preview: LibraryBackupSummary, val plan: LibraryBackupPreview) : BackupImportPreview() {
+        override fun change(current: BackupImportPreview): LocalizableMessage? =
+            LocalizableMessage("Library changed. Review the updated matches before restoring.").takeUnless {
+                current is Library && current.plan.canRestore && current.plan.matches == plan.matches
+            }
+    }
+
     data class Dictionary(
         val preview: DictionaryImportSummary,
         val plan: DictionaryImportPreview,
-    ) : BackupImportPreview()
+    ) : BackupImportPreview() {
+        override fun change(current: BackupImportPreview): LocalizableMessage? =
+            LocalizableMessage(ReadingVocabularyError.CHANGED.message).takeUnless {
+                current is Dictionary && current.plan.vocabularySnapshot == plan.vocabularySnapshot
+            }
+    }
 }
 
 /** Library backup export and import; the interface is what the Library screen needs. */
@@ -84,6 +99,10 @@ interface LibraryBackupService {
     /** Reads either a library backup or an older dictionary JSON and describes what a restore would do. */
     @Throws(LibraryBackupException::class)
     suspend fun preview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview
+
+    /** The reviewed file against the library as it is now. */
+    @Throws(LibraryBackupException::class)
+    suspend fun refresh(preview: BackupImportPreview): BackupImportPreview
 
     /** Applies the reviewed file and returns the ids of the restored entries whose translation is still pending. */
     @Throws(LibraryBackupException::class)
@@ -147,9 +166,9 @@ class ProfileLibraryBackupService(
                 ?: throw LibraryBackupException("Unsupported library backup format or version.")
             asBackupErrors {
                 if (header.format == LibraryBackupDocument.FORMAT) {
-                    libraryPreview(bytes)
+                    libraryPreview(CoreBackup.decode(bytes))
                 } else {
-                    dictionaryPreview(bytes, mode)
+                    dictionaryPreview(DictionaryTransferService.decode(bytes), mode)
                 }
             }
         }
@@ -161,8 +180,16 @@ class ProfileLibraryBackupService(
         throw LibraryBackupException(error.error.message, error)
     }
 
-    private suspend fun libraryPreview(bytes: ByteArray): BackupImportPreview.Library {
-        val document = CoreBackup.decode(bytes)
+    override suspend fun refresh(preview: BackupImportPreview): BackupImportPreview = withContext(Dispatchers.IO) {
+        asBackupErrors {
+            when (preview) {
+                is BackupImportPreview.Library -> libraryPreview(preview.plan.document)
+                is BackupImportPreview.Dictionary -> dictionaryPreview(preview.plan.document, preview.plan.mode)
+            }
+        }
+    }
+
+    private suspend fun libraryPreview(document: LibraryBackupDocument): BackupImportPreview.Library {
         val plan = CoreBackup.preview(document, localBooks(), database.dictionaryEntries().all().map { it.toRecord() })
         val summary = LibraryBackupSummary(
             exportedAt = document.exportedAt,
@@ -177,8 +204,10 @@ class ProfileLibraryBackupService(
         return BackupImportPreview.Library(summary, plan)
     }
 
-    private suspend fun dictionaryPreview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview.Dictionary {
-        val document = DictionaryTransferService.decode(bytes)
+    private suspend fun dictionaryPreview(
+        document: DictionaryTransferDocument,
+        mode: DictionaryImportMode,
+    ): BackupImportPreview.Dictionary {
         val plan = DictionaryTransferService.preview(
             document,
             mode,

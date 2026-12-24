@@ -6,32 +6,41 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
-import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +52,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
  * The review step of the book wizard on a real view model over an in-memory profile: Back keeps the chosen files,
@@ -75,10 +86,14 @@ class ImportWizardScreenTest {
         profiles = profile.open()
     }
 
-    private fun showWizard(route: Route.ImportWizard = Route.ImportWizard()) = compose.setContent {
+    private lateinit var navController: NavHostController
+
+    private fun showWizard(start: Any = Route.ImportWizard()) = compose.setContent {
         ForeignLanguageLearnerTheme(darkTheme = false) {
-            val navController = rememberNavController()
-            NavHost(navController, startDestination = route) {
+            navController = rememberNavController()
+            NavHost(navController, startDestination = start) {
+                composable<Route.Library> {}
+                composable<Route.BookDetail> {}
                 composable<Route.ImportWizard> {
                     wizard = viewModel(
                         factory = viewModelFactory {
@@ -96,13 +111,18 @@ class ImportWizardScreenTest {
     private fun await(tag: String) =
         compose.waitUntil(TIMEOUT_MILLIS) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 
+    /** The word count of the text is over; asked through the semantics tree, so Robolectric's main looper idles. */
+    private fun awaitCommit() = compose.waitUntil(TIMEOUT_MILLIS) {
+        compose.onAllNodes(hasTestTag("import.commit") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+    }
+
     /** Chooses a TXT and checks it from the bottom of step 1, as a learner who scrolled to the button does. */
-    private fun chooseAndCheck() {
-        val text = folder.newFile("Lalka.txt").apply { writeText("Ala ma kota. Kot ma Alę.") }
+    private fun chooseAndCheck(name: String = "Lalka.txt") {
+        val text = folder.newFile(name).apply { writeText("Ala ma kota. Kot ma Alę.") }
         wizard.pickText(compose.activity.contentResolver, Uri.fromFile(text))
         compose.onNodeWithTag("import.check").performScrollTo().performClick()
         await("import.commit")
-        compose.waitUntil(TIMEOUT_MILLIS) { wizard.state.value.canCommit }
+        awaitCommit()
     }
 
     @Test
@@ -132,22 +152,7 @@ class ImportWizardScreenTest {
 
     @Test
     fun replacingTheTextAsksForConfirmationBeforeSaving() {
-        val book = LearningItemEntity(
-            id = UUID.randomUUID(),
-            title = "Text example",
-            mediaKind = "text",
-            mediaFilename = "",
-            transcriptFilename = "text.txt",
-            duration = 0.0,
-            segments = listOf(TranscriptSegment(text = "A new day begins.")),
-            sourceLanguageCode = "en",
-            readingVocabularyMigrationVersion = 1,
-        )
-        runBlocking {
-            profile.paths.bookDirectory(book.id).mkdirs()
-            File(profile.paths.bookDirectory(book.id), "text.txt").writeText("A new day begins.")
-            profile.database().learningItems().upsert(book)
-        }
+        val book = textBook()
         showWizard(Route.ImportWizard(itemID = book.id.toString(), action = "text"))
         await("import.check")
         chooseAndCheck()
@@ -170,77 +175,178 @@ class ImportWizardScreenTest {
     }
 
     @Test
-    fun aSeparateTxtHidesTheArchiveCandidatesAndNamesTheText() {
-        val preview = preview(manifest = false, candidates = listOf("book.txt"))
-        val external = ImportSource.of(folder.newFile("story.txt"))
-        compose.setContent {
-            ForeignLanguageLearnerTheme(darkTheme = false) {
-                TextSection(
-                    preview,
-                    ImportWizardUiState(step = WizardStep.REVIEW, preview = preview, externalTranscript = external),
-                    onSelectCandidate = {},
-                    onPickExternal = {},
-                    onAddLater = {},
-                )
-            }
-        }
-        compose.onNodeWithTag("import.text.external").assertExists()
-        compose.onNodeWithText("Text: story.txt").assertExists()
-        compose.onNodeWithTag("import.text.book.txt").assertDoesNotExist()
+    fun aFailedSaveKeepsTheReviewedBookAndCanBeRepeated() {
+        showWizard()
+        await("import.check")
+        chooseAndCheck()
+        review(title = "Moja Lalka", language = "it")
+        val database = profile.database().openHelper.writableDatabase
+        database.execSQL("CREATE TRIGGER refuse BEFORE INSERT ON learning_items BEGIN SELECT RAISE(ABORT, 'disk'); END")
+        compose.onNodeWithTag("import.commit").performScrollTo().performClick()
+        await("import.error")
+        // The button stands above the message: without scrolling to it the failure looks like a dead button.
+        compose.onNodeWithTag("import.check-again").assertIsDisplayed()
+        compose.onNodeWithTag("import.commit").assertIsEnabled()
+        database.execSQL("DROP TRIGGER refuse")
+        compose.onNodeWithTag("import.commit").performScrollTo().performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.hasError() || wizard.state.value.step == WizardStep.DONE }
+        val added = checkNotNull(wizard.state.value.result) { wizard.state.value.error.toString() }
+        assertEquals("Moja Lalka", added.title)
+        assertEquals("it", added.sourceLanguageCode)
     }
 
     @Test
-    fun archiveCandidatesAreListedWhenNoSeparateTxtIsChosen() {
-        val preview = preview(manifest = false, candidates = listOf("book.txt"))
-        compose.setContent {
-            ForeignLanguageLearnerTheme(darkTheme = false) {
-                TextSection(
-                    preview,
-                    ImportWizardUiState(step = WizardStep.REVIEW, preview = preview, transcriptPath = "book.txt"),
-                    onSelectCandidate = {},
-                    onPickExternal = {},
-                    onAddLater = {},
-                )
-            }
-        }
-        compose.onNodeWithTag("import.text.book.txt").assertExists()
-        compose.onNodeWithTag("import.text.external").assertDoesNotExist()
+    fun checkingTheFilesAgainKeepsTheTitleAndTheLanguage() {
+        showWizard()
+        await("import.check")
+        chooseAndCheck()
+        review(title = "Moja Lalka", language = "it")
+        compose.onNodeWithTag("import.back").performClick()
+        await("import.check")
+        compose.onNodeWithTag("import.check").performScrollTo().performClick()
+        await("import.commit")
+        assertEquals("Moja Lalka", wizard.state.value.title)
+        assertEquals("it", wizard.state.value.language)
     }
 
     @Test
-    fun manifestPackageTracksShowNeitherTheOrderHintNorTheArrows() {
-        val preview = preview(manifest = true, candidates = emptyList())
-        compose.setContent {
-            ForeignLanguageLearnerTheme(darkTheme = false) {
-                TracksSection(
-                    preview,
-                    ImportWizardUiState(step = WizardStep.REVIEW, preview = preview, orderedTracks = preview.tracks),
-                    onMove = { _, _ -> },
-                )
-            }
-        }
-        compose.onNodeWithTag("import.track.one").assertExists()
-        compose.onNodeWithTag("import.track.one.down").assertDoesNotExist()
-        compose.onNodeWithText("Check the track order", substring = true).assertDoesNotExist()
+    fun aTitleTakenFromTheFileFollowsAnotherFile() {
+        showWizard()
+        await("import.check")
+        chooseAndCheck()
+        assertEquals("Lalka", wizard.state.value.title)
+        compose.onNodeWithTag("import.back").performClick()
+        await("import.check")
+        chooseAndCheck("Potop.txt")
+        assertEquals("Potop", wizard.state.value.title)
     }
 
     @Test
-    fun rawArchiveTracksShowTheArrowHintAndTheArrows() {
-        val preview = preview(manifest = false, candidates = emptyList())
-        compose.setContent {
-            ForeignLanguageLearnerTheme(darkTheme = false) {
-                TracksSection(
-                    preview,
-                    ImportWizardUiState(step = WizardStep.REVIEW, preview = preview, orderedTracks = preview.tracks),
-                    onMove = { _, _ -> },
-                )
-            }
-        }
-        compose.onNodeWithTag("import.track.one.down").assertExists()
-        compose.onNodeWithText("Check the track order. The Move up and Move down arrows change it.").assertExists()
+    fun anotherSourceStartsWithoutTheFilesOfThePreviousOne() {
+        showWizard()
+        await("import.check")
+        wizard.pickText(compose.activity.contentResolver, Uri.fromFile(folder.newFile("Lalka.txt")))
+        compose.onNodeWithTag("import.source.audio").performClick()
+        compose.waitForIdle()
+        assertEquals(null, wizard.state.value.text)
+        assertEquals(false, wizard.state.value.canCheck)
+        compose.onNodeWithTag("import.source.text").performClick()
+        compose.waitForIdle()
+        assertEquals(null, wizard.state.value.text)
+        compose.onNodeWithText("Lalka.txt").assertDoesNotExist()
     }
 
-    private fun preview(manifest: Boolean, candidates: List<String>) = BookImportService.Preview(
+    @Test
+    fun aNewBookStartsFromTextOrAudioAndNeverFromAnArchive() {
+        showWizard()
+        await("import.check")
+        compose.onNodeWithTag("import.source.text").assertExists()
+        compose.onNodeWithTag("import.source.audio").assertExists()
+        compose.onNodeWithTag("import.source.tracks").assertDoesNotExist()
+        compose.onNodeWithTag("import.source.package").assertDoesNotExist()
+        compose.onNodeWithText("ZIP", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theLanguageOfTheLastAddedBookIsOfferedForTheNextOne() {
+        val key = stringPreferencesKey(SourceLanguage.IMPORT_KEY)
+        runBlocking { profile.settings().store.edit { it[key] = "fr" } }
+        showWizard()
+        await("import.check")
+        chooseAndCheck()
+        assertEquals("fr", wizard.state.value.language)
+        review(title = "Lalka", language = "it")
+        assertEquals("fr", runBlocking { profile.settings().store.data.first()[key] })
+        compose.onNodeWithTag("import.commit").performScrollTo().performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { compose.hasError() || wizard.state.value.step == WizardStep.DONE }
+        assertEquals("it", runBlocking { profile.settings().store.data.first()[key] })
+    }
+
+    @Test
+    fun synchronizationRefusesAnArchiveWithoutAManifestAndDropsItsFiles() {
+        val book = textBook()
+        showWizard(Route.ImportWizard(itemID = book.id.toString(), action = "synchronization"))
+        await("import.source.package")
+        val archive = folder.newFile("tracks.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("one.mp3"))
+            zip.write(ByteArray(AUDIO_BYTES) { 1 })
+            zip.closeEntry()
+        }
+        wizard.pickArchive(compose.activity.contentResolver, Uri.fromFile(archive))
+        compose.onNodeWithTag("import.check").performScrollTo().performClick()
+        await("import.error")
+        compose.onNodeWithText(
+            "Synchronization requires a complete package with a manifest, text and audio.",
+        ).assertExists()
+        assertEquals(WizardStep.CHOOSE, wizard.state.value.step)
+        assertEquals(emptyList<File>(), profile.paths.importStaging.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun openingAnUpdatedBookReturnsToThePageTheUpdateStartedFrom() {
+        val book = textBook()
+        val page = Route.BookDetail(book.id.toString())
+        showWizard(start = Route.Library)
+        compose.runOnUiThread {
+            navController.navigate(page)
+            navController.navigate(Route.ImportWizard(itemID = book.id.toString(), action = "text"))
+        }
+        await("import.check")
+        chooseAndCheck()
+        compose.onNodeWithTag("import.commit").performScrollTo().performClick()
+        await("import.replace")
+        compose.onNodeWithTag("import.replace.confirm").performClick()
+        await("import.open-book")
+        compose.onNodeWithTag("import.open-book").performClick()
+        compose.waitForIdle()
+        assertEquals(page, navController.currentBackStackEntry?.toRoute<Route.BookDetail>())
+        assertTrue(navController.previousBackStackEntry?.destination?.hasRoute<Route.Library>() == true)
+    }
+
+    private fun AndroidComposeTestRule<*, *>.hasError() =
+        onAllNodes(hasTestTag("import.error")).fetchSemanticsNodes().isNotEmpty()
+
+    private fun review(title: String, language: String) {
+        compose.runOnUiThread {
+            wizard.setTitle(title)
+            wizard.setLanguage(language)
+        }
+        awaitCommit()
+    }
+
+    private fun textBook(): LearningItemEntity {
+        val book = LearningItemEntity(
+            id = UUID.randomUUID(),
+            title = "Text example",
+            mediaKind = "text",
+            mediaFilename = "",
+            transcriptFilename = "text.txt",
+            duration = 0.0,
+            segments = listOf(TranscriptSegment(text = "A new day begins.")),
+            sourceLanguageCode = "en",
+            readingVocabularyMigrationVersion = 1,
+        )
+        runBlocking {
+            profile.paths.bookDirectory(book.id).mkdirs()
+            File(profile.paths.bookDirectory(book.id), "text.txt").writeText("A new day begins.")
+            profile.database().learningItems().upsert(book)
+        }
+        return book
+    }
+
+    @Test
+    fun aPackageShowsItsTracksInItsOwnOrder() {
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                TracksSection(ImportWizardUiState(step = WizardStep.REVIEW, preview = preview()))
+            }
+        }
+        compose.onNodeWithText("1. one").assertExists()
+        compose.onNodeWithText("2. two").assertExists()
+    }
+
+    private fun preview() = BookImportService.Preview(
         id = UUID.randomUUID(),
         itemID = UUID.randomUUID(),
         title = "Book",
@@ -248,11 +354,12 @@ class ImportWizardScreenTest {
         tracks = listOf("one", "two").map {
             BookImportService.PreviewTrack(it, it, "$it.m4a", "$it.m4a", null, 10.0, TrackAlignmentStatus.UNTIMED)
         },
-        transcriptCandidates = candidates,
-        selectedTranscript = candidates.firstOrNull(),
-        isManifestPackage = manifest,
+        transcriptCandidates = emptyList(),
+        selectedTranscript = null,
+        isManifestPackage = true,
         ignoredFileCount = 0,
     )
 }
 
+private const val AUDIO_BYTES = 2048
 private const val TIMEOUT_MILLIS = 15_000L

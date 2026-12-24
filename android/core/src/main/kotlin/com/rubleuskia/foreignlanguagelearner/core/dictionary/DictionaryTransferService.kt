@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.json.UuidSerializer
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
@@ -60,7 +61,10 @@ sealed class DictionaryTransferError(val message: LocalizableMessage) {
 }
 
 class DictionaryTransferException(val error: DictionaryTransferError, cause: Throwable? = null) :
-    Exception(error.message.toString(), cause)
+    Exception(error.message.toString(), cause),
+    LocalizableFailure {
+    override val text: LocalizableMessage get() = error.message
+}
 
 object DictionaryTransferService {
     const val MAXIMUM_BYTES_V3 = 64 * 1_024 * 1_024

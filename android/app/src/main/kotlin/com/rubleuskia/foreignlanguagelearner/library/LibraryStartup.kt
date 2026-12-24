@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.library
 
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningCooldown
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.dao.DictionaryEntryDao
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryLearningEntry
@@ -28,10 +30,10 @@ class LibraryStartup @Inject constructor(private val manager: ProfileScopeManage
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var startedFor: ProfileScopeManager.ActiveProfile? = null
-    private val _error = MutableStateFlow<String?>(null)
+    private val _error = MutableStateFlow<LocalizableMessage?>(null)
 
     /** The recovery error, if any; shown once on the Library screen. */
-    val error: StateFlow<String?> = _error
+    val error: StateFlow<LocalizableMessage?> = _error
 
     fun start() {
         val active = manager.active.value ?: return
@@ -81,7 +83,7 @@ class LibraryStartup @Inject constructor(private val manager: ProfileScopeManage
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _error.value = error.message ?: error.toString()
+            _error.value = error.localizableMessage
         }
         vocabulary.start()
         vocabulary.follow(entry.database().learningItems().observeAll())

@@ -52,10 +52,10 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
-import java.io.File
+import com.rubleuskia.foreignlanguagelearner.ui.showBook
 
 private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
-internal val TEXT_TYPES = arrayOf("text/plain", "application/octet-stream")
+private val TEXT_TYPES = arrayOf("text/plain", "application/octet-stream")
 private val AUDIO_TYPES = arrayOf("audio/*", "application/octet-stream")
 
 /** The book wizard: step 1 chooses the files, step 2 reviews the book, then "Book added" (`BookImportView`). */
@@ -110,8 +110,8 @@ fun ImportWizardScreen(
                 WizardStep.REVIEW, WizardStep.COMMITTING -> ReviewStep(state, viewModel)
                 WizardStep.DONE -> DoneStep(state, navController)
             }
-            localizedMessage(state.error)?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("import.error"))
+            localizedMessage(state.error)?.let { message ->
+                WizardError(message, onCheckAgain = viewModel::back.takeIf { state.step == WizardStep.REVIEW })
             }
         }
     }
@@ -209,7 +209,6 @@ private fun ChooseStep(
         }
     }
     SourceFiles(state, viewModel)
-    Caption(stringResource(R.string.text_utf_8_txt_under_10_mb_zip_up_to_4_gib_and_100_mp3_m4a))
     if (state.step == WizardStep.CHECKING) {
         InlineProgress(stringResource(R.string.checking_and_preparing_files))
     } else {
@@ -226,7 +225,7 @@ private fun ChooseStep(
     }
 }
 
-/** The file pickers of the chosen source kind: text, audio with optional text, a tracks ZIP, or a package. */
+/** The file of the chosen source kind: a TXT, one recording, or the package that adds synchronization. */
 @Composable
 private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewModel) {
     val resolver = LocalContext.current.contentResolver
@@ -247,58 +246,9 @@ private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewM
                 "import.pick.text",
             ) { textPicker.launch(TEXT_TYPES) }
         }
-        ImportSourceKind.AUDIO -> {
-            Section(stringResource(R.string.audio_source)) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { viewModel.setAudioZip(false) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = !state.audioZip, onClick = { viewModel.setAudioZip(false) })
-                    Text(stringResource(R.string.one_audio_file))
-                }
-                Row(
-                    Modifier.fillMaxWidth().clickable { viewModel.setAudioZip(true) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = state.audioZip, onClick = { viewModel.setAudioZip(true) })
-                    Text(stringResource(R.string.audio_zip))
-                }
-                if (state.audioZip) {
-                    FilePick(
-                        state.archive?.displayName,
-                        stringResource(R.string.choose_zip),
-                        "import.pick.zip",
-                    ) { zipPicker.launch(ZIP_TYPES) }
-                } else {
-                    FilePick(
-                        state.audio?.displayName,
-                        stringResource(R.string.choose_audio),
-                        "import.pick.audio",
-                    ) { audioPicker.launch(AUDIO_TYPES) }
-                }
-            }
-            Section(stringResource(R.string.add_text_optional)) {
-                FilePick(
-                    state.text?.displayName,
-                    stringResource(R.string.choose_txt),
-                    "import.pick.text",
-                ) { textPicker.launch(TEXT_TYPES) }
-            }
-        }
-        ImportSourceKind.TRACKS -> {
-            Section(stringResource(R.string.audio_zip)) {
-                FilePick(
-                    state.archive?.displayName,
-                    stringResource(R.string.choose_zip),
-                    "import.pick.zip",
-                ) { zipPicker.launch(ZIP_TYPES) }
-            }
-            Section(stringResource(R.string.add_separate_txt_optional)) {
-                FilePick(
-                    state.text?.displayName,
-                    stringResource(R.string.choose_txt),
-                    "import.pick.text",
-                ) { textPicker.launch(TEXT_TYPES) }
+        ImportSourceKind.AUDIO -> Section(stringResource(R.string.audio_source)) {
+            FilePick(state.audio?.displayName, stringResource(R.string.choose_audio), "import.pick.audio") {
+                audioPicker.launch(AUDIO_TYPES)
             }
         }
         ImportSourceKind.PACKAGE -> Section(stringResource(R.string.complete_book_zip)) {
@@ -307,9 +257,17 @@ private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewM
                 stringResource(R.string.choose_zip),
                 "import.pick.zip",
             ) { zipPicker.launch(ZIP_TYPES) }
-            Caption(stringResource(R.string.choose_a_complete_synchronized_book_package_made_from_the))
         }
     }
+    Caption(
+        stringResource(
+            if (state.kind == ImportSourceKind.PACKAGE) {
+                R.string.choose_a_complete_synchronized_book_package_made_from_the
+            } else {
+                R.string.text_utf_8_txt_up_to_10_mb_audio_one_mp3_m4a_or_wav_file
+            },
+        ),
+    )
 }
 
 /** The `import.source.aligned` card: the recording and the text of one book, synchronized by the service. */
@@ -360,18 +318,17 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
         LanguagePicker(state.language, enabled = !state.isUpdate, onSelect = viewModel::setLanguage)
     }
     if (state.action != BookResourceAction.AUDIO) {
-        TextSection(
-            preview,
-            state,
-            onSelectCandidate = viewModel::setTranscript,
-            onPickExternal = { viewModel.pickExternalTranscript(resolver, it) },
-            onAddLater = { viewModel.setTranscript(null) },
-        )
+        Section(stringResource(R.string.text)) {
+            Text(
+                preview.selectedTranscript ?: stringResource(R.string.add_later),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("import.text"),
+            )
+        }
     }
-    if (state.orderedTracks.isNotEmpty()) TracksSection(preview, state, onMove = viewModel::moveTrack)
+    if (state.tracks.isNotEmpty()) TracksSection(state)
     if (!state.isUpdate) {
-        val archiveCover = preview.coverFilename?.let { File(viewModel.stagedBook(preview), it) }
-        BookCoverPicker(state.cover, archiveCover, onSelect = viewModel::setCover) { viewModel.pickCover(resolver, it) }
+        BookCoverPicker(state.cover, onSelect = viewModel::setCover) { viewModel.pickCover(resolver, it) }
     }
     if (state.hasText) {
         Section(stringResource(R.string.reading_vocabulary)) {
@@ -381,9 +338,17 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
                 totalStudied = 0,
                 language = state.language,
                 ready = state.statistics != null,
-                error = state.vocabularyError,
+                error = localizedMessage(state.vocabularyError),
                 showsBars = true,
             )
+            if (state.vocabularyError != null) {
+                TextButton(
+                    onClick = viewModel::refreshVocabulary,
+                    modifier = Modifier.testTag("import.retry-word-count"),
+                ) {
+                    Text(stringResource(R.string.retry_word_count))
+                }
+            }
         }
     }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -447,7 +412,7 @@ private fun DoneStep(state: ImportWizardUiState, navController: NavController) {
     Button(
         onClick = {
             navController.popBackStack()
-            navController.navigate(Route.BookDetail(item.id.toString()))
+            navController.showBook(item.id)
         },
         modifier = Modifier.fillMaxWidth().testTag("import.open-book"),
     ) { Text(stringResource(R.string.open_book)) }
@@ -464,7 +429,6 @@ private val ImportSourceKind.title: Int
     get() = when (this) {
         ImportSourceKind.TEXT -> R.string.book_text
         ImportSourceKind.AUDIO -> R.string.audio_file
-        ImportSourceKind.TRACKS -> R.string.audio_zip_separate_text
         ImportSourceKind.PACKAGE -> R.string.complete_book_zip
     }
 
@@ -472,6 +436,5 @@ private val ImportSourceKind.details: Int
     get() = when (this) {
         ImportSourceKind.TEXT -> R.string.utf_8_txt_read_and_save_phrases_now_add_audio_later
         ImportSourceKind.AUDIO -> R.string.listen_now_add_book_text_later
-        ImportSourceKind.TRACKS -> R.string.mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt
         ImportSourceKind.PACKAGE -> R.string.audio_and_text_with_synchronization_when_the_package
     }

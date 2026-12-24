@@ -12,6 +12,7 @@ import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTextIndex
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -472,7 +473,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                ReaderMessage(text = error.message ?: error.toString())
+                ReaderMessage(failure = error.localizableMessage)
             }
             local.update { it.copy(updatingWordTimings = false, message = message) }
         }

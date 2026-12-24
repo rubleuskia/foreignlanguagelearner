@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.data.importing
 
 import android.media.MediaMetadataRetriever
 import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -23,18 +24,16 @@ class MediaMetadataRetrieverProbe : MediaProbe {
             try {
                 retriever.setDataSource(file.path)
             } catch (error: IllegalArgumentException) {
-                throw BookImportException("Audio cannot be played: ${file.name}", error)
+                throw BookImportException(LocalizableMessage("Audio cannot be played: %@", file.name), error)
             } catch (@Suppress("TooGenericExceptionCaught") error: RuntimeException) {
                 // The retriever reports an unreadable container as a bare RuntimeException.
-                throw BookImportException("Audio cannot be played: ${file.name}", error)
+                throw BookImportException(LocalizableMessage("Audio cannot be played: %@", file.name), error)
             }
             val millis = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                ?: throw BookImportException("Audio has invalid duration: ${file.name}")
+                ?: throw BookImportException(LocalizableMessage("Audio has invalid duration: %@", file.name))
             val duration = millis / MILLIS_PER_SECOND
             if (!duration.isFinite() || duration <= 0) {
-                throw BookImportException(
-                    "Audio has invalid duration: ${file.name}",
-                )
+                throw BookImportException(LocalizableMessage("Audio has invalid duration: %@", file.name))
             }
             MediaInfo(
                 duration = duration,

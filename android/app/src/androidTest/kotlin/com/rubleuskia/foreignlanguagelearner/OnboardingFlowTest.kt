@@ -51,11 +51,11 @@ class OnboardingFlowTest {
     }
 
     @Test
-    fun wizardExplainsFourInputsAndKeepsCommitUnavailableWithoutFiles() {
+    fun wizardExplainsItsInputsAndKeepsCommitUnavailableWithoutFiles() {
         scenario = UiTestLaunch.launch()
         compose.awaitTag("library.upload").performClick()
         compose.awaitText("What do you have?")
-        for (id in listOf("text", "audio", "tracks", "package")) compose.awaitTag("import.source.$id").assertExists()
+        for (id in listOf("text", "audio")) compose.awaitTag("import.source.$id").assertExists()
         compose.onNodeWithText("Choose TXT").assertExists()
         compose.awaitTag("import.check").assertIsNotEnabled()
         compose.assertNoTag("import.commit")

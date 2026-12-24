@@ -9,6 +9,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
@@ -71,7 +72,7 @@ fun VocabularyStatisticsView(
                 Modifier.padding(top = 16.dp),
             )
             Text(
-                stringResource(R.string.d_unique_words, statistics.total),
+                pluralStringResource(R.plurals.d_unique_words, statistics.total, statistics.total),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),

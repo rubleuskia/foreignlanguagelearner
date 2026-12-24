@@ -144,10 +144,10 @@ private fun modeTitle(mode: DictionaryImportMode): Int = when (mode) {
     DictionaryImportMode.TRANSLATIONS -> R.string.android_update_translations_only
 }
 
-/** `LibraryBackupPreviewView` / `DictionaryImportPreviewView`: what the file holds, issues, Restore. */
+/** `LibraryBackupPreviewView` / `DictionaryImportPreviewView`: what the file holds, issues, Restore or Apply. */
 @Composable
 @Suppress("LongParameterList")
-private fun BackupPreviewDialog(
+internal fun BackupPreviewDialog(
     preview: BackupImportPreview,
     restoreError: LocalizableMessage?,
     canRestore: Boolean,
@@ -155,6 +155,7 @@ private fun BackupPreviewDialog(
     onDismiss: () -> Unit,
     onClearError: () -> Unit,
 ) {
+    val library = preview is BackupImportPreview.Library
     val issues = when (preview) {
         is BackupImportPreview.Library -> preview.preview.issues
         is BackupImportPreview.Dictionary -> preview.preview.issues
@@ -163,9 +164,7 @@ private fun BackupPreviewDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                stringResource(
-                    if (preview is BackupImportPreview.Library) R.string.import_library else R.string.import_preview,
-                ),
+                stringResource(if (library) R.string.import_library else R.string.import_preview),
             )
         },
         text = {
@@ -195,7 +194,7 @@ private fun BackupPreviewDialog(
                 },
                 enabled = issues.isEmpty() && canRestore,
                 modifier = Modifier.testTag("library.backup.restore"),
-            ) { Text(stringResource(R.string.restore)) }
+            ) { Text(stringResource(if (library) R.string.restore else R.string.apply)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
