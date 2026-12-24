@@ -586,7 +586,7 @@
 "Cover found in ZIP" = "Znaleziono okładkę w ZIP";
 "Uploaded cover" = "Przesłana okładka";
 "Upload cover" = "Prześlij okładkę";
-"Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically." = "Wbudowane okładki działają offline. Rozdziały używają okładki książki. Obraz o nazwie cover w ZIP jest wykrywany automatycznie.";
+"Built-in covers work offline. Chapters use the book cover." = "Wbudowane okładki działają offline. Rozdziały używają okładki książki.";
 "Lined page" = "Kartka w linie";
 "Leather binding" = "Skórzana oprawa";
 "Night sky" = "Nocne niebo";
@@ -1273,3 +1273,13 @@
 "The message is too long: %d of %d characters." = "Wiadomość jest za długa: %d z %d znaków.";
 "The message was not sent (%d). Please try again." = "Wiadomość nie została wysłana (%d). Spróbuj ponownie.";
 "Your messages could not be loaded (%d). Please try again." = "Nie udało się wczytać Twoich wiadomości (%d). Spróbuj ponownie.";
+"Loading YouTube subtitles…" = "Wczytywanie napisów z YouTube…";
+"Open the YouTube video in Safari, enable subtitles, then use Safari’s Share button. You can also paste the video link in Language Learner." = "Otwórz film YouTube w Safari, włącz napisy i naciśnij „Udostępnij”. Możesz też wkleić link do filmu w Language Learner.";
+"Safari import requires the signed app with shared storage. In this build, paste the video link in Language Learner." = "W tej wersji aplikacji nie można dodać filmu z Safari. Wklej link do filmu w Language Learner.";
+"Save this video to Language Learner?" = "Zapisać ten film w Language Learner?";
+"Save to Language Learner" = "Zapisz w Language Learner";
+"Saved. Open Language Learner to review and add the video to your library." = "Zapisano. Otwórz Language Learner, aby sprawdzić film i dodać go do biblioteki.";
+"The YouTube subtitles are invalid or exceed the supported limits." = "Napisy YouTube są uszkodzone lub za duże.";
+"Play the video in Safari, enable subtitles in the desired language, then share the page again." = "Uruchom film w Safari, włącz napisy w wybranym języku i udostępnij stronę ponownie.";
+"Open the video on youtube.com in Safari." = "Otwórz film na youtube.com w Safari.";
+"The subtitle address is not supported." = "Ten adres napisów nie jest obsługiwany.";

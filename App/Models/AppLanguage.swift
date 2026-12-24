@@ -2,15 +2,7 @@ import Foundation
 import Observation
 import os
 
-enum AppLanguage {
-    static let key = "interface.language.v1"
-    static let supported = ["ru", "en", "pl"]
-
-    static func resolved(_ value: String?) -> String {
-        guard let value, supported.contains(value) else { return "ru" }
-        return value
-    }
-
+extension AppLanguage {
     /// Read in a view's body, directly or through `text` and `format`, it redraws that view when the language changes.
     static var current: String { effective(InterfaceLanguagePreference.shared.stored) }
 
@@ -25,14 +17,8 @@ enum AppLanguage {
 
     static func text(_ key: String) -> String { text(key, language: current) }
 
-    static func text(_ key: String, language: String) -> String {
-        guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
-              let bundle = Bundle(path: path) else { return key }
-        return bundle.localizedString(forKey: key, value: key, table: nil)
-    }
-
     static func format(_ key: String, _ values: CVarArg...) -> String {
-        String(format: text(key), locale: Locale(identifier: current), arguments: values)
+        format(key, language: current, arguments: values)
     }
 }
 
@@ -50,7 +36,9 @@ private final class InterfaceLanguagePreference: Observable, Sendable {
     }
 
     private init() {
-        announced = OSAllocatedUnfairLock(initialState: UserDefaults.standard.string(forKey: AppLanguage.key))
+        let value = UserDefaults.standard.string(forKey: AppLanguage.key)
+        announced = OSAllocatedUnfairLock(initialState: value)
+        AppLanguage.sharedWithExtension = value
         // Delivered on the main thread, where views redraw. The object lives as long as the app, so nothing unsubscribes.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.announceChange()
@@ -63,6 +51,8 @@ private final class InterfaceLanguagePreference: Observable, Sendable {
             defer { last = value }
             return last != value
         }
-        if changed { registrar.withMutation(of: self, keyPath: \.stored) {} }
+        guard changed else { return }
+        AppLanguage.sharedWithExtension = value
+        registrar.withMutation(of: self, keyPath: \.stored) {}
     }
 }

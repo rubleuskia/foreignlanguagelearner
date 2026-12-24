@@ -140,7 +140,7 @@
     <string name="books_dictionary_progress_and_statistics_created_without_an">Książki, słownik, postęp i statystyki utworzone bez logowania można jednorazowo przenieść do %1$s. Po przeniesieniu gość zaczyna od zera. Jeśli je zostawisz, pozostaną u gościa.</string>
     <string name="bookshelf">Półka z książkami</string>
     <string name="boundary">Granica</string>
-    <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Wbudowane okładki działają offline. Rozdziały używają okładki książki. Obraz o nazwie cover w ZIP jest wykrywany automatycznie.</string>
+    <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Wbudowane okładki działają offline. Rozdziały używają okładki książki.</string>
     <string name="built_in_library">Wbudowana biblioteka</string>
     <string name="by_ear">Ze słuchu</string>
     <string name="cancel">Anuluj</string>
@@ -549,6 +549,7 @@
     <string name="loading_catalog">Wczytywanie katalogu…</string>
     <string name="loading_exams">Wczytywanie egzaminów…</string>
     <string name="loading_transcript">Wczytywanie transkrypcji…</string>
+    <string name="loading_youtube_subtitles">Wczytywanie napisów z YouTube…</string>
     <string name="manage_subscription">Zarządzaj subskrypcją</string>
     <string name="manifest_exceeds_1_mib">Manifest przekracza 1 MiB.</string>
     <string name="manifest_json_does_not_match_schema_v1">Manifest nie jest zgodny ze schematem v1: %1$s</string>
@@ -671,6 +672,8 @@
     <string name="open_the_library">Otwórz bibliotekę</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Otwórz listę rozdziałów, aby przejść do innego. Ukończone rozdziały są oznaczone.</string>
     <string name="open_the_original_youtube_video_to_replace_its_subtitles">Aby zastąpić napisy, otwórz oryginalne wideo YouTube.</string>
+    <string name="open_the_video_on_youtube_com_in_safari">Otwórz film na youtube.com w Safari.</string>
+    <string name="open_the_youtube_video_in_safari_enable_subtitles_then_use">Otwórz film YouTube w Safari, włącz napisy i naciśnij „Udostępnij”. Możesz też wkleić link do filmu w Language Learner.</string>
     <string name="open_video">Otwórz wideo</string>
     <string name="open_youtube">Otwórz YouTube</string>
     <string name="opens_on_the_exam_website">Otwiera się na stronie egzaminów.</string>
@@ -728,6 +731,7 @@
     <string name="play_selected_word">Odtwórz wybrane słowo</string>
     <string name="play_the_video_and_enable_subtitles_in_the_desired_language">Uruchom wideo, włącz napisy w wybranym języku i stuknij „Pobierz napisy”.</string>
     <string name="play_the_video_enable_subtitles_in_the_desired_language">Uruchom wideo, włącz napisy w wybranym języku i spróbuj ponownie.</string>
+    <string name="play_the_video_in_safari_enable_subtitles_in_the_desired">Uruchom film w Safari, włącz napisy w wybranym języku i udostępnij stronę ponownie.</string>
     <string name="play_whole_phrase">Odtwórz całą frazę</string>
     <string name="playback_error">Błąd odtwarzania</string>
     <string name="playback_position">Pozycja odtwarzania</string>
@@ -845,6 +849,7 @@
     <string name="s_36c0b0be">Przykładowe zdania</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
+    <string name="safari_import_requires_the_signed_app_with_shared_storage">W tej wersji aplikacji nie można dodać filmu z Safari. Wklej link do filmu w Language Learner.</string>
     <string name="save">Zapisz</string>
     <string name="save_a_few_more_translated_phrases_to_listen_offline_or_set">Zapisz jeszcze kilka fraz z tłumaczeniem, aby słuchać offline, lub skonfiguruj tłumaczenie kontekstowe.</string>
     <string name="save_a_phrase_from_a_book_and_add_a_russian_translation_to">Aby zacząć, zapisz frazę z książki i dodaj rosyjskie tłumaczenie.</string>
@@ -855,8 +860,11 @@
     <string name="save_meaning_and_note">Zapisz znaczenie i notatkę</string>
     <string name="save_new_phrases_while_reading_to_keep_practising">Zapisuj nowe frazy podczas czytania, aby dalej ćwiczyć.</string>
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Zapisz słowo lub frazę z tłumaczeniem i kontekstem. Twoje frazy pojawią się w Słowniku do ćwiczeń.</string>
+    <string name="save_this_video_to_language_learner">Zapisać ten film w Language Learner?</string>
+    <string name="save_to_language_learner">Zapisz w Language Learner</string>
     <string name="save_to_your_dictionary">Zapisz w słowniku</string>
     <string name="save_token">Zapisz token</string>
+    <string name="saved_open_language_learner_to_review_and_add_the_video_to">Zapisano. Otwórz Language Learner, aby sprawdzić film i dodać go do biblioteki.</string>
     <string name="saved_phrases">Zapisane frazy</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: zapisane pozycje nie pasują do tego wydania</string>
     <string name="saved_reading_position">Zapisana pozycja czytania</string>
@@ -1030,6 +1038,7 @@
     <string name="the_source_file_is_unavailable_try_again_later">Plik źródłowy jest niedostępny. Spróbuj później.</string>
     <string name="the_source_or_target_language_code_is_invalid">Nieprawidłowy kod języka źródłowego lub docelowego.</string>
     <string name="the_subscription_renews_automatically_at_the_same_price">Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w ustawieniach App Store najpóźniej dzień przed końcem okresu.</string>
+    <string name="the_subtitle_address_is_not_supported">Ten adres napisów nie jest obsługiwany.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">Tekst lub znane słowa się zmieniły. Sprawdź ponownie oznaczenie przeczytania.</string>
     <string name="the_transcript_changed_select_the_text_again">Transkrypcja się zmieniła. Zaznacz frazę ponownie.</string>
     <string name="the_transcript_is_empty">Transkrypcja jest pusta.</string>
@@ -1038,6 +1047,7 @@
     <string name="the_uploaded_files_are_damaged_choose_them_again">Przesłane pliki są uszkodzone. Wybierz je ponownie.</string>
     <string name="the_video_streams_from_youtube_the_transcript_is_saved_on">Wideo jest odtwarzane z YouTube. Tekst jest zapisywany na tym urządzeniu. Do oglądania potrzebny jest internet.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.</string>
+    <string name="the_youtube_subtitles_are_invalid_or_exceed_the_supported">Napisy YouTube są uszkodzone lub za duże.</string>
     <string name="thinking">Myślę…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">To konto nie ma dostępu do tłumaczenia kontekstowego.</string>

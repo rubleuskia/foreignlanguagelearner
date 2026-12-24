@@ -140,7 +140,7 @@
     <string name="books_dictionary_progress_and_statistics_created_without_an">Книги, словарь, прогресс и статистику, созданные без входа, можно один раз перенести в %1$s. После переноса гость начнёт с нуля. Если оставить, данные останутся у гостя.</string>
     <string name="bookshelf">Книжная полка</string>
     <string name="boundary">Граница</string>
-    <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Встроенные обложки доступны без интернета. Главы наследуют обложку книги. Изображение с именем cover в ZIP определяется автоматически.</string>
+    <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Встроенные обложки доступны без интернета. Главы наследуют обложку книги.</string>
     <string name="built_in_library">Встроенная библиотека</string>
     <string name="by_ear">На слух</string>
     <string name="cancel">Отмена</string>
@@ -549,6 +549,7 @@
     <string name="loading_catalog">Загрузка каталога…</string>
     <string name="loading_exams">Загрузка экзаменов…</string>
     <string name="loading_transcript">Загрузка текста записи…</string>
+    <string name="loading_youtube_subtitles">Загружаем субтитры YouTube…</string>
     <string name="manage_subscription">Управлять подпиской</string>
     <string name="manifest_exceeds_1_mib">Манифест больше 1 МиБ.</string>
     <string name="manifest_json_does_not_match_schema_v1">Манифест не соответствует схеме v1: %1$s</string>
@@ -671,6 +672,8 @@
     <string name="open_the_library">Открыть библиотеку</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Откройте список глав, чтобы перейти к другой. Прочитанные главы отмечены.</string>
     <string name="open_the_original_youtube_video_to_replace_its_subtitles">Для замены субтитров откройте исходное видео YouTube.</string>
+    <string name="open_the_video_on_youtube_com_in_safari">Откройте видео на youtube.com в Safari.</string>
+    <string name="open_the_youtube_video_in_safari_enable_subtitles_then_use">Откройте видео YouTube в Safari, включите субтитры и нажмите «Поделиться». Можно также вставить ссылку на видео в Language Learner.</string>
     <string name="open_video">Открыть видео</string>
     <string name="open_youtube">Открыть YouTube</string>
     <string name="opens_on_the_exam_website">Открывается на сайте экзаменов.</string>
@@ -728,6 +731,7 @@
     <string name="play_selected_word">Воспроизвести выбранное слово</string>
     <string name="play_the_video_and_enable_subtitles_in_the_desired_language">Запустите видео, включите субтитры на нужном языке и нажмите «Получить субтитры».</string>
     <string name="play_the_video_enable_subtitles_in_the_desired_language">Запустите видео, включите субтитры на нужном языке и повторите попытку.</string>
+    <string name="play_the_video_in_safari_enable_subtitles_in_the_desired">Запустите видео в Safari, включите субтитры на нужном языке и поделитесь страницей ещё раз.</string>
     <string name="play_whole_phrase">Воспроизвести всю фразу</string>
     <string name="playback_error">Ошибка воспроизведения</string>
     <string name="playback_position">Позиция воспроизведения</string>
@@ -845,6 +849,7 @@
     <string name="s_36c0b0be">Примеры предложений</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
+    <string name="safari_import_requires_the_signed_app_with_shared_storage">В этой сборке нельзя добавить видео из Safari. Вставьте ссылку на видео в Language Learner.</string>
     <string name="save">Сохранить</string>
     <string name="save_a_few_more_translated_phrases_to_listen_offline_or_set">Сохраните ещё несколько фраз с переводом, чтобы слушать без сети, или настройте контекстный перевод.</string>
     <string name="save_a_phrase_from_a_book_and_add_a_russian_translation_to">Сохраните фразу из книги и добавьте русский перевод, чтобы начать.</string>
@@ -855,8 +860,11 @@
     <string name="save_meaning_and_note">Сохранить значение и заметку</string>
     <string name="save_new_phrases_while_reading_to_keep_practising">Сохраняйте новые фразы при чтении, чтобы продолжать.</string>
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Сохраните слово или фразу с переводом и контекстом. Фразы появятся в Словаре для тренировки.</string>
+    <string name="save_this_video_to_language_learner">Сохранить это видео в Language Learner?</string>
+    <string name="save_to_language_learner">Сохранить в Language Learner</string>
     <string name="save_to_your_dictionary">Сохраните в словарь</string>
     <string name="save_token">Сохранить токен</string>
+    <string name="saved_open_language_learner_to_review_and_add_the_video_to">Сохранено. Откройте Language Learner, чтобы проверить видео и добавить его в библиотеку.</string>
     <string name="saved_phrases">Сохранённые фразы</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: сохранённые позиции не подходят к этому изданию</string>
     <string name="saved_reading_position">Сохранённая позиция чтения</string>
@@ -1030,6 +1038,7 @@
     <string name="the_source_file_is_unavailable_try_again_later">Исходный файл недоступен. Попробуйте позже.</string>
     <string name="the_source_or_target_language_code_is_invalid">Неверный код исходного языка или языка перевода.</string>
     <string name="the_subscription_renews_automatically_at_the_same_price">Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в настройках App Store не позднее чем за день до конца периода.</string>
+    <string name="the_subtitle_address_is_not_supported">Адрес субтитров не поддерживается.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">Текст или известные слова изменились. Проверьте отметку о прочтении ещё раз.</string>
     <string name="the_transcript_changed_select_the_text_again">Текст записи изменился. Выберите фразу ещё раз.</string>
     <string name="the_transcript_is_empty">Текст записи пуст.</string>
@@ -1038,6 +1047,7 @@
     <string name="the_uploaded_files_are_damaged_choose_them_again">Загруженные файлы повреждены. Выберите их ещё раз.</string>
     <string name="the_video_streams_from_youtube_the_transcript_is_saved_on">Видео воспроизводится с YouTube. Текст сохраняется на этом устройстве. Для просмотра нужен интернет.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.</string>
+    <string name="the_youtube_subtitles_are_invalid_or_exceed_the_supported">Субтитры YouTube повреждены или слишком большие.</string>
     <string name="thinking">Думаю…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">У этого аккаунта нет доступа к переводу с контекстом.</string>
