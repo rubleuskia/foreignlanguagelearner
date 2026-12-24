@@ -283,6 +283,15 @@ struct BookImportView: View {
                     expectedRevision = item.resourceRevision; title = item.title; language = item.sourceLanguageCode
                     source = action == .text ? .text : .audio
                     step = 1
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+                       ProcessInfo.processInfo.arguments.contains("--replace-text-fixture"), action == .text {
+                        // Stands in for the file picker, which UI tests cannot drive.
+                        let url = FileManager.default.temporaryDirectory.appending(path: "replace-text-example.txt")
+                        do { try Data("A replaced story. Anna reads a brave cat story.".utf8).write(to: url); textURL = url }
+                        catch { self.error = error.localizedDescription }
+                    }
+                    #endif
                 }
             }
             .onDisappear { work?.cancel(); if let preview { Task { await service.cancel(preview) } } }

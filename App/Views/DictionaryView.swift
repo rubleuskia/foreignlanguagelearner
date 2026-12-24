@@ -11,6 +11,7 @@ struct DictionaryView: View {
     @Query private var books: [LearningItem]
     @AppStorage(LearningRoundCheckpoint.key) private var savedRoundData = Data()
     @AppStorage(SourceLanguage.activeKey) private var activeLanguage = "pl"
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var search = ""
     @State private var filter: DictionaryFilter = .all
     @State private var showingRoundStart = false
@@ -68,12 +69,15 @@ struct DictionaryView: View {
                         .listRowBackground(Color.clear)
                 } else {
                     Section {
-                        Picker("Show", selection: $filter) {
+                        let picker = Picker("Show", selection: $filter) {
                             ForEach(DictionaryFilter.allCases) { option in
                                 Text(option.title(count: option.count(in: entries))).tag(option)
                             }
                         }
-                        .pickerStyle(.segmented)
+                        // Four segments cannot hold accessibility-size words; a menu shows the chosen filter whole.
+                        Group {
+                            if typeSize.isAccessibilitySize { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented) }
+                        }
                         .accessibilityIdentifier("dictionary.filter")
                         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                         .listRowBackground(Color.clear)
@@ -133,10 +137,13 @@ struct DictionaryView: View {
 
     @ViewBuilder private var header: some View {
         Section {
+            // The count and the language share a row until accessibility sizes, where they stack.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                layout {
                     Text(AppLanguage.format("%d phrases", entries.count)).themeEyebrow()
-                    Spacer()
+                        .accessibilityIdentifier("dictionary.count")
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     if languages.count > 1 {
                         Picker("Source language", selection: $activeLanguage) {
                             ForEach(languages) { Text($0.flaggedName).tag($0.code) }
@@ -297,6 +304,7 @@ private struct PracticeRow: View {
 
 /// The screen's main action: full width and prominent while phrases are ready to repeat.
 private struct RepeatButton: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let ready: Int
     let enabled: Bool
     let action: () -> Void
@@ -304,9 +312,12 @@ private struct RepeatButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.title2.weight(.semibold))
-                    .accessibilityHidden(true)
+                // At accessibility sizes the icons would leave the title too little width for one word.
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.title2.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ready > 0 ? AppLanguage.format("Repeat %d phrases", ready) : AppLanguage.text("Repeat phrases"))
                         .font(.title3.weight(.semibold))
@@ -317,7 +328,7 @@ private struct RepeatButton: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.headline).accessibilityHidden(true)
+                if !typeSize.isAccessibilitySize { Image(systemName: "chevron.right").font(.headline).accessibilityHidden(true) }
             }
             .foregroundStyle(ready > 0 ? Theme.onAccent : Theme.accent)
             .padding(.horizontal, 20)

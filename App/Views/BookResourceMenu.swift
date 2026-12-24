@@ -10,6 +10,10 @@ struct BookResourceMenu: View {
     @AppStorage("reader.text-layout") private var textLayout = ReaderTextLayout.pages.rawValue
     @State private var action: BookResourceAction?
     @State private var showingFiles = false
+    /// Presents the update wizard in place of this menu's own sheet. A `List` row re-identifies the sheet
+    /// content it presents on every presentation change (the sheet's own appearance, a confirmation dialog),
+    /// which resets the wizard's state, so the shelf presents the wizard from the list itself.
+    var present: ((BookResourceAction) -> Void)? = nil
 
     var body: some View {
         Menu {
@@ -45,7 +49,17 @@ struct BookResourceMenu: View {
         .sheet(isPresented: $showingFiles) { BookFilesView(item: item) }
     }
 
-    private func open(_ value: BookResourceAction) { beforeUpdate(); action = value }
+    private func open(_ value: BookResourceAction) {
+        beforeUpdate()
+        if let present { present(value) } else { action = value }
+    }
+}
+
+/// A book and the resource to update on it, for a wizard presented away from the row that asked.
+struct BookResourceRequest: Identifiable {
+    let item: LearningItem
+    let action: BookResourceAction
+    var id: String { "\(item.id):\(action.rawValue)" }
 }
 
 private struct BookFilesView: View {

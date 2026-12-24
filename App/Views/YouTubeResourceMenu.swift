@@ -4,6 +4,8 @@ struct YouTubeResourceMenu: View {
     let item: LearningItem
     var beforeUpdate: () -> Void = {}
     @State private var updatingSubtitles = false
+    /// Presents the subtitle update instead of this menu's own sheet; see `BookResourceMenu.present`.
+    var present: (() -> Void)? = nil
 
     var body: some View {
         Menu {
@@ -12,7 +14,7 @@ struct YouTubeResourceMenu: View {
             }
             Button("Update subtitles", systemImage: "arrow.clockwise") {
                 beforeUpdate()
-                updatingSubtitles = true
+                if let present { present() } else { updatingSubtitles = true }
             }.accessibilityIdentifier("youtube.update-subtitles")
         } label: {
             Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(minWidth: 44, minHeight: 44)
