@@ -92,6 +92,7 @@ enum class AccountSessionError(val userMessage: String) {
     UNAVAILABLE("Google sign-in is temporarily unavailable. Please try again."),
     STORAGE("Could not access the account session in the device's secure storage."),
     CHANGED("The account changed. Refresh and try again."),
+    NOT_DELETED("The account was not deleted. Please try again."),
 }
 
 class AccountSessionException(val error: AccountSessionError, cause: Throwable? = null) : Exception(

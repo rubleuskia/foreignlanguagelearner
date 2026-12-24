@@ -40,6 +40,25 @@ final class AccountSessionTests: XCTestCase {
         let count = await client.requests.count
         XCTAssertEqual(count, 1)
     }
+    func testDeletingTheAccountRefreshesARejectedTokenAndEndsTheSession() async throws {
+        let store = LibraryMemoryStore(credentials(expired: false))
+        let client = LibraryHTTPClient([.success(try response([:], status: 401)), .success(try tokens()), .success(try response(["deleted": true]))])
+        try await AccountSession(clientID: "client", store: store, client: client).deleteAccount()
+        XCTAssertNil(store.value)
+        let requests = await client.requests
+        XCTAssertEqual(requests.map { $0.url?.path }, ["/v1/me", "/oauth2/token", "/v1/me"])
+        XCTAssertEqual(requests[2].httpMethod, "DELETE")
+        XCTAssertEqual(requests[2].value(forHTTPHeaderField: "Authorization"), "Bearer new-access")
+    }
+    func testAFailedDeletionKeepsTheSession() async throws {
+        let store = LibraryMemoryStore(credentials(expired: false))
+        let client = LibraryHTTPClient([.success(try response([:], status: 500)), .failure(URLError(.timedOut))])
+        let session = AccountSession(clientID: "client", store: store, client: client)
+        for _ in 0..<2 {
+            do { try await session.deleteAccount(); XCTFail("The deletion must fail") } catch { }
+        }
+        XCTAssertNotNil(store.value)
+    }
     func testLoginGoesStraightToGoogleWithPKCE() throws {
         let session = AccountSession(clientID: "client", store: LibraryMemoryStore(nil))
         let pkce = try CognitoPKCE()

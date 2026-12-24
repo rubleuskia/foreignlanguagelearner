@@ -232,6 +232,29 @@ class AccountModel(
         }
     }
 
+    fun deleteAccount() {
+        scope.launch { deleteAccountNow() }
+    }
+
+    /**
+     * Deletes the account on the server, then everything it kept on this device, and opens the guest. Nothing changes on
+     * this device until the server has confirmed.
+     */
+    suspend fun deleteAccountNow() {
+        if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
+        _state.update { it.copy(busy = true, message = null) }
+        try {
+            val deleted = profile
+            gateway.deleteAccount()
+            switchProfile(AccountProfile.guest, moveGuest = false, deleteProfile = deleted.id)
+        } catch (error: AccountSessionException) {
+            Log.e(TAG, "Account deletion failed: ${error.error}")
+            setMessage(error)
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
+    }
+
     private suspend fun endCloudSession() {
         try {
             gateway.signOut()

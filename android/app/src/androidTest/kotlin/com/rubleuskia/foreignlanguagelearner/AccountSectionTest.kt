@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -92,6 +93,29 @@ class AccountSectionTest {
         tag("account.sign-out.confirm").performClick()
         compose.onNodeWithText("Sign out?").assertDoesNotExist()
         assertEquals(listOf("switch", "toggle:true", "signOut"), clicks)
+    }
+
+    @Test
+    fun deletingTheAccountIsConfirmedAndNotOfferedToOperators() {
+        val clicks = mutableListOf<String>()
+        val state = mutableStateOf(AccountUiState(profile = account, cloudSession = true))
+        compose.setContent {
+            ForeignLanguageLearnerTheme {
+                AccountSection(
+                    state = state.value,
+                    actions = AccountActions.none.copy(deleteAccount = { clicks += "delete" }),
+                    onOpenAccount = {},
+                )
+            }
+        }
+        tag("account.delete").performClick()
+        compose.onNodeWithText("Delete account?").assertIsDisplayed()
+        assertEquals(emptyList<String>(), clicks)
+        tag("account.delete.confirm").performClick()
+        assertEquals(listOf("delete"), clicks)
+        state.value = state.value.copy(isOperator = true)
+        compose.waitForIdle()
+        tag("account.delete").assertDoesNotExist()
     }
 
     @Test

@@ -119,6 +119,12 @@ internal sealed record NotificationAccepted
     [JsonPropertyName("accepted")] public bool Accepted { get; init; } = true;
 }
 
+/// <summary>Answer to <c>DELETE /v1/me</c>.</summary>
+internal sealed record AccountDeleted
+{
+    [JsonPropertyName("deleted")] public bool Deleted { get; init; } = true;
+}
+
 /// <summary>A free lifetime book limit: places in all, taken (books deleted since included) and left.</summary>
 internal sealed record AllowanceStatus(
     [property: JsonPropertyName("limit")] int Limit,

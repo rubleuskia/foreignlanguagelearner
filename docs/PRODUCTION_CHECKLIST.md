@@ -25,9 +25,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Add Sign in with Apple next to Google.** App Store Review Guideline 4.8 requires an equivalent
   privacy-focused login when a third-party login is offered. Needs a paid Apple Developer team and an
   Apple identity provider in the pool. See [accounts](ACCOUNTS.md#not-done-yet).
-- [ ] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
-  must offer account deletion. Signing in creates a Cognito user `Google_<subject>`; deletion must
-  remove it (and its server data, including the `Feedback` table items of the owner) and the local profile.
+- [x] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
+  must offer account deletion. Done 2026-12-24 in the code of both apps and the backend: Settings → Account → "Delete account"
+  calls `DELETE /v1/me` and then removes the local profile. See [accounts](ACCOUNTS.md#deleting-an-account).
+- [ ] **Deploy account deletion and try it on a real account.** Deploy `OperatorStack`, then `OperatorAlignment` (the route is there), and
+  release the worker image of this change; then delete a test Google account in each app and check that the Cognito user, its `Feedback` items,
+  its jobs and `books/user-…/` files are gone. Why: until the deploy the button only shows an error, and an older worker image sends the queue
+  message of a deleted account's job to the dead-letter queue, which raises an alarm.
 - [ ] **Register `fll://operator/callback` as a sign-out URL of the pool's app client.** The Android app's
   "Switch Google account" opens Cognito's `/logout?client_id=…&logout_uri=fll://operator/callback` to drop the
   hosted-UI cookies that a Chrome Custom Tab keeps (`CognitoLogin.logoutUrl`, decision of 2026-12-23). Cognito only
@@ -72,7 +76,8 @@ See [purchases](PURCHASES.md).
 
 - [ ] **Sign the Paid Applications Agreement, add bank and tax data, and apply for the Small Business Program** in App Store
   Connect. Why: without the agreement StoreKit returns no products; the program lowers the commission from 30% to 15%.
-- [ ] **Create the subscription group and both products** with the ids from `PremiumProduct`, final prices, the trial, localized
+- [ ] **Create the subscription group and both products** with the ids from `PremiumProduct`, the prices $5.99 a month and $39.99 a year
+  (approved by the owner on 2026-12-24), the proposed 7-day trial of the yearly plan, localized
   names and a review screenshot. Leave Family Sharing off unless decided otherwise. Why: ids cannot be reused, enabling Family
   Sharing cannot be undone, and the backend refuses family-shared purchases.
 - [ ] **Create an In-App Purchase API key** (App Store Connect → Users and Access → Integrations) and store it in Secrets Manager in the
@@ -98,7 +103,7 @@ Needs the app record and a first uploaded build from [the section below](#google
 - [ ] **Create the payments profile** (Play Console → Settings → Payments profile) with bank and tax data. Why: without it subscriptions
   cannot be created.
 - [ ] **Create the subscription** (Play Console → Monetize with Play → Products → Subscriptions) with the product id `premium` and two
-  auto-renewing base plans, 1 month and 1 year; set the prices; add to the yearly plan an offer with a 7-day free phase for new customers. Why: the backend
+  auto-renewing base plans, 1 month and 1 year; set the prices $5.99 and $39.99 (approved 2026-12-24); add to the yearly plan an offer with a 7-day free phase for new customers. Why: the backend
   accepts only this id, ids cannot be changed or reused, and the app shows only plans of one month and one year.
 - [ ] **Create the service account that reads purchases:** in Google Cloud enable the Google Play Developer API and create a service account
   with a JSON key; in Play Console → Users and permissions invite its e-mail with "View financial data, orders, and cancellation survey
@@ -165,11 +170,10 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
       unrated app cannot be published, and the rating decides the countries.
 - [ ] Decide on ML Kit: devices without Google Play services get no on-device translation
       (`docs/ANDROID_IMPLEMENTATION_PLAN.md`, 4.1); state it in the listing or ship an alternative.
-- [ ] Account deletion in the app is a Google Play requirement; it needs the shared backend route listed above. The
-      Android Settings already offer "Delete account data from this device" (sign-out plus removal of `Profiles/<id>/`);
-      the Cognito user and its server data stay until that route exists, so the listing must not call it account deletion.
-      Play also requires a **web link** where users request deletion without the app (declared in the Data safety form,
-      next to the privacy policy) in addition to the in-app action.
+- [ ] **Publish a web page for account deletion requests.** The in-app deletion Google Play requires is written (2026-12-24, see
+      Sign-in and accounts above), but Play also requires a **web link** where users request deletion without the app (declared in
+      the Data safety form, next to the privacy policy). The page must name what is deleted and what is kept, as in
+      [accounts](ACCOUNTS.md#deleting-an-account).
 - [ ] **Third-party notices:** `docs/THIRD_PARTY_NOTICES.md` lists the Android libraries and their licences; decide
       where the app shows them (Settings → About, or the listing), as Apache-2.0 asks for the notice to accompany the
       distribution.

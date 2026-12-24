@@ -160,6 +160,40 @@ final class AccountModel {
         await switchProfile(to: .guest, moveGuest: false)
     }
 
+    /// Members of the `operator` group cannot delete their account in the app; the backend refuses it too.
+    func isOperator() async -> Bool {
+        profile.isGuest ? false : ((try? await cloud.isOperator()) ?? false)
+    }
+
+    /// Deletes the account on the server, then everything it kept on this device, and opens the guest. Nothing changes on this
+    /// device until the server has confirmed.
+    func deleteAccount() async {
+        guard !busy, !profile.isGuest else { return }
+        guard CatalogModel.shared.downloading.isEmpty else {
+            message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
+        }
+        busy = true; message = nil; defer { busy = false }
+        let deleted = profile.id
+        do {
+            #if DEBUG
+            if !AccountUIFixture.enabled { try await cloud.deleteAccount() }
+            #else
+            try await cloud.deleteAccount()
+            #endif
+        } catch {
+            Self.logger.error("Account deletion failed: \(String(reflecting: error), privacy: .public)")
+            message = error.localizedDescription
+            return
+        }
+        await switchProfile(to: .guest, moveGuest: false)
+        guard profile.isGuest else { return }
+        do {
+            try ProfileStorage.delete(deleted)
+            let drafts = CloudAlignmentFiles.drafts(profile: deleted)
+            if FileManager.default.fileExists(atPath: drafts.path) { try FileManager.default.removeItem(at: drafts) }
+        } catch { message = error.localizedDescription }
+    }
+
     private func switchProfile(to target: AccountProfile, moveGuest: Bool) async {
         CatalogModel.shared.suspendAutomaticDownloads()
         let previous = profile
