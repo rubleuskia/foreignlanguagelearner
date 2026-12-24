@@ -3,10 +3,15 @@ package com.rubleuskia.foreignlanguagelearner.ui.translation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -39,7 +44,11 @@ import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsViewModel
  * Settings. Signing in from here is done to translate: the cloud switch follows without another trip to Settings.
  */
 @Composable
-fun TranslationHelpScreen(navController: NavController, viewModel: SettingsViewModel = hiltViewModel()) {
+fun TranslationHelpScreen(
+    navController: NavController,
+    viewModel: SettingsViewModel = hiltViewModel(),
+    onEnterManually: (() -> Unit)? = null,
+) {
     val cloudAnalysis by viewModel.cloudAnalysisEnabled.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
     val actions = rememberAccountActions(viewModel.account)
@@ -61,7 +70,18 @@ fun TranslationHelpScreen(navController: NavController, viewModel: SettingsViewM
                 onOpenAccount = { navController.navigate(Route.Account) { launchSingleTop = true } },
             )
         },
+        onEnterManually = onEnterManually,
     )
+}
+
+/** "How to get translations" where a phrase has no translation or the contextual one needs an account. */
+@Composable
+fun TranslationHelpButton(tag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, modifier = modifier.testTag(tag)) {
+        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null)
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.how_to_get_translations))
+    }
 }
 
 /**

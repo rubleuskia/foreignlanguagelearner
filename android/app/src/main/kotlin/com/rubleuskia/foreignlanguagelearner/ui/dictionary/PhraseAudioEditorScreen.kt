@@ -123,7 +123,7 @@ fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudio
         OutlinedTextField(
             value = state.amountText,
             onValueChange = viewModel::setAmountText,
-            label = { Text(stringResource(R.string.seconds)) },
+            label = { Text(stringResource(R.string.seconds_5fb1db52)) },
             singleLine = true,
             isError = state.invalidAmount,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

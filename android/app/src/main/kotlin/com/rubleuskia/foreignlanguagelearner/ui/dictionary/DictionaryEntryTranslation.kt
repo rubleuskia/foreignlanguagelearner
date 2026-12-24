@@ -37,6 +37,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.ModelDownloadState
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
+import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 import kotlinx.coroutines.delay
 
 @Composable
@@ -44,6 +45,7 @@ internal fun TranslationSection(
     entry: DictionaryEntryEntity,
     state: DictionaryEntryUiState,
     viewModel: DictionaryEntryViewModel,
+    onOpenTranslationHelp: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(R.string.translation))
@@ -82,6 +84,7 @@ internal fun TranslationSection(
             }
         } else {
             TranslationStatusBlock(entry, state, viewModel)
+            TranslationHelpButton("dictionary.translation-help", onOpenTranslationHelp)
         }
     }
 }
@@ -136,7 +139,7 @@ private fun TranslationStatusBlock(
     )
     if (state.needsDownload) DownloadBlock(state, viewModel)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!state.needsDownload && entry.translationStatus != TranslationStatus.TRANSLATING) {
+        if (offersTranslateNow(entry, state)) {
             OutlinedButton(onClick = viewModel::translateNow, modifier = Modifier.testTag("dictionary.translate-now")) {
                 Text(
                     stringResource(
@@ -153,6 +156,12 @@ private fun TranslationStatusBlock(
         }
     }
 }
+
+/** Retrying an unsupported pair cannot help: "How to get translations" and "Enter my own" are left. */
+internal fun offersTranslateNow(entry: DictionaryEntryEntity, state: DictionaryEntryUiState): Boolean =
+    !state.needsDownload &&
+        entry.translationStatus != TranslationStatus.TRANSLATING &&
+        entry.translationStatus != TranslationStatus.UNSUPPORTED
 
 @Composable
 internal fun statusExplanation(entry: DictionaryEntryEntity, state: DictionaryEntryUiState): String = when {

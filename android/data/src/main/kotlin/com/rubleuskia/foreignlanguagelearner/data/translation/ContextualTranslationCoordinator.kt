@@ -29,7 +29,12 @@ sealed interface ContextualTranslationStatus {
 
     data object TranslatingContext : ContextualTranslationStatus
 
-    data class Failed(val message: String) : ContextualTranslationStatus
+    data class Failed(val message: String) : ContextualTranslationStatus {
+        /** Whether signing in or enabling cloud analysis fixes the failure, rather than another attempt. */
+        val needsSetup: Boolean
+            get() = message == ContextAnalysisError.MISSING_CONFIGURATION.userMessage ||
+                message == ContextAnalysisError.UNAUTHORIZED.userMessage
+    }
 }
 
 /** `ContextSentenceExtractor.sentence(for:)`: the saved sentence of an entry. */
@@ -68,11 +73,7 @@ class ContextualTranslationCoordinator(
 
     /** True when the last failure is one that signing in or enabling cloud analysis fixes, not a transient error. */
     val needsSetup: Boolean
-        get() {
-            val failed = mutable.value as? ContextualTranslationStatus.Failed ?: return false
-            return failed.message == ContextAnalysisError.MISSING_CONFIGURATION.userMessage ||
-                failed.message == ContextAnalysisError.UNAUTHORIZED.userMessage
-        }
+        get() = (mutable.value as? ContextualTranslationStatus.Failed)?.needsSetup == true
 
     suspend fun translateContext(entry: DictionaryEntryEntity, allowPhraseFallback: Boolean = false) = lock.withLock {
         val savedSentence = entry.contextSentence()

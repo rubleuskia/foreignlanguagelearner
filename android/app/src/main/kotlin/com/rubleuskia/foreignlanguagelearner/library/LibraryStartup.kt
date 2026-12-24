@@ -6,9 +6,6 @@ import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryLearningEntry
 import com.rubleuskia.foreignlanguagelearner.di.TranslationEntryPoint
 import dagger.hilt.EntryPoints
-import java.time.Instant
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +14,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * What `ContentView.task` does on iOS when the library appears: give dateless dictionary entries a level date

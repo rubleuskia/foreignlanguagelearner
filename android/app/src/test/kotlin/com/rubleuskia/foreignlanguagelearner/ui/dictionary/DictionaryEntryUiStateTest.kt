@@ -1,8 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.ui.dictionary
 
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryEntryRecord
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
 import com.rubleuskia.foreignlanguagelearner.data.db.toEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
@@ -23,5 +26,18 @@ class DictionaryEntryUiStateTest {
         assertEquals("dzień dobry", DictionaryEntryUiState(entry = entry).shareText)
         assertEquals("dzień dobry", DictionaryEntryUiState(entry = entry.copy(translationText = "")).shareText)
         assertEquals("", DictionaryEntryUiState().shareText)
+    }
+
+    /** PAR-16: an unsupported pair offers the help and "Enter my own", not a retry that cannot succeed. */
+    @Test
+    fun translateNowIsNotOfferedForAnUnsupportedPair() {
+        val state = DictionaryEntryUiState(entry = entry)
+        fun offered(status: TranslationStatus): Boolean {
+            val stored = entry.copy(translationStatusRaw = status.rawValue)
+            return offersTranslateNow(stored, state)
+        }
+        assertFalse(offered(TranslationStatus.UNSUPPORTED))
+        assertFalse(offered(TranslationStatus.TRANSLATING))
+        assertTrue(offered(TranslationStatus.FAILED))
     }
 }
