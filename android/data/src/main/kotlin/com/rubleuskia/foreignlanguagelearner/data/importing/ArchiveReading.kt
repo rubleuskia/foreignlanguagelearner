@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.data.importing
 
 import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import kotlinx.coroutines.ensureActive
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
@@ -25,14 +26,14 @@ internal fun openArchive(file: File): ZipFile = try {
 
 internal fun extractData(archive: ZipFile, entry: ZipArchiveEntry, maximumBytes: Long): ByteArray {
     if (!entry.isFile || entry.size > maximumBytes) {
-        throw BookImportException("Archive entry exceeds its size limit: ${entry.name}")
+        throw BookImportException(LocalizableMessage("Archive entry exceeds its size limit: %@", entry.name))
     }
     val output = ByteArrayOutputStream()
     val checksum = CRC32()
     archive.getInputStream(
         entry,
     ).use { input -> copyChecked(input, entry, maximumBytes, checksum) { output.write(it, 0, it.size) } }
-    if (checksum.value != entry.crc) throw BookImportException("CRC mismatch for ${entry.name}.")
+    if (checksum.value != entry.crc) throw BookImportException(LocalizableMessage("CRC mismatch for %@.", entry.name))
     return output.toByteArray()
 }
 
@@ -50,7 +51,11 @@ internal inline fun copyChecked(
         val read = input.read(buffer)
         if (read < 0) break
         count += read
-        if (count > maximumBytes) throw BookImportException("Decoded entry exceeds its size limit: ${entry.name}")
+        if (count > maximumBytes) {
+            throw BookImportException(
+                LocalizableMessage("Decoded entry exceeds its size limit: %@", entry.name),
+            )
+        }
         checksum.update(buffer, 0, read)
         sink(if (read == buffer.size) buffer else buffer.copyOf(read))
     }

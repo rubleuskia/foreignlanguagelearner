@@ -137,7 +137,8 @@ object ParallelTextLayout {
 
 /**
  * Pages of whole blocks: a page takes blocks from the top until the next one would not fit, a block taller than
- * the page gets a page of its own (scrolled, not split). The ranges cover the text without gaps: each page runs
+ * the page gets a page of its own (scrolled, not split), shared only with what precedes it when that fills less
+ * than half a page, as in `BookTextPagination`. The ranges cover the text without gaps: each page runs
  * from its first block (the first page from the start of the text) to the start of the next page's first block.
  */
 object ParallelTextPagination {
@@ -159,7 +160,8 @@ object ParallelTextPagination {
             var used = 0
             while (index < blocks.size) {
                 val height = blocks[index].heightPx + (if (index > first) blockSpacingPx else 0)
-                if (index > first && used + height > pageHeightPx) break
+                val leadsIn = blocks[index].heightPx > pageHeightPx && used * 2 < pageHeightPx
+                if (index > first && used + height > pageHeightPx && !leadsIn) break
                 used += height
                 index += 1
             }

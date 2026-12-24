@@ -51,6 +51,8 @@ data class LearningTrack(
     val alignmentStatus: TrackAlignmentStatus = TrackAlignmentStatus.UNTIMED,
     val lastPosition: Double = 0.0,
     val isCompleted: Boolean = false,
+    /** The place in the chapter the reader went to away from the audio; `null` while the text follows the audio. */
+    val readingCharacterOffset: Int? = null,
 )
 
 object LearningPartPlanner {

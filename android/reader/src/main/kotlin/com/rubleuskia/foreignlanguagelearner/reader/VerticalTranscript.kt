@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.reader
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import kotlinx.coroutines.flow.filterNotNull
@@ -35,7 +36,7 @@ import kotlin.math.roundToInt
  * `following` is on the active cue's line is kept between 35 % and 60 % of the viewport. A drag by
  * the reader stops following (`onFollowingChanged(false)`); the host resumes it through
  * `followGeneration` and `onFollowAudio`. The first visible character is reported through
- * `onReadingOffsetChanged` while the reader scrolls and restored from `initialReadingOffset`.
+ * `onReadingOffsetChanged` whoever scrolled, the audio or the reader, and restored from `initialReadingOffset`.
  */
 @Composable
 fun VerticalTranscript(
@@ -46,21 +47,31 @@ fun VerticalTranscript(
     vocabulary: ReaderVocabulary = ReaderVocabulary(),
     translatedSentences: List<Utf16Range> = emptyList(),
     activeCue: Int? = null,
+    /** Where the audio stands in the text, also in a pause between cues, when no cue is active. */
+    audioOffset: Int? = activeCue?.let(text.cues::getOrNull)?.location,
     following: Boolean = false,
     followGeneration: Int = 0,
     onFollowingChanged: (Boolean) -> Unit = {},
     onFollowAudio: (() -> Unit)? = null,
     initialReadingOffset: Int? = null,
     onReadingOffsetChanged: (Int) -> Unit = {},
+    /** The selection the host's dock shows when the transcript is built again, as after a rotation. */
+    initialSelection: Utf16Range? = null,
     selectionClearGeneration: Int = 0,
     onSelectionChange: (ReaderTextSelection?) -> Unit = {},
     onSelectionBegan: () -> Unit = {},
+    /** How much of the bottom the host's selection dock covers. */
+    coveredBottom: Dp = 0.dp,
     colors: ReaderColors = ReaderColors.fromTheme(),
 ) {
     val density = LocalDensity.current
-    val scrollState = rememberScrollState()
+    // Not saveable: the pixels of another width show another passage, `initialReadingOffset` names the right one.
+    val scrollState = remember(text.text) { ScrollState(0) }
     val registry = remember(text.text) { TranscriptGeometryRegistry() }
-    val controller = remember(text.text) { TranscriptSelectionController(text.text, vocabulary.language) }
+    val controller = remember(text.text) {
+        val selected = initialSelection?.takeIf { it.isValidIn(text.text) }
+        TranscriptSelectionController(text.text, vocabulary.language, selected)
+    }
     val latestSelectionChange by rememberUpdatedState(onSelectionChange)
     val latestSelectionBegan by rememberUpdatedState(onSelectionBegan)
     val latestFollowingChanged by rememberUpdatedState(onFollowingChanged)
@@ -73,6 +84,7 @@ fun VerticalTranscript(
     val textTop = with(density) { ReadingTypography.topInset.toPx() }
     val layout by remember(registry) { derivedStateOf { registry.pages[0]?.layout } }
     val state = remember(text.text) { VerticalTranscriptState(initialReadingOffset) }
+    val showsFollow = onFollowAudio != null && text.timed
     state.textTop = textTop
 
     // Decorations for the visible window ±50 %: the index answers for those lines only.
@@ -111,7 +123,7 @@ fun VerticalTranscript(
         state.appliedFontScale = fontScale
     }
 
-    LaunchedEffect(selectionClearGeneration) { if (selectionClearGeneration > 0) controller.clear(report = false) }
+    ClearSelectionEffect(controller, selectionClearGeneration)
     LaunchedEffect(following) { if (following) controller.clear() }
     LaunchedEffect(scrollState) {
         scrollState.interactionSource.interactions.collect {
@@ -125,31 +137,40 @@ fun VerticalTranscript(
     LaunchedEffect(scrollState, registry) {
         snapshotFlow { scrollState.value }.collect {
             val current = layout ?: return@collect
-            if (scrollState.isScrollInProgress && !state.programmatic && state.pendingOffset == null) {
-                latestReadingOffsetChanged(firstVisibleOffset(current, it.toFloat(), textTop))
-            }
+            if (state.pendingOffset != null || it == state.knownScroll) return@collect
+            state.knownScroll = it
+            latestReadingOffsetChanged(firstVisibleOffset(current, it.toFloat(), textTop))
         }
     }
     // Restore the reading position once the text is laid out (first show, font change).
+    val handleRoom = with(density) { (ReaderGestureTiming.HANDLE_SIZE_DP / 2).dp.toPx() }
     LaunchedEffect(state, layout) {
         val offset = state.pendingOffset ?: return@LaunchedEffect
         val current = layout ?: return@LaunchedEffect
         state.pendingOffset = null
-        if (offset <= 0 || offset >= text.text.length) return@LaunchedEffect
+        if (offset !in text.text.indices) return@LaunchedEffect
         val line = current.getLineForOffset(offset)
+        val place = if (line == 0) 0f else current.getLineTop(line) + textTop
+        val height = scrollState.viewportSize - handleRoom
+        val shown = controller.range?.let { showing(it, place, current, textTop, height) } ?: place
+        val scroll = shown.roundToInt()
+        state.knownScroll = scroll.coerceAtMost(scrollState.maxValue)
         state.programmatic = true
-        scrollState.scrollTo((current.getLineTop(line) + textTop).roundToInt().coerceAtLeast(0))
-        state.programmatic = false
+        try {
+            scrollState.scrollTo(scroll)
+        } finally {
+            state.programmatic = false
+        }
     }
-    LaunchedEffect(following, followGeneration, activeCue, layout, scrollState) {
-        if (!following) return@LaunchedEffect
-        val cue = activeCue?.let(text.cues::getOrNull) ?: return@LaunchedEffect
+    LaunchedEffect(following, followGeneration, audioOffset, layout, scrollState) {
+        if (!following || audioOffset == null) return@LaunchedEffect
         val current = snapshotFlow { layout }.filterNotNull().first()
         if (controller.range != null) return@LaunchedEffect
         val key = FollowKey(followGeneration, current)
+        val opening = state.followKey == null
         val force = state.followKey != key
         state.followKey = key
-        val line = current.getLineForOffset(cue.location)
+        val line = current.getLineForOffset(audioOffset)
         val viewport = scrollState.viewportSize.toFloat()
         val y = TranscriptFollowLayout.followOffsetY(
             lineTop = current.getLineTop(line) + textTop,
@@ -162,7 +183,7 @@ fun VerticalTranscript(
         if (scrollState.isScrollInProgress && !state.programmatic) return@LaunchedEffect
         state.programmatic = true
         try {
-            scrollState.animateScrollTo(y.roundToInt())
+            if (opening) scrollState.scrollTo(y.roundToInt()) else scrollState.animateScrollTo(y.roundToInt())
         } finally {
             state.programmatic = false
         }
@@ -171,6 +192,7 @@ fun VerticalTranscript(
     val host = remember(registry, controller) {
         TranscriptGestureHost(
             geometry = { registry.pages[0] },
+            moves = { registry.moves },
             visibleRange = { Utf16Range(0, text.text.length) },
             enabled = { true },
         )
@@ -179,7 +201,12 @@ fun VerticalTranscript(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val margin = ReadingTypography.sideMargin(maxWidth)
             val style = ReadingTypography.textStyle(fontScale, colors.text)
-            TranscriptGestureLayer(controller, host, colors) {
+            TranscriptGestureLayer(
+                controller,
+                host,
+                colors,
+                coveredBottom = if (showsFollow) coveredBottom - FOLLOW_ROW_HEIGHT else coveredBottom,
+            ) {
                 Column(
                     Modifier
                         .fillMaxSize()
@@ -207,15 +234,17 @@ fun VerticalTranscript(
                 }
             }
         }
-        if (onFollowAudio != null && text.timed) {
+        if (showsFollow) {
             FollowAudioButton(
                 visible = !following,
-                onClick = onFollowAudio,
-                modifier = Modifier.align(Alignment.CenterHorizontally).height(44.dp),
+                onClick = onFollowAudio ?: {},
+                modifier = Modifier.align(Alignment.CenterHorizontally).height(FOLLOW_ROW_HEIGHT),
             )
         }
     }
 }
+
+private val FOLLOW_ROW_HEIGHT = 44.dp
 
 private class FollowKey(val generation: Int, val layout: TextLayoutResult)
 
@@ -223,8 +252,18 @@ private class VerticalTranscriptState(initialReadingOffset: Int?) {
     var pendingOffset: Int? = initialReadingOffset
     var appliedFontScale: Double? = null
     var programmatic = false
+
+    /** The scroll of the place the host knows: the opening one or the last one reported. */
+    var knownScroll = 0
     var followKey: FollowKey? = null
     var textTop = 0f
+}
+
+/** The scroll nearest to [place] with the lines of the selection [range] in [height], its first one above all. */
+private fun showing(range: Utf16Range, place: Float, layout: TextLayoutResult, textTop: Float, height: Float): Float {
+    val top = layout.getLineTop(layout.getLineForOffset(range.location)) + textTop
+    val bottom = layout.getLineBottom(layout.getLineForOffset(range.end)) + textTop
+    return place.coerceAtLeast(bottom - height).coerceAtMost(top)
 }
 
 /** The character at the start of the first visible line, as the saved reading position. */

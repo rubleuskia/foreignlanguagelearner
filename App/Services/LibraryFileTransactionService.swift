@@ -45,6 +45,26 @@ enum LibraryRecoveryService {
         try BookResourceUpdateService.recover(context: context)
         try recoverImports(context: context, fileManager: fileManager)
         try recoverDeletes(context: context, fileManager: fileManager)
+        try removeAbandonedStaging(fileManager: fileManager)
+    }
+
+    /// An import killed before its journal was written leaves only its staging folder, up to twice the size of the book.
+    /// A journal still on disk could not be read just now and keeps its folder until a later launch.
+    private static func removeAbandonedStaging(fileManager: FileManager) throws {
+        // A resource journal names its staging folder inside the file, so an unreadable one may own any of them.
+        guard journals(in: BookResourceJournal.root, fileManager: fileManager).isEmpty else { return }
+        let journaled = Set(journals(in: ImportJournal.root, fileManager: fileManager))
+        guard fileManager.fileExists(atPath: BookImportService.stagingRoot.path) else { return }
+        for url in try fileManager.contentsOfDirectory(at: BookImportService.stagingRoot, includingPropertiesForKeys: nil) {
+            guard let id = UUID(uuidString: url.lastPathComponent), !ImportsInProgress.contains(id),
+                  !journaled.contains(id.uuidString) else { continue }
+            try fileManager.removeItem(at: url)
+        }
+    }
+
+    private static func journals(in root: URL, fileManager: FileManager) -> [String] {
+        ((try? fileManager.contentsOfDirectory(atPath: root.path)) ?? [])
+            .filter { $0.hasSuffix(".json") }.map { String($0.dropLast(".json".count)) }
     }
 
     private static func recoverImports(context: ModelContext, fileManager: FileManager) throws {
@@ -55,7 +75,7 @@ enum LibraryRecoveryService {
                                                         options: [.skipsHiddenFiles]) where url.pathExtension == "json" {
             guard let filenameID = UUID(uuidString: url.deletingPathExtension().lastPathComponent),
                   let journal = try? decoder.decode(ImportJournal.self, from: Data(contentsOf: url)),
-                  journal.transactionID == filenameID else { continue }
+                  journal.transactionID == filenameID, !ImportsInProgress.contains(filenameID) else { continue }
             let itemID = journal.itemID
             let exists = try context.fetchCount(FetchDescriptor<LearningItem>(predicate: #Predicate { $0.id == itemID })) > 0
             let final = MediaImportService.directory(for: itemID)

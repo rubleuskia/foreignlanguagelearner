@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.ui.practice
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,13 +14,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,7 +36,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.shortDuration
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingController
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingViewModel
@@ -56,7 +67,13 @@ fun LearningSessionContent(
     Scaffold(
         modifier = Modifier.fillMaxSize().testTag("practice.screen"),
         bottomBar = { SessionBottomBar(state, actions) },
-        snackbarHost = { state.pendingUndo?.let { UndoSnackbar(it, actions) } },
+        snackbarHost = {
+            state.pendingUndo?.let { pending ->
+                UndoSnackbar("learn.undo", actions.undo) {
+                    Text(answerStatus(pending), modifier = Modifier.testTag("learn.answer-status"))
+                }
+            }
+        },
     ) { padding -> PhaseContent(state, actions, onboarding, Modifier.fillMaxSize().padding(padding)) }
     if (state.confirmLeave) LeaveDialog(actions)
     state.translationDraft?.let { draft -> TranslationEditor(draft, state, actions) }
@@ -92,25 +109,43 @@ private fun PhaseContent(
 
 @Composable
 private fun SessionBottomBar(state: LearningSessionUiState, actions: LearningSessionActions) {
-    when (state.phase) {
-        is LearningPhase.Preview, is LearningPhase.Round -> if (state.current != null) {
-            LearningBottomActions(state, actions)
+    // One bar for each card and one for the summary: "Done" takes the place of "Right" of the last card.
+    Box(Modifier.ignoringTheSecondTap(state.presentationID ?: state.phase::class)) {
+        when (state.phase) {
+            is LearningPhase.Preview, is LearningPhase.Round -> if (state.current != null) {
+                LearningBottomActions(state, actions)
+            }
+            is LearningPhase.Complete -> state.completion?.let { LearningCompletionActions(it, actions) }
+            else -> Unit
         }
-        is LearningPhase.Complete -> state.completion?.let { LearningCompletionActions(it, actions) }
-        else -> Unit
     }
 }
 
+/**
+ * The second tap of a double tap belongs to the button it began on, not to the one that has just taken its place:
+ * after [shown] changes, touches are dropped for as long as the system waits for a second tap. Counted in frames the
+ * user could see, whatever the animation scale.
+ */
 @Composable
-private fun UndoSnackbar(pending: PendingUndo, actions: LearningSessionActions) {
-    Snackbar(
-        modifier = Modifier.padding(16.dp),
-        action = {
-            TextButton(onClick = actions.undo, modifier = Modifier.testTag("learn.undo")) {
-                Text(stringResource(R.string.undo))
-            }
-        },
-    ) { Text(answerStatus(pending), modifier = Modifier.testTag("learn.answer-status")) }
+private fun Modifier.ignoringTheSecondTap(shown: Any): Modifier {
+    val window = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var settled by remember(shown) { mutableStateOf(false) }
+    LaunchedEffect(shown) {
+        val start = withFrameMillis { it }
+        while (withFrameMillis { it } - start < window) Unit
+        settled = true
+    }
+    return pointerInput(shown) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (settled) return@awaitEachGesture
+            down.consume()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }
 }
 
 /** What the answer did to the phrase: the level it moved to and when it comes back. */
@@ -183,9 +218,10 @@ private fun TranslationEditor(draft: String, state: LearningSessionUiState, acti
             Column {
                 Text(stringResource(R.string.original), style = MaterialTheme.typography.labelMedium)
                 Text(state.current?.text.orEmpty(), modifier = Modifier.padding(bottom = 12.dp))
+                val translation = rememberFieldText(draft, actions.setTranslationDraft)
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = actions.setTranslationDraft,
+                    value = translation.text,
+                    onValueChange = translation::edit,
                     label = { Text(stringResource(R.string.russian_translation)) },
                     modifier = Modifier.fillMaxWidth().testTag("learn.translation-editor"),
                 )

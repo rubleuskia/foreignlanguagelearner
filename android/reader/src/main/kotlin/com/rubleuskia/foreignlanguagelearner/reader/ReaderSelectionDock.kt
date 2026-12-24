@@ -4,6 +4,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.AddCircle
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +53,8 @@ import kotlinx.coroutines.delay
  * Dictionary" (or "In Dictionary"), Explain, Listen or Pause, Sentence (when a saved sentence
  * translation exists), Ask (when the sentence is known and short enough for a question), Copy and
  * close. The dock holds no services: every button is a callback, and `canAdd` / `canExplain` reflect
- * whether the host has a preview to act on.
+ * whether the host has a preview to act on. The [compact] form, for a phone on its side, drops the gaps between
+ * the rows and scrolls when it is still taller than the room it gets; its height must be bounded.
  */
 @Composable
 fun ReaderSelectionDock(
@@ -67,8 +72,11 @@ fun ReaderSelectionDock(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onAsk: (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val sentence = selection.sentence
+    val rowSpacing = if (compact) 0.dp else 8.dp
+    val actionPadding = if (compact) PaddingValues(horizontal = 12.dp) else ButtonDefaults.ContentPadding
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -80,8 +88,10 @@ fun ReaderSelectionDock(
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier
+                .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = if (compact) 4.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing),
         ) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -152,11 +162,12 @@ fun ReaderSelectionDock(
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(rowSpacing),
             ) {
                 val explainHint = stringResource(R.string.reader_translate_in_context)
                 OutlinedButton(
                     onClick = onExplain,
+                    contentPadding = actionPadding,
                     enabled = canExplain,
                     modifier = Modifier
                         .testTag("reader.selection.explain")
@@ -170,6 +181,7 @@ fun ReaderSelectionDock(
                 if (audio != null) {
                     OutlinedButton(
                         onClick = onListen,
+                        contentPadding = actionPadding,
                         modifier = Modifier.testTag("reader.selection.listen").readerAnchor("reader.selection.listen"),
                     ) {
                         Icon(
@@ -187,6 +199,7 @@ fun ReaderSelectionDock(
                     val sentenceLabel = stringResource(R.string.reader_sentence_translation)
                     OutlinedButton(
                         onClick = onSentence,
+                        contentPadding = actionPadding,
                         modifier = Modifier
                             .testTag("reader.selection.sentence")
                             .semantics { contentDescription = sentenceLabel }
@@ -200,6 +213,7 @@ fun ReaderSelectionDock(
                 if (onAsk != null && sentence != null && sentence.text.length <= ASK_SENTENCE_LIMIT) {
                     OutlinedButton(
                         onClick = onAsk,
+                        contentPadding = actionPadding,
                         modifier = Modifier.testTag("reader.selection.ask").readerAnchor("reader.selection.ask"),
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null)
@@ -209,6 +223,7 @@ fun ReaderSelectionDock(
                 }
                 OutlinedButton(
                     onClick = onCopy,
+                    contentPadding = actionPadding,
                     modifier = Modifier.testTag("reader.selection.copy").readerAnchor("reader.selection.copy"),
                 ) {
                     Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.reader_copy))

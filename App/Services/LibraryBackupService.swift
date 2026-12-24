@@ -20,12 +20,12 @@ struct LibraryBackupDocument: Codable {
         let title: String
         let createdAt: Date
         let sourceLanguage: String
-        let lastPosition: Double
+        var lastPosition: Double
         let lastTrackID: String?
         let isCompleted: Bool
         let migrationVersion: Int
-        let parts: [LearningPart]
-        let tracks: [Track]
+        var parts: [LearningPart]
+        var tracks: [Track]
         var readingCharacterOffset: Int? = nil
         var sourceLanguageLockedByHistory: Bool? = nil
         var lastPlayedAt: Date? = nil
@@ -34,7 +34,7 @@ struct LibraryBackupDocument: Codable {
     }
     struct Track: Codable {
         let id: String
-        let lastPosition: Double
+        var lastPosition: Double
         let isCompleted: Bool
     }
     struct Settings: Codable {
@@ -101,7 +101,7 @@ enum LibraryBackupError: LocalizedError {
             let root = MediaImportService.directory(for: item.id)
             let url = root.appending(path: item.transcriptFilename).standardizedFileURL
             guard url.path.hasPrefix(root.standardizedFileURL.path + "/") else {
-                throw LibraryBackupError.invalid("Invalid transcript path for \(item.title).")
+                throw LibraryBackupError.invalid(AppLanguage.format("Invalid transcript path for %@.", item.title))
             }
             text = try String(contentsOf: url, encoding: .utf8)
         }
@@ -125,10 +125,18 @@ enum LibraryBackupError: LocalizedError {
         return try files.map { name in
             try BookManifestValidator.validatePath(name)
             guard let size = try? FileManager.default.attributesOfItem(atPath: root.appending(path: name).path)[.size] as? Int else {
-                throw LibraryBackupError.invalid("Missing audio file \(name) for \(item.title).")
+                throw LibraryBackupError.invalid(AppLanguage.format("Missing audio file %@ for %@.", name, item.title))
             }
             return size
         }
+    }
+
+    /// The fingerprint for a backup being written: a file that cannot be read is reported with the book it belongs to.
+    nonisolated private static func exportedFingerprint(_ item: LearningItem) throws -> String {
+        do { return try fingerprint(item) }
+        catch let error as LibraryBackupError { throw error }
+        catch let error as CancellationError { throw error }
+        catch { throw LibraryBackupError.invalid(AppLanguage.format("Cannot read the files of %@.", item.title)) }
     }
 
     /// Hashes book text and audio and encodes the whole library, so callers run it off the main actor
@@ -141,7 +149,7 @@ enum LibraryBackupError: LocalizedError {
         let dictionary = try DictionaryTransferService.export(entries: entries, includeContext: true,
             readingWords: ReadingKnowledge.words(context: context))
         let books = try items.map { item in
-            LibraryBackupDocument.Book(id: item.id, fingerprint: try fingerprint(item), title: item.title,
+            LibraryBackupDocument.Book(id: item.id, fingerprint: try exportedFingerprint(item), title: item.title,
                 createdAt: item.createdAt, sourceLanguage: item.sourceLanguageCode,
                 lastPosition: item.lastPosition, lastTrackID: item.lastTrackID,
                 isCompleted: item.isBookCompleted, migrationVersion: item.readingVocabularyMigrationVersion,
@@ -165,8 +173,7 @@ enum LibraryBackupError: LocalizedError {
             document.rounds?[code] = legacy
         }
         document.activity = try context.fetch(FetchDescriptor<UserActivityEvent>()).map(\.record)
-        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(document)
+        let data = try encode(document)
         _ = try decode(data)
         return .init(data: data)
     }
@@ -180,9 +187,20 @@ enum LibraryBackupError: LocalizedError {
         }.value
     }
 
+    nonisolated static func encode(_ document: LibraryBackupDocument) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .millisecondsSince2001
+        return try encoder.encode(document)
+    }
+
     nonisolated static func decode(_ data: Data) throws -> LibraryBackupDocument {
         guard data.count <= maximumBytes else { throw LibraryBackupError.invalid("Library backup exceeds 128 MiB.") }
-        let document = try JSONDecoder().decode(LibraryBackupDocument.self, from: data)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince2001
+        let document: LibraryBackupDocument
+        do { document = try decoder.decode(LibraryBackupDocument.self, from: data) }
+        catch is DecodingError { throw LibraryBackupError.invalid("Unreadable library backup.") }
         guard document.format == format, document.schemaVersion == 1 else {
             throw LibraryBackupError.invalid("Unsupported library backup format or version.")
         }
@@ -212,8 +230,9 @@ enum LibraryBackupError: LocalizedError {
             }
         }
         for record in document.wordExplanations {
-            guard validHash(record.key) else { throw LibraryBackupError.invalid("Invalid word explanation key.") }
-            _ = try record.value.validated()
+            guard validHash(record.key), (try? record.value.validated()) != nil else {
+                throw LibraryBackupError.invalid("Invalid word explanation in the backup.")
+            }
         }
         // Checkpoints are disposable; invalid or mixed-language legacy rounds are dropped on restore.
         // Dictionary levels and the rest of a compatible backup remain recoverable.
@@ -233,7 +252,7 @@ enum LibraryBackupError: LocalizedError {
                   Set(book.parts.map(\.id)).count == book.parts.count,
                   book.parts.allSatisfy({ $0.start.isFinite && $0.end.isFinite && $0.start >= 0 && $0.end > $0.start
                       && $0.lastPosition.isFinite && $0.lastPosition >= $0.start && $0.lastPosition <= $0.end }) else {
-                throw LibraryBackupError.invalid("Invalid book progress: \(book.title).")
+                throw LibraryBackupError.invalid(AppLanguage.format("Invalid book progress: %@", book.title))
             }
         }
         return document
@@ -244,14 +263,48 @@ enum LibraryBackupError: LocalizedError {
     }
 
     /// What makes an activity event the same event: everything but `reverted` and, for time events, the seconds.
-    /// Dates count at millisecond precision on both platforms (floor, as `Instant.toEpochMilli` on Android), because
-    /// Android stores them as epoch milliseconds: a backup restored there and exported again carries the truncated date.
+    /// The date counts at the precision of the file, which rounds it to the nearest millisecond.
     nonisolated static func activityIdentity(_ record: ActivityRecord) -> ActivityRecord {
         var identity = record
         identity.reverted = false
-        identity.date = Date(timeIntervalSince1970: (record.date.timeIntervalSince1970 * 1_000).rounded(.down) / 1_000)
+        identity.date = record.date.roundedToMilliseconds
         if identity.kind == "time" { identity.seconds = 0 }
         return identity
+    }
+
+    /// The saved positions in terms of the durations this device decoded (`DecodedDuration`), or nil when they belong to
+    /// other audio. A position past the end becomes the end, and a finished chapter stays finished: its position is the
+    /// end of the file here, whichever platform measured the longer file.
+    nonisolated static func aligned(_ book: LibraryBackupDocument.Book, to item: LearningItem) -> LibraryBackupDocument.Book? {
+        let local = item.tracks, duration = item.duration
+        guard book.tracks.map(\.id) == local.map(\.id) else { return nil }
+        var result = book
+        for (index, saved) in book.tracks.enumerated() {
+            let end = local[index].duration
+            guard let position = DecodedDuration.clamped(saved.lastPosition, to: end) else { return nil }
+            let finished = saved.isCompleted && saved.lastPosition >= end - DecodedDuration.tolerance
+            result.tracks[index].lastPosition = finished ? end : position
+        }
+        // The position on the timeline of the whole book is the position in the last track after the tracks before it.
+        // Both the sum and its error grow with every track, so it is added up again from the durations here; a position
+        // that is not such a sum is kept.
+        let tolerance = DecodedDuration.tolerance * Double(max(1, local.count))
+        guard let position = DecodedDuration.clamped(book.lastPosition, to: duration, tolerance: tolerance) else { return nil }
+        result.lastPosition = position
+        if let last = result.tracks.firstIndex(where: { $0.id == book.lastTrackID }) {
+            let sum = local[..<last].reduce(0) { $0 + $1.duration } + result.tracks[last].lastPosition
+            if abs(sum - book.lastPosition) <= tolerance { result.lastPosition = min(sum, duration) }
+        }
+        // The last part ends where the file ends; the boundaries between parts are cue times and stay.
+        for (index, part) in book.parts.enumerated() {
+            guard let clamped = DecodedDuration.clamped(part.end, to: duration) else { return nil }
+            let isLast = index == book.parts.count - 1
+            let end = isLast && part.end >= duration - DecodedDuration.tolerance ? duration : clamped
+            guard end > part.start else { continue }
+            result.parts[index].end = end
+            result.parts[index].lastPosition = part.lastPosition == part.end ? end : min(part.lastPosition, end)
+        }
+        return result
     }
 
     static func preview(_ document: LibraryBackupDocument, context: ModelContext) throws -> LibraryBackupPreview {
@@ -268,15 +321,12 @@ enum LibraryBackupError: LocalizedError {
             let exact = candidates.first { $0.id == book.id }
             guard let match = exact ?? (candidates.count == 1 ? candidates.first : nil),
                   used.insert(match.id).inserted else {
-                issues.append("\(book.title): \(candidates.isEmpty ? "import this book first" : "multiple copies; keep one matching copy")")
+                issues.append(AppLanguage.format(candidates.isEmpty
+                    ? "%@: import this book first" : "%@: multiple copies; keep one matching copy", book.title))
                 continue
             }
-            guard book.lastPosition <= match.duration,
-                  book.tracks.map(\.id) == match.tracks.map(\.id),
-                  book.tracks.allSatisfy({ saved in
-                      match.tracks.contains { $0.id == saved.id && saved.lastPosition <= $0.duration }
-                  }), book.parts.allSatisfy({ $0.end <= match.duration }) else {
-                issues.append("\(book.title): saved positions do not match this edition")
+            guard aligned(book, to: match) != nil else {
+                issues.append(AppLanguage.format("%@: saved positions do not match this edition", book.title))
                 continue
             }
             matches[book.id] = match.id
@@ -286,7 +336,7 @@ enum LibraryBackupError: LocalizedError {
         for entry in dictionary.entries {
             if let candidates = local[entry.id], candidates.count != 1 || candidates.contains(where: {
                 $0.text != entry.text || $0.sourceLanguageCode != entry.sourceLanguage || $0.targetLanguageCode != entry.targetLanguage
-            }) { issues.append("Conflicting dictionary identity: \(entry.text)") }
+            }) { issues.append(AppLanguage.format("Conflicting dictionary identity: %@", entry.text)) }
         }
         return .init(document: document, dictionary: dictionary, matches: matches, issues: issues)
     }
@@ -295,7 +345,7 @@ enum LibraryBackupError: LocalizedError {
                         defaults: UserDefaults = .standard, cacheURL: URL? = WordExplanationCache.defaultFile,
                         save: (ModelContext) throws -> Void = { try $0.save() }) throws -> [DictionaryEntry] {
         // Revalidate portable data and current identities at Apply time.
-        let document = try decode(JSONEncoder().encode(preview.document))
+        let document = try decode(encode(preview.document))
         let fresh = try self.preview(document, context: context)
         guard fresh.canRestore, fresh.matches == preview.matches else {
             throw LibraryBackupError.invalid("Library changed. Import the matching books and review the backup again.")
@@ -333,7 +383,7 @@ enum LibraryBackupError: LocalizedError {
             try WordExplanationCache.restoreRecords(document.wordExplanations, at: cacheURL)
             let pending = try DictionaryTransferService.apply(dictionaryPreview, context: context, commitSave: { context in
                 for book in document.books {
-                    guard let id = fresh.matches[book.id], let item = byID[id] else { continue }
+                    guard let id = fresh.matches[book.id], let item = byID[id], let book = aligned(book, to: item) else { continue }
                     item.title = book.title; item.createdAt = book.createdAt
                     item.sourceLanguageCode = book.sourceLanguage; item.lastPosition = book.lastPosition
                     item.lastTrackID = book.lastTrackID; item.isBookCompleted = book.isCompleted
@@ -356,11 +406,13 @@ enum LibraryBackupError: LocalizedError {
                     if let id = fresh.matches[entry.sourceItemID] { entry.sourceItemID = id }
                     if let old = entry.localSourceItemID, let id = fresh.matches[old] { entry.localSourceItemID = id }
                 }
-                // Merge growing time records and undo tombstones without duplicating history.
+                // Merge growing time records and undo tombstones without duplicating history. The event takes the date
+                // from the file like its phrase does: undo finds the event by the date the phrase changed its level.
                 let localEvents = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<UserActivityEvent>()).map { ($0.id, $0) })
                 for record in document.activity ?? [] {
                     if let local = localEvents[record.id] {
                         local.reverted = local.reverted || record.reverted
+                        local.date = record.date
                         if record.kind == "time" { local.seconds = max(local.seconds, record.seconds) }
                     } else {
                         context.insert(UserActivityEvent(record))

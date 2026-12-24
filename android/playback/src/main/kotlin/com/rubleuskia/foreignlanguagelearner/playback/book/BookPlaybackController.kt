@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.playback.book
 import com.rubleuskia.foreignlanguagelearner.core.library.BookTimeline
 import com.rubleuskia.foreignlanguagelearner.core.library.BookTimelineException
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import kotlinx.coroutines.CoroutineScope
@@ -39,7 +40,7 @@ class BookPlaybackController(
         val wantsToPlay: Boolean = false,
         val isPlaying: Boolean = false,
         val rate: PlaybackRate = PlaybackRate.NORMAL,
-        val errorMessage: String? = null,
+        val error: LocalizableMessage? = null,
     )
 
     private val mutableState = MutableStateFlow(State())
@@ -50,7 +51,7 @@ class BookPlaybackController(
     val globalPosition: Double get() = state.value.globalPosition
     val wantsToPlay: Boolean get() = state.value.wantsToPlay
     val isPlaying: Boolean get() = playback.isPlaying
-    val errorMessage: String? get() = state.value.errorMessage
+    val errorMessage: String? get() = state.value.error?.toString()
     val totalDuration: Double get() = timeline?.total ?: 0.0
     val activeTrack: LearningTrack? get() = tracks.firstOrNull { it.id == activeTrackID }
 
@@ -82,7 +83,7 @@ class BookPlaybackController(
             observePosition()
             scheduleAutosave()
         } catch (error: BookTimelineException) {
-            mutableState.update { it.copy(errorMessage = error.error.message) }
+            mutableState.update { it.copy(error = error.error.message?.let(::LocalizableMessage)) }
         }
     }
 
@@ -171,7 +172,7 @@ class BookPlaybackController(
     }
 
     fun dismissError() {
-        mutableState.update { it.copy(errorMessage = null) }
+        mutableState.update { it.copy(error = null) }
         playback.dismissError()
     }
 
@@ -206,11 +207,12 @@ class BookPlaybackController(
             tracks = tracks.map { if (it.id == previous) it.copy(lastPosition = localPosition) else it }
         }
         val local = position.coerceIn(0.0, track.duration)
-        mutableState.update { it.copy(activeTrackID = id, localPosition = local, errorMessage = null) }
+        mutableState.update { it.copy(activeTrackID = id, localPosition = local, error = null) }
         playback.open(mediaLocator.mediaUri(itemID, track.mediaFilename), local) { valid ->
             if (generation != currentGeneration || activeTrackID != id) return@open
             if (!valid) {
-                mutableState.update { it.copy(errorMessage = "Could not open ${track.title}.", wantsToPlay = false) }
+                val failure = LocalizableMessage("Could not open %@.", track.title)
+                mutableState.update { it.copy(error = failure, wantsToPlay = false) }
                 return@open
             }
             if (shouldPlay && wantsToPlay) playback.play()
@@ -270,14 +272,14 @@ class BookPlaybackController(
             0.0
         }
         val playbackState = playback.state.value
-        val error = playbackState.errorMessage?.let { message -> "${track.title}: $message" }
+        val error = playbackState.errorMessage?.let { LocalizableMessage("%@: %@", track.title, it) }
         mutableState.update {
             it.copy(
                 localPosition = local,
                 globalPosition = global,
                 isPlaying = playbackState.isPlaying,
                 rate = playbackState.rate,
-                errorMessage = error ?: it.errorMessage,
+                error = error ?: it.error,
             )
         }
     }

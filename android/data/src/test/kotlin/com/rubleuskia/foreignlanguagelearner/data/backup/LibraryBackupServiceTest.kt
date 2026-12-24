@@ -14,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferS
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -46,6 +47,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import kotlin.random.Random
 import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupService as CoreBackup
 
 /** The data-layer half of the backup: records and files in, the `core` document out, and the plan applied to Room. */
@@ -199,6 +201,35 @@ class LibraryBackupServiceTest {
         )
     }
 
+    @Test fun aChangedLibraryChangesThePreviewOfTheReviewedFile() = runBlocking {
+        val profile = profile("source")
+        val book = profile.book("Antek", "Pies biega.", lastPosition = 1.0)
+        val backup = profile.service.preview(profile.service.export(), DictionaryImportMode.RESTORE)
+        assertNull(backup.change(profile.service.refresh(backup)))
+        profile.database.learningItems().delete(book)
+        val current = profile.service.refresh(backup) as BackupImportPreview.Library
+        assertEquals(
+            LocalizableMessage("Library changed. Review the updated matches before restoring."),
+            backup.change(current),
+        )
+        assertEquals(0, current.preview.matchedBooks)
+        assertEquals(1, current.preview.issues.size)
+        val json = DictionaryTransferService.export(
+            emptyList(),
+            includeContext = false,
+            readingWords = listOf(DictionaryTransferDocument.ReadingVocabulary.Word("pl", "pies", Instant.EPOCH)),
+        )
+        val dictionary = profile.service.preview(json, DictionaryImportMode.MERGE)
+        assertNull(dictionary.change(profile.service.refresh(dictionary)))
+        profile.service.restore(dictionary)
+        val updated = profile.service.refresh(dictionary) as BackupImportPreview.Dictionary
+        assertEquals(
+            LocalizableMessage("The text or known words changed. Review the completion again."),
+            dictionary.change(updated),
+        )
+        assertEquals(1, updated.plan.vocabularyDuplicates)
+    }
+
     @Test fun garbageIsRejectedBeforeDecoding() = runBlocking {
         val target = profile("target")
         try {
@@ -210,9 +241,8 @@ class LibraryBackupServiceTest {
     }
 
     /**
-     * Room stores dates as epoch milliseconds and the backup as a Double of seconds, so a level event re-read from the
-     * database differs from its decoded copy by a fraction of a millisecond. Both platforms compare activity identity
-     * at millisecond precision, which keeps a second restore of the same backup idempotent.
+     * Room stores dates as epoch milliseconds and the backup as a Double of seconds; the file is read at millisecond
+     * precision, which keeps a second restore of the same backup idempotent.
      */
     @Test fun theSameBackupRestoresTwice() = runBlocking {
         val source = profile("source")
@@ -253,6 +283,89 @@ class LibraryBackupServiceTest {
         val events = target.database.userActivityEvents().all()
         assertEquals(1, events.size)
         assertEquals(Instant.ofEpochMilli(1_700_000_000_123), events.single().date)
+    }
+
+    /**
+     * Hundreds of dates at every millisecond of the second: the file carries them as a `Double` of seconds since 2001,
+     * which is a hair below or above the millisecond. Exporting, restoring on the same device and on a clean one, and
+     * exporting again must give the same history, phrases, words and book.
+     */
+    @Test fun ownBackupRestoresOnTheSameAndOnACleanDeviceWithoutMovingADate() = runBlocking {
+        val random = Random(20_261_224)
+        fun date(): Instant = Instant.ofEpochMilli(random.nextLong(1_500_000_000_000, 1_900_000_000_000))
+        val source = profile("source")
+        val book = source.book("Antek", "Kot śpi na macie.", lastPosition = 7.0)
+            .copy(createdAt = date(), lastPlayedAt = date())
+        source.database.learningItems().upsert(book)
+        val entries = List(DATES) { index ->
+            DictionaryEntryEntity(
+                id = UUID.randomUUID(),
+                text = "kot $index",
+                sourceItemID = book.id,
+                sourceTitle = "Antek",
+                segmentIndex = 0,
+                createdAt = date(),
+                levelChangedAt = date(),
+                learningLevel = 2,
+                translationText = "кот",
+                translationOriginRaw = "manual",
+                translationStatusRaw = "ready",
+                translationUpdatedAt = date(),
+            )
+        }
+        source.database.dictionaryEntries().upsert(entries)
+        source.database.userActivityEvents().upsert(
+            entries.map {
+                UserActivityEventEntity(
+                    language = "pl",
+                    date = checkNotNull(it.levelChangedAt),
+                    kind = ActivityRecord.KIND_LEVEL,
+                    entryID = it.id,
+                    phrase = it.text,
+                    fromLevel = 1,
+                    toLevel = 2,
+                    origin = "practice",
+                )
+            },
+        )
+        source.database.readingVocabulary().insertWords(
+            List(DATES) { ReadVocabularyWordEntity("pl", "słowo" + "a".repeat(it + 1), date()) },
+        )
+
+        val exported = source.service.export()
+        val history = source.history()
+        source.restore(exported)
+        assertEquals(history, source.history())
+
+        val clean = profile("clean")
+        clean.book("Antek", "Kot śpi na macie.", lastPosition = 0.0)
+        repeat(2) {
+            clean.restore(exported)
+            assertEquals(history, clean.history())
+        }
+        source.restore(clean.service.export())
+        assertEquals(history, source.history())
+    }
+
+    private suspend fun Profile.restore(bytes: ByteArray) {
+        val preview = service.preview(bytes, DictionaryImportMode.RESTORE) as BackupImportPreview.Library
+        assertTrue(preview.preview.issues.joinToString(), preview.preview.canRestore)
+        service.restore(preview)
+    }
+
+    /** Every stored date of the profile under a name that does not depend on local ids or row order. */
+    private suspend fun Profile.history(): Map<String, Instant?> = buildMap {
+        for (event in database.userActivityEvents().all()) put("event ${event.id}", event.date)
+        for (entry in database.dictionaryEntries().all()) {
+            put("created ${entry.id}", entry.createdAt)
+            put("level ${entry.id}", entry.levelChangedAt)
+            put("translated ${entry.id}", entry.translationUpdatedAt)
+        }
+        for (word in ReadingKnowledge.words(database.readingVocabulary())) put("word ${word.key}", word.firstLearnedAt)
+        for (item in database.learningItems().all()) {
+            put("book created", item.createdAt)
+            put("book played", item.lastPlayedAt)
+        }
     }
 
     @Test fun aBackupNeverGivesConsentToCloudAnalysis() = runBlocking {
@@ -316,5 +429,9 @@ class LibraryBackupServiceTest {
         val dictionary = DictionaryTransferService.decode(CoreBackup.decode(bytes).dictionary)
         assertEquals("1.2 (34)", dictionary.diagnostics?.appVersion)
         assertEquals("Android 15", dictionary.diagnostics?.operatingSystem)
+    }
+
+    private companion object {
+        const val DATES = 400
     }
 }

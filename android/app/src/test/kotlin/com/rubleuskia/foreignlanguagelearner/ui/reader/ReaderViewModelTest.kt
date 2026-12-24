@@ -14,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
@@ -166,6 +167,48 @@ class ReaderViewModelTest {
         }
     }
 
+    /** Two synchronized chapters of three sentences each, five seconds apart with pauses between them. */
+    private fun seedTimedChapters(firstPosition: Double = 0.0, firstOffset: Int? = null) {
+        val directory = paths.bookDirectory(itemID).apply { mkdirs() }
+        File(directory, "text.txt").writeText("Raz. Dwa. Trzy.")
+        val subtitles = "1\n00:00:02,000 --> 00:00:04,000\nRaz.\n\n" +
+            "2\n00:00:05,000 --> 00:00:07,000\nDwa.\n\n3\n00:00:08,000 --> 00:00:09,000\nTrzy.\n"
+        val tracks = listOf("t1", "t2").map {
+            File(directory, "$it.srt").writeText(subtitles)
+            File(directory, "$it.mp3").writeBytes(ByteArray(1))
+            LearningTrack(
+                id = it,
+                title = it,
+                mediaFilename = "$it.mp3",
+                subtitleFilename = "$it.srt",
+                duration = 10.0,
+                alignmentStatus = TrackAlignmentStatus.ALIGNED,
+                lastPosition = if (it == "t1") firstPosition else 0.0,
+                readingCharacterOffset = firstOffset.takeIf { _ -> it == "t1" },
+            )
+        }
+        runBlocking {
+            database.learningItems().upsert(
+                LearningItemEntity(
+                    id = itemID,
+                    title = "Book",
+                    mediaKind = "audio",
+                    mediaFilename = "",
+                    transcriptFilename = "text.txt",
+                    duration = 20.0,
+                    sourceLanguageCode = "pl",
+                    tracks = tracks,
+                    lastTrackID = "t1",
+                    lastPosition = firstPosition,
+                ),
+            )
+            vocabulary.start()
+        }
+    }
+
+    private fun savedOffset(trackID: String): Int? =
+        runBlocking { database.learningItems().get(itemID) }!!.tracks.first { it.id == trackID }.readingCharacterOffset
+
     private fun seedTextOnly() {
         val directory = paths.bookDirectory(itemID).apply { mkdirs() }
         File(directory, "text.txt").writeText("Tylko tekst.")
@@ -238,7 +281,7 @@ class ReaderViewModelTest {
         model.updateWordTimings(ImportSource.of(file))
         assertTrue(model.state.value.updatingWordTimings || model.state.value.message == null)
         awaitUntil(dispatcher) { model.state.value.message != null }
-        assertEquals("The file is not a ZIP archive.", model.state.value.message?.text)
+        assertEquals(LocalizableMessage("The file is not a ZIP archive."), model.state.value.message?.failure)
         assertFalse(model.state.value.updatingWordTimings)
         assertEquals(text, model.state.value.text)
     }
@@ -461,6 +504,116 @@ class ReaderViewModelTest {
         assertEquals(3, state.initialReadingOffset)
         assertEquals("Tylko tekst.", state.text?.text)
         assertEquals(null, state.playback.activeTrackID)
+    }
+
+    /** The audio stands in a pause after the second sentence: the chapter opens there and follows. */
+    @Test
+    fun aChapterTheReaderDidNotLeaveOpensAtItsAudio() {
+        seedTimedChapters(firstPosition = 7.5)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val state = model.state.value
+        assertTrue(state.following)
+        assertEquals(null, state.activeCue)
+        assertEquals(state.text!!.cues[1].location, state.audioOffset)
+        assertEquals(state.text!!.cues[1].location, state.initialReadingOffset)
+    }
+
+    @Test
+    fun thePlaceTheReaderWentToIsSavedOnTheChapterAndOpensAgain() {
+        seedTimedChapters(firstPosition = 7.5)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val place = model.state.value.text!!.cues[2].location
+        // The audio's own page is not a place the reader chose.
+        model.onReadingOffsetChanged(model.state.value.audioOffset!!)
+        model.onStop()
+        settle(dispatcher)
+        assertEquals(null, savedOffset("t1"))
+        model.setFollowing(false)
+        model.onReadingOffsetChanged(place)
+        // A rotation or the other layout builds the transcript again at the same place.
+        awaitUntil(dispatcher) { model.state.value.initialReadingOffset == place }
+        model.onStop()
+        awaitUntil(dispatcher) { savedOffset("t1") == place }
+        assertEquals(0, runBlocking { database.learningItems().get(itemID) }!!.readingCharacterOffset)
+
+        model.onCleared()
+        val reopened = open()
+        awaitUntil(dispatcher) { reopened.state.value.text != null }
+        assertFalse(reopened.state.value.following)
+        assertEquals(place, reopened.state.value.initialReadingOffset)
+        assertEquals(7.5, reopened.state.value.playback.localPosition, 0.0)
+    }
+
+    /**
+     * On the device the controller's new chapter reaches the view model inside `open`, before it has shown the
+     * restored chapter: the real main dispatcher runs the collector at once, the one of the other tests queues it.
+     */
+    @Test
+    fun openingTheBookDoesNotForgetTheSavedPlace() {
+        Dispatchers.resetMain()
+        seedTimedChapters(firstPosition = 7.5, firstOffset = 10)
+        repeat(2) {
+            val model = open()
+            awaitUntil(dispatcher) { model.state.value.text != null }
+            assertEquals(10, model.state.value.initialReadingOffset)
+            assertFalse(model.state.value.following)
+            model.onStop()
+            settle(dispatcher)
+            assertEquals(10, savedOffset("t1"))
+            model.onCleared()
+            settle(dispatcher)
+        }
+    }
+
+    @Test
+    fun followingTheAudioAgainForgetsThePlace() {
+        seedTimedChapters(firstPosition = 7.5, firstOffset = 1)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        assertFalse(model.state.value.following)
+        assertEquals(1, model.state.value.initialReadingOffset)
+        model.followAudio()
+        awaitUntil(dispatcher) { savedOffset("t1") == null }
+        assertTrue(model.state.value.following)
+        assertEquals(model.state.value.audioOffset, model.state.value.initialReadingOffset)
+    }
+
+    /** R2-AND2-03: the current chapter chosen again starts over, its text and its audio. */
+    @Test
+    fun choosingTheOpenChapterAgainStartsItsTextAndAudioOver() {
+        seedTimedChapters(firstPosition = 7.5, firstOffset = 10)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val generation = model.state.value.chapterGeneration
+        model.updateSelection(ReaderTextSelection("Dwa", Utf16Range(6, 3), null, null))
+        model.selectTrack("t1")
+        awaitUntil(dispatcher) { model.state.value.chapterGeneration == generation + 1 }
+        player.finishSeek()
+        settle(dispatcher)
+        val state = model.state.value
+        assertEquals(0.0, state.playback.localPosition, 0.0)
+        assertTrue(state.following)
+        assertEquals(0, state.initialReadingOffset)
+        assertEquals(0, state.audioOffset)
+        assertEquals(null, model.selection.model.selection)
+        awaitUntil(dispatcher) { savedOffset("t1") == null }
+    }
+
+    @Test
+    fun choosingAnotherChapterStartsItFromItsBeginning() {
+        seedTimedChapters(firstPosition = 7.5)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.setFollowing(false)
+        model.onReadingOffsetChanged(12)
+        model.selectTrack("t2")
+        awaitUntil(dispatcher) { model.state.value.text != null && model.state.value.playback.activeTrackID == "t2" }
+        assertTrue(model.state.value.following)
+        assertEquals(0, model.state.value.initialReadingOffset)
+        awaitUntil(dispatcher) { savedOffset("t1") == 12 }
+        assertEquals(null, savedOffset("t2"))
     }
 
     private class NoDictionary : ReaderDictionaryActions {

@@ -41,7 +41,8 @@ struct LearningTrack: Codable, Equatable, Sendable, Identifiable {
     var alignmentStatus: TrackAlignmentStatus
     var lastPosition: Double
     var isCompleted: Bool
-    /// Where the reader was in this chapter's transcript when it last left (page mode); nil before any visit.
+    /// The place in this chapter's transcript the person went to away from the audio (UTF-16 offset); nil while the
+    /// text follows the audio. The reader opens at this place, and without one at the audio.
     var readingCharacterOffset: Int?
 
     init(id: String, title: String, mediaFilename: String, subtitleFilename: String? = nil,
@@ -144,6 +145,13 @@ struct TranscriptDocument: Sendable {
         guard low > 0, let end = segments[low - 1].end, time < end else { return nil }
         return low - 1
     }
+
+    /// The phrase that marks the audio's place in the text: the one being spoken, the last one spoken during a pause,
+    /// or the first one before the narrator starts. Unlike `activeSegment`, it exists at every moment of a timed text.
+    func audioSegment(at time: Double) -> Int? {
+        guard segments.first?.start != nil else { return nil }
+        return segments.lastIndex { ($0.start ?? .infinity) <= time } ?? 0
+    }
 }
 
 @Model final class LearningItem {
@@ -163,7 +171,15 @@ struct TranscriptDocument: Sendable {
     var resourceRevision: String = ""
     var coverFilename: String = ""
     var bundledCoverName: String = "cover-books"
+    /// Stored form of `readingPlace`, shared with the backup format and Android: 0 is "no place left".
     var readingCharacterOffset: Int = 0
+    /// The place in the text the person left (UTF-16 offset); nil when there is none. In a timed text it is set only by
+    /// going away from the audio, and the reader opens at the audio without it.
+    var readingPlace: Int? {
+        get { readingCharacterOffset > 0 ? readingCharacterOffset : nil }
+        // The very beginning is a place too; one character later is the same page and line.
+        set { readingCharacterOffset = newValue.map { max(1, $0) } ?? 0 }
+    }
     var sourceLanguageLockedByHistory: Bool = false
     var isSourceLanguageLocked: Bool { sourceLanguageLockedByHistory || hasReadingCompletion }
     var hasAudio: Bool { !mediaFilename.isEmpty || !tracks.isEmpty }
@@ -368,4 +384,7 @@ enum LearningLevel {
     static func title(_ level: Int) -> String {
         switch level { case 1: "New"; case 2: "Learning"; case 3: "Practising"; default: "Learnt" }
     }
+
+    /// "2 of 4" in the interface language.
+    static func progress(_ level: Int) -> String { AppLanguage.format("%d of %d", level, 4) }
 }

@@ -37,6 +37,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.ModelDownloadState
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 import kotlinx.coroutines.delay
 
@@ -51,9 +52,10 @@ internal fun TranslationSection(
         SectionTitle(stringResource(R.string.translation))
         val draft = state.translationDraft
         if (draft != null) {
+            val translation = rememberFieldText(draft, viewModel::setTranslationDraft)
             OutlinedTextField(
-                value = draft,
-                onValueChange = viewModel::setTranslationDraft,
+                value = translation.text,
+                onValueChange = translation::edit,
                 modifier = Modifier.fillMaxWidth().testTag("dictionary.translation-editor"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

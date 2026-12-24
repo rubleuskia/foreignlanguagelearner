@@ -12,23 +12,14 @@ enum ReaderTextLayout: String, CaseIterable {
     }
 }
 
-/// Both layouts retain the original document offsets, so changing presentation
-/// can restore the same passage without changing selections or audio timing.
+/// Both layouts work in the original document offsets and open at the same place, so changing presentation
+/// restores the same passage without changing selections or audio timing.
 struct ReaderLayoutView: View {
     let reader: TranscriptTextView
     var onFollowAudio: (() -> Void)?
+    /// The selection dock lies over the offer to follow the audio, so the offer waits until the dock closes.
+    var followCovered = false
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
-    @State private var offset: Int?
-
-    private var configuredReader: TranscriptTextView {
-        var result = reader
-        result.initialReadingOffset = offset ?? reader.initialReadingOffset
-        result.onReadingOffsetChanged = { value in
-            offset = value
-            reader.onReadingOffsetChanged?(value)
-        }
-        return result
-    }
 
     var body: some View {
         content.onChange(of: layout) { _, _ in reader.onSelectionChange?(nil) }
@@ -37,18 +28,29 @@ struct ReaderLayoutView: View {
     @ViewBuilder private var content: some View {
         if layout == ReaderTextLayout.vertical.rawValue {
             VStack(spacing: 0) {
-                configuredReader
+                reader
                 if let onFollowAudio, reader.document.segments.contains(where: { $0.start != nil }) {
-                    Button("Follow audio", systemImage: "arrow.down.to.line", action: onFollowAudio)
-                        .nativeSecondaryAction()
-                        .opacity(reader.following ? 0 : 1)
-                        .allowsHitTesting(!reader.following)
-                        .accessibilityHidden(reader.following)
-                        .frame(height: 44)
+                    // The hidden copy keeps the room, so the text does not move when the offer appears.
+                    FollowAudioButton {}.hidden().overlay {
+                        if !reader.following, !followCovered { FollowAudioButton(action: onFollowAudio) }
+                    }
+                    .frame(minHeight: 44)
                 }
             }
         } else {
-            BookPagedTranscriptView(reader: configuredReader, onFollowAudio: onFollowAudio)
+            BookPagedTranscriptView(reader: reader, onFollowAudio: onFollowAudio, followCovered: followCovered)
         }
+    }
+}
+
+/// At accessibility text sizes the words would take several lines from the book, so the symbol stands alone;
+/// VoiceOver reads the same name.
+struct FollowAudioButton: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button("Follow audio", systemImage: "arrow.down.to.line", action: action).nativeSecondaryAction()
+        if typeSize.isAccessibilitySize { button.labelStyle(.iconOnly) } else { button }
     }
 }

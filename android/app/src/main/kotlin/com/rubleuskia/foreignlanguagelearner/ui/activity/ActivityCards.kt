@@ -123,7 +123,7 @@ fun PhraseProgressCard(report: ActivityDashboardReport, modifier: Modifier = Mod
     }
 }
 
-/** The month of the anchor as a grid of days, active ones green, with the streak (`regularity` on iOS). */
+/** The month of the anchor as a grid of days, active ones in the accent colour, with the streak (`regularity` on iOS). */
 @Composable
 fun RegularityCard(
     report: ActivityDashboardReport,
@@ -206,7 +206,7 @@ fun RegularityCard(
                 }
             }
         }
-        Caption(stringResource(R.string.green_marks_days_with_reading_listening_or_phrase_practice))
+        Caption(stringResource(R.string.the_marked_days_had_reading_listening_or_phrase_practice))
     }
 }
 

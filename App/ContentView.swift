@@ -10,7 +10,6 @@ struct ContentView: View {
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
     @Query(sort: \LearningItem.createdAt, order: .reverse) private var items: [LearningItem]
     @State private var featuredReader: LearningItem?
-    @State private var showingImport = false
     @State private var showingBookImport = false
     @State private var showingCloudAlignment = false
     @State private var errorMessage: String?
@@ -139,7 +138,6 @@ struct ContentView: View {
             }
             .navigationDestination(item: $featuredReader) { reader(for: $0) }
             .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
-            .sheet(isPresented: $showingImport) { ImportItemView() }
             .sheet(isPresented: $showingBookImport) { BookImportView() }
             .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
         }

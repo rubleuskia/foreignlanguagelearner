@@ -38,6 +38,7 @@ import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportKind
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportSource
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import java.util.Locale
 
 private const val SECONDS_PER_MINUTE = 60
@@ -141,9 +142,10 @@ fun SyncReportForm(
             }
         }
         Text(stringResource(R.string.comment_optional), style = MaterialTheme.typography.labelLarge)
+        val commentField = rememberFieldText(state.comment, onComment)
         OutlinedTextField(
-            value = state.comment,
-            onValueChange = onComment,
+            value = commentField.text,
+            onValueChange = commentField::edit,
             placeholder = { Text(stringResource(R.string.for_example_the_highlight_is_one_sentence_behind)) },
             minLines = 2,
             maxLines = 6,

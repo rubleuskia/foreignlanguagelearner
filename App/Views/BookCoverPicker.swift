@@ -48,7 +48,7 @@ struct BookCoverPicker: View {
             Button(action: choosePhoto) { Label("Upload cover", systemImage: "photo.badge.plus") }
                 .accessibilityIdentifier("import.cover.upload")
         } header: { Text("Cover") } footer: {
-            Text("Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically.")
+            Text("Built-in covers work offline. Chapters use the book cover.")
         }
     }
 

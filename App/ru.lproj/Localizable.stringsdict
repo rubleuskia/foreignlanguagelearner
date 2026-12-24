@@ -22,6 +22,26 @@
 			<string>%d главы</string>
 		</dict>
 	</dict>
+	<key>%d unique words</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d уникальных слова</string>
+			<key>many</key>
+			<string>%d уникальных слов</string>
+			<key>one</key>
+			<string>%d уникальное слово</string>
+			<key>other</key>
+			<string>%d уникального слова</string>
+		</dict>
+	</dict>
 	<key>Repeat %d phrases</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

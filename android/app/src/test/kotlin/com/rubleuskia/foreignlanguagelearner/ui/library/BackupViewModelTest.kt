@@ -4,9 +4,11 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioEnvironment
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPreview
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferService
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
 import com.rubleuskia.foreignlanguagelearner.data.backup.DictionaryImportSummary
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
@@ -63,6 +65,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Provider
 
@@ -97,6 +100,8 @@ class BackupViewModelTest {
     private val blocker = entry("pierwszy")
     private val incoming = entry("drugi")
     private var pendingAfterRestore: List<UUID> = emptyList()
+    private var failure: LibraryBackupException? = null
+    private var changed: BackupImportPreview? = null
     private lateinit var profiles: ProfileScopeManager
 
     /** A translator whose first job never finishes, so every later id stays visible in the queue. */
@@ -146,7 +151,11 @@ class BackupViewModelTest {
                 )
             return BackupImportPreview.Dictionary(DictionaryImportSummary(mode, 1, 0, emptyList()), plan)
         }
-        override suspend fun restore(preview: BackupImportPreview): List<UUID> = pendingAfterRestore
+        override suspend fun refresh(preview: BackupImportPreview): BackupImportPreview = changed ?: preview
+        override suspend fun restore(preview: BackupImportPreview): List<UUID> {
+            failure?.let { throw it }
+            return pendingAfterRestore
+        }
     }
 
     private inner class Profile : ProfileComponent, ProfileEntryPoint, TranslationEntryPoint, GeneratedComponent {
@@ -255,6 +264,57 @@ class BackupViewModelTest {
         settle { viewModel.state.value.preview == null || viewModel.state.value.restoreError != null }
         assertNull(viewModel.state.value.restoreError)
         assertEquals(listOf(incoming.id), queued())
+    }
+
+    @Test fun aFinishedImportIsConfirmedOnceAndAFailedOneIsNot() {
+        val viewModel = viewModel()
+        viewModel.review()
+        settle { viewModel.state.value.preview != null || viewModel.state.value.error != null }
+        assertNull(viewModel.state.value.completion)
+        failure = LibraryBackupException("Conflicting activity identity.")
+        viewModel.restore()
+        settle { viewModel.state.value.restoreError != null }
+        assertEquals(LocalizableMessage("Conflicting activity identity."), viewModel.state.value.restoreError)
+        assertNull(viewModel.state.value.completion)
+        failure = null
+        viewModel.restore()
+        settle { viewModel.state.value.preview == null }
+        assertEquals(LocalizableMessage("Dictionary imported."), viewModel.state.value.completion)
+        viewModel.dismissCompletion()
+        assertNull(viewModel.state.value.completion)
+    }
+
+    @Test fun aLibraryChangedSinceTheReviewIsPreviewedAgainAndNothingElseHappens() {
+        val viewModel = viewModel()
+        viewModel.review()
+        settle { viewModel.state.value.preview != null || viewModel.state.value.error != null }
+        val reviewed = viewModel.state.value.preview as BackupImportPreview.Dictionary
+        val current = reviewed.copy(
+            plan = reviewed.plan.copy(vocabularyDuplicates = 1, vocabularySnapshot = mapOf("pl|kot" to Instant.EPOCH)),
+        )
+        changed = current
+        viewModel.restore()
+        settle { viewModel.state.value.restoreError != null || viewModel.state.value.completion != null }
+        assertEquals(current, viewModel.state.value.preview)
+        assertEquals(
+            LocalizableMessage("The text or known words changed. Review the completion again."),
+            viewModel.state.value.restoreError,
+        )
+        assertEquals(listOf(incoming.id), queued())
+        // The new preview is what the user confirms next.
+        viewModel.restore()
+        settle { viewModel.state.value.completion != null }
+        assertNull(viewModel.state.value.preview)
+    }
+
+    @Test fun aFileThatCannotBeOpenedIsReportedWithoutTheReasonOfTheSystem() {
+        val viewModel = viewModel()
+        viewModel.readImport(
+            ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
+            android.net.Uri.fromFile(File(folder.root, "missing.json")),
+        )
+        settle { viewModel.state.value.error != null }
+        assertEquals(LocalizableMessage("Cannot read the backup."), viewModel.state.value.error)
     }
 
     private companion object {

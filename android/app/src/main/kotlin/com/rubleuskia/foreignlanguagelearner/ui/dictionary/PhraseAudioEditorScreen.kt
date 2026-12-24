@@ -33,6 +33,7 @@ import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioMode
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import java.util.Locale
 
 /** `PhraseAudioEditing.swift`: two handles over a ±5 s window, a numeric nudge, a preview and Save. */
@@ -120,9 +121,10 @@ fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudio
                 label = { Text(stringResource(R.string.later)) },
             )
         }
+        val amount = rememberFieldText(state.amountText, viewModel::setAmountText)
         OutlinedTextField(
-            value = state.amountText,
-            onValueChange = viewModel::setAmountText,
+            value = amount.text,
+            onValueChange = amount::edit,
             label = { Text(stringResource(R.string.seconds_5fb1db52)) },
             singleLine = true,
             isError = state.invalidAmount,

@@ -7,6 +7,7 @@ import Translation
 /// Rare and service actions live in the "•••" menu.
 struct DictionaryEntryPage: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
     @Environment(\.contextAnalysisService) private var contextAnalysisService
     @Environment(DictionaryTranslationCoordinator.self) private var coordinator
@@ -35,6 +36,15 @@ struct DictionaryEntryPage: View {
 
     private enum Field { case translation, sense, note }
 
+    /// Two things side by side; at accessibility sizes one under the other, so that words are neither broken nor cut.
+    private func row(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil,
+                     @ViewBuilder content: () -> some View) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        return layout { content() }
+    }
+
     private var sourceItem: LearningItem? {
         let id = entry.localSourceItemID ?? entry.sourceItemID
         return sourceItems.first { $0.id == id }
@@ -43,7 +53,8 @@ struct DictionaryEntryPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(AppLanguage.text("Phrase")) · \(entry.sourceTitle)").themeEyebrow().lineLimit(1)
+                WholeWords("\(AppLanguage.text("Phrase")) · \(entry.sourceTitle)").themeEyebrow()
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 phrase.padding(.top, 8)
                 translation.padding(.top, 4)
                 quote
@@ -125,8 +136,8 @@ struct DictionaryEntryPage: View {
     private var phrase: some View {
         ResolvedPhraseAudio(request: .init(entry: entry, items: sourceItems, mode: audioRequestMode)) { source in
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    Text(entry.text)
+                row(alignment: .top, spacing: 12) {
+                    WholeWords(entry.text)
                         .font(Theme.phraseSerif(entry.text, prominent: true))
                         .foregroundStyle(Theme.textPrimary)
                         .textSelection(.enabled)
@@ -186,8 +197,8 @@ struct DictionaryEntryPage: View {
             .padding(.top, 8)
         } else if let value = entry.translationText?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !value.isEmpty, entry.translationStatus == .ready {
-            HStack(alignment: .center, spacing: 4) {
-                Text(value)
+            row(spacing: 4) {
+                WholeWords(value)
                     .font(.title3)
                     .foregroundStyle(Theme.readingText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -202,7 +213,7 @@ struct DictionaryEntryPage: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(AppLanguage.text("Edit translation"))
                 .accessibilityIdentifier("dictionary.edit-translation")
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 CopyButton(value: value, label: "Copy translation", identifier: "dictionary.copy-translation")
             }
         } else {
@@ -213,15 +224,15 @@ struct DictionaryEntryPage: View {
     private var pendingTranslation: some View {
         VStack(alignment: .leading, spacing: 10) {
             TranslationStatusLabel(entry: entry)
-            Text(AppLanguage.text(pendingExplanation))
+            WholeWords(AppLanguage.text(pendingExplanation))
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
+            row(spacing: 10) {
                 if entry.translationStatus == .unsupported {
                     // Retrying an unsupported pair cannot help; show where translations come from instead.
                     Button { showingTranslationHelp = true } label: {
-                        Text("How to get translations").frame(maxWidth: .infinity)
+                        WholeWords(AppLanguage.text("How to get translations")).frame(maxWidth: .infinity)
                     }
                     .nativePrimaryAction()
                     .accessibilityIdentifier("dictionary.translation-help")
@@ -231,14 +242,14 @@ struct DictionaryEntryPage: View {
                             coordinator.retry(entry, context: context)
                         } else { forceTranslation() }
                     } label: {
-                        Text("Translate now").frame(maxWidth: .infinity)
+                        WholeWords(AppLanguage.text("Translate now")).frame(maxWidth: .infinity)
                     }
                     .nativePrimaryAction()
                     .disabled(entry.translationStatus == .translating)
                     .accessibilityIdentifier("dictionary.translate-now")
                 }
                 Button(action: beginEditing) {
-                    Text("Enter my own").frame(maxWidth: .infinity)
+                    WholeWords(AppLanguage.text("Enter my own")).frame(maxWidth: .infinity)
                 }
                 .nativeSecondaryAction()
                 .accessibilityIdentifier("dictionary.enter-translation")
@@ -282,11 +293,13 @@ struct DictionaryEntryPage: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("dictionary.source-context")
-                HStack {
-                    Text(entry.sourceTitle).font(.footnote).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                    Spacer()
+                row {
+                    WholeWords(entry.sourceTitle).font(.footnote).foregroundStyle(Theme.textSecondary)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .accessibilityIdentifier("dictionary.source-title")
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     if showsBookLink, let sourceItem {
-                        Button(AppLanguage.text("Open the book")) { openedBook = sourceItem }
+                        Button { openedBook = sourceItem } label: { WholeWords(AppLanguage.text("Open the book")) }
                             .font(.subheadline)
                             .tint(Theme.accent)
                             .frame(minHeight: 44)
@@ -306,9 +319,10 @@ struct DictionaryEntryPage: View {
                 Button { withAnimation { showsBreakdown.toggle() } } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Context breakdown").foregroundStyle(Theme.textPrimary)
-                            Text(AppLanguage.text(breakdownSummary))
-                                .font(.subheadline).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                            WholeWords(AppLanguage.text("Context breakdown")).foregroundStyle(Theme.textPrimary)
+                            WholeWords(AppLanguage.text(breakdownSummary))
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
@@ -387,14 +401,26 @@ struct DictionaryEntryPage: View {
                     .themeHairline()
                     .accessibilityIdentifier("dictionary.meaning-editor")
             }
-            TextField(AppLanguage.text("Add a note"), text: $noteDraft, axis: .vertical)
-                .lineLimit(1...5)
-                .focused($focusedField, equals: .note)
-                .padding(.vertical, 14)
-                .frame(minHeight: 52)
-                .themeHairline()
-                .themeHairline(.bottom)
-                .accessibilityIdentifier("dictionary.note-editor")
+            // The field cuts its own prompt to one line, so at accessibility sizes the prompt is a text that wraps.
+            let wrapsPrompt = typeSize.isAccessibilitySize
+            ZStack(alignment: .topLeading) {
+                if wrapsPrompt, noteDraft.isEmpty {
+                    WholeWords(AppLanguage.text("Add a note"))
+                        .foregroundStyle(.tertiary).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                TextField(AppLanguage.text("Add a note"), text: $noteDraft, prompt: wrapsPrompt ? Text(verbatim: "") : nil,
+                          axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($focusedField, equals: .note)
+                    .accessibilityLabel(Text(AppLanguage.text("Add a note")))
+                    .accessibilityIdentifier("dictionary.note-editor")
+            }
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture { focusedField = .note }
+            .themeHairline()
+            .themeHairline(.bottom)
         }
         .padding(.top, 8)
     }
@@ -410,12 +436,12 @@ struct DictionaryEntryPage: View {
                 }
             }
             .accessibilityHidden(true)
-            HStack {
-                Text("\(AppLanguage.text(LearningLevel.title(entry.learningLevel))) · \(AppLanguage.format("%d of 4", entry.learningLevel))")
+            row {
+                WholeWords("\(AppLanguage.text(LearningLevel.title(entry.learningLevel))) · \(LearningLevel.progress(entry.learningLevel))")
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("dictionary.level")
-                Spacer()
-                Text(progressDue).foregroundStyle(Theme.textSecondary)
+                if !typeSize.isAccessibilitySize { Spacer() }
+                WholeWords(progressDue).foregroundStyle(Theme.textSecondary)
             }
             .font(.subheadline)
             .accessibilityElement(children: .combine)

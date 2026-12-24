@@ -12,6 +12,7 @@ import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTextIndex
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -90,7 +91,15 @@ class ReaderViewModel @Inject constructor(
     private var transcriptJob: Job? = null
     private var completionJob: Job? = null
     private var offsetJob: Job? = null
-    private var pendingOffset: Int? = null
+    private var pendingPlace: ReadingPlace? = null
+    private var placeJob: Job? = null
+    private var shownTrackID: String? = null
+
+    /** The controller reports the chapter it opens on before `open` has restored it. */
+    private var opening = false
+
+    /** The place in the full text, which chapters without a timed transcript share. */
+    private var fullTextOffset: Int? = null
     private var lastSavedLocal = 0.0
 
     val selection = ReaderSelectionActions(
@@ -123,7 +132,8 @@ class ReaderViewModel @Inject constructor(
         val chapterGeneration: Int = 0,
         val following: Boolean = true,
         val followGeneration: Int = 0,
-        val initialReadingOffset: Int? = null,
+        /** The place on the screen in [text]; `null` before the transcript reported one and nothing was saved. */
+        val readingOffset: Int? = null,
         val message: ReaderMessage? = null,
         val chapterPicker: ChapterPickerSnapshot? = null,
         val completion: CompletionPrompt? = null,
@@ -131,7 +141,6 @@ class ReaderViewModel @Inject constructor(
         val updatingWordTimings: Boolean = false,
         val reportsSync: Boolean = false,
         val syncReport: SyncReportMoment? = null,
-        val settingsApplied: Boolean = false,
         /** The high-water mark of the active cue's end in this document visit ("Audio first"). */
         val revealedEnd: Int? = null,
     )
@@ -153,6 +162,10 @@ class ReaderViewModel @Inject constructor(
     ) { current, item, settings, vocabularyState, playing ->
         val language = item?.sourceLanguageCode.orEmpty()
         val text = current.text
+        val timed = playing.document?.takeIf { current.mode == ReadingMode.TRACK && text?.timed == true }
+        val audioOffset = timed?.let { doc ->
+            doc.startedSegment(playing.playback.localPosition)?.let { doc.ranges[it].location } ?: 0
+        }
         ReaderUiState(
             item = item,
             missing = item == null,
@@ -173,9 +186,10 @@ class ReaderViewModel @Inject constructor(
             activeCue = playing.document
                 ?.takeIf { current.mode == ReadingMode.TRACK }
                 ?.activeSegment(playing.playback.localPosition),
+            audioOffset = audioOffset,
             following = current.following,
             followGeneration = current.followGeneration,
-            initialReadingOffset = current.initialReadingOffset,
+            initialReadingOffset = audioOffset.takeIf { current.following } ?: current.readingOffset,
             message = current.message,
             chapterPicker = current.chapterPicker,
             completion = current.completion,
@@ -223,15 +237,9 @@ class ReaderViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            environment.settings.reader.collect { settings ->
-                if (!local.value.settingsApplied) {
-                    local.update { it.copy(settingsApplied = true, following = settings.followAudio) }
-                }
-            }
-        }
-        viewModelScope.launch {
             controller.state.map { it.activeTrackID }.distinctUntilChanged().collect { trackID ->
-                if (trackID != null) trackChanged()
+                // The audio went on to the next chapter; a chapter opened or chosen here is shown already.
+                if (!opening && trackID != null && trackID != shownTrackID) showChapter(trackID)
             }
         }
         viewModelScope.launch {
@@ -304,8 +312,10 @@ class ReaderViewModel @Inject constructor(
         if (tracks().none { it.id == id }) return
         controller.save()
         controller.selectTrack(id)
+        // Also when it is the chapter already open: it starts over, text and audio.
+        selection.clear()
+        showChapter(id)
         local.update { it.copy(chapterGeneration = it.chapterGeneration + 1, chapterPicker = null) }
-        follow()
     }
 
     fun openChapterPicker() {
@@ -324,13 +334,20 @@ class ReaderViewModel @Inject constructor(
     /** The reader scrolled or turned a page by hand: following stops until "Follow audio". */
     fun setFollowing(value: Boolean) {
         if (local.value.following == value) return
-        local.update { it.copy(following = value) }
-        viewModelScope.launch { environment.settings.setReaderFollowAudio(value) }
+        val audioOffset = state.value.audioOffset
+        local.update { it.copy(following = value, readingOffset = it.readingOffset ?: audioOffset) }
     }
 
+    /**
+     * The transcript shows another place. The audio's place is the player position; a place the reader went to on
+     * their own is saved, for the full text on the book and for a synchronized chapter on its track.
+     */
     fun onReadingOffsetChanged(offset: Int) {
-        if (local.value.mode != ReadingMode.FULL) return
-        pendingOffset = offset
+        local.update { it.copy(readingOffset = offset) }
+        val mode = local.value.mode
+        if (mode == ReadingMode.FULL) fullTextOffset = offset
+        if (mode == ReadingMode.TRACK && local.value.following) return
+        pendingPlace = ReadingPlace(chapterOfPlace(), offset)
         offsetJob?.cancel()
         offsetJob = viewModelScope.launch {
             delay(OFFSET_DEBOUNCE_MILLIS)
@@ -478,7 +495,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                ReaderMessage(text = error.message ?: error.toString())
+                ReaderMessage(failure = error.localizableMessage)
             }
             local.update { it.copy(updatingWordTimings = false, message = message) }
         }
@@ -545,12 +562,15 @@ class ReaderViewModel @Inject constructor(
         openedRevision = item.resourceRevision
         if (firstOpen) viewModelScope.launch { autoTranslation.open(item.id) }
         val tracks = ReaderUiState.playableTracks(item)
-        local.update { it.copy(initialReadingOffset = item.readingCharacterOffset) }
+        // A place of the replaced text means nothing in the new one.
+        pendingPlace = null
+        fullTextOffset = null
         if (tracks.isEmpty()) {
-            local.update { it.copy(mode = ReadingMode.FULL) }
+            local.update { it.copy(mode = ReadingMode.FULL, readingOffset = item.readingCharacterOffset) }
             loadTranscript(item, ReadingMode.FULL, null)
             return
         }
+        opening = true
         controller.open(
             BookPlaybackItem(
                 id = item.id,
@@ -560,17 +580,37 @@ class ReaderViewModel @Inject constructor(
                 lastPosition = item.lastPosition,
             ),
         )
+        opening = false
         // `open` closes the previous book, which drops the callback: it is installed after every open.
         controller.didFinishTrack = ::completeTrack
-        lastSavedLocal = controller.localPosition
+        controller.activeTrackID?.let { showChapter(it, restored = true) }
     }
 
-    /** `onChange(of: playback.activeTrackID)`: a new chapter follows the audio and shows its own transcript. */
-    private fun trackChanged() {
+    /**
+     * Shows the transcript of a chapter. A chapter chosen or reached by the audio follows it from its start; one
+     * [restored] with the book opens where the reader left it, away from the audio if they had gone away.
+     */
+    private fun showChapter(trackID: String, restored: Boolean = false) {
         val item = currentItem ?: return
-        val track = tracks().firstOrNull { it.id == controller.activeTrackID } ?: return
+        val track = tracks().firstOrNull { it.id == trackID } ?: return
+        shownTrackID = trackID
+        flushReadingOffset()
         val mode = if (track.alignmentStatus.hasTimedTranscript) ReadingMode.TRACK else ReadingMode.FULL
-        local.update { it.copy(mode = mode, following = true, followGeneration = it.followGeneration + 1) }
+        val place = when {
+            mode == ReadingMode.FULL -> fullTextOffset ?: item.readingCharacterOffset
+            !restored -> null
+            item.tracks.isEmpty() -> item.readingCharacterOffset.takeIf { it > 0 }
+            else -> track.readingCharacterOffset
+        }
+        local.update {
+            it.copy(
+                mode = mode,
+                following = mode == ReadingMode.FULL || place == null,
+                followGeneration = it.followGeneration + 1,
+                readingOffset = place,
+            )
+        }
+        if (!restored) forgetPlace()
         lastSavedLocal = controller.localPosition
         loadTranscript(item, mode, track.id)
     }
@@ -668,8 +708,19 @@ class ReaderViewModel @Inject constructor(
 
     private fun follow() {
         local.update { it.copy(following = true, followGeneration = it.followGeneration + 1) }
-        viewModelScope.launch { environment.settings.setReaderFollowAudio(true) }
+        forgetPlace()
     }
+
+    /** The synchronized chapter is with its audio again: the place the reader had gone to is no longer kept. */
+    private fun forgetPlace() {
+        if (local.value.mode != ReadingMode.TRACK) return
+        pendingPlace = ReadingPlace(chapterOfPlace(), null)
+        flushReadingOffset()
+    }
+
+    /** The track that keeps the place of the shown text; `null` for the book itself (full text, a legacy item). */
+    private fun chapterOfPlace(): String? =
+        shownTrackID.takeIf { local.value.mode == ReadingMode.TRACK && currentItem?.tracks?.isNotEmpty() == true }
 
     /** Recordings open with credits the text lacks: play from the start jumps to the first timed sentence. */
     private fun narratorIntroductionEnd(): Double? {
@@ -700,13 +751,25 @@ class ReaderViewModel @Inject constructor(
     }
 
     private fun flushReadingOffset() {
-        val offset = pendingOffset ?: return
-        pendingOffset = null
+        val place = pendingPlace ?: return
+        pendingPlace = null
         offsetJob?.cancel()
-        persistScope.launch {
-            withContext(NonCancellable) { environment.readingProgress.saveReadingOffset(itemID, offset) }
+        val previous = placeJob
+        placeJob = persistScope.launch {
+            withContext(NonCancellable) {
+                // In the order the places were left: a late older write must not win.
+                previous?.join()
+                if (place.trackID == null) {
+                    environment.readingProgress.saveReadingOffset(itemID, place.offset ?: 0)
+                } else {
+                    environment.readingProgress.saveChapterOffset(itemID, place.trackID, place.offset)
+                }
+            }
         }
     }
+
+    /** A place to save: of the book ([trackID] is `null`) or of one chapter; no [offset] when it follows the audio. */
+    private class ReadingPlace(val trackID: String?, val offset: Int?)
 
     private companion object {
         const val SAVE_THRESHOLD_SECONDS = 5.0

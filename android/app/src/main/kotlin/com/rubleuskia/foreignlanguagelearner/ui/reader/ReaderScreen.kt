@@ -35,13 +35,16 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -49,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -101,6 +105,7 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
     val isTutorialBook = state.item?.builtinLibraryID == GuidedTour.BOOK_ID && state.hasText
     val selection = viewModel.selection.model.selection
     val selecting = selection != null
+    var dockOverText by remember { mutableStateOf(0.dp) }
     val openTranslationHelp = { navController.navigate(Route.TranslationHelp) }
 
     ReaderTourHost(isTutorialBook = isTutorialBook, hasSelection = selecting) {
@@ -142,7 +147,7 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
                         verticalArrangement = Arrangement.Bottom,
                     ) {
                         if (selection != null) {
-                            SelectionDock(selection, state, viewModel, Modifier.padding(12.dp))
+                            SelectionDock(selection, state, viewModel, Modifier.padding(12.dp), compact = compactHeight)
                         } else {
                             PlayerBar(state, viewModel, requestPlayback, compact = true)
                         }
@@ -165,8 +170,11 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
                         openTranslationHelp,
                         Modifier.weight(1f).fillMaxWidth(),
                         hostsDock = !state.hasAudio,
+                        coveredBottom = dockOverText,
                     )
-                    if (state.hasAudio) PlayerSlot(state, viewModel, requestPlayback, selection)
+                    if (state.hasAudio) {
+                        PlayerSlot(state, viewModel, requestPlayback, selection, onCoversText = { dockOverText = it })
+                    }
                 }
             }
         }
@@ -321,8 +329,17 @@ private fun ReaderBody(
     modifier: Modifier,
     /** Whether the dock overlays the bottom of the text here; with a player it takes the player's slot instead. */
     hostsDock: Boolean,
+    /** How much of the bottom of the text a dock in the player's slot covers. */
+    coveredBottom: Dp = 0.dp,
 ) {
     val model = viewModel.selection.model
+    val density = LocalDensity.current
+    var ownDockHeight by remember { mutableStateOf(0.dp) }
+    val dockCover = when {
+        model.selection == null -> 0.dp
+        hostsDock -> ownDockHeight
+        else -> coveredBottom
+    }
     Box(modifier.anchor("reader.text")) {
         val text = state.text
         when {
@@ -347,7 +364,10 @@ private fun ReaderBody(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("reader.untimed"),
                     )
                 }
-                Transcript(state, viewModel, Modifier.weight(1f).fillMaxWidth())
+                // A chapter chosen from the list starts over even when it is the one already open.
+                key(state.chapterGeneration) {
+                    Transcript(state, viewModel, dockCover, Modifier.weight(1f).fillMaxWidth())
+                }
             }
         }
         model.toast?.let { toast ->
@@ -364,7 +384,15 @@ private fun ReaderBody(
         }
         if (hostsDock) {
             model.selection?.let { selection ->
-                SelectionDock(selection, state, viewModel, Modifier.align(Alignment.BottomCenter).padding(12.dp))
+                SelectionDock(
+                    selection,
+                    state,
+                    viewModel,
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .onSizeChanged { ownDockHeight = with(density) { it.height.toDp() } }
+                        .padding(12.dp),
+                )
             }
         }
     }
@@ -373,11 +401,10 @@ private fun ReaderBody(
 }
 
 @Composable
-private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifier: Modifier) {
+private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, coveredBottom: Dp, modifier: Modifier) {
     val text = state.text ?: return
     val model = viewModel.selection.model
     val followAudio: (() -> Unit)? = if (state.hasAudio && state.mode == ReadingMode.TRACK) viewModel::followAudio else null
-    val activeCue = if (state.mode == ReadingMode.TRACK) state.activeCue else null
     if (state.layout == ReaderTextLayout.PAGES) {
         BookPagedTranscript(
             text = text,
@@ -385,9 +412,10 @@ private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifie
             fontScale = state.settings.fontScale,
             differentiateWithoutColor = state.settings.differentiateWithoutColor,
             vocabulary = state.vocabulary,
-            activeCue = activeCue,
+            activeCue = state.activeCue,
+            audioOffset = state.audioOffset,
             following = state.following && followAudio != null,
-            followGeneration = state.followGeneration + state.chapterGeneration * CHAPTER_GENERATION_STRIDE,
+            followGeneration = state.followGeneration,
             onFollowingChanged = viewModel::setFollowing,
             onFollowAudio = followAudio,
             initialReadingOffset = state.initialReadingOffset,
@@ -398,9 +426,11 @@ private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifie
             revealedEnd = state.revealedEnd,
             onPageVisible = viewModel::onPageVisible,
             allowManualTurn = viewModel::allowManualTurn,
+            initialSelection = model.selection?.range,
             selectionClearGeneration = model.clearGeneration,
             onSelectionChange = viewModel::updateSelection,
             onSelectionBegan = viewModel::selectionBegan,
+            coveredBottom = coveredBottom,
         )
     } else {
         VerticalTranscript(
@@ -409,17 +439,20 @@ private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifie
             fontScale = state.settings.fontScale,
             differentiateWithoutColor = state.settings.differentiateWithoutColor,
             vocabulary = state.vocabulary,
-            activeCue = activeCue,
+            activeCue = state.activeCue,
+            audioOffset = state.audioOffset,
             following = state.following && followAudio != null,
-            followGeneration = state.followGeneration + state.chapterGeneration * CHAPTER_GENERATION_STRIDE,
+            followGeneration = state.followGeneration,
             onFollowingChanged = viewModel::setFollowing,
             onFollowAudio = followAudio,
             initialReadingOffset = state.initialReadingOffset,
             onReadingOffsetChanged = viewModel::onReadingOffsetChanged,
             translatedSentences = state.autoTranslation.translatedSentences,
+            initialSelection = model.selection?.range,
             selectionClearGeneration = model.clearGeneration,
             onSelectionChange = viewModel::updateSelection,
             onSelectionBegan = viewModel::selectionBegan,
+            coveredBottom = coveredBottom,
         )
     }
 }
@@ -512,4 +545,3 @@ private fun rememberPlaybackStarter(viewModel: ReaderViewModel): () -> Unit {
 private val VIDEO_PORTRAIT_HEIGHT = 200.dp
 private val VIDEO_LANDSCAPE_WIDTH = 280.dp
 private val SIDE_PLAYER_WIDTH = 300.dp
-private const val CHAPTER_GENERATION_STRIDE = 1_000

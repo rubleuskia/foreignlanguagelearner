@@ -172,6 +172,8 @@ class PracticeRoundTest {
             reveal = viewModel::reveal,
             toggleRevealed = viewModel::toggleRevealed,
             answer = viewModel::answer,
+            commitAnswer = viewModel::commitAnswer,
+            recordAnswer = viewModel::recordAnswer,
             undo = viewModel::undo,
             previewAction = viewModel::previewAction,
             requestLeave = viewModel::requestLeave,

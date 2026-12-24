@@ -33,6 +33,8 @@ enum TranscriptFollowLayout {
 struct TranscriptTextView: UIViewRepresentable {
     let document: TranscriptDocument
     let activeSegment: Int?
+    /// Where the audio is in the text also between phrases (`TranscriptDocument.audioSegment`); following goes here.
+    var audioSegment: Int? = nil
     @Binding var following: Bool
     let followGeneration: Int
     let onSelectionBegan: () -> Void
@@ -45,8 +47,13 @@ struct TranscriptTextView: UIViewRepresentable {
     var vocabularyIndex: VocabularyTextIndex? = nil
     var knownForms: Set<String> = []
     var wordStyleLanguage: String = ""
-    var initialReadingOffset: Int? = nil
-    var onReadingOffsetChanged: ((Int) -> Void)? = nil
+    /// The place the person left (read when a document opens), and the report that they moved to another one.
+    var readingPlace: Int? = nil
+    var onReadingPlaceChanged: ((Int) -> Void)? = nil
+    /// Where a newly opened document starts: the place left, else the audio.
+    var openingOffset: Int {
+        readingPlace ?? audioSegment.flatMap { document.ranges.indices.contains($0) ? document.ranges[$0].location : nil } ?? 0
+    }
     var translatedSentences: [TranslatedBookSentence] = []
     var autoTranslation: BookAutoTranslationCoordinator? = nil
     /// Translations drawn on this book page (`under` / `columns` parallel text).
@@ -152,7 +159,7 @@ struct TranscriptTextView: UIViewRepresentable {
 
         struct FollowKey: Equatable {
             let documentRevision: Int
-            let activeSegment: Int
+            let audioSegment: Int
             let followGeneration: Int
             let boundsSize: CGSize
             let adjustedInsets: UIEdgeInsets
@@ -236,7 +243,7 @@ struct TranscriptTextView: UIViewRepresentable {
                 followKey = nil
                 documentRevision += 1
                 documentIdentity = identity
-                pendingReadingOffset = parent.initialReadingOffset
+                pendingReadingOffset = parent.following ? nil : parent.openingOffset
             }
             (view.layoutManager as? TranscriptLayoutManager)?.setTranslatedSentences(parent.translatedSentences.map(\.range))
             (view.layoutManager as? TranscriptLayoutManager)?.setParallel(parent.parallel?.plan, base: parent.parallel?.base ?? 0,
@@ -325,7 +332,7 @@ struct TranscriptTextView: UIViewRepresentable {
         func applyFollow(to view: UITextView) {
             guard !parent.isBookPage, parent.following, view.selectedRange.length == 0,
                   !view.isDragging, !view.isDecelerating,
-                  let active = parent.activeSegment,
+                  let active = parent.audioSegment,
                   parent.document.ranges.indices.contains(active) else { return }
             guard !applyingFollow,
                   view.bounds.height > view.adjustedContentInset.top + view.adjustedContentInset.bottom
@@ -333,7 +340,7 @@ struct TranscriptTextView: UIViewRepresentable {
             applyingFollow = true
             defer { applyingFollow = false }
             let key = FollowKey(documentRevision: documentRevision,
-                                activeSegment: active,
+                                audioSegment: active,
                                 followGeneration: parent.followGeneration,
                                 boundsSize: view.bounds.size,
                                 adjustedInsets: view.adjustedContentInset,
@@ -388,7 +395,7 @@ struct TranscriptTextView: UIViewRepresentable {
                 let point = CGPoint(x: view.textContainerInset.left + 1,
                                     y: view.contentOffset.y + view.adjustedContentInset.top + view.textContainerInset.top + 1)
                 if let position = view.closestPosition(to: point) {
-                    parent.onReadingOffsetChanged?(view.offset(from: view.beginningOfDocument, to: position))
+                    parent.onReadingPlaceChanged?(view.offset(from: view.beginningOfDocument, to: position))
                 }
             }
         }

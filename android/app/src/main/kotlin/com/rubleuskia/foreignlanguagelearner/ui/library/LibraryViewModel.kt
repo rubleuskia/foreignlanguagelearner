@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
@@ -36,7 +38,7 @@ data class LibraryUiState(
     val filter: LibraryFilter = LibraryFilter.ALL,
     val sortByTitle: Boolean = false,
     val pendingDeletion: PendingDeletion? = null,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
 ) {
     val isEmpty: Boolean get() = loaded && items.isEmpty()
 
@@ -113,7 +115,7 @@ class LibraryViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             }
         }
     }

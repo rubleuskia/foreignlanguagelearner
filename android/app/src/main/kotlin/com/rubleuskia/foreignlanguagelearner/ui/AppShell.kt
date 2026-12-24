@@ -41,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.reader.FittingText
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountHost
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountScreen
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
@@ -271,7 +272,7 @@ fun AppShell() {
                         }
                     },
                     icon = { Icon(tab.icon, contentDescription = null) },
-                    label = { Text(stringResource(tab.title)) },
+                    label = { FittingText(stringResource(tab.title)) },
                     modifier = Modifier.testTag("tab.${tab.name.lowercase()}"),
                 )
             }
