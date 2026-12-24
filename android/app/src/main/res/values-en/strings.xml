@@ -54,6 +54,7 @@
     <string name="all_materials">All materials</string>
     <string name="already_in_library">Already in library</string>
     <string name="already_studied">Already studied</string>
+    <string name="an_imported_unfinished_round_could_not_be_resumed_because">An imported unfinished round could not be resumed because its phrases are missing or use different source languages. Restored learning levels are preserved.</string>
     <string name="another_book_is_being_synchronized_start_this_one_when_it">Another book is being synchronized. Start this one when it is finished.</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Another context analysis is already queued. Try again when it finishes.</string>
     <string name="answer_saved">Answer saved</string>
@@ -124,6 +125,11 @@
     <string name="built_in_library">Built-in library</string>
     <string name="by_ear">By ear</string>
     <string name="cancel">Cancel</string>
+    <string name="cannot_read_the_backup">Cannot read the backup.</string>
+    <string name="cannot_read_the_files_of">Cannot read the files of %1$s.</string>
+    <string name="cannot_read_the_word_explanation_cache">Cannot read the word explanation cache.</string>
+    <string name="cannot_write_the_backup">Cannot write the backup.</string>
+    <string name="cannot_write_the_word_explanation_cache">Cannot write the word explanation cache.</string>
     <string name="captured_moment">Captured moment</string>
     <string name="captured_subtitles">Captured subtitles: %1$s</string>
     <string name="cards_need_a_ready_russian_translation_and_an_expired">Cards need a ready Russian translation and an expired waiting period. Check each card in Dictionary for its remaining time.</string>
@@ -190,6 +196,8 @@
     <string name="complete">Complete</string>
     <string name="complete_book_zip">Complete book ZIP</string>
     <string name="completed_d_of_d">Completed %1$d of %2$d</string>
+    <string name="conflicting_activity_identity">Conflicting activity identity.</string>
+    <string name="conflicting_dictionary_identity">Conflicting dictionary identity: %1$s</string>
     <string name="conflicting_local_translations_and_entry_identities_will_be">Conflicting local translations and entry identities will be kept unchanged.</string>
     <string name="conflicts_kept_local">Conflicts kept local</string>
     <string name="consistency">Consistency</string>
@@ -306,6 +314,7 @@
     <string name="dictionary_error">Dictionary error</string>
     <string name="dictionary_file_contains_duplicate_entry_ids">Dictionary file contains duplicate entry IDs.</string>
     <string name="dictionary_file_contains_more_than_50_000_entries">Dictionary file contains more than 50,000 entries.</string>
+    <string name="dictionary_imported">Dictionary imported.</string>
     <string name="dictionary_phrases_from_this_book_will_also_be_deleted_d">Dictionary phrases from this book will also be deleted: %1$d.</string>
     <string name="did_you_remember_it">Did you remember it?</string>
     <string name="different_phrases_d_promotions_d">Different phrases: %1$d · promotions: %2$d</string>
@@ -397,6 +406,7 @@
     <string name="import_preview">Import Preview</string>
     <string name="import_requests">Import requests</string>
     <string name="import_the_same_books_on_this_phone_first_then_import_this">Import the same books on this phone first, then import this backup. Books are matched by their text and audio layout, even if their title changed.</string>
+    <string name="import_this_book_first">%1$s: import this book first</string>
     <string name="import_youtube">Import YouTube</string>
     <string name="importing">Importing…</string>
     <string name="in">in %1$s</string>
@@ -407,13 +417,34 @@
     <string name="incorrect">Incorrect</string>
     <string name="interface_language">Interface language</string>
     <string name="invalid_active_source_language_preference">Invalid active source language preference.</string>
+    <string name="invalid_activity_history">Invalid activity history.</string>
     <string name="invalid_artifact_address">Invalid artifact address.</string>
+    <string name="invalid_book_progress">Invalid book progress: %1$s</string>
     <string name="invalid_catalog_cursor">Invalid catalog cursor.</string>
+    <string name="invalid_dictionary_entry_invalid_audio_range">Invalid dictionary entry %1$s: invalid audio range</string>
+    <string name="invalid_dictionary_entry_invalid_backup_details">Invalid dictionary entry %1$s: invalid backup details</string>
+    <string name="invalid_dictionary_entry_invalid_base_translation">Invalid dictionary entry %1$s: invalid base translation</string>
+    <string name="invalid_dictionary_entry_invalid_context_selection">Invalid dictionary entry %1$s: invalid context selection</string>
+    <string name="invalid_dictionary_entry_invalid_language">Invalid dictionary entry %1$s: invalid language</string>
+    <string name="invalid_dictionary_entry_invalid_level">Invalid dictionary entry %1$s: invalid level</string>
+    <string name="invalid_dictionary_entry_invalid_manual_audio_range">Invalid dictionary entry %1$s: invalid manual audio range</string>
+    <string name="invalid_dictionary_entry_invalid_original_text">Invalid dictionary entry %1$s: invalid original text</string>
+    <string name="invalid_dictionary_entry_invalid_phrase_audio_range">Invalid dictionary entry %1$s: invalid phrase audio range</string>
+    <string name="invalid_dictionary_entry_invalid_translation">Invalid dictionary entry %1$s: invalid translation</string>
+    <string name="invalid_dictionary_entry_invalid_translation_origin">Invalid dictionary entry %1$s: invalid translation origin</string>
+    <string name="invalid_dictionary_entry_missing_backup_details">Invalid dictionary entry %1$s: missing backup details</string>
+    <string name="invalid_dictionary_entry_source_title_too_long">Invalid dictionary entry %1$s: source title too long</string>
+    <string name="invalid_dictionary_entry_untranslated_entry_has_translation">Invalid dictionary entry %1$s: untranslated entry has translation metadata</string>
     <string name="invalid_epub_file">Invalid EPUB file.</string>
     <string name="invalid_interface_language_preference">Invalid interface language preference.</string>
     <string name="invalid_library_backup_settings_or_identities">Invalid library backup settings or identities.</string>
     <string name="invalid_new_book_source_language_preference">Invalid new-book source language preference.</string>
+    <string name="invalid_or_duplicate_reading_vocabulary_form">Invalid or duplicate reading vocabulary form</string>
+    <string name="invalid_reading_vocabulary_language_form_or_date">Invalid reading vocabulary language, form or date</string>
+    <string name="invalid_reading_vocabulary_version_or_count">Invalid reading vocabulary version or count</string>
     <string name="invalid_result_size">Invalid result size.</string>
+    <string name="invalid_transcript_path_for">Invalid transcript path for %1$s.</string>
+    <string name="invalid_word_explanation_in_the_backup">Invalid word explanation in the backup.</string>
     <string name="its_learning_progress_is_deleted_too">Its learning progress is deleted too.</string>
     <string name="keep_learning">Keep learning</string>
     <string name="keep_with_guest">Keep with guest</string>
@@ -443,7 +474,9 @@
     <string name="library">Library</string>
     <string name="library_backup">Library backup</string>
     <string name="library_backup_exceeds_128_mib">Library backup exceeds 128 MiB.</string>
+    <string name="library_changed_import_the_matching_books_and_review_the">Library changed. Import the matching books and review the backup again.</string>
     <string name="library_changed_review_the_updated_matches_before_restoring">Library changed. Review the updated matches before restoring.</string>
+    <string name="library_restored">Library restored.</string>
     <string name="library_unavailable_d_please_try_again">Library unavailable (%1$d). Please try again.</string>
     <string name="library_unavailable_please_try_again">Library unavailable. Please try again.</string>
     <string name="license_and_attribution">License and attribution</string>
@@ -477,6 +510,7 @@
     <string name="meaning_in_context">Meaning in context</string>
     <string name="media">Media</string>
     <string name="merge_dictionary">Merge dictionary</string>
+    <string name="missing_audio_file_for">Missing audio file %1$s for %2$s.</string>
     <string name="mode">Mode</string>
     <string name="month">Month</string>
     <string name="more">More</string>
@@ -487,6 +521,7 @@
     <string name="move_to_next_level">Move to next level</string>
     <string name="moved_on_d">Moved on · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later.</string>
+    <string name="multiple_copies_keep_one_matching_copy">%1$s: multiple copies; keep one matching copy</string>
     <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 contextual translations, explanations and questions a month.</string>
     <string name="n_100_contextual_translations_explanations_and_questions_for">100 contextual translations, explanations and questions, for all time.</string>
     <string name="n_1_choose_files">1. Choose files</string>
@@ -681,6 +716,7 @@
     <string name="reading_vocabulary">Reading vocabulary</string>
     <string name="reading_vocabulary_is_merged_no_local_studied_words_are">Reading vocabulary is merged. No local studied words are removed. Books and chapter marks are not restored.</string>
     <string name="reading_vocabulary_is_still_updating_retry_when_it_is_ready">Reading vocabulary is still updating. Retry when it is ready.</string>
+    <string name="reading_vocabulary_requires_backup_v3">Reading vocabulary requires backup v3</string>
     <string name="reading_words">Reading words</string>
     <string name="reading_words_and_phrase_learning_are_counted_separately">Reading words and phrase learning are counted separately. Phrase and time history starts with this update. Backups preserve recorded history.</string>
     <string name="ready_to_download">Ready to download</string>
@@ -751,6 +787,7 @@
     <string name="save_to_your_dictionary">Save to your dictionary</string>
     <string name="save_token">Save token</string>
     <string name="saved_phrases">Saved phrases</string>
+    <string name="saved_positions_do_not_match_this_edition">%1$s: saved positions do not match this edition</string>
     <string name="saved_reading_position">Saved reading position</string>
     <string name="saved_word_explanations">Saved word explanations</string>
     <string name="saving_synchronized_book">Saving synchronized book</string>
@@ -874,6 +911,7 @@
     <string name="the_catalog_changed_refresh_the_book_list">The catalog changed. Refresh the book list.</string>
     <string name="the_contextual_translation_service_is_temporarily">The contextual translation service is temporarily unavailable.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">The current translation will be replaced with a new automatic translation.</string>
+    <string name="the_dictionary_file_could_not_be_read">The dictionary file could not be read.</string>
     <string name="the_downloaded_book_is_damaged_try_again">The downloaded book is damaged. Try again.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">The exam catalog uses an unsupported format.</string>
     <string name="the_file_is_damaged_download_the_book_again">The file is damaged. Download the book again.</string>
@@ -943,6 +981,7 @@
     <string name="to_repeat_d">To repeat %1$d</string>
     <string name="today">Today</string>
     <string name="token_saved_in_keychain">Token saved in Keychain</string>
+    <string name="too_many_language_training_checkpoints">Too many language training checkpoints.</string>
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Too many synchronization requests today. Try again tomorrow.</string>
     <string name="track">Track</string>
     <string name="track_order">Track order</string>
@@ -988,6 +1027,7 @@
     <string name="unlock_your_device_to_load_the_exam_catalog">Unlock your device to load the exam catalog.</string>
     <string name="unread_first">Unread first</string>
     <string name="unread_words_d">Unread words: %1$d</string>
+    <string name="unreadable_library_backup">Unreadable library backup.</string>
     <string name="unsupported_library_backup_format_or_version">Unsupported library backup format or version.</string>
     <string name="update_book">Update book</string>
     <string name="update_phrase_audio">Update phrase audio</string>
