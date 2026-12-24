@@ -180,7 +180,7 @@ private fun ChooseStep(
     onAligned: () -> Unit,
     onLegacyImport: () -> Unit,
 ) {
-    state.action?.let { UpdateNotice(it) }
+    state.action?.takeIf { state.warnsAboutBook }?.let { UpdateNotice(it) }
     if (state.action == null) {
         Section(stringResource(R.string.what_do_you_have)) { AlignedSourceCard(onAligned) }
     }
@@ -372,18 +372,17 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
             enabled = state.canCommit,
             modifier = Modifier.fillMaxWidth().testTag("import.commit"),
         ) {
-            Text(
-                stringResource(
-                    when {
-                        state.action == BookResourceAction.AUDIO -> R.string.replace_and_save
-                        state.isUpdate -> R.string.save_changes
-                        else -> R.string.add_book
-                    },
-                ),
-            )
+            Text(stringResource(state.commitTitle))
         }
     }
 }
+
+private val ImportWizardUiState.commitTitle: Int
+    get() = when {
+        replacing && action == BookResourceAction.AUDIO -> R.string.replace_and_save
+        isUpdate -> R.string.save_changes
+        else -> R.string.add_book
+    }
 
 /** "Replace existing files?": what the replacement does to the book, then "Replace and save" or "Cancel". */
 @Composable

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
@@ -91,6 +92,21 @@ class LibraryShelfTest {
             ForeignLanguageLearnerTheme(darkTheme = false) { Row(book("Wideo", youtube = "abc")) }
         }
         compose.onNodeWithTag("book.resources").assertDoesNotExist()
+    }
+
+    /** R3-AND1-10: the menu opened at the left edge of the row, away from its button on the right. */
+    @Test
+    fun theFilesMenuOpensAtItsButton() {
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { Row(book("Lalka")) }
+        }
+        val button = compose.onNodeWithTag("book.resources").fetchSemanticsNode()
+        compose.onNodeWithTag("book.resources").performClick()
+        val item = compose.onNodeWithText("Dodaj audio").fetchSemanticsNode()
+        val left = item.positionOnScreen.x
+        val right = left + item.size.width
+        val center = button.positionOnScreen.x + button.size.width / 2
+        assertTrue("the menu $left..$right is over the button at $center", center in left..right)
     }
 
     @Test

@@ -324,8 +324,8 @@ class ReaderViewModelTest {
         val auto = model.state.value.autoTranslation
         assertTrue(auto.waitingForVocabulary)
         assertTrue(
-            auto.errorMessage.orEmpty(),
-            auto.errorMessage.orEmpty().startsWith("Could not update reading vocabulary"),
+            auto.errorMessage.toString(),
+            auto.errorMessage.toString().startsWith("Could not update reading vocabulary"),
         )
     }
 

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.di.CatalogPoller
 import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
@@ -12,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.locale.InterfaceLocale
 import com.rubleuskia.foreignlanguagelearner.ui.AppShell
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
@@ -43,6 +45,7 @@ class MainActivity : AppCompatActivity() {
             bootstrap.storeInterfaceLanguage(UiTestFixtures.interfaceLanguage(intent))
         }
         InterfaceLocale.apply(bootstrap.storedInterfaceLanguage())
+        lifecycleScope.launch { bootstrap.interfaceLanguage.collect(InterfaceLocale::apply) }
         // A recreated activity (locale change, rotation) keeps the data the test already acted on: seed on a fresh launch only.
         if (savedInstanceState == null) seedFixtures()
         libraryStartup.start()

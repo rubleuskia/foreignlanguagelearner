@@ -64,6 +64,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -313,6 +314,18 @@ class BackupViewModelTest {
             ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver,
             android.net.Uri.fromFile(File(folder.root, "missing.json")),
         )
+        settle { viewModel.state.value.error != null }
+        assertEquals(LocalizableMessage("Cannot read the backup."), viewModel.state.value.error)
+    }
+
+    /** R3-AND1-07: a provider answers so when the picked document is gone, in English and with its own address. */
+    @Test fun aFileWithoutPermissionIsReportedWithoutTheReasonOfTheSystem() {
+        val resolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
+        val uri = android.net.Uri.parse("content://documents/backup.json")
+        val denied = { throw SecurityException("Permission Denial: reading $uri") }
+        shadowOf(resolver).registerInputStreamSupplier(uri, denied)
+        val viewModel = viewModel()
+        viewModel.readImport(resolver, uri)
         settle { viewModel.state.value.error != null }
         assertEquals(LocalizableMessage("Cannot read the backup."), viewModel.state.value.error)
     }

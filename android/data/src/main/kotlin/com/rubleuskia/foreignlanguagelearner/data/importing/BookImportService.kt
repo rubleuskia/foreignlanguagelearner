@@ -103,7 +103,7 @@ class BookImportService(
                     val name = "audio/${UUID.randomUUID().iosString()}.${audio.extension}"
                     val destination = File(book, name)
                     copyStreamed(audio, destination, limits.maximumAudioBytes)
-                    val duration = probeAudio(destination)
+                    val duration = probeAudio(destination, audio.displayName)
                     tracks = listOf(
                         PreviewTrack(
                             id = UUID.randomUUID().iosString(),
@@ -480,7 +480,7 @@ class BookImportService(
             val mediaFilename = "audio/${track.id}.${pathExtension(track.audio)}"
             val audioDestination = File(book, mediaFilename)
             extractFile(archive, audioEntry, audioDestination, limits.maximumAudioBytes)
-            val duration = probeAudio(audioDestination)
+            val duration = probeAudio(audioDestination, track.audio)
             var subtitleFilename: String? = null
             track.subtitle?.let { subtitle ->
                 val subtitleEntry = byPath[subtitle]?.takeIf { it.isFile }
@@ -495,7 +495,7 @@ class BookImportService(
                 val name = "subtitles/${track.id}.${pathExtension(subtitle)}"
                 val destination = File(book, name)
                 extractFile(archive, subtitleEntry, destination, limits.maximumSubtitleBytes - 1L)
-                validateSubtitle(destination, duration)
+                validateSubtitle(destination, subtitle, duration)
                 subtitleFilename = name
             }
             var wordTimingsFilename: String? = null
@@ -586,7 +586,7 @@ class BookImportService(
             val mediaFilename = "audio/$id.${pathExtension(entry.name)}"
             val destination = File(book, mediaFilename)
             extractFile(archive, entry, destination, limits.maximumAudioBytes)
-            val duration = probeAudio(destination)
+            val duration = probeAudio(destination, entry.name)
             tracks += PreviewTrack(
                 id = id,
                 title = entry.name.substringAfterLast('/').substringBeforeLast('.'),
@@ -663,13 +663,13 @@ class BookImportService(
         }
     }
 
-    private suspend fun probeAudio(file: File): Double {
-        val info = probe.probe(file)
-        if (!info.hasAudio) throw BookImportException(LocalizableMessage("File has no audio track: %@", file.name))
+    private suspend fun probeAudio(file: File, name: String): Double {
+        val info = probe.probe(file, name)
+        if (!info.hasAudio) throw BookImportException(LocalizableMessage("File has no audio track: %@", name))
         return info.duration
     }
 
-    private fun validateSubtitle(file: File, duration: Double) {
+    private fun validateSubtitle(file: File, name: String, duration: Double) {
         val text = BookManifestValidator.decodeUtf8(file.readBytes()) ?: throw BookImportException("Subtitles must be UTF-8.")
         val document = TranscriptParser.parse(text, file.extension)
         for (cue in document.segments) {
@@ -678,7 +678,7 @@ class BookImportService(
             if (start == null || end == null || !start.isFinite() || !end.isFinite() ||
                 start < 0 || start >= end || end > duration + SUBTITLE_TOLERANCE
             ) {
-                throw BookImportException(LocalizableMessage("Subtitle cue exceeds track duration in %@.", file.name))
+                throw BookImportException(LocalizableMessage("Subtitle cue exceeds track duration in %@.", name))
             }
         }
     }

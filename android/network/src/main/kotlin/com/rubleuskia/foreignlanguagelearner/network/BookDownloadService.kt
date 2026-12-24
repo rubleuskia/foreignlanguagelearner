@@ -53,7 +53,7 @@ class BookDownloadService(
         if (book.bytes <= 0 || book.bytes > MAXIMUM_BYTES || !sha256Pattern.matches(book.sha256)) {
             throw BookDownloadException.InvalidMetadata()
         }
-        val destination = File(temporaryDirectory, "book-download-${UUID.randomUUID()}.zip")
+        val destination = File(temporaryDirectory, "$ARCHIVE_PREFIX${UUID.randomUUID()}.zip")
         var done = false
         try {
             // The cache subfolder is not created by the app's installation: on a fresh install the first
@@ -69,6 +69,14 @@ class BookDownloadService(
         } finally {
             if (!done) destination.delete()
         }
+    }
+
+    /**
+     * Removes the books that a stopped app left in the cache, whole or half received: the screen that asked for them
+     * is gone. Only for the start of the process, before a download of its own can exist.
+     */
+    fun removeAbandonedDownloads() {
+        temporaryDirectory.listFiles { file -> file.name.startsWith(ARCHIVE_PREFIX) }?.forEach { it.delete() }
     }
 
     /** Streams the body into [destination], refusing a body that grows past the promised size or hashes differently. */
@@ -116,6 +124,7 @@ class BookDownloadService(
     companion object {
         val NO_PROGRESS: Progress = Progress { _, _ -> }
         const val MAXIMUM_BYTES: Long = 4L * 1024 * 1024 * 1024
+        private const val ARCHIVE_PREFIX = "book-download-"
         private const val CHUNK_SIZE = 1024 * 1024
         private const val MAXIMUM_REDIRECTS = 5
         private const val HTTP_OK = 200

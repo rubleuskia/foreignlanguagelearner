@@ -95,6 +95,9 @@ class CatalogViewModelTest {
         viewModel.setGenre(null)
         viewModel.setSearch("lal")
         assertEquals(listOf("lalka"), viewModel.await { it.search == "lal" }.filtered.map { it.id })
+        // R3-AND1-01: no Polish keyboard is needed.
+        viewModel.setSearch("maly ksiaze ")
+        assertEquals(listOf("maly-ksiaze"), viewModel.await { it.search == "maly ksiaze " }.filtered.map { it.id })
         val book = loaded.book("maly-ksiaze")!!
         assertNull(loaded.existing(book))
         database.learningItems().upsert(

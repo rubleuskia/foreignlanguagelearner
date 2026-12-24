@@ -3,6 +3,7 @@
      change the iOS strings and run the script. Locale: en. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource">
     <string name="a_book_must_contain_1_100_tracks">A book must contain 1–100 tracks.</string>
+    <string name="a_book_must_contain_at_least_one_track">A book must contain at least one track.</string>
     <string name="a_little_practice_every_day">A little practice, every day</string>
     <string name="a_month">%1$s a month</string>
     <string name="a_network_connection_is_required_for_contextual_translation">A network connection is required for contextual translation.</string>
@@ -713,6 +714,7 @@
     <string name="playback_position">Playback position</string>
     <string name="playback_speed_6ff42b75">Playback speed</string>
     <string name="playback_speed_751a1ae1">Playback speed, %1$s</string>
+    <string name="playback_time_must_be_finite">Playback time must be finite.</string>
     <string name="poetry">Poetry</string>
     <string name="position">Position</string>
     <string name="practice">Practice</string>
@@ -974,6 +976,7 @@
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">The ⋮ button at the top: add or replace the book\'s text, audio or synchronization, and update phrase audio.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">The ✓ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied.</string>
     <string name="the_catalog_changed_refresh_the_book_list">The catalog changed. Refresh the book list.</string>
+    <string name="the_combined_book_duration_is_invalid">The combined book duration is invalid.</string>
     <string name="the_contextual_translation_service_is_temporarily">The contextual translation service is temporarily unavailable.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">The current translation will be replaced with a new automatic translation.</string>
     <string name="the_dictionary_file_could_not_be_read">The dictionary file could not be read.</string>
@@ -1061,6 +1064,7 @@
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Too many synchronization requests today. Try again tomorrow.</string>
     <string name="track">Track</string>
     <string name="track_exceeds_the_2_gib_audio_limit">Track %1$s exceeds the 2 GiB audio limit.</string>
+    <string name="track_has_an_invalid_duration">Track %1$s has an invalid duration.</string>
     <string name="track_has_an_invalid_title">Track %1$s has an invalid title.</string>
     <string name="track_has_no_subtitles">Track has no subtitles.</string>
     <string name="track_ids_must_be_unique_ascii_identifiers">Track IDs must be unique ASCII identifiers.</string>

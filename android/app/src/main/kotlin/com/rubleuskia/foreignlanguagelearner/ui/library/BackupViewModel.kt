@@ -135,6 +135,8 @@ class BackupViewModel @Inject constructor(
             resolver.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: throw IOException("no output stream")
         } catch (error: IOException) {
             throw LibraryBackupException("Cannot write the backup.", error)
+        } catch (error: SecurityException) {
+            throw LibraryBackupException("Cannot write the backup.", error)
         }
     }
 
@@ -143,6 +145,8 @@ class BackupViewModel @Inject constructor(
             resolver.openInputStream(source)?.use { readLimited(it, LibraryBackupService.MAXIMUM_BYTES) }
                 ?: throw IOException("no input stream")
         } catch (error: IOException) {
+            throw LibraryBackupException("Cannot read the backup.", error)
+        } catch (error: SecurityException) {
             throw LibraryBackupException("Cannot read the backup.", error)
         }
     }

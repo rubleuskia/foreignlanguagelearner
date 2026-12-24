@@ -63,10 +63,10 @@ data class AutoTranslationUiState(
     val translations: List<TranslatedSentence> = emptyList(),
     val pendingCount: Int = 0,
     /**
-     * The English message of the first failed sentence on the page, the storage error, or why the reading
+     * The message of the first failed sentence on the page, the storage error, or why the reading
      * vocabulary could not load while the mode waits for it; the screen localizes it.
      */
-    val errorMessage: String? = null,
+    val errorMessage: LocalizableMessage? = null,
     /** The mode is on but no sentence can be queued until the reading vocabulary is ready. */
     val waitingForVocabulary: Boolean = false,
     /** A manual page turn was refused while translations of the page are pending ("Translations in progress"). */

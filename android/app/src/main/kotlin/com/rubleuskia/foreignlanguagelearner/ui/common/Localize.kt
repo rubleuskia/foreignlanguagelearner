@@ -32,7 +32,9 @@ object Localize {
     @Suppress("SpreadOperator") // `getString` takes its arguments only as varargs
     fun message(context: Context, message: LocalizableMessage): String {
         val id = names(context)[message.key]?.let { identifier(context, it) } ?: 0
-        return if (id == 0) message.toString() else context.getString(id, *message.arguments.toTypedArray())
+        if (id == 0) return message.toString()
+        val arguments = message.arguments + listOfNotNull(message.reason?.let { message(context, it) })
+        return context.getString(id, *arguments.toTypedArray())
     }
 
     @SuppressLint("DiscouragedApi")

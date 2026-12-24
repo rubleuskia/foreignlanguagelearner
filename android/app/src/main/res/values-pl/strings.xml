@@ -3,6 +3,7 @@
      change the iOS strings and run the script. Locale: pl. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource">
     <string name="a_book_must_contain_1_100_tracks">Książka musi mieć od 1 do 100 ścieżek.</string>
+    <string name="a_book_must_contain_at_least_one_track">Książka musi mieć co najmniej jedną ścieżkę.</string>
     <string name="a_little_practice_every_day">Trochę ćwiczeń każdego dnia</string>
     <string name="a_month">%1$s miesięcznie</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Tłumaczenie z kontekstem wymaga połączenia z siecią.</string>
@@ -717,6 +718,7 @@
     <string name="playback_position">Pozycja odtwarzania</string>
     <string name="playback_speed_6ff42b75">Prędkość odtwarzania</string>
     <string name="playback_speed_751a1ae1">Szybkość odtwarzania: %1$s</string>
+    <string name="playback_time_must_be_finite">Nieprawidłowe miejsce w nagraniu.</string>
     <string name="poetry">Poezja</string>
     <string name="position">Pozycja</string>
     <string name="practice">Ćwiczenia</string>
@@ -980,6 +982,7 @@
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Przycisk ⋮ u góry: dodaj lub zastąp tekst, audio i synchronizację książki oraz zaktualizuj audio fraz.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Przycisk ✓ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
     <string name="the_catalog_changed_refresh_the_book_list">Katalog się zmienił. Odśwież listę książek.</string>
+    <string name="the_combined_book_duration_is_invalid">Łączna długość książki jest nieprawidłowa.</string>
     <string name="the_contextual_translation_service_is_temporarily">Usługa tłumaczenia z kontekstem jest tymczasowo niedostępna.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">Obecne tłumaczenie zostanie zastąpione nowym tłumaczeniem automatycznym.</string>
     <string name="the_dictionary_file_could_not_be_read">Nie udało się odczytać pliku słownika.</string>
@@ -1067,6 +1070,7 @@
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Zbyt wiele próśb o synchronizację dzisiaj. Spróbuj jutro.</string>
     <string name="track">Rozdział</string>
     <string name="track_exceeds_the_2_gib_audio_limit">Audio ścieżki %1$s przekracza 2 GiB.</string>
+    <string name="track_has_an_invalid_duration">Ścieżka %1$s ma nieprawidłową długość.</string>
     <string name="track_has_an_invalid_title">Ścieżka %1$s ma nieprawidłowy tytuł.</string>
     <string name="track_has_no_subtitles">Ścieżka nie ma napisów.</string>
     <string name="track_ids_must_be_unique_ascii_identifiers">Identyfikatory ścieżek muszą być unikalne i składać się ze znaków ASCII.</string>

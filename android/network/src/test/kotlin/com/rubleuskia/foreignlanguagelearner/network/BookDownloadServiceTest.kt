@@ -88,4 +88,15 @@ class BookDownloadServiceTest {
         assertTrue(failure(elsewhere) is BookDownloadException.InvalidAddress)
         assertEquals(0, server.requestCount)
     }
+
+    /** R3-AND1-05: an app stopped during a download never deletes the file itself. */
+    @Test fun theStartOfTheAppRemovesTheArchivesOfAStoppedOne() = runTest {
+        server.enqueue(MockResponse().setBody(Buffer().write(payload)))
+        val abandoned = service.download(book())
+        val other = folder.newFile("other.zip")
+        service.removeAbandonedDownloads()
+        assertFalse(abandoned.exists())
+        assertTrue(other.exists())
+        BookDownloadService(BookDownloadService.defaultClient(), File(folder.root, "none")).removeAbandonedDownloads()
+    }
 }

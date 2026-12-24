@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.text.SearchQuery
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -46,8 +47,9 @@ data class LibraryUiState(
     val filtered: List<LearningItemEntity>
         get() {
             val collator = Collator.getInstance()
+            val query = SearchQuery(search)
             val values = items.filter { item ->
-                if (search.isNotEmpty() && !item.title.contains(search, ignoreCase = true)) return@filter false
+                if (!query.matches(item.title)) return@filter false
                 val completed = item.isBookCompleted || item.readingProgress >= 1
                 val started = item.hasReadingCompletion || item.lastPosition > 0 || item.readingCharacterOffset > 0 ||
                     item.lastPlayedAt != null || item.tracks.any { it.lastPosition > 0 }
@@ -60,7 +62,8 @@ data class LibraryUiState(
             return if (sortByTitle) values.sortedWith { a, b -> collator.compare(a.title, b.title) } else values
         }
 
-    val showsContinueReading: Boolean get() = search.isEmpty() && filter != LibraryFilter.READ && recent != null
+    val showsContinueReading: Boolean
+        get() = SearchQuery(search).isEmpty && filter != LibraryFilter.READ && recent != null
 }
 
 @HiltViewModel

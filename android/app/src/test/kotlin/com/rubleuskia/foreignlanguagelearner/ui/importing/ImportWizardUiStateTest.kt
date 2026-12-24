@@ -33,5 +33,8 @@ class ImportWizardUiStateTest {
         assertFalse(ImportWizardUiState(update = audioBook, action = BookResourceAction.SYNCHRONIZATION).replacing)
         val synchronized = audioBook.copy(tracks = audioBook.tracks.map { it.copy(subtitleFilename = "a.srt") })
         assertTrue(ImportWizardUiState(update = synchronized, action = BookResourceAction.SYNCHRONIZATION).replacing)
+        assertFalse(ImportWizardUiState(update = textBook, action = BookResourceAction.AUDIO).warnsAboutBook)
+        assertTrue(ImportWizardUiState(update = audioBook, action = BookResourceAction.AUDIO).warnsAboutBook)
+        assertTrue(ImportWizardUiState(update = audioBook, action = BookResourceAction.SYNCHRONIZATION).warnsAboutBook)
     }
 }

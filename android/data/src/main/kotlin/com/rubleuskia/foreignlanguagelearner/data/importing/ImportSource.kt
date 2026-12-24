@@ -21,10 +21,15 @@ class ImportSource(val displayName: String, val size: Long?, private val opener:
     fun open(): InputStream = try {
         opener()
     } catch (error: FileNotFoundException) {
-        throw BookImportException("Could not open selected file.", error)
+        throw BookImportException(UNREADABLE, error)
+    } catch (error: SecurityException) {
+        // A provider takes the permission back together with the deleted document.
+        throw BookImportException(UNREADABLE, error)
     }
 
     companion object {
+        private const val UNREADABLE = "Could not open selected file."
+
         fun of(file: File): ImportSource = ImportSource(file.name, file.length()) { file.inputStream() }
 
         /** Reads the display name and size of a `content://` or `file://` document. */

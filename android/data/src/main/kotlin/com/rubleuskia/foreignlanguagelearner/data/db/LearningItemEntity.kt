@@ -26,6 +26,7 @@ data class LearningItemEntity(
     @ColumnInfo(defaultValue = "pl") val sourceLanguageCode: String = "pl",
     val tracks: List<LearningTrack> = emptyList(),
     val lastTrackID: String? = null,
+    /** When the book was last opened for reading or played. Backups of both platforms carry it under this name. */
     val lastPlayedAt: Instant? = null,
     val builtinLibraryID: String? = null,
     val youtubeVideoID: String? = null,
