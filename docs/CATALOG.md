@@ -78,7 +78,8 @@ What changed so every one of them fits:
   transcription (patience matching) and matched exactly between them: 1.2 s for 460,000 words, with the same
   passage count as before at 25,000 and 100,000 words.
 
-The worker task stays at 2 vCPU, 8 GiB and 40 GiB of ephemeral storage.
+The worker task had 2 vCPU, 8 GiB and 40 GiB of ephemeral storage when these figures were taken; it runs on 8 vCPU and
+16 GiB since 2026-12-24 (`CLOUD_BOOK_ALIGNMENT.md`).
 
 | Resource for the 50.7 h book | Estimate |
 | --- | --- |

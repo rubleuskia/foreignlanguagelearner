@@ -416,3 +416,15 @@
 "Invalid dictionary entry %@: invalid manual audio range" = "Invalid dictionary entry %@: invalid manual audio range";
 "Invalid dictionary entry %@: invalid audio range" = "Invalid dictionary entry %@: invalid audio range";
 "Invalid dictionary entry %@: invalid context selection" = "Invalid dictionary entry %@: invalid context selection";
+"Send feedback" = "Send feedback";
+"What does not work or what is missing?" = "What does not work or what is missing?";
+"Your messages" = "Your messages";
+"Waiting for an answer" = "Waiting for an answer";
+"Answered" = "Answered";
+"Answer" = "Answer";
+"Sign in with Google to send feedback: the answer comes to your account." = "Sign in with Google to send feedback: the answer comes to your account.";
+"Too many messages are waiting for an answer. You can write again after we answer one of them." = "Too many messages are waiting for an answer. You can write again after we answer one of them.";
+"The app version, device model, system version and language are sent with the message. The answer will appear here." = "The app version, device model, system version and language are sent with the message. The answer will appear here.";
+"The message is too long: %d of %d characters." = "The message is too long: %d of %d characters.";
+"The message was not sent (%d). Please try again." = "The message was not sent (%d). Please try again.";
+"Your messages could not be loaded (%d). Please try again." = "Your messages could not be loaded (%d). Please try again.";

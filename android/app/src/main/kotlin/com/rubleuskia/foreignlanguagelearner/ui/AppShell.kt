@@ -58,6 +58,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.cloud.CloudAlignmentScreen
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.DictionaryEntryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.DictionaryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.PhraseAudioEditorScreen
+import com.rubleuskia.foreignlanguagelearner.ui.feedback.FeedbackScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.LegacyImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryScreen
@@ -107,6 +108,10 @@ object Route {
     /** The used free limits and the subscription, reached from Settings. */
     @Serializable
     data object Premium
+
+    /** "Send feedback": the message form and the answers, reached from Settings. */
+    @Serializable
+    data object Feedback
 
     /** "Quick guide", the onboarding page reached from "Help and tutorial" in Settings. */
     @Serializable
@@ -194,6 +199,7 @@ private val screenTitles: Map<KClass<*>, Int> = mapOf(
     Route.Settings::class to R.string.settings,
     Route.Account::class to R.string.account,
     Route.Premium::class to R.string.premium_and_free_books,
+    Route.Feedback::class to R.string.send_feedback,
     Route.QuickGuide::class to R.string.quick_guide,
     Route.BookDetail::class to R.string.about_book,
     Route.BookFiles::class to R.string.book_files,
@@ -343,6 +349,7 @@ fun AppShell() {
                 composable<Route.Settings> { SettingsScreen(navController) }
                 composable<Route.Account> { AccountScreen() }
                 composable<Route.Premium> { PremiumScreen() }
+                composable<Route.Feedback> { FeedbackScreen() }
                 composable<Route.QuickGuide> { OnboardingGuideScreen() }
                 composable<Route.BookDetail> { BookDetailScreen(navController, it.toRoute<Route.BookDetail>().itemID) }
                 composable<Route.BookFiles> { BookFilesScreen() }

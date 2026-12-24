@@ -202,7 +202,8 @@ internal sealed class BookWorkerService
         Cluster = props.Cluster;
         Task = new Ecs.FargateTaskDefinition(scope, "WorkerTask", new Ecs.FargateTaskDefinitionProps
         {
-            Cpu = 2048, MemoryLimitMiB = 8192, EphemeralStorageGiB = 40,
+            // 8 vCPU align a book 2.4 times faster than 2 vCPU; one engine process gains nothing past 8 (docs/CLOUD_BOOK_ALIGNMENT.md).
+            Cpu = 8192, MemoryLimitMiB = 16384, EphemeralStorageGiB = 40,
             RuntimePlatform = new Ecs.RuntimePlatform { CpuArchitecture = Ecs.CpuArchitecture.X86_64, OperatingSystemFamily = Ecs.OperatingSystemFamily.LINUX },
         });
         Task.AddContainer("Worker", new Ecs.ContainerDefinitionOptions

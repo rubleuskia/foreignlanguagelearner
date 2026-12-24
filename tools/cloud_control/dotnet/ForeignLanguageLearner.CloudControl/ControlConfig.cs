@@ -68,7 +68,7 @@ internal sealed class ControlConfig
             throw new ControlError("Дневной предел вопросов о предложении на человека: от 1 до 1000.");
         ValidateApple(context);
         ValidateGooglePlay(context);
-        // One worker until the App Store release, five after it (docs/PRODUCTION_CHECKLIST.md); each takes 2 vCPU of the Fargate quota.
+        // One worker until the App Store release, four after it (docs/PRODUCTION_CHECKLIST.md); each takes 8 vCPU of the Fargate quota of 32.
         if (context.TryGetValue("bookWorkerLimit", out var workers) && !Regex.IsMatch(workers, @"\A(?:[1-9]|10)\z"))
             throw new ControlError("Предел одновременных обработчиков книг: от 1 до 10.");
         if (AudioEnabled) ValidateImage(context);

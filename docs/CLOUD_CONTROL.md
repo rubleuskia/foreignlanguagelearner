@@ -107,7 +107,9 @@ enables a browser notification when an operation ends.
 2. Open the plan (**Просмотреть изменения**), including the CDK diff and IAM/deletion/replacement effects. Unexpected stacks,
    environment or unauthenticated application routes block the plan; the only routes allowed without the JWT authorizer
    are the anonymous free-book routes `GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download`
-   (exact keys, see [BOOK_LIBRARY.md](BOOK_LIBRARY.md#free-books-without-sign-in)). Oversized diffs that cannot be
+   (exact keys, see [BOOK_LIBRARY.md](BOOK_LIBRARY.md#free-books-without-sign-in)) and the store server notifications
+   `POST /v1/purchases/apple/notifications` and `POST /v1/purchases/google/notifications`, which the handler accepts only
+   with Apple's or Google's signature (see [PURCHASES.md](PURCHASES.md)). Oversized diffs that cannot be
    reviewed in the panel also block it. Already-deployed components cannot be silently omitted by
    changing operatorAlignment; removing a stack requires a separate manual migration.
 3. Choose **Развернуть**, confirming `<account ID>/<tag>`. A plan is single-use and expires after one
