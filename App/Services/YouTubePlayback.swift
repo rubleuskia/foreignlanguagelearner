@@ -8,8 +8,10 @@ import Observation
     var hasReceivedPosition = false
     var autoplayBlocked = false
     var error: String?
-    /// The player's own script did not load, so there is nobody to report an error or to play.
+    /// A part of the player did not load, so there is nobody to report an error or to play.
     private(set) var isUnreachable = false
+    /// The frame with the video got its document, whatever the page's own question about its address ends with.
+    private var frameOpened = false
     var webView: WKWebView?
     var loadPlayer: ((_ start: Double) -> Void)?
 
@@ -22,15 +24,22 @@ import Observation
 
     func retry() {
         isUnreachable = false
+        frameOpened = false
         loadPlayer?(position)
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, let value = message.body as? [String: Any] else { return }
+        guard let value = message.body as? [String: Any] else { return }
+        switch value["part"] as? String {
+        case "scriptFailed": isUnreachable = true
+        case "frameFailed": if !frameOpened { isUnreachable = true }
+        case "frameOpened": frameOpened = true; isUnreachable = false
+        default: break
+        }
+        guard message.frameInfo.isMainFrame else { return }
         if let code = value["error"] as? Int {
             error = AppLanguage.format("YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled.", code)
         }
-        if value["unreachable"] as? Bool == true { isUnreachable = true }
         if let blocked = value["autoplayBlocked"] as? Bool { autoplayBlocked = blocked }
         if let time = value["time"] as? Double, time.isFinite, time >= 0 {
             position = time
@@ -38,7 +47,7 @@ import Observation
         }
         if let playing = value["playing"] as? Bool {
             isPlaying = playing
-            if playing { autoplayBlocked = false }
+            if playing { autoplayBlocked = false; isUnreachable = false }
         }
     }
 }
@@ -70,9 +79,53 @@ struct YouTubePlayerView: UIViewRepresentable {
     })();
     """
 
-    /// With the fixture, an address nobody answers at: what a phone without a network sees.
-    private static var playerAPI: String {
-        LaunchArguments.contains("--youtube-offline-fixture") ? "https://127.0.0.1:9/iframe_api" : "https://www.youtube.com/iframe_api"
+    /// Watches the parts of the player that load one after another: the first script, which can come from the cache, the
+    /// second one, the frame with the video and the player's code in it. Runs in every frame. A script that fails says so.
+    /// WebKit tells neither the page nor the app about a frame that fails, so the page asks for the frame's address itself;
+    /// a document that opens in the frame settles it.
+    static let loadingWatchScript = """
+    (function () {
+      var post = function (message) { webkit.messageHandlers.youtube.postMessage(message); };
+      var top = window === window.top;
+      if (!top) {
+        if (location.href === 'about:blank') return;
+        post({part: 'frameOpened'});
+      }
+      window.addEventListener('error', function (event) {
+        var part = event.target;
+        if (part instanceof HTMLScriptElement && (top || part.src.indexOf('/s/player/') >= 0)) post({part: 'scriptFailed'});
+      }, true);
+      if (!top) return;
+      var asked = '';
+      new MutationObserver(function () {
+        var frame = document.querySelector('iframe[src]');
+        if (!frame || frame.src === asked) return;
+        asked = frame.src;
+        fetch(asked, {method: 'HEAD', mode: 'no-cors', credentials: 'omit'}).catch(function () { post({part: 'frameFailed'}); });
+      }).observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
+    })();
+    """
+
+    private static var playerAPI: String { offlinePlayerAPI ?? "https://www.youtube.com/iframe_api" }
+
+    /// What a phone without a network sees: an address nobody answers at in place of one part of the player, and before it
+    /// stand-ins for the parts the phone still has in its cache.
+    private static var offlinePlayerAPI: String? {
+        let nobody = "https://127.0.0.1:2" // The connection is refused. WebKit does not even try the better known port 9.
+        func cached(_ script: String) -> String { "data:text/javascript;base64,\(Data(script.utf8).base64EncodedString())" }
+        func cachedPlayer(_ frame: String) -> String {
+            cached("window.YT={Player:function(id){const f=document.createElement('iframe');\(frame);"
+                + "document.getElementById(id).replaceWith(f);}};onYouTubeIframeAPIReady();")
+        }
+        if LaunchArguments.contains("--youtube-offline-fixture") { return "\(nobody)/iframe_api" }
+        if LaunchArguments.contains("--youtube-offline-script-fixture") {
+            return cached("const s=document.createElement('script');s.src='\(nobody)/s/player/www-widgetapi.js';document.head.append(s);")
+        }
+        if LaunchArguments.contains("--youtube-offline-frame-fixture") { return cachedPlayer("f.src='\(nobody)/embed/'") }
+        if LaunchArguments.contains("--youtube-offline-code-fixture") {
+            return cachedPlayer("f.srcdoc='<script src=\"\(nobody)/s/player/base.js\"></'+'script>'")
+        }
+        return nil
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -80,8 +133,9 @@ struct YouTubePlayerView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(playback, name: "youtube")
-        config.userContentController.addUserScript(WKUserScript(source: Self.codecPreferenceScript,
-            injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        for script in [Self.codecPreferenceScript, Self.loadingWatchScript] {
+            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         #if DEBUG
         view.isInspectable = true
@@ -117,7 +171,7 @@ struct YouTubePlayerView: UIViewRepresentable {
           if(player.getDuration()>0&&[0,1,2].includes(state))sample.time=player.getCurrentTime();
           webkit.messageHandlers.youtube.postMessage(sample);
         },200);
-        </script><script src="\(Self.playerAPI)" onerror="webkit.messageHandlers.youtube.postMessage({unreachable:true})"></script></body></html>
+        </script><script src="\(Self.playerAPI)"></script></body></html>
         """, baseURL: URL(string: "https://com.rubleuskia.foreignlanguagelearner"))
     }
 
