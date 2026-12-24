@@ -59,12 +59,22 @@ struct LibraryBackupMenu: View {
             Button("Backup Library", systemImage: "square.and.arrow.up") { export() }
                 .accessibilityIdentifier("library.backup.export")
             Button("Import Library", systemImage: "square.and.arrow.down") {
-                legacyMode = .restore; importing = true
+                legacyMode = .restore
+                #if DEBUG
+                if LaunchArguments.contains("--backup-import-fixture") { importFixture(); return }
+                #endif
+                importing = true
             }
             .accessibilityIdentifier("library.backup.import")
             Menu("Import Dictionary JSON") {
                 ForEach(DictionaryImportMode.allCases) { mode in
-                    Button(AppLanguage.text(mode.rawValue)) { legacyMode = mode; importing = true }
+                    Button(AppLanguage.text(mode.rawValue)) {
+                        legacyMode = mode
+                        #if DEBUG
+                        if LaunchArguments.contains("--backup-import-fixture") { importFixture(dictionaryOnly: true); return }
+                        #endif
+                        importing = true
+                    }
                 }
             }
         } label: {
@@ -72,7 +82,7 @@ struct LibraryBackupMenu: View {
                 ProgressView()
                     .accessibilityLabel(AppLanguage.text("Preparing library backup…"))
             } else {
-                Label("Backup Library", systemImage: "arrow.up.arrow.down")
+                ToolbarIcon("Backup Library", systemImage: "arrow.up.arrow.down")
             }
         }
         .accessibilityIdentifier("library.backup")
@@ -112,6 +122,23 @@ struct LibraryBackupMenu: View {
         catch { message = error.localizedDescription }
     }
 
+    #if DEBUG
+    /// Stands in for the file picker, which UI tests cannot drive: the library's own backup, or the dictionary's, is
+    /// the chosen file.
+    private func importFixture(dictionaryOnly: Bool = false) {
+        Task {
+            do {
+                let url = FileManager.default.temporaryDirectory.appending(path: "backup-import-example.json")
+                let backup = dictionaryOnly
+                    ? try DictionaryTransferService.export(entries: context.fetch(FetchDescriptor<DictionaryEntry>()), includeContext: true)
+                    : try await LibraryBackupService.exportInBackground(context: context)
+                try backup.data.write(to: url)
+                readImport(.success(url))
+            } catch { message = error.localizedDescription }
+        }
+    }
+    #endif
+
     static func read(_ url: URL) throws -> Data {
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
             throw LibraryBackupError.invalid("Cannot read the backup.")
@@ -145,7 +172,8 @@ private struct LibraryBackupPreviewView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Restore library") {
+                FormHeading("Import Library")
+                Section {
                     LabeledContent("Backup date", value: LibraryBackupMenu.previewDate(preview.document.exportedAt))
                     LabeledContent("Matched books", value: "\(preview.matches.count) / \(preview.document.books.count)")
                     LabeledContent("Dictionary entries", value: "\(preview.dictionary.entries.count)")
@@ -169,7 +197,6 @@ private struct LibraryBackupPreviewView: View {
                 }
             }
             .nativeForm()
-            .navigationTitle("Import Library")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

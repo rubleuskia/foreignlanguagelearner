@@ -219,6 +219,8 @@ struct BookImportView: View {
             .environment(\.editMode, .constant(step == 2 && result == nil ? .active : .inactive))
             .disabled(working)
             .navigationTitle(AppLanguage.text(item == nil ? "Add book" : "Update book"))
+            // A large title stays on one line and was cut at the largest text sizes ("Добавить…").
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLanguage.text(result == nil ? "Cancel" : "Done")) { close() }

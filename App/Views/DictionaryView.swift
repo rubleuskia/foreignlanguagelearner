@@ -519,6 +519,7 @@ struct DictionaryImportPreviewView: View {
     var body: some View {
         NavigationStack {
             Form { Group {
+                FormHeading("Import Preview")
                 Section("Mode") {
                     Text(AppLanguage.text(preview.mode.rawValue))
                     if preview.mode == .restore {
@@ -555,7 +556,6 @@ struct DictionaryImportPreviewView: View {
                 if preview.conflicts > 0 { Text("Conflicting local translations and entry identities will be kept unchanged.").foregroundStyle(Theme.textSecondary) }
             }.themeRows() }
             .nativeForm()
-            .navigationTitle("Import Preview")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Apply") { apply() } }

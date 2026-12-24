@@ -33,6 +33,7 @@ struct ImportItemView: View {
     var body: some View {
         NavigationStack {
             Form {
+                FormHeading("Add material")
                 Section("Media") {
                     Button(media?.lastPathComponent ?? AppLanguage.text("Choose audio or video")) {
                         fileChoice = .media; pickingFile = true
@@ -77,7 +78,6 @@ struct ImportItemView: View {
                 case .failure(let error): errorMessage = error.localizedDescription
                 }
             }
-            .navigationTitle("Add material")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(importing) }
                 ToolbarItem(placement: .confirmationAction) {
