@@ -20,6 +20,10 @@ Source downloads accept only provider-pinned HTTPS API/media paths, including re
 
 A refresh request and import requests use the existing single worker and queue/outbox/recovery mechanisms. Existing local upload alignment remains supported. Refresh is not a bulk audiobook download.
 
+Tracks keep the provider's order, except that a file listed twice is taken once and the few files known to be out of the order of the
+text are moved (`WolneLekturySource.MisplacedTracks`): alignment needs the audio in the order of the text, and a misplaced chapter
+longer than 180 seconds fails the book with `INSUFFICIENT_ANCHORS`.
+
 ## App and book format
 
 Catalog combines provider metadata with the existing prepared library titles. It does not reconcile editions by title. Default shelves show root works, with nested works reachable through collections and global search. Provider genres remain available while broad genre memberships determine shelves.

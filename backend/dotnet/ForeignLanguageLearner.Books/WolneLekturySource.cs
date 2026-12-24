@@ -29,6 +29,17 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         ("short-stories", [], ["opowiadanie", "nowela", "przypowieść"]),
     ];
 
+    /// <summary>
+    /// Tracks the provider lists out of the order of the text, by book: the first file belongs right after the second one.
+    /// Checked against the texts on 2026-12-24. A file the provider has renamed or removed is ignored.
+    /// </summary>
+    private static readonly Dictionary<string, (string File, string After)> MisplacedTracks = new(StringComparer.Ordinal)
+    {
+        ["ksiega-dzungli"] = ("ksiega-dzungli_005_sziwa-i-konik-polny.mp3", "05-rudyard-kipling-ksiega-dzungli-tumai-przyjaciel-sloni.mp3"),
+        ["podroze-guliwera"] = ("podroze-guliwera_013_czesc-druga-rozdzial-piaty.mp3", "podroze-guliwera_014_czesc-druga-rozdzial-czwarty.mp3"),
+        ["wells-wehikul-czasu"] = ("wells-wehikul-czasu_001_epilog.mp3", "wells-wehikul-czasu_013_rozdzial-xii.mp3"),
+    };
+
     /// <summary>The audiobook listing; entries that are not objects read as <c>null</c>.</summary>
     public async Task<IReadOnlyList<WlListingItem?>> Listing(CancellationToken cancellation)
     {
@@ -143,12 +154,15 @@ internal sealed partial class WolneLekturySource(HttpClient http)
             if (media[index] is not { Type: "mp3" } item) continue;
             var url = Required(item.Url, "media url");
             CheckedUrl(url, media: true);
+            // The provider lists some files twice; the narration has them once.
+            if (tracks.Exists(track => track.Url == url)) continue;
             tracks.Add(new CatalogTrack
             {
                 Url = url, Title = item.HasName ? item.Name : (index + 1).ToString(CultureInfo.InvariantCulture),
                 Artist = item.HasArtist ? item.Artist : "", Director = item.HasDirector ? item.Director : "",
             });
         }
+        RestoreTextOrder(slug, tracks);
         var txt = detail.Txt;
         var text = string.IsNullOrEmpty(txt) ? detail.Epub : txt;
         if (tracks.Count == 0 || string.IsNullOrEmpty(text)) return null;
@@ -173,6 +187,16 @@ internal sealed partial class WolneLekturySource(HttpClient http)
             SourceUrl = Required(detail.Url, "url"), Excerpt = string.Concat(excerpt.EnumerateRunes().Take(2000).Select(rune => rune.ToString())),
             SourceVersion = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(source), spaced: true), Source = source,
         };
+    }
+
+    private static void RestoreTextOrder(string slug, List<CatalogTrack> tracks)
+    {
+        if (!MisplacedTracks.TryGetValue(slug, out var move)) return;
+        var from = tracks.FindIndex(track => track.Url.EndsWith("/" + move.File, StringComparison.Ordinal));
+        if (from < 0 || !tracks.Exists(track => track.Url.EndsWith("/" + move.After, StringComparison.Ordinal))) return;
+        var misplaced = tracks[from];
+        tracks.RemoveAt(from);
+        tracks.Insert(tracks.FindIndex(track => track.Url.EndsWith("/" + move.After, StringComparison.Ordinal)) + 1, misplaced);
     }
 
     /// <summary>A provider API response; <c>null</c> is not a valid answer, malformed JSON throws <see cref="JsonException"/>.</summary>
