@@ -180,6 +180,13 @@
 "Listen" = "Listen";
 "Sentence" = "Sentence";
 "Sentence translation" = "Sentence translation";
+
+// Word explanation
+"In simple words" = "In simple words";
+"Here" = "Here";
+"Example sentences" = "Example sentences";
+
+// Reader selection dock
 "Contextual translation is not set up." = "Contextual translation is not set up.";
 "The phrase is saved. Its translation will be added later." = "The phrase is saved. Its translation will be added later.";
 "Set up translation" = "Set up translation";

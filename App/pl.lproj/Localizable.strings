@@ -252,7 +252,9 @@
 "Update phrase audio" = "Zaktualizuj audio frazy";
 "Use the book’s ⋮ menu to add missing files or replace current ones. Text and audio work independently until you add a compatible synchronization package." = "Użyj menu ⋮ książki, aby dodać brakujące pliki lub zastąpić obecne. Tekst i audio działają niezależnie, dopóki nie dodasz zgodnego pakietu synchronizacji.";
 "Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions." = "Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.";
-"Примеры предложений" = "Przykładowe zdania";
+"In simple words" = "Prostymi słowami";
+"Here" = "Tutaj";
+"Example sentences" = "Przykładowe zdania";
 "Read: %@" = "Przeczytano: %@";
 "Language: %@" = "Język: %@";
 "Audio: %@" = "Audio: %@";
