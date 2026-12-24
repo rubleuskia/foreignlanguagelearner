@@ -154,15 +154,22 @@ offline, in `--ids` order when given, and writes `results/<book id>/book.book.zi
 version, review flag, bytes, SHA-256, seconds) and one line per event to `results/log.jsonl`. The archive is
 written last, so a rerun skips finished books and retries failed ones. Every failure, of alignment or of
 publishing, is also appended to `results/failures.jsonl` (stage, book, error, time): the list to work through
-once the run is over. Entries stay; a book that later succeeds has its archive or `published.json`.
+once the run is over. Entries stay; a book that later succeeds has its archive or `published.json`. A failed book keeps its engine output, normalized transcript and stack trace (no audio) in
+`results/_failed/<id>/`.
 
 Two failure causes found by the run are fixed in the shared pipeline (cloud worker too): stable-ts merges a
 free-standing ASCII hyphen into the next word's record (" - cztery"), which failed `BookTimings.EncodeWords` after a
 complete alignment, so `AlignmentWordRepair.SplitMergedWords` now splits a record holding one spoken token plus
-punctuation, giving the punctuation zero duration at the record's edge (listed under `engine_split_words`); and the
+punctuation, or a run of punctuation alone (" - .", " ( ”"), keeping the record's times on the spoken (or first) token and
+giving the other tokens zero duration at the record's edge (listed under `engine_split_words`); and the
 provider generates the EPUB of a text-only book per request with no ETag and the request time as Last-Modified, so
 `WolneLekturySource.Download` checks such files by length instead of Last-Modified, which always reported
-`SOURCE_CHANGED`. Audio that does not narrate the text is deferred, see `FUTURE_IMPROVEMENTS.md`. Parallel model processes split the CPU
+`SOURCE_CHANGED`. Two more followed: a media download had the 15-second request deadline for the whole body, so a
+long book's mp3 (90 MB and more) failed when four books downloaded at once; the deadline now covers the response
+headers, the body may pause at most 60 seconds between reads, and a dropped or stalled download is retried up to
+three times with a fresh file. And a word starting up to a millisecond before the previous word's end (engine
+rounding, accepted by the whole-millisecond validation) failed `EncodeWords`; it now starts at the previous end.
+Audio that does not narrate the text is deferred, see `FUTURE_IMPROVEMENTS.md`. Parallel model processes split the CPU
 threads equally.
 
 Measured on 2026-12-23 on an Apple M5 Pro (18 cores, 24 GB), CPU inference, Whisper base: a 25-minute book took

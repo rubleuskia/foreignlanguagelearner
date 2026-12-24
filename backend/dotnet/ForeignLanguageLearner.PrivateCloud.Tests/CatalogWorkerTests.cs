@@ -121,6 +121,75 @@ public sealed class CatalogWorkerTests
         finally { directory.Delete(recursive: true); }
     }
 
+    [Fact]
+    public async Task MediaDownloadsRetryADroppedConnectionAndAStalledBodyWithoutAWholeFileDeadline()
+    {
+        const string url = "https://wolnelektury.pl/media/book/mp3/test-book.mp3";
+        var body = new byte[] { 1, 2, 3, 4, 5, 6 };
+        var directory = Directory.CreateTempSubdirectory("wl-retry-");
+        var (idle, step) = (WolneLekturySource.ReadIdle, WolneLekturySource.RetryStep);
+        try
+        {
+            WolneLekturySource.ReadIdle = TimeSpan.FromMilliseconds(200);
+            WolneLekturySource.RetryStep = TimeSpan.FromMilliseconds(10);
+            var flaky = new Flaky(body, ["drop", "stall"]);
+            using var client = new HttpClient(flaky);
+            var path = Path.Combine(directory.FullName, "book.mp3");
+            var (bytes, _) = await new WolneLekturySource(client).Download(url, path, 100, null, default);
+            Assert.Equal(body.Length, bytes);
+            Assert.Equal(body, await File.ReadAllBytesAsync(path));
+            Assert.Equal(3, flaky.Requests);
+
+            using var dead = new HttpClient(new Flaky(body, ["drop", "drop", "drop"]));
+            await Assert.ThrowsAnyAsync<Exception>(() =>
+                new WolneLekturySource(dead).Download(url, Path.Combine(directory.FullName, "dead.mp3"), 100, null, default));
+            Assert.False(File.Exists(Path.Combine(directory.FullName, "dead.mp3")));
+        }
+        finally
+        {
+            (WolneLekturySource.ReadIdle, WolneLekturySource.RetryStep) = (idle, step);
+            directory.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>Fails the first requests as listed ("drop": the body ends early; "stall": the body never sends), then serves the file.</summary>
+    private sealed class Flaky(byte[] body, string[] failures) : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var failure = Requests < failures.Length ? failures[Requests] : null;
+            Requests++;
+            HttpContent content = failure switch
+            {
+                "drop" => new StreamContent(new Failing(body[..2])),
+                "stall" => new StreamContent(new Stalling()),
+                _ => new ByteArrayContent(body),
+            };
+            content.Headers.ContentLength = body.Length;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+
+        private sealed class Failing(byte[] start) : MemoryStream(start)
+        {
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                var read = await base.ReadAsync(buffer, cancellationToken);
+                return read > 0 ? read : throw new IOException("Received an unexpected EOF or 0 bytes from the transport stream.");
+            }
+        }
+
+        private sealed class Stalling : MemoryStream
+        {
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return 0;
+            }
+        }
+    }
+
     /// <summary>Serves <paramref name="body"/> with Last-Modified set to the time of the request, as the provider does for generated EPUBs.</summary>
     private sealed class Respond(byte[] body, string? etag) : HttpMessageHandler
     {

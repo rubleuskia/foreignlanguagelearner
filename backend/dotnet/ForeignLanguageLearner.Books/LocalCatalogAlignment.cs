@@ -115,6 +115,7 @@ internal static class LocalCatalogAlignment
                 var reason = error is CloudException cloud ? cloud.Code : $"{error.GetType().Name}: {error.Message}";
                 await Log(new LocalEvent("failed", book.Id, book.Title, Duration: book.Duration, Error: reason, Seconds: (long)timer.Elapsed.TotalSeconds));
                 await RecordFailure(output, new LocalFailure("align", book.Id, book.Title, book.Duration, reason, DateTimeOffset.UtcNow.ToString("O")));
+                KeepEvidence(scratch.FullName, Path.Combine(output, "_failed", book.Id), error);
                 return false;
             }
             finally
@@ -204,6 +205,27 @@ internal static class LocalCatalogAlignment
         }
         Console.WriteLine($"published {published}, skipped {skipped}, failed {failed}");
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Keeps what explains a failed book in <paramref name="target"/>: the engine's alignment output and the normalized transcript (small
+    /// text files, not the audio) and the exception with its stack. Overwrites an earlier attempt's evidence.
+    /// </summary>
+    private static void KeepEvidence(string scratch, string target, Exception error)
+    {
+        try
+        {
+            if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "error.txt"), error.ToString());
+            var transcript = Path.Combine(scratch, "transcript.txt");
+            if (File.Exists(transcript)) File.Copy(transcript, Path.Combine(target, "transcript.txt"));
+            var alignment = Path.Combine(scratch, "alignment");
+            if (Directory.Exists(alignment))
+                foreach (var file in Directory.EnumerateFiles(alignment))
+                    File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        }
+        catch (IOException) { }
     }
 
     private static readonly SemaphoreSlim FailureFile = new(1, 1);
