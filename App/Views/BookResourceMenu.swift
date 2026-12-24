@@ -71,7 +71,7 @@ private struct BookFilesView: View {
                 Section(item.title) {
                     Text(AppLanguage.text(item.resourceStatus))
                     Text(AppLanguage.format("Language: %@", SourceLanguage.name(for: item.sourceLanguageCode)))
-                    LabeledContent("Book text", value: item.transcriptFilename.isEmpty ? "Not added" : URL(fileURLWithPath: item.transcriptFilename).lastPathComponent)
+                    LabeledContent("Book text", value: item.transcriptFilename.isEmpty ? AppLanguage.text("Not added") : URL(fileURLWithPath: item.transcriptFilename).lastPathComponent)
                 }
                 if !item.mediaFilename.isEmpty { Section("Media") { Text(URL(fileURLWithPath: item.mediaFilename).lastPathComponent) } }
                 ForEach(item.tracks) { track in

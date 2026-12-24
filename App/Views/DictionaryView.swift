@@ -65,7 +65,12 @@ struct DictionaryView: View {
                     }
                 }
                 if entries.isEmpty {
-                    ContentUnavailableView("No saved phrases", systemImage: "text.book.closed", description: Text("Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too."))
+                    ContentUnavailableView {
+                        // Without the fixed height the row cuts the title to one line at accessibility sizes.
+                        Label { WholeWords(AppLanguage.text("No saved phrases")).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "text.book.closed") }
+                    } description: {
+                        Text("Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too.")
+                    }
                         .listRowBackground(Color.clear)
                 } else {
                     Section {
@@ -100,7 +105,7 @@ struct DictionaryView: View {
                                     }
                             }
                         } header: {
-                            Text("\(group.title) · \(group.entries.count)").themeEyebrow()
+                            WholeWords("\(group.title) · \(group.entries.count)").themeEyebrow()
                         }
                     }
                 }
@@ -346,55 +351,83 @@ private struct RepeatButton: View {
 
 /// How many phrases are on each learning level, with the level's name under its dots.
 private struct LevelSummary: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entries: [DictionaryEntry]
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            ForEach(1...4, id: \.self) { level in
-                VStack(spacing: 6) {
-                    LevelDots(level: level)
-                    Text("\(entries.count(where: { $0.learningLevel == level }))")
-                        .font(.title3.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(Theme.textPrimary)
-                        .accessibilityIdentifier("dictionary.stats.level.\(level)")
-                    Text(AppLanguage.text(LearningLevel.title(level)))
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+        Group {
+            // A quarter of the width cannot hold a level's name at accessibility sizes, so each level gets a row.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(1...4, id: \.self) { level in
+                        HStack(spacing: 12) {
+                            LevelDots(level: level)
+                            name(level)
+                            Spacer(minLength: 8)
+                            count(level).fixedSize()
+                        }
+                    }
                 }
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(1...4, id: \.self) { level in
+                        VStack(spacing: 6) {
+                            LevelDots(level: level)
+                            count(level)
+                            name(level).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
             }
         }
         .padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
     }
+
+    private func count(_ level: Int) -> some View {
+        Text("\(entries.count(where: { $0.learningLevel == level }))")
+            .font(.title3.weight(.semibold).monospacedDigit())
+            .foregroundStyle(Theme.textPrimary)
+            .accessibilityIdentifier("dictionary.stats.level.\(level)")
+    }
+
+    private func name(_ level: Int) -> some View {
+        WholeWords(AppLanguage.text(LearningLevel.title(level)))
+            .font(.caption)
+            .foregroundStyle(Theme.textSecondary)
+    }
 }
 
-/// Two lines of text and the level on the right, so a screen holds about ten phrases.
+/// Two lines of text and the level on the right, so a screen holds about ten phrases. At accessibility sizes the level
+/// goes under the text, which then has the whole width and as many lines as it needs.
 struct DictionaryRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: DictionaryEntry
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let stacks = typeSize.isAccessibilitySize
+        let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry.text)
+                WholeWords(entry.text)
                     .font(Theme.serif(.title3))
                     .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(stacks ? nil : 2)
                 if let translation = entry.translationText?.trimmingCharacters(in: .whitespacesAndNewlines),
                    !translation.isEmpty, entry.translationStatus == .ready {
-                    Text(translation)
+                    WholeWords(translation)
                         .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(stacks ? nil : 2)
                         .accessibilityIdentifier("dictionary.row-translation")
                 } else {
                     TranslationStatusLabel(entry: entry)
                 }
             }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 6) {
+            if !stacks { Spacer(minLength: 8) }
+            VStack(alignment: stacks ? .leading : .trailing, spacing: 6) {
                 LevelDots(level: entry.learningLevel)
-                Text(DueText.label(for: entry))
+                WholeWords(DueText.label(for: entry))
                     .font(.caption)
                     .foregroundStyle(entry.isReadyForReview ? Theme.accent : Theme.textSecondary)
                     .accessibilityIdentifier("dictionary.cooldown")
@@ -408,9 +441,14 @@ struct DictionaryRow: View {
 
 /// The state of a phrase without a ready translation, in words a learner understands.
 struct TranslationStatusLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: DictionaryEntry
     var body: some View {
-        Label(AppLanguage.text(text), systemImage: icon)
+        Group {
+            // The words say it all; at accessibility sizes the icon only takes width from them.
+            if typeSize.isAccessibilitySize { WholeWords(AppLanguage.text(text)) }
+            else { Label(AppLanguage.text(text), systemImage: icon) }
+        }
             .font(.subheadline)
             .foregroundStyle(entry.translationStatus == .failed ? Theme.Answer.negativeText : Theme.textSecondary)
     }

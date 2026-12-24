@@ -12,6 +12,34 @@ final class YouTubeImportTests: XCTestCase {
         }
     }
 
+    /// The Safari share screen was English in every interface language.
+    func testShareExtensionTextsAreTranslated() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "YouTubeCapture", withExtension: "js"))
+        let script = try String(contentsOf: url, encoding: .utf8)
+        let captureErrors = script.matches(of: /fail\('([^']+)'\)/).map { String($0.output.1) }
+        XCTAssertGreaterThan(captureErrors.count, 5)
+        let keys = YouTubeShareMessage.allCases.map(\.rawValue) + captureErrors
+            + [YouTubeImport.Failure.invalid, .unavailable].map(\.localizedDescription)
+        for language in ["ru", "pl"] {
+            XCTAssertEqual(keys.filter { AppLanguage.text($0, language: language) == $0 }, [], language)
+        }
+        let video = YouTubeImport(videoID: "jNQXAC9IVRw", title: "Zoo", language: "pl", duration: 9,
+            cues: (0..<3).map { .init(start: Double($0), end: Double($0) + 1, text: "Kot") })
+        XCTAssertEqual(YouTubeShareMessage.summary(of: video, in: "ru"),
+                       "Zoo\n\nPL · 3 фрагмента субтитров\n\nСохранить это видео в Language Learner?")
+    }
+
+    /// The extension is another process: it sees only the copy of the language that the app leaves in the shared storage.
+    @MainActor func testShareExtensionReceivesTheChosenLanguage() async {
+        useInterfaceLanguage("ru")
+        _ = AppLanguage.current
+        for language in ["pl", "en"] {
+            UserDefaults.standard.set(language, forKey: AppLanguage.key)
+            let copied = expectation(for: NSPredicate { _, _ in AppLanguage.sharedWithExtension == language }, evaluatedWith: nil)
+            await fulfillment(of: [copied], timeout: 2)
+        }
+    }
+
     func testRejectsBrokenTimingAndPreservesCueGaps() throws {
         var value = YouTubeImport(videoID: "jNQXAC9IVRw", title: "Sample", language: "en", duration: 19,
             cues: [.init(start: 1.2, end: 3.36, text: "First"), .init(start: 5.318, end: 7.974, text: "Second")])

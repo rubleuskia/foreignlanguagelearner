@@ -10,7 +10,6 @@ struct ContentView: View {
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
     @Query(sort: \LearningItem.createdAt, order: .reverse) private var items: [LearningItem]
     @State private var featuredReader: LearningItem?
-    @State private var showingImport = false
     @State private var showingYouTube = false
     @State private var pendingYouTube: YouTubeImport?
     @State private var pendingYouTubeURL: URL?
@@ -146,7 +145,6 @@ struct ContentView: View {
             }
             .navigationDestination(item: $featuredReader) { reader(for: $0) }
             .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
-            .sheet(isPresented: $showingImport) { ImportItemView() }
             .sheet(isPresented: $showingBookImport) { BookImportView() }
             .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
             .sheet(isPresented: $showingYouTube) { YouTubeImportView() }
@@ -155,7 +153,7 @@ struct ContentView: View {
     }
 
     private func checkYouTubeInbox() {
-        guard !showingYouTube, pendingYouTube == nil, !showingBookImport, !showingImport, !showingCloudAlignment else { return }
+        guard !showingYouTube, pendingYouTube == nil, !showingBookImport, !showingCloudAlignment else { return }
         do {
             if let (url, payload) = try YouTubeInbox.pending().first {
                 pendingYouTubeURL = url; pendingYouTube = payload

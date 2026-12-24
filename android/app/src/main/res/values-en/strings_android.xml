@@ -39,5 +39,4 @@
     <string name="android_language_pack">2. Language pack</string>
     <string name="android_language_pack_hint">Ordinary word translation into Russian works offline with ML Kit. The app offers to download the language pack the first time it is needed; it can also be downloaded on the phrase page in the Dictionary.</string>
     <string name="android_tour_mark_as_read">The ⋮ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied.</string>
-    <string name="android_marked_days">The marked days had reading, listening or phrase practice.</string>
 </resources>

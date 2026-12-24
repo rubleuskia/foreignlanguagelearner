@@ -586,7 +586,7 @@
 "Cover found in ZIP" = "Обложка найдена в ZIP";
 "Uploaded cover" = "Загруженная обложка";
 "Upload cover" = "Загрузить обложку";
-"Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically." = "Встроенные обложки доступны без интернета. Главы наследуют обложку книги. Изображение с именем cover в ZIP определяется автоматически.";
+"Built-in covers work offline. Chapters use the book cover." = "Встроенные обложки доступны без интернета. Главы наследуют обложку книги.";
 "Lined page" = "Страница в линейку";
 "Leather binding" = "Кожаный переплёт";
 "Night sky" = "Ночное небо";
@@ -631,7 +631,7 @@
 "%d day streak" = "Серия дней: %d";
 "Active day" = "Активный день";
 "No activity" = "Нет активности";
-"Green marks days with reading, listening or phrase practice." = "Зелёным отмечены дни чтения, прослушивания или практики фраз.";
+"The marked days had reading, listening or phrase practice." = "Отмечены дни чтения, прослушивания или практики фраз.";
 "What moved forward" = "Что продвинулось";
 "Practice phrases to see their progress here." = "Тренируйте фразы, чтобы увидеть здесь их прогресс.";
 "Manual change" = "Ручное изменение";
@@ -1249,3 +1249,13 @@
 "The message is too long: %d of %d characters." = "Сообщение слишком длинное: %d из %d символов.";
 "The message was not sent (%d). Please try again." = "Сообщение не отправлено (%d). Попробуйте ещё раз.";
 "Your messages could not be loaded (%d). Please try again." = "Не удалось загрузить ваши сообщения (%d). Попробуйте ещё раз.";
+"Loading YouTube subtitles…" = "Загружаем субтитры YouTube…";
+"Open the YouTube video in Safari, enable subtitles, then use Safari’s Share button. You can also paste the video link in Language Learner." = "Откройте видео YouTube в Safari, включите субтитры и нажмите «Поделиться». Можно также вставить ссылку на видео в Language Learner.";
+"Safari import requires the signed app with shared storage. In this build, paste the video link in Language Learner." = "В этой сборке нельзя добавить видео из Safari. Вставьте ссылку на видео в Language Learner.";
+"Save this video to Language Learner?" = "Сохранить это видео в Language Learner?";
+"Save to Language Learner" = "Сохранить в Language Learner";
+"Saved. Open Language Learner to review and add the video to your library." = "Сохранено. Откройте Language Learner, чтобы проверить видео и добавить его в библиотеку.";
+"The YouTube subtitles are invalid or exceed the supported limits." = "Субтитры YouTube повреждены или слишком большие.";
+"Play the video in Safari, enable subtitles in the desired language, then share the page again." = "Запустите видео в Safari, включите субтитры на нужном языке и поделитесь страницей ещё раз.";
+"Open the video on youtube.com in Safari." = "Откройте видео на youtube.com в Safari.";
+"The subtitle address is not supported." = "Адрес субтитров не поддерживается.";

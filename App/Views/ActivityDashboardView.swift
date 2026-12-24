@@ -15,7 +15,7 @@ struct ActivityDashboardView: View {
     @State private var error: String?
     @State private var selectedDate: Date?
 
-    private let green = Theme.accent
+    private let accent = Theme.accent
     private let surface = Theme.surface
     private var calendar: Calendar {
         var result = Calendar.current
@@ -75,7 +75,7 @@ struct ActivityDashboardView: View {
             .accessibilityIdentifier("activity.scroll")
             .refreshable { await refresh() }
         }
-        .tint(green)
+        .tint(accent)
         .interfaceTitle("Activity")
         .task(id: request) { await loadCached(request) }
         .onChange(of: period) { _, _ in selectedDate = nil }
@@ -139,7 +139,7 @@ struct ActivityDashboardView: View {
     }
 
     private var wordMetric: some View {
-        metric("New reading words", value: "\(report.words)", icon: "book.fill", color: green,
+        metric("New reading words", value: "\(report.words)", icon: "book.fill", color: accent,
                subtitle: comparison, id: "words")
     }
     private var timeMetric: some View {
@@ -165,11 +165,11 @@ struct ActivityDashboardView: View {
     private var wordChart: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(period == .day ? "Daily rhythm" : "New words by day").font(.headline)
-            Label("Reading words", systemImage: "circle.fill").font(.caption).foregroundStyle(green)
+            Label("Reading words", systemImage: "circle.fill").font(.caption).foregroundStyle(accent)
             Chart(report.buckets) { bucket in
                 BarMark(x: .value(AppLanguage.text("Date"), bucket.start, unit: period == .day ? .hour : .day),
                         y: .value(AppLanguage.text("Words"), bucket.value))
-                    .foregroundStyle(green.gradient).cornerRadius(4)
+                    .foregroundStyle(accent.gradient).cornerRadius(4)
                     .opacity(bucket.future ? 0.15 : 1)
                     .accessibilityLabel(bucket.start.formatted(.dateTime.locale(dateLocale).day().month().hour()))
                     .accessibilityValue(bucket.future ? AppLanguage.text("Future day") : AppLanguage.format("Words: %d", bucket.value))
@@ -256,7 +256,7 @@ struct ActivityDashboardView: View {
                         let hasActivity = active.contains(date)
                         Text("\(index - offset + 1)").font(.caption.monospacedDigit())
                             .frame(maxWidth: .infinity).frame(height: 32)
-                            .background(hasActivity ? green.opacity(0.65) : Theme.textPrimary.opacity(date > now ? 0.03 : 0.08), in: RoundedRectangle(cornerRadius: 7))
+                            .background(hasActivity ? accent.opacity(0.65) : Theme.textPrimary.opacity(date > now ? 0.03 : 0.08), in: RoundedRectangle(cornerRadius: 7))
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(calendar.isDateInToday(date) ? Theme.textPrimary : .clear, lineWidth: 1))
                             .foregroundStyle(date > now ? .secondary : .primary)
                             .accessibilityLabel(date.formatted(.dateTime.locale(dateLocale).day().month()))
@@ -264,7 +264,7 @@ struct ActivityDashboardView: View {
                     }
                 }
             }.accessibilityIdentifier("activity.calendar")
-            Text("Green marks days with reading, listening or phrase practice.").font(.caption).foregroundStyle(Theme.textSecondary)
+            Text("The marked days had reading, listening or phrase practice.").font(.caption).foregroundStyle(Theme.textSecondary)
         }.activityCard(surface)
     }
 
@@ -311,7 +311,7 @@ struct ActivityDashboardView: View {
         anchor = calendar.date(byAdding: period.component, value: direction, to: interval.start)!
     }
     private func levelColor(_ level: Int) -> Color {
-        switch level { case 1: Theme.textSecondary; case 2, 3: Theme.Answer.positiveText; default: green }
+        switch level { case 1: Theme.textSecondary; case 2, 3: Theme.Answer.positiveText; default: accent }
     }
     private func duration(_ seconds: Double) -> String {
         let minutes = Int(seconds / 60)

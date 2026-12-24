@@ -39,5 +39,4 @@
     <string name="android_language_pack">2. Pakiet językowy</string>
     <string name="android_language_pack_hint">Zwykłe tłumaczenie słów na rosyjski wykonuje ML Kit bez internetu. Aplikacja zaproponuje pobranie pakietu językowego przy pierwszej potrzebie; można go też pobrać na stronie frazy w słowniku.</string>
     <string name="android_tour_mark_as_read">Przycisk ⋮ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
-    <string name="android_marked_days">Zaznaczono dni z czytaniem, słuchaniem lub ćwiczeniem fraz.</string>
 </resources>

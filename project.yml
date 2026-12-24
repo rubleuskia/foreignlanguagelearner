@@ -22,7 +22,9 @@ targets:
     platform: iOS
     sources:
       - App
+      - path: Shared/InterfaceLanguage.swift
       - path: Shared/YouTubeImport.swift
+      - path: Shared/YouTubeShareMessage.swift
       - path: Shared/YouTubeCapture.js
         buildPhase: resources
     info:
@@ -61,7 +63,12 @@ targets:
     platform: iOS
     sources:
       - YouTubeShare
+      - path: Shared/InterfaceLanguage.swift
       - path: Shared/YouTubeImport.swift
+      - path: Shared/YouTubeShareMessage.swift
+      # The texts of the extension come from the same files as the texts of the app.
+      - path: App
+        includes: ["*.lproj/**"]
       - path: Shared/YouTubeCapture.js
         buildPhase: resources
     info:

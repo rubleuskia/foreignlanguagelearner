@@ -132,6 +132,7 @@ private struct BookLibraryShelfContent: View {
     @State private var selectedBook: LearningItem?
     @State private var resourceUpdate: BookResourceRequest?
     @State private var subtitleUpdate: LearningItem?
+    private var stacks: Bool { typeSize.isAccessibilitySize }
 
     private var filtered: [LearningItem] {
         let values = items.filter { item in
@@ -142,6 +143,19 @@ private struct BookLibraryShelfContent: View {
             return filter == 0 || (filter == 1 ? started && !completed : completed)
         }
         return sortByTitle ? values.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : values
+    }
+
+    private var shelfHeading: some View {
+        // The sort menu keeps its width, so beside it the heading broke by letters ("Все / кни / ги").
+        let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        return layout {
+            WholeWords(AppLanguage.text("All books")).font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
+            if !stacks { Spacer() }
+            Menu {
+                Button("Recent") { sortByTitle = false }
+                Button("Title") { sortByTitle = true }
+            } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption).fixedSize() }
+        }.textCase(nil)
     }
 
     var body: some View {
@@ -175,18 +189,25 @@ private struct BookLibraryShelfContent: View {
             }
 
             Section {
+                // A section header stays pinned over the rows. In two lines of large text it covered the cover of a book
+                // and took its taps, so there the heading is a row and scrolls away.
+                if stacks { shelfHeading.listRowSeparator(.hidden) }
                 ForEach(filtered) { item in
-                    HStack(alignment: .top, spacing: 8) {
+                    // At accessibility sizes the cover and the menu leave the text too little width for one word.
+                    let rowLayout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+                    let labelLayout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+                    let statisticsLayout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 10))
+                    rowLayout {
                         NavigationLink { BookDetailView(item: item) } label: {
-                            HStack(alignment: .top, spacing: 14) {
+                            labelLayout {
                                 cover(item).frame(width: 64, height: 88).clipShape(RoundedRectangle(cornerRadius: 6))
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(item.title).font(Theme.serif(.title3)).foregroundStyle(Theme.textPrimary)
+                                    WholeWords(item.title).font(Theme.serif(.title3)).foregroundStyle(Theme.textPrimary)
                                     metadata(item)
                                     progress(item)
-                                    HStack(spacing: 10) {
+                                    statisticsLayout {
                                         if item.hasText { BookVocabularyBadge(item: item) }
-                                        Text(AppLanguage.format("Phrases: %d", phraseCounts[item.id, default: 0]))
+                                        WholeWords(AppLanguage.format("Phrases: %d", phraseCounts[item.id, default: 0]))
                                     }.font(.caption2).foregroundStyle(Theme.textSecondary)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.padding(.vertical, 8)
@@ -202,16 +223,8 @@ private struct BookLibraryShelfContent: View {
                     pendingDeletion = offsets.map { filtered[$0] }
                 }
                 if filtered.isEmpty { Text("No matching books").foregroundStyle(Theme.textSecondary) }
-            } header: {
-                HStack {
-                    Text("All books").font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
-                    Spacer()
-                    Menu {
-                        Button("Recent") { sortByTitle = false }
-                        Button("Title") { sortByTitle = true }
-                    } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption).fixedSize() }
-                }.textCase(nil)
-            }.listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
+            } header: { if !stacks { shelfHeading } }
+                .listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
         .background(BookLibraryDesign.background)
@@ -248,14 +261,14 @@ private struct BookLibraryShelfContent: View {
     /// reader stopped, a thin progress line and one accent action.
     private func continueReading(_ recent: LearningItem) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(metadataText(recent)).themeEyebrow()
+            WholeWords(metadataText(recent)).themeEyebrow()
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
                 : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
             layout {
                 VStack(alignment: .leading, spacing: 8) {
                     Button { selectedBook = recent } label: {
-                        Text(recent.title).font(Theme.serif(.largeTitle)).foregroundStyle(Theme.textPrimary)
+                        WholeWords(recent.title).font(Theme.serif(.largeTitle)).foregroundStyle(Theme.textPrimary)
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }.buttonStyle(.plain)
                     .accessibilityAddTraits(.isHeader)
@@ -271,9 +284,13 @@ private struct BookLibraryShelfContent: View {
             .padding(.top, 14)
             .themeHairline()
             Button { resume(recent) } label: {
-                Label(AppLanguage.text("Continue reading"), systemImage: "book.fill")
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .padding(.horizontal, 8)
+                // Two short lines instead of "Продо…"; the icon would take the width of half a word.
+                if stacks { WholeWords(AppLanguage.text("Continue reading")).multilineTextAlignment(.center) }
+                else {
+                    Label(AppLanguage.text("Continue reading"), systemImage: "book.fill")
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .padding(.horizontal, 8)
+                }
             }
             .nativePrimaryAction()
             .accessibilityIdentifier("library.continue")
@@ -291,9 +308,10 @@ private struct BookLibraryShelfContent: View {
             .joined(separator: " · ")
     }
     private func metadata(_ item: LearningItem) -> some View {
-        HStack(spacing: 6) {
+        let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
             if item.isYouTube { Label("YouTube", systemImage: "play.rectangle.fill").foregroundStyle(.red) }
-            Text(metadataText(item))
+            WholeWords(metadataText(item))
         }.font(.caption).foregroundStyle(Theme.textSecondary)
     }
     private func progress(_ item: LearningItem) -> some View {
@@ -313,7 +331,7 @@ struct BookStatisticBar: View {
     let color: Color
     var body: some View {
         VStack(spacing: 7) {
-            HStack { Text(AppLanguage.text(title)); Spacer(); Text(count, format: .number).monospacedDigit() }
+            HStack { WholeWords(AppLanguage.text(title)); Spacer(); Text(count, format: .number).monospacedDigit().fixedSize() }
             BookProgressBar(value: total > 0 ? Double(count) / Double(total) : 0, color: color)
         }.font(.subheadline).accessibilityElement(children: .combine)
     }
@@ -322,6 +340,7 @@ struct BookStatisticBar: View {
 struct BookWordStatistics: View {
     let item: LearningItem
     @Environment(ReadingVocabularyStore.self) private var vocabulary
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query private var entries: [DictionaryEntry]
     @State private var readWords: Int?
     @State private var readError = false
@@ -338,10 +357,11 @@ struct BookWordStatistics: View {
         VStack(alignment: .leading, spacing: 16) {
             if let summary, !vocabulary.summariesUpdating {
                 if let readWords {
-                    HStack {
-                        Text(AppLanguage.format("Read words: %d", readWords))
-                        Spacer()
-                        Text(AppLanguage.format("Unread words: %d", max(0, summary.total - readWords)))
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                    layout {
+                        WholeWords(AppLanguage.format("Read words: %d", readWords))
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        WholeWords(AppLanguage.format("Unread words: %d", max(0, summary.total - readWords)))
                     }.font(.caption).foregroundStyle(Theme.textSecondary)
                 } else if readError { Button("Retry word count") { retry += 1 } }
                 else { ProgressView("Counting words…") }
@@ -404,7 +424,10 @@ struct BookDetailView: View {
                         else if item.isYouTube { Label(BookLibraryDesign.time(item.duration), systemImage: "play.rectangle").fixedSize() }
                     }.font(.caption).foregroundStyle(Theme.textSecondary)
                     VStack(spacing: 8) {
-                        HStack { Text("Reading progress"); Spacer(); Text(item.readingProgress, format: .percent.precision(.fractionLength(0))) }.font(.subheadline)
+                        HStack {
+                            WholeWords(AppLanguage.text("Reading progress")); Spacer()
+                            Text(item.readingProgress, format: .percent.precision(.fractionLength(0))).fixedSize()
+                        }.font(.subheadline)
                         BookProgressBar(value: item.readingProgress)
                     }
                     BookWordStatistics(item: item)
@@ -416,9 +439,11 @@ struct BookDetailView: View {
                         BookResumeLabel(item: item).font(.caption).foregroundStyle(Theme.textSecondary)
                     }.frame(maxWidth: .infinity)
                     if !item.tracks.isEmpty || !item.parts.isEmpty {
-                        HStack {
-                            Text("Chapters").font(Theme.serif(.title2))
-                            Spacer()
+                        let headingLayout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+                        headingLayout {
+                            WholeWords(AppLanguage.text("Chapters")).font(Theme.serif(.title2))
+                            if !typeSize.isAccessibilitySize { Spacer() }
                             Menu {
                                 Button("Original order") { unreadFirst = false }
                                 Button("Unread first") { unreadFirst = true }
@@ -436,7 +461,7 @@ struct BookDetailView: View {
             }
         }
         .background(Theme.background)
-        .navigationTitle("About book").navigationBarTitleDisplayMode(.inline)
+        .interfaceTitle("About book").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if item.isYouTube { YouTubeResourceMenu(item: item) }
@@ -458,20 +483,26 @@ struct BookDetailView: View {
     }
 
     private func chapterRow(_ chapter: BookChapterPresentation) -> some View {
-        HStack(spacing: 14) {
+        let stacks = typeSize.isAccessibilitySize
+        let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
+        let statusLayout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+        return layout {
             BookCoverImage(filename: item.coverFilename, bundledName: item.bundledCoverName, itemID: item.id)
                 .frame(width: 66, height: 78).clipShape(RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 7) {
-                Text(chapter.title).font(.headline).foregroundStyle(Theme.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
-                HStack {
-                    Text(AppLanguage.text(chapter.completed ? "Read" : chapter.position > 0 ? "In progress" : "Not started"))
-                    Spacer()
+                WholeWords(chapter.title).font(.headline).foregroundStyle(Theme.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
+                statusLayout {
+                    WholeWords(AppLanguage.text(chapter.completed ? "Read" : chapter.position > 0 ? "In progress" : "Not started"))
+                    if !stacks { Spacer() }
                     Text("\(BookLibraryDesign.time(chapter.completed ? chapter.duration : chapter.position)) / \(BookLibraryDesign.time(chapter.duration))").monospacedDigit()
                 }.font(.caption2).foregroundStyle(Theme.textSecondary)
                 BookProgressBar(value: chapter.progress)
             }
-            Image(systemName: chapter.completed ? "checkmark" : "chevron.right")
-                .foregroundStyle(chapter.completed ? Theme.accent : Theme.textSecondary).font(.caption)
+            // Under the text a chevron would only add an empty line.
+            if chapter.completed || !stacks {
+                Image(systemName: chapter.completed ? "checkmark" : "chevron.right")
+                    .foregroundStyle(chapter.completed ? Theme.accent : Theme.textSecondary).font(.caption)
+            }
         }
         .padding(.vertical, 14).padding(.horizontal, 10)
         .background(chapter.current ? Theme.accentWash : .clear, in: RoundedRectangle(cornerRadius: 12))

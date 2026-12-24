@@ -1,8 +1,11 @@
+import AVFoundation
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
+/// Audio or video with an SRT, WebVTT or TXT transcript, opened from the import wizard, which shows the added book.
 struct ImportItemView: View {
+    let added: (LearningItem) -> Void
     private enum FileChoice { case media, transcript }
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @Environment(\.dismiss) private var dismiss
@@ -86,6 +89,15 @@ struct ImportItemView: View {
             .disabled(importing)
             .interactiveDismissDisabled(importing)
             .task(id: previewKey) { await countWords() }
+            #if DEBUG
+            .onAppear {
+                // Stands in for the file picker, which UI tests cannot drive.
+                guard ProcessInfo.processInfo.arguments.contains("--uitesting"),
+                      ProcessInfo.processInfo.arguments.contains("--subtitle-import-fixture"), media == nil else { return }
+                do { (media, transcript) = try SubtitleImportUIFixture.files(); sourceLanguageCode = "en" }
+                catch { errorMessage = error.localizedDescription }
+            }
+            #endif
             .task { sourceLanguages = await SourceLanguage.availableForRussian() }
         }
     }
@@ -118,36 +130,51 @@ struct ImportItemView: View {
                 wordPreview = latest; wordPreviewKey = previewKey
                 throw ReadingVocabularyError.changed
             }
-            let imported = try await MediaImportService().importFiles(media: media, transcript: transcript)
-            let committedWords = try await Task.detached { try VocabularyImportPreview(text: imported.document.text) }.value
-            guard committedWords.fingerprint == latest.fingerprint else {
-                try? FileManager.default.removeItem(at: MediaImportService.directory(for: imported.id))
-                wordPreview = committedWords; wordPreviewKey = previewKey
-                throw ReadingVocabularyError.changed
-            }
-            let parts = splitIntoParts ? LearningPartPlanner.makeParts(segments: imported.document.segments, duration: imported.duration, targetDuration: Double(partMinutes * 60)) : []
-            if splitIntoParts && parts.isEmpty {
-                try? FileManager.default.removeItem(at: MediaImportService.directory(for: imported.id))
-                throw TranscriptParser.ParseError.invalid("Splitting needs a timed transcript and media longer than the selected part length.")
-            }
-            let item = LearningItem(id: imported.id, title: imported.title, mediaKind: imported.mediaKind,
-                                    mediaFilename: imported.mediaFilename, transcriptFilename: imported.transcriptFilename,
-                                    duration: imported.duration, segments: imported.document.segments, parts: parts,
-                                    sourceLanguageCode: language)
-            item.readingVocabularyMigrationVersion = 1
-            do { try await gate.claim(claimID) }
-            catch {
-                try? FileManager.default.removeItem(at: MediaImportService.directory(for: imported.id))
-                throw error
-            }
-            context.insert(item)
-            do { try context.save() }
-            catch {
-                context.delete(item)
-                try? FileManager.default.removeItem(at: MediaImportService.directory(for: imported.id))
-                throw error
-            }
+            let service = MediaImportService()
+            let imported = try await service.importFiles(media: media, transcript: transcript)
+            do { added(try await save(imported, reviewed: latest, language: language)) }
+            catch { await service.discard(imported.id); throw error }
+            await service.complete(imported.id)
             dismiss()
         } catch { limit = error as? LibraryLimit; errorMessage = error.localizedDescription }
     }
+
+    @MainActor private func save(_ imported: MediaImportService.Imported, reviewed: VocabularyImportPreview,
+                                 language: String) async throws -> LearningItem {
+        let committedWords = try await Task.detached { try VocabularyImportPreview(text: imported.document.text) }.value
+        guard committedWords.fingerprint == reviewed.fingerprint else {
+            wordPreview = committedWords; wordPreviewKey = previewKey
+            throw ReadingVocabularyError.changed
+        }
+        let parts = splitIntoParts ? LearningPartPlanner.makeParts(segments: imported.document.segments, duration: imported.duration, targetDuration: Double(partMinutes * 60)) : []
+        if splitIntoParts && parts.isEmpty {
+            throw TranscriptParser.ParseError.invalid("Splitting needs a timed transcript and media longer than the selected part length.")
+        }
+        let item = LearningItem(id: imported.id, title: imported.title, mediaKind: imported.mediaKind,
+                                mediaFilename: imported.mediaFilename, transcriptFilename: imported.transcriptFilename,
+                                duration: imported.duration, segments: imported.document.segments, parts: parts,
+                                sourceLanguageCode: language)
+        item.readingVocabularyMigrationVersion = 1
+        try await gate.claim(claimID)
+        context.insert(item)
+        do { try context.save() }
+        catch { context.delete(item); throw error }
+        return item
+    }
 }
+
+#if DEBUG
+private enum SubtitleImportUIFixture {
+    static func files() throws -> (URL, URL) {
+        let directory = FileManager.default.temporaryDirectory
+        let media = directory.appending(path: "subtitle-import-example.wav")
+        let transcript = directory.appending(path: "subtitle-import-example.srt")
+        let format = AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16_000)!
+        buffer.frameLength = buffer.frameCapacity
+        do { let audio = try AVAudioFile(forWriting: media, settings: format.settings); try audio.write(from: buffer) }
+        try Data("1\n00:00:00,000 --> 00:00:02,000\nAnna reads a story.\n".utf8).write(to: transcript)
+        return (media, transcript)
+    }
+}
+#endif

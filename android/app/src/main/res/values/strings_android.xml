@@ -41,5 +41,4 @@
     <string name="android_language_pack">2. Языковой пакет</string>
     <string name="android_language_pack_hint">Обычный перевод слов на русский делает ML Kit без интернета. Языковой пакет приложение предложит скачать при первой необходимости; скачать его можно и на странице фразы в словаре.</string>
     <string name="android_tour_mark_as_read">Кнопка ⋮ вверху: закончив главу или всю книгу, отметьте её прочитанной, и новые слова из неё станут изученными.</string>
-    <string name="android_marked_days">Отмечены дни чтения, прослушивания или практики фраз.</string>
 </resources>

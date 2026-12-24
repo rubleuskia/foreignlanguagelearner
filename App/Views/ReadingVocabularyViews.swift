@@ -239,7 +239,7 @@ struct BookVocabularyBadge: View {
                 .accessibilityHint(error)
             } else if let summary = vocabulary.bookSummaries[item.id] {
                 HStack(spacing: 4) {
-                    Text(item.isBookCompleted
+                    WholeWords(item.isBookCompleted
                          ? AppLanguage.format("Words: %d", summary.total)
                          : AppLanguage.format("New words: %d", summary.new))
                     if vocabulary.summariesUpdating { Text("· Updating…") }

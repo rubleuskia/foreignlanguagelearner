@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import ForeignLanguageLearner
 
@@ -35,6 +36,17 @@ final class InterfaceLanguageTests: XCTestCase {
         XCTAssertEqual(missing, [], "Missing Polish strings")
         for (key, value) in polish {
             XCTAssertEqual(specifiers(value), specifiers(key), "Format arguments differ for \(key)")
+        }
+    }
+
+    /// The activity calendar was described as "Green marks days…", but its mark has the accent colour, which is brown in
+    /// the light theme. Text that names a colour goes wrong with the next palette, so none does.
+    func testTextDoesNotNameTheColourOfAMark() throws {
+        for language in ["ru", "pl"] {
+            let named = try strings(language).filter {
+                "\($0.key) \($0.value)".range(of: #"\bgreen\b|зел[её]н|zielon"#, options: [.regularExpression, .caseInsensitive]) != nil
+            }
+            XCTAssertEqual(named.keys.sorted(), [], language)
         }
     }
 
@@ -85,5 +97,90 @@ final class InterfaceLanguageTests: XCTestCase {
                 XCTAssertEqual(AppLanguage.format("%d chapters", count), text)
             }
         }
+    }
+}
+
+/// R2-IOS1-02: SwiftUI redraws a view when something its body read reports a change. Interface text read the chosen
+/// language straight from UserDefaults, which reports nothing, so nested rows kept the previous language.
+@MainActor final class InterfaceLanguageObservationTests: XCTestCase {
+    func testReadingInterfaceTextObservesTheChosenLanguage() async {
+        let stored = UserDefaults.standard.string(forKey: AppLanguage.key)
+        defer { UserDefaults.standard.set(stored, forKey: AppLanguage.key) }
+        UserDefaults.standard.set("ru", forKey: AppLanguage.key)
+        let reads: [(String, @MainActor () -> Void)] = [
+            ("text", { _ = AppLanguage.text("All") }),
+            ("format", { _ = AppLanguage.format("%d chapters", 2) }),
+            ("language name", { _ = SourceLanguage.name(for: "pl") }),
+        ]
+        for (name, read) in reads {
+            UserDefaults.standard.set("ru", forKey: AppLanguage.key)
+            let changed = expectation(description: "\(name) follows the language")
+            withObservationTracking(read) { changed.fulfill() }
+            UserDefaults.standard.set("pl", forKey: AppLanguage.key)
+            await fulfillment(of: [changed], timeout: 2)
+        }
+    }
+
+    func testAnUnrelatedPreferenceDoesNotRedrawInterfaceText() {
+        // The tracking outlives this test, so it counts instead of failing: a later test does change the language.
+        let redraws = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking { _ = AppLanguage.text("All") } onChange: { redraws.withLock { $0 += 1 } }
+        UserDefaults.standard.set(UUID().uuidString, forKey: "interface-language-test.unrelated")
+        UserDefaults.standard.removeObject(forKey: "interface-language-test.unrelated")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertEqual(redraws.withLock { $0 }, 0)
+    }
+}
+
+/// R2-IOS1-04, R2-PAR-11: the import errors a reader sees exist in every interface language.
+final class ImportErrorLanguageTests: XCTestCase {
+    private static let sources = ["Services/TranscriptParser", "Services/VocabularyImportPreview", "Services/MediaImportService",
+        "Services/BookImportService", "Services/BookManifest", "Services/BookResourceUpdateService", "Services/BookCoverService",
+        "Services/WordAudioTiming", "Services/WordTimingUpdateService", "Services/CloudAlignmentFiles",
+        "Views/ImportItemView", "Views/BookImportWizard"]
+
+    /// Reads the messages from the source, so a new one without a translation fails here.
+    func testEveryImportErrorIsTranslated() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "App")
+        let thrown = try NSRegularExpression(pattern: #"invalid\((?:AppLanguage\.format\()?(?:\w+ \? "((?:[^"\\]|\\.)*)" : )?"((?:[^"\\]|\\.)*)""#)
+        var messages = Set<String>()
+        for source in Self.sources {
+            let text = try String(contentsOf: app.appending(path: "\(source).swift"), encoding: .utf8)
+            for match in thrown.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                for group in 1...2 { if let range = Range(match.range(at: group), in: text) { messages.insert(String(text[range])) } }
+            }
+        }
+        XCTAssertGreaterThan(messages.count, 70)
+        XCTAssertEqual(messages.filter { $0.contains("\\(") }.sorted(), [], "A value inside the key cannot be looked up: use AppLanguage.format")
+        for language in ["ru", "pl"] {
+            let missing = messages.filter { AppLanguage.text($0, language: language) == $0 }.sorted()
+            XCTAssertEqual(missing, [], "No \(language) translation")
+        }
+    }
+
+    func testSubtitleErrorsAreShownInTheInterfaceLanguage() {
+        let stored = UserDefaults.standard.string(forKey: AppLanguage.key)
+        defer { UserDefaults.standard.set(stored, forKey: AppLanguage.key) }
+        let cases = ["1\n00:00:00,000 --> 00:00:01,000\n \n\n2\n00:00:01,000 --> 00:00:02,000\nKot": "A subtitle segment has no text.",
+                     "1\n00:00:02,000 --> 00:00:01,000\nKot": "A subtitle segment has invalid timestamps."]
+        for language in ["ru", "pl", "en"] {
+            UserDefaults.standard.set(language, forKey: AppLanguage.key)
+            for (srt, message) in cases {
+                XCTAssertThrowsError(try TranscriptParser.parse(srt, extension: "srt")) {
+                    XCTAssertEqual($0.localizedDescription, AppLanguage.text(message, language: language))
+                    XCTAssertEqual($0.localizedDescription == message, language == "en")
+                }
+            }
+        }
+    }
+}
+
+extension XCTestCase {
+    /// For a test that compares the text of an error, which follows the interface language chosen in Settings.
+    func useInterfaceLanguage(_ language: String) {
+        let stored = UserDefaults.standard.string(forKey: AppLanguage.key)
+        addTeardownBlock { UserDefaults.standard.set(stored, forKey: AppLanguage.key) }
+        UserDefaults.standard.set(language, forKey: AppLanguage.key)
     }
 }

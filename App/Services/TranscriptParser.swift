@@ -4,7 +4,7 @@ enum TranscriptParser {
     enum ParseError: LocalizedError {
         case invalid(String)
         var errorDescription: String? {
-            switch self { case .invalid(let message): message }
+            switch self { case .invalid(let message): AppLanguage.text(message) }
         }
     }
 

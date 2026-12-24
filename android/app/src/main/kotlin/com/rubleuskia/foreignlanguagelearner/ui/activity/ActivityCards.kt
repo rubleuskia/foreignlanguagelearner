@@ -206,7 +206,7 @@ fun RegularityCard(
                 }
             }
         }
-        Caption(stringResource(R.string.android_marked_days))
+        Caption(stringResource(R.string.the_marked_days_had_reading_listening_or_phrase_practice))
     }
 }
 

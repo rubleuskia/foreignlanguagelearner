@@ -140,7 +140,7 @@
     <string name="books_dictionary_progress_and_statistics_created_without_an">Books, dictionary, progress and statistics created without an account can move to %1$s once. After moving, the guest starts empty. If you keep them, they stay with the guest.</string>
     <string name="bookshelf">Bookshelf</string>
     <string name="boundary">Boundary</string>
-    <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Built-in covers work offline. Chapters use the book cover. ZIP images named cover are detected automatically.</string>
+    <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Built-in covers work offline. Chapters use the book cover.</string>
     <string name="built_in_library">Built-in library</string>
     <string name="by_ear">By ear</string>
     <string name="cancel">Cancel</string>
@@ -430,7 +430,6 @@
     <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Google sign-in is temporarily unavailable. Please try again.</string>
     <string name="got_it">Got it</string>
     <string name="grammar">Grammar</string>
-    <string name="green_marks_days_with_reading_listening_or_phrase_practice">Green marks days with reading, listening or phrase practice.</string>
     <string name="guest">Guest</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Hear exactly this phrase from the recording.</string>
     <string name="help_and_tutorial">Help and tutorial</string>
@@ -544,6 +543,7 @@
     <string name="loading_catalog">Loading catalog…</string>
     <string name="loading_exams">Loading exams…</string>
     <string name="loading_transcript">Loading transcript…</string>
+    <string name="loading_youtube_subtitles">Loading YouTube subtitles…</string>
     <string name="manage_subscription">Manage subscription</string>
     <string name="manifest_exceeds_1_mib">Manifest exceeds 1 MiB.</string>
     <string name="manifest_json_does_not_match_schema_v1">Manifest JSON does not match schema v1: %1$s</string>
@@ -666,6 +666,8 @@
     <string name="open_the_library">Open the library</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Open the list of chapters to jump to another one. Finished chapters are marked.</string>
     <string name="open_the_original_youtube_video_to_replace_its_subtitles">Open the original YouTube video to replace its subtitles.</string>
+    <string name="open_the_video_on_youtube_com_in_safari">Open the video on youtube.com in Safari.</string>
+    <string name="open_the_youtube_video_in_safari_enable_subtitles_then_use">Open the YouTube video in Safari, enable subtitles, then use Safari’s Share button. You can also paste the video link in Language Learner.</string>
     <string name="open_video">Open video</string>
     <string name="open_youtube">Open YouTube</string>
     <string name="opens_on_the_exam_website">Opens on the exam website.</string>
@@ -723,6 +725,7 @@
     <string name="play_selected_word">Play selected word</string>
     <string name="play_the_video_and_enable_subtitles_in_the_desired_language">Play the video and enable subtitles in the desired language, then tap Get subtitles.</string>
     <string name="play_the_video_enable_subtitles_in_the_desired_language">Play the video, enable subtitles in the desired language, then try again.</string>
+    <string name="play_the_video_in_safari_enable_subtitles_in_the_desired">Play the video in Safari, enable subtitles in the desired language, then share the page again.</string>
     <string name="play_whole_phrase">Play whole phrase</string>
     <string name="playback_error">Playback error</string>
     <string name="playback_position">Playback position</string>
@@ -838,6 +841,7 @@
     <string name="s_36c0b0be">Примеры предложений</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
+    <string name="safari_import_requires_the_signed_app_with_shared_storage">Safari import requires the signed app with shared storage. In this build, paste the video link in Language Learner.</string>
     <string name="save">Save</string>
     <string name="save_a_few_more_translated_phrases_to_listen_offline_or_set">Save a few more translated phrases to listen offline, or set up contextual translation.</string>
     <string name="save_a_phrase_from_a_book_and_add_a_russian_translation_to">Save a phrase from a book and add a Russian translation to start.</string>
@@ -848,8 +852,11 @@
     <string name="save_meaning_and_note">Save Meaning and Note</string>
     <string name="save_new_phrases_while_reading_to_keep_practising">Save new phrases while reading to keep practising.</string>
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Save the word or phrase with its translation and context. Your phrases appear in Dictionary for practice.</string>
+    <string name="save_this_video_to_language_learner">Save this video to Language Learner?</string>
+    <string name="save_to_language_learner">Save to Language Learner</string>
     <string name="save_to_your_dictionary">Save to your dictionary</string>
     <string name="save_token">Save token</string>
+    <string name="saved_open_language_learner_to_review_and_add_the_video_to">Saved. Open Language Learner to review and add the video to your library.</string>
     <string name="saved_phrases">Saved phrases</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: saved positions do not match this edition</string>
     <string name="saved_reading_position">Saved reading position</string>
@@ -996,6 +1003,7 @@
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">The files could not be read or saved. Check the free space on the device and choose the files again.</string>
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">The Google session has ended. Sign in again to restore the full library.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">The language is locked after marking a text read.</string>
+    <string name="the_marked_days_had_reading_listening_or_phrase_practice">The marked days had reading, listening or phrase practice.</string>
     <string name="the_media_has_no_valid_duration">The media has no valid duration.</string>
     <string name="the_message_is_too_long_d_of_d_characters">The message is too long: %1$d of %2$d characters.</string>
     <string name="the_message_was_not_sent_d_please_try_again">The message was not sent (%1$d). Please try again.</string>
@@ -1022,6 +1030,7 @@
     <string name="the_source_file_is_unavailable_try_again_later">The source file is unavailable. Try again later.</string>
     <string name="the_source_or_target_language_code_is_invalid">The source or target language code is invalid.</string>
     <string name="the_subscription_renews_automatically_at_the_same_price">The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings.</string>
+    <string name="the_subtitle_address_is_not_supported">The subtitle address is not supported.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">The text or known words changed. Review the completion again.</string>
     <string name="the_transcript_changed_select_the_text_again">The transcript changed. Select the text again.</string>
     <string name="the_transcript_is_empty">The transcript is empty.</string>
@@ -1030,6 +1039,7 @@
     <string name="the_uploaded_files_are_damaged_choose_them_again">The uploaded files are damaged. Choose them again.</string>
     <string name="the_video_streams_from_youtube_the_transcript_is_saved_on">The video streams from YouTube. The transcript is saved on this device. Internet is required to watch.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
+    <string name="the_youtube_subtitles_are_invalid_or_exceed_the_supported">The YouTube subtitles are invalid or exceed the supported limits.</string>
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">This account does not have access to contextual translation.</string>
