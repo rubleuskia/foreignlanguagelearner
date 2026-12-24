@@ -31,7 +31,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
 Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
-(default 100) model requests per person for life, run on `trialModel` (default `gpt-5-nano`); a request
+(default 100) model requests per person for life, run on `trialModel` (default `gpt-6-luna`); a request
 counts when admitted and is given back if it fails or its outcome is unknown. The counter is keyed by a
 SHA-256 of the linked Google identity (`trial:{hash}` in the request table, no TTL), so deleting the account
 and signing in again does not reset it. A used-up trial answers `403 TRIAL_EXHAUSTED`; `GET /v1/me` returns
@@ -84,8 +84,8 @@ Cloud Control may set it in the context). The counter is `askday:{UTC day}:{tria
 back in the same transaction as the trial refund. The envelope of a question request (POST and both
 `GET /v1/requests/...` routes) carries `question_quota: {limit, used, remaining}`; other kinds omit the field.
 
-The model path has no SQS: it makes one OpenAI Responses API POST per key using `gpt-5-mini`,
-`reasoning.effort: minimal`, `store: false`, strict JSON Schema and a 2048-token output cap. The server
+The model path has no SQS: it makes one OpenAI Responses API POST per key using `gpt-6.1-terra` for operators and `trialModel` for users,
+`reasoning.effort: none`, `store: false`, strict JSON Schema and a 2048-token output cap. The server
 chooses the model and owns the prompts (`TranslationPrompts`): translation, word explanation, listening and
 sentence question bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`,
 `/v1/sentence-questions`) carry no `model` or `reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
@@ -95,7 +95,7 @@ rejection or invalid output fails the operation.
 
 **Fallback key.** When the primary key is refused (401/403), its project is out of credits or budget
 (429 `insufficient_quota`), rate limited (other 429) or the model is unavailable (404/`model_not_found`),
-the request is repeated once on `fallback_api_key` with `fallback_model` (default `gpt-5-nano`, the cheapest
+the request is repeated once on `fallback_api_key` with `fallback_model` (default `gpt-6-luna`, the cheapest
 model, at its cheapest reasoning effort). These failures are refusals, so the provider did no work and the
 retry cannot duplicate it. Put the fallback key in another OpenAI project so its budget and limits are
 independent. Without `fallback_api_key` the request simply fails as before.
@@ -108,7 +108,7 @@ any `unauthorized`, `quota_exhausted`, `model_unavailable` or `credential_unavai
 A refused key also drops the cached credential, so a rotated secret is read on the next request.
 
 The server keys are loaded lazily from a JSON secret
-(`{"api_key":"PRIMARY_KEY","fallback_api_key":"SPARE_KEY","fallback_model":"gpt-5-nano"}`; only `api_key` is required),
+(`{"api_key":"PRIMARY_KEY","fallback_api_key":"SPARE_KEY","fallback_model":"gpt-6-luna"}`; only `api_key` is required),
 cached only in the warm handler process and never fetched by health, login or audio routes.
 Only the translation API handler receives read permission for that exact secret. With a
 customer-managed KMS key, grant that handler decrypt permission separately before deployment;
@@ -189,7 +189,7 @@ operator backend.
 
 5. In AWS Secrets Manager in **eu-north-1**, store a secret of type **Other type of secret**
    with the key/value `api_key` and your OpenAI project API key, and preferably `fallback_api_key` with a key
-   of a second OpenAI project (optional `fallback_model`, default `gpt-5-nano`). Use the Secrets Manager
+   of a second OpenAI project (optional `fallback_model`, default `gpt-6-luna`). Use the Secrets Manager
    AWS-managed encryption key (`aws/secretsmanager`) for this setup, and copy only the complete
    secret ARN into the dashboard's **ARN секрета OpenAI** field (`openaiSecretArn`). Never paste
    the key itself into dashboard settings, source files, deployment context or chat. Disable

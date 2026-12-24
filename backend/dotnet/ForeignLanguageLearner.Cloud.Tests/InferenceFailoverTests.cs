@@ -15,10 +15,10 @@ public sealed class InferenceFailoverTests
     public void CredentialsDefaultTheFallbackToTheCheapestModel()
     {
         var credentials = InferenceCredentials.Parse("""{"api_key":"primary","fallback_api_key":"spare"}""");
-        Assert.Equal(new InferenceCredentials("primary", "spare", "gpt-5-nano"), credentials);
+        Assert.Equal(new InferenceCredentials("primary", "spare", "gpt-6-luna"), credentials);
         Assert.Null(InferenceCredentials.Parse("""{"api_key":"primary"}""").FallbackApiKey);
         Assert.Null(InferenceCredentials.Parse("""{"api_key":"same","fallback_api_key":"same"}""").FallbackApiKey);
-        Assert.Equal("gpt-5-mini", InferenceCredentials.Parse("""{"api_key":"a","fallback_api_key":"b","fallback_model":"gpt-5-mini"}""").FallbackModel);
+        Assert.Equal("gpt-6.1-terra", InferenceCredentials.Parse("""{"api_key":"a","fallback_api_key":"b","fallback_model":"gpt-6.1-terra"}""").FallbackModel);
         Assert.Throws<InvalidDataException>(() => InferenceCredentials.Parse("""{"api_key":"a","fallback_model":"gpt-unknown"}"""));
         Assert.Throws<InvalidDataException>(() => InferenceCredentials.Parse("""{"api_key":" a"}"""));
         Assert.Throws<InvalidDataException>(() => InferenceCredentials.Parse("""{}"""));
@@ -37,14 +37,14 @@ public sealed class InferenceFailoverTests
         });
         using var client = new HttpClient(transport);
         var lines = new List<string>();
-        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), new OpenAiResponse(client, "spare"), "gpt-5-nano",
+        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), new OpenAiResponse(client, "spare"), "gpt-6-luna",
             new InferenceTelemetry("operator", lines.Add));
         var (result, usage) = await failover.Generate<object>(Body(), value => value, default);
         Assert.True(result.GetProperty("ok").GetBoolean());
         Assert.Equal(new TokenUsage(3, 2), usage);
         Assert.Equal(["primary", "spare"], transport.Keys);
-        Assert.Equal("gpt-5-nano", transport.Models[1]);
-        Assert.Equal("minimal", transport.Efforts[1]);
+        Assert.Equal("gpt-6-luna", transport.Models[1]);
+        Assert.Equal("none", transport.Efforts[1]);
         using var failure = JsonDocument.Parse(lines[0]);
         Assert.Equal(reason, failure.RootElement.GetProperty("Reason").GetString());
         Assert.Equal("primary", failure.RootElement.GetProperty("Slot").GetString());
@@ -63,7 +63,7 @@ public sealed class InferenceFailoverTests
         using var transport = new KeyedTransport(new() { ["primary"] = ((HttpStatusCode)status, "{}"), ["spare"] = (HttpStatusCode.OK, Completed) });
         using var client = new HttpClient(transport);
         var lines = new List<string>();
-        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), new OpenAiResponse(client, "spare"), "gpt-5-nano",
+        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), new OpenAiResponse(client, "spare"), "gpt-6-luna",
             new InferenceTelemetry("translation", lines.Add));
         await Assert.ThrowsAsync<InferenceFailure>(() => failover.Generate<object>(Body(), value => value, default));
         Assert.Equal(["primary"], transport.Keys);
@@ -76,7 +76,7 @@ public sealed class InferenceFailoverTests
         using var transport = new KeyedTransport(new() { ["primary"] = (HttpStatusCode.Unauthorized, "{}"), ["spare"] = (HttpStatusCode.Unauthorized, "{}") });
         using var client = new HttpClient(transport);
         var lines = new List<string>();
-        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), new OpenAiResponse(client, "spare"), "gpt-5-nano",
+        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), new OpenAiResponse(client, "spare"), "gpt-6-luna",
             new InferenceTelemetry("translation", lines.Add));
         var error = await Assert.ThrowsAsync<InferenceFailure>(() => failover.Generate<object>(Body(), value => value, default));
         Assert.Equal(InferenceFailureReason.Unauthorized, error.Reason);
@@ -89,7 +89,7 @@ public sealed class InferenceFailoverTests
         using var transport = new KeyedTransport(new() { ["primary"] = (HttpStatusCode.TooManyRequests, """{"error":{"code":"insufficient_quota"}}""") });
         using var client = new HttpClient(transport);
         var lines = new List<string>();
-        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), null, "gpt-5-nano", new InferenceTelemetry("operator", lines.Add));
+        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), null, "gpt-6-luna", new InferenceTelemetry("operator", lines.Add));
         var error = await Assert.ThrowsAsync<InferenceFailure>(() => failover.Generate<object>(Body(), value => value, default));
         Assert.Equal(InferenceFailureReason.QuotaExhausted, error.Reason);
         Assert.Single(lines);
@@ -99,7 +99,7 @@ public sealed class InferenceFailoverTests
     {
         schema_version = 1, selected_text = "kot", context = "kot", selection_location_utf16 = 0, selection_length_utf16 = 3,
         source_language = "pl", target_language = "ru", lemma = "kot",
-    }), "gpt-5-mini", 2048, "low");
+    }), "gpt-6.1-terra", 2048, "low");
 
     private sealed class KeyedTransport(Dictionary<string, (HttpStatusCode Status, string Body)> answers) : HttpMessageHandler
     {

@@ -36,5 +36,5 @@ do not read it.
 ## What it does not cover
 
 - The hosted Google and Apple sign-in, and the consent switch being off for a new account.
-- The operator's model `gpt-5-mini`: users, the test user included, are served by `trialModel` (`gpt-5-nano`).
+- The operator's model `gpt-6.1-terra`: users, the test user included, are served by `trialModel` (`gpt-6-luna`).
 - Exam assessments.

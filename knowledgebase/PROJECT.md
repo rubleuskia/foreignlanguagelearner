@@ -89,7 +89,7 @@ Any signed-in user can send feedback from Settings and read the answers there; a
 at once (`/v1/feedback`, answered from Cloud Control).
 
 There is one account backend, the deployed operator stack: any signed-in account is a `user` with a free
-trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up),
+trial of 100 model requests per person for life on `gpt-6-luna` (`403 TRIAL_EXHAUSTED` when used up),
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
 gives 1000 model requests a month.

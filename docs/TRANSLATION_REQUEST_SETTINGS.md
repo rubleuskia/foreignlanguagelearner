@@ -1,5 +1,8 @@
 # Per-request translation settings
 
+Status: historical record. Since [2026-12-21](../knowledgebase/decisions/2026-12-21-model-requests-only-through-the-backend-fallback-key.md) the
+server chooses the model and rejects these fields in translation requests; see [the operator guide](OPERATOR_CLOUD.md).
+
 Both POST /v1/context-analyses and POST /v1/word-explanations accept an optional pair:
 
 ```json

@@ -46,7 +46,7 @@ public sealed class CloudStackTests
         Assert.Contains(providerAlarms, alarm => alarm["MetricName"]!.ToString() == "FallbackServed");
         var operatorEnvironment = OfType(Resources(foundation), "AWS::Lambda::Function")
             .Select(function => function["Environment"]?["Variables"]).Single(variables => variables?["DAILY_MODEL_LIMIT"] is not null)!;
-        Assert.Equal(("100", "1000", "gpt-5-nano", "30"), (operatorEnvironment["TRIAL_REQUESTS"]!.ToString(),
+        Assert.Equal(("100", "1000", "gpt-6-luna", "30"), (operatorEnvironment["TRIAL_REQUESTS"]!.ToString(),
             operatorEnvironment["TRIAL_DAILY_LIMIT"]!.ToString(), operatorEnvironment["TRIAL_MODEL"]!.ToString(), operatorEnvironment["QUESTION_DAILY_LIMIT"]!.ToString()));
         Assert.Equal(("1000", "5000"), (operatorEnvironment["PREMIUM_REQUESTS"]!.ToString(), operatorEnvironment["PREMIUM_DAILY_LIMIT"]!.ToString()));
         Assert.All(OfType(Resources(foundation), "AWS::Lambda::Function").Concat(OfType(Resources(audio), "AWS::Lambda::Function"))
