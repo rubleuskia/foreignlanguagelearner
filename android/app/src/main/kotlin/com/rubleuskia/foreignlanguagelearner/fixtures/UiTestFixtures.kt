@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.fixtures
 
 import android.content.Intent
+import androidx.datastore.preferences.core.edit
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
@@ -12,6 +13,8 @@ import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileEntryPoint
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -94,7 +97,7 @@ object UiTestFixtures {
         active = intent?.getStringArrayExtra(EXTRA_FIXTURES)?.toSet().orEmpty()
         val database = entry.database()
         val paths = entry.libraryPaths()
-        wipe(database, paths)
+        wipe(entry)
         if (PROGRESSIVE_BOOKS in active) seedProgressiveBooks(database, paths, TUTORIAL_BOOK in active)
         if (LEARNING_UX in active) seedLearningUx(database)
         if (ONBOARDING in active) {
@@ -112,14 +115,11 @@ object UiTestFixtures {
         return true
     }
 
-    private suspend fun wipe(database: ProfileDatabase, paths: LibraryPaths) {
-        for (item in database.learningItems().all()) {
-            database.dictionaryEntries().deleteByLocalSourceItem(item.id)
-            database.learningItems().delete(item)
-        }
-        for (entry in database.dictionaryEntries().all()) database.dictionaryEntries().deleteByLocalSourceItem(
-            entry.sourceItemID,
-        )
+    /** Everything goes, not only what the books lead to: a phrase may have no local book. */
+    internal suspend fun wipe(entry: ProfileEntryPoint) {
+        val paths = entry.libraryPaths()
+        withContext(Dispatchers.IO) { entry.database().clearAllTables() }
+        entry.settings().store.edit { it.clear() }
         paths.library.deleteRecursively()
         paths.importStaging.deleteRecursively()
         paths.vocabularyIndex.deleteRecursively()
