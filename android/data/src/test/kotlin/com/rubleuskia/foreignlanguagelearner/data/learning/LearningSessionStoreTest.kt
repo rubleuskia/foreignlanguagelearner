@@ -74,7 +74,7 @@ class LearningSessionStoreTest {
         DictionaryStore(database, settings, NoOpLevelChangeSink, scope),
         settings,
         history,
-        now = { clock },
+        clock = { clock },
         random = Random(seed),
     )
 
@@ -257,6 +257,27 @@ class LearningSessionStoreTest {
         assertNull(store.undo(again.undo, again.round))
         assertEquals(1, database.dictionaryEntries().get(current.id)!!.learningLevel)
         assertEquals(again.round, store.unfinishedRound("pl"))
+    }
+
+    /** Room keeps epoch milliseconds: an answer stamped at a finer instant must still undo against the stored row. */
+    @Test
+    fun undoWorksWhenTheClockIsFinerThanTheMillisecondsRoomStores() = runBlocking {
+        insert(entry("first", level = 2), entry("second", level = 2))
+        val store = store()
+        clock = now.plusNanos(123_456)
+        val setup = store.startRound("pl", LearningRoundSelection.TEN, ignoreCooldown = false)
+        val round = setup.round(setup.preview)
+        val current = database.dictionaryEntries().get(round.currentID!!)!!
+        val outcome = store.answer(current, round, round.currentPresentationID, right = true)!!
+        assertEquals(now, outcome.entry.levelChangedAt)
+        assertEquals(now, outcome.undo.savedLevelChangedAt)
+
+        clock = now.plusMillis(1).plusNanos(999_999)
+        assertNotNull(store.undo(outcome.undo, outcome.round))
+        val reverted = database.dictionaryEntries().get(current.id)!!
+        assertEquals(2, reverted.learningLevel)
+        assertEquals(current.levelChangedAt, reverted.levelChangedAt)
+        assertTrue(history.all().single().reverted)
     }
 
     private companion object {
