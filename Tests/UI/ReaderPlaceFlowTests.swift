@@ -161,6 +161,30 @@ final class ReaderPlaceFlowTests: XCTestCase {
         }
     }
 
+    /// On a phone on its side the player at that size left no room for a page (the book stayed a spinner), and the dock
+    /// covered nearly all of the text.
+    @MainActor func testSelectionDockLeavesTheTextOnTheScreenInLandscapeAtTheLargestTextSize() {
+        for vertical in [true, false] {
+            let app = launch(largest + ["--test-russian-ui", "--reset-interface-language"], vertical: vertical)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let window = app.windows.firstMatch
+            let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in window.frame.width > window.frame.height }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 5), .completed)
+            let text = app.textViews["reader.transcript"].firstMatch
+            let shown = text.waitForExistence(timeout: 5)
+            capture(app, "Largest text in landscape")
+            XCTAssertTrue(shown, "The player leaves room for the text, vertical: \(vertical)")
+            text.waitUntilStill()
+            text.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 45)).tap()
+            expectWholeDock(in: app)
+            let room = app.descendants(matching: .any)["reader.selection.dock"].firstMatch.frame.minY - app.navigationBars.firstMatch.frame.maxY
+            // A line of this text takes 84 pt with its spacing.
+            XCTAssertGreaterThan(room, 100, "The selected line is whole, vertical: \(vertical)")
+            XCUIDevice.shared.orientation = .portrait
+            app.terminate()
+        }
+    }
+
     @MainActor private func expectWholeDock(in app: XCUIApplication) {
         let dock = app.descendants(matching: .any)["reader.selection.dock"].firstMatch
         XCTAssertTrue(dock.waitForExistence(timeout: 5))
@@ -214,7 +238,7 @@ final class ReaderPlaceFlowTests: XCTestCase {
     }
 
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)

@@ -10,7 +10,6 @@ struct BookReaderView: View {
     }
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var context
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @Environment(\.scenePhase) private var scenePhase
@@ -53,7 +52,8 @@ struct BookReaderView: View {
         }
     }
 
-    private var compactPlayer: Bool { verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize }
+    /// On its side the phone is low: a player of several rows left no room for a page of large text.
+    private var compactPlayer: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -296,6 +296,7 @@ struct BookReaderView: View {
                     PlaybackRateMenu(playback: playback.playback, compact: true).tourStep(.speed)
                     syncReportButton
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
                 VStack(spacing: 4) {
                     HStack {

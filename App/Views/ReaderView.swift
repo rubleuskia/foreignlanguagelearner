@@ -11,7 +11,6 @@ struct ReaderView: View {
 }
 
 private struct LocalReaderView: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
@@ -49,7 +48,8 @@ private struct LocalReaderView: View {
         let selected: String
     }
 
-    private var compactPlayer: Bool { verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize }
+    /// On its side the phone is low: a player of several rows left no room for a page of large text.
+    private var compactPlayer: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -228,6 +228,7 @@ private struct LocalReaderView: View {
                     }
                     transport
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
                 VStack(spacing: 4) {
                     trackControls.dynamicTypeSize(...DynamicTypeSize.accessibility1)
