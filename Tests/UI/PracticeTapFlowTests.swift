@@ -52,6 +52,26 @@ final class PracticeTapFlowTests: XCTestCase {
         XCTAssertTrue(progress.label.hasPrefix("1 of"), progress.label)
     }
 
+    /// R3-AND2-01: "Check" gives way to the answers; the second tap of a double tap must not choose one unseen.
+    @MainActor func testDoubleTapOnCheckOnlyShowsTheAnswer() {
+        continueAfterFailure = false
+        for side in [0.15, 0.85] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--uitesting", "--learning-ux-fixture"] + tenPhrases
+            app.launch()
+            app.buttons["Dictionary"].tap()
+            app.startRound()
+            let progress = app.staticTexts["learn.preview-progress"]
+            for _ in 0..<10 where progress.exists { app.buttons["learn.preview-learn"].tap() }
+            let check = app.buttons["learn.check"]
+            XCTAssertTrue(check.waitForExistence(timeout: 5))
+            check.coordinate(withNormalizedOffset: CGVector(dx: side, dy: 0.5)).doubleTap()
+            XCTAssertTrue(app.buttons["learn.right"].waitForExistence(timeout: 3))
+            XCTAssertFalse(app.buttons["learn.undo"].waitForExistence(timeout: 1), "Nothing is answered yet")
+            XCTAssertTrue(app.buttons["learn.right"].exists)
+        }
+    }
+
     /// The last answer of a round is replaced by "Done": the same double tap must not close the results unseen.
     @MainActor func testDoubleTapOnTheLastAnswerLeavesTheResultsOpen() {
         let app = openFirstAnswer([])
