@@ -80,12 +80,16 @@ class LibraryRepository(
         }
     }
 
+    /** The book was opened for reading or played: it is the one to continue. */
     suspend fun markPlayed(id: UUID, at: Instant = Instant.now()) = database.learningItems().markPlayed(
         id,
         at.toEpochMilli(),
     )
 
-    /** The book shown as "Continue reading": the last played unfinished one, else the first with a saved position. */
+    /**
+     * The book shown as "Continue reading": the unfinished one opened last; if none was opened yet, the
+     * newest one with a place to continue from.
+     */
     fun continueReadingItem(items: List<LearningItemEntity>): LearningItemEntity? {
         val unfinished = items.filter { !it.isBookCompleted }
         unfinished.filter { it.lastPlayedAt != null }.maxByOrNull { it.lastPlayedAt!! }?.let { return it }
