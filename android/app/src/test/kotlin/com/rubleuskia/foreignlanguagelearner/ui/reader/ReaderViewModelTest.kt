@@ -530,6 +530,27 @@ class ReaderViewModelTest {
         assertEquals(7.5, reopened.state.value.playback.localPosition, 0.0)
     }
 
+    /**
+     * On the device the controller's new chapter reaches the view model inside `open`, before it has shown the
+     * restored chapter: the real main dispatcher runs the collector at once, the one of the other tests queues it.
+     */
+    @Test
+    fun openingTheBookDoesNotForgetTheSavedPlace() {
+        Dispatchers.resetMain()
+        seedTimedChapters(firstPosition = 7.5, firstOffset = 10)
+        repeat(2) {
+            val model = open()
+            awaitUntil(dispatcher) { model.state.value.text != null }
+            assertEquals(10, model.state.value.initialReadingOffset)
+            assertFalse(model.state.value.following)
+            model.onStop()
+            settle(dispatcher)
+            assertEquals(10, savedOffset("t1"))
+            model.onCleared()
+            settle(dispatcher)
+        }
+    }
+
     @Test
     fun followingTheAudioAgainForgetsThePlace() {
         seedTimedChapters(firstPosition = 7.5, firstOffset = 1)

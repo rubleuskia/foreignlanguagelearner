@@ -94,6 +94,9 @@ class ReaderViewModel @Inject constructor(
     private var placeJob: Job? = null
     private var shownTrackID: String? = null
 
+    /** The controller reports the chapter it opens on before `open` has restored it. */
+    private var opening = false
+
     /** The place in the full text, which chapters without a timed transcript share. */
     private var fullTextOffset: Int? = null
     private var lastSavedLocal = 0.0
@@ -229,7 +232,7 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             controller.state.map { it.activeTrackID }.distinctUntilChanged().collect { trackID ->
                 // The audio went on to the next chapter; a chapter opened or chosen here is shown already.
-                if (trackID != null && trackID != shownTrackID) showChapter(trackID)
+                if (!opening && trackID != null && trackID != shownTrackID) showChapter(trackID)
             }
         }
         viewModelScope.launch {
@@ -560,6 +563,7 @@ class ReaderViewModel @Inject constructor(
             loadTranscript(item, ReadingMode.FULL, null)
             return
         }
+        opening = true
         controller.open(
             BookPlaybackItem(
                 id = item.id,
@@ -569,6 +573,7 @@ class ReaderViewModel @Inject constructor(
                 lastPosition = item.lastPosition,
             ),
         )
+        opening = false
         // `open` closes the previous book, which drops the callback: it is installed after every open.
         controller.didFinishTrack = ::completeTrack
         controller.activeTrackID?.let { showChapter(it, restored = true) }
