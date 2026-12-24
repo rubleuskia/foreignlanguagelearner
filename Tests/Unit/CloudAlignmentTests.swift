@@ -56,6 +56,36 @@ final class CloudAlignmentTests: XCTestCase {
         XCTAssertEqual(model.draft.audio.count, 1)
         for file in staged { XCTAssertFalse(FileManager.default.fileExists(atPath: drafts.appending(path: file).path)) }
     }
+    /// R3-PAR-06: a title taken from the text file follows the next chosen file; a typed one stays.
+    @MainActor func testTheTitleFollowsTheTextFileUntilItIsTyped() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = root.appending(path: "Alpha.txt"), second = root.appending(path: "Beta.txt")
+        for url in [first, second] { try Data("A long book".utf8).write(to: url) }
+        let drafts = root.appending(path: "draft"), model = CloudAlignmentModel(directory: drafts)
+        await model.selectText(first)
+        XCTAssertEqual(model.draft.title, "Alpha")
+        // The file is replaced after the app was closed and opened again.
+        let reopened = CloudAlignmentModel(directory: drafts)
+        await reopened.selectText(second)
+        XCTAssertEqual(reopened.draft.title, "Beta")
+        reopened.draft.title = "My own title"
+        await reopened.selectText(first)
+        XCTAssertEqual(reopened.draft.title, "My own title")
+    }
+
+    /// R3-IOS1-03
+    func testADamagedEPUBIsExplainedInTheInterfaceLanguage() throws {
+        useInterfaceLanguage("ru")
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let epub = root.appending(path: "book.epub")
+        try Data("This is not an archive".utf8).write(to: epub)
+        XCTAssertThrowsError(try CloudAlignmentFiles.stage(epub, audio: false, directory: root)) {
+            XCTAssertEqual($0.localizedDescription, "Некорректный файл EPUB.")
+        }
+    }
+
     func testArchivesAreNotAcceptedAsAudio() throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }

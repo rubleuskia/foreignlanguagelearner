@@ -80,11 +80,15 @@ import Observation
             let directory = self.directory
             let name = try await Task.detached { try CloudAlignmentFiles.stage(url, audio: false, directory: directory) }.value
             let previous = self.draft.text
+            // A title taken from the previous file follows the new one; a typed title stays.
+            var title = SuggestedTitle(text: self.draft.title, suggestion: self.draft.textName.map(Self.title(ofFile:)) ?? "")
+            title.suggest(Self.title(ofFile: url.lastPathComponent))
+            self.draft.title = title.text
             self.draft.text = name; self.draft.textName = url.lastPathComponent
-            if self.draft.title.isEmpty { self.draft.title = url.deletingPathExtension().lastPathComponent }
             return [previous].compactMap { $0 }
         }
     }
+    private static func title(ofFile name: String) -> String { URL(filePath: name).deletingPathExtension().lastPathComponent }
     /// Runs a file selection that returns the staged copies it replaced.
     private func stage(_ select: () async throws -> [String]) async {
         guard !working, !locked else { return }

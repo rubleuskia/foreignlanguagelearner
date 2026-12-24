@@ -33,7 +33,7 @@ struct BookImportView: View {
     @State private var picking = false
     @State private var preview: BookImportService.Preview?
     @State private var selectedTranscript: String?
-    @State private var title = ""
+    @State private var title = SuggestedTitle()
     @State private var coverSelection = "cover-books"
     @State private var coverData: Data?
     private var archiveCoverURL: URL? {
@@ -112,7 +112,7 @@ struct BookImportView: View {
                     Section {
                         ForEach(Source.allCases) { value in
                             Button {
-                                audioURL = nil; textURL = nil; archiveURL = nil; title = ""
+                                audioURL = nil; textURL = nil; archiveURL = nil; title = SuggestedTitle()
                                 source = value; step = 1
                             } label: {
                                 Label {
@@ -154,7 +154,7 @@ struct BookImportView: View {
                         }
                     }
                     Section("Step 2 of 2 · Review book") {
-                        TextField("Title", text: $title).disabled(item != nil)
+                        TextField("Title", text: $title.text).disabled(item != nil)
                         Picker("Book language", selection: $language) {
                             ForEach(readingLanguages) { Text($0.name).tag($0.code) }
                         }.disabled(item != nil || value.isManifestPackage)
@@ -199,7 +199,7 @@ struct BookImportView: View {
                     Button(AppLanguage.text(item == nil ? "Add book" : "Save changes")) {
                         if replacing { confirming = true } else { commit() }
                     }
-                    .disabled(working || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    .disabled(working || title.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || (action == .text && selectedTranscript == nil && textURL == nil)
                               || (hasPreviewText && action != .audio && (wordPreview == nil || wordPreviewKey != previewKey || !vocabulary.ready)))
                     .buttonStyle(.borderedProminent).controlSize(.large)
@@ -274,13 +274,13 @@ struct BookImportView: View {
                     let url = FileManager.default.temporaryDirectory.appending(path: "cover-import-example.txt")
                     do {
                         try Data("A small story about reading books.".utf8).write(to: url)
-                        source = .text; textURL = url; title = "Cover import example"; language = "en"
+                        source = .text; textURL = url; title.text = "Cover import example"; language = "en"
                         checkFiles()
                     } catch { self.error = error.localizedDescription }
                 }
                 #endif
                 if let item, let action, step == 0 {
-                    expectedRevision = item.resourceRevision; title = item.title; language = item.sourceLanguageCode
+                    expectedRevision = item.resourceRevision; title.text = item.title; language = item.sourceLanguageCode
                     source = action == .text ? .text : .audio
                     step = 1
                     #if DEBUG
@@ -331,7 +331,7 @@ struct BookImportView: View {
                     let name = libraryBook?.metadata.coverName ?? "cover-books"
                     coverSelection = value.coverFilename == nil ? (BookCoverService.bundled.contains(name) ? name : "cover-books") : "archive"
                 }
-                if item == nil { if title.isEmpty { title = value.title }; if value.isManifestPackage { language = SourceLanguage.canonical(value.sourceLanguage) } }
+                if item == nil { title.suggest(value.title); if value.isManifestPackage { language = SourceLanguage.canonical(value.sourceLanguage) } }
                 if action == .synchronization && !value.isManifestPackage { throw BookManifestError.invalid("Synchronization requires a complete package with a manifest, text and audio.") }
                 step = 2
             } catch { self.error = error.localizedDescription }
@@ -358,7 +358,7 @@ struct BookImportView: View {
                     throw ReadingVocabularyError.changed
                 }
                 if item == nil { UserDefaults.standard.set(language, forKey: SourceLanguage.importKey) }
-                let prepared = try await service.prepare(preview, title: title, sourceLanguage: language,
+                let prepared = try await service.prepare(preview, title: title.text, sourceLanguage: language,
                     orderedTracks: preview.tracks, transcriptPath: selectedTranscript,
                     externalTranscript: nil,
                     coverData: item == nil && coverSelection == "custom" ? coverData : nil,
