@@ -144,6 +144,16 @@ internal static class BookApi
         account.Table.GrantReadWriteData(api);
         storage.Bucket.GrantRead(api, "books/*");
         storage.Bucket.GrantPut(api, "books/*");
+        // Account deletion (DELETE /v1/me): feedback, and every version of the person's files. The shared books/system/ files stay out of
+        // reach. The Cognito user is deleted with the person's own token, which needs no permission here.
+        api.AddEnvironment("FEEDBACK_TABLE", account.Feedback.TableName);
+        account.Feedback.Grant(api, "dynamodb:Query", "dynamodb:DeleteItem");
+        storage.Bucket.GrantDelete(api, "books/user-*");
+        api.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["s3:ListBucketVersions"], Resources = [storage.Bucket.BucketArn],
+            Conditions = new Dictionary<string, object> { ["StringLike"] = new Dictionary<string, object> { ["s3:prefix"] = "books/user-*" } },
+        }));
         return api;
     }
 }
@@ -322,6 +332,7 @@ internal static class BookRoutes
         (HttpMethod.GET, "/v1/book-alignments"), (HttpMethod.POST, "/v1/book-alignments"), (HttpMethod.GET, "/v1/book-alignments/{id}"),
         (HttpMethod.POST, "/v1/book-alignments/{id}/upload"), (HttpMethod.POST, "/v1/book-alignments/{id}/complete"),
         (HttpMethod.POST, "/v1/book-alignments/{id}/start"), (HttpMethod.GET, "/v1/book-alignments/{id}/result"),
+        (HttpMethod.DELETE, "/v1/me"),
     ];
 
     public static void Add(Construct scope, OperatorStack account, Function api)

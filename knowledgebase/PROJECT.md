@@ -103,7 +103,8 @@ Learners can use the app as a guest or sign in with Google (Settings → Account
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
 Signing out shows guest data; account data stays on the device. Guest data can move into a new account once per
 device after confirmation. Google identity is verified on the device only; there is no server account or sync
-for these profiles yet, and Sign in with Apple is future work. See [accounts](../docs/ACCOUNTS.md).
+for these profiles yet, and Sign in with Apple is future work. "Delete account" removes the sign-in, the
+person's server data (`DELETE /v1/me`) and the local profile. See [accounts](../docs/ACCOUNTS.md).
 
 ## Supported source-language workflow
 

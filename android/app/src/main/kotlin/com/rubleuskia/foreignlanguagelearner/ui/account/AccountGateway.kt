@@ -19,6 +19,9 @@ interface AccountGateway {
     /** Ends the cloud session: clears the stored tokens, then revokes the refresh token. */
     suspend fun signOut()
 
+    /** Deletes the account on the server, then the stored session; after a failure both stay. */
+    suspend fun deleteAccount()
+
     /** The stored session, or null when none is kept on this device (never signed in, signed out, refresh refused). */
     suspend fun credentials(): AccountCredentials?
 
@@ -41,6 +44,8 @@ class CognitoAccountGateway @Inject constructor(
     }
 
     override suspend fun signOut() = session.signOut()
+
+    override suspend fun deleteAccount() = session.deleteAccount()
 
     override suspend fun credentials(): AccountCredentials? = session.credentialsSnapshot()
 

@@ -25,6 +25,13 @@ internal static class BookFunctions
         {
             // Any signed-in user may import prepared catalog books and align own files, within the free places or Premium.
             var account = await AuthenticateAccount(request, cancellation);
+            // Served here because only this Lambda reaches the person's files; it works while alignment is switched off.
+            if (request.Route == "DELETE /v1/me")
+            {
+                await new AccountDeletion(Repository(), new FeedbackRepository(Dynamo, Required("FEEDBACK_TABLE")), S3, Required("BOOK_ALIGNMENT_BUCKET"))
+                    .Delete(account, () => Identity().DeleteUser(request, cancellation), cancellation);
+                return Respond(200, new AccountDeleted());
+            }
             var access = new CatalogBookAccess(account, Allowances());
             if ((Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") != "true")
                 throw new CloudException("ALIGNMENT_DISABLED", 503);

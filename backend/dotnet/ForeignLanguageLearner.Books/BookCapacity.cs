@@ -109,7 +109,7 @@ internal static class BookQueueSweep
         decision.Target == 0 && fleet.Tasks == 0 && demand is { Runnable: 0, Leased: 0 };
 
     /// <summary>
-    /// Deletes pointers to terminal jobs and releases every other message at once. A pointer to live work is left for the worker,
+    /// Deletes pointers to terminal jobs and to jobs of deleted accounts, and releases every other message at once. A pointer to live work is left for the worker,
     /// and a malformed one keeps counting receives until the redrive policy moves it to the dead-letter queue.
     /// </summary>
     public static async Task<int> Drain(IAmazonSQS sqs, string queue, BookRepository repository, CancellationToken cancellation)
@@ -141,7 +141,7 @@ internal static class BookQueueSweep
         try { pointer = BookQueueMessage.Read(body); }
         catch (System.Text.Json.JsonException) { return false; }
         if (pointer.Owner is not { } owner || !BookRepository.IsOwner(owner) || pointer.JobId is not { } id || !BookRepository.IsHash(id)) return false;
-        return (await repository.Find(owner, id, cancellation))?.Status.IsTerminal() == true;
+        return BookRepository.IsSettled(owner, await repository.Find(owner, id, cancellation));
     }
 }
 

@@ -89,6 +89,7 @@ internal sealed class OperatorStack : Stack
     public HttpApi Api { get; }
     public HttpJwtAuthorizer Authorizer { get; }
     public Table Table { get; }
+    public Table Feedback { get; }
     public Dictionary<string, string> Common { get; }
     public Topic Alarms { get; }
     /// <summary>Most book worker tasks at once (<see cref="OperatorOptions.BookWorkerLimit"/>).</summary>
@@ -140,13 +141,13 @@ internal sealed class OperatorStack : Stack
         var signIn = new OperatorSignIn(this, options);
         Table = OperatorStorage.Requests(this);
         var syncReports = OperatorStorage.SyncReports(this);
-        var feedback = OperatorStorage.Feedback(this);
+        Feedback = OperatorStorage.Feedback(this);
         var api = new OperatorHttpApi(this, signIn);
         (Api, Authorizer) = (api.Api, api.Authorizer);
         Common = OperatorEnvironment.Common(options, signIn, Table);
         var handler = new OperatorHandler(this, new OperatorHandlerProps
         {
-            Code = code, Environment = Common, Table = Table, SyncReports = syncReports, Feedback = feedback, Options = options,
+            Code = code, Environment = Common, Table = Table, SyncReports = syncReports, Feedback = Feedback, Options = options,
         });
         api.AddRoutes(handler.Function);
         Alarms = new OperatorMonitoring(this, handler, Api).Topic;

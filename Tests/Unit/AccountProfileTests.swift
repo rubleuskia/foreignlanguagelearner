@@ -49,6 +49,23 @@ final class ProfileStorageTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: device.path))
     }
 
+    func testDeletingAnAccountLeavesTheGuestAndOtherAccounts() throws {
+        let account = AccountProfile.google(subject: "s", email: nil, name: nil).id
+        let other = AccountProfile.google(subject: "o", email: nil, name: nil).id
+        for profile in ["guest", account, other] {
+            try write("db", ProfileStorage.url(.store, profile: profile, roots: roots))
+            try write("stats", ProfileStorage.url(.activity, profile: profile, roots: roots).appending(path: "statistics-v1.json"))
+        }
+        try ProfileStorage.delete(account, roots: roots)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: roots.applicationSupport(for: account).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: roots.caches(for: account).path))
+        for profile in ["guest", other] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: ProfileStorage.url(.store, profile: profile, roots: roots).path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: ProfileStorage.url(.activity, profile: profile, roots: roots).path))
+        }
+        XCTAssertNoThrow(try ProfileStorage.delete(account, roots: roots))
+    }
+
     func testGuestIsNeverMergedIntoAnAccountWithData() throws {
         let target = AccountProfile.google(subject: "s", email: nil, name: nil).id
         try write("guest", ProfileStorage.url(.store, profile: "guest", roots: roots))
