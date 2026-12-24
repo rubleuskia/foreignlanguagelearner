@@ -9,8 +9,10 @@ import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.tokens
 import com.rubleuskia.foreignlanguagelearner.network.account.MemoryAccountCredentialStore
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
+import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -230,5 +232,14 @@ class CloudAlignmentClientTest {
         assertEquals(PurchaseProblem.REJECTED, invalid.problem)
         // An outage is not a refusal: the purchase stays paid and is reported again.
         assertTrue(refusal(503, "GOOGLE_STATUS_UNAVAILABLE") is CloudAlignmentException)
+    }
+
+    /** Offline, the wizard shows the network text the UI localizes, not the socket exception's own words. */
+    @Test fun aDroppedConnectionIsReportedAsANetworkFailure() = runTest {
+        server.enqueue(json("{}").setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        val error = runCatching { client.status("job-1") }.exceptionOrNull()
+        assertTrue(error.toString(), error is CloudAlignmentException)
+        assertEquals(HttpFailure.NETWORK.name, (error as CloudAlignmentException).code)
+        assertEquals(HttpFailure.NETWORK.userMessage, error.message)
     }
 }

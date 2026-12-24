@@ -88,15 +88,15 @@ object CloudAlignmentFiles {
     private val AUDIO_RULES = SelectionRules(
         extensions = audioExtensions + "zip",
         limit = MAXIMUM_BYTES,
-        formatMessage = "Choose MP3, M4A, WAV or an audio ZIP.",
-        sizeMessage = "Audio or ZIP must be between 1 byte and 100 MB.",
+        formatMessage = Messages.AUDIO_FORMAT,
+        sizeMessage = Messages.AUDIO_SIZE,
     )
 
     private val TEXT_RULES = SelectionRules(
         extensions = textExtensions,
         limit = MAXIMUM_TEXT_BYTES,
-        formatMessage = "Choose UTF-8 TXT or EPUB.",
-        sizeMessage = "Book text must be between 1 byte and 10 MB.",
+        formatMessage = Messages.TEXT_FORMAT,
+        sizeMessage = Messages.TEXT_SIZE,
     )
 
     private fun validateStaged(extension: String, target: File) {
@@ -118,7 +118,7 @@ object CloudAlignmentFiles {
                 val read = input.read(buffer)
                 if (read < 0) break
                 count += read
-                if (count > limit) throw CloudAlignmentFilesException("File exceeds the size limit.")
+                if (count > limit) throw CloudAlignmentFilesException(Messages.FILE_TOO_LARGE)
                 output.write(buffer, 0, read)
             }
         }
@@ -127,7 +127,7 @@ object CloudAlignmentFiles {
 
     private fun validateText(file: File) {
         val text = BookManifestValidator.decodeUtf8(file.readBytes())
-        if (text == null || text.isBlank()) throw CloudAlignmentFilesException("Choose a nonempty UTF-8 TXT file.")
+        if (text == null || text.isBlank()) throw CloudAlignmentFilesException(Messages.EMPTY_TEXT)
     }
 
     private fun validateEpub(file: File) {
@@ -138,10 +138,10 @@ object CloudAlignmentFiles {
             if (entries.size > MAXIMUM_EPUB_ENTRIES || expanded > MAXIMUM_EPUB_EXPANDED_BYTES ||
                 mimetype == null || mimetype.size >= MAXIMUM_MIMETYPE_BYTES
             ) {
-                throw CloudAlignmentFilesException("Invalid EPUB file.")
+                throw CloudAlignmentFilesException(Messages.INVALID_EPUB)
             }
             val declared = archive.getInputStream(mimetype).use { it.readBytes() }.decodeToString().trim()
-            if (declared != EPUB_MIMETYPE) throw CloudAlignmentFilesException("Invalid EPUB file.")
+            if (declared != EPUB_MIMETYPE) throw CloudAlignmentFilesException(Messages.INVALID_EPUB)
         }
     }
 
@@ -152,7 +152,7 @@ object CloudAlignmentFiles {
     private fun audioEntries(archive: ZipFile): List<ZipArchiveEntry> {
         val entries = archive.entries.toList()
         if (entries.size > MAXIMUM_ZIP_ENTRIES || entries.sumOf { it.size.coerceAtLeast(0) } > MAXIMUM_ZIP_EXPANDED_BYTES) {
-            throw CloudAlignmentFilesException("Audio ZIP contains too many files or expands beyond 1 GB.")
+            throw CloudAlignmentFilesException(Messages.ZIP_TOO_LARGE)
         }
         val seen = HashSet<String>()
         val tracks = ArrayList<ZipArchiveEntry>()
@@ -163,12 +163,12 @@ object CloudAlignmentFiles {
             val components = path.split('/')
             if (components.any { it.startsWith(".") || it == "__MACOSX" }) continue
             if (path.substringAfterLast('.', "").lowercase(Locale.ROOT) !in audioExtensions) {
-                throw CloudAlignmentFilesException("Audio ZIP must contain only MP3, M4A or WAV tracks.")
+                throw CloudAlignmentFilesException(Messages.ZIP_WRONG_TRACKS)
             }
             tracks += entry
         }
         if (tracks.isEmpty() || tracks.size > MAXIMUM_TRACKS) {
-            throw CloudAlignmentFilesException("Choose a ZIP with 1–500 audio tracks.")
+            throw CloudAlignmentFilesException(Messages.ZIP_TRACK_COUNT)
         }
         return tracks.sortedWith(BookImportService.naturalPathOrder)
     }
@@ -177,12 +177,10 @@ object CloudAlignmentFiles {
         try {
             BookManifestValidator.validatePath(path)
         } catch (error: BookManifestException) {
-            throw CloudAlignmentFilesException(
-                "Audio ZIP contains unsafe or duplicate paths.",
-            ).apply { initCause(error) }
+            throw CloudAlignmentFilesException(Messages.ZIP_UNSAFE_PATHS).apply { initCause(error) }
         }
         if (entry.isUnixSymlink || !seen.add(BookManifestValidator.normalizedCollisionKey(path))) {
-            throw CloudAlignmentFilesException("Audio ZIP contains unsafe or duplicate paths.")
+            throw CloudAlignmentFilesException(Messages.ZIP_UNSAFE_PATHS)
         }
     }
 
@@ -213,11 +211,11 @@ object CloudAlignmentFiles {
                     zip.putArchiveEntry(ZipArchiveEntry(name))
                     File(temporary, name).inputStream().use { it.copyTo(zip, COPY_BUFFER) }
                     zip.closeArchiveEntry()
-                    if (zip.bytesWritten > MAXIMUM_BYTES) throw CloudAlignmentFilesException(TOO_LARGE)
+                    if (zip.bytesWritten > MAXIMUM_BYTES) throw CloudAlignmentFilesException(Messages.PACKAGE_TOO_LARGE)
                 }
             }
             val result = inspect(output)
-            if (result.bytes > MAXIMUM_BYTES) throw CloudAlignmentFilesException(TOO_LARGE)
+            if (result.bytes > MAXIMUM_BYTES) throw CloudAlignmentFilesException(Messages.PACKAGE_TOO_LARGE)
             val final = File(directory, PACKAGE_NAME)
             if (final.exists() && !final.delete()) throw IOException("Cannot replace $final")
             if (!output.renameTo(final)) {
@@ -254,7 +252,7 @@ object CloudAlignmentFiles {
                         }
                     }
                 }
-                if (crc.value != entry.crc) throw CloudAlignmentFilesException("Audio ZIP is damaged.")
+                if (crc.value != entry.crc) throw CloudAlignmentFilesException(Messages.ZIP_DAMAGED)
                 name
             }
         }
@@ -264,5 +262,25 @@ object CloudAlignmentFiles {
     @Throws(IOException::class)
     fun inspect(file: File): Package = Package(file.length(), file.inputStream().use { Sha256.hex(it) })
 
-    private const val TOO_LARGE = "The prepared ZIP exceeds 100 MB. Choose smaller files."
+    /** Every message a check can fail with: English iOS keys, which the UI localizes (`Localize.text`). */
+    object Messages {
+        const val AUDIO_FORMAT = "Choose MP3, M4A, WAV or an audio ZIP."
+        const val AUDIO_SIZE = "Audio or ZIP must be between 1 byte and 100 MB."
+        const val TEXT_FORMAT = "Choose UTF-8 TXT or EPUB."
+        const val TEXT_SIZE = "Book text must be between 1 byte and 10 MB."
+        const val FILE_TOO_LARGE = "File exceeds the size limit."
+        const val EMPTY_TEXT = "Choose a nonempty UTF-8 TXT file."
+        const val INVALID_EPUB = "Invalid EPUB file."
+        const val ZIP_TOO_LARGE = "Audio ZIP contains too many files or expands beyond 1 GB."
+        const val ZIP_UNSAFE_PATHS = "Audio ZIP contains unsafe or duplicate paths."
+        const val ZIP_WRONG_TRACKS = "Audio ZIP must contain only MP3, M4A or WAV tracks."
+        const val ZIP_TRACK_COUNT = "Choose a ZIP with 1–500 audio tracks."
+        const val ZIP_DAMAGED = "Audio ZIP is damaged."
+        const val PACKAGE_TOO_LARGE = "The prepared ZIP exceeds 100 MB. Choose smaller files."
+
+        val all: List<String> = listOf(
+            AUDIO_FORMAT, AUDIO_SIZE, TEXT_FORMAT, TEXT_SIZE, FILE_TOO_LARGE, EMPTY_TEXT, INVALID_EPUB,
+            ZIP_TOO_LARGE, ZIP_UNSAFE_PATHS, ZIP_WRONG_TRACKS, ZIP_TRACK_COUNT, ZIP_DAMAGED, PACKAGE_TOO_LARGE,
+        )
+    }
 }

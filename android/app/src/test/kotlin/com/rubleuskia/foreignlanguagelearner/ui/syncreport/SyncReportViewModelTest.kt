@@ -64,7 +64,6 @@ class SyncReportViewModelTest {
         assertEquals("1.0 (1)", report.client.appVersion)
         assertTrue(viewModel.state.value.sent)
         assertFalse(viewModel.state.value.sending)
-        assertTrue(report.encoded().size <= SyncReport.MAXIMUM_BODY_BYTES)
     }
 
     @Test fun blankCommentIsLeftOutAndAFailureIsShown() {

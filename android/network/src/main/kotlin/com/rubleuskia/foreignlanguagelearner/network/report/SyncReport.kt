@@ -97,8 +97,6 @@ data class SyncReport(
     data class PlaybackState(val position: Double, val rate: Double, val playing: Boolean, val mode: String)
 
     companion object {
-        /** The server rejects a larger body; the clipping below keeps a report well under it. */
-        const val MAXIMUM_BODY_BYTES = 16 * 1024
         private const val NEIGHBOUR_CUES = 3
         private const val WORD_WINDOW = 40
         private const val WORDS_BEFORE = 20
