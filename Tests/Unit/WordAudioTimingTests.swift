@@ -130,6 +130,35 @@ final class WordAudioTimingTests: XCTestCase {
         XCTAssertEqual(PhraseAudioTiming.range(for: selection, in: try aligned(2), duration: 8), 1...8)
     }
 
+    /// The last word and the last cue can end a hair past the end of the same file as this device measures it.
+    @MainActor func testTimesMeasuredOnAnotherDecoderAreClampedToTheFileHere() throws {
+        let duration = 4.999_6
+        let raw = TranscriptDocument(segments: [.init(start: 0, end: 5, text: "one two")])
+        func aligned(_ end: Double) throws -> TranscriptDocument {
+            try WordAudioTimingFile(schemaVersion: 1, trackID: "a", audioSHA256: audioHash,
+                textSHA256: BookTextNormalization.sha256("one two"), words: [
+                    .init(text: "one", start: 0, end: 1), .init(text: "two", start: 1, end: end)])
+                .applying(to: raw, trackID: "a", duration: duration)
+        }
+        let selection = NSRange(location: 0, length: (raw.text as NSString).length)
+        XCTAssertEqual(PhraseAudioTiming.range(for: selection, in: try aligned(5), duration: duration), 0...duration)
+        XCTAssertEqual(PhraseAudioTiming.range(for: selection, in: raw, duration: duration), 0...duration)
+        XCTAssertThrowsError(try aligned(5.2))
+        XCTAssertNil(PhraseAudioTiming.range(for: selection, in: raw, duration: 4.8))
+
+        let item = LearningItem(id: UUID(), title: "Story", mediaKind: "audio", mediaFilename: "a.m4a",
+            transcriptFilename: "a.srt", duration: duration, segments: [])
+        let entry = DictionaryEntry(text: "word", item: item, segmentIndex: nil, audioStart: 3, audioEnd: 4)
+        entry.phraseAudioStart = 2; entry.phraseAudioEnd = 5
+        entry.manualAudioStart = 3; entry.manualAudioEnd = 5
+        for (mode, start) in [(PhraseAudioMode.selection, 3.0), (.sentence, 1.5)] {
+            XCTAssertEqual(PhraseAudioSourceResolver.resolve(entry: entry, items: [item], mode: mode, fileExists: { _ in true })?.identity.range,
+                           start...duration)
+        }
+        entry.manualAudioEnd = 5.2
+        XCTAssertNil(PhraseAudioSourceResolver.resolve(entry: entry, items: [item], fileExists: { _ in true }))
+    }
+
     func testRejectsWrongTrackTextInvalidTimesAndMissingTokens() throws {
         let raw = TranscriptDocument(segments: [.init(start: 0, end: 4, text: "one two")])
         func file(track: String = "a", hash: String? = nil, words: [WordAudioTimingFile.Word]) -> WordAudioTimingFile {

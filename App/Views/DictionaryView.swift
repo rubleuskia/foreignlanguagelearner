@@ -478,6 +478,7 @@ struct DictionaryImportPreviewView: View {
     @Environment(\.modelContext) private var context
     @Environment(DictionaryTranslationCoordinator.self) private var coordinator
     @State var preview: DictionaryImportPreview
+    let onImported: () -> Void
     @State private var errorMessage: String?
 
     var body: some View {
@@ -543,6 +544,7 @@ struct DictionaryImportPreviewView: View {
             }
             try vocabulary.reload(context: context)
             pending.forEach { coordinator.enqueue($0, context: context) }
+            onImported()
             dismiss()
         } catch { errorMessage = error.localizedDescription }
     }

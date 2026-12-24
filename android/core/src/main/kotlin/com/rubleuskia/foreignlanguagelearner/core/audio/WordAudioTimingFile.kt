@@ -38,17 +38,18 @@ data class WordAudioTimingFile(
         }
         var previousEnd = 0.0
         val timings = words.zip(tokens).map { (word, token) ->
+            val end = DecodedDuration.clamped(word.end, duration)
             if (SwiftText.nfc(word.text) != SwiftText.nfc(token.substring(document.text)) ||
                 !word.start.isFinite() || !word.end.isFinite() || word.start < 0 ||
-                word.end < word.start || word.start + MONOTONIC_TOLERANCE < previousEnd || word.end > duration
+                word.end < word.start || word.start + MONOTONIC_TOLERANCE < previousEnd || end == null
             ) {
                 throw BookManifestException(LocalizableMessage("Invalid word timing in track %@.", trackID))
             }
             previousEnd = word.end
             TranscriptWordTiming(
                 range = token,
-                start = word.start,
-                end = word.end,
+                start = minOf(word.start, end),
+                end = end,
                 isSpoken = SwiftText.containsAlphanumeric(word.text),
             )
         }

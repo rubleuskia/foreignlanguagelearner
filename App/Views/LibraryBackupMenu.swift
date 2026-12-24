@@ -11,7 +11,10 @@ struct LibraryBackupMenu: View {
     @State private var legacyMode: DictionaryImportMode = .restore
     @State private var libraryPreview: LibraryBackupPreview?
     @State private var dictionaryPreview: DictionaryImportPreview?
-    @State private var errorMessage: String?
+    /// An error, or what the last import did.
+    @State private var message: String?
+    /// Set by a preview that finished its import and shown once its sheet is gone: a sheet covers the alert.
+    @State private var completion: String?
     @State private var preparing = false
 
     /// `library-backup-<date>.json`, dated by the learner's calendar day rather than UTC's.
@@ -20,19 +23,33 @@ struct LibraryBackupMenu: View {
         return "library-backup-\(day).json"
     }
 
+    /// The date of a backup in the interface language, which can differ from the language of the phone.
+    static func previewDate(_ date: Date, language: String = AppLanguage.current, timeZone: TimeZone = .current) -> String {
+        date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: language), timeZone: timeZone))
+    }
+
     var body: some View {
         menu
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json,
                       defaultFilename: Self.exportFilename(on: .now, in: .current)) { result in
-            if case .failure(let error) = result { errorMessage = error.localizedDescription }
+            if case .failure = result { message = "Cannot write the backup." }
             exportFile = nil
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in readImport(result) }
-        .sheet(item: $libraryPreview) { LibraryBackupPreviewView(preview: $0) }
-        .sheet(item: $dictionaryPreview) { DictionaryImportPreviewView(preview: $0) }
-        .alert("Library backup", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK") { errorMessage = nil }
-        } message: { Text(AppLanguage.text(errorMessage ?? "")) }
+        .sheet(item: $libraryPreview, onDismiss: showCompletion) {
+            LibraryBackupPreviewView(preview: $0) { completion = "Library restored." }
+        }
+        .sheet(item: $dictionaryPreview, onDismiss: showCompletion) {
+            DictionaryImportPreviewView(preview: $0) { completion = "Dictionary imported." }
+        }
+        .alert("Library backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK") { message = nil }
+        } message: { Text(AppLanguage.text(message ?? "")) }
+    }
+
+    private func showCompletion() {
+        message = completion
+        completion = nil
     }
 
     /// The menu stays in place while a backup is prepared (presentations are attached to it); only its icon
@@ -64,14 +81,14 @@ struct LibraryBackupMenu: View {
 
     private func export() {
         guard !preparing else { return }
-        guard vocabulary.ready else { errorMessage = ReadingVocabularyError.notReady.localizedDescription; return }
+        guard vocabulary.ready else { message = ReadingVocabularyError.notReady.localizedDescription; return }
         preparing = true
         Task {
             defer { preparing = false }
             do {
                 exportFile = try await LibraryBackupService.exportInBackground(context: context)
                 exporting = true
-            } catch { errorMessage = error.localizedDescription }
+            } catch { message = error.localizedDescription }
         }
     }
 
@@ -81,13 +98,9 @@ struct LibraryBackupMenu: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             guard vocabulary.ready else { throw ReadingVocabularyError.notReady }
-            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard size <= LibraryBackupService.maximumBytes else {
-                throw LibraryBackupError.invalid("Library backup exceeds 128 MiB.")
-            }
-            let data = try Data(contentsOf: url, options: .mappedIfSafe)
-            let header = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            if header?["format"] as? String == LibraryBackupService.format {
+            let data = try Self.read(url)
+            let header = try Self.header(data)
+            if header["format"] as? String == LibraryBackupService.format {
                 libraryPreview = try LibraryBackupService.preview(LibraryBackupService.decode(data), context: context)
             } else {
                 let document = try DictionaryTransferService.decode(data)
@@ -96,7 +109,27 @@ struct LibraryBackupMenu: View {
                     existingVocabulary: try ReadingKnowledge.words(context: context))
             }
         } catch CocoaError.userCancelled { }
-        catch { errorMessage = error.localizedDescription }
+        catch { message = error.localizedDescription }
+    }
+
+    static func read(_ url: URL) throws -> Data {
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+            throw LibraryBackupError.invalid("Cannot read the backup.")
+        }
+        guard size <= LibraryBackupService.maximumBytes else {
+            throw LibraryBackupError.invalid("Library backup exceeds 128 MiB.")
+        }
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+            throw LibraryBackupError.invalid("Cannot read the backup.")
+        }
+        return data
+    }
+
+    static func header(_ data: Data) throws -> [String: Any] {
+        guard let header = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw LibraryBackupError.invalid("Unsupported library backup format or version.")
+        }
+        return header
     }
 }
 
@@ -106,13 +139,14 @@ private struct LibraryBackupPreviewView: View {
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @Environment(DictionaryTranslationCoordinator.self) private var coordinator
     @State var preview: LibraryBackupPreview
+    let onRestored: () -> Void
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Restore library") {
-                    LabeledContent("Backup date", value: preview.document.exportedAt.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent("Backup date", value: LibraryBackupMenu.previewDate(preview.document.exportedAt))
                     LabeledContent("Matched books", value: "\(preview.matches.count) / \(preview.document.books.count)")
                     LabeledContent("Dictionary entries", value: "\(preview.dictionary.entries.count)")
                     LabeledContent("Studied reading words", value: "\(preview.dictionary.readingVocabulary?.words.count ?? 0)")
@@ -163,6 +197,7 @@ private struct LibraryBackupPreviewView: View {
             let pending = try LibraryBackupService.restore(preview, context: context)
             try vocabulary.reload(context: context)
             pending.forEach { coordinator.enqueue($0, context: context) }
+            onRestored()
             dismiss()
         } catch { errorMessage = error.localizedDescription }
     }

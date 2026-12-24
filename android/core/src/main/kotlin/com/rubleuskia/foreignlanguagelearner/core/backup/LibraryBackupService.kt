@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.core.backup
 
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
+import com.rubleuskia.foreignlanguagelearner.core.audio.DecodedDuration
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
 import com.rubleuskia.foreignlanguagelearner.core.book.BookTextNormalization
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
@@ -11,12 +12,14 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPla
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferDocument
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferService
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
+import com.rubleuskia.foreignlanguagelearner.core.json.roundedToMilliseconds
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundCheckpoint
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundState
 import com.rubleuskia.foreignlanguagelearner.core.library.BookCovers
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.PreferenceStore
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
@@ -24,10 +27,13 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 import java.util.UUID
+import kotlin.math.abs
 
-class LibraryBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class LibraryBackupException(val text: LocalizableMessage, cause: Throwable? = null) :
+    Exception(text.toString(), cause) {
+    constructor(key: String, cause: Throwable? = null) : this(LocalizableMessage(key), cause)
+}
 
 /** What identifies a book across reimports: its text form and the ordered audio layout, never its title or id. */
 data class BookIdentity(
@@ -79,7 +85,7 @@ data class LibraryBackupPreview(
     val document: LibraryBackupDocument,
     val dictionary: DictionaryTransferDocument,
     val matches: Map<UUID, UUID>,
-    val issues: List<String>,
+    val issues: List<LocalizableMessage>,
 ) {
     val canRestore: Boolean get() = issues.isEmpty()
 }
@@ -237,9 +243,9 @@ object LibraryBackupService {
         val document = try {
             SwiftJson.decode(LibraryBackupDocument.serializer(), data)
         } catch (error: SerializationException) {
-            throw LibraryBackupException("Unreadable library backup: ${error.message}", error)
+            throw LibraryBackupException("Unreadable library backup.", error)
         } catch (error: IllegalArgumentException) {
-            throw LibraryBackupException("Unreadable library backup: ${error.message}", error)
+            throw LibraryBackupException("Unreadable library backup.", error)
         }
         if (document.format != LibraryBackupDocument.FORMAT || document.schemaVersion != LibraryBackupDocument.SCHEMA_VERSION) {
             throw LibraryBackupException("Unsupported library backup format or version.")
@@ -279,11 +285,11 @@ object LibraryBackupService {
             if (!valid) throw LibraryBackupException("Invalid activity history.")
         }
         for (record in document.wordExplanations) {
-            if (!validHash(record.key)) throw LibraryBackupException("Invalid word explanation key.")
+            if (!validHash(record.key)) throw LibraryBackupException("Invalid word explanation in the backup.")
             try {
                 record.value.validated()
             } catch (error: ContextAnalysisException) {
-                throw LibraryBackupException("Invalid word explanation: ${record.key}.", error)
+                throw LibraryBackupException("Invalid word explanation in the backup.", error)
             }
         }
         // Checkpoints are disposable; invalid or mixed-language legacy rounds are dropped on restore.
@@ -293,7 +299,9 @@ object LibraryBackupService {
             )
         }
         for (book in document.books) {
-            if (!validBook(book)) throw LibraryBackupException("Invalid book progress: ${book.title}.")
+            if (!validBook(book)) {
+                throw LibraryBackupException(LocalizableMessage("Invalid book progress: %@", book.title))
+            }
         }
         return document
     }
@@ -318,7 +326,7 @@ object LibraryBackupService {
     fun preview(document: LibraryBackupDocument, books: List<LocalBook>, entries: List<DictionaryEntryRecord>): LibraryBackupPreview {
         val indexed = books.filter { it.fingerprint != null }.groupBy { it.fingerprint!! }
         val matches = LinkedHashMap<UUID, UUID>()
-        val issues = ArrayList<String>()
+        val issues = ArrayList<LocalizableMessage>()
         val used = HashSet<UUID>()
         for (book in document.books) {
             val candidates = (indexed[book.fingerprint] ?: emptyList()).filter {
@@ -326,15 +334,16 @@ object LibraryBackupService {
             }
             val match = candidates.firstOrNull { it.id == book.id } ?: candidates.singleOrNull()
             if (match == null || !used.add(match.id)) {
-                val reason = if (candidates.isEmpty()) "import this book first" else "multiple copies; keep one matching copy"
-                issues.add("${book.title}: $reason")
+                val key = if (candidates.isEmpty()) {
+                    "%@: import this book first"
+                } else {
+                    "%@: multiple copies; keep one matching copy"
+                }
+                issues.add(LocalizableMessage(key, book.title))
                 continue
             }
-            val edition = book.lastPosition <= match.duration && book.tracks.map { it.id } == match.tracks.map { it.id } &&
-                book.tracks.all { saved -> match.tracks.any { it.id == saved.id && saved.lastPosition <= it.duration } } &&
-                book.parts.all { it.end <= match.duration }
-            if (!edition) {
-                issues.add("${book.title}: saved positions do not match this edition")
+            if (aligned(book, match) == null) {
+                issues.add(LocalizableMessage("%@: saved positions do not match this edition", book.title))
                 continue
             }
             matches[book.id] = match.id
@@ -346,15 +355,76 @@ object LibraryBackupService {
             val conflict = candidates.size != 1 || candidates.any {
                 it.text != entry.text || it.sourceLanguageCode != entry.sourceLanguage || it.targetLanguageCode != entry.targetLanguage
             }
-            if (conflict) issues.add("Conflicting dictionary identity: ${entry.text}")
+            if (conflict) issues.add(LocalizableMessage("Conflicting dictionary identity: %@", entry.text))
         }
         return LibraryBackupPreview(document, dictionary, matches, issues)
     }
 
     /**
+     * The saved positions in terms of the durations this device decoded ([DecodedDuration]), or null when they belong
+     * to other audio. A position past the end becomes the end, and a finished chapter stays finished: its position is
+     * the end of the file here, whichever platform measured the longer file.
+     */
+    fun aligned(book: LibraryBackupDocument.Book, local: LocalBook): LibraryBackupDocument.Book? {
+        if (book.tracks.map { it.id } != local.tracks.map { it.id }) return null
+        val tracks = book.tracks.zip(local.tracks) { saved, track ->
+            saved.copy(lastPosition = alignedPosition(saved, track.duration) ?: return null)
+        }
+        return book.copy(
+            lastPosition = alignedPosition(book, tracks, local) ?: return null,
+            tracks = tracks,
+            parts = book.parts.mapIndexed { index, part ->
+                aligned(part, isLast = index == book.parts.lastIndex, duration = local.duration) ?: return null
+            },
+        )
+    }
+
+    private fun alignedPosition(saved: LibraryBackupDocument.Track, duration: Double): Double? {
+        val finished = saved.isCompleted && saved.lastPosition >= duration - DecodedDuration.TOLERANCE_SECONDS
+        val position = DecodedDuration.clamped(saved.lastPosition, duration)
+        return if (finished && position != null) duration else position
+    }
+
+    /**
+     * The position on the timeline of the whole book: the position in the last track after the tracks before it. Both
+     * the sum and its error grow with every track, so it is added up again from the durations here; a position that is
+     * not such a sum is kept.
+     */
+    private fun alignedPosition(
+        book: LibraryBackupDocument.Book,
+        tracks: List<LibraryBackupDocument.Track>,
+        local: LocalBook,
+    ): Double? {
+        val tolerance = DecodedDuration.TOLERANCE_SECONDS * maxOf(1, tracks.size)
+        val position = DecodedDuration.clamped(book.lastPosition, local.duration, tolerance) ?: return null
+        val index = tracks.indexOfFirst { it.id == book.lastTrackID }
+        if (index < 0) return position
+        val sum = local.tracks.take(index).fold(0.0) { offset, track -> offset + track.duration } + tracks[index].lastPosition
+        return if (abs(sum - book.lastPosition) <= tolerance) minOf(sum, local.duration) else position
+    }
+
+    /** The last part ends where the file ends; the boundaries between parts are cue times and stay. */
+    private fun aligned(part: LearningPart, isLast: Boolean, duration: Double): LearningPart? {
+        val clamped = DecodedDuration.clamped(part.end, duration) ?: return null
+        val end = if (isLast && part.end >= duration - DecodedDuration.TOLERANCE_SECONDS) duration else clamped
+        if (end <= part.start) return part
+        val position = if (part.lastPosition == part.end) end else minOf(part.lastPosition, end)
+        return part.copy(end = end, lastPosition = position)
+    }
+
+    /**
+     * What makes an activity event the same event: everything but `reverted` and, for time events, the seconds.
+     * The date counts at the precision of the file and of the Room column.
+     */
+    private fun activityIdentity(record: ActivityRecord): ActivityRecord = record.copy(
+        reverted = false,
+        date = record.date.roundedToMilliseconds(),
+        seconds = if (record.kind == ActivityRecord.KIND_TIME) 0.0 else record.seconds,
+    )
+
+    /**
      * Revalidates the portable data against the current library, then plans every write. Activity records with the
-     * same id must describe the same event: both platforms compare them at millisecond precision, the precision of
-     * the Room column, so a backup with fractional-second dates restores more than once.
+     * same id must describe the same event ([activityIdentity]).
      */
     fun restore(preview: LibraryBackupPreview, state: LibraryState, now: Instant = Instant.now()): LibraryRestorePlan {
         val document = decode(encode(preview.document))
@@ -365,13 +435,9 @@ object LibraryBackupService {
         val existingActivity = state.activity.associateBy { it.id }
         for (incoming in document.activity ?: emptyList()) {
             val existing = existingActivity[incoming.id] ?: continue
-            var left = existing.copy(reverted = false, date = existing.date.truncatedTo(ChronoUnit.MILLIS))
-            var right = incoming.copy(reverted = false, date = incoming.date.truncatedTo(ChronoUnit.MILLIS))
-            if (existing.kind == ActivityRecord.KIND_TIME) {
-                left = left.copy(seconds = 0.0)
-                right = right.copy(seconds = 0.0)
+            if (activityIdentity(existing) != activityIdentity(incoming)) {
+                throw LibraryBackupException("Conflicting activity identity.")
             }
-            if (left != right) throw LibraryBackupException("Conflicting activity identity.")
         }
         val dictionaryPreview = DictionaryTransferService.preview(
             fresh.dictionary,
@@ -412,9 +478,10 @@ object LibraryBackupService {
             if (merged != local) updates.add(merged)
         }
         val books = LinkedHashMap<UUID, LibraryBackupDocument.Book>()
+        val localBooks = state.books.associateBy { it.id }
         for (book in document.books) {
-            val localID = fresh.matches[book.id] ?: continue
-            books[localID] = book
+            val local = localBooks[fresh.matches[book.id]] ?: continue
+            books[local.id] = aligned(book, local) ?: continue
         }
         return LibraryRestorePlan(
             dictionary = relinked,
