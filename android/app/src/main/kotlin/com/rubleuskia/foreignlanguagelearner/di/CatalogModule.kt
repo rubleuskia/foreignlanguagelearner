@@ -1,8 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
@@ -10,10 +12,12 @@ import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowser
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowsing
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogPolling
 import com.rubleuskia.foreignlanguagelearner.cloud.ClientCloudAlignmentRemote
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.data.backup.BackupClient
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponent
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScoped
@@ -129,12 +133,25 @@ class ProfileCatalogServices @Inject constructor(private val manager: ProfileSco
  * catalog view model and kept for the process; a profile opened later is polled from its next foreground tick.
  */
 @Singleton
-class CatalogPoller @Inject constructor(private val manager: ProfileScopeManager) : DefaultLifecycleObserver {
+class CatalogPoller internal constructor(
+    private val model: () -> CatalogPolling?,
+    lifecycle: Lifecycle,
+) : DefaultLifecycleObserver {
+    /**
+     * `CatalogService.poll` runs from the first frame on iOS, not from the first visit to the catalog: the main
+     * activity injects the poller, which follows the process lifecycle from then on.
+     */
+    @Inject
+    constructor(manager: ProfileScopeManager) : this(
+        { manager.active.value?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java).catalog() } },
+        ProcessLifecycleOwner.get().lifecycle,
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
 
     init {
-        val register = Runnable { ProcessLifecycleOwner.get().lifecycle.addObserver(this) }
+        val register = Runnable { lifecycle.addObserver(this) }
         if (Looper.myLooper() == Looper.getMainLooper()) {
             register.run()
         } else {
@@ -144,17 +161,14 @@ class CatalogPoller @Inject constructor(private val manager: ProfileScopeManager
         }
     }
 
-    /** Nothing to do beyond construction; the call documents why a view model holds the poller. */
+    /** Nothing to do beyond construction; the call documents why the activity holds the poller. */
     fun ensureStarted() = Unit
-
-    private val model: CatalogModel?
-        get() = manager.active.value?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java).catalog() }
 
     override fun onStart(owner: LifecycleOwner) {
         job?.cancel()
         job = scope.launch {
             while (true) {
-                model?.poll()
+                model()?.poll()
                 delay(POLL_INTERVAL_MILLIS)
             }
         }
@@ -163,7 +177,7 @@ class CatalogPoller @Inject constructor(private val manager: ProfileScopeManager
     override fun onStop(owner: LifecycleOwner) {
         job?.cancel()
         job = null
-        model?.suspendAutomaticDownloads()
+        model()?.suspendAutomaticDownloads()
     }
 
     companion object {
@@ -177,6 +191,14 @@ object SyncReportModule {
     @Provides
     @Singleton
     fun syncReportSender(service: SyncReportService): SyncReportSender = SyncReportSender(service::send)
+
+    /** `LibraryBackupService.export` on iOS records "version (build)" and the OS version in the dictionary document. */
+    @Provides
+    @Singleton
+    fun backupClient(): BackupClient = BackupClient(
+        appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        operatingSystem = "Android ${Build.VERSION.RELEASE ?: "unknown"}",
+    )
 
     /** `SyncReport.currentClient`: the app version of this build, the OS, the device and the locale. */
     @Provides

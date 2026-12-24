@@ -8,7 +8,6 @@ import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogState
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
-import com.rubleuskia.foreignlanguagelearner.di.CatalogPoller
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -66,10 +65,7 @@ data class CatalogUiState(
 
 /** The catalog screens over the profile's [CatalogModel]; one instance per screen, the model is shared. */
 @HiltViewModel
-class CatalogViewModel @Inject constructor(
-    private val services: CatalogServices,
-    poller: CatalogPoller,
-) : ViewModel() {
+class CatalogViewModel @Inject constructor(private val services: CatalogServices) : ViewModel() {
     private val model: CatalogModel get() = services.entry.catalog()
     private val filter = MutableStateFlow(CatalogUiState())
 
@@ -86,7 +82,6 @@ class CatalogViewModel @Inject constructor(
     )
 
     init {
-        poller.ensureStarted()
         reload(force = false)
     }
 

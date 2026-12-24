@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
+import com.rubleuskia.foreignlanguagelearner.di.CatalogPoller
 import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
 import com.rubleuskia.foreignlanguagelearner.library.LibraryStartup
 import com.rubleuskia.foreignlanguagelearner.locale.InterfaceLocale
@@ -31,6 +32,10 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var youtubeLinks: YouTubeIncomingLinks
 
+    /** Catalog polling follows the process lifecycle from the first launch, as `CatalogService` on iOS. */
+    @Inject
+    lateinit var catalogPoller: CatalogPoller
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -46,6 +51,7 @@ class MainActivity : AppCompatActivity() {
         // A recreated activity (locale change, rotation) keeps the data the test already acted on: seed on a fresh launch only.
         if (savedInstanceState == null) seedFixtures()
         libraryStartup.start()
+        catalogPoller.ensureStarted()
         // A YouTube link shared to the app or opened with it goes to the import screen (the share-intent path).
         if (savedInstanceState == null) youtubeLinks.accept(intent)
         setContent {

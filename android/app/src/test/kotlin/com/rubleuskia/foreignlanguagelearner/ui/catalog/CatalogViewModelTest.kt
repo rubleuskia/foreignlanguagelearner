@@ -10,13 +10,11 @@ import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
-import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
-import com.rubleuskia.foreignlanguagelearner.di.CatalogPoller
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
@@ -40,7 +38,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.util.UUID
-import javax.inject.Provider
 
 /** The catalog view model over the model, an in-memory library and a fake browser: filters and "Open book". */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -89,7 +86,7 @@ class CatalogViewModelTest {
 
     @Test
     fun loadsOnCreationFiltersBySearchAndGenreAndFindsTheLibraryBook() = runBlocking {
-        val viewModel = CatalogViewModel(services, CatalogPoller(ProfileScopeManager(Provider { error("unused") })))
+        val viewModel = CatalogViewModel(services)
         val loaded = viewModel.await { it.catalog.books.size == 3 }
         assertEquals(listOf("maly-ksiaze", "lalka", "ballady"), loaded.filtered.map { it.id })
         assertEquals(listOf(null), browser.cursors)
