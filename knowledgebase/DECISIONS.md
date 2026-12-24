@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-24 — [Listening practice is withdrawn from the interface until it is redesigned](decisions/2026-12-24-listening-practice-is-withdrawn-from-the-interface-until-it-is-redesigned.md)
 - 2026-12-24 — [The backup fingerprint identifies a book's audio by file size, not by decoded duration](decisions/2026-12-24-backup-fingerprint-identifies-audio-by-file-size-not-decoded-duration.md)
 - 2026-12-24 — [Backup identity of activity events is compared at millisecond precision on both platforms](decisions/2026-12-24-activity-events-are-the-same-event-at-millisecond-precision.md)
 - 2026-12-23 — [Google Play purchases follow the App Store rules; the backend acknowledges them](decisions/2026-12-23-google-play-purchases-follow-the-app-store-rules.md)

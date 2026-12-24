@@ -46,6 +46,8 @@ Whole sentences support up to 1400 UTF-16 units (2800 for results); the
 [parallel text specification](../docs/PARALLEL_TEXT.md) is authoritative, the earlier
 [automatic translation specification](../docs/AUTO_TRANSLATION_REQUIREMENTS.md) describes the original behaviour.
 
+A synchronized chapter reopens on the page left: iOS saves the page per chapter (`LearningTrack.readingCharacterOffset`), Android derives it from the saved audio position.
+
 Native page transitions retain neighboring pages throughout swipes. Timed audio phrases stay whole on one page; an oversized phrase has its own vertically scrollable page. Follow audio is available in the fixed bottom reader footer.
 
 Both readers present book pages with horizontal page turns and text wrapped to the viewport. Timed subtitle breaks are reflowed into continuous prose; untimed text preserves paragraphs. Font and viewport changes repaginate around the current reading position, and audio following selects the active cue's page.
@@ -258,7 +260,8 @@ pagination, vertical transcript, selection) and `app` (the Compose screens, view
 Shared with iOS, byte for byte: the data model and the portable formats (book package, dictionary JSON v3, library
 backup, the `index-v1.sqlite` schema), the profile folder layout, the backend routes and the request bodies, the
 Cognito client and callback `fll://operator/callback` with the same Google account, the user-visible strings
-(generated from the iOS localizations by `tools/android-strings/`, so iOS stays the single source of text), the six
+(generated from the iOS localizations, plural forms included, by `tools/android-strings/`, so iOS stays the single source
+of text), the six
 bundled covers and `Shared/YouTubeCapture.js` (copied at build time), the free built-in book and the tour, the same
 three interface languages with Russian by default, and the same hidden Exams domain (no Exams tab).
 

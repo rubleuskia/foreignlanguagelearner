@@ -55,7 +55,7 @@ Acceptance: new algorithms/formats have representative success and failure fixtu
 
 ## Android UI-test parity with the iOS user journeys (deferred 2026-12-24)
 
-The parity check of the QA session of 2026-12-23 (`docs/QA_REPORT_2026-12-23.md` in the QA worktree, PAR-18) counted
+The parity check of the QA session of 2026-12-23 (`docs/QA_REPORT_2026-12-23.md`, PAR-18) counted
 51 of the 74 iOS UI scenarios in `Tests/UI` without an Android counterpart in `android/app/src/androidTest`, and 24 of
 the 29 iOS UI fixtures (`App/Services/*UIFixture.swift`) without an Android fixture (`fixtures/UiTestFixtures.kt`).
 The instrumented tests also do not run in CI (`.github/workflows/ci.yml` runs the JVM tests only; the decision
@@ -64,8 +64,7 @@ The instrumented tests also do not run in CI (`.github/workflows/ci.yml` runs th
 Scenarios without an Android test that matter most: automatic translation feeding the dictionary, switching the
 layout while keeping the place, swiping while paused, the chapter list during playback, ▶ in the Explain sheet, the
 boundary editor (three scenarios), editing a translation in the round, card → chapter, the cover at import, the book
-limit, Premium, both pickers, the contextual translation in the round, the word breakdown and the phrase-audio
-update. Port them with the same fixtures and test tags as iOS, and decide whether the Gradle managed device
+limit, Premium, both pickers and the contextual translation in the round and the word breakdown. Port them with the same fixtures and test tags as iOS, and decide whether the Gradle managed device
 (`:app:pixel7Api35DebugAndroidTest`) is stable enough for CI.
 
 Acceptance: every iOS UI scenario has an Android test or a written reason why it does not apply; the fixtures are
