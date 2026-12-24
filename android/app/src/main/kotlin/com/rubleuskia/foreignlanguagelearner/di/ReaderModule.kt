@@ -7,6 +7,8 @@ import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackControllerFactory
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
@@ -45,12 +47,14 @@ abstract class ReaderModule {
     companion object {
         @Provides
         @Singleton
+        @Suppress("LongParameterList")
         fun environment(
             profile: ProfileServices,
             translation: TranslationServices,
             progress: ReadingProgressStore,
             questions: SentenceQuestionGateway,
             settings: DeviceSettings,
+            session: AccountSession,
         ): ReaderEnvironment =
             object : ReaderEnvironment {
                 override val repository: LibraryRepository get() = profile.entry.libraryRepository()
@@ -62,6 +66,12 @@ abstract class ReaderModule {
                 override val wordTimings: WordTimingUpdateService get() = profile.entry.wordTimingUpdates()
                 override val io: CoroutineDispatcher get() = Dispatchers.IO
                 override val computation: CoroutineDispatcher get() = Dispatchers.Default
+
+                override suspend fun reportsSync(): Boolean = try {
+                    session.isOperator()
+                } catch (_: AccountSessionException) {
+                    false
+                }
 
                 override fun bookDirectory(itemID: UUID): File = profile.entry.libraryPaths().bookDirectory(itemID)
             }

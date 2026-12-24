@@ -256,7 +256,7 @@ private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFil
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (state.mode == ReadingMode.TRACK && state.activeTrackTimed) {
+            if (state.reportsSync && state.mode == ReadingMode.TRACK && state.activeTrackTimed) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.report_a_sync_issue)) },
                     onClick = {

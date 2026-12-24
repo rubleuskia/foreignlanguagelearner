@@ -85,8 +85,8 @@ enum TourStep: String, CaseIterable {
 
     var isAllowed: Bool {
         let enabled = defaults.object(forKey: OnboardingPreferences.enabledKey) as? Bool ?? true
-        let testAllowed = !ProcessInfo.processInfo.arguments.contains("--uitesting")
-            || ProcessInfo.processInfo.arguments.contains("--onboarding-fixture")
+        let testAllowed = !LaunchArguments.contains("--uitesting")
+            || LaunchArguments.contains("--onboarding-fixture")
         return enabled && !defaults.bool(forKey: OnboardingPreferences.skippedKey) && testAllowed
     }
 

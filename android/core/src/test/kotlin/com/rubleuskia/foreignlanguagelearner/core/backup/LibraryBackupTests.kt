@@ -276,7 +276,8 @@ class LibraryBackupTests {
 
         plan.applyPreferences(targetPreferences)
         assertEquals(round, LearningRoundCheckpoint.load(targetPreferences))
-        assertTrue(ContextAnalysisSettings.isCloudAnalysisEnabled(targetPreferences))
+        // Consent does not travel in a backup.
+        assertFalse(ContextAnalysisSettings.isCloudAnalysisEnabled(targetPreferences))
         assertEquals("en", targetPreferences.string(AppLanguage.KEY))
         assertEquals(12.5, LearningCooldown.hours(1, targetPreferences))
 
@@ -385,7 +386,7 @@ class LibraryBackupTests {
             .with("wordPrompt", JsonPrimitive("Old word prompt"))
             .with("cloudEnabled", JsonPrimitive(true))
         val document = LibraryBackupService.decode(JsonMutation.bytes(root.with("settings", older)))
-        assertTrue(document.settings.cloudEnabled)
+        assertEquals(3, document.settings.cooldowns.size)
     }
 
     @Test

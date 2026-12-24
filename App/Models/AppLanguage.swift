@@ -13,8 +13,8 @@ enum AppLanguage {
 
     /// The language the interface shows for a stored preference. UI tests run in English unless they ask for Russian.
     static func effective(_ stored: String?) -> String {
-        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-           !ProcessInfo.processInfo.arguments.contains("--test-russian-ui") {
+        if LaunchArguments.contains("--uitesting"),
+           !LaunchArguments.contains("--test-russian-ui") {
             return "en"
         }
         return resolved(stored)

@@ -64,8 +64,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   Connect record, certificates, profiles and the API key; configure the `app-store` GitHub environment.
   See [releasing](RELEASING.md).
 - [ ] Replace the placeholder app icon and verify on a physical device.
-- [ ] App Store metadata, screenshots, privacy disclosures (privacy nutrition label), age rating and
-  export compliance. See [releasing](RELEASING.md#publish).
+- [ ] **Fill the App Store privacy answers from `App/PrivacyInfo.xcprivacy`:** email, name, user ID, purchase history, other user content
+  (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback) and other diagnostic data
+  (operators' sync reports), all linked to the user, for app functionality, no tracking. Why: the answers and the manifest must agree. A new kind
+  of data sent from the device changes both.
+- [ ] App Store metadata, screenshots, age rating and export compliance (`ITSAppUsesNonExemptEncryption` is `false`: the app uses only the
+  system's HTTPS, Keychain and hashes). See [releasing](RELEASING.md#publish).
 - [ ] Privacy policy, terms and support pages reachable over https (also needed for the Google consent
   screen).
 

@@ -41,9 +41,5 @@ struct TranslationHelpView: View {
         .nativeForm()
         .navigationTitle(AppLanguage.text("How to get translations"))
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: account.profile.id) { _, _ in
-            // Signing in from here is done to translate: the cloud switch follows without another trip to Settings.
-            if !account.profile.isGuest { cloudAnalysisEnabled = true }
-        }
     }
 }
