@@ -36,16 +36,15 @@ internal fun YouTubeReaderLayout(
         val videoWidth = if (beside) width / 2 else width
         val bar = controlsSlot.measure(Constraints(minWidth = videoWidth, maxWidth = videoWidth, maxHeight = height))
         val room = height - bar.height
-        val player = videoSlot.measure(
-            Constraints.fixed(videoWidth, if (beside) room else minOf(room, VIDEO_HEIGHT.roundToPx())),
-        )
-        val transcript = textSlot.measure(
-            if (beside) Constraints.fixed(width - videoWidth, height) else Constraints.fixed(width, room - player.height),
-        )
+        val videoHeight = if (beside) room else minOf(room, VIDEO_HEIGHT.roundToPx())
+        val player = videoSlot.measure(Constraints.fixed(videoWidth, videoHeight))
+        val textX = if (beside) videoWidth else 0
+        val textY = if (beside) 0 else videoHeight + bar.height
+        val transcript = textSlot.measure(Constraints.fixed(width - textX, height - textY))
         layout(width, height) {
             player.placeRelative(0, 0)
-            bar.placeRelative(0, player.height)
-            if (beside) transcript.placeRelative(videoWidth, 0) else transcript.placeRelative(0, height - transcript.height)
+            bar.placeRelative(0, videoHeight)
+            transcript.placeRelative(textX, textY)
         }
     }
 }

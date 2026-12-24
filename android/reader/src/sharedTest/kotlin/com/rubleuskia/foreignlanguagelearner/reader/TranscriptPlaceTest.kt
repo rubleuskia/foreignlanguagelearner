@@ -163,10 +163,29 @@ class TranscriptPlaceTest {
         assertPhraseVisibleInTheScroller(MIDDLE)
         assertHandlesAt(word)
         val before = lineBottom(word)
-        compose.onNodeWithTag("reader.scroll").performTouchInput { swipe(center, center + Offset(0f, height / 4f)) }
+        compose.onNodeWithTag("reader.scroll").performTouchInput { swipe(center, center + Offset(0f, center.y / 2)) }
         settle()
         assertTrue("The text has moved", lineBottom(word) > before + 1)
         assertHandlesAt(word)
+    }
+
+    /** The other orientation shows less text from the same place: the selected word must be in it all the same. */
+    @Test
+    fun aRotationBringsTheSelectedWordOntoTheScreen() {
+        vertical = true
+        following = false
+        place = text.cues[MIDDLE].location
+        open()
+        tapWord("alpha$MIDDLE")
+        place = 0
+        screen += 1
+        awaitText()
+        assertHandlesAt("alpha$MIDDLE")
+        assertTrue(lineBottom("alpha$MIDDLE") <= with(compose.density) { HEIGHT.toPx() })
+        assertEquals("The place itself stays", 0, place)
+        compose.onNodeWithTag("reader.scroll").performTouchInput { swipe(topCenter, bottomCenter) }
+        settle()
+        compose.onNodeWithTag("reader.selection.end").assertDoesNotExist()
     }
 
     /** AND2-02 after a rotation: the place is restored first, then the selected line moves above the dock. */
@@ -302,13 +321,6 @@ class TranscriptPlaceTest {
         return results.first()
     }
 
-    private fun wordCenter(word: String): Offset {
-        val page = visiblePage()
-        val layout = layout(page)
-        val box = layout.getBoundingBox(layout.layoutInput.text.text.indexOf(word) + 1)
-        return page.fetchSemanticsNode().positionInRoot + box.center
-    }
-
     private fun lineBottom(word: String): Float {
         val page = visiblePage()
         val layout = layout(page)
@@ -324,7 +336,10 @@ class TranscriptPlaceTest {
     }
 
     private fun tapWord(word: String) {
-        val target = wordCenter(word)
+        val page = visiblePage()
+        val layout = layout(page)
+        val box = layout.getBoundingBox(layout.layoutInput.text.text.indexOf(word) + 1)
+        val target = page.fetchSemanticsNode().positionInRoot + box.center
         compose.onRoot().performTouchInput { click(target) }
         settle()
     }

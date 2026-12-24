@@ -143,13 +143,17 @@ fun VerticalTranscript(
         }
     }
     // Restore the reading position once the text is laid out (first show, font change).
+    val handleRoom = with(density) { (ReaderGestureTiming.HANDLE_SIZE_DP / 2).dp.toPx() }
     LaunchedEffect(state, layout) {
         val offset = state.pendingOffset ?: return@LaunchedEffect
         val current = layout ?: return@LaunchedEffect
         state.pendingOffset = null
         if (offset !in text.text.indices) return@LaunchedEffect
         val line = current.getLineForOffset(offset)
-        val scroll = if (line == 0) 0 else (current.getLineTop(line) + textTop).roundToInt()
+        val place = if (line == 0) 0f else current.getLineTop(line) + textTop
+        val height = scrollState.viewportSize - handleRoom
+        val shown = controller.range?.let { showing(it, place, current, textTop, height) } ?: place
+        val scroll = shown.roundToInt()
         state.knownScroll = scroll.coerceAtMost(scrollState.maxValue)
         state.programmatic = true
         try {
@@ -253,6 +257,13 @@ private class VerticalTranscriptState(initialReadingOffset: Int?) {
     var knownScroll = 0
     var followKey: FollowKey? = null
     var textTop = 0f
+}
+
+/** The scroll nearest to [place] with the lines of the selection [range] in [height], its first one above all. */
+private fun showing(range: Utf16Range, place: Float, layout: TextLayoutResult, textTop: Float, height: Float): Float {
+    val top = layout.getLineTop(layout.getLineForOffset(range.location)) + textTop
+    val bottom = layout.getLineBottom(layout.getLineForOffset(range.end)) + textTop
+    return place.coerceAtLeast(bottom - height).coerceAtMost(top)
 }
 
 /** The character at the start of the first visible line, as the saved reading position. */

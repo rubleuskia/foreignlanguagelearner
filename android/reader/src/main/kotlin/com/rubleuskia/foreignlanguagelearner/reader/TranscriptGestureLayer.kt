@@ -144,7 +144,7 @@ internal fun TranscriptGestureLayer(
             origin: Offset,
         ) = point.x >= origin.x - handleSlack && point.x <= origin.x + handleSize + handleSlack &&
             point.y >= origin.y - handleSlack && point.y <= origin.y + handleSize + handleSlack
-        return within(start) || within(end)
+        return listOfNotNull(start, end).any(::within)
     }
 
     val drag = remember(controller, host) { HandleDragState(controller, host, ::closestOffset) }
@@ -184,8 +184,10 @@ internal fun TranscriptGestureLayer(
             handles.value = range?.let {
                 key(host.moves()) { handlePositions(host, boxCoordinates, it, boxSize, handleSize) }
             }
-            handles.value?.let { (start, end) ->
+            handles.value?.first?.let { start ->
                 SelectionHandle(CrossPageSelection.Endpoint.START, start, controller, host, drag, ::wordAt, colors)
+            }
+            handles.value?.second?.let { end ->
                 SelectionHandle(CrossPageSelection.Endpoint.END, end, controller, host, drag, ::wordAt, colors)
             }
         }
@@ -248,7 +250,7 @@ private val HANDLE_ROOM = 20.dp
 
 /** The current handle origins, read by the gate outside composition. */
 private class HandleOrigins {
-    var value: Pair<Offset, Offset>? = null
+    var value: Pair<Offset?, Offset?>? = null
 }
 
 /** The iOS long-press duration on top of the platform's other timings. */
@@ -256,19 +258,22 @@ private class ReaderViewConfiguration(base: ViewConfiguration) : ViewConfigurati
     override val longPressTimeoutMillis: Long get() = ReaderGestureTiming.LONG_PRESS_MILLIS
 }
 
-/** The handle origins in the layer's coordinates: the start caret's top and the end caret's bottom, kept inside the layer. */
+/**
+ * The handle origins in the layer's coordinates: the start caret's top and the end caret's bottom, kept inside the
+ * layer; `null` for an end whose line has been scrolled out of it.
+ */
 private fun handlePositions(
     host: TranscriptGestureHost,
     box: LayoutCoordinates?,
     range: Utf16Range,
     size: Size,
     handleSize: Float,
-): Pair<Offset, Offset>? {
+): Pair<Offset?, Offset?>? {
     val geometry = host.geometry() ?: return null
     val visible = host.visibleRange() ?: return null
     if (box == null || !box.isAttached || geometry.blocks.any { !it.coordinates.isAttached }) return null
     val half = handleSize / 2
-    fun anchor(value: Int, isEnd: Boolean): Offset {
+    fun anchor(value: Int, isEnd: Boolean): Offset? {
         val block = geometry.blockFor(value.coerceIn(visible.location, visible.end))
         val local = (value - block.base).coerceIn(0, block.length)
         val caret = block.layout.getCursorRect(local)
@@ -276,6 +281,7 @@ private fun handlePositions(
             block.coordinates,
             Offset(caret.left, if (isEnd) caret.bottom else caret.top),
         )
+        if (point.y + caret.height < 0f || point.y - caret.height > size.height) return null
         val x = point.x.coerceIn(half, maxOf(half, size.width - half))
         val y = point.y.coerceIn(half, maxOf(half, size.height - half))
         return Offset(x - half, y - half)
