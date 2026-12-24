@@ -131,9 +131,9 @@ final class LibraryFlowTests: XCTestCase {
         }
     }
 
-    @MainActor
     /// At the largest accessibility size the empty library shows its first action without scrolling, and the shelf
     /// filters stack instead of breaking words ("All book / s").
+    @MainActor
     func testAccessibilityTextSizeKeepsEmptyLibraryActionsAndFiltersReadable() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -175,6 +175,7 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertLessThanOrEqual(count.frame.maxY, current.frame.minY + 1)
     }
 
+    @MainActor
     func testEmptyLibraryImportAndDictionary() {
         continueAfterFailure = false
         let app = XCUIApplication()
