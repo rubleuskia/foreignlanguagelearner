@@ -169,6 +169,9 @@ long book's mp3 (90 MB and more) failed when four books downloaded at once; the 
 headers, the body may pause at most 60 seconds between reads, and a dropped or stalled download is retried up to
 three times with a fresh file. And a word starting up to a millisecond before the previous word's end (engine
 rounding, accepted by the whole-millisecond validation) failed `EncodeWords`; it now starts at the previous end.
+The same rounding at a guided passage boundary failed the whole-millisecond validation itself: the engine put an
+instant last word a fraction of a millisecond past its passage's audio range, which rounded past the start of the next
+passage's first word. `guided.align_passages` clamps every passage's times to its own range.
 Audio that does not narrate the text is deferred, see `FUTURE_IMPROVEMENTS.md`. Parallel model processes split the CPU
 threads equally.
 

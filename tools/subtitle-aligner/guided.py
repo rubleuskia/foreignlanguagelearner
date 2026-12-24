@@ -164,12 +164,16 @@ def align_passages(model, audio, text, cuts, language, token_step):
                              remove_instant_words=False, token_step=token_step)
         if result is None:
             raise ValueError(f"Guided alignment failed in chunk {index}.")
+        # A passage hears only its own audio range, so nothing in it can lie outside that range. The engine can
+        # still place an instant word a fraction of a millisecond past the range end, which would overlap the first
+        # word of the next passage; clamping keeps word times in order across passage boundaries.
+        clamp = lambda value: min(max(value + start, start), end)
         for segment in result.to_dict()["segments"]:
-            segment["start"] += start
-            segment["end"] += start
+            segment["start"] = clamp(segment["start"])
+            segment["end"] = clamp(segment["end"])
             for word in segment["words"]:
-                word["start"] += start
-                word["end"] += start
+                word["start"] = clamp(word["start"])
+                word["end"] = clamp(word["end"])
             segments.append(segment)
         print(f"Aligned passage {index}/{len(cuts) - 1}", flush=True)
     return segments
