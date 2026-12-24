@@ -54,7 +54,7 @@ struct ImportItemView: View {
                 } header: { Text("Language") } footer: { Text("Used to translate saved phrases into Russian.") }
                 Section {
                     Toggle("Split into parts", isOn: $splitIntoParts).accessibilityIdentifier("import.split")
-                    if splitIntoParts { Stepper("Part length: \(partMinutes) minutes", value: $partMinutes, in: 1...60) }
+                    if splitIntoParts { Stepper(AppLanguage.format("Part length: %d min", partMinutes), value: $partMinutes, in: 1...60) }
                 } header: { Text("Parts") } footer: { Text("Parts share the imported media file. Splitting requires a timed SRT or WebVTT transcript.") }
                 if transcript != nil {
                     Section("Reading vocabulary") {

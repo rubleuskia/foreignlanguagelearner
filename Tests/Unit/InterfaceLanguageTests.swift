@@ -1,5 +1,6 @@
 import os
 import XCTest
+import ZIPFoundation
 @testable import ForeignLanguageLearner
 
 final class InterfaceLanguageTests: XCTestCase {
@@ -84,6 +85,27 @@ final class InterfaceLanguageTests: XCTestCase {
             let table = try strings(language)
             XCTAssertEqual(messages.filter { table[$0] == nil }.sorted(), [], language)
         }
+    }
+
+    /// R3-PAR-09a: `Stepper("Part length: \(minutes) minutes")` asks the table for "Part length: %lld minutes". A value goes
+    /// into a text through `AppLanguage.format`, whose keys the test above checks.
+    func testNoControlHasALiteralTitleWithAValueInside() throws {
+        let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "App")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" && !$0.path.contains("Exam") }
+        let titled = try NSRegularExpression(pattern: #"\b(?:Text|Button|Label|Toggle|Stepper|Section|Picker|Menu|Link|LabeledContent|ProgressView|navigationTitle|accessibilityLabel|accessibilityHint)\("((?:[^"\\]|\\.)*)""#)
+        let literal = try NSRegularExpression(pattern: #"\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"#)
+        var found: [String] = []
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for match in titled.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                let title = (source as NSString).substring(with: match.range(at: 1))
+                let words = literal.stringByReplacingMatches(in: title, range: NSRange(title.startIndex..., in: title), withTemplate: "")
+                if title != words, words.range(of: "[A-Za-z]{2}", options: .regularExpression) != nil { found.append("\(file.lastPathComponent): \(title)") }
+            }
+        }
+        XCTAssertEqual(found.sorted(), [])
     }
 
     /// The activity calendar was described as "Green marks days…", but its mark has the accent colour, which is brown in
@@ -200,6 +222,54 @@ final class ImportErrorLanguageTests: XCTestCase {
         for language in ["ru", "pl"] {
             let missing = messages.filter { AppLanguage.text($0, language: language) == $0 }.sorted()
             XCTAssertEqual(missing, [], "No \(language) translation")
+        }
+    }
+
+    /// R3-IOS1-03: "The operation couldn’t be completed. (ZIPFoundation.Archive.ArchiveError error 13.)"
+    func testAFileThatIsNotAnArchiveIsExplainedInTheInterfaceLanguage() async throws {
+        useInterfaceLanguage("ru")
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("This is not an archive".utf8).write(to: url)
+        var messages: [String] = []
+        do { _ = try await BookImportService().previewArchive(url) } catch { messages.append(error.localizedDescription) }
+        do { _ = try await WordTimingUpdateService().prepare(archiveURL: url, tracks: [], directory: url) }
+        catch { messages.append(error.localizedDescription) }
+        XCTAssertEqual(messages, ["Файл не является ZIP-архивом.", "Файл не является ZIP-архивом."])
+    }
+
+    /// R3-IOS1-03: the archive opens, but a file inside it cannot be unpacked.
+    func testADamagedFileInAnArchiveIsExplainedInTheInterfaceLanguage() async throws {
+        useInterfaceLanguage("ru")
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let content = Data((0..<20_000).map { _ in UInt8.random(in: 0..<16) })
+        do {
+            let archive = try Archive(url: url, accessMode: .create)
+            try archive.addEntry(with: "manifest.json", type: .file, uncompressedSize: Int64(content.count), compressionMethod: .deflate) {
+                content.subdata(in: Int($0)..<Int($0) + $1)
+            }
+        }
+        var bytes = try Data(contentsOf: url)
+        for index in 60..<2_000 { bytes[index] = 0xFF }
+        try bytes.write(to: url)
+        do { _ = try await BookImportService().previewArchive(url); XCTFail("A damaged file was accepted") }
+        catch { XCTAssertEqual(error.localizedDescription, "Файл manifest.json в архиве повреждён: не совпала контрольная сумма.") }
+        do { _ = try await WordTimingUpdateService().prepare(archiveURL: url, tracks: [], directory: url); XCTFail("A damaged file was accepted") }
+        catch { XCTAssertEqual(error.localizedDescription, "Файл manifest.json в архиве повреждён: не совпала контрольная сумма.") }
+    }
+
+    /// R2-PAR-11: the reader shows these when a book has no usable length.
+    func testBookTimelineErrorsAreShownInTheInterfaceLanguage() {
+        let expected: [(BookTimeline.TimelineError, String, String)] = [
+            (.noTracks, "В книге должна быть хотя бы одна дорожка.", "Książka musi mieć co najmniej jedną ścieżkę."),
+            (.invalidDuration(trackID: "one"), "У дорожки one неверная длительность.", "Ścieżka one ma nieprawidłową długość."),
+            (.invalidTotal, "Неверная общая длительность книги.", "Łączna długość książki jest nieprawidłowa."),
+            (.invalidTime, "Неверное место в аудио.", "Nieprawidłowe miejsce w nagraniu."),
+        ]
+        for (error, russian, polish) in expected {
+            useInterfaceLanguage("ru"); XCTAssertEqual(error.localizedDescription, russian)
+            useInterfaceLanguage("pl"); XCTAssertEqual(error.localizedDescription, polish)
         }
     }
 

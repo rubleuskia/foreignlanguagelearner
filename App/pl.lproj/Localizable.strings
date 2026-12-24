@@ -184,6 +184,7 @@
 "Used to translate saved phrases into Russian." = "Służy do tłumaczenia zapisanych fraz na rosyjski.";
 "Parts share the imported media file. Splitting requires a timed SRT or WebVTT transcript." = "Części korzystają z jednego zaimportowanego pliku multimedialnego. Podział wymaga transkrypcji SRT lub WebVTT ze znacznikami czasu.";
 "Split into parts" = "Podziel na części";
+"Part length: %d min" = "Długość części: %d min";
 "Title" = "Tytuł";
 "Import Preview" = "Podgląd importu";
 "Import failed" = "Import nie powiódł się";
@@ -438,6 +439,10 @@
 "File has no audio track: %@" = "Plik nie ma ścieżki dźwiękowej: %@";
 "Audio file exceeds 2 GiB: %@" = "Plik audio przekracza 2 GiB: %@";
 "Combined duration is invalid." = "Łączna długość ścieżek jest nieprawidłowa.";
+"A book must contain at least one track." = "Książka musi mieć co najmniej jedną ścieżkę.";
+"Track %@ has an invalid duration." = "Ścieżka %@ ma nieprawidłową długość.";
+"The combined book duration is invalid." = "Łączna długość książki jest nieprawidłowa.";
+"Playback time must be finite." = "Nieprawidłowe miejsce w nagraniu.";
 "ZIP must be nonempty and no larger than 4 GiB." = "ZIP musi być niepusty i nie większy niż 4 GiB.";
 "ZIP contains more than 1,000 entries." = "ZIP zawiera ponad 1000 plików.";
 "Raw ZIP must contain 1–100 supported audio files." = "ZIP bez manifestu musi zawierać od 1 do 100 plików audio w obsługiwanych formatach.";
