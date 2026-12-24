@@ -81,6 +81,9 @@ The interface defaults to Russian and can be switched to English in Settings wit
 
 ## Boundaries
 
+Any signed-in user can send feedback from Settings and read the answers there; at most three messages wait for an answer
+at once (`/v1/feedback`, answered from Cloud Control).
+
 There is one account backend, the deployed operator stack: any Google sign-in is a `user` with a free
 trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up),
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
@@ -219,7 +222,8 @@ Implementation: `tools/cloud_control/`; setup, approval and acceptance boundarie
 ## Local Cloud Control diagnostics
 
 The loopback dashboard provides Swagger/manual API tests, S3 file sizes, AWS costs/credits,
-retained alignment usage/timing, sync reports from the book player with local triage, 5xx/logs and
+retained alignment usage/timing, sync reports from the book player with local triage, user feedback with
+answers written to the operator `Feedback` table, 5xx/logs and
 actual prepared-deployment resource changes.
 Diagnostics use the configured project's existing permissions and disclose incomplete data;
 manual API submissions and deployment remain explicit operator actions. It supports the merged
@@ -253,8 +257,8 @@ modules in [`android/README.md`](../android/README.md). Six Gradle modules: `cor
 portable formats, the algorithms, tested against the golden fixtures in `Tests/Fixtures/` shared with the iOS unit
 tests), `data` (Room `default.db` per profile, the vocabulary index, DataStore settings, `ProfileStorage`, file
 transactions, import, the dictionary and learning stores, ML Kit translation, Keystore-backed secrets), `network`
-(the account session with the Cognito login, the translation, catalog, cloud-alignment, built-in-library and
-sync-report clients), `playback` (Media3 ExoPlayer, the media session, phrase audio), `reader` (the text engine:
+(the account session with the Cognito login, the translation, catalog, cloud-alignment, built-in-library,
+sync-report and feedback clients), `playback` (Media3 ExoPlayer, the media session, phrase audio), `reader` (the text engine:
 pagination, vertical transcript, selection) and `app` (the Compose screens, view models, navigation, Hilt).
 
 Shared with iOS, byte for byte: the data model and the portable formats (book package, dictionary JSON v3, library

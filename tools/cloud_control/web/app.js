@@ -20,7 +20,7 @@ const labels = {queued: 'В очереди', running: 'Выполняется', 
 const actions = {refresh: 'Получение тегов', prepare: 'Подготовка плана', deploy: 'Деплой', tests: 'Проверки API'};
 const tones = {passed: 'good', ready: 'good', consumed: 'neutral', failed: 'bad', warning: 'warn', interrupted: 'warn', running: 'busy', queued: 'busy'};
 const tone = s => tones[s] || 'neutral';
-const pages = {overview: 'Обзор', releases: 'Релизы', operations: 'Операции', tests: 'Проверки API', errors: 'Ошибки и логи', alignment: 'Alignment', sync: 'Рассинхрон',
+const pages = {overview: 'Обзор', releases: 'Релизы', operations: 'Операции', tests: 'Проверки API', errors: 'Ошибки и логи', alignment: 'Alignment', sync: 'Рассинхрон', feedback: 'Отзывы',
   storage: 'Файлы S3', costs: 'Расходы AWS', settings: 'Настройка'};
 
 // Stages written by the server into a record's `phases` (see OperationPhases in ControlOperations.cs). The weight is the share of the

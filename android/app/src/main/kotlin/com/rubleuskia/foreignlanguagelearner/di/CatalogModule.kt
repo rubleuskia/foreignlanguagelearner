@@ -27,9 +27,12 @@ import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackDraft
+import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackService
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
+import com.rubleuskia.foreignlanguagelearner.ui.feedback.FeedbackBackend
 import com.rubleuskia.foreignlanguagelearner.ui.syncreport.SyncReportSender
 import dagger.Binds
 import dagger.Module
@@ -191,6 +194,13 @@ object SyncReportModule {
     @Provides
     @Singleton
     fun syncReportSender(service: SyncReportService): SyncReportSender = SyncReportSender(service::send)
+
+    @Provides
+    @Singleton
+    fun feedbackBackend(service: FeedbackService): FeedbackBackend = object : FeedbackBackend {
+        override suspend fun list() = service.list()
+        override suspend fun send(draft: FeedbackDraft) = service.send(draft)
+    }
 
     /** `LibraryBackupService.export` on iOS records "version (build)" and the OS version in the dictionary document. */
     @Provides

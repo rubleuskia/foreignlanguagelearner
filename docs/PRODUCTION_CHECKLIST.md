@@ -27,7 +27,7 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   Apple identity provider in the pool. See [accounts](ACCOUNTS.md#not-done-yet).
 - [ ] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
   must offer account deletion. Signing in creates a Cognito user `Google_<subject>`; deletion must
-  remove it (and its server data) and the local profile.
+  remove it (and its server data, including the `Feedback` table items of the owner) and the local profile.
 - [ ] **Register `fll://operator/callback` as a sign-out URL of the pool's app client.** The Android app's
   "Switch Google account" opens Cognito's `/logout?client_id=…&logout_uri=fll://operator/callback` to drop the
   hosted-UI cookies that a Chrome Custom Tab keeps (`CognitoLogin.logoutUrl`, decision of 2026-12-23). Cognito only
@@ -50,6 +50,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 
 ## Apple and App Store
 
+- [ ] **Deploy the operator stack with the `Feedback` table before an app build that has "Send feedback".** Why: until
+  `/v1/feedback` exists the screen only shows an error. Deploy through Cloud Control, then send a message from each app and
+  answer it on the page «Отзывы».
+- [ ] **Declare feedback in the privacy forms of both stores:** the message text, app version, device model, OS version and
+  language are stored with the account id, without expiry (App Store: user content and customer support; Play Data safety: other
+  user-generated content). Why: the forms were described for an app that stores no messages.
 - [ ] Enroll in the Apple Developer Program, register the final bundle identifier, create the App Store
   Connect record, certificates, profiles and the API key; configure the `app-store` GitHub environment.
   See [releasing](RELEASING.md).

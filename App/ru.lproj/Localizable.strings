@@ -1186,3 +1186,15 @@
 "Missing or oversized timing data." = "Файла таймингов нет, или он слишком большой.";
 "Timing data exceeds its size limit." = "Файл таймингов больше допустимого размера.";
 "Damaged timing data in ZIP." = "Файл таймингов в ZIP повреждён.";
+"Send feedback" = "Отправить отзыв";
+"What does not work or what is missing?" = "Что не работает или чего не хватает?";
+"Your messages" = "Ваши сообщения";
+"Waiting for an answer" = "Ждёт ответа";
+"Answered" = "Есть ответ";
+"Answer" = "Ответ";
+"Sign in with Google to send feedback: the answer comes to your account." = "Войдите через Google, чтобы отправить отзыв: ответ придёт в ваш аккаунт.";
+"Too many messages are waiting for an answer. You can write again after we answer one of them." = "Слишком много сообщений ждут ответа. Написать снова можно будет, когда мы ответим на одно из них.";
+"The app version, device model, system version and language are sent with the message. The answer will appear here." = "Вместе с сообщением отправляются версия приложения, модель устройства, версия системы и язык. Ответ появится здесь.";
+"The message is too long: %d of %d characters." = "Сообщение слишком длинное: %d из %d символов.";
+"The message was not sent (%d). Please try again." = "Сообщение не отправлено (%d). Попробуйте ещё раз.";
+"Your messages could not be loaded (%d). Please try again." = "Не удалось загрузить ваши сообщения (%d). Попробуйте ещё раз.";

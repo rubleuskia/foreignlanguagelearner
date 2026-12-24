@@ -3,7 +3,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <IsTestProject>true</IsTestProject>
+    <!-- The exam domain is parked (AGENTS.md): built with the solution, run only with -p:RunExamTests=true. -->
+    <IsTestProject>false</IsTestProject>
+    <IsTestProject Condition="'$(RunExamTests)' == 'true'">true</IsTestProject>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
