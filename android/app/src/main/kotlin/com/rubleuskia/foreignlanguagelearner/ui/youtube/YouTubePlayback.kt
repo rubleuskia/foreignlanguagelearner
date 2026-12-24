@@ -17,8 +17,10 @@ class YouTubePlayback(initialPosition: Double = 0.0) {
         val isPlaying: Boolean = false,
         val hasReceivedPosition: Boolean = false,
         val autoplayBlocked: Boolean = false,
-        /** The English key of the player error, localized by the screen. */
-        val error: String? = null,
+        /** YouTube's code of the error that keeps the video from playing here. */
+        val errorCode: Int? = null,
+        /** The player itself did not load, as without a connection: "Play" loads it again. */
+        val loadFailed: Boolean = false,
     )
 
     /** One sample from the page: `{time, playing}` every tick, `{autoplayBlocked}` or `{error}` on the events. */
@@ -35,12 +37,27 @@ class YouTubePlayback(initialPosition: Double = 0.0) {
     )
     val state: StateFlow<State> = mutableState
 
-    /** Runs a script in the player page; set by the player view while it exists. */
-    var evaluate: ((String) -> Unit)? = null
+    /** The document with the player, while it exists. */
+    interface Page {
+        fun evaluate(script: String)
+
+        /** Loads the player anew, to play from [start]. */
+        fun load(start: Double)
+    }
+
+    var page: Page? = null
 
     fun pause() = command("player?.pauseVideo()")
 
-    fun play() = command("player?.playVideo()")
+    fun play() {
+        val current = state.value
+        if (!current.loadFailed) return command("player?.playVideo()")
+        mutableState.update { it.copy(loadFailed = false) }
+        page?.load(current.position)
+    }
+
+    /** A request of the player page failed; a video that has already played goes on from what it has loaded. */
+    fun loadFailed() = mutableState.update { if (it.hasReceivedPosition) it else it.copy(loadFailed = true) }
 
     /** Jumps by [seconds] from the player's own clock, clamped at zero (`±10 s` of the bar). */
     fun seekBy(seconds: Int) = command(
@@ -52,14 +69,10 @@ class YouTubePlayback(initialPosition: Double = 0.0) {
         val message = runCatching { parser.decodeFromString(Message.serializer(), json) }.getOrNull() ?: return
         mutableState.update { current ->
             var next = current
-            message.error?.let { code ->
-                next = next.copy(
-                    error = "YouTube cannot play this video here ($code). It may be unavailable or embedding may be disabled.",
-                )
-            }
+            message.error?.let { next = next.copy(errorCode = it) }
             message.autoplayBlocked?.let { next = next.copy(autoplayBlocked = it) }
             message.time?.let { time ->
-                if (time.isFinite() && time >= 0) next = next.copy(position = time, hasReceivedPosition = true)
+                if (time.isFinite() && time >= 0) next = next.copy(position = time, hasReceivedPosition = true, loadFailed = false)
             }
             message.playing?.let { playing ->
                 next = next.copy(isPlaying = playing, autoplayBlocked = next.autoplayBlocked && !playing)
@@ -69,7 +82,7 @@ class YouTubePlayback(initialPosition: Double = 0.0) {
     }
 
     private fun command(script: String) {
-        evaluate?.invoke(script)
+        page?.evaluate(script)
     }
 
     private companion object {
