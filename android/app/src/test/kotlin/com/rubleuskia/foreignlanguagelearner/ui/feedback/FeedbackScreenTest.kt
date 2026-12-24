@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackList
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackMessage
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackStatus
@@ -29,11 +31,22 @@ import org.robolectric.annotation.GraphicsMode
 class FeedbackScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun show(state: FeedbackUiState, signedIn: Boolean = true, onSend: () -> Unit = {}) {
+    private fun show(
+        state: FeedbackUiState,
+        signedIn: Boolean = true,
+        onRefresh: () -> Unit = {},
+        onSend: () -> Unit = {},
+    ) {
         var current by mutableStateOf(state)
         compose.setContent {
             ForeignLanguageLearnerTheme(darkTheme = false) {
-                FeedbackContent(current, signedIn, onText = { current = current.copy(text = it) }, onSend = onSend)
+                FeedbackContent(
+                    current,
+                    signedIn,
+                    onText = { current = current.copy(text = it) },
+                    onSend = onSend,
+                    onRefresh = onRefresh,
+                )
             }
         }
     }
@@ -62,5 +75,30 @@ class FeedbackScreenTest {
         show(FeedbackUiState(), signedIn = false)
         compose.onNodeWithTag("feedback.sign-in").assertExists()
         compose.onNodeWithTag("feedback.send").assertDoesNotExist()
+    }
+
+    /** R3-PAR-04: the view model answers later than the next letter comes. */
+    @Test fun lettersTypedBeforeTheAnswerStayInOrder() {
+        val edits = ArrayList<String>()
+        compose.setContent {
+            FeedbackContent(FeedbackUiState(), signedIn = true, onText = { edits += it }, onSend = {}, onRefresh = {})
+        }
+        "wie".forEach { compose.onNodeWithTag("feedback.text").performTextInput(it.toString()) }
+        assertEquals(listOf("w", "wi", "wie"), edits)
+    }
+
+    /** R3-PAR-07 */
+    @Test fun theMessagesAreRequestedAgainByAPullAndAfterAFailure() {
+        var refreshes = 0
+        show(
+            FeedbackUiState(loadError = "The Internet connection appears to be offline."),
+            onRefresh = { refreshes += 1 },
+        )
+        compose.onNodeWithTag("feedback.load-error").assertExists()
+        compose.onNodeWithTag("feedback.retry").performScrollTo().performClick()
+        assertEquals(1, refreshes)
+        compose.onNodeWithTag("feedback.screen").performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(2, refreshes)
     }
 }

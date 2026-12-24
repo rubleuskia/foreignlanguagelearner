@@ -30,8 +30,10 @@ data class FeedbackUiState(
     val list: FeedbackList? = null,
     val loading: Boolean = false,
     val sending: Boolean = false,
-    /** The last failure; an English key is localized by the screen. */
+    /** Why the last message was not sent; an English key is localized by the screen. */
     val error: String? = null,
+    /** Why the messages did not load; they can be requested again. */
+    val loadError: String? = null,
 ) {
     val limitReached: Boolean get() = list?.limitReached == true
     val length: Int get() = FeedbackDraft.clean(text).length
@@ -58,6 +60,11 @@ class FeedbackViewModel @Inject constructor(
         loading = viewModelScope.launch { refresh() }
     }
 
+    /** The user asks for the messages again. Not while one is on its way: the older list would replace the one with it. */
+    fun reload() {
+        if (!_state.value.sending) load()
+    }
+
     fun send() {
         val current = _state.value
         if (!current.canSend) return
@@ -69,7 +76,7 @@ class FeedbackViewModel @Inject constructor(
         draft = sent
         _state.update { it.copy(sending = true, loading = false, error = null) }
         viewModelScope.launch {
-            attempt {
+            attemptSending {
                 val message = backend.send(sent)
                 draft = null
                 _state.update { state ->
@@ -87,15 +94,19 @@ class FeedbackViewModel @Inject constructor(
     }
 
     private suspend fun refresh() {
-        _state.update { it.copy(loading = true, error = null) }
-        attempt {
+        _state.update { it.copy(loading = true, error = null, loadError = null) }
+        try {
             val list = backend.list()
             _state.update { it.copy(list = list) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            _state.update { it.copy(loadError = error.message ?: error.toString()) }
         }
         _state.update { it.copy(loading = false) }
     }
 
-    private suspend fun attempt(action: suspend () -> Unit) {
+    private suspend fun attemptSending(action: suspend () -> Unit) {
         try {
             action()
         } catch (error: CancellationException) {

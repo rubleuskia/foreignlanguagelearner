@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.feedback
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,15 +11,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -37,6 +42,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.AccountDialogs
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -56,6 +62,7 @@ fun FeedbackScreen(viewModel: FeedbackViewModel = hiltViewModel(), accounts: Acc
         signedIn = !account.profile.isGuest,
         onText = viewModel::setText,
         onSend = viewModel::send,
+        onRefresh = viewModel::reload,
         signIn = {
             val actions = rememberAccountActions(accounts.account)
             AccountControls(account, actions, compact = true)
@@ -65,28 +72,59 @@ fun FeedbackScreen(viewModel: FeedbackViewModel = hiltViewModel(), accounts: Acc
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedbackContent(
     state: FeedbackUiState,
     signedIn: Boolean,
     onText: (String) -> Unit,
     onSend: () -> Unit,
+    onRefresh: () -> Unit,
     signIn: @Composable () -> Unit = {},
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("feedback.screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (!signedIn) {
+    if (!signedIn) {
+        FeedbackColumn {
             Text(
                 stringResource(R.string.sign_in_to_send_feedback_the_answer_comes_to_your_account),
                 Modifier.testTag("feedback.sign-in"),
             )
             signIn()
-            return@Column
         }
-        if (state.loading || state.sending) LinearProgressIndicator(Modifier.fillMaxWidth())
-        FeedbackForm(state, onText, onSend)
+        return
+    }
+    val refreshing = state.loading && state.list != null
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+        FeedbackColumn {
+            if (state.sending || state.loading && !refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            FeedbackForm(state, onText, onSend)
+            FeedbackMessages(state, onRefresh)
+        }
+    }
+}
+
+@Composable
+private fun FeedbackColumn(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("feedback.screen"),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
+    content = content,
+)
+
+/** The earlier messages; after a failed request, why it failed and "Retry". */
+@Composable
+private fun FeedbackMessages(state: FeedbackUiState, onRefresh: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        localizedMessage(state.loadError)?.let { error ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    error,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f).testTag("feedback.load-error"),
+                )
+                TextButton(onClick = onRefresh, modifier = Modifier.testTag("feedback.retry")) {
+                    Text(stringResource(R.string.retry))
+                }
+            }
+        }
         val items = state.list?.items.orEmpty()
         if (items.isNotEmpty()) {
             Text(stringResource(R.string.your_messages), style = MaterialTheme.typography.titleMedium)
@@ -107,9 +145,10 @@ private fun FeedbackForm(state: FeedbackUiState, onText: (String) -> Unit, onSen
         )
     } else {
         val tooLong = state.length > FeedbackDraft.MAXIMUM_LENGTH
+        val field = rememberFieldText(state.text, onText)
         OutlinedTextField(
-            value = state.text,
-            onValueChange = onText,
+            value = field.text,
+            onValueChange = field::edit,
             enabled = !state.sending,
             placeholder = { Text(stringResource(R.string.what_does_not_work_or_what_is_missing)) },
             isError = tooLong,
