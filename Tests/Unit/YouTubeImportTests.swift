@@ -140,3 +140,32 @@ private actor ThumbnailDownloads {
         return (temporaryURL, response)
     }
 }
+
+import JavaScriptCore
+
+final class YouTubePlayerCodecTests: XCTestCase {
+    /// IOS2-05: the player's page refuses AV1, VP9 and Opus so YouTube serves H.264 with AAC.
+    func testPlayerPageRefusesCodecsTheSimulatorCannotDecode() throws {
+        let context = try XCTUnwrap(JSContext())
+        context.evaluateScript("""
+            var window = this;
+            window.MediaSource = { isTypeSupported: function (type) { return true; } };
+            window.ManagedMediaSource = { isTypeSupported: function (type) { return true; } };
+            function HTMLMediaElement() {}
+            HTMLMediaElement.prototype.canPlayType = function (type) { return 'probably'; };
+            window.HTMLMediaElement = HTMLMediaElement;
+            """)
+        context.evaluateScript(YouTubePlayerView.codecPreferenceScript)
+        XCTAssertNil(context.exception)
+        func supported(_ type: String) -> Bool {
+            context.evaluateScript("MediaSource.isTypeSupported('\(type)')").toBool()
+        }
+        XCTAssertFalse(supported("video/mp4; codecs=\"av01.0.00M.08\""))
+        XCTAssertFalse(supported("video/webm; codecs=\"vp09.00.10.08\""))
+        XCTAssertFalse(context.evaluateScript("ManagedMediaSource.isTypeSupported('audio/webm; codecs=\"opus\"')").toBool())
+        XCTAssertTrue(supported("video/mp4; codecs=\"avc1.42E01E\""))
+        XCTAssertTrue(supported("audio/mp4; codecs=\"mp4a.40.2\""))
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('video/webm; codecs=\"vp9\"')").toString(), "")
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('video/mp4; codecs=\"avc1.42E01E, mp4a.40.2\"')").toString(), "probably")
+    }
+}

@@ -39,11 +39,35 @@ struct YouTubePlayerView: UIViewRepresentable {
     let start: Double
     let playback: YouTubePlayback
 
+    /// The player picks AV1, VP9 and Opus streams wherever WebKit's media source claims to decode them,
+    /// and on the Simulator that claim is false: the stream ends with an error and the spinner never stops
+    /// (IOS2-05). Refusing those codecs makes YouTube serve H.264 with AAC, which every supported device
+    /// and the Simulator decode. Runs in every frame, because the player lives in an embedded one.
+    static let codecPreferenceScript = """
+    (function () {
+      var blocked = /av01|vp09|vp8|vp9|opus/i;
+      ['MediaSource', 'ManagedMediaSource'].forEach(function (name) {
+        var source = window[name];
+        if (!source || typeof source.isTypeSupported !== 'function') return;
+        var original = source.isTypeSupported.bind(source);
+        source.isTypeSupported = function (type) { return !blocked.test(String(type)) && original(type); };
+      });
+      if (window.HTMLMediaElement && HTMLMediaElement.prototype.canPlayType) {
+        var canPlayType = HTMLMediaElement.prototype.canPlayType;
+        HTMLMediaElement.prototype.canPlayType = function (type) {
+          return blocked.test(String(type)) ? '' : canPlayType.call(this, type);
+        };
+      }
+    })();
+    """
+
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(playback, name: "youtube")
+        config.userContentController.addUserScript(WKUserScript(source: Self.codecPreferenceScript,
+            injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let view = WKWebView(frame: .zero, configuration: config)
         #if DEBUG
         view.isInspectable = true
