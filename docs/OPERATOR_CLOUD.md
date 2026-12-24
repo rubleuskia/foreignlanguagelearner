@@ -10,7 +10,8 @@ The earlier subscription assembly was removed unreleased; a paid service is to b
 - `ForeignLanguageLearnerOperator-prod`: Google-federated Cognito pool with the `operator` group, protected HTTP API, direct
   OpenAI Responses API requests using GPT-5 mini, a DynamoDB request/idempotency table, a retained
   `SyncReports` table for "out of sync here" reports from the book player (`POST /v1/sync-reports`,
-  180-day TTL, read by Cloud Control), logs and alarms/SNS.
+  180-day TTL, read by Cloud Control), a retained `Feedback` table without a TTL for messages from Settings
+  and their answers ([below](#feedback)), logs and alarms/SNS.
 - `ForeignLanguageLearnerOperatorAlignment-prod`: the same protected API's alignment routes,
   private versioned S3 storage, job/admission table, immutable worker image, Fargate/Step Functions,
   finalizer/reconciliation and monitoring. This is included by default, with immutable worker-image
@@ -25,7 +26,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 
 | Role | Who | Routes |
 | --- | --- | --- |
-| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; the catalog and its imports, and alignment of own files, within the free book places (below) |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; feedback (`/v1/feedback`); the catalog and its imports, and alignment of own files, within the free book places (below) |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
 Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
@@ -56,6 +57,13 @@ start cloud alignment of catalog books, see unprepared ones or other people's jo
 enforced by the app asking first, since they never reach the server; the catalog limit and the limits on
 [aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits) are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
 `alignmentDailyLimit`, default 10; Lambda env `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`).
+
+<a id="feedback"></a>
+**Feedback.** `POST /v1/feedback` takes `{schema_version: 1, feedback_id: "<client UUID>", text, client: {app_version, os, device, locale}}`
+with a text of 1..2000 characters and stores it as `pending`; a retry with the same id and text returns the stored message, the same id with
+another text answers `409 IDEMPOTENCY_CONFLICT`. While three messages wait for an answer the reply is `409 FEEDBACK_LIMIT`. `GET /v1/feedback` returns
+`{schema_version, pending_limit, items: [{id, text, status, created_at, answer?, answered_at?}]}`, newest first. The answer is written by
+[Cloud Control](CLOUD_CONTROL_OBSERVABILITY.md), which sets `answered` and frees the place in one transaction.
 
 **Alignment workers.** At most `bookWorkerLimit` Fargate workers align books at once (CDK context, default 1, 1..10;
 Lambda env `BOOK_WORKER_LIMIT`; Cloud Control may set it in the context). It is 1 until the App Store release and 5 after

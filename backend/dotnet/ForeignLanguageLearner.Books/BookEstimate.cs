@@ -5,13 +5,14 @@ namespace ForeignLanguageLearner.Books;
 /// <summary>
 /// The book worker's time model, kept in this one place so it can be refitted after new measurements. On Fargate 2 vCPU / 8 GiB,
 /// 390 catalog books took 7 s + 0.42–0.45 × the audio length from the start of the download to publication (r = 0.99): about 5 %
-/// preparing, 90 % aligning and 5 % packaging. Waiting in the queue comes on top and is simulated from the jobs ahead and the slots
+/// preparing, 90 % aligning and 5 % packaging. The worker now runs on 8 vCPU / 16 GiB, where the benchmark book (3:08:55) took
+/// 0.19 × its audio length (docs/CLOUD_BOOK_ALIGNMENT.md); the fixed part and the shares are kept from the 2 vCPU fit. Waiting in the queue comes on top and is simulated from the jobs ahead and the slots
 /// of the worker limit (<see cref="Queue"/>).
 /// </summary>
 internal static class BookEstimate
 {
     public const double FixedSeconds = 7;
-    public const double SecondsPerAudioSecond = 0.44;
+    public const double SecondsPerAudioSecond = 0.19;
     public const double PreparingShare = 0.05;
     public const double AligningShare = 0.90;
     public const double PackagingShare = 0.05;

@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="control-token" content="{{CONTROL_TOKEN}}">
   <title>Cloud Control · FLL</title>
-  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/monitor.js" defer></script><script src="/sync.js" defer></script>
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/monitor.js" defer></script><script src="/sync.js" defer></script><script src="/feedback.js" defer></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -24,6 +24,7 @@
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5Z"/><circle cx="8" cy="8.5" r="1.4"/></symbol>
+  <symbol id="i-feedback" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></symbol>
   <symbol id="i-sync" viewBox="0 0 24 24"><path d="M4 7h11M4 12h7M4 17h9"/><path d="m16 14 4 4m0-4-4 4"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
 </svg>
@@ -40,6 +41,7 @@
     <button data-tab="errors"><svg><use href="#i-alert"/></svg><span>Ошибки и логи</span></button>
     <button data-tab="alignment"><svg><use href="#i-wave"/></svg><span>Alignment</span></button>
     <button data-tab="sync"><svg><use href="#i-sync"/></svg><span>Рассинхрон</span><em id="nav-sync-badge" class="nav-badge" hidden></em></button>
+    <button data-tab="feedback"><svg><use href="#i-feedback"/></svg><span>Отзывы</span><em id="nav-feedback-badge" class="nav-badge" hidden></em></button>
     <button data-tab="storage"><svg><use href="#i-box"/></svg><span>Файлы S3</span></button>
     <button data-tab="costs"><svg><use href="#i-coin"/></svg><span>Расходы AWS</span></button>
     <div class="nav-label">Инструменты</div>
@@ -176,6 +178,11 @@
     </section>
 
     <!-- ФАЙЛЫ -->
+    <section id="feedback" class="page" hidden>
+      <div class="page-heading"><div><h1>Отзывы</h1><p>Сообщения из настроек приложения. Ответ увидит автор в приложении; пока ответа нет, у него может ждать не больше трёх сообщений.</p></div><div class="heading-actions"><button id="refresh-feedback" class="secondary"><svg><use href="#i-refresh"/></svg>Обновить</button></div></div>
+      <article class="panel"><div class="panel-heading"><h2>Сообщения</h2><div class="segmented" role="group" aria-label="Фильтр отзывов"><button data-feedback-filter="pending" aria-pressed="true">Ждут ответа</button><button data-feedback-filter="answered" aria-pressed="false">Отвечены</button><button data-feedback-filter="all" aria-pressed="false">Все</button></div><span id="feedback-time" class="muted"></span></div><p id="feedback-note" class="hint panel-body"></p><div id="feedback-items"></div></article>
+    </section>
+
     <section id="sync" class="page" hidden>
       <div class="page-heading"><div><h1>Отчёты о рассинхроне</h1><p>Кнопка «Не совпадает» в плеере книги: момент, реплики и тайминги слов вокруг него, устройство и версия приложения.</p></div><div class="heading-actions"><select id="sync-days" aria-label="Период отчётов"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option><option value="180">180 дней</option></select><button id="refresh-sync" class="secondary"><svg><use href="#i-refresh"/></svg>Обновить</button></div></div>
       <div id="sync-metrics" class="kpis"></div>

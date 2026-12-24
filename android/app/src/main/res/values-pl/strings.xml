@@ -56,7 +56,9 @@
     <string name="already_studied">Już przerobione</string>
     <string name="another_book_is_being_synchronized_start_this_one_when_it">Trwa synchronizacja innej książki. Uruchom tę, gdy tamta będzie gotowa.</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Inna analiza kontekstu czeka już w kolejce. Spróbuj ponownie po jej zakończeniu.</string>
+    <string name="answer">Odpowiedź</string>
     <string name="answer_saved">Odpowiedź zapisana</string>
+    <string name="answered">Jest odpowiedź</string>
     <string name="answered_by_the_app_server">Odpowiedź przez serwer aplikacji</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zaloguj się, aby uzyskać tłumaczenie kontekstowe, lub wpisz własne.</string>
     <string name="apply">Zastosuj</string>
@@ -773,6 +775,7 @@
     <string name="selection_end">Koniec zaznaczenia</string>
     <string name="selection_start">Początek zaznaczenia</string>
     <string name="send">Wyślij</string>
+    <string name="send_feedback">Wyślij opinię</string>
     <string name="sentence">Zdanie</string>
     <string name="sentence_translation">Tłumaczenie zdania</string>
     <string name="set_up_a_round">Skonfiguruj rundę</string>
@@ -798,6 +801,7 @@
     <string name="sign_in_with_google_in_settings">Zaloguj się przez Google w Ustawieniach.</string>
     <string name="sign_in_with_google_in_settings_to_open_the_whole_catalog_3">Zaloguj się przez Google w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.</string>
     <string name="sign_in_with_google_to_add_books_free_books_are_counted_per">Zaloguj się przez Google, aby dodawać książki. Darmowe książki są liczone dla konta.</string>
+    <string name="sign_in_with_google_to_send_feedback_the_answer_comes_to">Zaloguj się przez Google, aby wysłać opinię: odpowiedź trafi na Twoje konto.</string>
     <string name="sign_out_b115557a">Wylogować się?</string>
     <string name="sign_out_dc1649a1">Wyloguj się</string>
     <string name="skip">Pomiń</string>
@@ -872,6 +876,7 @@
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Nie udało się zapisać analizy. Poprzedni wynik się nie zmienił.</string>
     <string name="the_app_store_did_not_confirm_this_purchase">App Store nie potwierdził tego zakupu.</string>
     <string name="the_app_store_is_unavailable_now_try_again_later">App Store jest teraz niedostępny. Spróbuj później.</string>
+    <string name="the_app_version_device_model_system_version_and_language">Razem z wiadomością wysyłane są wersja aplikacji, model urządzenia, wersja systemu i język. Odpowiedź pojawi się tutaj.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">Automatyczne tłumaczenie nie zadziałało. Spróbuj ponownie lub wpisz własne.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Przycisk ⋮ u góry: dodaj lub zastąp tekst, audio i synchronizację książki oraz zaktualizuj audio fraz.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Przycisk ✓ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
@@ -885,6 +890,8 @@
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Sesja Google wygasła. Zaloguj się ponownie, aby przywrócić pełną bibliotekę.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
     <string name="the_media_has_no_valid_duration">Plik multimedialny ma nieprawidłowy czas trwania.</string>
+    <string name="the_message_is_too_long_d_of_d_characters">Wiadomość jest za długa: %1$d z %2$d znaków.</string>
+    <string name="the_message_was_not_sent_d_please_try_again">Wiadomość nie została wysłana (%1$d). Spróbuj ponownie.</string>
     <string name="the_new_text_replaces_the_current_text_and_resets_its">Nowy tekst zastąpi bieżący i zresetuje pozycję czytania, oznaczenia przeczytania i synchronizację. Frazy, tłumaczenia i przerobione słowa zostaną zachowane; powiązania fraz z audio zostaną usunięte.</string>
     <string name="the_original_is_hidden_until_you_check">Oryginał jest ukryty do sprawdzenia.</string>
     <string name="the_phrase_comes_back_at_the_start_of_your_next_repeat">Fraza wróci na początku następnej powtórki.</string>
@@ -947,6 +954,7 @@
     <string name="to_repeat_d">Do powtórki: %1$d</string>
     <string name="today">Dzisiaj</string>
     <string name="token_saved_in_keychain">Token zapisany w pęku kluczy</string>
+    <string name="too_many_messages_are_waiting_for_an_answer_you_can_write">Zbyt wiele wiadomości czeka na odpowiedź. Napiszesz ponownie, gdy odpowiemy na jedną z nich.</string>
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Zbyt wiele próśb o synchronizację dzisiaj. Spróbuj jutro.</string>
     <string name="track">Rozdział</string>
     <string name="track_order">Kolejność ścieżek</string>
@@ -1016,11 +1024,13 @@
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">Tekst UTF-8. Czytaj i zapisuj frazy teraz; audio dodaj później.</string>
     <string name="vertical_scrolling">Przewijanie pionowe</string>
     <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Poczekaj na zakończenie pobierania z katalogu, zanim zmienisz konto.</string>
+    <string name="waiting_for_an_answer">Czeka na odpowiedź</string>
     <string name="waiting_in_queue">W kolejce</string>
     <string name="waiting_in_queue_d">W kolejce: nr %1$d</string>
     <string name="waits_for_a_translation">czeka na tłumaczenie</string>
     <string name="week">Tydzień</string>
     <string name="what_do_you_have">Co chcesz dodać?</string>
+    <string name="what_does_not_work_or_what_is_missing">Co nie działa lub czego brakuje?</string>
     <string name="what_does_the_phrase_mean">Co znaczy ta fraza?</string>
     <string name="what_is_wrong">Co jest nie tak?</string>
     <string name="what_moved_forward">Co poszło do przodu</string>
@@ -1052,6 +1062,8 @@
     <string name="your_first_phrase">Twoja pierwsza fraza</string>
     <string name="your_interpretation">Twoja interpretacja</string>
     <string name="your_library_is_empty">Twoja biblioteka jest pusta</string>
+    <string name="your_messages">Twoje wiadomości</string>
+    <string name="your_messages_could_not_be_loaded_d_please_try_again">Nie udało się wczytać Twoich wiadomości (%1$d). Spróbuj ponownie.</string>
     <string name="your_personal_dictionary">Twój osobisty słownik</string>
     <string name="your_question_about_this_sentence">Twoje pytanie o to zdanie</string>
     <string name="your_synchronized_books">Twoje zsynchronizowane książki</string>

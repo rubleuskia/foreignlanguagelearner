@@ -344,3 +344,9 @@ footer{display:flex;gap:9px;align-items:center;border-top:1px solid var(--line);
 .sync-triage{display:flex;flex-direction:column;gap:10px}
 .sync-triage label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-2)}
 .sync-triage textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+
+/* feedback */
+.feedback-item{display:flex;flex-direction:column;gap:10px;padding:16px 20px;border-top:1px solid var(--line)}
+.feedback-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.feedback-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.feedback-answer{padding:8px 11px;border-radius:8px;background:#eef3fc}

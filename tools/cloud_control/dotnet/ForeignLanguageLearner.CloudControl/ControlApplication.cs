@@ -50,6 +50,7 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
                     "alignment" => await monitor.Alignment(discovery, Integer(parameters, "days", 30), now),
                     "errors" => await monitor.Errors(discovery, parameters.GetValueOrDefault("group"), parameters.GetValueOrDefault("cursor"), Integer(parameters, "hours", 24), now),
                     "sync-reports" => await ControlSyncReports.Read(new ControlAws(root, config), discovery, Integer(parameters, "days", 30), now),
+                    "feedback" => await ControlFeedback.Read(new ControlAws(root, config), discovery),
                     "deployment" => await ControlDeployment.Summary(root, config, discovery, jobs.List(), await Tags(jobs.List()), parameters.GetValueOrDefault("tag")),
                     _ => throw new ControlError("Неизвестный раздел диагностики."),
                 };
@@ -61,6 +62,15 @@ internal sealed class ControlApplication(string root, ControlJobs jobs)
         }, kind == "costs" ? 900 : 15);
         // Triage is local and changes with each click, so it is merged after the cached AWS read.
         return result is SyncReportsView reports ? reports.WithTriage(jobs.Triage.Load()) : result;
+    }
+
+    public async Task<FeedbackAnswered> AnswerFeedback(FeedbackAnswer answer)
+    {
+        var config = jobs.Configuration();
+        var saved = await ControlFeedback.Answer(new ControlAws(root, config), await Discovery(config), answer, DateTimeOffset.UtcNow);
+        // The next read must not return the message as pending from the cache.
+        foreach (var key in cached.Keys.Where(key => key.Contains(":feedback:", StringComparison.Ordinal))) cached.TryRemove(key, out _);
+        return saved;
     }
 
     public async Task<(ControlConfig Config, Discovery Discovery, IReadOnlyList<ApiRoute> Routes)> DescribeApi()

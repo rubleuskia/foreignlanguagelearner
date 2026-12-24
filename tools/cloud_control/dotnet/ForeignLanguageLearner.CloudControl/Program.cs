@@ -74,7 +74,7 @@ try
     var web = Path.Combine(root, "tools/cloud_control/web");
     app.MapGet("/", () => Page("index.html"));
     app.MapGet("/swagger", () => Page("swagger.html"));
-    foreach (var path in new[] { "app.js", "monitor.js", "sync.js", "swagger.js", "style.css", "vendor/swagger-ui/swagger-ui-bundle.js", "vendor/swagger-ui/swagger-ui.css" })
+    foreach (var path in new[] { "app.js", "monitor.js", "sync.js", "feedback.js", "swagger.js", "style.css", "vendor/swagger-ui/swagger-ui-bundle.js", "vendor/swagger-ui/swagger-ui.css" })
         app.MapGet("/" + path, () => Results.File(Path.Combine(web, path), path.EndsWith(".js", StringComparison.Ordinal) ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8"));
     app.MapGet("/api/state", async () => Results.Json(await control.State()));
     app.MapGet("/api/status", async () => Results.Json(await control.Status()));
@@ -90,6 +90,7 @@ try
         ("/api/storage", "storage", ["bucket", "cursor", "prefix"]), ("/api/costs", "costs", []),
         ("/api/alignment-usage", "alignment", ["days"]), ("/api/errors", "errors", ["group", "cursor", "hours"]),
         ("/api/deployment-summary", "deployment", ["tag"]), ("/api/sync-reports", "sync-reports", ["days"]),
+        ("/api/feedback", "feedback", []),
     })
         app.MapGet(path, async (HttpContext http) =>
         {
@@ -109,6 +110,12 @@ try
         // A block body keeps this on the Delegate overload: an expression body converts to RequestDelegate and drops the result.
         var mark = jobs.Triage.Save(await Body(http));
         return Results.Json(mark);
+    });
+    app.MapPost("/api/feedback-answer", async (HttpContext http) =>
+    {
+        var answer = (await Body(http)).Deserialize<FeedbackAnswer>()!;
+        var saved = await control.AnswerFeedback(answer);
+        return Results.Json(saved);
     });
     app.MapPost("/api/manual-request", async (HttpContext http) =>
     {

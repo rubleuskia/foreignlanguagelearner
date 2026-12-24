@@ -95,6 +95,8 @@ internal static class ControlDeployment
     internal static readonly IReadOnlySet<string> PublicRoutes = new HashSet<string>(StringComparer.Ordinal)
     {
         "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download",
+        // Store server notifications: the handler accepts them only with Apple's or Google's signature (OperatorStackParts.PublicRoutes).
+        "POST /v1/purchases/apple/notifications", "POST /v1/purchases/google/notifications",
     };
 
     internal static bool IsPublicRoute(string routeKey) => PublicRoutes.Contains(routeKey);

@@ -34,9 +34,9 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolIdentityProvider", new Dictionary<string, object> { ["ProviderType"] = "Google" });
         foundation.HasResourceProperties("AWS::Cognito::UserPoolGroup", new Dictionary<string, object> { ["GroupName"] = "operator" });
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
-        foundation.ResourceCountIs("AWS::DynamoDB::Table", 3);
+        foundation.ResourceCountIs("AWS::DynamoDB::Table", 4);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 30);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 32);
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/listening-choices" });
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/sentence-questions" });
         var providerAlarms = OfType(Resources(foundation), "AWS::CloudWatch::Alarm").Where(alarm => alarm["Namespace"]?.ToString() == "FLL/Inference").ToArray();
@@ -85,6 +85,14 @@ public sealed class CloudStackTests
         Assert.Equal("Retain", reports["DeletionPolicy"]!.ToString());
         Assert.Equal("delete_after", reports["Properties"]!["TimeToLiveSpecification"]!["AttributeName"]!.ToString());
         Assert.Contains(OfType(baseResources, "AWS::ApiGatewayV2::Route"), route => route["RouteKey"]!.ToString() == "POST /v1/sync-reports");
+        // Feedback: a retained table without a TTL, because the answers exist nowhere else.
+        Assert.NotNull(api["Environment"]!["Variables"]!["FEEDBACK_TABLE"]);
+        var feedback = Assert.Single(baseResources, entry => entry.Key.StartsWith("Feedback", StringComparison.Ordinal)).Value!;
+        Assert.Equal("Retain", feedback["DeletionPolicy"]!.ToString());
+        Assert.Null(feedback["Properties"]!["TimeToLiveSpecification"]);
+        Assert.Equal(["owner", "id"], feedback["Properties"]!["KeySchema"]!.AsArray().Select(key => key!["AttributeName"]!.ToString()));
+        Assert.All(["GET /v1/feedback", "POST /v1/feedback"], key =>
+            Assert.Contains(OfType(baseResources, "AWS::ApiGatewayV2::Route"), route => route["RouteKey"]!.ToString() == key));
         Assert.Contains("secretsmanager:GetSecretValue", PolicyFor(baseResources, api).ToJsonString());
         Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
@@ -120,11 +128,11 @@ public sealed class CloudStackTests
         {
             GoogleClientId = "123-abc.apps.googleusercontent.com", GoogleClientSecretArn = GoogleSecret,
             LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
-            BookWorkerLimit = 5,
+            BookWorkerLimit = 4,
         });
         var alignment = new AlignmentStack(fixture.App, "OperatorAlignment", Env, fixture.Code, operatorStack: account, availabilityZones: Zones,
             bookCode: fixture.Code);
-        AssertWorkerLimit(Resources(Template.FromStack(alignment)), 5);
+        AssertWorkerLimit(Resources(Template.FromStack(alignment)), 4);
         using var invalid = new Fixture();
         Assert.Throws<ArgumentException>(() => new OperatorStack(invalid.App, "Operator", Env, invalid.Code, new OperatorOptions
         {
@@ -218,6 +226,11 @@ public sealed class CloudStackTests
         Assert.Equal(0, service["DesiredCount"]!.GetValue<int>());
         Assert.Equal(0, service["DeploymentConfiguration"]!["MinimumHealthyPercent"]!.GetValue<int>());
         Assert.Equal(100, service["DeploymentConfiguration"]!["MaximumPercent"]!.GetValue<int>());
+        // 8 vCPU per worker: four workers fill the project's Fargate quota of 32 vCPU, and a deployment never adds tasks above the limit.
+        var worker = Assert.Single(OfType(resources, "AWS::ECS::TaskDefinition"),
+            item => item["ContainerDefinitions"]!.ToJsonString().Contains("book-worker", StringComparison.Ordinal));
+        Assert.Equal("8192", worker["Cpu"]!.ToString());
+        Assert.Equal("16384", worker["Memory"]!.ToString());
 
         var controller = Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "BookScale");
         Assert.Equal(1, controller["ReservedConcurrentExecutions"]!.GetValue<int>());
