@@ -401,14 +401,26 @@ struct DictionaryEntryPage: View {
                     .themeHairline()
                     .accessibilityIdentifier("dictionary.meaning-editor")
             }
-            TextField(AppLanguage.text("Add a note"), text: $noteDraft, axis: .vertical)
-                .lineLimit(1...5)
-                .focused($focusedField, equals: .note)
-                .padding(.vertical, 14)
-                .frame(minHeight: 52)
-                .themeHairline()
-                .themeHairline(.bottom)
-                .accessibilityIdentifier("dictionary.note-editor")
+            // The field cuts its own prompt to one line, so at accessibility sizes the prompt is a text that wraps.
+            let wrapsPrompt = typeSize.isAccessibilitySize
+            ZStack(alignment: .topLeading) {
+                if wrapsPrompt, noteDraft.isEmpty {
+                    WholeWords(AppLanguage.text("Add a note"))
+                        .foregroundStyle(.tertiary).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                TextField(AppLanguage.text("Add a note"), text: $noteDraft, prompt: wrapsPrompt ? Text(verbatim: "") : nil,
+                          axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($focusedField, equals: .note)
+                    .accessibilityLabel(Text(AppLanguage.text("Add a note")))
+                    .accessibilityIdentifier("dictionary.note-editor")
+            }
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture { focusedField = .note }
+            .themeHairline()
+            .themeHairline(.bottom)
         }
         .padding(.top, 8)
     }
