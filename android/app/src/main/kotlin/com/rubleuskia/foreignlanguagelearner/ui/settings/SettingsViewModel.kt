@@ -54,7 +54,7 @@ class SettingsViewModel @Inject constructor(
     val reader: StateFlow<ReaderSettings> = deviceSettings.reader
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderSettings())
 
-    /** "Enable cloud analysis" (`contextAnalysis.cloudEnabled`), a device setting as on iOS. */
+    /** "Enable cloud analysis" of the profile on screen: each account has its own consent. */
     val cloudAnalysisEnabled: StateFlow<Boolean> = deviceSettings.isCloudAnalysisEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 

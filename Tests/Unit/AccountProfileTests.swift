@@ -104,4 +104,26 @@ final class ProfileStorageTests: XCTestCase {
         try ProfileDefaults.restore(into: defaults, from: accountFile)
         XCTAssertEqual(defaults.string(forKey: SourceLanguage.activeKey), "fr")
     }
+
+    /// Consent given in one account is not consent of the next person who signs in on this device.
+    func testConsentToCloudAnalysisBelongsToOneAccount() throws {
+        let defaults = UserDefaults(suiteName: "profile-consent-\(UUID().uuidString)")!
+        let anna = ProfileStorage.url(.defaults, profile: "google-anna", roots: roots)
+        let boris = ProfileStorage.url(.defaults, profile: "google-boris", roots: roots)
+        func open(_ target: URL, leaving previous: URL) throws {
+            try ProfileDefaults.capture(from: defaults, to: previous)
+            try ProfileDefaults.restore(into: defaults, from: target)
+        }
+
+        ContextAnalysisSettings.setCloudAnalysisEnabled(true, in: defaults)
+        try open(boris, leaving: anna)
+        XCTAssertFalse(ContextAnalysisSettings.isCloudAnalysisEnabled(in: defaults))
+        try open(anna, leaving: boris)
+        XCTAssertTrue(ContextAnalysisSettings.isCloudAnalysisEnabled(in: defaults), "A returning learner is not asked again")
+
+        try open(boris, leaving: anna)
+        try ProfileStorage.delete("google-anna", roots: roots)
+        try open(anna, leaving: boris)
+        XCTAssertFalse(ContextAnalysisSettings.isCloudAnalysisEnabled(in: defaults), "Consent is deleted with the account")
+    }
 }

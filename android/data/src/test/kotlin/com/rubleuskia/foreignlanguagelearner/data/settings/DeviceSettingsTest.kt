@@ -66,12 +66,35 @@ class DeviceSettingsTest {
     }
 
     @Test
-    fun cloudAnalysisIsOffByDefaultAndKeepsTheIosKey() = runBlocking {
+    fun everyProfileHasItsOwnConsentToCloudAnalysis() = runBlocking {
         val store = PreferenceDataStoreFactory.create(scope = scope) { File(temporary.root, "device.preferences_pb") }
         val settings = DeviceSettings(store)
         assertFalse(settings.isCloudAnalysisEnabled.first())
+        val anna = AccountProfile.google(subject = "1", email = null, name = null)
+        val boris = AccountProfile.google(subject = "2", email = null, name = null)
+
+        settings.setActiveProfile(anna)
         settings.setCloudAnalysisEnabled(true)
         assertTrue(settings.isCloudAnalysisEnabled.first())
-        assertEquals("contextAnalysis.cloudEnabled", DeviceSettings.CLOUD_ANALYSIS_ENABLED.name)
+        settings.setActiveProfile(boris)
+        assertFalse("the next account starts without consent", settings.isCloudAnalysisEnabled.first())
+        settings.setActiveProfile(null)
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+        settings.setActiveProfile(anna)
+        assertTrue("a returning learner is not asked again", settings.isCloudAnalysisEnabled.first())
+
+        settings.forgetProfile(anna.id)
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+    }
+
+    @Test
+    fun theGuestsConsentEndsWithTheTransferToAnAccount() = runBlocking {
+        val store = PreferenceDataStoreFactory.create(scope = scope) { File(temporary.root, "device.preferences_pb") }
+        val settings = DeviceSettings(store)
+        settings.setCloudAnalysisEnabled(true)
+        settings.markGuestTransferred()
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+        settings.setActiveProfile(AccountProfile.google(subject = "1", email = null, name = null))
+        assertFalse(settings.isCloudAnalysisEnabled.first())
     }
 }

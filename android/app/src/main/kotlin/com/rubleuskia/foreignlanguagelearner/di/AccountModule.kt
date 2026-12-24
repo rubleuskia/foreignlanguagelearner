@@ -71,7 +71,7 @@ object AccountModule {
     )
 
     /**
-     * "Enable cloud analysis" as the translation services read it: a value kept in step with the device DataStore,
+     * "Enable cloud analysis" as the translation services read it: the active profile's value, kept in step with the DataStore,
      * so the non-suspending check never blocks a request.
      */
     @Provides

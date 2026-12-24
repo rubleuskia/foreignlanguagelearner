@@ -115,7 +115,7 @@ UI-тестов 71. Ниже — то, что должно появиться н
   `ResourceJournals`, staging и корзина; производный `VocabularyIndex/index-v1.sqlite`; кэши `Activity`, `VocabularyPositions-v1`.
   Гость живёт в корне, аккаунты — в `Profiles/<id>/`; перенос гостя в пустой аккаунт один раз, всё или ничего.
 - **Ключи настроек** с префиксами `source-language.`, `learning.`, `onboarding.` — на профиль; `interface.language.v1`,
-  `reader.*`, `contextAnalysis.cloudEnabled`, `account.*` — на устройство.
+  `reader.*`, `account.*` — на устройство; `contextAnalysis.cloudEnabled` — свой у каждого профиля (с 2026-12-24).
 - **Пакет книги** `manifest.json` (`format: foreign-language-learner.book`, `schemaVersion: 1`, треки, `textMapping`,
   нормализация `aligner-nfc-whitespace-v1`), запрет неизвестных ключей, правила путей, лимиты (ZIP 4 ГиБ, 100 треков,
   субтитры 50 МБ), обложка по имени `cover.*`.

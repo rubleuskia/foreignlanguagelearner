@@ -47,8 +47,8 @@ data class ReaderSettings(
 
 /**
  * Settings that belong to the device, not to a profile: the same keys as the iOS `UserDefaults` values with the
- * `interface.language.v1`, `account.*`, `contextAnalysis.*` and `reader.*` names. Stored in `device.preferences_pb`
- * next to the guest's data.
+ * `interface.language.v1`, `account.*` and `reader.*` names, and every profile's own consent to cloud analysis. Stored in
+ * `device.preferences_pb` next to the guest's data.
  */
 class DeviceSettings(private val store: DataStore<Preferences>) {
     val reader: Flow<ReaderSettings> = store.data.map { preferences ->
@@ -96,8 +96,12 @@ class DeviceSettings(private val store: DataStore<Preferences>) {
 
     suspend fun isGuestTransferred(): Boolean = store.data.first()[GUEST_TRANSFERRED] ?: false
 
+    /** The guest's data became an account's. The account starts without the guest's consent, which ends here. */
     suspend fun markGuestTransferred() {
-        store.edit { it[GUEST_TRANSFERRED] = true }
+        store.edit {
+            it[GUEST_TRANSFERRED] = true
+            it.remove(cloudAnalysisKey(AccountProfile.guest.id))
+        }
     }
 
     /**
@@ -119,14 +123,24 @@ class DeviceSettings(private val store: DataStore<Preferences>) {
     }
 
     /**
-     * "Enable cloud analysis" (`contextAnalysis.cloudEnabled`): on iOS the key lives in the standard defaults and
-     * is not among the profile-scoped prefixes, so it is a device setting here too.
+     * "Enable cloud analysis" of the profile on screen (`contextAnalysis.cloudEnabled.<profile id>`): each account has its
+     * own consent, off at first. It is kept next to the active profile, so both change in one write and a request never
+     * sees the consent of the previous account.
      */
-    val isCloudAnalysisEnabled: Flow<Boolean> = store.data.map { it[CLOUD_ANALYSIS_ENABLED] ?: false }
+    val isCloudAnalysisEnabled: Flow<Boolean> =
+        store.data.map { it[cloudAnalysisKey(activeProfileID(it))] ?: false }.distinctUntilChanged()
 
     suspend fun setCloudAnalysisEnabled(enabled: Boolean) {
-        store.edit { it[CLOUD_ANALYSIS_ENABLED] = enabled }
+        store.edit { it[cloudAnalysisKey(activeProfileID(it))] = enabled }
     }
+
+    /** Removes what this store keeps for a deleted profile. */
+    suspend fun forgetProfile(id: String) {
+        store.edit { it.remove(cloudAnalysisKey(id)) }
+    }
+
+    private fun activeProfileID(preferences: Preferences): String =
+        (preferences[ACTIVE_PROFILE]?.let(StoredProfile::decode)?.toProfile() ?: AccountProfile.guest).id
 
     /** The iOS `Codable` form of `AccountProfile`: `provider` is the lower-case raw value. */
     @Serializable
@@ -171,7 +185,6 @@ class DeviceSettings(private val store: DataStore<Preferences>) {
         val INTERFACE_LANGUAGE = stringPreferencesKey("interface.language.v1")
         val GUEST_TRANSFERRED = booleanPreferencesKey("account.guest-transferred.v1")
         val ACTIVE_PROFILE = stringPreferencesKey("account.active-profile.v1")
-        val CLOUD_ANALYSIS_ENABLED = booleanPreferencesKey(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY)
         val READER_FONT_SCALE = doublePreferencesKey("reader.font-scale")
         val READER_TEXT_LAYOUT = stringPreferencesKey("reader.text-layout")
         val READER_HIGHLIGHT_NEW_WORDS = booleanPreferencesKey("reader.highlight-new-words")
@@ -179,6 +192,9 @@ class DeviceSettings(private val store: DataStore<Preferences>) {
         val READER_PARALLEL_TEXT_ONLY_NEW_WORDS = booleanPreferencesKey("reader.parallel-text.only-new-words")
         val READER_PARALLEL_TEXT_AUDIO_FIRST = booleanPreferencesKey("reader.parallel-text.audio-first")
         val READER_PARALLEL_TEXT_PREFETCH = booleanPreferencesKey("reader.parallel-text.prefetch")
+
+        fun cloudAnalysisKey(profileID: String) =
+            booleanPreferencesKey("${ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY}.$profileID")
 
         /** `reader.parallel-text.<item UUID>`: the mode of one book; the UUID upper-case, as `uuidString` on iOS. */
         fun parallelTextModeKey(itemID: UUID) =

@@ -207,8 +207,9 @@ final class AccountModel {
         await ActivityStatisticsCache.shared.reset()
         do {
             if moveGuest {
-                // Standard defaults already hold the guest's values; they become the account's.
+                // Standard defaults already hold the guest's values; they become the account's, except the consent.
                 try ProfileStorage.moveGuest(to: target.id)
+                ContextAnalysisSettings.forgetGuestConsent(in: defaults)
                 defaults.set(true, forKey: Self.guestTransferredKey)
             } else {
                 try ProfileDefaults.capture(from: defaults, to: ProfileStorage.url(.defaults, profile: previous.id))
