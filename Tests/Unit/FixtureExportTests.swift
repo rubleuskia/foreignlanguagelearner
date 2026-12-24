@@ -108,7 +108,6 @@ final class FixtureExportTests: XCTestCase {
         defaults.set("pl", forKey: SourceLanguage.activeKey)
         defaults.set("en", forKey: SourceLanguage.importKey)
         defaults.set(12.5, forKey: "learning.cooldown.level.1")
-        ContextAnalysisSettings.setCloudAnalysisEnabled(true, in: defaults)
         var polish = LearningRoundState(selection: .five, selectedIDs: [Self.zamekID, Self.domID],
                                         presentationID: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!, sourceLanguage: "pl")
         _ = polish.recordAnswer(entryID: Self.zamekID, presentationID: polish.currentPresentationID, right: false,

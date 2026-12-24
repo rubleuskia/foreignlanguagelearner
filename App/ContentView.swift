@@ -41,8 +41,8 @@ struct ContentView: View {
                 let entries = try context.fetch(FetchDescriptor<DictionaryEntry>())
                 try LearningCooldown.backfill(entries, save: { try context.save() })
             } catch { errorMessage = error.localizedDescription }
-            seedLearningUXFixtureIfNeeded()
             #if DEBUG
+            seedLearningUXFixtureIfNeeded()
             do { try ActivityUIFixture.seed(context: context) }
             catch { errorMessage = error.localizedDescription }
             do { try ProgressiveBookUIFixture.seed(context: context) }
@@ -195,8 +195,9 @@ struct ContentView: View {
         return AppLanguage.format("%d tracks · %d min · %@", item.tracks.count, Int(item.duration / 60), AppLanguage.text(item.resourceStatus))
     }
 
+    #if DEBUG
     private func seedLearningUXFixtureIfNeeded() {
-        guard ProcessInfo.processInfo.arguments.contains("--learning-ux-fixture"),
+        guard LaunchArguments.contains("--learning-ux-fixture"),
               (try? context.fetchCount(FetchDescriptor<DictionaryEntry>())) == 0 else { return }
         let item = LearningItem(id: UUID(), title: "UI test story", mediaKind: "audio",
                                 mediaFilename: "missing.m4a", transcriptFilename: "story.srt",
@@ -208,7 +209,7 @@ struct ContentView: View {
             audioStart: 1, audioEnd: 2
         )
         practice.translationText = "добрый день"
-        if ProcessInfo.processInfo.arguments.contains("--learning-context-fixture") {
+        if LaunchArguments.contains("--learning-context-fixture") {
             practice.contextTranslationText = "dzień — dzień — день\n\ndobry — dobry — добрый"
             practice.contextSelectedTranslationText = "здравствуйте"
         }
@@ -221,7 +222,7 @@ struct ContentView: View {
         learnt.learningLevel = 4
         learnt.levelChangedAt = .now
         learnt.createdAt = Date(timeIntervalSince1970: 1)
-        if ProcessInfo.processInfo.arguments.contains("--multilingual-fixture") {
+        if LaunchArguments.contains("--multilingual-fixture") {
             UserDefaults.standard.set("pl", forKey: SourceLanguage.activeKey)
             let englishBook = LearningItem(id: UUID(), title: "English example", mediaKind: "audio",
                                            mediaFilename: "", transcriptFilename: "", duration: 0, segments: [],
@@ -239,4 +240,5 @@ struct ContentView: View {
         context.insert(learnt)
         try? context.save()
     }
+    #endif
 }

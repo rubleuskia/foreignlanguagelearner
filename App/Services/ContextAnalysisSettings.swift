@@ -1,6 +1,7 @@
 import Foundation
 
-/// The user's consent to send selected text and bounded context to the cloud. The model and prompts are chosen by the server.
+/// The user's consent to send selected text and bounded context to the cloud. Only the user's own switch sets it: neither signing in
+/// nor restoring a backup may give consent for them. The model and prompts are chosen by the server.
 enum ContextAnalysisSettings {
     static let cloudAnalysisEnabledKey = "contextAnalysis.cloudEnabled"
 

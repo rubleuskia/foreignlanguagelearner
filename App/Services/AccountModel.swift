@@ -58,7 +58,7 @@ final class AccountModel {
     private let flow = CognitoLoginFlow()
     private let cloud: AccountSession
 
-    init(defaults: UserDefaults = .standard, inMemory: Bool = ProcessInfo.processInfo.arguments.contains("--uitesting"),
+    init(defaults: UserDefaults = .standard, inMemory: Bool = LaunchArguments.contains("--uitesting"),
          cloud: AccountSession = .shared) {
         var inMemory = inMemory
         #if DEBUG

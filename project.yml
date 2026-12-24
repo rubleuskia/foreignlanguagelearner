@@ -28,6 +28,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIBackgroundModes: [audio]
+        # Only HTTPS, Keychain and hashes of the system: no export documents are needed.
+        ITSAppUsesNonExemptEncryption: false
         ExamWebBaseURL: $(EXAM_WEB_BASE_URL)
         CFBundleURLTypes:
           - CFBundleURLName: cloud-login

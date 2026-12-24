@@ -166,7 +166,6 @@
   "schemaVersion" : 1,
   "settings" : {
     "activeSourceLanguage" : "pl",
-    "cloudEnabled" : true,
     "cooldowns" : [
       12.5,
       72,

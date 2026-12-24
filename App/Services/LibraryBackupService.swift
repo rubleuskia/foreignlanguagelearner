@@ -41,14 +41,12 @@ struct LibraryBackupDocument: Codable {
         var interfaceLanguage: String? = nil
         var activeSourceLanguage: String? = nil
         var newBookSourceLanguage: String? = nil
-        let cloudEnabled: Bool
         let cooldowns: [Double]
 
         init(defaults: UserDefaults) {
             interfaceLanguage = AppLanguage.resolved(defaults.string(forKey: AppLanguage.key))
             activeSourceLanguage = defaults.string(forKey: SourceLanguage.activeKey)
             newBookSourceLanguage = defaults.string(forKey: SourceLanguage.importKey)
-            cloudEnabled = ContextAnalysisSettings.isCloudAnalysisEnabled(in: defaults)
             cooldowns = (1...3).map { LearningCooldown.hours(level: $0, defaults: defaults) }
         }
 
@@ -58,7 +56,6 @@ struct LibraryBackupDocument: Codable {
             }
             if let activeSourceLanguage { defaults.set(SourceLanguage.canonical(activeSourceLanguage), forKey: SourceLanguage.activeKey) }
             if let newBookSourceLanguage, SourceLanguage.isSupported(newBookSourceLanguage) { defaults.set(SourceLanguage.canonical(newBookSourceLanguage), forKey: SourceLanguage.importKey) }
-            ContextAnalysisSettings.setCloudAnalysisEnabled(cloudEnabled, in: defaults)
             for (index, hours) in cooldowns.enumerated() {
                 defaults.set(hours, forKey: "learning.cooldown.level.\(index + 1)")
             }

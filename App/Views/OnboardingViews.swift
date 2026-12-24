@@ -45,7 +45,7 @@ struct OnboardingTip: View {
     @State private var completed = false
     @State private var visible = false
     private var testAllowsTips: Bool {
-        !ProcessInfo.processInfo.arguments.contains("--uitesting") || ProcessInfo.processInfo.arguments.contains("--onboarding-fixture")
+        !LaunchArguments.contains("--uitesting") || LaunchArguments.contains("--onboarding-fixture")
     }
 
     var body: some View {

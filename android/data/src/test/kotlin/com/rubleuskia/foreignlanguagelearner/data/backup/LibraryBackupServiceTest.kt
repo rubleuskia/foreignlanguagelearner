@@ -1,7 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.data.backup
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
@@ -15,7 +14,6 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferS
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
-import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
@@ -370,18 +368,15 @@ class LibraryBackupServiceTest {
         }
     }
 
-    @Test fun cloudAnalysisTravelsThroughTheDeviceStore() = runBlocking {
+    @Test fun aBackupNeverGivesConsentToCloudAnalysis() = runBlocking {
         val source = profile("source")
         source.device.setCloudAnalysisEnabled(true)
         val bytes = source.service.export()
-        assertTrue(CoreBackup.decode(bytes).settings.cloudEnabled)
 
         val target = profile("target")
         assertFalse(target.device.isCloudAnalysisEnabled.first())
         target.service.restore(target.service.preview(bytes, DictionaryImportMode.RESTORE))
-        assertTrue(target.device.isCloudAnalysisEnabled.first())
-        val key = booleanPreferencesKey(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY)
-        assertNull(target.settings.store.data.first()[key])
+        assertFalse(target.device.isCloudAnalysisEnabled.first())
     }
 
     @Test fun wordExplanationsRoundTripThroughTheCacheFile() = runBlocking {

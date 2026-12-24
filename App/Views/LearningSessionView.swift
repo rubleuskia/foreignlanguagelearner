@@ -450,7 +450,7 @@ struct LearningSessionView: View {
     }
 
     private func showsSwipeHint(for round: LearningRoundState) -> Bool {
-        ProcessInfo.processInfo.arguments.contains("--uitesting")
+        LaunchArguments.contains("--uitesting")
             || swipeHintPresentationID == round.currentPresentationID
     }
 

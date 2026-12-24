@@ -38,6 +38,8 @@ struct BookReaderView: View {
     @State private var selecting = false
     @State private var showAudioTip = false
     @State private var syncReport: SyncReport?
+    /// The backend takes sync reports from operators only.
+    @State private var reportsSync = false
     @State private var tour = GuidedTour()
     private var isTutorialBook: Bool { item.builtinLibraryID == GuidedTour.bookID && item.hasText }
     private let timingUpdates = WordTimingUpdateService()
@@ -112,6 +114,7 @@ struct BookReaderView: View {
             playback.didFinishTrack = { id in completeTrack(id) }
             if isTutorialBook { tour.start(.reader) }
         }
+        .task { reportsSync = await AccountModel.shared.isOperator() }
         .task(id: transcriptTrack) { await loadTrackTranscript() }
         .task(id: item.transcriptFilename) { await loadFullText() }
         .onChange(of: playback.activeTrackID) { previous, current in
@@ -259,7 +262,7 @@ struct BookReaderView: View {
 
     /// "Out of sync here": shown while a timed transcript follows the audio; captures this moment before the sheet opens.
     @ViewBuilder private var syncReportButton: some View {
-        if mode == .track, let track = activeTrack, track.alignmentStatus.hasTimedTranscript, let document = trackDocuments[track.id] {
+        if reportsSync, mode == .track, let track = activeTrack, track.alignmentStatus.hasTimedTranscript, let document = trackDocuments[track.id] {
             Button {
                 let playing = playback.wantsToPlay
                 let report = SyncReport.capture(item: item, track: track, document: document, position: playback.localPosition,
