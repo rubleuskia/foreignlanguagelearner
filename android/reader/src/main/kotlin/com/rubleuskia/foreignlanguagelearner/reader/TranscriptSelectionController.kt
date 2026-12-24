@@ -2,12 +2,14 @@ package com.rubleuskia.foreignlanguagelearner.reader
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextLayoutResult
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -159,6 +161,11 @@ class TranscriptGeometryRegistry {
     private val bases = HashMap<Key, Int>()
     private val layouts = HashMap<Key, TextLayoutResult>()
     private val coordinates = HashMap<Key, LayoutCoordinates>()
+    private val places = HashMap<Key, Offset>()
+
+    /** Changes whenever a text block moved on the screen, by a scroll as well: what is drawn over a word follows it. */
+    var moves: Int by mutableIntStateOf(0)
+        private set
 
     fun layout(index: Int, layout: TextLayoutResult, block: Int = 0, base: Int = 0) {
         val key = Key(index, block)
@@ -172,6 +179,8 @@ class TranscriptGeometryRegistry {
         val known = this.coordinates[key]
         this.coordinates[key] = coordinates
         if (known !== coordinates) publish(index)
+        val place = coordinates.positionInRoot()
+        if (places.put(key, place) != place) moves += 1
     }
 
     fun remove(index: Int, block: Int = 0) {
@@ -179,6 +188,7 @@ class TranscriptGeometryRegistry {
         bases.remove(key)
         layouts.remove(key)
         coordinates.remove(key)
+        places.remove(key)
         publish(index)
     }
 

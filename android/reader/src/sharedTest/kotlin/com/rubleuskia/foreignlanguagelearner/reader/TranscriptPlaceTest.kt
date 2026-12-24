@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -27,11 +28,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,10 +45,12 @@ import org.junit.runner.RunWith
  * The place a transcript opens at, keeps and reports, in both layouts of a chapter with audio. Every check reads
  * the text on the screen: the page counter was right all the time the wrong page was shown (AND2-03, R2-AND2-01).
  */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class TranscriptPlaceTest {
+    /** The pages are computed off the main thread; with this dispatcher they come back on the test's, as in the app. */
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createComposeRule(StandardTestDispatcher())
 
     private val text = ReaderText.of(sampleDocument())
     private var vertical by mutableStateOf(false)
@@ -65,7 +70,7 @@ class TranscriptPlaceTest {
         awaitText()
         assertPhraseDisplayed(MIDDLE)
         fontScale = LARGER_FONT
-        compose.waitForIdle()
+        settle()
         awaitText()
         assertPhraseDisplayed(MIDDLE)
     }
@@ -85,7 +90,7 @@ class TranscriptPlaceTest {
         open()
         repeat(2) {
             compose.onNodeWithTag("reader.page-next").performClick()
-            compose.waitForIdle()
+            settle()
         }
         val left = checkNotNull(place)
         assertTrue("The reader's page is after the audio's", left > text.cues[MIDDLE].location)
@@ -103,10 +108,10 @@ class TranscriptPlaceTest {
         assertPhraseDisplayed(MIDDLE)
         compose.onNodeWithTag("reader.follow-audio").assertIsNotEnabled()
         compose.onNodeWithTag("reader.page-next").performClick()
-        compose.waitForIdle()
+        settle()
         compose.onNodeWithTag("reader.follow-audio").assertIsEnabled()
         compose.onNodeWithTag("reader.follow-audio").performClick()
-        compose.waitForIdle()
+        settle()
         assertPhraseDisplayed(MIDDLE)
     }
 
@@ -118,7 +123,7 @@ class TranscriptPlaceTest {
         open()
         assertPhraseVisibleInTheScroller(LAST - 2)
         following = true
-        compose.waitForIdle()
+        settle()
         assertPhraseVisibleInTheScroller(MIDDLE)
         assertTrue("The scroll by the audio is reported too", checkNotNull(place) <= text.cues[MIDDLE].location)
         following = false
@@ -143,6 +148,48 @@ class TranscriptPlaceTest {
         assertEquals("alpha0 beta0", selected?.text)
     }
 
+    /** R2-AND2-05: the handles stand at the selected word wherever the scrolling text puts it, not where it was. */
+    @Test
+    fun theHandlesStayAtTheWordOfAScrolledText() {
+        vertical = true
+        following = false
+        place = text.cues[MIDDLE].location
+        open()
+        val word = "alpha$MIDDLE"
+        tapWord(word)
+        assertHandlesAt(word)
+        screen += 1
+        awaitText()
+        assertPhraseVisibleInTheScroller(MIDDLE)
+        assertHandlesAt(word)
+        val before = lineBottom(word)
+        compose.onNodeWithTag("reader.scroll").performTouchInput { swipe(center, center + Offset(0f, height / 4f)) }
+        settle()
+        assertTrue("The text has moved", lineBottom(word) > before + 1)
+        assertHandlesAt(word)
+    }
+
+    /** AND2-02 after a rotation: the place is restored first, then the selected line moves above the dock. */
+    @Test
+    fun aSelectedLineOfAScrolledTextIsAboveTheDockAfterARotation() {
+        vertical = true
+        following = false
+        place = text.cues[MIDDLE].location
+        open()
+        val top = lineBottom("Phrase $MIDDLE:")
+        val word = (0..LAST).map { "alpha$it" }
+            .last { lineBottom(it) - top < with(compose.density) { (HEIGHT - FOLLOW_ROOM).toPx() } }
+        tapWord(word)
+        covered = COVERED
+        settle()
+        val limit = with(compose.density) { (HEIGHT - COVERED).toPx() }
+        assertTrue("$word: ${lineBottom(word)} / $limit", lineBottom(word) <= limit)
+        screen += 1
+        awaitText()
+        assertTrue("$word after the rotation: ${lineBottom(word)} / $limit", lineBottom(word) <= limit)
+        assertHandlesAt(word)
+    }
+
     /** AND2-02: the dock grows over the last lines, so the text moves up until the selected line is above it. */
     @Test
     fun aSelectedLastLineMovesAboveTheDock() {
@@ -154,13 +201,13 @@ class TranscriptPlaceTest {
         val before = lineBottom(word)
         tapWord(word)
         covered = COVERED
-        compose.waitForIdle()
+        settle()
         val limit = with(compose.density) { (HEIGHT - COVERED).toPx() }
         assertTrue("The line was under the dock: $before / $limit", before > limit)
         assertTrue("The line is above the dock: ${lineBottom(word)} / $limit", lineBottom(word) <= limit)
         assertTrue(compose.onNodeWithTag("reader.selection.end").getBoundsInRoot().top < HEIGHT - COVERED)
         covered = 0.dp
-        compose.waitForIdle()
+        settle()
         assertEquals(before, lineBottom(word), 1f)
     }
 
@@ -213,11 +260,17 @@ class TranscriptPlaceTest {
         }
     }
 
+    /** Runs the effects queued on the test dispatcher, and the animations they start, to their end. */
+    private fun settle() {
+        compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
+        compose.waitForIdle()
+    }
+
     private fun awaitText() {
         compose.waitUntil(LAYOUT_TIMEOUT_MILLIS) {
             compose.onAllNodesWithTag("reader.transcript").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.waitForIdle()
+        settle()
     }
 
     private fun assertPhraseDisplayed(index: Int) {
@@ -263,10 +316,17 @@ class TranscriptPlaceTest {
         return page.fetchSemanticsNode().positionInRoot.y + layout.getLineBottom(line)
     }
 
+    /** The end handle is centred on the bottom of the caret after the word. */
+    private fun assertHandlesAt(word: String) {
+        val handle = compose.onNodeWithTag("reader.selection.end").getBoundsInRoot()
+        val middle = with(compose.density) { ((handle.top + handle.bottom) / 2).toPx() }
+        assertEquals("The end handle of $word", lineBottom(word), middle, HANDLE_TOLERANCE)
+    }
+
     private fun tapWord(word: String) {
         val target = wordCenter(word)
         compose.onRoot().performTouchInput { click(target) }
-        compose.waitForIdle()
+        settle()
     }
 
     private fun sampleDocument() = TranscriptDocument(
@@ -281,7 +341,10 @@ private const val LAST = 17
 private const val MIDDLE = 8
 private const val WORDS_PER_CUE = 4
 private const val LARGER_FONT = 1.5
+private const val HANDLE_TOLERANCE = 4f
+private const val SETTLE_MILLIS = 1_000L
 private const val LAYOUT_TIMEOUT_MILLIS = 10_000L
 private val WIDTH = 360.dp
 private val HEIGHT = 440.dp
 private val COVERED = 160.dp
+private val FOLLOW_ROOM = 90.dp

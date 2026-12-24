@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,6 +56,7 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionExplanationSheet
 
@@ -123,15 +123,20 @@ private fun ReaderBody(
     openTranslationHelp: () -> Unit,
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
-    val dock by viewModel.dock.collectAsStateWithLifecycle()
     val item = content.item
     val videoID = item.youtubeVideoID ?: return
-    var following by rememberSaveable(item.resourceRevision) { mutableStateOf(true) }
-    var followGeneration by remember(content) { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    var dockHeight by remember { mutableStateOf(0.dp) }
-    val context = LocalContext.current
-    YouTubePlayerView(videoID, item.lastPosition, playback, Modifier.fillMaxWidth().height(PLAYER_HEIGHT))
+    YouTubeReaderLayout(
+        video = { YouTubePlayerView(videoID, item.lastPosition, playback) },
+        controls = {
+            PlaybackHints(state)
+            PlaybackBar(state.isPlaying, playback)
+        },
+        text = { ReaderText(content, playback, selection, viewModel, openTranslationHelp) },
+    )
+}
+
+@Composable
+private fun PlaybackHints(state: YouTubePlayback.State) {
     localizedMessage(state.error)?.let { message ->
         Text(
             message,
@@ -148,7 +153,24 @@ private fun ReaderBody(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("youtube.autoplay-hint"),
         )
     }
-    PlaybackBar(state.isPlaying, playback)
+}
+
+@Composable
+private fun ReaderText(
+    content: YouTubeReaderContent,
+    playback: YouTubePlayback,
+    selection: ReaderSelectionModel,
+    viewModel: YouTubeReaderViewModel,
+    openTranslationHelp: () -> Unit,
+) {
+    val state by playback.state.collectAsStateWithLifecycle()
+    val dock by viewModel.dock.collectAsStateWithLifecycle()
+    val item = content.item
+    var following by rememberSaveable(item.resourceRevision) { mutableStateOf(true) }
+    var followGeneration by remember(content) { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    var dockHeight by remember { mutableStateOf(0.dp) }
+    val context = LocalContext.current
     Box(Modifier.fillMaxSize()) {
         VerticalTranscript(
             text = content.text,
@@ -202,6 +224,7 @@ private fun ReaderBody(
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { dockHeight = with(density) { it.height.toDp() } }
                     .padding(12.dp),
+                compact = isCompactHeight(),
             )
         }
     }
@@ -261,5 +284,4 @@ private fun copy(context: Context, text: String) {
     clipboard.setPrimaryClip(ClipData.newPlainText("text", text))
 }
 
-private val PLAYER_HEIGHT = 220.dp
 private const val SEEK_SECONDS = 10

@@ -188,6 +188,7 @@ fun VerticalTranscript(
     val host = remember(registry, controller) {
         TranscriptGestureHost(
             geometry = { registry.pages[0] },
+            moves = { registry.moves },
             visibleRange = { Utf16Range(0, text.text.length) },
             enabled = { true },
         )

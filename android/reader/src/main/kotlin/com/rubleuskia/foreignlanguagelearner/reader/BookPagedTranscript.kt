@@ -183,6 +183,7 @@ fun BookPagedTranscript(
     val host = remember(registry, controller, state) {
         TranscriptGestureHost(
             geometry = { layout?.let { registry.pages[it.pager.settledPage] } },
+            moves = { registry.moves },
             visibleRange = { layout?.let { it.pages.getOrNull(it.pager.settledPage) } },
             enabled = { layout?.pager?.isScrollInProgress == false },
             turnPage = { direction, completion ->

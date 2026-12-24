@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,8 @@ object ReaderGestureTiming {
 @Stable
 class TranscriptGestureHost(
     val geometry: () -> PageGeometry?,
+    /** `TranscriptGeometryRegistry.moves`: read with a selection, so the handles stay at its ends as the text scrolls. */
+    val moves: () -> Int,
     val visibleRange: () -> Utf16Range?,
     val enabled: () -> Boolean,
     /** Turns the page in `direction` while a handle is held at the edge; `completion` runs once the new page is in place. */
@@ -178,7 +181,9 @@ internal fun TranscriptGestureLayer(
         ) {
             content()
             val range = controller.range
-            handles.value = if (range == null) null else handlePositions(host, boxCoordinates, range, boxSize, handleSize)
+            handles.value = range?.let {
+                key(host.moves()) { handlePositions(host, boxCoordinates, it, boxSize, handleSize) }
+            }
             handles.value?.let { (start, end) ->
                 SelectionHandle(CrossPageSelection.Endpoint.START, start, controller, host, drag, ::wordAt, colors)
                 SelectionHandle(CrossPageSelection.Endpoint.END, end, controller, host, drag, ::wordAt, colors)
