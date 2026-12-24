@@ -99,8 +99,7 @@ struct CatalogView: View {
                         }
                     }
                 }
-                // A failed load is explained by its error above; the search hint would blame the query.
-                if !model.loading && filtered.isEmpty && model.error == nil {
+                if model.foundNothing(in: filtered) {
                     ContentUnavailableView("No books found", systemImage: "books.vertical",
                         description: Text("Try another search."))
                 }
