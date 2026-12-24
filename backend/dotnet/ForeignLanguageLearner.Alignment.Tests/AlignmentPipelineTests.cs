@@ -119,6 +119,29 @@ public sealed class AlignmentPipelineTests
     }
 
     [Fact]
+    public void EngineRepairSplitsPunctuationOnlyRecords()
+    {
+        // From "Złoty żuk": stable-ts returned " ( ”" as one timed record and " - ." as one untimed record.
+        var raw = JsonNode.Parse(Raw([new(" Tak", 0, 1), new(" ( ”", 1, 2.5), new(" - .", 3, 3), new(" nie.", 3, 4)]).GetRawText())!.AsObject();
+        var words = AlignmentWordRepair.SplitMergedWords(raw)["segments"]![0]!["words"]!.AsArray()
+            .Select(word => (word!["word"]!.GetValue<string>(), word["start"]!.GetValue<double>(), word["end"]!.GetValue<double>())).ToArray();
+        Assert.Equal([(" Tak", 0, 1), (" (", 1, 2.5), (" ”", 2.5, 2.5), (" -", 3, 3), (" .", 3, 3), (" nie.", 3, 4)], words);
+    }
+
+    [Fact]
+    public void WordTimingsStartASubMillisecondOverlapAtThePreviousEndAndRejectALongerOne()
+    {
+        // From "Dziady, część III": " Mój" started 0.27 ms before " DUCH" ended; whole-millisecond validation had accepted it.
+        AlignedWord[] words = [new(" DUCH", 1, 5771.483909), new(" Mój", 5771.483636, 5772)];
+        var encoded = System.Text.Encoding.UTF8.GetString(BookTimings.EncodeWords(words, "DUCH Mój", "chapter-001", new string('a', 64), 6000));
+        Assert.Contains("5771.483909", encoded);
+        Assert.DoesNotContain("5771.483636", encoded);
+        AlignedWord[] longer = [new(" DUCH", 1, 5771.5), new(" Mój", 5771.4, 5772)];
+        Assert.Equal("INVALID_TIMINGS", Assert.Throws<CloudException>(() =>
+            BookTimings.EncodeWords(longer, "DUCH Mój", "chapter-001", new string('a', 64), 6000)).Code);
+    }
+
+    [Fact]
     public void EngineRepairLeavesRecordsWithSeveralSpokenTokensWhole()
     {
         var spoken = JsonNode.Parse(Raw([new(" Tak jest.", 0, 2)]).GetRawText())!.AsObject();

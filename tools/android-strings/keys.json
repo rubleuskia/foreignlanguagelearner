@@ -588,6 +588,7 @@
   "Phrase": "phrase",
   "Phrase %d of %d": "phrase_d_of_d",
   "Phrase audio": "phrase_audio",
+  "Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context.": "phrase_audio_updated_chapters_d_saved_phrases_d_words",
   "Phrase boundaries": "phrase_boundaries",
   "Phrase cooldown": "phrase_cooldown",
   "Phrase levels are unchanged.": "phrase_levels_are_unchanged",

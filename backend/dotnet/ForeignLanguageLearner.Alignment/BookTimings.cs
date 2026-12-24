@@ -318,10 +318,14 @@ public static partial class BookTimings
         {
             var word = words[index];
             var token = Clean(word.Word);
-            if (token.Length == 0 || token.Contains(' ') || token != expected[index] || word.Start < 0 ||
-                word.End < word.Start || word.Start + .000001 < previous || word.End > duration) throw Bad();
-            previous = word.End;
-            output.Add(new WordTiming(token, word.Start, word.End));
+            // ValidateWords compares whole milliseconds, so a start up to a millisecond before the previous end passed it: such
+            // sub-millisecond overlaps (from rounding in the engine) start at the previous end instead of failing the whole book.
+            var start = word.Start < previous && previous - word.Start <= .001 ? previous : word.Start;
+            var end = Math.Max(word.End, start);
+            if (token.Length == 0 || token.Contains(' ') || token != expected[index] || start < 0 ||
+                word.End < word.Start || start + .000001 < previous || end > duration) throw Bad();
+            previous = end;
+            output.Add(new WordTiming(token, start, end));
         }
         var textHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(expectedText)));
         var encoded = Encoding.UTF8.GetBytes(CanonicalJson.Serialize(JsonSerializer.SerializeToElement(

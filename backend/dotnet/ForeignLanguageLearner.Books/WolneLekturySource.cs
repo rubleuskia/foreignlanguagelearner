@@ -56,7 +56,36 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         };
     }
 
+    /// <summary>Attempts at one media file: a dropped connection or a stalled body is retried with a fresh file.</summary>
+    internal const int DownloadAttempts = 3;
+    /// <summary>Longest wait for the next bytes of a media body. The whole body has no deadline: a long book's mp3 is hundreds of megabytes.</summary>
+    internal static TimeSpan ReadIdle { get; set; } = TimeSpan.FromSeconds(60);
+    /// <summary>Pause before the second attempt; each later attempt waits one more step.</summary>
+    internal static TimeSpan RetryStep { get; set; } = TimeSpan.FromSeconds(2);
+
     public async Task<(long Bytes, string Sha256)> Download(string url, string path, long limit, SourceValidator? expected, CancellationToken cancellation)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return await DownloadOnce(url, path, limit, expected, cancellation); }
+            catch (Exception error)
+            {
+                // A partial file never survives: the next attempt needs a fresh path and a failed download leaves nothing behind.
+                File.Delete(path);
+                if (attempt >= DownloadAttempts || cancellation.IsCancellationRequested || !Transient(error)) throw;
+            }
+            await Task.Delay(RetryStep * attempt, cancellation);
+        }
+
+        static bool Transient(Exception error) => error switch
+        {
+            CloudException cloud => cloud.Code == "SOURCE_UNAVAILABLE",
+            HttpRequestException or IOException or OperationCanceledException => true,
+            _ => false,
+        };
+    }
+
+    private async Task<(long Bytes, string Sha256)> DownloadOnce(string url, string path, long limit, SourceValidator? expected, CancellationToken cancellation)
     {
         using var deadline = Timeout(cancellation);
         using var response = await Open(url, HttpMethod.Get, media: true, deadline.Token);
@@ -69,8 +98,9 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         // request, so only its length can show a changed source.
         else if (expected is { Bytes: > 0 } && response.Content.Headers.ContentLength is { } length && length != expected.Bytes)
             throw new CloudException("SOURCE_CHANGED", 409);
-        await using var input = await response.Content.ReadAsStreamAsync(deadline.Token);
-        return await Copy(input, path, limit, response.Content.Headers.ContentLength, deadline.Token);
+        // The 15-second deadline covers the response headers only; the body is bounded by the idle time between reads.
+        await using var input = await response.Content.ReadAsStreamAsync(cancellation);
+        return await Copy(input, path, limit, response.Content.Headers.ContentLength, cancellation, ReadIdle);
 
         void Check(string? expectedValue, string header)
         {
@@ -79,8 +109,10 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         }
     }
 
-    public static async Task<(long Bytes, string Sha256)> Copy(Stream input, string path, long limit, long? declared, CancellationToken cancellation)
+    public static async Task<(long Bytes, string Sha256)> Copy(Stream input, string path, long limit, long? declared, CancellationToken cancellation,
+        TimeSpan? idle = null)
     {
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         if (declared > limit) throw new CloudException("INPUT_TOO_LARGE", 413);
         await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.Asynchronous);
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -88,7 +120,8 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         long length = 0;
         while (true)
         {
-            var read = await input.ReadAsync(buffer, cancellation);
+            if (idle is { } wait) stall.CancelAfter(wait);
+            var read = await input.ReadAsync(buffer, stall.Token);
             if (read == 0) break;
             length += read;
             if (length > limit) throw new CloudException("INPUT_TOO_LARGE", 413);

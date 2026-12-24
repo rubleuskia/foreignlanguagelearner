@@ -186,6 +186,15 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   illustrations drawn by a script, with no third-party licence. If photographic covers are wanted later,
   license them first and keep the filenames, which are stored identifiers.)
 
+- [ ] **Move the AWS project to the paid plan before release.** The project (eu-north-1) is on the AWS free account plan
+  (checked 2026-12-24 with `aws freetier get-account-plan-state`: $72.11 of credits left, plan ends 2027-05-01). A free plan
+  ends after six months or when the credits run out, whichever comes first, and the account then closes automatically:
+  the API, the library bucket and the workers stop, and the data is deleted after 90 days unless the plan is upgraded.
+  Public traffic and up to 5 workers would use the credits up quickly. The project owner upgrades in AWS Settings →
+  Billing; the remaining credits carry over to the paid plan. Then set a budget and alerts in Billing and Cost Management,
+  and decide on a spend limit (a limit pauses the project when reached). The plan does not raise service quotas by
+  itself: the Fargate vCPU quota is requested separately (see the item on 5 alignment workers).
+
 - [ ] **Deploy the backend before an app build with book limits.** The app asks `POST /v1/library/personal-books` before
   every own import and opens the catalog to ordinary accounts; against the backend without these routes no account can
   import a book. Deploy `OperatorStack` and `OperatorAlignment` first. See [free books](OPERATOR_CLOUD.md#what-is-included).
@@ -201,7 +210,8 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Turn on 5 alignment workers at release.** Set `"bookWorkerLimit": "5"` in the `context` of `.cloud-control/config.json`,
   run Cloud Control plan and deploy (the worker image of this change must already be live). Before that, check the Fargate
   On-Demand vCPU quota in eu-north-1 (12 now; 5 workers × 2 vCPU = 10 plus one-shot tasks) and raise it if the task size
-  grows to 4 or 8 vCPU. After the deploy, check that `BookScale` reports `limit: 5`, that the ConcurrencyAlarm threshold is 5
+  grows to 4 or 8 vCPU (an increase to 32 was requested on 2026-12-24, support case 179806876800091; AWS asked for the
+  architecture, OS and use case: X86_64, LINUX, audiobook alignment workers). After the deploy, check that `BookScale` reports `limit: 5`, that the ConcurrencyAlarm threshold is 5
   and that two books in a row run at the same time. Watch the Fargate cost: up to 5 tasks at once while books wait.
 - [ ] **Recheck the alignment time estimate.** `BookEstimate` uses 7 s + 0.44 × audio length (2 vCPU) and an unmeasured even
   split between transcription and passages inside aligning. Update it after the 4/8 vCPU measurements and compare
