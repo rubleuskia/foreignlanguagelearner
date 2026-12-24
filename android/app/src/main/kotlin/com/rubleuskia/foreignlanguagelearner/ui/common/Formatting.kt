@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.ConfigurationCompat
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import java.util.Locale
 
 /** The presentation helpers of `BookLibraryDesign` and `SourceLanguage.name` on iOS. */
@@ -57,4 +58,10 @@ fun languageName(code: String): String {
 fun localizedMessage(key: String?): String? {
     val context = LocalContext.current
     return key?.let { Localize.text(context, it) }
+}
+
+@Composable
+fun localizedMessage(message: LocalizableMessage?): String? {
+    val context = LocalContext.current
+    return message?.let { Localize.message(context, it) }
 }

@@ -206,12 +206,13 @@ enum PhraseAudioSourceResolver {
         }
         guard duration.isFinite, duration > 0,
               let audioRange, audioRange.lowerBound.isFinite, audioRange.upperBound.isFinite,
-              audioRange.lowerBound >= 0, audioRange.upperBound > audioRange.lowerBound,
-              audioRange.upperBound <= duration else { return nil }
+              audioRange.lowerBound >= 0,
+              let end = DecodedDuration.clamped(audioRange.upperBound, to: duration),
+              end > audioRange.lowerBound else { return nil }
         let url = MediaImportService.directory(for: item.id).appending(path: mediaFilename)
         guard fileExists(url.path) else { return nil }
         return PhraseAudioSource(identity: .init(itemID: item.id, trackID: sourceTrackID,
-                                                  url: url, range: audioRange),
+                                                  url: url, range: audioRange.lowerBound...end),
                                  itemTitle: sourceDescription)
     }
 
@@ -262,9 +263,8 @@ enum PhraseAudioTiming {
         var ends: [Double] = []
         for index in indices {
             let segment = document.segments[index]
-            guard let start = segment.start, let end = segment.end,
-                  start.isFinite, end.isFinite, start >= 0, end > start,
-                  end <= duration else { return nil }
+            guard let start = segment.start, let end = segment.end.flatMap({ DecodedDuration.clamped($0, to: duration) }),
+                  start.isFinite, end.isFinite, start >= 0, end > start else { return nil }
             starts.append(start)
             ends.append(end)
         }

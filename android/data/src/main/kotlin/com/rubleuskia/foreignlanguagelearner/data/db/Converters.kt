@@ -11,7 +11,10 @@ import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.util.UUID
 
-/** JSON columns for the embedded value lists; UUIDs in the uppercase iOS form; instants as epoch milliseconds. */
+/**
+ * JSON columns for the embedded value lists; UUIDs in the uppercase iOS form; instants as epoch milliseconds.
+ * A date from a file is already a whole millisecond (`roundedToMilliseconds`); only the clock is truncated here.
+ */
 class Converters {
     private val json = Json {
         ignoreUnknownKeys = true

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
@@ -33,8 +34,10 @@ data class BackupUiState(
     val preparing: Boolean = false,
     val mode: DictionaryImportMode = DictionaryImportMode.RESTORE,
     val preview: BackupImportPreview? = null,
-    val error: String? = null,
-    val restoreError: String? = null,
+    val error: LocalizableMessage? = null,
+    val restoreError: LocalizableMessage? = null,
+    /** What the last restore or dictionary import did; shown once, after the preview closes. */
+    val completion: LocalizableMessage? = null,
 )
 
 /** Export and import of library backups and older dictionary JSON (`LibraryBackupMenu` on iOS). */
@@ -64,13 +67,11 @@ class BackupViewModel @Inject constructor(
                     throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
                 }
                 val bytes = service.export()
-                withContext(Dispatchers.IO) {
-                    resolver.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: throw IOException("Cannot write the backup.")
-                }
+                write(bytes, resolver, target)
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(error = error.message ?: error.toString()) }
+                local.update { it.copy(error = message(error)) }
             } finally {
                 local.update { it.copy(preparing = false) }
             }
@@ -83,17 +84,12 @@ class BackupViewModel @Inject constructor(
                 if (!services.entry.vocabulary().ready) {
                     throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
                 }
-                val bytes = withContext(Dispatchers.IO) {
-                    resolver.openInputStream(source)?.use { input ->
-                        readLimited(input, LibraryBackupService.MAXIMUM_BYTES)
-                    } ?: throw IOException("Cannot read the backup.")
-                }
-                val preview = service.preview(bytes, local.value.mode)
+                val preview = service.preview(read(resolver, source), local.value.mode)
                 local.update { it.copy(preview = preview) }
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(error = error.message ?: error.toString()) }
+                local.update { it.copy(error = message(error)) }
             }
         }
     }
@@ -111,14 +107,38 @@ class BackupViewModel @Inject constructor(
                 val pending = service.restore(preview)
                 services.entry.vocabulary().reload()
                 pending.forEach { coordinator.enqueue(it) }
-                local.update { it.copy(preview = null) }
+                local.update { it.copy(preview = null, completion = completion(preview)) }
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: LibraryBackupException) {
-                local.update { it.copy(restoreError = error.message) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(restoreError = error.message ?: error.toString()) }
+                local.update { it.copy(restoreError = message(error)) }
             }
+        }
+    }
+
+    private fun completion(preview: BackupImportPreview) = when (preview) {
+        is BackupImportPreview.Library -> LocalizableMessage("Library restored.")
+        is BackupImportPreview.Dictionary -> LocalizableMessage("Dictionary imported.")
+    }
+
+    private fun message(error: Exception): LocalizableMessage =
+        (error as? LibraryBackupException)?.text ?: LocalizableMessage(error.message ?: error.toString())
+
+    /** The document the picker returned can be gone or refused; the reason a provider gives is not for the user. */
+    private suspend fun write(bytes: ByteArray, resolver: ContentResolver, target: Uri) = withContext(Dispatchers.IO) {
+        try {
+            resolver.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: throw IOException("no output stream")
+        } catch (error: IOException) {
+            throw LibraryBackupException("Cannot write the backup.", error)
+        }
+    }
+
+    private suspend fun read(resolver: ContentResolver, source: Uri): ByteArray = withContext(Dispatchers.IO) {
+        try {
+            resolver.openInputStream(source)?.use { readLimited(it, LibraryBackupService.MAXIMUM_BYTES) }
+                ?: throw IOException("no input stream")
+        } catch (error: IOException) {
+            throw LibraryBackupException("Cannot read the backup.", error)
         }
     }
 
@@ -128,6 +148,8 @@ class BackupViewModel @Inject constructor(
     }
 
     fun dismissPreview() = local.update { it.copy(preview = null, restoreError = null) }
+
+    fun dismissCompletion() = local.update { it.copy(completion = null) }
 
     fun clearError() = local.update { it.copy(error = null, restoreError = null) }
 

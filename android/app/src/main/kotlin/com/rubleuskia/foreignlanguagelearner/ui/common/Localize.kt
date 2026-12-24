@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.common
 
 import android.annotation.SuppressLint
 import android.content.Context
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -25,6 +26,13 @@ object Localize {
         val name = names(context)[key] ?: return key.format(*arguments)
         val id = identifier(context, name)
         return if (id == 0) key.format(*arguments) else context.getString(id, *arguments)
+    }
+
+    /** A message whose English form is the iOS key with `%@` placeholders; a key without a resource stays English. */
+    @Suppress("SpreadOperator") // `getString` takes its arguments only as varargs
+    fun message(context: Context, message: LocalizableMessage): String {
+        val id = names(context)[message.key]?.let { identifier(context, it) } ?: 0
+        return if (id == 0) message.toString() else context.getString(id, *message.arguments.toTypedArray())
     }
 
     @SuppressLint("DiscouragedApi")

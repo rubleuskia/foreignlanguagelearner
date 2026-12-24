@@ -41,11 +41,11 @@ struct WordAudioTimingFile: Codable, Sendable {
             guard word.text.precomposedStringWithCanonicalMapping == text.substring(with: token.range).precomposedStringWithCanonicalMapping,
                   word.start.isFinite, word.end.isFinite, word.start >= 0,
                   word.end >= word.start, word.start + 0.000_001 >= previousEnd,
-                  word.end <= duration else {
+                  let end = DecodedDuration.clamped(word.end, to: duration) else {
                 throw BookManifestError.invalid("Invalid word timing in track \(trackID).")
             }
             previousEnd = word.end
-            return TranscriptWordTiming(range: token.range, start: word.start, end: word.end,
+            return TranscriptWordTiming(range: token.range, start: min(word.start, end), end: end,
                                         isSpoken: word.text.rangeOfCharacter(from: .alphanumerics) != nil)
         }
         return TranscriptDocument(segments: document.segments, sourceIndices: document.sourceIndices, wordTimings: timings)
