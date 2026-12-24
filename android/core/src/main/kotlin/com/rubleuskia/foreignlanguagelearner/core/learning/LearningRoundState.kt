@@ -111,6 +111,25 @@ data class LearningRoundState(
         )
     }
 
+    /**
+     * The round without the phrases outside [kept], which are gone from the dictionary, and without their answers.
+     * A card that was waiting for its answer keeps its presentation; the one after a removed card gets a new one.
+     */
+    fun keeping(kept: Set<UUID>): LearningRoundState {
+        if (kept.containsAll(selectedIDs)) return this
+        val removedAttempts = wrongAttemptsByEntry.orEmpty().filterKeys { it !in kept }.values.sum()
+        return copy(
+            initialLevels = initialLevels?.filterKeys { it in kept },
+            wrongAttemptsByEntry = wrongAttemptsByEntry?.filterKeys { it in kept },
+            selectedIDs = selectedIDs.filter { it in kept },
+            pendingIDs = pendingIDs.filter { it in kept },
+            completedIDs = completedIDs.filter { it in kept },
+            skippedIDs = skippedIDs.filter { it in kept },
+            wrongAttemptCount = maxOf(0, wrongAttemptCount - removedAttempts),
+            currentPresentationID = if (currentID in kept) currentPresentationID else UUID.randomUUID(),
+        )
+    }
+
     fun renewPresentation(): LearningRoundState = copy(currentPresentationID = UUID.randomUUID())
 
     val hasValidPartition: Boolean
