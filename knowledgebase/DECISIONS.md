@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-24 — [Feedback has its own table, is answered from Cloud Control, and three messages may wait at once](decisions/2026-12-24-feedback-is-answered-in-cloud-control-and-limited-by-a-transactional-set.md)
 - 2026-12-24 — [Alignment workers run on 8 vCPU, four of them at release](decisions/2026-12-24-alignment-workers-run-on-8-vcpu-four-at-release.md)
 - 2026-12-24 — [Listening practice is withdrawn from the interface until it is redesigned](decisions/2026-12-24-listening-practice-is-withdrawn-from-the-interface-until-it-is-redesigned.md)
 - 2026-12-24 — [The backup fingerprint identifies a book's audio by file size, not by decoded duration](decisions/2026-12-24-backup-fingerprint-identifies-audio-by-file-size-not-decoded-duration.md)

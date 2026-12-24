@@ -77,12 +77,17 @@ internal static class OperatorFunctions
                 "POST /v1/exam-assessments" => await Submit(RequireOperator("exam_assessment")),
                 "POST /v1/sync-reports" => Respond(201, await new SyncReportRepository(Dynamo, Required("SYNC_REPORTS_TABLE"))
                     .Store(RequireOperator(owner), SyncReportValidator.Read(request.Body(SyncReportValidator.MaximumBodyBytes)), Now(), cancellation)),
+                // Feedback is for every signed-in user: the answer comes back to the same account.
+                "GET /v1/feedback" => Respond(200, await Feedback().List(owner, cancellation)),
+                "POST /v1/feedback" => Respond(201, await Feedback()
+                    .Store(owner, FeedbackValidator.Read(request.Body(FeedbackValidator.MaximumBodyBytes)), Now(), cancellation)),
                 // The exam API (Exams.Storage) builds its own response documents.
                 { } route when IsExamRoute(route) => Respond(200, await ExamHttpApi.Route(Exams(), request, RequireOperator(owner), cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
 
             OperatorLibrary Library() => new(S3, Required("BOOK_LIBRARY_BUCKET"), Clock);
+            FeedbackRepository Feedback() => new(Dynamo, Required("FEEDBACK_TABLE"));
             T RequireOperator<T>(T value) => access.IsOperator ? value : throw new CloudException("OPERATOR_REQUIRED", 403);
 
             async Task<LibraryAllowance> LibraryStatus()
