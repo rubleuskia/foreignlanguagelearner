@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.builtin
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,5 +34,15 @@ class AuthorInfoTest {
         } finally {
             Locale.setDefault(phone)
         }
+    }
+
+    /** R4-PAR-05 */
+    @Test
+    @Config(qualifiers = "ru")
+    fun aScreenReaderHearsWhetherTheAuthorIsOpen() {
+        val book = LibraryBook("lalka", "Lalka", "pl", 1, "a", authorInfo = mapOf("ru" to "Польский писатель."))
+        compose.setContent { ForeignLanguageLearnerTheme { AuthorInfo(book) } }
+        compose.onNodeWithText("Об авторе").assert(hasStateDescription("Свёрнуто")).performClick()
+        compose.onNodeWithText("Об авторе").assert(hasStateDescription("Развёрнуто"))
     }
 }

@@ -1,6 +1,5 @@
 package com.rubleuskia.foreignlanguagelearner.ui.builtin
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +47,7 @@ import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCreditsView
+import com.rubleuskia.foreignlanguagelearner.ui.common.DisclosureHeader
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.SourceDisclosure
@@ -206,17 +205,12 @@ internal fun AuthorInfo(book: LibraryBook) {
     var expanded by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     Column {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.about_the_author),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Icon(Icons.Filled.ExpandMore, contentDescription = null)
-        }
+        DisclosureHeader(
+            stringResource(R.string.about_the_author),
+            expanded,
+            MaterialTheme.typography.labelLarge,
+            onToggle = { expanded = !expanded },
+        )
         if (expanded) {
             Text(biography, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
             book.metadata.sourceURL?.let { url ->
