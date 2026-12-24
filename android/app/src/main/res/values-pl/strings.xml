@@ -215,6 +215,7 @@
     <string name="cloud_alignment">Synchronizacja w chmurze</string>
     <string name="cloud_alignment_error_please_try_again">Błąd synchronizacji w chmurze: %1$s. Spróbuj ponownie.</string>
     <string name="cloud_alignment_is_temporarily_unavailable_please_try_again">Synchronizacja w chmurze jest chwilowo niedostępna. Spróbuj ponownie.</string>
+    <string name="collapsed">Zwinięte</string>
     <string name="combined_duration_is_invalid">Łączna długość ścieżek jest nieprawidłowa.</string>
     <string name="combined_subtitles_exceed_50_mb">Napisy łącznie przekraczają 50 MB.</string>
     <string name="combined_word_timings_exceed_50_mb">Czasy słów łącznie przekraczają 50 MB.</string>
@@ -400,6 +401,7 @@
     <string name="exams">Egzaminy</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Egzaminy otwierają się na stronie — w tej wersji nie jest skonfigurowana.</string>
     <string name="excerpt">Fragment</string>
+    <string name="expanded">Rozwinięte</string>
     <string name="explain">Objaśnij</string>
     <string name="explain_each_word_in_this_sentence">Objaśnij każde słowo w zdaniu</string>
     <string name="explain_in_context">Objaśnienie w kontekście</string>

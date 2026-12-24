@@ -1226,6 +1226,8 @@
 "The message is too long: %d of %d characters." = "Сообщение слишком длинное: %d из %d символов.";
 "The message was not sent (%d). Please try again." = "Сообщение не отправлено (%d). Попробуйте ещё раз.";
 "Your messages could not be loaded (%d). Please try again." = "Не удалось загрузить ваши сообщения (%d). Попробуйте ещё раз.";
+"Expanded" = "Развёрнуто";
+"Collapsed" = "Свёрнуто";
 "Licenses" = "Лицензии";
 "Translated by: %@" = "Перевод: %@";
 "Read by: %@" = "Читает: %@";

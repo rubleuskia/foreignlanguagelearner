@@ -519,6 +519,8 @@
 "The message is too long: %d of %d characters." = "The message is too long: %d of %d characters.";
 "The message was not sent (%d). Please try again." = "The message was not sent (%d). Please try again.";
 "Your messages could not be loaded (%d). Please try again." = "Your messages could not be loaded (%d). Please try again.";
+"Expanded" = "Expanded";
+"Collapsed" = "Collapsed";
 "Licenses" = "Licenses";
 "Translated by: %@" = "Translated by: %@";
 "Read by: %@" = "Read by: %@";

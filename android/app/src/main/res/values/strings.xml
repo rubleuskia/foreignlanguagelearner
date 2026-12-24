@@ -215,6 +215,7 @@
     <string name="cloud_alignment">Облачная синхронизация</string>
     <string name="cloud_alignment_error_please_try_again">Ошибка облачной синхронизации: %1$s. Повторите попытку.</string>
     <string name="cloud_alignment_is_temporarily_unavailable_please_try_again">Облачная синхронизация временно недоступна. Повторите попытку.</string>
+    <string name="collapsed">Свёрнуто</string>
     <string name="combined_duration_is_invalid">Неверная общая длительность дорожек.</string>
     <string name="combined_subtitles_exceed_50_mb">Все субтитры вместе больше 50 МБ.</string>
     <string name="combined_word_timings_exceed_50_mb">Тайминги слов вместе больше 50 МБ.</string>
@@ -400,6 +401,7 @@
     <string name="exams">Экзамены</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Экзамены открываются на сайте — в этой сборке он не настроен.</string>
     <string name="excerpt">Отрывок</string>
+    <string name="expanded">Развёрнуто</string>
     <string name="explain">Разбор</string>
     <string name="explain_each_word_in_this_sentence">Объяснить каждое слово в предложении</string>
     <string name="explain_in_context">Объяснение в контексте</string>

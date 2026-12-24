@@ -1250,6 +1250,8 @@
 "The message is too long: %d of %d characters." = "Wiadomość jest za długa: %d z %d znaków.";
 "The message was not sent (%d). Please try again." = "Wiadomość nie została wysłana (%d). Spróbuj ponownie.";
 "Your messages could not be loaded (%d). Please try again." = "Nie udało się wczytać Twoich wiadomości (%d). Spróbuj ponownie.";
+"Expanded" = "Rozwinięte";
+"Collapsed" = "Zwinięte";
 "Licenses" = "Licencje";
 "Translated by: %@" = "Przekład: %@";
 "Read by: %@" = "Czyta: %@";

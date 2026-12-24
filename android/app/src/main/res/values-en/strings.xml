@@ -215,6 +215,7 @@
     <string name="cloud_alignment">Cloud alignment</string>
     <string name="cloud_alignment_error_please_try_again">Cloud alignment error: %1$s. Please try again.</string>
     <string name="cloud_alignment_is_temporarily_unavailable_please_try_again">Cloud alignment is temporarily unavailable. Please try again.</string>
+    <string name="collapsed">Collapsed</string>
     <string name="combined_duration_is_invalid">Combined duration is invalid.</string>
     <string name="combined_subtitles_exceed_50_mb">Combined subtitles exceed 50 MB.</string>
     <string name="combined_word_timings_exceed_50_mb">Combined word timings exceed 50 MB.</string>
@@ -396,6 +397,7 @@
     <string name="exams">Exams</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Exams open on the website — not configured in this build.</string>
     <string name="excerpt">Excerpt</string>
+    <string name="expanded">Expanded</string>
     <string name="explain">Explain</string>
     <string name="explain_each_word_in_this_sentence">Explain each word in this sentence</string>
     <string name="explain_in_context">Explain in context</string>

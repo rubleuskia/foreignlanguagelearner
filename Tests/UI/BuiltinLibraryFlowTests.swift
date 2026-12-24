@@ -21,8 +21,10 @@ final class BuiltinLibraryFlowTests: XCTestCase {
         attachment.name = "S3 library — covers, authors and imported status"
         attachment.lifetime = .keepAlways
         add(attachment)
+        let narrator = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Читает: '")).firstMatch
+        XCTAssertFalse(narrator.exists, "One tap must open one section")
         app.buttons["Источник и лицензия"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Читает: '")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(narrator.waitForExistence(timeout: 5))
         XCTAssertFalse(app.wait(for: .runningBackground, timeout: 3), "Opening the section must not follow a link")
         let credits = XCTAttachment(screenshot: app.screenshot())
         credits.name = "book-credits"; credits.lifetime = .keepAlways
