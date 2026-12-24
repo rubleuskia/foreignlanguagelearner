@@ -61,6 +61,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 - [LANGUAGE_LEARNING_MARKET_RESEARCH.md](LANGUAGE_LEARNING_MARKET_RESEARCH.md) — the market of listening and vocabulary tools (RU, 2026-09-17).
 - [SUBTITLE_CONVERSION_REPORT.md](SUBTITLE_CONVERSION_REPORT.md) — the subtitle utility and the Latarnik conversion (2026-09).
 - [LALKA_SUBTITLE_PREPARATION.md](LALKA_SUBTITLE_PREPARATION.md) — preparing the 32-hour Lalka audiobook from EPUB and 39 tracks.
+- [QA_REPORT_2026-12-23.md](QA_REPORT_2026-12-23.md) — the device QA of iOS and Android on 2026-12-23: defects, parity gaps, what was fixed (RU); the four agent reports and the parity audit are in [qa-2026-12-23/](qa-2026-12-23/).
 
 ## Parked: the exam domain
 
