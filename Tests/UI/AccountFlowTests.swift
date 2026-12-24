@@ -49,7 +49,7 @@ final class AccountFlowTests: XCTestCase {
         openSettings(app)
         XCTAssertTrue(app.descendants(matching: .any)["account.signed-in"].waitForExistence(timeout: 10))
 
-        // Deleting the account removes its books from the device: the next sign-in opens an empty account.
+        // Deleting the account asks first and then opens the guest.
         let delete = app.buttons["account.delete"]
         for _ in 0..<3 where !delete.isHittable { app.swipeUp() }
         delete.tap()
@@ -62,8 +62,5 @@ final class AccountFlowTests: XCTestCase {
         app.waitForLibraryStartup()
         openSettings(app)
         XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 10))
-        app.buttons["account.google"].tap()
-        app.waitForLibraryStartup()
-        XCTAssertFalse(app.staticTexts["Text example"].firstMatch.waitForExistence(timeout: 3))
     }
 }

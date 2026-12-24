@@ -43,6 +43,7 @@ fun interface CatalogActivity {
  * the UI to rebuild itself on the new profile's services. Every action that changes the account is refused with a
  * message while the catalog is busy ([CatalogActivity]).
  */
+@Suppress("TooManyFunctions")
 class AccountModel(
     private val gateway: AccountGateway,
     private val profiles: ProfileScopes,
