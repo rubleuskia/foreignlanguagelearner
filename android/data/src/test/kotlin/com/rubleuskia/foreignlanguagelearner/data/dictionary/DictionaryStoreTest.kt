@@ -9,7 +9,11 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.TestDatabases
 import com.rubleuskia.foreignlanguagelearner.data.translation.TestEntries
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -84,6 +88,21 @@ class DictionaryStoreTest {
         runCurrent()
         assertNull(database.dictionaryEntries().get(entry.id))
         assertNull(store.pendingDeletion.value)
+    }
+
+    /** R4-PAR-02: the account changes within the undo window, and the profile closes as soon as the screen has gone. */
+    @Test fun aProfileThatClosesWaitsForTheDeletionTheScreenLeftBehind() = runTest {
+        database.learningItems().upsert(item)
+        val profile = CoroutineScope(coroutineContext + SupervisorJob())
+        val store = DictionaryStore(database, null, { _, _, _ -> }, profile)
+        val entry = TestEntries.entry("kot", item)
+        database.dictionaryEntries().upsert(entry)
+        store.scheduleDeletion(entry)
+
+        store.commitPendingDeletionLater()
+        profile.coroutineContext.job.cancelAndJoin()
+
+        assertNull(database.dictionaryEntries().get(entry.id))
     }
 
     @Test fun levelChangesStampTimeAndReachTheSink() = runTest {

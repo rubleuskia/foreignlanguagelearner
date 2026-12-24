@@ -10,11 +10,13 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyEx
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.di.keepingProfileOpen
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -41,6 +43,9 @@ data class ImportDecision(
 /**
  * The commit step of the book wizard and of the legacy media import: the business logic of
  * `BookImportView.commit` and `ImportItemView.importItem`, kept out of the view models.
+ *
+ * An import writes files and rows of its profile for a screen or the catalog, outside [scope], the scope of that profile:
+ * the profile does not close before the import has ended or, cancelled, put its files back.
  */
 class LibraryBookImporter(
     private val database: ProfileDatabase,
@@ -48,13 +53,17 @@ class LibraryBookImporter(
     private val service: BookImportService,
     private val media: MediaImportService,
     private val updates: BookResourceUpdateService,
+    private val scope: CoroutineScope,
 ) {
     private val bookDirectory: (java.util.UUID) -> File = paths::bookDirectory
 
     /** Adds a new book. The staged files stay when it fails: the caller tries again or cancels the preview. */
-    @Suppress("ReturnCount", "LongMethod")
     @Throws(BookImportException::class, ReadingVocabularyException::class)
-    suspend fun commitNew(decision: ImportDecision, hasText: Boolean): ImportOutcome {
+    suspend fun commitNew(decision: ImportDecision, hasText: Boolean): ImportOutcome =
+        scope.keepingProfileOpen { addBook(decision, hasText) }
+
+    @Suppress("ReturnCount", "LongMethod")
+    private suspend fun addBook(decision: ImportDecision, hasText: Boolean): ImportOutcome {
         decision.libraryBookID?.let { bookID ->
             BuiltinLibraryIdentity.existing(bookID, database.learningItems().all())?.let {
                 return ImportOutcome(it, alreadyImported = true)
@@ -131,6 +140,14 @@ class LibraryBookImporter(
         title: String,
         language: String,
         coverName: String?,
+    ): ImportOutcome = scope.keepingProfileOpen { addPackage(archive, bookID, title, language, coverName) }
+
+    private suspend fun addPackage(
+        archive: File,
+        bookID: String,
+        title: String,
+        language: String,
+        coverName: String?,
     ): ImportOutcome {
         BuiltinLibraryIdentity.existing(bookID, database.learningItems().all())?.let {
             return ImportOutcome(it, alreadyImported = true)
@@ -149,7 +166,7 @@ class LibraryBookImporter(
                 reviewedFingerprint = words.fingerprint,
                 libraryBookID = bookID,
             )
-            return commitNew(decision, hasText = preview.selectedTranscript != null)
+            return addBook(decision, hasText = preview.selectedTranscript != null)
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             // Any failure, cancellation included, drops the staged preview before the error travels on.
             service.cancel(preview)
@@ -163,6 +180,16 @@ class LibraryBookImporter(
      */
     @Throws(BookImportException::class, ReadingVocabularyException::class)
     suspend fun commitUpdate(
+        decision: ImportDecision,
+        itemID: java.util.UUID,
+        action: BookResourceAction,
+        expectedRevision: String,
+        hasText: Boolean,
+    ): LearningItemEntity = scope.keepingProfileOpen {
+        updateBook(decision, itemID, action, expectedRevision, hasText)
+    }
+
+    private suspend fun updateBook(
         decision: ImportDecision,
         itemID: java.util.UUID,
         action: BookResourceAction,
@@ -194,9 +221,19 @@ class LibraryBookImporter(
     }
 
     /** Audio or video with an SRT, VTT or TXT transcript, optionally split into parts (`ImportItemView`). */
-    @Suppress("ThrowsCount")
     @Throws(BookImportException::class, ReadingVocabularyException::class)
     suspend fun importMedia(
+        mediaSource: ImportSource,
+        transcript: ImportSource,
+        language: String,
+        reviewedFingerprint: String?,
+        partMinutes: Int?,
+    ): LearningItemEntity = scope.keepingProfileOpen {
+        addMedia(mediaSource, transcript, language, reviewedFingerprint, partMinutes)
+    }
+
+    @Suppress("ThrowsCount")
+    private suspend fun addMedia(
         mediaSource: ImportSource,
         transcript: ImportSource,
         language: String,

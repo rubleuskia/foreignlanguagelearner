@@ -73,6 +73,7 @@ class ReaderViewModelTest {
     private var isOperator = false
     private lateinit var autoTranslation: BookAutoTranslationCoordinator
     private var profileOpen = true
+    private var placeWrites = 0
     private val player = ReaderFakePlayer()
     private val listening = mutableListOf<String>()
     private val itemID = UUID.randomUUID()
@@ -100,7 +101,10 @@ class ReaderViewModelTest {
             override val repository: LibraryRepository = repository
             override val vocabulary: ReadingVocabularyStore get() = this@ReaderViewModelTest.vocabulary
             override val settings: DeviceSettings = settings
-            override val readingProgress = ReadingProgressStore { database }
+            override val readingProgress = ReadingProgressStore {
+                placeWrites += 1
+                it(database)
+            }
             override val autoTranslation: BookAutoTranslationCoordinator
                 get() = if (profileOpen) this@ReaderViewModelTest.autoTranslation else error("No profile is open")
             override val questions: SentenceQuestionGateway = UnavailableSentenceQuestionGateway
@@ -231,7 +235,7 @@ class ReaderViewModelTest {
                 return BookPlaybackController(
                     controller,
                     mediaLocator,
-                    RoomPlaybackPositionStore { database },
+                    RoomPlaybackPositionStore { it(database) },
                     CoroutineScope(SupervisorJob() + dispatcher),
                 )
             }
@@ -501,6 +505,21 @@ class ReaderViewModelTest {
         assertEquals(null, state.playback.activeTrackID)
     }
 
+    /** R4-PAR-02: the profile closes right after its screens are cleared and waits only for the writes that reached it. */
+    @Test
+    fun aClearedReaderHandsItsPlaceOverAtOnce() {
+        seedTextOnly()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.onReadingOffsetChanged(5)
+        assertEquals(0, placeWrites)
+
+        model.onCleared()
+
+        assertEquals(1, placeWrites)
+        awaitUntil(dispatcher) { runBlocking { database.learningItems().get(itemID) }?.readingCharacterOffset == 5 }
+    }
+
     /** The audio stands in a pause after the second sentence: the chapter opens there and follows. */
     @Test
     fun aChapterTheReaderDidNotLeaveOpensAtItsAudio() {
@@ -571,7 +590,7 @@ class ReaderViewModelTest {
         assertEquals(1, model.state.value.initialReadingOffset)
         model.followAudio()
         awaitUntil(dispatcher) { savedOffset("t1") == null }
-        assertTrue(model.state.value.following)
+        awaitUntil(dispatcher) { model.state.value.following }
         assertEquals(model.state.value.audioOffset, model.state.value.initialReadingOffset)
     }
 

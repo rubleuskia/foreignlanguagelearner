@@ -2,7 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.data.playback
 
 import androidx.room.withTransaction
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
-import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabaseWriter
 import com.rubleuskia.foreignlanguagelearner.playback.book.PlaybackPositionSnapshot
 import com.rubleuskia.foreignlanguagelearner.playback.book.PlaybackPositionStore
 import java.util.UUID
@@ -11,12 +11,11 @@ import java.util.UUID
  * `BookPlaybackController.snapshot(into:)` on the Room item: the active track, the global position and every
  * track's last position, written in one transaction so a concurrent completion never loses a field. A legacy
  * single-file item (no tracks, played as one `legacy` track) keeps only `lastPosition`, as the local reader did.
- * The database is resolved per call because the active profile, and with it the database, can change; a save that
- * lands after the profile closed (the reader releasing its player during a profile switch) is dropped, not crashed on.
+ * The writer resolves the database per call because the active profile, and with it the database, can change; a save
+ * that lands after the profile closed is dropped, not crashed on.
  */
-class RoomPlaybackPositionStore(private val database: () -> ProfileDatabase?) : PlaybackPositionStore {
-    override suspend fun save(itemID: UUID, snapshot: PlaybackPositionSnapshot) {
-        val db = database() ?: return
+class RoomPlaybackPositionStore(private val database: ProfileDatabaseWriter) : PlaybackPositionStore {
+    override suspend fun save(itemID: UUID, snapshot: PlaybackPositionSnapshot) = database.write { db ->
         db.withTransaction {
             val item = db.learningItems().get(itemID) ?: return@withTransaction
             db.learningItems().upsert(applied(item, snapshot))

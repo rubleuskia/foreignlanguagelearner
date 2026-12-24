@@ -25,6 +25,7 @@ import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import kotlinx.coroutines.CoroutineScope
 import java.io.File
 
 /** The library services of one profile: folders, import, vocabulary index, recovery, backup. */
@@ -88,13 +89,15 @@ object ProfileLibraryModule {
 
     @Provides
     @ProfileScoped
+    @Suppress("LongParameterList") // A provider lists what the service is built from.
     fun importer(
         database: ProfileDatabase,
         paths: LibraryPaths,
         service: BookImportService,
         media: MediaImportService,
         updates: BookResourceUpdateService,
-    ): LibraryBookImporter = LibraryBookImporter(database, paths, service, media, updates)
+        scope: CoroutineScope,
+    ): LibraryBookImporter = LibraryBookImporter(database, paths, service, media, updates, scope)
 
     @Provides
     @ProfileScoped

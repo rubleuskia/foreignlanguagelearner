@@ -1,7 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.data.playback
 
 import androidx.room.withTransaction
-import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabaseWriter
 import java.util.UUID
 
 /**
@@ -9,9 +9,8 @@ import java.util.UUID
  * the full text on the item, and of a synchronized chapter on its track. Written read-modify-write in a
  * transaction, so a position save never undoes a completion saved meanwhile.
  */
-class ReadingProgressStore(private val database: () -> ProfileDatabase?) {
-    suspend fun saveReadingOffset(itemID: UUID, offset: Int) {
-        val db = database() ?: return
+class ReadingProgressStore(private val database: ProfileDatabaseWriter) {
+    suspend fun saveReadingOffset(itemID: UUID, offset: Int) = database.write { db ->
         db.withTransaction {
             val item = db.learningItems().get(itemID) ?: return@withTransaction
             if (item.readingCharacterOffset == offset) return@withTransaction
@@ -20,8 +19,7 @@ class ReadingProgressStore(private val database: () -> ProfileDatabase?) {
     }
 
     /** `null` when the chapter follows its audio again. */
-    suspend fun saveChapterOffset(itemID: UUID, trackID: String, offset: Int?) {
-        val db = database() ?: return
+    suspend fun saveChapterOffset(itemID: UUID, trackID: String, offset: Int?) = database.write { db ->
         db.withTransaction {
             val item = db.learningItems().get(itemID) ?: return@withTransaction
             val tracks = item.tracks.map {

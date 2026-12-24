@@ -33,11 +33,21 @@ abstract class ProfileDatabase : RoomDatabase() {
     abstract fun userActivityEvents(): UserActivityEventDao
     abstract fun sentenceTranslations(): SentenceTranslationDao
 
+    /**
+     * Closes the database once the queries already running have ended. A cancelled query still runs to its end, and one
+     * that reaches a closed database throws past the cancellation and ends the process.
+     */
+    fun closeAfterQueries() {
+        (queryExecutor as? QueryExecutor)?.awaitIdle()
+        close()
+    }
+
     companion object {
         fun open(context: Context, file: File): ProfileDatabase {
             file.parentFile?.mkdirs()
             return Room.databaseBuilder(context, ProfileDatabase::class.java, file.absolutePath)
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
+                .setQueryExecutor(QueryExecutor())
                 .build()
         }
 

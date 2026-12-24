@@ -111,6 +111,24 @@ class ProfileStorageTest {
         assertTrue(failing.isEmpty(target))
     }
 
+    /** An error here would leave the guest on screen with an empty library, although everything has moved. */
+    @Test
+    fun aCacheThatCannotBeDeletedDoesNotFailTheMove() {
+        val target = AccountProfile.google(subject = "s", email = null, name = null).id
+        write("db", storage.file(Item.STORE, AccountProfile.GUEST_ID))
+        val cache = storage.file(CacheItem.ACTIVITY, AccountProfile.GUEST_ID)
+        write("stats", File(cache, "statistics-v1.json"))
+        assertTrue(cache.setWritable(false))
+        try {
+            storage.moveGuest(target)
+        } finally {
+            cache.setWritable(true)
+        }
+
+        assertEquals("db", storage.file(Item.STORE, target).readText())
+        assertTrue(storage.isEmpty(AccountProfile.GUEST_ID))
+    }
+
     @Test
     fun removingCachesLeavesProfileData() {
         write("db", storage.file(Item.STORE, AccountProfile.GUEST_ID))

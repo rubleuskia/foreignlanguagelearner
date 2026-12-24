@@ -26,7 +26,6 @@ import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -350,8 +349,7 @@ class ImportWizardViewModel @Inject constructor(
     override fun onCleared() {
         val preview = local.value.preview
         if (preview != null && local.value.step != WizardStep.DONE) {
-            val service = services.entry.bookImport()
-            CoroutineScope(Dispatchers.IO).launch { runCatching { service.cancel(preview) } }
+            services.finishLater { runCatching { it.bookImport().cancel(preview) } }
         }
     }
 }
