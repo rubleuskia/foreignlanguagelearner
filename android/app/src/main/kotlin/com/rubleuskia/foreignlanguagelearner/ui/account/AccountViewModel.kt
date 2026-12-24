@@ -24,12 +24,13 @@ data class AccountActions(
     val switchAccount: () -> Unit,
     val signOut: () -> Unit,
     val deleteLocalData: () -> Unit,
+    val deleteAccount: () -> Unit,
     val resolveTransfer: (target: AccountProfile, move: Boolean) -> Unit,
     val cancelTransfer: () -> Unit,
     val cancelSignIn: () -> Unit,
 ) {
     companion object {
-        val none = AccountActions({}, {}, {}, {}, { _, _ -> }, {}, {})
+        val none = AccountActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {})
     }
 }
 
@@ -42,6 +43,7 @@ fun rememberAccountActions(model: AccountModel): AccountActions {
             switchAccount = { model.switchAccount(context) },
             signOut = model::signOut,
             deleteLocalData = model::deleteLocalData,
+            deleteAccount = model::deleteAccount,
             resolveTransfer = model::resolveTransfer,
             cancelTransfer = model::cancelTransfer,
             cancelSignIn = model::cancelSignIn,

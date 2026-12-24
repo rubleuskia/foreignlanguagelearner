@@ -287,6 +287,7 @@ actor AccountTranslationClient {
         case .unavailable: .serverError
         case .storage: .persistence
         case .changed: .cancelled
+        case .notDeleted: .serverError
         }
     }
 }

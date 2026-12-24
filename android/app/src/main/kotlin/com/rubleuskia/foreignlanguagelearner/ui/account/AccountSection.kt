@@ -143,7 +143,7 @@ fun AccountAvatar(profile: AccountProfile, size: Dp, modifier: Modifier = Modifi
 }
 
 /**
- * Sign in with Google for the guest; switch, sign out and delete local data for an account. [compact] is the
+ * Sign in with Google for the guest; switch, sign out, delete local data and delete the account. [compact] is the
  * Settings form (text buttons); the account screen uses full-width buttons.
  */
 @Composable
@@ -151,6 +151,7 @@ fun AccountControls(state: AccountUiState, actions: AccountActions, compact: Boo
     val profile = state.profile
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmDeleteAccount by rememberSaveable { mutableStateOf(false) }
     val enabled = !state.busy
     Column(modifier.fillMaxWidth()) {
         if (profile.isGuest) {
@@ -216,6 +217,16 @@ fun AccountControls(state: AccountUiState, actions: AccountActions, compact: Boo
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            // The backend refuses to delete an operator's account.
+            if (!state.isOperator) {
+                TextButton(
+                    onClick = { confirmDeleteAccount = true },
+                    enabled = enabled,
+                    modifier = Modifier.testTag("account.delete"),
+                ) {
+                    Text(stringResource(R.string.delete_account_1753c206), color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
         if (state.busy) {
             InlineProgress(
@@ -248,6 +259,19 @@ fun AccountControls(state: AccountUiState, actions: AccountActions, compact: Boo
                 actions.deleteLocalData()
             },
             onDismiss = { confirmDelete = false },
+        )
+    }
+    if (confirmDeleteAccount) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_account_f5842316),
+            message = stringResource(R.string.your_account_your_messages_to_us_and_the_files_you_uploaded),
+            confirmLabel = stringResource(R.string.delete_account_1753c206),
+            confirmTag = "account.delete.confirm",
+            onConfirm = {
+                confirmDeleteAccount = false
+                actions.deleteAccount()
+            },
+            onDismiss = { confirmDeleteAccount = false },
         )
     }
 }

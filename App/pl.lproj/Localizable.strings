@@ -885,6 +885,10 @@
 "Sign out?" = "Wylogować się?";
 "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "Każde konto ma na tym urządzeniu własne książki, słownik, postęp i statystyki. Po wylogowaniu widać dane gościa, a dane konta zostają na urządzeniu do następnego logowania.";
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "Dane tego konta zostaną na urządzeniu i wrócą po ponownym zalogowaniu. Aplikacja pokaże dane gościa.";
+"Delete account" = "Usuń konto";
+"Delete account?" = "Usunąć konto?";
+"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Samo konto Google pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.";
+"The account was not deleted. Please try again." = "Konto nie zostało usunięte. Spróbuj ponownie.";
 "Move guest data to this account?" = "Przenieść dane gościa na to konto?";
 "Move to account" = "Przenieś na konto";
 "Keep with guest" = "Zostaw u gościa";

@@ -216,6 +216,10 @@
 "Sign out?" = "Sign out?";
 "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again.";
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "This account's data stays on this device and returns when you sign in again. The app will show guest data.";
+"Delete account" = "Delete account";
+"Delete account?" = "Delete account?";
+"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew.";
+"The account was not deleted. Please try again." = "The account was not deleted. Please try again.";
 "Move guest data to this account?" = "Move guest data to this account?";
 "Move to account" = "Move to account";
 "Keep with guest" = "Keep with guest";

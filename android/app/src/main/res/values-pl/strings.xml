@@ -298,6 +298,8 @@
     <string name="dd_dh_dm">%1$d d %2$d godz. %3$d min</string>
     <string name="default_text_size">Domyślny rozmiar tekstu</string>
     <string name="delete_3d7bb080">Usunąć „%1$s”?</string>
+    <string name="delete_account_1753c206">Usuń konto</string>
+    <string name="delete_account_f5842316">Usunąć konto?</string>
     <string name="delete_d_books">Usunąć książki: %1$d?</string>
     <string name="delete_f6fdbe48">Usuń</string>
     <string name="delete_from_dictionary">Usuń ze słownika</string>
@@ -873,6 +875,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">Przycisk Aa u góry: powiększ lub pomniejsz tekst, zmień układ i włącz automatyczne tłumaczenie.</string>
     <string name="the_account_changed_refresh_and_try_again">Konto się zmieniło. Odśwież i spróbuj ponownie.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Konto się zmieniło. Odśwież katalog egzaminów.</string>
+    <string name="the_account_was_not_deleted_please_try_again">Konto nie zostało usunięte. Spróbuj ponownie.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Nie udało się zapisać analizy. Poprzedni wynik się nie zmienił.</string>
     <string name="the_app_store_did_not_confirm_this_purchase">App Store nie potwierdził tego zakupu.</string>
     <string name="the_app_store_is_unavailable_now_try_again_later">App Store jest teraz niedostępny. Spróbuj później.</string>
@@ -1055,6 +1058,7 @@
     <string name="you_have_used_all_free_contextual_translation_requests">Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Wykorzystano wszystkie godziny synchronizacji w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">Wykorzystano dzisiejsze pytania. Jutro będą nowe.</string>
+    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Samo konto Google pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.</string>
     <string name="your_answer">twoja odpowiedź</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Twoje odpowiedzi i poziomy słów zostały zapisane. Możesz dokończyć tę rundę później.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.</string>

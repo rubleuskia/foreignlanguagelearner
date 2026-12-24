@@ -46,6 +46,7 @@ class AccountSession(
     data class Lease(val token: String, val generation: Int)
 
     private val client = client.withCallTimeout(TOKEN_TIMEOUT_SECONDS)
+    private val deletions = client.withCallTimeout(DELETION_TIMEOUT_SECONDS)
     private val mutex = Mutex()
     private var generation = 0
     private var refreshing: Deferred<AccountCredentials>? = null
@@ -107,6 +108,40 @@ class AccountSession(
             value
         }
         if (previous != null) revoke(previous.refreshToken)
+    }
+
+    /**
+     * Deletes the account on the server (`DELETE /v1/me`) and then the session on this device. After a failure both stay,
+     * and the deletion can be repeated.
+     */
+    @Throws(AccountSessionException::class)
+    suspend fun deleteAccount() {
+        var lease = lease()
+        var code = requestDeletion(lease.token)
+        validate(lease)
+        if (code == HTTP_UNAUTHORIZED) {
+            lease = lease(rejected = lease)
+            code = requestDeletion(lease.token)
+            validate(lease)
+        }
+        if (code == HTTP_UNAUTHORIZED) throw AccountSessionException(AccountSessionError.SIGN_IN_REQUIRED)
+        if (code != HTTP_OK) throw AccountSessionException(AccountSessionError.NOT_DELETED)
+        // The refresh token ended with the account, so there is nothing to revoke.
+        mutex.withLock { clear() }
+    }
+
+    private suspend fun requestDeletion(token: String): Int {
+        val request = Request.Builder()
+            .url(apiUrl.newBuilder().addPathSegments("v1/me").build())
+            .header("Authorization", "Bearer $token")
+            .delete()
+            .build()
+        return try {
+            deletions.exchange(request).code
+        } catch (error: IOException) {
+            if (HttpExchange.classify(error) == HttpFailure.CANCELLED) coroutineContext.ensureActive()
+            throw AccountSessionException(AccountSessionError.NOT_DELETED, error)
+        }
     }
 
     private suspend fun revoke(token: String) {
@@ -296,7 +331,9 @@ class AccountSession(
         private const val TAG = "Login"
         private const val HTTP_OK = 200
         private const val HTTP_BAD_REQUEST = 400
+        private const val HTTP_UNAUTHORIZED = 401
         private const val TOKEN_TIMEOUT_SECONDS = 20L
+        private const val DELETION_TIMEOUT_SECONDS = 40L
         private const val FRESH_MILLIS = 60_000L
         private const val MILLIS_PER_SECOND = 1_000.0
         private val REJECTED_GRANTS = setOf("invalid_grant", "unauthorized_client")

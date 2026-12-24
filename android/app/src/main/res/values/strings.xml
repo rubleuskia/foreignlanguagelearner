@@ -298,6 +298,8 @@
     <string name="dd_dh_dm">%1$d д. %2$d ч. %3$d мин.</string>
     <string name="default_text_size">Исходный размер шрифта</string>
     <string name="delete_3d7bb080">Удалить «%1$s»?</string>
+    <string name="delete_account_1753c206">Удалить аккаунт</string>
+    <string name="delete_account_f5842316">Удалить аккаунт?</string>
     <string name="delete_d_books">Удалить книги: %1$d?</string>
     <string name="delete_f6fdbe48">Удалить</string>
     <string name="delete_from_dictionary">Удалить из словаря</string>
@@ -873,6 +875,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">Кнопка Aa вверху: увеличьте или уменьшите текст, смените раскладку и включите автоматический перевод.</string>
     <string name="the_account_changed_refresh_and_try_again">Аккаунт сменился. Обновите и попробуйте ещё раз.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Аккаунт изменился. Обновите каталог экзаменов.</string>
+    <string name="the_account_was_not_deleted_please_try_again">Аккаунт не удалён. Попробуйте ещё раз.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Не удалось сохранить анализ. Предыдущий результат не изменился.</string>
     <string name="the_app_store_did_not_confirm_this_purchase">App Store не подтвердил эту покупку.</string>
     <string name="the_app_store_is_unavailable_now_try_again_later">App Store сейчас недоступен. Попробуйте позже.</string>
@@ -1055,6 +1058,7 @@
     <string name="you_have_used_all_free_contextual_translation_requests">Бесплатные запросы перевода с контекстом закончились.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Часы синхронизации на этот месяц закончились. Новые появятся 1-го числа.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">Вопросы на сегодня закончились. Завтра будут новые.</string>
+    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Сам аккаунт Google останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.</string>
     <string name="your_answer">ваш ответ</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Ответы и уровни слов сохранены. Вы сможете продолжить раунд позже.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.</string>
