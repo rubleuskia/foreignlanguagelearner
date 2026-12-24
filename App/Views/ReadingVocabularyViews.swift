@@ -15,10 +15,27 @@ struct ReadingActionsMenu: View {
 
     private var isBook: Bool { selectedScope == .book }
 
+    private struct Shown: Equatable {
+        /// The chapter the first row marks as read.
+        let chapterScope: ReadingScope?
+        /// nil where the text has no chapters.
+        let chapterCompleted: Bool?
+        let bookCompleted: Bool
+        let available: Bool
+    }
+
     var body: some View {
-        Menu("Complete", systemImage: "checkmark.circle") {
-            if let chapterScope { completionAction(chapterScope) }
-            completionAction(.book)
+        // The place in the book is saved into its chapters every few seconds, so the rows get only what they show.
+        StableMenu(shown: Shown(chapterScope: chapterScope,
+                                chapterCompleted: chapterScope.map { ReadingVocabularyStore.completed(item, scope: $0) },
+                                bookCompleted: ReadingVocabularyStore.completed(item, scope: .book),
+                                available: !working && vocabulary.ready)) { shown in
+            if let chapterCompleted = shown.chapterCompleted, let chapterScope = shown.chapterScope {
+                completionAction(chapterScope, completed: chapterCompleted, available: shown.available)
+            }
+            completionAction(.book, completed: shown.bookCompleted, available: shown.available)
+        } title: {
+            Label("Complete", systemImage: "checkmark.circle")
         }
         .accessibilityIdentifier("reader.actions")
         .alert(isBook ? "Mark whole book read?" : "Mark chapter read?",
@@ -45,8 +62,7 @@ struct ReadingActionsMenu: View {
         } message: { Text(AppLanguage.text(error ?? "")) }
     }
 
-    private func completionAction(_ scope: ReadingScope) -> some View {
-        let completed = ReadingVocabularyStore.completed(item, scope: scope)
+    private func completionAction(_ scope: ReadingScope, completed: Bool, available: Bool) -> some View {
         let book = scope == .book
         return Button(AppLanguage.text(completed ? (book ? "Book read" : "Read") : (book ? "Mark whole book read" : "Mark chapter read")),
                       systemImage: completed ? "checkmark.circle.fill" : "circle") {
@@ -58,7 +74,7 @@ struct ReadingActionsMenu: View {
                 catch { self.error = error.localizedDescription }
             }
         }
-        .disabled(completed || working || !vocabulary.ready)
+        .disabled(completed || !available)
         .accessibilityIdentifier(book ? "reader.complete-book" : "reader.complete-chapter")
     }
 }

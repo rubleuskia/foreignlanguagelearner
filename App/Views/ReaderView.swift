@@ -11,8 +11,8 @@ struct ReaderView: View {
 }
 
 private struct LocalReaderView: View {
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
@@ -42,6 +42,11 @@ private struct LocalReaderView: View {
         sourceLanguages.contains(where: { $0.code == item.sourceLanguageCode })
             ? sourceLanguages
             : [.init(code: item.sourceLanguageCode, name: SourceLanguage.name(for: item.sourceLanguageCode))] + sourceLanguages
+    }
+
+    private struct LanguageMenu: Equatable {
+        let codes: [String]
+        let selected: String
     }
 
     private var compactPlayer: Bool { verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize }
@@ -100,16 +105,14 @@ private struct LocalReaderView: View {
                     ReaderTranslationProgress(coordinator: autoTranslation)
                     ReaderDisplayMenu(translation: item.hasText ? autoTranslation : nil)
                     ReadingActionsMenu(item: item, chapterScope: currentPart.map { .part($0.id) })
-                    Menu("Language", systemImage: "character.book.closed") {
-                        ForEach(displayedLanguages) { language in
-                            Button {
-                                changeLanguage(to: language.code)
-                            } label: {
-                                if item.sourceLanguageCode == language.code { Label(SourceLanguage.name(for: language.code), systemImage: "checkmark") }
-                                else { Text(SourceLanguage.name(for: language.code)) }
+                    StableMenu(shown: LanguageMenu(codes: displayedLanguages.map(\.code), selected: item.sourceLanguageCode)) { shown in
+                        ForEach(shown.codes, id: \.self) { code in
+                            Button { changeLanguage(to: code) } label: {
+                                if code == shown.selected { Label(SourceLanguage.name(for: code), systemImage: "checkmark") }
+                                else { Text(SourceLanguage.name(for: code)) }
                             }
                         }
-                    }
+                    } title: { Label("Language", systemImage: "character.book.closed") }
                     .disabled(item.isSourceLanguageLocked)
                     .help(AppLanguage.text(item.isSourceLanguageLocked ? "The language is locked after marking a text read." : "Source language"))
                     BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() }, showsReadingControls: false)

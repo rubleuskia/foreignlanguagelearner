@@ -15,9 +15,23 @@ struct BookResourceMenu: View {
     /// which resets the wizard's state, so the shelf presents the wizard from the list itself.
     var present: ((BookResourceAction) -> Void)? = nil
 
+    private struct Shown: Equatable {
+        let hasText: Bool
+        let hasAudio: Bool
+        let synchronizes: Bool
+        let hasSubtitles: Bool
+        let updatesPhraseAudio: Bool
+        let isUpdatingPhraseAudio: Bool
+        let textLayout: String
+        let highlightsNewWords: Bool
+    }
+
     var body: some View {
-        Menu {
-            if item.hasText && showsReadingControls {
+        StableMenu(shown: Shown(hasText: item.hasText, hasAudio: item.hasAudio, synchronizes: item.hasAudio && item.mediaKind != "video",
+                                hasSubtitles: item.tracks.contains { $0.subtitleFilename != nil },
+                                updatesPhraseAudio: onUpdatePhraseAudio != nil, isUpdatingPhraseAudio: isUpdatingPhraseAudio,
+                                textLayout: textLayout, highlightsNewWords: highlightsNewWords)) { shown in
+            if shown.hasText && showsReadingControls {
                 Picker("Text layout", selection: $textLayout) {
                     ForEach(ReaderTextLayout.allCases, id: \.rawValue) { layout in
                         Text(AppLanguage.text(layout.title)).tag(layout.rawValue)
@@ -28,19 +42,19 @@ struct BookResourceMenu: View {
                     .accessibilityIdentifier("reader.new-words")
                 Divider()
             }
-            Button(AppLanguage.text(item.hasText ? "Replace text" : "Add text"), systemImage: "doc.text") { open(.text) }
-            Button(AppLanguage.text(item.hasAudio ? "Replace audio" : "Add audio"), systemImage: "headphones") { open(.audio) }
-            if item.hasAudio && item.mediaKind != "video" {
-                Button(AppLanguage.text(item.tracks.contains { $0.subtitleFilename != nil } ? "Update synchronization" : "Add synchronization"),
+            Button(AppLanguage.text(shown.hasText ? "Replace text" : "Add text"), systemImage: "doc.text") { open(.text) }
+            Button(AppLanguage.text(shown.hasAudio ? "Replace audio" : "Add audio"), systemImage: "headphones") { open(.audio) }
+            if shown.synchronizes {
+                Button(AppLanguage.text(shown.hasSubtitles ? "Update synchronization" : "Add synchronization"),
                        systemImage: "text.line.first.and.arrowtriangle.forward") { open(.synchronization) }
             }
             if let onUpdatePhraseAudio {
                 Button("Update phrase audio", systemImage: "waveform.badge.plus", action: onUpdatePhraseAudio)
-                    .disabled(isUpdatingPhraseAudio)
+                    .disabled(shown.isUpdatingPhraseAudio)
                     .accessibilityIdentifier("reader.update-phrase-audio")
             }
             Button("Book files", systemImage: "folder") { showingFiles = true }
-        } label: {
+        } title: {
             Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel("Book actions")
