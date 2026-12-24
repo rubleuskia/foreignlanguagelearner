@@ -17,7 +17,6 @@
     <string name="android_delete_local_account_data_message">This account\'s books, dictionary, progress and statistics are removed from this device; the Google account itself stays. The app will show guest data.</string>
     <string name="android_open_account">Open account</string>
     <string name="android_listen_to_phrases">Listen to phrases</string>
-    <string name="android_group_by_book">By book</string>
     <string name="android_in_simple_words">In simple words</string>
     <string name="android_here">Here</string>
     <string name="android_download_the_language">Download the language</string>
