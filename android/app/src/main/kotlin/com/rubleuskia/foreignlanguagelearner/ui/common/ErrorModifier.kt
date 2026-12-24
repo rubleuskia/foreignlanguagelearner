@@ -6,14 +6,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.platform.LocalView
 
 /**
- * Scrolls the element into view whenever [reason] changes to a value. It is for the answer to what the user just did,
- * such as an error of a chosen file: below the visible part of the page the control would look dead. A background
- * refresh passes null, because a page does not move by itself.
+ * Whenever [message] changes to a value, scrolls the element into view and lets TalkBack read the message. It is for the
+ * error of what the user just did: below the visible part of the page the control would look dead. A background refresh
+ * passes null, because a page does not move by itself.
  */
-fun Modifier.revealed(reason: Any?): Modifier = composed {
+fun Modifier.presentsError(message: String?): Modifier = composed {
     val position = remember { BringIntoViewRequester() }
-    LaunchedEffect(reason) { if (reason != null) position.bringIntoView() }
+    val view = LocalView.current
+    LaunchedEffect(message) {
+        if (message == null) return@LaunchedEffect
+        view.announceForAccessibility(message)
+        position.bringIntoView()
+    }
     bringIntoViewRequester(position)
 }

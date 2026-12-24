@@ -52,8 +52,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.presentsError
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
-import com.rubleuskia.foreignlanguagelearner.ui.common.revealed
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private const val PROGRESS_TOTAL = 100f
@@ -303,8 +303,8 @@ fun CloudAlignmentStatusView(job: CloudAlignmentJob, result: ResultImport, onImp
             }
         }
         if (result.downloading) InlineProgress(Localize.text(context, "Downloading book…"))
-        result.error?.let {
-            Text(localizedMessage(it).orEmpty(), Modifier.revealed(it), color = MaterialTheme.colorScheme.error)
+        localizedMessage(result.error)?.let {
+            Text(it, Modifier.presentsError(it), color = MaterialTheme.colorScheme.error)
         }
     }
 }

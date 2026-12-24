@@ -81,9 +81,12 @@ class CloudAlignmentFilesSectionTest {
         state = CloudAlignmentState(statusError = LocalizableMessage("offline"))
         compose.waitForIdle()
         compose.onNodeWithTag("alignment.title").assertIsDisplayed()
+        compose.onNodeWithTag("alignment.refresh").assertExists()
         state = CloudAlignmentState(error = LocalizableMessage("Choose UTF-8 TXT or EPUB."))
         compose.waitForIdle()
         compose.onNodeWithTag("alignment.error").assertIsDisplayed()
+        // The status is not what failed.
+        compose.onNodeWithTag("alignment.refresh").assertDoesNotExist()
     }
 
     @Test

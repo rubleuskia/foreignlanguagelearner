@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.ui.importing
 
 import android.net.Uri
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -17,6 +19,7 @@ import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +27,7 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -61,6 +65,8 @@ class LegacyImportScreenTest {
         }
     }
 
+    private val accessibility get() = compose.activity.getSystemService(AccessibilityManager::class.java)
+
     private fun file(name: String, bytes: ByteArray): File = folder.newFile(name).apply { writeBytes(bytes) }
 
     private fun pickTranscript(file: File) =
@@ -85,6 +91,7 @@ class LegacyImportScreenTest {
 
     @Test
     fun aFailedImportShowsWhyOnTheScreen() {
+        shadowOf(accessibility).setEnabled(true)
         viewModel.pickMedia(compose.activity.contentResolver, Uri.fromFile(file("voice.mp3", ByteArray(8))))
         val transcript = file("text.txt", "Ala ma kota.".toByteArray())
         pickTranscript(transcript)
@@ -99,6 +106,10 @@ class LegacyImportScreenTest {
         }
         compose.waitForIdle()
         compose.onNodeWithTag("import.error").assertIsDisplayed()
+        val message = Localize.message(compose.activity, checkNotNull(viewModel.state.value.error))
+        val announced = shadowOf(accessibility).sentAccessibilityEvents
+            .filter { it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT }.flatMap { it.text }
+        assertEquals("TalkBack reads the error once", listOf(message), announced.map { it.toString() })
     }
 
     private companion object {
