@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.importing
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,16 +12,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +32,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,12 +45,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
-import com.rubleuskia.foreignlanguagelearner.core.library.BookSynchronizationState
-import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.ui.Route
-import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
@@ -57,7 +55,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 import java.io.File
 
 private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
-private val TEXT_TYPES = arrayOf("text/plain", "application/octet-stream")
+internal val TEXT_TYPES = arrayOf("text/plain", "application/octet-stream")
 private val AUDIO_TYPES = arrayOf("audio/*", "application/octet-stream")
 
 /** The book wizard: step 1 chooses the files, step 2 reviews the book, then "Book added" (`BookImportView`). */
@@ -77,45 +75,38 @@ fun ImportWizardScreen(
         navController.popBackStack()
         Unit
     }
-    BackHandler(onBack = leave)
-    val title = when {
-        state.step == WizardStep.DONE -> stringResource(
-            if (state.isUpdate) R.string.book_updated else R.string.book_added,
-        )
-        state.isUpdate -> stringResource(R.string.update_book)
-        state.step == WizardStep.REVIEW || state.step == WizardStep.COMMITTING -> stringResource(
-            R.string.step_2_of_2_review_book,
-        )
-        else -> stringResource(R.string.step_1_of_2_choose_files)
+    // System Back on the review step returns to the chosen files, as the "Back" button does; while the wizard
+    // checks or imports, Back waits, as the iOS sheet cannot be dismissed then.
+    BackHandler {
+        when (state.step) {
+            WizardStep.REVIEW -> viewModel.back()
+            WizardStep.CHECKING, WizardStep.COMMITTING -> Unit
+            WizardStep.CHOOSE, WizardStep.DONE -> leave()
+        }
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                title = { Text(title, style = MaterialTheme.typography.titleMedium) },
-                navigationIcon = {
-                    IconButton(onClick = leave, modifier = Modifier.testTag("import.cancel")) {
-                        Icon(
-                            if (state.step == WizardStep.DONE) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Close,
-                            contentDescription = stringResource(
-                                if (state.step == WizardStep.DONE) R.string.done else R.string.cancel,
-                            ),
-                        )
-                    }
-                },
-            )
-        },
+        topBar = { WizardTopBar(state, onBack = viewModel::back, onLeave = leave) },
     ) { padding ->
+        // Each step scrolls on its own: the review step opens at its top however far step 1 was scrolled.
+        val page = when (state.step) {
+            WizardStep.CHOOSE, WizardStep.CHECKING -> 1
+            WizardStep.REVIEW, WizardStep.COMMITTING -> 2
+            WizardStep.DONE -> 3
+        }
+        val scroll = rememberSaveable(page, saver = ScrollState.Saver) { ScrollState(0) }
         Column(
-            Modifier.fillMaxSize().padding(
-                padding,
-            ).verticalScroll(rememberScrollState()).padding(16.dp).testTag("import.wizard"),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp).testTag("import.wizard"),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             when (state.step) {
-                WizardStep.CHOOSE, WizardStep.CHECKING -> ChooseStep(state, viewModel)
+                WizardStep.CHOOSE, WizardStep.CHECKING -> ChooseStep(
+                    state,
+                    viewModel,
+                    onAligned = { navController.navigate(Route.CloudAlignment) },
+                    onLegacyImport = { navController.navigate(Route.LegacyImport) },
+                )
                 WizardStep.REVIEW, WizardStep.COMMITTING -> ReviewStep(state, viewModel)
                 WizardStep.DONE -> DoneStep(state, navController)
             }
@@ -126,20 +117,73 @@ fun ImportWizardScreen(
     }
 }
 
+/** The wizard's title and buttons: Back (step 2), Close, or Done's arrow; both disabled while the wizard works. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChooseStep(state: ImportWizardUiState, viewModel: ImportWizardViewModel) {
-    val resolver = LocalContext.current.contentResolver
-    val textPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { it?.let { viewModel.pickText(resolver, it) } }
-    val audioPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { it?.let { viewModel.pickAudio(resolver, it) } }
-    val zipPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { it?.let { viewModel.pickArchive(resolver, it) } }
+private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave: () -> Unit) {
+    val title = when {
+        state.step == WizardStep.DONE -> stringResource(
+            if (state.isUpdate) R.string.book_updated else R.string.book_added,
+        )
+        state.isUpdate -> stringResource(R.string.update_book)
+        state.step == WizardStep.REVIEW || state.step == WizardStep.COMMITTING -> stringResource(
+            R.string.step_2_of_2_review_book,
+        )
+        else -> stringResource(R.string.step_1_of_2_choose_files)
+    }
+    TopAppBar(
+        windowInsets = WindowInsets(0),
+        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        navigationIcon = {
+            when (state.step) {
+                WizardStep.REVIEW, WizardStep.COMMITTING -> IconButton(
+                    onClick = onBack,
+                    enabled = state.step == WizardStep.REVIEW,
+                    modifier = Modifier.testTag("import.back"),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                }
+                WizardStep.DONE -> IconButton(onClick = onLeave, modifier = Modifier.testTag("import.cancel")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.done))
+                }
+                WizardStep.CHOOSE, WizardStep.CHECKING -> CancelButton(
+                    onLeave,
+                    enabled = state.step == WizardStep.CHOOSE,
+                )
+            }
+        },
+        actions = {
+            if (state.step == WizardStep.REVIEW || state.step == WizardStep.COMMITTING) {
+                CancelButton(onLeave, enabled = state.step == WizardStep.REVIEW)
+            }
+        },
+    )
+}
+
+@Composable
+private fun CancelButton(onClick: () -> Unit, enabled: Boolean) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("import.cancel")) {
+        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel))
+    }
+}
+
+/**
+ * Step 1 (`BookImportView` steps 0 and 1): for a new book the "Audio and text" card opens cloud synchronization,
+ * "Only one of them" lists the file sources, and the legacy SRT / VTT import is the last button; a resource
+ * update offers only the sources of the resource being replaced.
+ */
+@Composable
+private fun ChooseStep(
+    state: ImportWizardUiState,
+    viewModel: ImportWizardViewModel,
+    onAligned: () -> Unit,
+    onLegacyImport: () -> Unit,
+) {
     state.action?.let { UpdateNotice(it) }
-    Section(stringResource(R.string.what_do_you_have)) {
+    if (state.action == null) {
+        Section(stringResource(R.string.what_do_you_have)) { AlignedSourceCard(onAligned) }
+    }
+    Section(stringResource(if (state.action == null) R.string.only_one_of_them else R.string.what_do_you_have)) {
         state.kinds.forEach { kind ->
             Row(
                 Modifier.fillMaxWidth().clickable {
@@ -164,6 +208,37 @@ private fun ChooseStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
             Caption(stringResource(R.string.start_with_text_or_audio_add_missing_files_to_the_same_book))
         }
     }
+    SourceFiles(state, viewModel)
+    Caption(stringResource(R.string.text_utf_8_txt_under_10_mb_zip_up_to_4_gib_and_100_mp3_m4a))
+    if (state.step == WizardStep.CHECKING) {
+        InlineProgress(stringResource(R.string.checking_and_preparing_files))
+    } else {
+        Button(
+            onClick = viewModel::check,
+            enabled = state.canCheck,
+            modifier = Modifier.fillMaxWidth().testTag("import.check"),
+        ) { Text(stringResource(if (state.error != null) R.string.check_files_again else R.string.check_files)) }
+    }
+    if (state.action == null) {
+        OutlinedButton(onClick = onLegacyImport, modifier = Modifier.fillMaxWidth().testTag("import.legacy")) {
+            Text(stringResource(R.string.audio_or_video_with_srt_vtt_subtitles))
+        }
+    }
+}
+
+/** The file pickers of the chosen source kind: text, audio with optional text, a tracks ZIP, or a package. */
+@Composable
+private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewModel) {
+    val resolver = LocalContext.current.contentResolver
+    val textPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { it?.let { viewModel.pickText(resolver, it) } }
+    val audioPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { it?.let { viewModel.pickAudio(resolver, it) } }
+    val zipPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { it?.let { viewModel.pickArchive(resolver, it) } }
     when (state.kind) {
         ImportSourceKind.TEXT -> Section(stringResource(R.string.text)) {
             FilePick(
@@ -235,30 +310,39 @@ private fun ChooseStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
             Caption(stringResource(R.string.choose_a_complete_synchronized_book_package_made_from_the))
         }
     }
-    Caption(stringResource(R.string.text_utf_8_txt_under_10_mb_zip_up_to_4_gib_and_100_mp3_m4a))
-    if (state.step == WizardStep.CHECKING) {
-        InlineProgress(stringResource(R.string.checking_and_preparing_files))
-    } else {
-        Button(
-            onClick = viewModel::check,
-            enabled = state.canCheck,
-            modifier = Modifier.fillMaxWidth().testTag("import.check"),
-        ) { Text(stringResource(if (state.error != null) R.string.check_files_again else R.string.check_files)) }
+}
+
+/** The `import.source.aligned` card: the recording and the text of one book, synchronized by the service. */
+@Composable
+private fun AlignedSourceCard(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp).testTag("import.source.aligned"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(stringResource(R.string.audio_and_text), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.choose_the_recording_and_the_text_of_one_book_we),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
 @Composable
 private fun UpdateNotice(action: BookResourceAction) {
-    Caption(
-        stringResource(
-            when (action) {
-                BookResourceAction.TEXT -> R.string.the_new_text_replaces_the_current_text_and_resets_its
-                BookResourceAction.AUDIO -> R.string.this_replaces_the_entire_audio_track_set_book_text_and
-                BookResourceAction.SYNCHRONIZATION -> R.string.audio_and_text_must_match_this_book_track_identities_and
-            },
-        ),
-    )
+    Caption(stringResource(action.consequences))
 }
+
+/** What replacing the resource does to the book (`consequences(_:)` on iOS). */
+private val BookResourceAction.consequences: Int
+    get() = when (this) {
+        BookResourceAction.TEXT -> R.string.the_new_text_replaces_the_current_text_and_resets_its
+        BookResourceAction.AUDIO -> R.string.this_replaces_the_entire_audio_track_set_book_text_and
+        BookResourceAction.SYNCHRONIZATION -> R.string.audio_and_text_must_match_this_book_track_identities_and
+    }
 
 @Composable
 private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewModel) {
@@ -275,8 +359,16 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
         )
         LanguagePicker(state.language, enabled = !state.isUpdate, onSelect = viewModel::setLanguage)
     }
-    if (state.action != BookResourceAction.AUDIO) TextSection(preview, state, viewModel)
-    if (state.orderedTracks.isNotEmpty()) TracksSection(preview, state, viewModel)
+    if (state.action != BookResourceAction.AUDIO) {
+        TextSection(
+            preview,
+            state,
+            onSelectCandidate = viewModel::setTranscript,
+            onPickExternal = { viewModel.pickExternalTranscript(resolver, it) },
+            onAddLater = { viewModel.setTranscript(null) },
+        )
+    }
+    if (state.orderedTracks.isNotEmpty()) TracksSection(preview, state, onMove = viewModel::moveTrack)
     if (!state.isUpdate) {
         val archiveCover = preview.coverFilename?.let { File(viewModel.stagedBook(preview), it) }
         BookCoverPicker(state.cover, archiveCover, onSelect = viewModel::setCover) { viewModel.pickCover(resolver, it) }
@@ -294,11 +386,22 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
             )
         }
     }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    if (confirming) {
+        ReplaceConfirmation(
+            state.action,
+            onConfirm = {
+                confirming = false
+                viewModel.commit()
+            },
+            onDismiss = { confirming = false },
+        )
+    }
     if (state.step == WizardStep.COMMITTING) {
         InlineProgress(stringResource(R.string.importing))
     } else {
         Button(
-            onClick = viewModel::commit,
+            onClick = { if (state.replacing) confirming = true else viewModel.commit() },
             enabled = state.canCommit,
             modifier = Modifier.fillMaxWidth().testTag("import.commit"),
         ) {
@@ -315,88 +418,25 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
     }
 }
 
+/** "Replace existing files?": what the replacement does to the book, then "Replace and save" or "Cancel". */
 @Composable
-private fun TextSection(
-    preview: BookImportService.Preview,
-    state: ImportWizardUiState,
-    viewModel: ImportWizardViewModel,
-) {
-    val resolver = LocalContext.current.contentResolver
-    val transcriptPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        it?.let { uri -> viewModel.pickExternalTranscript(resolver, uri) }
-    }
-    Section(stringResource(R.string.text)) {
-        if (preview.transcriptCandidates.isEmpty() && state.externalTranscript == null) {
-            Caption(stringResource(R.string.choose_txt_or_continue_without_text))
-        }
-        preview.transcriptCandidates.forEach { candidate ->
-            Row(
-                Modifier.fillMaxWidth().clickable { viewModel.setTranscript(candidate) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = state.transcriptPath == candidate,
-                    onClick = { viewModel.setTranscript(candidate) },
-                )
-                Text(candidate, style = MaterialTheme.typography.bodyMedium)
+private fun ReplaceConfirmation(action: BookResourceAction?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.replace_existing_files)) },
+        text = { action?.let { Text(stringResource(it.consequences)) } },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("import.replace.confirm")) {
+                Text(stringResource(R.string.replace_and_save), color = MaterialTheme.colorScheme.error)
             }
-        }
-        state.externalTranscript?.let { Text(it.displayName, style = MaterialTheme.typography.bodyMedium) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { transcriptPicker.launch(TEXT_TYPES) },
-                modifier = Modifier.testTag("import.transcript"),
-            ) {
-                Text(stringResource(R.string.choose_txt))
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("import.replace.cancel")) {
+                Text(stringResource(R.string.cancel))
             }
-            if (state.hasText && !state.isUpdate) {
-                TextButton(onClick = { viewModel.setTranscript(null) }) { Text(stringResource(R.string.add_later)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TracksSection(
-    preview: BookImportService.Preview,
-    state: ImportWizardUiState,
-    viewModel: ImportWizardViewModel,
-) {
-    Section(stringResource(R.string.audio_tracks)) {
-        state.synchronization?.let { Caption(stringResource(it.caption)) }
-        Caption(stringResource(R.string.check_the_track_order_drag_rows_to_reorder))
-        Text(stringResource(R.string.track_order), style = MaterialTheme.typography.labelLarge)
-        state.orderedTracks.forEachIndexed { index, track ->
-            TrackRow(track, index, state.orderedTracks.size, onMove = { viewModel.moveTrack(index, it) })
-        }
-        if (preview.ignoredFileCount > 0) {
-            Caption(stringResource(R.string.d_unrelated_files_will_be_ignored, preview.ignoredFileCount))
-        }
-    }
-}
-
-@Composable
-private fun TrackRow(track: BookImportService.PreviewTrack, index: Int, count: Int, onMove: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("import.track.${track.id}"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("${index + 1}. ${track.title}", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                Formatting.time(track.duration),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = { onMove(-1) }, enabled = index > 0) {
-            Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.android_move_up))
-        }
-        IconButton(onClick = { onMove(1) }, enabled = index < count - 1) {
-            Icon(Icons.Filled.ArrowDownward, contentDescription = stringResource(R.string.android_move_down))
-        }
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        },
+        modifier = Modifier.testTag("import.replace"),
+    )
 }
 
 @Composable
@@ -434,10 +474,4 @@ private val ImportSourceKind.details: Int
         ImportSourceKind.AUDIO -> R.string.listen_now_add_book_text_later
         ImportSourceKind.TRACKS -> R.string.mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt
         ImportSourceKind.PACKAGE -> R.string.audio_and_text_with_synchronization_when_the_package
-    }
-
-private val BookSynchronizationState.caption: Int
-    get() = when (this) {
-        BookSynchronizationState.Untimed -> R.string.no_synchronization_you_can_read_and_listen_independently
-        else -> R.string.synchronization_included_tracks_marked_for_review_may_need
     }
