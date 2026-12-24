@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner
 
+import android.os.SystemClock
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
@@ -12,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -80,6 +82,23 @@ class InterfaceLanguageFlowTest {
         scenario = UiTestLaunch.launch(UiTestFixtures.RUSSIAN_UI)
         compose.awaitText("Библиотека")
         bootstrap.storeInterfaceLanguage("pl")
+        awaitActivityLanguage("pl")
         compose.awaitText("Biblioteka")
+    }
+
+    /** Not through the compose rule: its idle check never ends when it starts while the activity is being recreated. */
+    private fun awaitActivityLanguage(language: String) {
+        val deadline = SystemClock.uptimeMillis() + RECREATION_MILLIS
+        var shown: String? = null
+        while (shown != language && SystemClock.uptimeMillis() < deadline) {
+            scenario?.onActivity { shown = it.resources.configuration.locales[0].language }
+            SystemClock.sleep(POLL_MILLIS)
+        }
+        assertEquals(language, shown)
+    }
+
+    private companion object {
+        const val RECREATION_MILLIS = 15_000L
+        const val POLL_MILLIS = 100L
     }
 }
