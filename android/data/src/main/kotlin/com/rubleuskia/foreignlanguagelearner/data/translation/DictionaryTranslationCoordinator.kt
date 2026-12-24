@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.data.translation
 
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.dao.DictionaryEntryDao
 import com.rubleuskia.foreignlanguagelearner.data.db.dao.LearningItemDao
@@ -23,7 +24,8 @@ import java.util.UUID
  * One instance per open profile; the worker runs in the profile scope.
  *
  * Unlike iOS, a missing language pack never triggers a system download: the entry stays `needsDownload` until the
- * user downloads the pack from the Dictionary ([LanguageModelDownloads]) and retries.
+ * user downloads the pack from the Dictionary ([LanguageModelDownloads]); [languagePackInstalled] then queues every
+ * entry of the pair that was waiting for it, as the pending entries on iOS translate once the pack is there.
  */
 class DictionaryTranslationCoordinator(
     private val entries: DictionaryEntryDao,
@@ -128,6 +130,22 @@ class DictionaryTranslationCoordinator(
             LanguageAvailability.SUPPORTED, null -> TranslationStatus.NEEDS_DOWNLOAD
         }
         entries.upsert(entry.copy(translationStatusRaw = status.rawValue))
+    }
+
+    /**
+     * A pack for the pair arrived: every entry of the pair still without a translation that was waiting for it
+     * (`needsDownload`, or `pending` and never checked) is retried, not only the one whose page started the download.
+     */
+    suspend fun languagePackInstalled(sourceLanguage: String, targetLanguage: String) {
+        val source = SourceLanguage.canonical(sourceLanguage)
+        val target = SourceLanguage.canonical(targetLanguage)
+        val waiting = entries.all().filter {
+            !it.hasTranslation &&
+                it.translationStatus in WAITING_FOR_PACK &&
+                SourceLanguage.canonical(it.sourceLanguageCode) == source &&
+                SourceLanguage.canonical(it.targetLanguageCode) == target
+        }
+        waiting.forEach { retry(it) }
     }
 
     suspend fun cancel(id: UUID) {
@@ -246,6 +264,8 @@ class DictionaryTranslationCoordinator(
         }
 
     private companion object {
+        val WAITING_FOR_PACK = setOf(TranslationStatus.NEEDS_DOWNLOAD, TranslationStatus.PENDING)
+
         val TranslationOrigin?.isUserOwned: Boolean
             get() = this == TranslationOrigin.MANUAL || this == TranslationOrigin.IMPORTED
     }

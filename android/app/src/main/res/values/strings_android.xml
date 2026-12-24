@@ -19,7 +19,6 @@
     <string name="android_delete_local_account_data_message">Книги, словарь, прогресс и статистика этого аккаунта будут удалены с устройства, а сам аккаунт Google останется. Приложение покажет гостевые данные.</string>
     <string name="android_open_account">Открыть аккаунт</string>
     <string name="android_listen_to_phrases">Слушать фразы</string>
-    <string name="android_group_by_book">По книгам</string>
     <string name="android_in_simple_words">Простыми словами</string>
     <string name="android_here">Здесь</string>
     <string name="android_download_the_language">Скачать язык</string>

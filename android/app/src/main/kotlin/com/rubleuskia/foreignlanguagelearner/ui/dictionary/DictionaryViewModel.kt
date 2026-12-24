@@ -40,7 +40,6 @@ data class RoundProgress(val answered: Int, val total: Int)
 data class DictionaryControls(
     val filter: DictionaryFilter = DictionaryFilter.ALL,
     val search: String = "",
-    val groupByBook: Boolean = false,
     val error: String? = null,
 )
 
@@ -153,8 +152,6 @@ class DictionaryViewModel @Inject constructor(
     fun setFilter(value: DictionaryFilter) = controls.update { it.copy(filter = value) }
 
     fun setSearch(value: String) = controls.update { it.copy(search = value) }
-
-    fun setGroupByBook(value: Boolean) = controls.update { it.copy(groupByBook = value) }
 
     fun setActiveLanguage(code: String) {
         viewModelScope.launch {

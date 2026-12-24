@@ -38,6 +38,8 @@ class LearningSessionActions(
     val expandContext: () -> Unit = {},
     val toggleAudio: () -> Unit = {},
     val setAudioMode: (PhraseAudioMode) -> Unit = {},
+    /** "Edit audio" on the card: the boundary editor of the clip that plays (`learn.edit-audio`). */
+    val editAudio: () -> Unit = {},
     val requestLeave: () -> Unit = {},
     val cancelLeave: () -> Unit = {},
     val clearError: () -> Unit = {},
@@ -72,6 +74,13 @@ fun rememberLearningSessionActions(
             expandContext = viewModel::expandContext,
             toggleAudio = viewModel::toggleAudio,
             setAudioMode = viewModel::setAudioMode,
+            editAudio = {
+                val state = viewModel.state.value
+                state.current?.let { entry ->
+                    viewModel.stopAudio()
+                    navController.navigate(Route.PhraseAudioEditor(entry.id.toString(), state.audio.editingMode.name))
+                }
+            },
             requestLeave = viewModel::requestLeave,
             cancelLeave = viewModel::cancelLeave,
             clearError = viewModel::clearError,

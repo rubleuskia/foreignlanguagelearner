@@ -17,7 +17,6 @@
     <string name="android_delete_local_account_data_message">Książki, słownik, postępy i statystyki tego konta zostaną usunięte z tego urządzenia; samo konto Google pozostanie. Aplikacja pokaże dane gościa.</string>
     <string name="android_open_account">Otwórz konto</string>
     <string name="android_listen_to_phrases">Słuchaj fraz</string>
-    <string name="android_group_by_book">Według książek</string>
     <string name="android_in_simple_words">Prostymi słowami</string>
     <string name="android_here">Tutaj</string>
     <string name="android_download_the_language">Pobierz język</string>

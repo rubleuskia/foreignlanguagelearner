@@ -72,7 +72,6 @@ fun DictionaryScreen(navController: NavController, viewModel: DictionaryViewMode
                     onLanguage = viewModel::setActiveLanguage,
                     onResume = { navController.navigate(Route.Practice(resume = true)) },
                     onRepeat = { navController.navigate(Route.Practice()) },
-                    onListen = { navController.navigate(Route.Listening) },
                 )
             }
             if (state.isEmpty) {
@@ -83,24 +82,23 @@ fun DictionaryScreen(navController: NavController, viewModel: DictionaryViewMode
                         state = state,
                         onFilter = viewModel::setFilter,
                         onSearch = viewModel::setSearch,
-                        onGroup = viewModel::setGroupByBook,
                     )
                 }
                 if (state.visible.isEmpty()) item { EmptyNotice(emptyFilterText(state)) }
-                if (state.controls.groupByBook) {
-                    state.groups.forEach { group ->
-                        item(key = "group.${group.title}") {
-                            Text(
-                                group.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
-                        entryRows(group.entries, state, viewModel, navController)
+                // One section per book, as `DictionaryView` always lists them: "title · count" over the phrases.
+                state.groups.forEach { group ->
+                    item(key = "group.${group.title}") {
+                        Text(
+                            "${group.title} · ${group.entries.size}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(
+                                horizontal = 16.dp,
+                                vertical = 8.dp,
+                            ).testTag("dictionary.group.${group.title}"),
+                        )
                     }
-                } else {
-                    entryRows(state.visible, state, viewModel, navController)
+                    entryRows(group.entries, state, viewModel, navController)
                 }
             }
         }
@@ -141,7 +139,6 @@ private fun DictionaryHeader(
     onLanguage: (String) -> Unit,
     onResume: () -> Unit,
     onRepeat: () -> Unit,
-    onListen: () -> Unit,
 ) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.languages.size > 1) LanguagePicker(state, onLanguage)
@@ -178,11 +175,7 @@ private fun DictionaryHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (state.total > 0) {
-            OutlinedButton(onClick = onListen, modifier = Modifier.fillMaxWidth().testTag("dictionary.listen")) {
-                Text(stringResource(R.string.android_listen_to_phrases))
-            }
-        }
+        // Listening practice (`Route.Listening`) is withdrawn on both platforms until it is redesigned: no entry here.
     }
 }
 
@@ -250,7 +243,6 @@ private fun DictionaryControlsRow(
     state: DictionaryUiState,
     onFilter: (DictionaryFilter) -> Unit,
     onSearch: (String) -> Unit,
-    onGroup: (Boolean) -> Unit,
 ) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -272,12 +264,6 @@ private fun DictionaryControlsRow(
                     modifier = Modifier.testTag("dictionary.filter.${filter.name.lowercase()}"),
                 )
             }
-            FilterChip(
-                selected = state.controls.groupByBook,
-                onClick = { onGroup(!state.controls.groupByBook) },
-                label = { Text(stringResource(R.string.android_group_by_book)) },
-                modifier = Modifier.testTag("dictionary.group"),
-            )
         }
     }
 }

@@ -160,8 +160,9 @@ class DictionaryStore(
         // The timer commits itself: cancelling it here would abort the delete that follows.
         deletionTimer?.takeIf { it !== currentCoroutineContext()[Job] }?.cancel()
         deletionTimer = null
-        deletion.value = null
+        // The rows are deleted before they stop being hidden, so the list never shows them again for a frame.
         deleteAll(pending.ids)
+        deletion.value = null
     }
 
     /** `saveLevel`: level 1–4 with a fresh `levelChangedAt`, recorded through the [LevelChangeSink]. */

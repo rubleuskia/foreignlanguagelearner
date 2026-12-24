@@ -103,7 +103,7 @@ class LearningSessionViewModel(
     private val language = MutableStateFlow<String?>(null)
     private var startedAt: Instant = now()
     private var undoTimer: Job? = null
-    private var resolvedFor: Pair<UUID, List<LearningItemEntity>>? = null
+    private var resolvedFor: Pair<PhraseAudioSourceResolver.EntrySnapshot, List<LearningItemEntity>>? = null
     private val skipped = HashSet<UUID>()
 
     val state: StateFlow<LearningSessionUiState> = language.filter { it != null }.flatMapLatest { code ->
@@ -442,10 +442,14 @@ class LearningSessionViewModel(
         controls.update { it.copy(audioMode = mode) }
     }
 
+    /** The boundary editor opens over the card: the card's clip stops first, as `stopPlayback` does on iOS. */
+    fun stopAudio() = closeAudio()
+
     private fun closeAudio() = audio.close()
 
+    /** Resolves both clips when the card or its audio changes, so edited boundaries show on return from the editor. */
     private suspend fun resolveAudio(entry: DictionaryEntryEntity, items: List<LearningItemEntity>) {
-        val key = entry.id to items
+        val key = entry.audioSnapshot() to items
         if (resolvedFor == key) return
         resolvedFor = key
         val environment = services.entry.phraseAudioEnvironment()

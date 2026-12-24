@@ -65,7 +65,7 @@ class PracticeTestServices(
         override fun fileExists(path: String): Boolean = true
         override fun loadTrackDocument(itemID: UUID, track: LearningTrack): TranscriptDocument? = null
     }
-    val learning = LearningSessionStore(database, dictionary, settings, history, now = now, random = Random(1))
+    val learning = LearningSessionStore(database, dictionary, settings, history, clock = now, random = Random(1))
     val listening = ListeningSessionStore(database, settings, environment, gateway, { cloudAnalysis() }, Random(1))
     val practiceSettings = PracticeSettings(settings)
     val contextual = ContextualTranslationCoordinator(
