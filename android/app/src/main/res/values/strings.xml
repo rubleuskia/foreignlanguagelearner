@@ -61,6 +61,7 @@
     <string name="already_in_library">Уже в библиотеке</string>
     <string name="already_studied">Уже изучено</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">Незавершённую тренировку из копии нельзя продолжить: её фраз нет или они на разных языках. Восстановленные уровни изучения сохранены.</string>
+    <string name="an_older_unfinished_round_could_not_be_resumed_because_its">Прежнюю незавершённую тренировку нельзя продолжить: её фраз нет или они на разных языках. Сохранённые уровни изучения не изменились.</string>
     <string name="another_book_is_being_synchronized_start_this_one_when_it">Сейчас синхронизируется другая книга. Запустите эту, когда она будет готова.</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Другой анализ контекста уже ожидает выполнения. Повторите после его завершения.</string>
     <string name="answer">Ответ</string>
@@ -271,6 +272,7 @@
     <string name="could_not_access_the_account_session_in_the_device_s_secure">Не удалось получить доступ к сессии аккаунта в защищённом хранилище устройства.</string>
     <string name="could_not_align_this_book_check_that_the_narration_matches">Не удалось синхронизировать книгу. Проверьте, что аудио полностью соответствует тексту.</string>
     <string name="could_not_copy_selected_file">Не удалось скопировать выбранный файл.</string>
+    <string name="could_not_count_words">Не удалось посчитать слова: %1$s</string>
     <string name="could_not_count_words_retry">Не удалось подсчитать слова · Повторить</string>
     <string name="could_not_create_the_book_folder">Не удалось создать папку книги.</string>
     <string name="could_not_decode_the_audio_use_valid_mp3_m4a_or_wav_tracks">Не удалось прочитать аудио. Выберите корректные дорожки MP3, M4A или WAV.</string>
@@ -278,7 +280,9 @@
     <string name="could_not_download_the_synchronized_book">Не удалось скачать синхронизированную книгу.</string>
     <string name="could_not_export_logs">Не удалось экспортировать журнал</string>
     <string name="could_not_load_subtitles_play_the_video_enable_subtitles">Не удалось загрузить субтитры. Запустите видео, включите субтитры и повторите попытку.</string>
+    <string name="could_not_mark_chapter_read">Не удалось отметить главу прочитанной: %1$s</string>
     <string name="could_not_mark_read">Не удалось отметить прочитанным</string>
+    <string name="could_not_open">Не удалось открыть «%1$s».</string>
     <string name="could_not_open_selected_file">Не удалось открыть выбранный файл.</string>
     <string name="could_not_open_the_library">Не удалось открыть библиотеку</string>
     <string name="could_not_prepare_cover_image">Не удалось подготовить обложку.</string>
@@ -288,6 +292,8 @@
     <string name="could_not_save_audio_boundaries_please_try_again">Не удалось сохранить границы аудио. Повторите попытку.</string>
     <string name="could_not_save_or_play">Не удалось сохранить или воспроизвести</string>
     <string name="could_not_save_progress">Не удалось сохранить прогресс</string>
+    <string name="could_not_update_reading_vocabulary">Не удалось обновить словарь чтения: %1$s</string>
+    <string name="could_not_update_reading_vocabulary_for">Не удалось обновить словарь чтения для «%1$s»: %2$s</string>
     <string name="counting_words">Подсчёт слов…</string>
     <string name="cover">Обложка</string>
     <string name="cover_found_in_zip">Обложка найдена в ZIP</string>
@@ -1042,6 +1048,8 @@
     <string name="the_text_or_known_words_changed_review_the_completion_again">Текст или известные слова изменились. Проверьте отметку о прочтении ещё раз.</string>
     <string name="the_transcript_changed_select_the_text_again">Текст записи изменился. Выберите фразу ещё раз.</string>
     <string name="the_transcript_is_empty">Текст записи пуст.</string>
+    <string name="the_unfinished_round_could_not_be_resumed_because_its">Незавершённую тренировку нельзя продолжить: её фразы изменились. Сохранённые уровни изучения не изменились.</string>
+    <string name="the_unfinished_round_was_unreadable_your_saved_learning">Незавершённую тренировку не удалось прочитать. Сохранённые уровни изучения не изменились.</string>
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Загрузка не завершена. Загрузите файлы повторно.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Загруженный файл не прошёл проверку. Повторите загрузку.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Загруженные файлы повреждены. Выберите их ещё раз.</string>
@@ -1226,6 +1234,7 @@
     <string name="your_synchronized_books">Ваши синхронные книги</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">Действия с YouTube</string>
+    <string name="youtube_cannot_play_this_video_here_d_it_may_be_unavailable">YouTube не может показать это видео здесь (%1$d). Возможно, оно недоступно или его нельзя встраивать.</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube не вернул субтитры. Включите их и повторите попытку.</string>
     <string name="youtube_synchronized">YouTube · Синхронизировано</string>
     <string name="youtube_video">Видео YouTube</string>

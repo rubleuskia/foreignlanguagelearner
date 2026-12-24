@@ -193,7 +193,7 @@ struct VocabularyTranscriptView: View {
                 try Task.checkCancellation()
                 textIndex = result; indexedText = text
             } catch is CancellationError { }
-            catch { self.error = "Could not count words: \(error.localizedDescription)" }
+            catch { self.error = AppLanguage.format("Could not count words: %@", AppLanguage.text(error.localizedDescription)) }
         }
     }
 }

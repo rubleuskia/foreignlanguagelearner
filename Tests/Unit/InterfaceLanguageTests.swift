@@ -64,6 +64,28 @@ final class InterfaceLanguageTests: XCTestCase {
         }
     }
 
+    /// A message kept in a variable is translated when it is shown, so it must be a whole key: a value inside it cannot be
+    /// looked up. "Could not open Chapter one." and the notes about an unfinished round were shown in English.
+    func testEveryMessageKeptForLaterIsTranslated() throws {
+        let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "App")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" && !$0.lastPathComponent.hasPrefix("Exam") }
+        let kept = try NSRegularExpression(pattern: #"(?:(?:\b[mM]essage|[a-z]Message|\berror|[a-z]Error) = |defaults\.set\()"([A-Z](?:[^"\\]|\\.)*)""#)
+        var messages: Set<String> = []
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for match in kept.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                messages.insert((source as NSString).substring(with: match.range(at: 1)))
+            }
+        }
+        XCTAssertGreaterThan(messages.count, 8)
+        for language in ["ru", "pl"] {
+            let table = try strings(language)
+            XCTAssertEqual(messages.filter { table[$0] == nil }.sorted(), [], language)
+        }
+    }
+
     /// The activity calendar was described as "Green marks days…", but its mark has the accent colour, which is brown in
     /// the light theme. Text that names a colour goes wrong with the next palette, so none does.
     func testTextDoesNotNameTheColourOfAMark() throws {

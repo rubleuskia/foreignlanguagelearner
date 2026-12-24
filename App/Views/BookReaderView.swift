@@ -148,7 +148,7 @@ struct BookReaderView: View {
         }
         .alert("Book", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
-        } message: { Text(message ?? "") }
+        } message: { Text(AppLanguage.text(message ?? "")) }
         .alert("Playback error", isPresented: Binding(get: { playback.errorMessage != nil }, set: { if !$0 { playback.dismissError() } })) {
             Button("Retry") { playback.retry() }
             Button("Stop", role: .cancel) { playback.pause(); playback.dismissError() }
@@ -430,7 +430,7 @@ struct BookReaderView: View {
                 let proposal = try await vocabulary.prepare(item: item, scope: .track(id))
                 try await vocabulary.complete(proposal, context: context)
             } catch {
-                message = "Could not mark chapter read: \(error.localizedDescription)"
+                message = AppLanguage.format("Could not mark chapter read: %@", AppLanguage.text(error.localizedDescription))
             }
         }
     }

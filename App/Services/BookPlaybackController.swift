@@ -131,7 +131,7 @@ import Observation
         playback.open(url: url, position: localPosition) { [weak self] valid in
             guard let self, self.generation == currentGeneration, self.activeTrackID == id else { return }
             guard valid else {
-                self.errorMessage = "Could not open \(track.title)."
+                self.errorMessage = AppLanguage.format("Could not open %@.", track.title)
                 self.wantsToPlay = false
                 return
             }

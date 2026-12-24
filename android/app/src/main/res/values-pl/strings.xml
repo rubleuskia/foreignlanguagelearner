@@ -61,6 +61,7 @@
     <string name="already_in_library">Już w bibliotece</string>
     <string name="already_studied">Już przerobione</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">Nie można wznowić niedokończonego treningu z kopii: brakuje jego fraz lub są w różnych językach. Przywrócone poziomy nauki zostały zachowane.</string>
+    <string name="an_older_unfinished_round_could_not_be_resumed_because_its">Nie można wznowić starszego niedokończonego treningu: brakuje jego fraz lub są w różnych językach. Zapisane poziomy nauki się nie zmieniły.</string>
     <string name="another_book_is_being_synchronized_start_this_one_when_it">Trwa synchronizacja innej książki. Uruchom tę, gdy tamta będzie gotowa.</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Inna analiza kontekstu czeka już w kolejce. Spróbuj ponownie po jej zakończeniu.</string>
     <string name="answer">Odpowiedź</string>
@@ -271,6 +272,7 @@
     <string name="could_not_access_the_account_session_in_the_device_s_secure">Nie udało się uzyskać dostępu do sesji konta w bezpiecznym magazynie urządzenia.</string>
     <string name="could_not_align_this_book_check_that_the_narration_matches">Nie udało się zsynchronizować książki. Sprawdź, czy nagranie odpowiada całemu tekstowi.</string>
     <string name="could_not_copy_selected_file">Nie udało się skopiować wybranego pliku.</string>
+    <string name="could_not_count_words">Nie udało się policzyć słów: %1$s</string>
     <string name="could_not_count_words_retry">Nie udało się policzyć słów · Ponów</string>
     <string name="could_not_create_the_book_folder">Nie udało się utworzyć folderu książki.</string>
     <string name="could_not_decode_the_audio_use_valid_mp3_m4a_or_wav_tracks">Nie udało się odczytać audio. Użyj prawidłowych ścieżek MP3, M4A lub WAV.</string>
@@ -278,7 +280,9 @@
     <string name="could_not_download_the_synchronized_book">Nie udało się pobrać zsynchronizowanej książki.</string>
     <string name="could_not_export_logs">Nie udało się wyeksportować logów</string>
     <string name="could_not_load_subtitles_play_the_video_enable_subtitles">Nie udało się wczytać napisów. Uruchom wideo, włącz napisy i spróbuj ponownie.</string>
+    <string name="could_not_mark_chapter_read">Nie udało się oznaczyć rozdziału jako przeczytanego: %1$s</string>
     <string name="could_not_mark_read">Nie udało się oznaczyć jako przeczytane</string>
+    <string name="could_not_open">Nie udało się otworzyć „%1$s”.</string>
     <string name="could_not_open_selected_file">Nie udało się otworzyć wybranego pliku.</string>
     <string name="could_not_open_the_library">Nie udało się otworzyć biblioteki</string>
     <string name="could_not_prepare_cover_image">Nie udało się przygotować okładki.</string>
@@ -288,6 +292,8 @@
     <string name="could_not_save_audio_boundaries_please_try_again">Nie udało się zapisać granic audio. Spróbuj ponownie.</string>
     <string name="could_not_save_or_play">Nie udało się zapisać ani odtworzyć</string>
     <string name="could_not_save_progress">Nie udało się zapisać postępu</string>
+    <string name="could_not_update_reading_vocabulary">Nie udało się zaktualizować słownictwa z lektury: %1$s</string>
+    <string name="could_not_update_reading_vocabulary_for">Nie udało się zaktualizować słownictwa z lektury dla „%1$s”: %2$s</string>
     <string name="counting_words">Liczenie słów…</string>
     <string name="cover">Okładka</string>
     <string name="cover_found_in_zip">Znaleziono okładkę w ZIP</string>
@@ -1042,6 +1048,8 @@
     <string name="the_text_or_known_words_changed_review_the_completion_again">Tekst lub znane słowa się zmieniły. Sprawdź ponownie oznaczenie przeczytania.</string>
     <string name="the_transcript_changed_select_the_text_again">Transkrypcja się zmieniła. Zaznacz frazę ponownie.</string>
     <string name="the_transcript_is_empty">Transkrypcja jest pusta.</string>
+    <string name="the_unfinished_round_could_not_be_resumed_because_its">Nie można wznowić niedokończonego treningu: jego frazy się zmieniły. Zapisane poziomy nauki się nie zmieniły.</string>
+    <string name="the_unfinished_round_was_unreadable_your_saved_learning">Nie udało się odczytać niedokończonego treningu. Zapisane poziomy nauki się nie zmieniły.</string>
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Przesyłanie nie zostało ukończone. Prześlij pliki ponownie.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Przesłany plik nie przeszedł weryfikacji. Prześlij go ponownie.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Przesłane pliki są uszkodzone. Wybierz je ponownie.</string>
@@ -1226,6 +1234,7 @@
     <string name="your_synchronized_books">Twoje zsynchronizowane książki</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">Działania YouTube</string>
+    <string name="youtube_cannot_play_this_video_here_d_it_may_be_unavailable">YouTube nie może odtworzyć tutaj tego filmu (%1$d). Film może być niedostępny lub nie można go osadzać.</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube nie zwrócił napisów. Włącz napisy i spróbuj ponownie.</string>
     <string name="youtube_synchronized">YouTube · Zsynchronizowano</string>
     <string name="youtube_video">Wideo YouTube</string>

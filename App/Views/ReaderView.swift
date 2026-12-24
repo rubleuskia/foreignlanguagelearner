@@ -160,7 +160,7 @@ private struct LocalReaderView: View {
         .onDisappear { savePosition(); playback.close(); autoTranslation.close() }
         .alert("Dictionary", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
-        } message: { Text(message ?? "") }
+        } message: { Text(AppLanguage.text(message ?? "")) }
         .alert("Playback error", isPresented: Binding(get: { playback.errorMessage != nil }, set: { if !$0 { playback.errorMessage = nil } })) {
             Button("OK") { playback.errorMessage = nil }
         } message: { Text(AppLanguage.text(playback.errorMessage ?? "")) }

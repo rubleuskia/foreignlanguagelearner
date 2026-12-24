@@ -20,7 +20,7 @@ import Observation
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let value = message.body as? [String: Any] else { return }
         if let code = value["error"] as? Int {
-            error = "YouTube cannot play this video here (\(code)). It may be unavailable or embedding may be disabled."
+            error = AppLanguage.format("YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled.", code)
         }
         if let blocked = value["autoplayBlocked"] as? Bool { autoplayBlocked = blocked }
         if let time = value["time"] as? Double, time.isFinite, time >= 0 {

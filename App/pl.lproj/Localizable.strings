@@ -1283,3 +1283,12 @@
 "Play the video in Safari, enable subtitles in the desired language, then share the page again." = "Uruchom film w Safari, włącz napisy w wybranym języku i udostępnij stronę ponownie.";
 "Open the video on youtube.com in Safari." = "Otwórz film na youtube.com w Safari.";
 "The subtitle address is not supported." = "Ten adres napisów nie jest obsługiwany.";
+"Could not mark chapter read: %@" = "Nie udało się oznaczyć rozdziału jako przeczytanego: %@";
+"Could not count words: %@" = "Nie udało się policzyć słów: %@";
+"Could not open %@." = "Nie udało się otworzyć „%@”.";
+"YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube nie może odtworzyć tutaj tego filmu (%d). Film może być niedostępny lub nie można go osadzać.";
+"Could not update reading vocabulary for %@: %@" = "Nie udało się zaktualizować słownictwa z lektury dla „%@”: %@";
+"Could not update reading vocabulary: %@" = "Nie udało się zaktualizować słownictwa z lektury: %@";
+"An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Nie można wznowić starszego niedokończonego treningu: brakuje jego fraz lub są w różnych językach. Zapisane poziomy nauki się nie zmieniły.";
+"The unfinished round was unreadable. Your saved learning levels are unchanged." = "Nie udało się odczytać niedokończonego treningu. Zapisane poziomy nauki się nie zmieniły.";
+"The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged." = "Nie można wznowić niedokończonego treningu: jego frazy się zmieniły. Zapisane poziomy nauki się nie zmieniły.";
