@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
+import com.rubleuskia.foreignlanguagelearner.ui.tour.GuidedTour
 import com.rubleuskia.foreignlanguagelearner.ui.tour.TourStep
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -127,14 +128,16 @@ class OnboardingFlowTest {
     }
 
     /**
-     * Taps Next until the stage ends and returns its steps. A stage ends when its scrim goes: a card that comes late
-     * on a busy machine is not the end.
+     * Taps Next until the stage ends and returns its steps. A stage ends when its scrim goes. The pause before a card
+     * is time of the test clock, which moves by one frame for each check of `waitUntil`: on a busy machine the pause
+     * would outlast any timeout, so the clock is moved over it here.
      */
     private fun walkThroughTour(): List<TourStep> {
         compose.awaitTag("tour.scrim")
         val steps = mutableListOf<TourStep>()
         while (true) {
             var step: TourStep? = null
+            compose.mainClock.advanceTimeBy(GuidedTour.STEP_DELAY_MILLIS)
             compose.waitUntil(TIMEOUT_MILLIS) {
                 step = TourStep.entries.firstOrNull { isShown("tour.${it.rawValue}") }
                 (step != null && step != steps.lastOrNull()) || !isShown("tour.scrim")
