@@ -90,7 +90,6 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
             actions = {
                 current?.item?.let { item ->
                     YouTubeResourceMenu(
-                        item = item,
                         onUpdateSubtitles = {
                             viewModel.leave()
                             navController.navigate(Route.YouTubeImport(replacingItemID = item.id.toString()))

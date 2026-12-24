@@ -20,25 +20,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.test.core.app.ApplicationProvider
-import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
-import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
-import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
-import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponent
-import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponentBuilder
-import com.rubleuskia.foreignlanguagelearner.data.di.ProfileEntryPoint
-import com.rubleuskia.foreignlanguagelearner.data.di.ProfileLibraryModule
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
-import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
-import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
-import com.rubleuskia.foreignlanguagelearner.data.importing.MediaInfo
-import com.rubleuskia.foreignlanguagelearner.data.importing.MediaProbe
-import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
-import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
-import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
-import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
@@ -51,8 +33,8 @@ import com.rubleuskia.foreignlanguagelearner.premium.testPurchase
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardViewModel
+import com.rubleuskia.foreignlanguagelearner.ui.importing.MemoryProfile
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
-import dagger.hilt.internal.GeneratedComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,8 +50,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import javax.inject.Provider
 
 /**
  * The whole path of a learner who used the free own books: the import wizard stops them, they buy Premium from a
@@ -102,53 +82,11 @@ class PremiumFlowTest {
     private lateinit var profiles: ProfileScopeManager
     private lateinit var wizard: ImportWizardViewModel
 
-    /** A profile over an in-memory database, opened the way the app opens a real one. */
-    private class MemoryProfile(root: File) : ProfileComponent, ProfileEntryPoint, GeneratedComponent {
-        private val modules = ProfileLibraryModule
-        private val database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
-        private val paths = LibraryPaths(
-            ProfileStorage(ProfileStorage.Roots(File(root, "files"), File(root, "caches"))),
-            AccountProfile.GUEST_ID,
-        )
-        private val probe = object : MediaProbe {
-            override suspend fun probe(file: File): MediaInfo = error("the test book has no audio")
-        }
-        private val books = modules.bookImportService(paths, probe)
-        private val words = modules.vocabularyStore(database, paths, modules.vocabularyIndex(paths))
-
-        override fun profile(): AccountProfile = AccountProfile.guest
-        override fun database(): ProfileDatabase = database
-        override fun settings(): ProfileSettings = error("unused")
-        override fun libraryPaths(): LibraryPaths = paths
-        override fun libraryRepository(): LibraryRepository =
-            modules.libraryRepository(database, paths, modules.fileTransactions(paths))
-        override fun recovery(): LibraryRecoveryService = error("unused")
-        override fun vocabulary(): ReadingVocabularyStore = words
-        override fun bookImport(): BookImportService = books
-        override fun importer(): LibraryBookImporter = modules.importer(
-            database,
-            paths,
-            books,
-            modules.mediaImportService(paths, probe),
-            modules.resourceUpdates(database, paths),
-        )
-        override fun backup(): LibraryBackupService = error("unused")
-    }
-
     @Before
     fun setUp() {
         model = PremiumModel(store, backend, scope)
         profile = MemoryProfile(folder.root)
-        profiles = ProfileScopeManager(
-            Provider {
-                object : ProfileComponentBuilder {
-                    override fun profile(profile: AccountProfile) = this
-                    override fun scope(scope: CoroutineScope) = this
-                    override fun build(): ProfileComponent = profile
-                }
-            },
-        )
-        profiles.open(AccountProfile.guest)
+        profiles = profile.open()
     }
 
     private fun await(tag: String) =

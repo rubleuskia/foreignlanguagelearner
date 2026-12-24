@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MenuBook
@@ -22,8 +24,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -42,7 +47,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
@@ -78,32 +85,7 @@ fun LibraryShelf(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("library.search"),
                 )
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp).testTag("library.filter"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterOption(
-                        R.string.all_books,
-                        LibraryFilter.ALL,
-                        state.filter,
-                        viewModel::setFilter,
-                        Modifier.weight(1f),
-                    )
-                    FilterOption(
-                        R.string.in_progress,
-                        LibraryFilter.IN_PROGRESS,
-                        state.filter,
-                        viewModel::setFilter,
-                        Modifier.weight(1f),
-                    )
-                    FilterOption(
-                        R.string.read_852b438f,
-                        LibraryFilter.READ,
-                        state.filter,
-                        viewModel::setFilter,
-                        Modifier.weight(1f),
-                    )
-                }
+                LibraryFilterRow(state.filter, viewModel::setFilter, Modifier.padding(top = 8.dp))
             }
         }
         val recent = state.recent
@@ -157,6 +139,23 @@ fun LibraryShelf(
     DeletionAlert(state.pendingDeletion, onConfirm = viewModel::confirmDeletion, onCancel = viewModel::cancelDeletion)
 }
 
+/** The All / In progress / Read chips of the iOS segmented picker, three equal columns. */
+@Composable
+internal fun LibraryFilterRow(
+    selected: LibraryFilter,
+    onSelect: (LibraryFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().testTag("library.filter"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterOption(R.string.all_books, LibraryFilter.ALL, selected, onSelect, Modifier.weight(1f))
+        FilterOption(R.string.in_progress, LibraryFilter.IN_PROGRESS, selected, onSelect, Modifier.weight(1f))
+        FilterOption(R.string.read_852b438f, LibraryFilter.READ, selected, onSelect, Modifier.weight(1f))
+    }
+}
+
 @Composable
 private fun FilterOption(
     label: Int,
@@ -169,15 +168,25 @@ private fun FilterOption(
         selected = value == selected,
         onClick = { onSelect(value) },
         label = {
-            Text(
+            // One line in every language: a long label ("Wszystkie książki") shrinks instead of wrapping.
+            BasicText(
                 stringResource(label),
                 Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = LocalTextStyle.current.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = CHIP_MIN_FONT,
+                    maxFontSize = CHIP_MAX_FONT,
+                    stepSize = 1.sp,
+                ),
             )
         },
         modifier = modifier.testTag("library.filter.${value.name.lowercase()}"),
     )
 }
+
+private val CHIP_MIN_FONT = 9.sp
+private val CHIP_MAX_FONT = 14.sp
 
 @Composable
 private fun SortMenu(sortByTitle: Boolean, onChange: (Boolean) -> Unit) {
@@ -261,10 +270,11 @@ private fun ProgressLine(item: LearningItemEntity, modifier: Modifier = Modifier
     }
 }
 
+/** A shelf row: swipe left to delete; the row is opaque, so the red delete icon shows only behind a swipe. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("LongParameterList")
-private fun BookRow(
+internal fun BookRow(
     item: LearningItemEntity,
     directory: File,
     phraseCount: Int,
@@ -285,6 +295,7 @@ private fun BookRow(
     SwipeToDismissBox(
         state = dismissState,
         enableDismissFromStartToEnd = false,
+        modifier = Modifier.testTag("library.row.${item.id}"),
         backgroundContent = {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -299,38 +310,39 @@ private fun BookRow(
             }
         },
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
+        Surface(color = MaterialTheme.colorScheme.background) {
             Row(
-                Modifier.weight(1f).clickable(onClick = onOpen).testTag("library.book.${item.id}"),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                BookCoverImage(
-                    Modifier.size(64.dp, 88.dp).clip(RoundedCornerShape(6.dp)),
-                    file = coverFile(item, directory),
-                    bundledName = item.bundledCoverName,
-                )
-                Column(Modifier.padding(start = 14.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        bookMetadata(item),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    Modifier.weight(1f).clickable(onClick = onOpen).testTag("library.book.${item.id}"),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    BookCoverImage(
+                        Modifier.size(64.dp, 88.dp).clip(RoundedCornerShape(6.dp)),
+                        file = coverFile(item, directory),
+                        bundledName = item.bundledCoverName,
                     )
-                    ProgressLine(item)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (item.hasText) BookVocabularyBadge(item, vocabulary, onRebuildVocabulary)
-                        Text(
-                            stringResource(R.string.phrases_d, phraseCount),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Column(
+                        Modifier.padding(start = 14.dp).weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(item.title, style = MaterialTheme.typography.titleMedium)
+                        BookMetadataLine(item)
+                        ProgressLine(item)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (item.hasText) BookVocabularyBadge(item, vocabulary, onRebuildVocabulary)
+                            Text(
+                                stringResource(R.string.phrases_d, phraseCount),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
+                BookResourceMenu(item = item, onUpdate = onUpdate, onFiles = onFiles)
             }
-            BookResourceMenu(item = item, onUpdate = onUpdate, onFiles = onFiles)
         }
     }
 }

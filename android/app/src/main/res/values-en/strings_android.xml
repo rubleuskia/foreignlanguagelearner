@@ -6,6 +6,7 @@
     <string name="android_update_translations_only">Update translations only</string>
     <string name="android_move_up">Move up</string>
     <string name="android_move_down">Move down</string>
+    <string name="android_check_the_track_order_use_the_arrows">Check the track order. The Move up and Move down arrows change it.</string>
     <string name="android_cancel_download">Cancel download</string>
     <string name="android_sort">Sort</string>
     <string name="android_more">More</string>

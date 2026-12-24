@@ -35,19 +35,19 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.ReadingVocabularyStatus
-import com.rubleuskia.foreignlanguagelearner.ui.common.WIDE_LAYOUT_MIN_WIDTH
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.splitsLibrary
 
 /**
- * The Library tab: the empty state of `ContentView.library` or the shelf. From [WIDE_LAYOUT_MIN_WIDTH] the shelf
- * and the book page share the screen, as the iPad split: a tap on a book fills the right column instead of
+ * The Library tab: the empty state of `ContentView.library` or the shelf. When [splitsLibrary] allows it, the
+ * shelf and the book page share the screen, as the iPad split: a tap on a book fills the right column instead of
  * pushing a page, and the most recent book is open there to begin with.
  */
 @Composable
 fun LibraryScreen(navController: NavController, viewModel: LibraryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     BoxWithConstraints(Modifier.fillMaxSize().testTag("library.screen")) {
-        val wide = maxWidth >= WIDE_LAYOUT_MIN_WIDTH
+        val wide = splitsLibrary(maxWidth, maxHeight)
         Column(Modifier.fillMaxSize()) {
             ReadingVocabularyStatus(state.vocabulary, onRetry = viewModel::retryVocabulary)
             when {

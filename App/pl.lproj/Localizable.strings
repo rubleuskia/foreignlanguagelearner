@@ -173,6 +173,8 @@
 "Choose TXT or continue without text" = "Wybierz TXT lub kontynuuj bez tekstu";
 "Track order" = "Kolejność ścieżek";
 "Check the track order. Drag rows to reorder." = "Sprawdź kolejność ścieżek. Przeciągnij wiersze, aby ją zmienić.";
+"Manifest track order cannot be changed because it may carry text mappings." = "Kolejności ścieżek pakietu z manifestem nie można zmienić, bo może zawierać powiązania z tekstem.";
+"The file is not a ZIP archive." = "Plik nie jest archiwum ZIP.";
 "Effect on this book" = "Wpływ na tę książkę";
 "Replace existing files?" = "Zastąpić istniejące pliki?";
 "Replace and save" = "Zastąp i zapisz";
@@ -637,6 +639,7 @@
 
 "Sign in" = "Zaloguj się";
 "YouTube video" = "Wideo YouTube";
+"YouTube" = "YouTube";
 "Import YouTube" = "Import z YouTube";
 "Paste YouTube link" = "Wklej link do YouTube";
 "Open video" = "Otwórz wideo";
