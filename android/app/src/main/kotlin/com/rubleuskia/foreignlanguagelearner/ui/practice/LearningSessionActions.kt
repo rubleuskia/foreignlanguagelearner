@@ -25,6 +25,9 @@ class LearningSessionActions(
     val reveal: () -> Unit = {},
     val toggleRevealed: () -> Unit = {},
     val answer: (Boolean) -> Unit = {},
+    /** A swipe decides the answer as the finger lifts, and records it when the card has left. */
+    val commitAnswer: (Boolean) -> Boolean = { false },
+    val recordAnswer: () -> Unit = {},
     val undo: () -> Unit = {},
     val previewAction: (LearningPreviewAction) -> Unit = {},
     val startMore: () -> Unit = {},
@@ -62,6 +65,8 @@ fun rememberLearningSessionActions(
             reveal = viewModel::reveal,
             toggleRevealed = viewModel::toggleRevealed,
             answer = viewModel::answer,
+            commitAnswer = viewModel::commitAnswer,
+            recordAnswer = viewModel::recordAnswer,
             undo = viewModel::undo,
             previewAction = viewModel::previewAction,
             startMore = viewModel::startMore,

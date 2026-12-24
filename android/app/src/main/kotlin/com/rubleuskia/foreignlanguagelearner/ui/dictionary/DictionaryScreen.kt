@@ -22,9 +22,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +47,7 @@ import com.rubleuskia.foreignlanguagelearner.data.dictionary.NextReady
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
+import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingTip
@@ -104,13 +103,10 @@ fun DictionaryScreen(navController: NavController, viewModel: DictionaryViewMode
             }
         }
         state.pendingDeletion?.let { pending ->
-            Snackbar(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).testTag("dictionary.deleted"),
-                action = {
-                    TextButton(onClick = viewModel::undoDelete, modifier = Modifier.testTag("dictionary.undo-delete")) {
-                        Text(stringResource(R.string.undo))
-                    }
-                },
+            UndoSnackbar(
+                "dictionary.undo-delete",
+                viewModel::undoDelete,
+                Modifier.align(Alignment.BottomCenter).testTag("dictionary.deleted"),
             ) { Text(stringResource(R.string.deleted, pending.title)) }
         }
     }
