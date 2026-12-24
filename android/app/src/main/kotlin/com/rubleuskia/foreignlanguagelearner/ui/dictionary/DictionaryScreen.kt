@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,7 +43,6 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningLevel
 import com.rubleuskia.foreignlanguagelearner.core.text.SearchQuery
-import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryFilter
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DueLabel
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.NextReady
@@ -53,38 +55,49 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingTip
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
 /** The Dictionary tab (`DictionaryView.swift`): counters, round entry, filters, search and the phrase list. */
 @Composable
 fun DictionaryScreen(navController: NavController, viewModel: DictionaryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val actions = remember(viewModel, navController) {
+        DictionaryActions(
+            setLanguage = viewModel::setActiveLanguage,
+            setFilter = viewModel::setFilter,
+            setSearch = viewModel::setSearch,
+            resumeRound = { navController.openPage(Route.Practice(resume = true)) },
+            startRound = { navController.openPage(Route.Practice()) },
+            open = { navController.openPage(Route.DictionaryEntry(it.id.toString())) },
+            delete = viewModel::delete,
+            undoDelete = viewModel::undoDelete,
+        )
+    }
+    DictionaryContent(state, actions) {
+        // "Your personal dictionary", the top inset of `DictionaryView`; shown once there are phrases.
+        OnboardingTip(OnboardingStep.DICTIONARY, Modifier.padding(horizontal = 8.dp), allowed = !state.isEmpty)
+    }
+    MessageAlert(stringResource(R.string.dictionary_error), state.controls.error, viewModel::clearError)
+}
+
+/** The stateless screen: the tests drive it with a state of their own. */
+@Composable
+internal fun DictionaryContent(state: DictionaryUiState, actions: DictionaryActions, tip: @Composable () -> Unit) {
+    // While the learner searches, the list belongs to what is found: the keyboard leaves no room for the round too.
+    val searching = !state.isEmpty && !SearchQuery(state.controls.search).isEmpty
     Box(Modifier.fillMaxSize().testTag("dictionary.screen")) {
-        LazyColumn(Modifier.fillMaxSize()) {
-            // "Your personal dictionary", the top inset of `DictionaryView`; shown once there are phrases.
-            item {
-                OnboardingTip(
-                    OnboardingStep.DICTIONARY,
-                    Modifier.padding(horizontal = 8.dp),
-                    allowed = !state.isEmpty,
-                )
-            }
-            item {
-                DictionaryHeader(
-                    state = state,
-                    onLanguage = viewModel::setActiveLanguage,
-                    onResume = { navController.navigate(Route.Practice(resume = true)) },
-                    onRepeat = { navController.navigate(Route.Practice()) },
-                )
+        // The list ends above the keyboard, so its last phrase can be scrolled out from under it.
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.ime.asPaddingValues()) {
+            if (!searching) {
+                item(key = "tip") { tip() }
+                item(key = "header") { DictionaryHeader(state, actions) }
             }
             if (state.isEmpty) {
                 item { EmptyNotice(stringResource(R.string.no_saved_phrases)) }
             } else {
-                item {
-                    DictionaryControlsRow(
-                        state = state,
-                        onFilter = viewModel::setFilter,
-                        onSearch = viewModel::setSearch,
-                    )
+                // The key keeps the field, its focus and the keyboard while the rows above it come and go.
+                item(key = "controls") {
+                    DictionaryControlsRow(state, onFilter = actions.setFilter, onSearch = actions.setSearch)
                 }
                 if (state.visible.isEmpty()) item { EmptyNotice(emptyFilterText(state)) }
                 // One section per book, as `DictionaryView` always lists them: "title · count" over the phrases.
@@ -100,53 +113,38 @@ fun DictionaryScreen(navController: NavController, viewModel: DictionaryViewMode
                             ).testTag("dictionary.group.${group.title}"),
                         )
                     }
-                    entryRows(group.entries, state, viewModel, navController)
+                    items(group.entries, key = { it.id }) { entry ->
+                        DictionaryRow(
+                            entry = entry,
+                            due = state.dueLabels[entry.id] ?: DueLabel.None,
+                            onOpen = { actions.open(entry) },
+                            onDelete = { actions.delete(entry) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
             }
         }
         state.pendingDeletion?.let { pending ->
             UndoSnackbar(
                 "dictionary.undo-delete",
-                viewModel::undoDelete,
+                actions.undoDelete,
                 Modifier.align(Alignment.BottomCenter).testTag("dictionary.deleted"),
             ) { Text(stringResource(R.string.deleted, pending.title)) }
         }
     }
-    MessageAlert(stringResource(R.string.dictionary_error), state.controls.error, viewModel::clearError)
-}
-
-private fun androidx.compose.foundation.lazy.LazyListScope.entryRows(
-    entries: List<DictionaryEntryEntity>,
-    state: DictionaryUiState,
-    viewModel: DictionaryViewModel,
-    navController: NavController,
-) {
-    items(entries, key = { it.id }) { entry ->
-        DictionaryRow(
-            entry = entry,
-            due = state.dueLabels[entry.id] ?: DueLabel.None,
-            onOpen = { navController.navigate(Route.DictionaryEntry(entry.id.toString())) },
-            onDelete = { viewModel.delete(entry) },
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
 }
 
 @Composable
-private fun DictionaryHeader(
-    state: DictionaryUiState,
-    onLanguage: (String) -> Unit,
-    onResume: () -> Unit,
-    onRepeat: () -> Unit,
-) {
+private fun DictionaryHeader(state: DictionaryUiState, actions: DictionaryActions) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.languages.size > 1) LanguagePicker(state, onLanguage)
+        if (state.languages.size > 1) LanguagePicker(state, actions.setLanguage)
         LevelSummary(state.levelCounts)
         state.unfinishedRound?.let { round ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 PrimaryAction(
                     stringResource(R.string.continue_the_round),
-                    onResume,
+                    actions.resumeRound,
                     Modifier.testTag("dictionary.resume"),
                 )
                 Text(
@@ -157,7 +155,10 @@ private fun DictionaryHeader(
             }
         }
         if (state.roundAvailable > 0) {
-            OutlinedButton(onClick = onRepeat, modifier = Modifier.fillMaxWidth().testTag("dictionary.repeat")) {
+            OutlinedButton(
+                onClick = actions.startRound,
+                modifier = Modifier.fillMaxWidth().testTag("dictionary.repeat"),
+            ) {
                 Text(pluralStringResource(R.plurals.repeat_d_phrases, state.roundAvailable, state.roundAvailable))
             }
         } else if (state.total > 0) {
