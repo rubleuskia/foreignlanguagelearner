@@ -37,8 +37,10 @@ data class PhraseAudioEditorUiState(
     val trackDuration: Double = 0.0,
     val zoomed: Boolean = true,
     val editingEnd: Boolean = false,
-    val later: Boolean = true,
-    val amountText: String = "0.5",
+    /** "Earlier" is selected first, as in `PhraseAudioBoundaryEditor`. */
+    val later: Boolean = false,
+    /** One grid step, the editor's default shift on iOS. */
+    val amountText: String = DEFAULT_SHIFT_TEXT,
     val resetRequested: Boolean = false,
     val isPreviewing: Boolean = false,
     val invalidAmount: Boolean = false,
@@ -51,6 +53,10 @@ data class PhraseAudioEditorUiState(
         } ?: 0.0..1.0
     val isValid: Boolean get() = bounds?.let { PhraseAudioBoundaryRules.isValid(it, trackDuration) } == true
     val isManual: Boolean get() = bounds != null && bounds != automatic
+
+    companion object {
+        const val DEFAULT_SHIFT_TEXT = "0.1"
+    }
 }
 
 @HiltViewModel
