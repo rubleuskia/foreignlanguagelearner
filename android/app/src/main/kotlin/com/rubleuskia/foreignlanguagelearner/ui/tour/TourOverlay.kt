@@ -138,7 +138,7 @@ private fun StepCard(tour: GuidedTour, step: TourStep) {
                     stringResource(R.string.step_d_of_d, position.index, position.count),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("tour.position"),
+                    modifier = Modifier.testTag("tour.step-count"),
                 )
             }
             Text(

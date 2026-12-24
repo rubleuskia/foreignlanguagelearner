@@ -78,11 +78,11 @@ class ReaderTourHostTest {
         val controller = FakeOnboardingController()
         show(controller)
         awaitCard(TourStep.PLAY)
-        compose.onNodeWithTag("tour.position").assertTextEquals("Step 1 of 5")
+        compose.onNodeWithTag("tour.step-count").assertTextEquals("Step 1 of 5")
         compose.onNodeWithTag("tour.back").assertDoesNotExist()
         compose.onNodeWithTag("tour.next").performClick()
         awaitCard(TourStep.DISPLAY)
-        compose.onNodeWithTag("tour.position").assertTextEquals("Step 2 of 5")
+        compose.onNodeWithTag("tour.step-count").assertTextEquals("Step 2 of 5")
         compose.onNodeWithTag("tour.next").performClick()
         awaitCard(TourStep.COMPLETE)
         compose.onNodeWithTag("tour.back").assertIsDisplayed()
@@ -90,7 +90,7 @@ class ReaderTourHostTest {
         awaitCard(TourStep.RESOURCES)
         compose.onNodeWithTag("tour.next").performClick()
         awaitCard(TourStep.TEXT)
-        compose.onNodeWithTag("tour.position").assertTextEquals("Step 5 of 5")
+        compose.onNodeWithTag("tour.step-count").assertTextEquals("Step 5 of 5")
         compose.onNodeWithTag("tour.next").performClick()
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasTestTag("tour.scrim")).fetchSemanticsNodes().isEmpty() }
         assertTrue(GuidedTour.Stage.READER.key in controller.completed)
@@ -101,7 +101,7 @@ class ReaderTourHostTest {
         // The selection stage follows the first tapped word and ends with the selection.
         hasSelection = true
         awaitCard(TourStep.ADD)
-        compose.onNodeWithTag("tour.position").assertTextEquals("Step 1 of 2")
+        compose.onNodeWithTag("tour.step-count").assertTextEquals("Step 1 of 2")
         hasSelection = false
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasTestTag("tour.scrim")).fetchSemanticsNodes().isEmpty() }
         assertFalse(GuidedTour.Stage.SELECTION.key in controller.completed)
@@ -119,7 +119,7 @@ class ReaderTourHostTest {
         controlsShown = true
         compose.mainClock.autoAdvance = true
         awaitCard(TourStep.PLAY)
-        compose.onNodeWithTag("tour.position").assertTextEquals("Step 1 of 5")
+        compose.onNodeWithTag("tour.step-count").assertTextEquals("Step 1 of 5")
     }
 
     @Test
