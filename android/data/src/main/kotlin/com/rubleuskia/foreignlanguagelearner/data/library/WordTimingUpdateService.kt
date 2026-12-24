@@ -9,6 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.core.book.BookManifest
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
@@ -20,9 +21,8 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.extractData
 import com.rubleuskia.foreignlanguagelearner.data.importing.importChecked
 import com.rubleuskia.foreignlanguagelearner.data.importing.openArchive
 import com.rubleuskia.foreignlanguagelearner.data.importing.pathExtension
+import com.rubleuskia.foreignlanguagelearner.data.importing.withImportFiles
 import com.rubleuskia.foreignlanguagelearner.data.model.iosString
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -41,9 +41,9 @@ class WordTimingUpdateService(
     /** The sidecars written under `word-timing-updates/<id>/`, not yet referenced by the book. */
     private class Prepared(val directory: File, val filenames: Map<String, String>)
 
-    suspend fun update(itemID: UUID, source: ImportSource): Result = withContext(Dispatchers.IO) {
+    suspend fun update(itemID: UUID, source: ImportSource): Result = withImportFiles {
         val item = database.learningItems().get(itemID) ?: throw BookImportException("The book is no longer in the library.")
-        val staging = paths.staging(UUID.randomUUID())
+        val staging = paths.openStaging(UUID.randomUUID())
         try {
             val archive = File(staging, "update.zip")
             copyStreamed(source, archive, limits.maximumArchiveBytes)
@@ -87,7 +87,9 @@ class WordTimingUpdateService(
             for ((incoming, track) in manifest.tracks.zip(item.tracks)) {
                 val path = incoming.wordTimings ?: continue
                 val entry = byPath[path]
-                    ?: throw BookImportException("Missing word timings or local subtitles for track ${track.id}.")
+                    ?: throw BookImportException(
+                        LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id),
+                    )
                 val data = extractData(archive, entry, WordAudioTimingFile.MAXIMUM_BYTES.toLong())
                 total += data.size
                 if (total > WordAudioTimingFile.MAXIMUM_COMBINED_BYTES) {
@@ -108,7 +110,9 @@ class WordTimingUpdateService(
     /** The timings must match the local subtitles token for token and the local recording by hash. */
     private fun validate(data: ByteArray, track: LearningTrack, book: File) {
         val subtitle = track.subtitleFilename
-            ?: throw BookImportException("Missing word timings or local subtitles for track ${track.id}.")
+            ?: throw BookImportException(
+                LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id),
+            )
         val text = File(book, subtitle).readText(Charsets.UTF_8)
         val file = importChecked {
             WordAudioTimingFile.decode(data).also {
@@ -116,7 +120,9 @@ class WordTimingUpdateService(
             }
         }
         if (file.audioSHA256 != File(book, track.mediaFilename).inputStream().use { Sha256.hex(it) }) {
-            throw BookImportException("This archive's word timings belong to different audio (track ${track.id}).")
+            throw BookImportException(
+                LocalizableMessage("This archive's word timings belong to different audio (track %@).", track.id),
+            )
         }
     }
 

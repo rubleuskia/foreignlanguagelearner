@@ -16,6 +16,8 @@ actor MediaImportService {
         ProfileStorage.url(.library).appending(path: id.uuidString, directoryHint: .isDirectory)
     }
 
+    /// Copies the files into the library folder under a journal, so a launch after a kill removes a copy that was never
+    /// saved. The caller saves the book and calls `complete`, or gives the files up with `discard`.
     func importFiles(media: URL, transcript: URL) async throws -> Imported {
         let mediaAccess = media.startAccessingSecurityScopedResource()
         let transcriptAccess = transcript.startAccessingSecurityScopedResource()
@@ -30,8 +32,10 @@ actor MediaImportService {
         let document = try TranscriptParser.parse(String(contentsOf: transcript, encoding: .utf8), extension: transcript.pathExtension)
         let id = UUID()
         let directory = Self.directory(for: id)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        ImportsInProgress.begin(id)
         do {
+            try ImportJournal(transactionID: id, itemID: id, state: .prepared).write()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let mediaName = "media.\(media.pathExtension.lowercased())"
             let transcriptName = "transcript.\(transcript.pathExtension.lowercased())"
             let destination = directory.appending(path: mediaName)
@@ -50,8 +54,19 @@ actor MediaImportService {
                             mediaKind: isVideo ? "video" : "audio", mediaFilename: mediaName,
                             transcriptFilename: transcriptName, duration: duration, document: document)
         } catch {
-            try? FileManager.default.removeItem(at: directory)
+            discard(id)
             throw error
         }
+    }
+
+    /// The book is saved: its files stay.
+    func complete(_ id: UUID) {
+        try? FileManager.default.removeItem(at: ImportJournal.url(for: id))
+        ImportsInProgress.end(id)
+    }
+
+    func discard(_ id: UUID) {
+        try? FileManager.default.removeItem(at: Self.directory(for: id))
+        complete(id)
     }
 }

@@ -158,6 +158,32 @@ final class CatalogLoadingTests: XCTestCase {
         XCTAssertEqual(counts.0, 1); XCTAssertEqual(counts.1, 1)
     }
 
+    /// "No books found. Try another search." under a failed load blamed the search for a missing connection.
+    @MainActor func testAFailedLoadIsNotCalledAnEmptySearchResult() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        func model(_ pages: [Result<CatalogPage, Error>], failReady: Bool, signedIn: Bool) async -> CatalogModel {
+            let model = CatalogModel(browser: Browser(pages: pages, failReady: failReady),
+                cache: CatalogCache(directory: root.appending(path: UUID().uuidString)), directory: root, catalogAccess: { signedIn })
+            await model.reload()
+            return model
+        }
+        let empty = Result<CatalogPage, Error>.success(.init(books: [], cursor: nil))
+        let guest = await model([], failReady: true, signedIn: false)
+        XCTAssertNotNil(guest.legacyError)
+        XCTAssertFalse(guest.foundNothing(in: []), "guest offline")
+        let account = await model([empty], failReady: true, signedIn: true)
+        XCTAssertNil(account.error); XCTAssertNotNil(account.legacyError)
+        XCTAssertFalse(account.foundNothing(in: []), "only the ready books failed")
+        let catalog = await model([.failure(URLError(.notConnectedToInternet))], failReady: false, signedIn: true)
+        XCTAssertFalse(catalog.foundNothing(in: []), "the catalog failed")
+
+        let loaded = await model([empty], failReady: false, signedIn: true)
+        XCTAssertTrue(loaded.foundNothing(in: []))
+        let searched = await model([.success(.init(books: [book("one")], cursor: nil))], failReady: true, signedIn: true)
+        XCTAssertTrue(searched.foundNothing(in: []), "the search left nothing of the loaded books")
+        XCTAssertFalse(searched.foundNothing(in: searched.books))
+    }
+
     private actor Browser: CatalogBrowsing {
         var pages: [Result<CatalogPage, Error>]
         let gate: Gate?

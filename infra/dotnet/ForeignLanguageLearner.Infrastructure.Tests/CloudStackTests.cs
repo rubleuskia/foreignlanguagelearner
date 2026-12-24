@@ -53,7 +53,7 @@ public sealed class CloudStackTests
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
             variables => Assert.Equal(("3", "3", "20", "10"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString(),
                 variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(), variables["ALIGNMENT_DAILY_LIMIT"]!.ToString())));
-        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 12);
+        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 13);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);
         audio.ResourceCountIs("AWS::EC2::NatGateway", 0);
@@ -109,7 +109,15 @@ public sealed class CloudStackTests
             Assert.Equal([OperatorStack.ScopeName], route["AuthorizationScopes"]!.Deserialize<string[]>()!);
         }
         Assert.All(OfType(audioResources, "AWS::ApiGatewayV2::Route"), route =>
-            Assert.Matches("/v1/(book-alignments|catalog)", route["RouteKey"]!.ToString()));
+            Assert.Matches("/v1/(book-alignments|catalog)|DELETE /v1/me", route["RouteKey"]!.ToString()));
+        // Account deletion reaches feedback and people's files, never the shared ones under books/system/.
+        var bookApi = Assert.Single(OfType(audioResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "BookApi");
+        Assert.NotNull(bookApi["Environment"]!["Variables"]!["FEEDBACK_TABLE"]);
+        var statements = PolicyFor(audioResources, bookApi)["PolicyDocument"]!["Statement"]!.AsArray();
+        var delete = Assert.Single(statements, item => item!["Action"]!.ToJsonString().Contains("s3:DeleteObject", StringComparison.Ordinal))!;
+        Assert.Contains("/books/user-*", delete["Resource"]!.ToJsonString());
+        var versions = Assert.Single(statements, item => item!["Action"]!.ToJsonString().Contains("s3:ListBucketVersions", StringComparison.Ordinal))!;
+        Assert.Equal("books/user-*", versions["Condition"]!["StringLike"]!["s3:prefix"]!.ToString());
         AssertScaleToZero(audio, audioResources);
         AssertWorkerLimit(audioResources, 1);
         Assert.Contains(OfType(audioResources, "AWS::DynamoDB::Table"), table =>

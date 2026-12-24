@@ -100,12 +100,13 @@ internal sealed class BookWorker
         var pointer = BookQueueMessage.Read(message.Body);
         if (pointer.Owner is not { } owner || !BookRepository.IsOwner(owner) || pointer.Bucket != bucket || pointer.JobId is not { } id || !BookRepository.IsHash(id))
             throw new InvalidDataException("Invalid queue pointer");
-        var row = await repository.Find(owner, id, stopped) ?? throw new CloudException("NOT_FOUND", 404);
-        if (row.Status.IsTerminal())
+        var row = await repository.Find(owner, id, stopped);
+        if (BookRepository.IsSettled(owner, row))
         {
             await Acknowledge();
             return;
         }
+        if (row is null) throw new CloudException("NOT_FOUND", 404);
         var kind = row.EffectiveKind;
         if (pointer.Key != BookRepository.InputKey(row) || pointer.VersionId != row.InputVersion ||
             (pointer.Kind ?? BookJson.Name(BookJobKind.Upload)) != BookJson.Name(kind))

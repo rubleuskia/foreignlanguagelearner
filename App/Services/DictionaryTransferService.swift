@@ -154,7 +154,7 @@ enum DictionaryTransferError: LocalizedError {
         case .unsupportedVersion: "This dictionary file version is not supported."
         case .tooManyEntries: "Dictionary file contains more than 50,000 entries."
         case .duplicateID: "Dictionary file contains duplicate entry IDs."
-        case .invalidEntry(let message): "Invalid dictionary entry: \(message)"
+        case .invalidEntry(let message): message
         }
     }
 }
@@ -213,7 +213,7 @@ enum DictionaryTransferService {
         exportDateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
-            try container.encode(exportDateFormatter.string(from: date))
+            try container.encode(exportDateFormatter.string(from: date.roundedToMilliseconds))
         }
         let data = try encoder.encode(document)
         // Never produce a backup that our own importer would reject.
@@ -231,10 +231,12 @@ enum DictionaryTransferService {
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let value = try container.decode(String.self)
-            if let date = fractionalDateFormatter.date(from: value) ?? wholeDateFormatter.date(from: value) { return date }
+            if let date = fractionalDateFormatter.date(from: value) ?? wholeDateFormatter.date(from: value) { return date.roundedToMilliseconds }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid ISO 8601 date")
         }
-        let document = try decoder.decode(DictionaryTransferDocument.self, from: data)
+        let document: DictionaryTransferDocument
+        do { document = try decoder.decode(DictionaryTransferDocument.self, from: data) }
+        catch is DecodingError { throw DictionaryTransferError.invalidEntry("The dictionary file could not be read.") }
         guard document.format == "foreign-language-learner.dictionary" else { throw DictionaryTransferError.invalidFormat }
         guard (1...3).contains(document.schemaVersion) else { throw DictionaryTransferError.unsupportedVersion }
         if document.schemaVersion < 3, data.count > 20 * 1_024 * 1_024 { throw DictionaryTransferError.tooLarge }
@@ -264,7 +266,7 @@ enum DictionaryTransferService {
         guard Set(document.entries.map(\.id)).count == document.entries.count else { throw DictionaryTransferError.duplicateID }
         for entry in document.entries {
             if document.schemaVersion >= 2, entry.details == nil {
-                throw DictionaryTransferError.invalidEntry("\(entry.id): missing backup details")
+                throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: missing backup details", entry.id.uuidString))
             }
             try validate(entry)
         }
@@ -322,7 +324,8 @@ enum DictionaryTransferService {
         var dateUpdates: [(ReadVocabularyWord, Date)] = []
         for word in readingWords ?? [] {
             let key = ReadVocabularyWord.key(word.languageCode, word.normalizedForm)
-            if let current = localWords[key], current.firstLearnedAt <= word.firstLearnedAt { continue }
+            // The file rounds dates, so a word this file came from can look a fraction of a millisecond later here.
+            if let current = localWords[key], current.firstLearnedAt.roundedToMilliseconds <= word.firstLearnedAt { continue }
             if let persistent = persistedByKey[key] {
                 dateUpdates.append((persistent, word.firstLearnedAt))
             } else {
@@ -437,27 +440,27 @@ enum DictionaryTransferService {
 
     private static func validate(_ entry: DictionaryTransferDocument.Entry) throws {
         guard !entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, entry.text.utf8.count <= 65_536 else {
-            throw DictionaryTransferError.invalidEntry("\(entry.id): invalid original text")
+            throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid original text", entry.id.uuidString))
         }
-        guard (1...4).contains(entry.learningLevel) else { throw DictionaryTransferError.invalidEntry("\(entry.id): invalid level") }
+        guard (1...4).contains(entry.learningLevel) else { throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid level", entry.id.uuidString)) }
         guard !entry.sourceLanguage.isEmpty, entry.sourceLanguage.count <= 64,
               !entry.targetLanguage.isEmpty, entry.targetLanguage.count <= 64 else {
-            throw DictionaryTransferError.invalidEntry("\(entry.id): invalid language")
+            throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid language", entry.id.uuidString))
         }
-        guard entry.source.title.count <= 500 else { throw DictionaryTransferError.invalidEntry("\(entry.id): source title too long") }
+        guard entry.source.title.count <= 500 else { throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: source title too long", entry.id.uuidString)) }
         if let value = entry.translation.text,
            value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value.utf8.count > 65_536 {
-            throw DictionaryTransferError.invalidEntry("\(entry.id): invalid translation")
+            throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid translation", entry.id.uuidString))
         }
         if let value = entry.translation.baseText,
            value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || value.utf8.count > 65_536 {
-            throw DictionaryTransferError.invalidEntry("\(entry.id): invalid base translation")
+            throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid base translation", entry.id.uuidString))
         }
         if let origin = entry.translation.origin,
-           TranslationOrigin(rawValue: origin) == nil { throw DictionaryTransferError.invalidEntry("\(entry.id): invalid translation origin") }
+           TranslationOrigin(rawValue: origin) == nil { throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid translation origin", entry.id.uuidString)) }
         if entry.translation.text == nil,
            entry.translation.baseText != nil || entry.translation.origin != nil || entry.translation.updatedAt != nil {
-            throw DictionaryTransferError.invalidEntry("\(entry.id): untranslated entry has translation metadata")
+            throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: untranslated entry has translation metadata", entry.id.uuidString))
         }
         if let details = entry.details {
             let values = [details.contextSelectedTranslationText, details.contextTranslationText,
@@ -470,25 +473,25 @@ enum DictionaryTransferService {
                   }),
                   details.segmentIndex.map({ $0 >= 0 }) ?? true,
                   details.sourceTrackID.map({ !$0.isEmpty && $0.utf8.count <= 500 }) ?? true else {
-                throw DictionaryTransferError.invalidEntry("\(entry.id): invalid backup details")
+                throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid backup details", entry.id.uuidString))
             }
             for (start, end) in [(details.phraseAudioStart, details.phraseAudioEnd),
                                  (details.manualPhraseAudioStart, details.manualPhraseAudioEnd)] {
                 switch (start, end) {
                 case (nil, nil): break
                 case let (start?, end?) where start.isFinite && end.isFinite && start >= 0 && end > start: break
-                default: throw DictionaryTransferError.invalidEntry("\(entry.id): invalid phrase audio range")
+                default: throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid phrase audio range", entry.id.uuidString))
                 }
             }
             switch (details.manualAudioStart, details.manualAudioEnd) {
             case (nil, nil): break
             case let (start?, end?) where start.isFinite && end.isFinite && start >= 0 && end > start: break
-            default: throw DictionaryTransferError.invalidEntry("\(entry.id): invalid manual audio range")
+            default: throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid manual audio range", entry.id.uuidString))
             }
             switch (details.audioStart, details.audioEnd) {
             case (nil, nil): break
             case let (start?, end?) where start.isFinite && end.isFinite && start >= 0 && end > start: break
-            default: throw DictionaryTransferError.invalidEntry("\(entry.id): invalid audio range")
+            default: throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid audio range", entry.id.uuidString))
             }
         }
         if let context = entry.source.context {
@@ -498,7 +501,7 @@ enum DictionaryTransferService {
                   range.length > 0, range.length <= count - range.location,
                   Range(range, in: context.text) != nil,
                   DictionaryEntry.normalized((context.text as NSString).substring(with: range)) == DictionaryEntry.normalized(entry.text) else {
-                throw DictionaryTransferError.invalidEntry("\(entry.id): invalid context selection")
+                throw DictionaryTransferError.invalidEntry(AppLanguage.format("Invalid dictionary entry %@: invalid context selection", entry.id.uuidString))
             }
         }
     }

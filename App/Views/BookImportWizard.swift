@@ -258,7 +258,7 @@ struct BookImportView: View {
                 Button("Replace and save", role: .destructive) { commit() }
                 Button("Cancel", role: .cancel) { }
             } message: { Text(action.map { AppLanguage.text(consequences($0)) } ?? "") }
-            .sheet(isPresented: $legacyImport) { ImportItemView() }
+            .sheet(isPresented: $legacyImport) { ImportItemView { result = $0 } }
             .sheet(isPresented: $aligning) { CloudAlignmentView() }
             .libraryLimitSheet($limit)
             .task { if addsPersonalBook, personalBookID == nil { limit = await gate.obstacle() } }

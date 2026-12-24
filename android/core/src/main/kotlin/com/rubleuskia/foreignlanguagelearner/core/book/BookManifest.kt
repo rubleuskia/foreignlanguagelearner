@@ -3,6 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.core.book
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -86,7 +88,11 @@ enum class BookPackageSupplement(val rawValue: String, val maximumBytes: Long) {
     SOURCE_EPUB("source.epub", 10_000_000),
 }
 
-class BookManifestException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class BookManifestException(override val text: LocalizableMessage, cause: Throwable? = null) :
+    Exception(text.toString(), cause),
+    LocalizableFailure {
+    constructor(key: String, cause: Throwable? = null) : this(LocalizableMessage(key), cause)
+}
 
 object BookTextNormalization {
     const val VERSION = "aligner-nfc-whitespace-v1"
@@ -137,9 +143,15 @@ object BookManifestValidator {
         val manifest = try {
             SwiftJson.decode(BookManifest.serializer(), data, strict = true)
         } catch (error: SerializationException) {
-            throw BookManifestException("Manifest JSON does not match schema v1: ${error.message}", error)
+            throw BookManifestException(
+                LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()),
+                error,
+            )
         } catch (error: IllegalArgumentException) {
-            throw BookManifestException("Manifest JSON does not match schema v1: ${error.message}", error)
+            throw BookManifestException(
+                LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()),
+                error,
+            )
         }
         validate(manifest, transcriptData, limits)
         return manifest
@@ -148,7 +160,9 @@ object BookManifestValidator {
     fun validate(manifest: BookManifest, transcriptData: ByteArray? = null, limits: BookImportLimits = BookImportLimits.standard) {
         if (manifest.format != BookManifest.FORMAT_IDENTIFIER) throw BookManifestException("Unknown book format.")
         if (manifest.schemaVersion != BookManifest.SCHEMA_VERSION) {
-            throw BookManifestException("Unsupported book schema version ${manifest.schemaVersion}.")
+            throw BookManifestException(
+                LocalizableMessage("Unsupported book schema version %@.", manifest.schemaVersion.toString()),
+            )
         }
         val title = SwiftText.trimWhitespaceAndNewlines(manifest.title)
         if (title.isEmpty() || SwiftText.scalarCount(title) > MAXIMUM_TITLE_SCALARS) {
@@ -172,7 +186,7 @@ object BookManifestValidator {
             }
             val trackTitle = SwiftText.trimWhitespaceAndNewlines(track.title)
             if (trackTitle.isEmpty() || SwiftText.scalarCount(trackTitle) > MAXIMUM_TITLE_SCALARS) {
-                throw BookManifestException("Track ${track.id} has an invalid title.")
+                throw BookManifestException(LocalizableMessage("Track %@ has an invalid title.", track.id))
             }
             validatePath(track.audio, AUDIO_EXTENSIONS)
             if (!audioPaths.add(
@@ -183,10 +197,14 @@ object BookManifestValidator {
             }
             when (track.alignmentStatus) {
                 TrackAlignmentStatus.UNTIMED -> if (track.subtitle != null || track.wordTimings != null) {
-                    throw BookManifestException("Untimed track ${track.id} must not reference subtitles.")
+                    throw BookManifestException(
+                        LocalizableMessage("Untimed track %@ must not reference subtitles.", track.id),
+                    )
                 }
                 TrackAlignmentStatus.ALIGNED, TrackAlignmentStatus.REVIEW_REQUIRED -> {
-                    val subtitle = track.subtitle ?: throw BookManifestException("Timed track ${track.id} requires subtitles.")
+                    val subtitle = track.subtitle ?: throw BookManifestException(
+                        LocalizableMessage("Timed track %@ requires subtitles.", track.id),
+                    )
                     validatePath(subtitle, SUBTITLE_EXTENSIONS)
                     track.wordTimings?.let { validatePath(it, setOf("json")) }
                 }
@@ -197,7 +215,7 @@ object BookManifestValidator {
 
     fun validatePath(path: String, extensions: Set<String>? = null) {
         if (path.isEmpty() || path.startsWith("/") || path.contains("\\") || path.contains("\u0000")) {
-            throw BookManifestException("Unsafe archive path: $path")
+            throw BookManifestException(LocalizableMessage("Unsafe archive path: %@", path))
         }
         if (path.any {
                 it < '\u0020' || it == '\u007F'
@@ -210,7 +228,7 @@ object BookManifestValidator {
                 it.isEmpty() || it == "." || it == ".."
             }
         ) {
-            throw BookManifestException("Unsafe archive path: $path")
+            throw BookManifestException(LocalizableMessage("Unsafe archive path: %@", path))
         }
         if (windowsDrive.matches(
                 components.first(),
@@ -219,7 +237,7 @@ object BookManifestValidator {
             throw BookManifestException("Windows drive paths are not allowed.")
         }
         if (extensions != null && !extensions.contains(SwiftText.pathExtension(path).lowercase())) {
-            throw BookManifestException("Unsupported file type: $path")
+            throw BookManifestException(LocalizableMessage("Unsupported file type: %@", path))
         }
     }
 

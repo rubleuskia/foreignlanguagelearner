@@ -99,8 +99,7 @@ struct CatalogView: View {
                         }
                     }
                 }
-                // A failed load is explained by its error above; the search hint would blame the query.
-                if !model.loading && filtered.isEmpty && model.error == nil {
+                if model.foundNothing(in: filtered) {
                     ContentUnavailableView("No books found", systemImage: "books.vertical",
                         description: Text("Try another search."))
                 }
@@ -229,7 +228,7 @@ private struct CatalogRequestsView: View {
             NavigationLink(value: CatalogRoute.book(value.book.id)) {
                 VStack(alignment: .leading) { Text(value.book.title); Text(value.job.statusLine).font(.caption).foregroundStyle(.secondary) }
             }.accessibilityIdentifier("catalog.request.\(value.book.id)")
-        }.navigationTitle("Import requests")
+        }.interfaceTitle("Import requests")
     }
 }
 

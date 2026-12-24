@@ -46,8 +46,8 @@ object PhraseAudioTiming {
         for (index in indices) {
             val segment = document.segments[index]
             val start = segment.start ?: return null
-            val end = segment.end ?: return null
-            if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start || end > duration) return null
+            val end = DecodedDuration.clamped(segment.end ?: return null, duration) ?: return null
+            if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start) return null
             starts.add(start)
             ends.add(end)
         }

@@ -40,6 +40,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 
 /**
  * "Ask about the sentence" (`docs/PARALLEL_TEXT.md` §3): the sentence card with Listen/Pause, the selected phrase,
@@ -139,9 +140,10 @@ private fun QuestionChips(state: SentenceQuestionActions.State, questions: Sente
 private fun FreeQuestion(state: SentenceQuestionActions.State, questions: SentenceQuestionActions) {
     val send = stringResource(R.string.send)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val question = rememberFieldText(state.question, questions::setQuestion)
         OutlinedTextField(
-            value = state.question,
-            onValueChange = { questions.setQuestion(it.take(SentenceQuestionLimits.MAXIMUM_QUESTION_UTF16)) },
+            value = question.text,
+            onValueChange = { question.edit(it.take(SentenceQuestionLimits.MAXIMUM_QUESTION_UTF16)) },
             label = { Text(stringResource(R.string.your_question_about_this_sentence)) },
             modifier = Modifier.weight(1f).testTag("ask.question"),
             maxLines = 3,

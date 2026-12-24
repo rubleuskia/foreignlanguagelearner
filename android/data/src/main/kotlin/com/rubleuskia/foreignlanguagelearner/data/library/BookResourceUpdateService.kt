@@ -8,6 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
@@ -16,8 +17,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.importChecked
 import com.rubleuskia.foreignlanguagelearner.data.importing.isSafeRelativePath
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.rubleuskia.foreignlanguagelearner.data.importing.withImportFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -66,7 +66,7 @@ class BookResourceUpdateService(
     @Suppress("ThrowsCount")
     @Throws(BookImportException::class)
     suspend fun validateSynchronization(prepared: BookImportService.Prepared, item: LearningItemEntity) =
-        withContext(Dispatchers.IO) {
+        withImportFiles {
             val existing = synchronizationTracks(item)
             if (prepared.tracks.size != existing.size || prepared.tracks.none { it.alignmentStatus.hasTimedTranscript }) {
                 throw BookImportException(
@@ -88,7 +88,10 @@ class BookResourceUpdateService(
                 val incomingHash = audioHash(File(prepared.stagedBookDirectory, incoming.mediaFilename))
                 if (incomingHash != audioHash(File(directory, old.mediaFilename))) {
                     throw BookImportException(
-                        "Audio differs for ${old.title}. Choose a package made from the current recordings in the displayed order.",
+                        LocalizableMessage(
+                            "Audio differs for %@. Choose a package made from the current recordings in the displayed order.",
+                            old.title,
+                        ),
                     )
                 }
                 incoming.wordTimingsFilename?.let { name ->
@@ -114,8 +117,12 @@ class BookResourceUpdateService(
         itemID: UUID,
         action: BookResourceAction,
         expectedRevision: String,
-    ): LearningItemEntity = withContext(Dispatchers.IO) {
+    ): LearningItemEntity = withImportFiles {
         val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        // Its words follow the video through the captured cues; `YouTubeTranscriptUpdateService` is the only way to replace them.
+        if (item.youtubeVideoID != null) {
+            throw BookImportException("A YouTube video has its own subtitles. Use “Update subtitles” in its menu.")
+        }
         if (item.resourceRevision != expectedRevision) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         if (action == BookResourceAction.TEXT && prepared.transcriptFilename.isEmpty()) {
             throw BookImportException("Choose a TXT file.")
@@ -176,6 +183,7 @@ class BookResourceUpdateService(
                                 wordTimingsFilename = null,
                                 alignmentStatus = TrackAlignmentStatus.UNTIMED,
                                 isCompleted = false,
+                                readingCharacterOffset = null,
                             )
                         },
                     )
@@ -228,6 +236,7 @@ class BookResourceUpdateService(
                             subtitleFilename = incoming.subtitleFilename?.let(::path),
                             wordTimingsFilename = incoming.wordTimingsFilename?.let(::path),
                             alignmentStatus = incoming.alignmentStatus,
+                            readingCharacterOffset = null,
                         )
                     }
                     updated = updated.copy(tracks = tracks)

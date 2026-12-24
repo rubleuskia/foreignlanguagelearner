@@ -224,12 +224,13 @@ public sealed class BookCapacityTests
         var waiting = await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b03");
         var queue = new Messages(
             Pointer(done.JobId), Pointer(failed.JobId), Pointer(waiting.JobId), Pointer(new string('f', 64)), "not json",
-            """{"owner":"someone","job_id":"x"}""");
+            """{"owner":"someone","job_id":"x"}""", Pointer(new string('f', 64)).Replace("\"system\"", "\"user-deleted\"", StringComparison.Ordinal));
 
         var drained = await BookQueueSweep.Drain(queue, "queue", repository, default);
 
-        Assert.Equal(2, drained);
-        Assert.Equal(["m0", "m1"], queue.Deleted);
+        // The last pointer is to a job of a deleted account.
+        Assert.Equal(3, drained);
+        Assert.Equal(["m0", "m1", "m6"], queue.Deleted);
         Assert.Equal(["m2", "m3", "m4", "m5"], queue.Released);
         Assert.Equal(BookQueueSweep.Batch, queue.Requested?.MaxNumberOfMessages);
         Assert.Equal(0, queue.Requested?.WaitTimeSeconds);

@@ -119,6 +119,7 @@ final class WordTimingUpdateTests: XCTestCase {
     }
 
     func testRejectsTimingUpdateForDifferentLocalAudio() async throws {
+        useInterfaceLanguage("en")
         let (item, directory, url) = try fixture()
         defer { try? FileManager.default.removeItem(at: directory) }
         try Data("different recording".utf8).write(to: directory.appending(path: "001.wav"))

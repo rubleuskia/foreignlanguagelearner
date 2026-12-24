@@ -201,7 +201,7 @@ class ActivityStatisticsCacheTests {
         @TempDir root: File,
     ) = runBlocking {
         val file = File(root, ActivityStatisticsCache.FILE_NAME)
-        val date = Instant.parse("2026-10-28T10:00:00.250Z")
+        val date = Instant.parse("2026-10-28T10:00:16.270Z")
         val source = ActivitySnapshot(
             words = listOf(ActivityWord("pl", date, 3)),
             events = listOf(ActivityRecord(language = "pl", date = date, kind = "time", seconds = 90.5)),

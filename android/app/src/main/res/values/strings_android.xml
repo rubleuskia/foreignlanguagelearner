@@ -6,9 +6,6 @@
     <string name="android_merge_dictionary">Объединить словарь</string>
     <string name="android_restore_backup">Восстановить резервную копию</string>
     <string name="android_update_translations_only">Обновить только переводы</string>
-    <string name="android_move_up">Выше</string>
-    <string name="android_move_down">Ниже</string>
-    <string name="android_check_the_track_order_use_the_arrows">Проверьте порядок дорожек. Стрелки «Выше» и «Ниже» меняют его.</string>
     <string name="android_cancel_download">Отменить загрузку</string>
     <string name="android_sort">Сортировка</string>
     <string name="android_more">Ещё</string>
@@ -28,7 +25,6 @@
     <string name="android_language_downloaded">Язык скачан</string>
     <string name="android_wifi_only">Только по Wi-Fi</string>
     <string name="android_no_pack_for_this_language_pair">Для этой языковой пары нет пакета перевода на устройстве. Введите свой перевод.</string>
-    <string name="android_subtitle_segments">%1$d сегментов субтитров</string>
     <string name="android_youtube_share_hint">Можно также открыть видео в браузере, включить субтитры и поделиться ссылкой с Language Learner.</string>
     <string name="android_leave_the_round">Прервать раунд?</string>
     <string name="android_leave_the_round_message">Ответы сохранены. Продолжить раунд можно из словаря.</string>
@@ -44,4 +40,5 @@
     <string name="android_ordinary_translation_uses_ml_kit_language_packs">Обычный перевод на русский использует языковые пакеты Google ML Kit. При первом запросе может потребоваться их загрузка. Облачный анализ контекста включается отдельно, требует входа в аккаунт и отправляет выбранную фразу с коротким контекстом через наш сервер в OpenAI.</string>
     <string name="android_language_pack">2. Языковой пакет</string>
     <string name="android_language_pack_hint">Обычный перевод слов на русский делает ML Kit без интернета. Языковой пакет приложение предложит скачать при первой необходимости; скачать его можно и на странице фразы в словаре.</string>
+    <string name="android_tour_mark_as_read">Кнопка ⋮ вверху: закончив главу или всю книгу, отметьте её прочитанной, и новые слова из неё станут изученными.</string>
 </resources>

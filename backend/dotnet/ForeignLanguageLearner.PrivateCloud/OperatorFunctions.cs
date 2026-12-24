@@ -250,9 +250,9 @@ internal static class OperatorFunctions
     private static long Now() => Clock.GetUtcNow().ToUnixTimeSeconds();
     internal static BookAllowances Allowances() => new(Dynamo, Required("OPERATOR_TABLE"),
         new BookLimits(Limit("FREE_CATALOG_BOOKS", 3), Limit("FREE_PERSONAL_BOOKS", 3)), Clock);
-    internal static async Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
-        await new CognitoIdentity(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope)
-            .AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);
+    internal static CognitoIdentity Identity() => new(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
+    internal static Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
+        Identity().AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);
 
     /// <summary>A positive integer setting, <paramref name="fallback"/> when unset.</summary>
     internal static int Limit(string name, int fallback) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } raw

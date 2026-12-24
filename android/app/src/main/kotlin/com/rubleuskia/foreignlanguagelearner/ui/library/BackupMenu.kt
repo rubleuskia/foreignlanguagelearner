@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -37,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPreview
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupSummary
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
@@ -119,6 +121,11 @@ fun BackupMenu(viewModel: BackupViewModel = hiltViewModel()) {
         localizedMessage(state.error),
         onDismiss = viewModel::clearError,
     )
+    MessageAlert(
+        stringResource(R.string.library_backup),
+        localizedMessage(state.completion),
+        onDismiss = viewModel::dismissCompletion,
+    )
     state.preview?.let { preview ->
         BackupPreviewDialog(
             preview = preview,
@@ -137,17 +144,18 @@ private fun modeTitle(mode: DictionaryImportMode): Int = when (mode) {
     DictionaryImportMode.TRANSLATIONS -> R.string.android_update_translations_only
 }
 
-/** `LibraryBackupPreviewView` / `DictionaryImportPreviewView`: what the file holds, issues, Restore. */
+/** `LibraryBackupPreviewView` / `DictionaryImportPreviewView`: what the file holds, issues, Restore or Apply. */
 @Composable
 @Suppress("LongParameterList")
-private fun BackupPreviewDialog(
+internal fun BackupPreviewDialog(
     preview: BackupImportPreview,
-    restoreError: String?,
+    restoreError: LocalizableMessage?,
     canRestore: Boolean,
     onRestore: () -> Unit,
     onDismiss: () -> Unit,
     onClearError: () -> Unit,
 ) {
+    val library = preview is BackupImportPreview.Library
     val issues = when (preview) {
         is BackupImportPreview.Library -> preview.preview.issues
         is BackupImportPreview.Dictionary -> preview.preview.issues
@@ -156,9 +164,7 @@ private fun BackupPreviewDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                stringResource(
-                    if (preview is BackupImportPreview.Library) R.string.import_library else R.string.import_preview,
-                ),
+                stringResource(if (library) R.string.import_library else R.string.import_preview),
             )
         },
         text = {
@@ -188,15 +194,16 @@ private fun BackupPreviewDialog(
                 },
                 enabled = issues.isEmpty() && canRestore,
                 modifier = Modifier.testTag("library.backup.restore"),
-            ) { Text(stringResource(R.string.restore)) }
+            ) { Text(stringResource(if (library) R.string.restore else R.string.apply)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 @Composable
-private fun LibraryPreviewRows(preview: LibraryBackupSummary) {
-    val formatter = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) }
+internal fun LibraryPreviewRows(preview: LibraryBackupSummary) {
+    val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        .withLocale(LocalConfiguration.current.locales[0])
     Text(stringResource(R.string.restore_library), style = MaterialTheme.typography.titleSmall)
     PreviewRow(
         stringResource(R.string.backup_date),

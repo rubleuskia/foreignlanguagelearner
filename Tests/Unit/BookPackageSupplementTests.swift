@@ -38,6 +38,7 @@ final class BookPackageSupplementTests: XCTestCase {
     }
 
     func testUnknownFilesAndNestedSupplementNamesAreStillRejected() async throws {
+        useInterfaceLanguage("en")
         for path in ["notes.json", "nested/provenance.json", "nested/source.epub"] {
             let fixture = try Fixture(resources: [path: Data("Unexpected resource".utf8)])
             defer { fixture.remove() }
@@ -53,6 +54,7 @@ final class BookPackageSupplementTests: XCTestCase {
     }
 
     func testOversizedSupplementsAreRejectedBeforeAudioProcessing() async throws {
+        useInterfaceLanguage("en")
         for (path, maximum) in [("provenance.json", 2_000_000), ("source.epub", 10_000_000)] {
             let fixture = try Fixture(resources: [path: Data(repeating: 1, count: maximum + 1)])
             defer { fixture.remove() }

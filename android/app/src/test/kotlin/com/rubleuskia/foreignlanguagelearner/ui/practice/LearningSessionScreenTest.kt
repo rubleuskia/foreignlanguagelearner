@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -64,7 +65,7 @@ class LearningSessionScreenTest {
 
     private fun createTempFolder() = kotlin.io.path.createTempDirectory("practice").toFile()
 
-    private fun show(viewModel: LearningSessionViewModel, editAudio: () -> Unit = {}) {
+    private fun show(viewModel: LearningSessionViewModel, close: () -> Unit = {}, editAudio: () -> Unit = {}) {
         val actions = LearningSessionActions(
             setSelection = viewModel::setSelection,
             setIncludeResting = viewModel::setIncludeResting,
@@ -73,6 +74,8 @@ class LearningSessionScreenTest {
             reveal = viewModel::reveal,
             toggleRevealed = viewModel::toggleRevealed,
             answer = viewModel::answer,
+            commitAnswer = viewModel::commitAnswer,
+            recordAnswer = viewModel::recordAnswer,
             undo = viewModel::undo,
             previewAction = viewModel::previewAction,
             startMore = viewModel::startMore,
@@ -81,6 +84,7 @@ class LearningSessionScreenTest {
             clearError = viewModel::clearError,
             toggleAudio = viewModel::toggleAudio,
             editAudio = editAudio,
+            close = close,
         )
         compose.setContent {
             ForeignLanguageLearnerTheme {
@@ -149,6 +153,59 @@ class LearningSessionScreenTest {
         compose.onNodeWithTag("learn.finish").assertIsDisplayed()
     }
 
+    /** R2-AND2-02: "Wrong" pressed while the card swiped to the right flies away changes nothing. */
+    @Test
+    fun aButtonPressedWhileTheSwipedCardLeavesDoesNotChangeTheAnswer() {
+        startRound()
+        awaitTag("learn.check")
+        compose.onNodeWithTag("learn.check").performClick()
+        awaitTag("learn.wrong")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("learn.card").performTouchInput { swipeRight() }
+        compose.mainClock.advanceTimeBy(SWIPE_FLIGHT_MILLIS)
+        compose.onNodeWithTag("learn.wrong").performTouchInput { click() }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.autoAdvance = true
+        awaitTag("learn.answer-status")
+        compose.onNodeWithTag("learn.answer-status").assertTextContains("Right", substring = true)
+        compose.onNodeWithTag("learn.completed").assertTextEquals("1 of 2")
+        awaitTag("learn.check")
+    }
+
+    /** R2-AND2-06: "Done" stands where "Right" was, and the second tap of a double tap must not press it. */
+    @Test
+    fun aDoubleTapOnTheLastCardDoesNotCloseTheSummary() {
+        var closed = 0
+        startRound(close = { closed += 1 })
+        repeat(2) { index ->
+            awaitTag("learn.check")
+            compose.onNodeWithTag("learn.check").performClick()
+            awaitTag("learn.right")
+            if (index == 1) compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag("learn.right").performTouchInput { click() }
+        }
+        val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
+        while (compose.onAllNodesWithTagCount("learn.finish") == 0) {
+            check(System.currentTimeMillis() < deadline) { "No summary" }
+            compose.mainClock.advanceTimeByFrame()
+            Thread.sleep(FRAME_SLEEP_MILLIS)
+        }
+        compose.onNodeWithTag("learn.finish").performTouchInput { click() }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(0, closed)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithTag("learn.finish").performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals(1, closed)
+    }
+
+    private fun startRound(close: () -> Unit = {}) {
+        show(LearningSessionViewModel(services, RecordingPracticeAudio(), null, now = { now }), close = close)
+        awaitTag("learn.start")
+        compose.onNodeWithTag("learn.start").performClick()
+    }
+
     /** `learn.edit-audio` on a revealed card opens the boundary editor after the card's clip stops (PAR-17). */
     @Test
     fun theRevealedCardOffersTheAudioBoundaryEditor() {
@@ -191,5 +248,9 @@ class LearningSessionScreenTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 10_000L
+        const val FRAME_SLEEP_MILLIS = 5L
+
+        /** Inside the 240 ms the card needs to leave. */
+        const val SWIPE_FLIGHT_MILLIS = 100L
     }
 }

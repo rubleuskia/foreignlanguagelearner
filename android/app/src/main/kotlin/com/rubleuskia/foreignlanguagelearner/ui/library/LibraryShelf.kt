@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,10 +55,11 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
-import com.rubleuskia.foreignlanguagelearner.ui.book.BookResourceMenu
+import com.rubleuskia.foreignlanguagelearner.ui.book.LibraryItemMenu
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import java.io.File
 
 /** The shelf of `BookLibraryShelfContent`: search, filter, "Continue reading", the list with swipe to delete. */
@@ -68,6 +70,7 @@ fun LibraryShelf(
     onOpenBook: (LearningItemEntity) -> Unit,
     onResume: (LearningItemEntity) -> Unit,
     onUpdate: (LearningItemEntity, BookResourceAction) -> Unit,
+    onUpdateSubtitles: (LearningItemEntity) -> Unit,
     onFiles: (LearningItemEntity) -> Unit,
 ) {
     val filtered = state.filtered
@@ -77,9 +80,10 @@ fun LibraryShelf(
     ) {
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
+                val search = rememberFieldText(state.search, viewModel::setSearch)
                 OutlinedTextField(
-                    value = state.search,
-                    onValueChange = viewModel::setSearch,
+                    value = search.text,
+                    onValueChange = search::edit,
                     placeholder = { Text(stringResource(R.string.search_library)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     singleLine = true,
@@ -122,6 +126,7 @@ fun LibraryShelf(
                 onDelete = { viewModel.requestDeletion(listOf(item)) },
                 onRebuildVocabulary = viewModel::rebuildVocabulary,
                 onUpdate = { onUpdate(item, it) },
+                onUpdateSubtitles = { onUpdateSubtitles(item) },
                 onFiles = { onFiles(item) },
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -283,6 +288,7 @@ internal fun BookRow(
     onDelete: () -> Unit,
     onRebuildVocabulary: () -> Unit,
     onUpdate: (BookResourceAction) -> Unit,
+    onUpdateSubtitles: () -> Unit,
     onFiles: () -> Unit,
 ) {
     val dismissState = rememberSwipeToDismissBoxState()
@@ -331,7 +337,7 @@ internal fun BookRow(
                         Text(item.title, style = MaterialTheme.typography.titleMedium)
                         BookMetadataLine(item)
                         ProgressLine(item)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (item.hasText) BookVocabularyBadge(item, vocabulary, onRebuildVocabulary)
                             Text(
                                 stringResource(R.string.phrases_d, phraseCount),
@@ -341,7 +347,7 @@ internal fun BookRow(
                         }
                     }
                 }
-                BookResourceMenu(item = item, onUpdate = onUpdate, onFiles = onFiles)
+                LibraryItemMenu(item, onUpdate, onUpdateSubtitles, onFiles)
             }
         }
     }

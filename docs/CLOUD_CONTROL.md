@@ -66,7 +66,7 @@ regional templates omit the unsupported `AWS::Budgets::Budget` resource. No budg
 ## Release tags
 
 The separate `Tag verified main` workflow runs after full `CI` success for a **push to this repository's
-main**, including backend contracts, all iOS unit tests and device Release compilation. UI tests run
+main**: backend contracts always, all iOS unit tests and device Release compilation when the push changes iOS. UI tests run
 only on PRs into main that change iOS inputs (app/resources/project/dependencies/UI scenarios),
 not documentation/backend-only PRs, and are not repeated for the post-merge tag. PR/fork/failed/cancelled/reusable publishing runs cannot tag.
 The annotated immutable name is `v<backend/VERSION>-backend.<CI run number>`, initially

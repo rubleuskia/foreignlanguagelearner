@@ -65,6 +65,10 @@ another text answers `409 IDEMPOTENCY_CONFLICT`. While three messages wait for a
 `{schema_version, pending_limit, items: [{id, text, status, created_at, answer?, answered_at?}]}`, newest first. The answer is written by
 [Cloud Control](CLOUD_CONTROL_OBSERVABILITY.md), which sets `answered` and frees the place in one transaction.
 
+**Account deletion.** `DELETE /v1/me` deletes the caller's account and answers `{"deleted": true}`; an operator gets
+`409 OPERATOR_ACCOUNT`. It is served by the `BookApi` Lambda of `OperatorAlignment`, so it exists only where alignment is deployed. What is
+deleted and what is kept: [accounts](ACCOUNTS.md#deleting-an-account).
+
 **Alignment workers.** At most `bookWorkerLimit` Fargate workers align books at once (CDK context, default 1, 1..10;
 Lambda env `BOOK_WORKER_LIMIT`; Cloud Control may set it in the context). It is 1 until the App Store release and 5 after
 it; see [queue and estimate](CLOUD_BOOK_ALIGNMENT.md#queue-and-estimate) for what the apps show while books wait.

@@ -31,13 +31,11 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookCoverService
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BundledCovers
-import java.io.File
 
-/** The cover row of the review step: six bundled covers, the ZIP's own cover, an uploaded image (`BookCoverPicker`). */
+/** The cover row of the review step: six bundled covers and an uploaded image (`BookCoverPicker`). */
 @Composable
 fun BookCoverPicker(
     selection: CoverChoice,
-    archiveCover: File?,
     onSelect: (CoverChoice) -> Unit,
     onPickCustom: (android.net.Uri) -> Unit,
 ) {
@@ -52,14 +50,6 @@ fun BookCoverPicker(
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (archiveCover != null) {
-                CoverOption(
-                    label = stringResource(R.string.cover_found_in_zip),
-                    selected = selection == CoverChoice.Archive,
-                    tag = "import.cover.archive",
-                    onClick = { onSelect(CoverChoice.Archive) },
-                ) { BookCoverImage(it, file = archiveCover) }
-            }
             (selection as? CoverChoice.Custom)?.let { custom ->
                 CoverOption(
                     label = stringResource(

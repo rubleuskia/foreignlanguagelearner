@@ -5,14 +5,15 @@ import UniformTypeIdentifiers
     private let status = UILabel()
     private let action = UIButton(type: .system)
     private var payload: YouTubeImport?
+    private let language = AppLanguage.resolved(AppLanguage.sharedWithExtension)
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         status.numberOfLines = 0
         status.textAlignment = .center
-        status.text = "Loading YouTube subtitles…"
-        action.setTitle("Cancel", for: .normal)
+        status.text = YouTubeShareMessage.loading.text(in: language)
+        action.setTitle(YouTubeShareMessage.cancel.text(in: language), for: .normal)
         action.addTarget(self, action: #selector(finish), for: .touchUpInside)
         let stack = UIStackView(arrangedSubviews: [status, action])
         stack.axis = .vertical; stack.spacing = 24
@@ -30,7 +31,7 @@ import UniformTypeIdentifiers
         do {
             let attachments = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
             guard let provider = attachments.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) }) else {
-                status.text = "Open the YouTube video in Safari, enable subtitles, then use Safari’s Share button. You can also paste the video link in Language Learner."
+                status.text = YouTubeShareMessage.openInSafari.text(in: language)
                 return
             }
             let item = try await provider.loadItem(forTypeIdentifier: UTType.propertyList.identifier)
@@ -39,17 +40,17 @@ import UniformTypeIdentifiers
                   let capture = results["capture"] as? String, capture.utf8.count <= 10_000_000 else { throw YouTubeImport.Failure.unavailable }
             let data = Data(capture.utf8)
             if let error = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String {
-                status.text = error; return
+                status.text = AppLanguage.text(error, language: language); return
             }
             let value = try JSONDecoder().decode(YouTubeImport.self, from: data).validated()
             guard YouTubeInbox.directory != nil else {
-                status.text = "Safari import requires the signed app with shared storage. In this build, paste the video link in Language Learner."
+                status.text = YouTubeShareMessage.noSharedStorage.text(in: language)
                 return
             }
             payload = value
-            status.text = "\(value.title)\n\n\(value.language.uppercased()) · \(value.cues.count) subtitle segments\n\nSave this video to Language Learner?"
-            action.setTitle("Save to Language Learner", for: .normal)
-        } catch { status.text = error.localizedDescription }
+            status.text = YouTubeShareMessage.summary(of: value, in: language)
+            action.setTitle(YouTubeShareMessage.save.text(in: language), for: .normal)
+        } catch { status.text = AppLanguage.text(error.localizedDescription, language: language) }
     }
 
     @objc private func finish() {
@@ -57,8 +58,8 @@ import UniformTypeIdentifiers
         do {
             try YouTubeInbox.save(payload)
             self.payload = nil
-            status.text = "Saved. Open Language Learner to review and add the video to your library."
-            action.setTitle("Done", for: .normal)
-        } catch { status.text = error.localizedDescription }
+            status.text = YouTubeShareMessage.saved.text(in: language)
+            action.setTitle(YouTubeShareMessage.done.text(in: language), for: .normal)
+        } catch { status.text = AppLanguage.text(error.localizedDescription, language: language) }
     }
 }

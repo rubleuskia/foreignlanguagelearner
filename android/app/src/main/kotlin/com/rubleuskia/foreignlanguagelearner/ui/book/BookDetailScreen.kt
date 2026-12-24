@@ -130,12 +130,15 @@ private fun BookDetailContent(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Text(item.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                BookResourceMenu(
+                LibraryItemMenu(
                     item = item,
                     onUpdate = {
                         navController.navigate(
                             Route.ImportWizard(itemID = item.id.toString(), action = it.raw),
                         )
+                    },
+                    onUpdateSubtitles = {
+                        navController.navigate(Route.YouTubeImport(replacingItemID = item.id.toString()))
                     },
                     onFiles = { navController.navigate(Route.BookFiles(item.id.toString())) },
                 )
@@ -244,7 +247,7 @@ private fun WordStatistics(state: BookDetailUiState, onRetry: () -> Unit) {
                     MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    stringResource(R.string.d_unique_words, summary.total),
+                    pluralStringResource(R.plurals.d_unique_words, summary.total, summary.total),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
