@@ -233,6 +233,27 @@ class LearningSessionViewModelTest {
         assertNotNull((sheet.phase as LearningPhase.Start).summary!!.unfinished)
     }
 
+    /** R3-AND2-05: the round goes on without a phrase deleted meanwhile, also when it had the only answer. */
+    @Test
+    fun resumeGoesOnWithoutADeletedPhrase() = runBlocking {
+        services.insert(services.phrase("jeden", "один"), services.phrase("dwa", "два"), services.phrase("trzy", "три"))
+        val firstRun = viewModel()
+        firstRun.await { (it.phase as? LearningPhase.Start)?.summary != null }
+        firstRun.start()
+        val answered = firstRun.await { it.phase is LearningPhase.Round }.current!!
+        assertFalse(firstRun.state.value.canContinueLater)
+        firstRun.reveal()
+        firstRun.answer(true)
+        assertTrue(firstRun.await { it.pendingUndo != null }.canContinueLater)
+
+        services.database.dictionaryEntries().deleteById(answered.id)
+        val resumed = viewModel(LearningLaunch.Resume).await { it.phase is LearningPhase.Round }
+        assertEquals(2, resumed.round!!.totalSelectedCount)
+        assertEquals(0, resumed.round!!.rightAttemptCount)
+        assertTrue("The dictionary still offers it", resumed.canContinueLater)
+        assertNotNull(services.learning.unfinishedRound("pl"))
+    }
+
     @Test
     fun theSwipeHintShowsOnTheFirstRevealsOnly() = runBlocking {
         services.insert(services.phrase("raz", "раз"), services.phrase("dwa", "два"))
