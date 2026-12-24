@@ -17,11 +17,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,7 +37,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsViewModel
  * `TranslationHelpView` on iOS: one place that says where translations come from and offers the next step for
  * each source. Opened from the toast after saving a phrase, from the Explain and Ask sheets, and open to a phrase
  * without a translation, so a learner who has no language pack and no account never has to find the answer in
- * Settings. Signing in from here is done to translate: the cloud switch follows without another trip to Settings.
+ * Settings. Signing in does not switch cloud analysis on: sending text to OpenAI needs the learner's own consent.
  */
 @Composable
 fun TranslationHelpScreen(
@@ -52,13 +48,6 @@ fun TranslationHelpScreen(
     val cloudAnalysis by viewModel.cloudAnalysisEnabled.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
     val actions = rememberAccountActions(viewModel.account)
-    var knownProfile by rememberSaveable { mutableStateOf(account.profile.id) }
-    LaunchedEffect(account.profile.id) {
-        if (account.profile.id != knownProfile) {
-            knownProfile = account.profile.id
-            if (!account.profile.isGuest) viewModel.setCloudAnalysisEnabled(true)
-        }
-    }
     TranslationHelpContent(
         account = account,
         cloudAnalysisEnabled = cloudAnalysis,

@@ -22,7 +22,6 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferS
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundCheckpoint
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
-import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
@@ -244,22 +243,17 @@ class ProfileLibraryBackupService(
         }
     }
 
-    /** The profile preferences plus the two device settings the backup carries: interface language, cloud analysis. */
+    /** The profile preferences plus the device setting the backup carries, the interface language. */
     private suspend fun snapshot(): PreferenceSnapshot {
         val preferences = PreferenceSnapshot.of(settings.store)
         preferences.set(AppLanguage.KEY, device.interfaceLanguage.first())
-        preferences.set(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY, device.isCloudAnalysisEnabled.first())
         return preferences
     }
 
-    /** The device settings go back to the device store; the profile store never holds them. */
+    /** The interface language goes back to the device store; the profile store never holds it. */
     private suspend fun commit(preferences: PreferenceSnapshot) {
         preferences.string(AppLanguage.KEY)?.let { device.setInterfaceLanguage(it) }
         preferences.remove(AppLanguage.KEY)
-        preferences.boolean(
-            ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY,
-        )?.let { device.setCloudAnalysisEnabled(it) }
-        preferences.remove(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY)
         preferences.commit(settings.store)
     }
 

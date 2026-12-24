@@ -74,6 +74,7 @@ class ReaderViewModelTest {
     private lateinit var paths: LibraryPaths
     private lateinit var vocabulary: ReadingVocabularyStore
     private lateinit var environment: ReaderEnvironment
+    private var isOperator = false
     private lateinit var autoTranslation: BookAutoTranslationCoordinator
     private var profileOpen = true
     private val player = ReaderFakePlayer()
@@ -110,6 +111,8 @@ class ReaderViewModelTest {
             override val wordTimings = WordTimingUpdateService(database, paths)
             override val io: CoroutineDispatcher = dispatcher
             override val computation: CoroutineDispatcher = dispatcher
+
+            override suspend fun reportsSync(): Boolean = isOperator
 
             override fun bookDirectory(itemID: UUID): File = paths.bookDirectory(itemID)
         }
@@ -328,6 +331,18 @@ class ReaderViewModelTest {
         }
         assertEquals(setOf("pierwszy", "rozdział"), vocabulary.forms("pl"))
         assertTrue(listening.contains("listening"))
+    }
+
+    @Test
+    fun onlyAnOperatorIsOfferedTheSyncReport() {
+        seedBook()
+        val learner = open()
+        awaitUntil(dispatcher) { learner.state.value.text != null }
+        assertFalse(learner.state.value.reportsSync)
+        learner.onCleared()
+        isOperator = true
+        val operator = open()
+        awaitUntil(dispatcher) { operator.state.value.reportsSync }
     }
 
     @Test

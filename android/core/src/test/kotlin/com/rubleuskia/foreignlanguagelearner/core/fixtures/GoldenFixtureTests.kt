@@ -148,7 +148,6 @@ class GoldenFixtureTests {
         assertEquals("en", document.settings.interfaceLanguage)
         assertEquals("pl", document.settings.activeSourceLanguage)
         assertEquals("en", document.settings.newBookSourceLanguage)
-        assertTrue(document.settings.cloudEnabled)
         assertEquals(12.5, document.settings.cooldowns[0])
         assertEquals("a".repeat(64), document.wordExplanations.single().key)
 

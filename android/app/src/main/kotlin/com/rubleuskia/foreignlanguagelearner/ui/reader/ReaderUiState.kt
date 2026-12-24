@@ -121,6 +121,8 @@ data class ReaderUiState(
     val completing: Boolean = false,
     /** "Update phrase audio" is reading the picked ZIP. */
     val updatingWordTimings: Boolean = false,
+    /** "Report a sync issue" is offered: the account is an operator. */
+    val reportsSync: Boolean = false,
     /** The sync report sheet is open for this moment. */
     val syncReport: SyncReportMoment? = null,
     val dock: DockState = DockState(),

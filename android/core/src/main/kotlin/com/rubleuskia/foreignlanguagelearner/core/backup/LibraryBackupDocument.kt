@@ -9,7 +9,6 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.LearningCooldown
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundState
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
-import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import com.rubleuskia.foreignlanguagelearner.core.util.PreferenceStore
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import kotlinx.serialization.Serializable
@@ -62,7 +61,6 @@ data class LibraryBackupDocument(
         val interfaceLanguage: String? = null,
         val activeSourceLanguage: String? = null,
         val newBookSourceLanguage: String? = null,
-        val cloudEnabled: Boolean,
         val cooldowns: List<Double>,
     ) {
         fun apply(preferences: PreferenceStore) {
@@ -78,7 +76,6 @@ data class LibraryBackupDocument(
             if (newBookSourceLanguage != null && SourceLanguage.isSupported(newBookSourceLanguage)) {
                 preferences.set(SourceLanguage.IMPORT_KEY, SourceLanguage.canonical(newBookSourceLanguage))
             }
-            ContextAnalysisSettings.setCloudAnalysisEnabled(cloudEnabled, preferences)
             cooldowns.forEachIndexed { index, hours -> preferences.set(LearningCooldown.settingKey(index + 1), hours) }
         }
 
@@ -89,7 +86,6 @@ data class LibraryBackupDocument(
                 interfaceLanguage = AppLanguage.resolved(preferences.string(AppLanguage.KEY)),
                 activeSourceLanguage = preferences.string(SourceLanguage.ACTIVE_KEY),
                 newBookSourceLanguage = preferences.string(SourceLanguage.IMPORT_KEY),
-                cloudEnabled = ContextAnalysisSettings.isCloudAnalysisEnabled(preferences),
                 cooldowns = (1..COOLDOWN_LEVELS).map { LearningCooldown.hours(it, preferences) },
             )
         }

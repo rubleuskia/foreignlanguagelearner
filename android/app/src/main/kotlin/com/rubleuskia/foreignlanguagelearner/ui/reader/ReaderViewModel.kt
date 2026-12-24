@@ -129,6 +129,7 @@ class ReaderViewModel @Inject constructor(
         val completion: CompletionPrompt? = null,
         val completing: Boolean = false,
         val updatingWordTimings: Boolean = false,
+        val reportsSync: Boolean = false,
         val syncReport: SyncReportMoment? = null,
         val settingsApplied: Boolean = false,
         /** The high-water mark of the active cue's end in this document visit ("Audio first"). */
@@ -180,6 +181,7 @@ class ReaderViewModel @Inject constructor(
             completion = current.completion,
             completing = current.completing,
             updatingWordTimings = current.updatingWordTimings,
+            reportsSync = current.reportsSync,
             syncReport = current.syncReport,
             dock = playing.dock,
             autoTranslation = AutoTranslationUiState(
@@ -210,6 +212,10 @@ class ReaderViewModel @Inject constructor(
     )
 
     init {
+        viewModelScope.launch {
+            val allowed = environment.reportsSync()
+            local.update { it.copy(reportsSync = allowed) }
+        }
         viewModelScope.launch {
             environment.repository.observeItem(itemID).collect { item ->
                 currentItem = item

@@ -39,6 +39,9 @@ interface ReaderEnvironment {
     /** Tokenizing and other CPU work (`Dispatchers.Default` in the app). */
     val computation: CoroutineDispatcher
 
+    /** Whether the backend takes sync reports from this account: only from operators. */
+    suspend fun reportsSync(): Boolean
+
     fun bookDirectory(itemID: UUID): File
 }
 

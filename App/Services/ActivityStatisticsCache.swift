@@ -94,7 +94,7 @@ struct ActivityDashboardReport: Sendable {
 actor ActivityStatisticsCache {
     typealias Loader = @Sendable (ModelContainer) async throws -> ActivitySnapshot
     static let shared: ActivityStatisticsCache = {
-        if ProcessInfo.processInfo.arguments.contains("--uitesting") { return ActivityStatisticsCache() }
+        if LaunchArguments.contains("--uitesting") { return ActivityStatisticsCache() }
         return ActivityStatisticsCache(cacheURL: { ActivityStatisticsCache.defaultURL })
     }()
     /// Statistics derive from the active profile's store, so the cache lives in that profile's Caches root.

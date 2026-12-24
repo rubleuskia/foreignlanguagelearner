@@ -157,7 +157,7 @@ final class LibraryBackupTests: XCTestCase {
         let words = try ReadingKnowledge.words(context: reopened.mainContext)
         XCTAssertEqual(Set(words.map(\.normalizedForm)), ["zamek", "dom"])
         XCTAssertEqual(LearningRoundCheckpoint.load(defaults: targetDefaults), round)
-        XCTAssertTrue(ContextAnalysisSettings.isCloudAnalysisEnabled(in: targetDefaults))
+        XCTAssertFalse(ContextAnalysisSettings.isCloudAnalysisEnabled(in: targetDefaults), "Consent does not travel in a backup")
         XCTAssertEqual(targetDefaults.string(forKey: AppLanguage.key), "en")
         XCTAssertEqual(LearningCooldown.hours(level: 1, defaults: targetDefaults), 12.5)
         XCTAssertEqual(try WordExplanationCache.backupRecords(at: targetCache).first?.value, explanation)
@@ -328,7 +328,7 @@ final class LibraryBackupTests: XCTestCase {
         settings["translationPrompt"] = "Old prompt"; settings["wordPrompt"] = "Old word prompt"
         settings["cloudEnabled"] = true; object["settings"] = settings
         let document = try LibraryBackupService.decode(JSONSerialization.data(withJSONObject: object))
-        XCTAssertTrue(document.settings.cloudEnabled)
+        XCTAssertEqual(document.settings.cooldowns.count, 3)
     }
 
     func testRunningCacheActorSeesImportedExplanations() async throws {

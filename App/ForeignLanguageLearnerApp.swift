@@ -53,7 +53,7 @@ struct ForeignLanguageLearnerApp: App {
         }
         #endif
         Theme.applyAppearance()
-        if ProcessInfo.processInfo.arguments.contains("--reset-interface-language") {
+        if LaunchArguments.contains("--reset-interface-language") {
             UserDefaults.standard.set("ru", forKey: AppLanguage.key)
         }
     }
@@ -63,8 +63,8 @@ struct ForeignLanguageLearnerApp: App {
             profileContent
                 .task(id: account.profile.id) { await PremiumModel.shared.recover() }
                 .environment(\.locale, Locale(identifier:
-                ProcessInfo.processInfo.arguments.contains("--uitesting") &&
-                !ProcessInfo.processInfo.arguments.contains("--test-russian-ui")
+                LaunchArguments.contains("--uitesting") &&
+                !LaunchArguments.contains("--test-russian-ui")
                     ? "en" : AppLanguage.resolved(selectedLanguage)))
         }
     }
