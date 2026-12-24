@@ -37,8 +37,8 @@ dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- t
 python3 -m unittest discover -s tools/subtitle-aligner -p 'test_*.py' -v
 ```
 
-The test-cloud command starts DynamoDB Local and runs all solution tests.
-Install Java 17, Node 24 (CDK jsii), Poppler and FFmpeg for the full verification.
+The test-cloud command starts DynamoDB Local and runs all solution tests except the parked exam ones.
+Install Java 17, Node 24 (CDK jsii) and FFmpeg for the full verification.
 A running loopback DynamoDB Local endpoint can be supplied through
 `DYNAMODB_LOCAL_URL`. No AWS resource is created by the tests.
 

@@ -35,7 +35,7 @@ dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigi
 dotnet run --project tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer -- audio-verify \
   --alignment-directory "$RUN_DIRECTORY/aligned"
 
-dotnet test tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer.Tests
+dotnet test tools/exam-digitizer/dotnet/ForeignLanguageLearner.ExamDigitizer.Tests -p:RunExamTests=true
 ```
 
 Choose new output paths for every run. Existing recognition files and alignment output directories are refused rather than overwritten. `--locate-only` performs source-bound ASR anchor detection without forced alignment and explicitly records `forced_alignment_executed: false`; this is useful for inspection, not a substitute for the full pipeline.
