@@ -168,6 +168,28 @@ final class ProgressiveBookTests: XCTestCase {
         XCTAssertEqual(item.transcriptFilename, "original.txt")
     }
 
+    /// The words of a video follow it through the captured cues, so no action of the book wizard may replace them.
+    @MainActor func testFilesOfAYouTubeVideoCannotBeReplaced() throws {
+        useInterfaceLanguage("en")
+        let db = try database(), context = db.mainContext, item = try book(context)
+        defer { try? FileManager.default.removeItem(at: MediaImportService.directory(for: item.id)) }
+        item.youtubeVideoID = "jNQXAC9IVRw"; try context.save()
+        let track = LearningTrack(id: "new", title: "New", mediaFilename: "chapter.wav", duration: 1)
+        for action in [BookResourceAction.text, .audio, .synchronization] {
+            let stage = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: stage) }
+            _ = try audio(in: stage)
+            XCTAssertThrowsError(try BookResourceUpdateService.apply(try prepared(in: stage, tracks: [track]), to: item,
+                action: action, expectedRevision: "", context: context), "\(action)") {
+                XCTAssertEqual($0.localizedDescription, "A YouTube video has its own subtitles. Use “Update subtitles” in its menu.")
+            }
+            XCTAssertEqual(item.transcriptFilename, "original.txt")
+            XCTAssertEqual(item.segments.map(\.text), ["Old text"])
+            XCTAssertTrue(item.tracks.isEmpty)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: stage.appending(path: "text.txt").path))
+        }
+    }
+
     @MainActor func testAudioReplacementPreservesTextAndCannotReuseOldPhraseSource() throws {
         let db = try database(), context = db.mainContext, item = try book(context)
         defer { try? FileManager.default.removeItem(at: MediaImportService.directory(for: item.id)) }

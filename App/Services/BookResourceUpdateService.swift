@@ -61,6 +61,8 @@ actor BookSynchronizationValidator {
     static func apply(_ prepared: BookImportService.Prepared, to item: LearningItem,
                       action: BookResourceAction, expectedRevision: String,
                       context: ModelContext, save: (() throws -> Void)? = nil) throws {
+        // Its words follow the video through the captured cues; `YouTubeTranscriptUpdateService` is the only way to replace them.
+        if item.isYouTube { throw BookManifestError.invalid("A YouTube video has its own subtitles. Use “Update subtitles” in its menu.") }
         guard item.modelContext != nil, item.resourceRevision == expectedRevision else { throw ReadingVocabularyError.changed }
         if action == .text, prepared.transcriptFilename.isEmpty { throw BookManifestError.invalid("Choose a TXT file.") }
         if action != .text, prepared.tracks.isEmpty { throw BookManifestError.invalid("Choose audio or an audiobook ZIP.") }
