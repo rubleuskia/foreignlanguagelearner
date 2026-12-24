@@ -209,12 +209,14 @@ object LibraryBackupService {
             now = input.now,
         )
         val languages = input.entries.associate { it.id to it.sourceLanguageCode }
-        val legacy = LearningRoundCheckpoint.load(
-            input.preferences,
-        )?.let { LearningRoundCheckpoint.validated(it, languages) }
+
+        // Without its deleted phrases a round may have no answers left, and such a round is not saved anywhere.
+        fun resumable(round: LearningRoundState): LearningRoundState? =
+            LearningRoundCheckpoint.validated(round, languages)?.takeIf { it.canResume }
+        val legacy = LearningRoundCheckpoint.load(input.preferences)?.let(::resumable)
         val rounds = LinkedHashMap<String, LearningRoundState>()
         for ((code, round) in LearningRoundCheckpoint.all(input.preferences)) {
-            LearningRoundCheckpoint.validated(round, languages)?.let { rounds[code] = it }
+            resumable(round)?.let { rounds[code] = it }
         }
         legacy?.sourceLanguage?.let { rounds[it] = legacy }
         val document = LibraryBackupDocument(
@@ -316,7 +318,10 @@ object LibraryBackupService {
             book.migrationVersion in 0..1 &&
             book.tracks.map { it.id }.toSet().size == book.tracks.size &&
             (book.lastTrackID == null || book.tracks.any { it.id == book.lastTrackID }) &&
-            book.tracks.all { it.id.isNotEmpty() && it.lastPosition.isFinite() && it.lastPosition >= 0 } &&
+            book.tracks.all {
+                it.id.isNotEmpty() && it.lastPosition.isFinite() && it.lastPosition >= 0 &&
+                    (it.readingCharacterOffset ?: 0) >= 0
+            } &&
             book.parts.map { it.id }.toSet().size == book.parts.size &&
             book.parts.all {
                 it.start.isFinite() && it.end.isFinite() && it.start >= 0 && it.end > it.start &&
@@ -502,11 +507,7 @@ object LibraryBackupService {
         localSourceItemID = entry.localSourceItemID?.let { matches[it] ?: it },
     )
 
-    /**
-     * The saved progress written over a matched book: optional fields only when the backup carries them. The place in a
-     * chapter's text stays on the device it was saved on; when the chapter's audio goes to another place, the text goes
-     * with it.
-     */
+    /** The saved progress written over a matched book: optional fields of the book only when the backup carries them. */
     fun applied(book: LibraryBackupDocument.Book, current: BookProgress): BookProgress = BookProgress(
         title = book.title,
         createdAt = book.createdAt,
@@ -521,7 +522,8 @@ object LibraryBackupService {
             track.copy(
                 lastPosition = saved.lastPosition,
                 isCompleted = saved.isCompleted,
-                readingCharacterOffset = track.readingCharacterOffset.takeIf { saved.lastPosition == track.lastPosition },
+                // Together with the audio, also when the file has no place: the text followed the audio then.
+                readingCharacterOffset = saved.readingCharacterOffset,
             )
         },
         readingCharacterOffset = book.readingCharacterOffset ?: current.readingCharacterOffset,

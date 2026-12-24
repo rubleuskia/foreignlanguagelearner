@@ -325,7 +325,9 @@ class ProfileLibraryBackupService(
         isCompleted = item.isBookCompleted,
         migrationVersion = item.readingVocabularyMigrationVersion,
         parts = item.parts,
-        tracks = item.tracks.map { LibraryBackupDocument.Track(it.id, it.lastPosition, it.isCompleted) },
+        tracks = item.tracks.map {
+            LibraryBackupDocument.Track(it.id, it.lastPosition, it.isCompleted, it.readingCharacterOffset)
+        },
         readingCharacterOffset = item.readingCharacterOffset,
         sourceLanguageLockedByHistory = item.sourceLanguageLockedByHistory,
         lastPlayedAt = item.lastPlayedAt,
