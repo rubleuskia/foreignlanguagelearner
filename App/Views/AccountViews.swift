@@ -2,8 +2,6 @@ import SwiftUI
 
 /// Sign-in decides whose learning data is on screen; each account has its own isolated storage on this device.
 struct AccountSection: View {
-    /// `AppLanguage.text` reads UserDefaults, which SwiftUI does not track: observing the key re-renders the section when the interface language changes.
-    @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
     @State private var account = AccountModel.shared
     @State private var confirmSignOut = false
     @State private var cloudSession = true

@@ -229,7 +229,7 @@ private struct CatalogRequestsView: View {
             NavigationLink(value: CatalogRoute.book(value.book.id)) {
                 VStack(alignment: .leading) { Text(value.book.title); Text(value.job.statusLine).font(.caption).foregroundStyle(.secondary) }
             }.accessibilityIdentifier("catalog.request.\(value.book.id)")
-        }.navigationTitle("Import requests")
+        }.interfaceTitle("Import requests")
     }
 }
 
