@@ -145,6 +145,19 @@ private struct BookLibraryShelfContent: View {
         return sortByTitle ? values.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : values
     }
 
+    private var shelfHeading: some View {
+        // The sort menu keeps its width, so beside it the heading broke by letters ("Все / кни / ги").
+        let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        return layout {
+            WholeWords(AppLanguage.text("All books")).font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
+            if !stacks { Spacer() }
+            Menu {
+                Button("Recent") { sortByTitle = false }
+                Button("Title") { sortByTitle = true }
+            } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption).fixedSize() }
+        }.textCase(nil)
+    }
+
     var body: some View {
         List {
             Section {
@@ -176,6 +189,9 @@ private struct BookLibraryShelfContent: View {
             }
 
             Section {
+                // A section header stays pinned over the rows. In two lines of large text it covered the cover of a book
+                // and took its taps, so there the heading is a row and scrolls away.
+                if stacks { shelfHeading.listRowSeparator(.hidden) }
                 ForEach(filtered) { item in
                     // At accessibility sizes the cover and the menu leave the text too little width for one word.
                     let rowLayout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
@@ -207,18 +223,8 @@ private struct BookLibraryShelfContent: View {
                     pendingDeletion = offsets.map { filtered[$0] }
                 }
                 if filtered.isEmpty { Text("No matching books").foregroundStyle(Theme.textSecondary) }
-            } header: {
-                // The sort menu keeps its width, so beside it the heading broke by letters ("Все / кни / ги").
-                let headerLayout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-                headerLayout {
-                    WholeWords(AppLanguage.text("All books")).font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
-                    if !stacks { Spacer() }
-                    Menu {
-                        Button("Recent") { sortByTitle = false }
-                        Button("Title") { sortByTitle = true }
-                    } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption).fixedSize() }
-                }.textCase(nil)
-            }.listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
+            } header: { if !stacks { shelfHeading } }
+                .listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
         .background(BookLibraryDesign.background)

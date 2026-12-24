@@ -158,6 +158,7 @@ final class LibraryFlowTests: XCTestCase {
         let combined = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Combined example'")).firstMatch
         XCTAssertTrue(combined.waitForExistence(timeout: 5))
         // The section heading and its sort menu stack, so the row starts below the tab bar until the list scrolls.
+        // The heading must scroll with it: pinned over the row, it took the tap on the cover and opened the sort menu.
         for _ in 0..<4 where combined.frame.minY > app.frame.height * 0.6 { app.swipeUp(velocity: .slow) }
         combined.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
         XCTAssertTrue(app.buttons["book.continue"].waitForExistence(timeout: 5))
