@@ -94,6 +94,7 @@ final class ProgressiveBookTests: XCTestCase {
     }
 
     func testEmptyTextRejectedBeforePublishingFiles() async throws {
+        useInterfaceLanguage("en")
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let text = directory.appending(path: "empty.txt")
@@ -202,6 +203,7 @@ final class ProgressiveBookTests: XCTestCase {
     }
 
     func testSynchronizationRejectsChangedAudioAndText() async throws {
+        useInterfaceLanguage("en")
         let incoming = try temporaryDirectory(), current = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: incoming); try? FileManager.default.removeItem(at: current) }
         let track = LearningTrack(id: "incoming", title: "Chapter", mediaFilename: "chapter.wav", subtitleFilename: "text.vtt", duration: 1, alignmentStatus: .aligned)
@@ -342,6 +344,7 @@ final class ProgressiveBookTests: XCTestCase {
 
 extension ProgressiveBookTests {
     func testAllSixNewBookLanguagesPrepareExplicitlyAndUnsupportedSourceFails() async throws {
+        useInterfaceLanguage("en")
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "book.txt")

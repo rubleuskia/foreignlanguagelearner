@@ -38,7 +38,7 @@ actor BookSynchronizationValidator {
         for (incoming, old) in zip(prepared.tracks, existing) {
             guard try WordAudioTimingFile.audioHash(prepared.stagedBookDirectory.appending(path: incoming.mediaFilename))
                 == WordAudioTimingFile.audioHash(directory.appending(path: old.mediaFilename)) else {
-                throw BookManifestError.invalid("Audio differs for \(old.title). Choose a package made from the current recordings in the displayed order.")
+                throw BookManifestError.invalid(AppLanguage.format("Audio differs for %@. Choose a package made from the current recordings in the displayed order.", old.title))
             }
             if let name = incoming.wordTimingsFilename {
                 let url = prepared.stagedBookDirectory.appending(path: name)

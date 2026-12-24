@@ -34,7 +34,7 @@ actor WordTimingUpdateService {
                 try Task.checkCancellation()
                 guard let path = source.wordTimings else { continue }
                 guard let entry = archive[path], let subtitleFilename = track.subtitleFilename else {
-                    throw BookManifestError.invalid("Missing word timings or local subtitles for track \(track.id).")
+                    throw BookManifestError.invalid(AppLanguage.format("Missing word timings or local subtitles for track %@.", track.id))
                 }
                 let data = try read(entry, from: archive, maximumBytes: WordAudioTimingFile.maximumBytes)
                 total += data.count
@@ -44,7 +44,7 @@ actor WordTimingUpdateService {
                 let document = try TranscriptParser.parse(String(contentsOf: subtitleURL, encoding: .utf8), extension: subtitleURL.pathExtension)
                 _ = try file.applying(to: document, trackID: track.id, duration: track.duration)
                 guard try file.audioSHA256 == WordAudioTimingFile.audioHash(directory.appending(path: track.mediaFilename)) else {
-                    throw BookManifestError.invalid("This archive's word timings belong to different audio (track \(track.id)).")
+                    throw BookManifestError.invalid(AppLanguage.format("This archive's word timings belong to different audio (track %@).", track.id))
                 }
                 let name = "\(track.id).json"
                 try data.write(to: updateDirectory.appending(path: name), options: [.atomic, .completeFileProtection])

@@ -75,7 +75,7 @@ enum BookManifestError: LocalizedError, Equatable {
     case invalid(String)
     var errorDescription: String? {
         guard case .invalid(let message) = self else { return nil }
-        return message
+        return AppLanguage.text(message)
     }
 }
 
@@ -128,7 +128,7 @@ enum BookManifestValidator {
         let decoder = JSONDecoder()
         let manifest: BookManifest
         do { manifest = try decoder.decode(BookManifest.self, from: data) }
-        catch { throw invalid("Manifest JSON does not match schema v1: \(error.localizedDescription)") }
+        catch { throw invalid(AppLanguage.format("Manifest JSON does not match schema v1: %@", error.localizedDescription)) }
         try validate(manifest, transcriptData: transcriptData, limits: limits)
         return manifest
     }
@@ -136,7 +136,7 @@ enum BookManifestValidator {
     static func validate(_ manifest: BookManifest, transcriptData: Data? = nil,
                          limits: BookImportLimits = .standard) throws {
         guard manifest.format == BookManifest.formatIdentifier else { throw invalid("Unknown book format.") }
-        guard manifest.schemaVersion == BookManifest.schemaVersion else { throw invalid("Unsupported book schema version \(manifest.schemaVersion).") }
+        guard manifest.schemaVersion == BookManifest.schemaVersion else { throw invalid(AppLanguage.format("Unsupported book schema version %d.", manifest.schemaVersion)) }
         let title = manifest.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, title.unicodeScalars.count <= 500 else { throw invalid("Book title must contain 1–500 Unicode scalars.") }
         guard manifest.sourceLanguage.utf8.count <= 64,
@@ -148,14 +148,14 @@ enum BookManifestValidator {
         for track in manifest.tracks {
             guard matches(identifier, track.id), ids.insert(track.id).inserted else { throw invalid("Track IDs must be unique ASCII identifiers.") }
             let trackTitle = track.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trackTitle.isEmpty, trackTitle.unicodeScalars.count <= 500 else { throw invalid("Track \(track.id) has an invalid title.") }
+            guard !trackTitle.isEmpty, trackTitle.unicodeScalars.count <= 500 else { throw invalid(AppLanguage.format("Track %@ has an invalid title.", track.id)) }
             try validatePath(track.audio, extensions: ["mp3", "m4a", "wav"])
             guard audioPaths.insert(normalizedCollisionKey(track.audio)).inserted else { throw invalid("Audio paths must be unique.") }
             switch track.alignmentStatus {
             case .untimed:
-                guard track.subtitle == nil, track.wordTimings == nil else { throw invalid("Untimed track \(track.id) must not reference subtitles.") }
+                guard track.subtitle == nil, track.wordTimings == nil else { throw invalid(AppLanguage.format("Untimed track %@ must not reference subtitles.", track.id)) }
             case .aligned, .reviewRequired:
-                guard let subtitle = track.subtitle else { throw invalid("Timed track \(track.id) requires subtitles.") }
+                guard let subtitle = track.subtitle else { throw invalid(AppLanguage.format("Timed track %@ requires subtitles.", track.id)) }
                 try validatePath(subtitle, extensions: ["srt", "vtt"])
                 if let timings = track.wordTimings { try validatePath(timings, extensions: ["json"]) }
             }
@@ -164,12 +164,12 @@ enum BookManifestValidator {
     }
 
     static func validatePath(_ path: String, extensions: Set<String>? = nil) throws {
-        guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\\"), !path.contains("\0") else { throw invalid("Unsafe archive path: \(path)") }
+        guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\\"), !path.contains("\0") else { throw invalid(AppLanguage.format("Unsafe archive path: %@", path)) }
         guard !path.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f }) else { throw invalid("Archive paths cannot contain control characters.") }
         let components = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard !components.isEmpty, components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw invalid("Unsafe archive path: \(path)") }
+        guard !components.isEmpty, components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw invalid(AppLanguage.format("Unsafe archive path: %@", path)) }
         guard components.first?.range(of: "^[A-Za-z]:", options: .regularExpression) == nil else { throw invalid("Windows drive paths are not allowed.") }
-        if let extensions, !extensions.contains(URL(fileURLWithPath: path).pathExtension.lowercased()) { throw invalid("Unsupported file type: \(path)") }
+        if let extensions, !extensions.contains(URL(fileURLWithPath: path).pathExtension.lowercased()) { throw invalid(AppLanguage.format("Unsupported file type: %@", path)) }
     }
 
     static func normalizedCollisionKey(_ path: String) -> String {
@@ -202,7 +202,7 @@ enum BookManifestValidator {
 
     private static func rejectUnknown(_ dictionary: [String: Any], allowed: Set<String>, context: String) throws {
         let unknown = Set(dictionary.keys).subtracting(allowed)
-        guard unknown.isEmpty else { throw invalid("Unknown \(context) field(s): \(unknown.sorted().joined(separator: ", ")).") }
+        guard unknown.isEmpty else { throw invalid(AppLanguage.format("Unknown %@ field(s): %@.", context, unknown.sorted().joined(separator: ", "))) }
     }
 
     private static func matches(_ expression: NSRegularExpression, _ string: String) -> Bool {

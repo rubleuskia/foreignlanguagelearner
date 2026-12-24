@@ -33,7 +33,7 @@ struct WordAudioTimingFile: Codable, Sendable {
               textSHA256 == BookTextNormalization.sha256(normalized),
               !words.isEmpty, words.count == tokens.count,
               duration.isFinite, duration > 0 else {
-            throw BookManifestError.invalid("Word timings do not match track \(trackID) and its subtitles.")
+            throw BookManifestError.invalid(AppLanguage.format("Word timings do not match track %@ and its subtitles.", trackID))
         }
         let text = document.text as NSString
         var previousEnd = 0.0
@@ -42,7 +42,7 @@ struct WordAudioTimingFile: Codable, Sendable {
                   word.start.isFinite, word.end.isFinite, word.start >= 0,
                   word.end >= word.start, word.start + 0.000_001 >= previousEnd,
                   word.end <= duration else {
-                throw BookManifestError.invalid("Invalid word timing in track \(trackID).")
+                throw BookManifestError.invalid(AppLanguage.format("Invalid word timing in track %@.", trackID))
             }
             previousEnd = word.end
             return TranscriptWordTiming(range: token.range, start: word.start, end: word.end,
