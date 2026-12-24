@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
@@ -71,7 +72,7 @@ class BackupViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(error = message(error)) }
+                local.update { it.copy(error = error.localizableMessage) }
             } finally {
                 local.update { it.copy(preparing = false) }
             }
@@ -89,7 +90,7 @@ class BackupViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(error = message(error)) }
+                local.update { it.copy(error = error.localizableMessage) }
             }
         }
     }
@@ -97,11 +98,18 @@ class BackupViewModel @Inject constructor(
     /**
      * `LibraryBackupMenu.restore`: queued translations of the incoming entries are dropped first, so a result that
      * arrives late cannot overwrite the restored state, and the restored entries still pending are queued afterwards.
+     * A library that changed since the review gets a new preview to confirm, and nothing else happens.
      */
     fun restore() {
         val preview = local.value.preview ?: return
         viewModelScope.launch {
             try {
+                val current = service.refresh(preview)
+                val change = preview.change(current)
+                if (change != null) {
+                    local.update { it.copy(preview = current, restoreError = change) }
+                    return@launch
+                }
                 val coordinator = translation.entry.dictionaryTranslation()
                 incomingEntryIDs(preview).forEach { coordinator.cancel(it) }
                 val pending = service.restore(preview)
@@ -111,7 +119,7 @@ class BackupViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(restoreError = message(error)) }
+                local.update { it.copy(restoreError = error.localizableMessage) }
             }
         }
     }
@@ -120,9 +128,6 @@ class BackupViewModel @Inject constructor(
         is BackupImportPreview.Library -> LocalizableMessage("Library restored.")
         is BackupImportPreview.Dictionary -> LocalizableMessage("Dictionary imported.")
     }
-
-    private fun message(error: Exception): LocalizableMessage =
-        (error as? LibraryBackupException)?.text ?: LocalizableMessage(error.message ?: error.toString())
 
     /** The document the picker returned can be gone or refused; the reason a provider gives is not for the user. */
     private suspend fun write(bytes: ByteArray, resolver: ContentResolver, target: Uri) = withContext(Dispatchers.IO) {

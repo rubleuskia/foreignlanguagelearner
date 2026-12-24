@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentState
@@ -22,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 /** The language chips of the cloud alignment on a narrow phone. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,6 +56,22 @@ class CloudAlignmentFilesSectionTest {
 
     @Test
     fun everyLanguageCanBeChosenOnANarrowPhone() = assertEveryLanguageCanBeChosen()
+
+    @Test
+    fun languagesAreNamedInTheLanguageOfTheInterfaceNotOfThePhone() {
+        val phone = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            compose.setContent {
+                ForeignLanguageLearnerTheme(darkTheme = false) {
+                    Column { FilesSection(CloudAlignmentState(), listOf("pl"), {}, {}, {}, {}) }
+                }
+            }
+            compose.onNodeWithText("Польский").assertExists()
+        } finally {
+            Locale.setDefault(phone)
+        }
+    }
 
     @Test
     fun everyLanguageCanBeChosenWithTheLargestFont() {

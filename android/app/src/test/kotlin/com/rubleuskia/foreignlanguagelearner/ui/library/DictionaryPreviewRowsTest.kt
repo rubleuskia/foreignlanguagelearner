@@ -10,6 +10,8 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMod
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPreview
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferDocument
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferService
+import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
+import com.rubleuskia.foreignlanguagelearner.data.backup.DictionaryImportSummary
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +98,19 @@ class DictionaryPreviewRowsTest {
         compose.onNodeWithText("New studied words").assertDoesNotExist()
         compose.onNodeWithText("Conflicting local translations and entry identities will be kept unchanged.")
             .assertDoesNotExist()
+    }
+
+    /** iOS confirms a dictionary with "Apply" and a library backup with "Restore". */
+    @Test fun aDictionaryIsAppliedNotRestored() {
+        val plan = DictionaryImportPreview(document(words = 1), DictionaryImportMode.MERGE, 1, 0, 0, 0, 0)
+        val preview = BackupImportPreview.Dictionary(
+            DictionaryImportSummary(plan.mode, entries = 0, studiedWords = 1, issues = emptyList()),
+            plan,
+        )
+        compose.setContent {
+            ForeignLanguageLearnerTheme { BackupPreviewDialog(preview, null, true, {}, {}, {}) }
+        }
+        compose.onNodeWithTag("library.backup.restore").assertTextEquals("Apply")
     }
 
     private companion object {

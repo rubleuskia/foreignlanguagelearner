@@ -16,6 +16,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
 import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -200,6 +201,35 @@ class LibraryBackupServiceTest {
             listOf("pies"),
             ReadingKnowledge.words(target.database.readingVocabulary()).map { it.normalizedForm },
         )
+    }
+
+    @Test fun aChangedLibraryChangesThePreviewOfTheReviewedFile() = runBlocking {
+        val profile = profile("source")
+        val book = profile.book("Antek", "Pies biega.", lastPosition = 1.0)
+        val backup = profile.service.preview(profile.service.export(), DictionaryImportMode.RESTORE)
+        assertNull(backup.change(profile.service.refresh(backup)))
+        profile.database.learningItems().delete(book)
+        val current = profile.service.refresh(backup) as BackupImportPreview.Library
+        assertEquals(
+            LocalizableMessage("Library changed. Review the updated matches before restoring."),
+            backup.change(current),
+        )
+        assertEquals(0, current.preview.matchedBooks)
+        assertEquals(1, current.preview.issues.size)
+        val json = DictionaryTransferService.export(
+            emptyList(),
+            includeContext = false,
+            readingWords = listOf(DictionaryTransferDocument.ReadingVocabulary.Word("pl", "pies", Instant.EPOCH)),
+        )
+        val dictionary = profile.service.preview(json, DictionaryImportMode.MERGE)
+        assertNull(dictionary.change(profile.service.refresh(dictionary)))
+        profile.service.restore(dictionary)
+        val updated = profile.service.refresh(dictionary) as BackupImportPreview.Dictionary
+        assertEquals(
+            LocalizableMessage("The text or known words changed. Review the completion again."),
+            dictionary.change(updated),
+        )
+        assertEquals(1, updated.plan.vocabularyDuplicates)
     }
 
     @Test fun garbageIsRejectedBeforeDecoding() = runBlocking {
