@@ -358,7 +358,7 @@ struct ActivityDashboardView: View {
             error = nil; loading = false
         } catch is CancellationError { } catch {
             guard selection == request else { return }
-            self.error = error.localizedDescription; loading = false
+            self.error = error.interfaceText; loading = false
         }
     }
 
@@ -375,7 +375,7 @@ struct ActivityDashboardView: View {
                 report = loaded; preparedRequest = selection
                 error = nil; loading = false
             } else { await loadCached(request) }
-        } catch is CancellationError { } catch { self.error = error.localizedDescription; loading = false }
+        } catch is CancellationError { } catch { self.error = error.interfaceText; loading = false }
     }
 }
 

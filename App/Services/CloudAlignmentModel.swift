@@ -44,14 +44,14 @@ import Observation
         self.service = service; self.directory = directory
         if FileManager.default.fileExists(atPath: stateFile.path) {
             do { draft = try JSONDecoder().decode(Draft.self, from: Data(contentsOf: stateFile)) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = error.interfaceText }
         }
     }
     func save() throws {
         try CloudAlignmentFiles.initialize(directory)
         try JSONEncoder().encode(draft).write(to: stateFile, options: .atomic)
     }
-    func saveFields() { do { try save() } catch { self.error = error.localizedDescription } }
+    func saveFields() { do { try save() } catch { self.error = error.interfaceText } }
     /// Replaces the audio with these files, ordered by name (1, 2, 10).
     func selectAudio(_ urls: [URL]) async {
         await stage {
@@ -98,7 +98,7 @@ import Observation
             let replaced = try await select()
             try save()
             for name in replaced { try? FileManager.default.removeItem(at: directory.appending(path: name)) }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.interfaceText }
     }
     /// Packs, uploads and starts the book. Every step is saved, so pressing the button again continues where it stopped.
     func submit() async {
@@ -131,7 +131,7 @@ import Observation
                 draft.job = try await service.start(current.id); try save()
             }
         } catch let limit as LibraryLimit { self.limit = limit }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = error.interfaceText }
     }
     /// Sends the same files again as a new request after a failure.
     func retry() async {
@@ -154,7 +154,7 @@ import Observation
             jobs = try await service.jobs()
             statusError = nil
         } catch is CancellationError { }
-        catch { self.statusError = error.localizedDescription }
+        catch { self.statusError = error.interfaceText }
     }
     func reset() {
         guard !working else { return }
@@ -165,6 +165,6 @@ import Observation
                 try? FileManager.default.removeItem(at: directory.appending(path: name))
             }
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.interfaceText }
     }
 }

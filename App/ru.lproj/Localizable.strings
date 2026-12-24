@@ -320,6 +320,7 @@
 "Synchronization included. Tracks marked for review may need timing corrections." = "Синхронизация включена. У дорожек с отметкой проверки может потребоваться исправление таймингов.";
 "No synchronization. You can read and listen independently, and add synchronization later." = "Синхронизации нет. Можно читать и слушать отдельно, а синхронизацию добавить позже.";
 "Add later" = "Добавить позже";
+"Already in the book" = "Уже есть в книге";
 "Audio tracks" = "Аудиодорожки";
 "Text" = "Текст";
 "Play" = "Воспроизвести";
@@ -1169,6 +1170,9 @@
 "No network connection. Check the connection and try again." = "Нет подключения к сети. Проверьте соединение и попробуйте снова.";
 "The request timed out. Try again." = "Время ожидания ответа истекло. Попробуйте снова.";
 "The request was cancelled." = "Запрос отменён.";
+"The file could not be saved. Check the free space on the device and try again." = "Не удалось сохранить файл. Проверьте свободное место на устройстве и попробуйте снова.";
+"The file could not be read. Choose it again." = "Не удалось прочитать файл. Выберите его ещё раз.";
+"Something went wrong. Please try again. (%@)" = "Что-то пошло не так. Попробуйте ещё раз. (%@)";
 "Library unavailable. Please try again." = "Библиотека недоступна. Повторите попытку.";
 "Could not access the account session in the device's secure storage." = "Не удалось получить доступ к сессии аккаунта в защищённом хранилище устройства.";
 "Invalid catalog cursor." = "Недопустимый курсор каталога.";
