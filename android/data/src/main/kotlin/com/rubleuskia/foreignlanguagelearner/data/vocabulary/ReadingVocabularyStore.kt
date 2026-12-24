@@ -7,8 +7,11 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -198,6 +201,24 @@ class ReadingVocabularyStore(
         known = known + (language to (known[language].orEmpty() + delta))
         pendingKnowledge.getOrPut(language) { HashSet() } += delta
         _state.update { it.copy(revision = it.revision + 1, summariesUpdating = true) }
+    }
+
+    /**
+     * Keeps the projection in step with the library for as long as the caller collects: [refreshLibrary] runs
+     * after the store becomes ready and whenever the items' catalog keys or the knowledge [revision] change
+     * (`vocabularyIndexIdentity` on iOS). A refresh superseded by a knowledge change mid-way returns early with
+     * [ReadingVocabularyState.summariesUpdating] still set; the changed revision starts the refresh that clears it.
+     */
+    suspend fun follow(items: Flow<List<LearningItemEntity>>) {
+        val passes = combine(items, _state) { list, state ->
+            Pass(list, state.ready, state.revision, list.joinToString(";") { catalogKey(it) })
+        }
+        passes.distinctUntilChanged { old, new -> old.sameTrigger(new) }.collect { pass -> refreshLibrary(pass.items) }
+    }
+
+    private class Pass(val items: List<LearningItemEntity>, val ready: Boolean, val revision: Int, val catalog: String) {
+        fun sameTrigger(other: Pass): Boolean =
+            ready == other.ready && revision == other.revision && catalog == other.catalog
     }
 
     /** Brings the projection up to date with knowledge and the given items, then publishes per-book counts. */

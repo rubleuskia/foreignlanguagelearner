@@ -1,7 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.library
 
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
-import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -9,9 +8,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -66,10 +62,6 @@ class LibraryStartup @Inject constructor(private val manager: ProfileScopeManage
             _error.value = error.message ?: error.toString()
         }
         vocabulary.start()
-        val items = entry.database().learningItems().observeAll()
-        combine(items, vocabulary.state.map { it.ready to it.revision }.distinctUntilChanged()) { list, _ -> list }
-            .map { list -> list to list.joinToString(";") { ReadingVocabularyStore.catalogKey(it) } }
-            .distinctUntilChanged { old, new -> old.second == new.second }
-            .collect { (list, _) -> vocabulary.refreshLibrary(list) }
+        vocabulary.follow(entry.database().learningItems().observeAll())
     }
 }
