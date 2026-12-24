@@ -121,7 +121,7 @@ actor BookImportService {
             var mutableRoot = root
             try? mutableRoot.setResourceValues(resourceValues)
             try copyStreamed(from: sourceURL, to: archiveURL, maximumBytes: limits.maximumArchiveBytes)
-            let archive = try Archive(url: archiveURL, accessMode: .read)
+            let archive = try ArchiveReading.open(archiveURL)
             let entries = Array(archive)
             guard entries.count <= limits.maximumEntries else { throw invalid("ZIP contains more than 1,000 entries.") }
             try validateEntries(entries)
@@ -489,12 +489,11 @@ actor BookImportService {
 
     private func extractData(_ entry: Entry, from archive: Archive, maximumBytes: Int) throws -> Data {
         var data = Data()
-        let checksum = try archive.extract(entry, bufferSize: 64 * 1_024, skipCRC32: false) { chunk in
+        try ArchiveReading.extract(entry, from: archive) { chunk in
             try Task.checkCancellation()
             guard data.count + chunk.count <= maximumBytes else { throw self.invalid(AppLanguage.format("Archive entry exceeds its size limit: %@", entry.path)) }
             data.append(chunk)
         }
-        guard checksum == entry.checksum else { throw invalid(AppLanguage.format("CRC mismatch for %@.", entry.path)) }
         return data
     }
 
@@ -507,14 +506,14 @@ actor BookImportService {
         let handle = try FileHandle(forWritingTo: destination)
         var count: UInt64 = 0
         do {
-            let checksum = try archive.extract(entry, bufferSize: 64 * 1_024, skipCRC32: false) { chunk in
+            try ArchiveReading.extract(entry, from: archive) { chunk in
                 try Task.checkCancellation()
                 count += UInt64(chunk.count)
                 guard count <= maximumBytes else { throw self.invalid(AppLanguage.format("Decoded entry exceeds its size limit: %@", entry.path)) }
                 try handle.write(contentsOf: chunk)
             }
             try handle.close()
-            guard checksum == entry.checksum, count == entry.uncompressedSize else { throw invalid(AppLanguage.format("CRC or decoded size mismatch for %@.", entry.path)) }
+            guard count == entry.uncompressedSize else { throw invalid(AppLanguage.format("CRC or decoded size mismatch for %@.", entry.path)) }
         } catch {
             try? handle.close()
             try? fileManager.removeItem(at: destination)

@@ -15,7 +15,7 @@ actor WordTimingUpdateService {
               size > 0, UInt64(size) <= BookImportLimits.standard.maximumArchiveBytes else {
             throw BookManifestError.invalid("Choose a book ZIP under 4 GiB.")
         }
-        let archive = try Archive(url: archiveURL, accessMode: .read)
+        let archive = try ArchiveReading.open(archiveURL)
         let entries = Array(archive)
         guard entries.count <= BookImportLimits.standard.maximumEntries,
               let manifestEntry = archive["manifest.json"] else { throw BookManifestError.invalid("Choose a book ZIP containing word timings.") }
@@ -63,12 +63,12 @@ actor WordTimingUpdateService {
             throw BookManifestError.invalid("Missing or oversized timing data.")
         }
         var data = Data()
-        let checksum = try archive.extract(entry, bufferSize: 64 * 1_024, skipCRC32: false) { chunk in
+        try ArchiveReading.extract(entry, from: archive) { chunk in
             try Task.checkCancellation()
             guard data.count + chunk.count <= maximumBytes else { throw BookManifestError.invalid("Timing data exceeds its size limit.") }
             data.append(chunk)
         }
-        guard checksum == entry.checksum, data.count == entry.uncompressedSize else { throw BookManifestError.invalid("Damaged timing data in ZIP.") }
+        guard data.count == entry.uncompressedSize else { throw BookManifestError.invalid("Damaged timing data in ZIP.") }
         return data
     }
 }
