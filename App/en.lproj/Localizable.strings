@@ -116,6 +116,7 @@
 "Open on YouTube" = "Open on YouTube";
 "YouTube actions" = "YouTube actions";
 "Tap Play in the video to continue from your saved position." = "Tap Play in the video to continue from your saved position.";
+"The video could not be loaded. Check your internet connection and press Play. The subtitles can be read without the video." = "The video could not be loaded. Check your internet connection and press Play. The subtitles can be read without the video.";
 
 "Catalog" = "Catalog";
 "Ready to download" = "Ready to download";
@@ -180,6 +181,13 @@
 "Listen" = "Listen";
 "Sentence" = "Sentence";
 "Sentence translation" = "Sentence translation";
+
+// Word explanation
+"In simple words" = "In simple words";
+"Here" = "Here";
+"Example sentences" = "Example sentences";
+
+// Reader selection dock
 "Contextual translation is not set up." = "Contextual translation is not set up.";
 "The phrase is saved. Its translation will be added later." = "The phrase is saved. Its translation will be added later.";
 "Set up translation" = "Set up translation";

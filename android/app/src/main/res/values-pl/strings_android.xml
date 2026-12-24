@@ -15,8 +15,6 @@
     <string name="android_delete_local_account_data_message">Książki, słownik, postępy i statystyki tego konta zostaną usunięte z tego urządzenia; samo konto Google pozostanie. Aplikacja pokaże dane gościa.</string>
     <string name="android_open_account">Otwórz konto</string>
     <string name="android_listen_to_phrases">Słuchaj fraz</string>
-    <string name="android_in_simple_words">Prostymi słowami</string>
-    <string name="android_here">Tutaj</string>
     <string name="android_download_the_language">Pobierz język</string>
     <string name="android_download_the_language_to_translate">Pobierz pakiet językowy, aby tłumaczyć offline, albo wpisz własne tłumaczenie.</string>
     <string name="android_downloading_language">Pobieranie języka…</string>
@@ -25,6 +23,7 @@
     <string name="android_no_pack_for_this_language_pair">Brak pakietu tłumaczeń dla tej pary języków na tym urządzeniu. Wpisz własne tłumaczenie.</string>
     <string name="android_leave_the_round">Przerwać rundę?</string>
     <string name="android_leave_the_round_message">Odpowiedzi są zapisane. Rundę można kontynuować ze słownika.</string>
+    <string name="android_leave_the_round_without_answers_message">W tej rundzie nie ma jeszcze odpowiedzi, więc nie będzie czego kontynuować. Nową rundę możesz zacząć w słowniku.</string>
     <string name="android_leave">Przerwij</string>
     <string name="android_stay">Zostań</string>
     <string name="android_accessibility">Dostępność</string>

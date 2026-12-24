@@ -395,6 +395,7 @@
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Все фразы отдыхают. Вернитесь позже или добавьте фразы на отдыхе при старте раунда.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Все фразы отдыхают. Включите «Добавить фразы на отдыхе», чтобы повторить их сейчас.</string>
     <string name="exam_service_unavailable">Сервис экзаменов недоступен (%1$s).</string>
+    <string name="example_sentences">Примеры предложений</string>
     <string name="exams">Экзамены</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Экзамены открываются на сайте — в этой сборке он не настроен.</string>
     <string name="excerpt">Отрывок</string>
@@ -431,6 +432,7 @@
     <string name="guest">Гость</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Послушайте именно эту фразу из записи.</string>
     <string name="help_and_tutorial">Помощь и обучение</string>
+    <string name="here">Здесь</string>
     <string name="highlight_is_stuck_or_missing">Подсветка застряла или пропала</string>
     <string name="highlight_lags_behind_the_audio">Подсветка отстаёт от звука</string>
     <string name="highlight_runs_ahead_of_the_audio">Подсветка опережает звук</string>
@@ -456,6 +458,7 @@
     <string name="in_dictionary">В словаре</string>
     <string name="in_progress">В процессе</string>
     <string name="in_progress_level_d">В процессе · Уровень %1$d</string>
+    <string name="in_simple_words">Простыми словами</string>
     <string name="includes_unfinished_training">Содержит незавершённую тренировку.</string>
     <string name="incorrect">Неверно</string>
     <string name="interface_language">Язык интерфейса</string>
@@ -825,7 +828,6 @@
     <string name="round_size">Размер раунда</string>
     <string name="russian">Русский</string>
     <string name="russian_translation">Перевод на русский</string>
-    <string name="s_36c0b0be">Примеры предложений</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
     <string name="save">Сохранить</string>
@@ -1026,6 +1028,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Загрузка не завершена. Загрузите файлы повторно.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Загруженный файл не прошёл проверку. Повторите загрузку.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Загруженные файлы повреждены. Выберите их ещё раз.</string>
+    <string name="the_video_could_not_be_loaded_check_your_internet">Не удалось загрузить видео. Проверьте подключение к интернету и нажмите кнопку воспроизведения. Субтитры можно читать и без видео.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.</string>
     <string name="thinking">Думаю…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.</string>

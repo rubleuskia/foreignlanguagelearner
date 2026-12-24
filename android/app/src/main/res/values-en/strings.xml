@@ -391,6 +391,7 @@
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Every phrase is resting. Come back later or add resting phrases when you start a round.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Every phrase is resting. Turn on Add resting phrases to repeat them now.</string>
     <string name="exam_service_unavailable">Exam service unavailable (%1$s).</string>
+    <string name="example_sentences">Example sentences</string>
     <string name="exams">Exams</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Exams open on the website — not configured in this build.</string>
     <string name="excerpt">Excerpt</string>
@@ -427,6 +428,7 @@
     <string name="guest">Guest</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Hear exactly this phrase from the recording.</string>
     <string name="help_and_tutorial">Help and tutorial</string>
+    <string name="here">Here</string>
     <string name="highlight_is_stuck_or_missing">Highlight is stuck or missing</string>
     <string name="highlight_lags_behind_the_audio">Highlight lags behind the audio</string>
     <string name="highlight_runs_ahead_of_the_audio">Highlight runs ahead of the audio</string>
@@ -452,6 +454,7 @@
     <string name="in_dictionary">In Dictionary</string>
     <string name="in_progress">In progress</string>
     <string name="in_progress_level_d">In progress · Level %1$d</string>
+    <string name="in_simple_words">In simple words</string>
     <string name="includes_unfinished_training">Includes unfinished training.</string>
     <string name="incorrect">Incorrect</string>
     <string name="interface_language">Interface language</string>
@@ -819,7 +822,6 @@
     <string name="round_size">Round size</string>
     <string name="russian">Russian</string>
     <string name="russian_translation">Russian translation</string>
-    <string name="s_36c0b0be">Примеры предложений</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
     <string name="save">Save</string>
@@ -1020,6 +1022,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">The upload is incomplete. Upload the artifacts again.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">The uploaded file failed verification. Upload it again.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">The uploaded files are damaged. Choose them again.</string>
+    <string name="the_video_could_not_be_loaded_check_your_internet">The video could not be loaded. Check your internet connection and press Play. The subtitles can be read without the video.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>
