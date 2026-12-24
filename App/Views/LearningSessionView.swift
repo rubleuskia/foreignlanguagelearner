@@ -457,12 +457,12 @@ struct LearningSessionView: View {
     /// Two answers for a new phrase. Moving it up a level and skipping live in the "•••" menu.
     private func previewActions(_ entry: DictionaryEntry, preview: LearningPreviewState) -> some View {
         actionLayout {
-            Button { previewAction(entry, preview: preview, action: .markAsKnown) } label: {
+            Button { onTap { previewAction(entry, preview: preview, action: .markAsKnown) } } label: {
                 WholeWords(AppLanguage.text("I know it")).frame(maxWidth: .infinity, minHeight: 44)
             }
             .nativeSecondaryAction()
             .accessibilityIdentifier("learn.preview-known")
-            Button { previewAction(entry, preview: preview, action: .startLearning) } label: {
+            Button { onTap { previewAction(entry, preview: preview, action: .startLearning) } } label: {
                 WholeWords(AppLanguage.text("Learn")).frame(maxWidth: .infinity, minHeight: 44)
             }
             .nativePrimaryAction()
@@ -730,7 +730,8 @@ struct LearningSessionView: View {
     private func previewAction(_ entry: DictionaryEntry, preview: LearningPreviewState,
                                action: LearningPreviewAction) {
         guard var updated = previewRound else { return }
-        // The last new phrase gives way to a question whose "Check" lies under the same finger.
+        // The last new phrase gives way to a question whose "Check" lies under the same finger. The "•••" menu gets here
+        // without `onTap`: its two quick taps are deliberate.
         defer { input.screenDidChange() }
         closeAudio()
         do {

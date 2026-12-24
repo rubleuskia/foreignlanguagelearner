@@ -19,6 +19,25 @@ final class PracticeTapFlowTests: XCTestCase {
         return app
     }
 
+    /// R3-PAR-01: a double tap on a new phrase used to answer the next one too, which nobody had seen.
+    @MainActor func testDoubleTapOnANewPhraseAnswersOnlyThatPhrase() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture"] + tenPhrases
+        app.launch()
+        app.buttons["Dictionary"].tap()
+        app.startRound()
+        let progress = app.staticTexts["learn.preview-progress"]
+        XCTAssertEqual(progress.label, "new 1 of 10")
+        for (identifier, next) in [("learn.preview-known", "new 2 of 10"), ("learn.preview-learn", "new 3 of 10")] {
+            app.buttons[identifier].tap(withNumberOfTaps: 5, numberOfTouches: 1)
+            // Long enough for a second answer to be saved and drawn.
+            XCTAssertFalse(progress.wait(for: \.label, toNotEqual: next, timeout: 1.5), "\(identifier): \(progress.label)")
+        }
+        app.buttons["learn.preview-learn"].tap()
+        XCTAssertTrue(progress.wait(for: \.label, toEqual: "new 4 of 10", timeout: 3), "A single tap still answers")
+    }
+
     /// R2-IOS2-05: the second tap of a double tap used to land on "Undo", which appeared in the same place.
     @MainActor func testDoubleTapOnRightKeepsTheAnswer() {
         let app = openFirstAnswer(tenPhrases)

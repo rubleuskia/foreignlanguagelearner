@@ -46,6 +46,17 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
+    /// Whether the property takes another value within the timeout.
+    @MainActor
+    func wait<Value: Equatable>(for keyPath: KeyPath<XCUIElement, Value>, toNotEqual value: Value, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if self[keyPath: keyPath] != value { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        } while Date() < deadline
+        return false
+    }
+
     /// Waits until the element stops moving. XCTest does not always wait for a SwiftUI layout animation, and a tap aimed at a
     /// moving button lands where the button was.
     @MainActor
