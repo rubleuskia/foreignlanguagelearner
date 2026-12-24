@@ -69,6 +69,18 @@ final class LargeTextLibraryFlowTests: XCTestCase {
         }
     }
 
+    /// "Нет сохранённы…": the title of the empty dictionary was cut to one line.
+    @MainActor func testEmptyDictionaryTitleIsNotCutAtAccessibilitySizes() {
+        continueAfterFailure = false
+        let app = launch("UICTContentSizeCategoryAccessibilityM")
+        app.selectTab("Словарь")
+        let title = app.staticTexts["Нет сохранённых фраз"], line = app.staticTexts["dictionary.count"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        capture(app, "Large text — empty dictionary")
+        // The element holds the icon too: 5.1 counter lines high with one line of the title, 6.7 with both.
+        XCTAssertGreaterThan(title.frame.height, line.frame.height * 5.9, "The title takes two lines")
+    }
+
     @MainActor func testOrdinarySizeKeepsTheCompactShelfAndDictionary() {
         continueAfterFailure = false
         let app = launch(nil, "--learning-ux-fixture")

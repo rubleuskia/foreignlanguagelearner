@@ -65,7 +65,12 @@ struct DictionaryView: View {
                     }
                 }
                 if entries.isEmpty {
-                    ContentUnavailableView("No saved phrases", systemImage: "text.book.closed", description: Text("Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too."))
+                    ContentUnavailableView {
+                        // Without the fixed height the row cuts the title to one line at accessibility sizes.
+                        Label { WholeWords(AppLanguage.text("No saved phrases")).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "text.book.closed") }
+                    } description: {
+                        Text("Open a book in Library, tap a word, then choose Add to Dictionary. Text without audio works too.")
+                    }
                         .listRowBackground(Color.clear)
                 } else {
                     Section {
