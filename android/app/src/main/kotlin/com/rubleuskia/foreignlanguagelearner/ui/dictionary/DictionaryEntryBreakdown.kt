@@ -95,7 +95,7 @@ private fun WordRow(row: ContextWordRow, explanation: WordExplanationState?, onT
                 Text(explanation.explanation.definition, style = MaterialTheme.typography.bodyMedium)
                 SectionTitle(stringResource(R.string.android_here))
                 Text(explanation.explanation.meaningInContext, style = MaterialTheme.typography.bodyMedium)
-                SectionTitle(stringResource(R.string.s_36c0b0be))
+                SectionTitle(stringResource(R.string.example_sentences))
                 explanation.explanation.examples.forEach { example ->
                     Text(example.phrase, style = MaterialTheme.typography.bodyMedium)
                     Text(

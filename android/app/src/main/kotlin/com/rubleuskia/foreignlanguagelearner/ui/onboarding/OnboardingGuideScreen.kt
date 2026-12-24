@@ -26,7 +26,7 @@ fun OnboardingGuideScreen() {
             .testTag("onboarding.guide"),
     ) {
         GuideSection(R.string.start_with_any_book) {
-            Paragraph(R.string.add_txt_an_audio_file_audio_tracks_in_a_zip_or_a_complete)
+            Paragraph(R.string.add_a_recording_together_with_its_text_only_a_txt_or_only)
             Paragraph(R.string.use_the_book_s_menu_to_add_missing_files_or_replace_current)
         }
         OnboardingStep.entries.forEach { step -> GuideSection(step.title) { Paragraph(step.message) } }

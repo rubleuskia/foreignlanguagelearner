@@ -107,6 +107,22 @@ class CloudAlignmentModelTest {
         assertEquals("Lalka.txt", model.state.value.draft.textName)
     }
 
+    /** R3-PAR-06: the file may also be replaced after the app was closed and opened again. */
+    @Test fun theTitleFollowsTheTextFileUntilItIsTyped() = runBlocking {
+        val first = folder.newFile("Alpha.txt").apply { writeText("A long book") }
+        val second = folder.newFile("Beta.txt").apply { writeText("A long book") }
+        val drafts = folder.newFolder("draft")
+        CloudAlignmentModel(FakeRemote(), drafts).select(ImportSource.of(first), audio = false)
+        val reopened = CloudAlignmentModel(FakeRemote(), drafts)
+
+        reopened.select(ImportSource.of(second), audio = false)
+        assertEquals("Beta", reopened.state.value.draft.title)
+
+        reopened.setTitle("My own title")
+        reopened.select(ImportSource.of(first), audio = false)
+        assertEquals("My own title", reopened.state.value.draft.title)
+    }
+
     @Test fun usedUpHoursOpenTheLimitsInsteadOfAnError() = runBlocking {
         val remote = object : FakeRemote() {
             override suspend fun create(

@@ -24,6 +24,7 @@
     <string name="activity_could_not_be_loaded">Nie udało się wczytać aktywności</string>
     <string name="activity_could_not_be_saved">Nie udało się zapisać aktywności</string>
     <string name="add_a_note">Dodaj notatkę</string>
+    <string name="add_a_recording_together_with_its_text_only_a_txt_or_only">Dodaj nagranie razem z tekstem, sam TXT albo sam plik audio. Możesz czytać sam tekst albo słuchać samego audio.</string>
     <string name="add_audio">Dodaj audio</string>
     <string name="add_book">Dodaj książkę</string>
     <string name="add_later">Dodaj później</string>
@@ -38,7 +39,6 @@
     <string name="add_to_dictionary">Dodaj do słownika</string>
     <string name="add_to_dictionary_with_audio">Do słownika z audio</string>
     <string name="add_to_library">Dodaj do biblioteki</string>
-    <string name="add_txt_an_audio_file_audio_tracks_in_a_zip_or_a_complete">Dodaj TXT, plik audio, ścieżki audio w ZIP lub kompletny pakiet książki. Możesz czytać sam tekst albo słuchać samego audio.</string>
     <string name="add_your_own_book">Dodaj własną książkę</string>
     <string name="added_to_dictionary">Dodano do słownika</string>
     <string name="adding_book_to_queue">Dodawanie książki do kolejki…</string>
@@ -396,6 +396,7 @@
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Wszystkie frazy odpoczywają. Wróć później lub dodaj odpoczywające frazy przy rozpoczęciu rundy.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Wszystkie frazy odpoczywają. Włącz „Dodaj odpoczywające frazy”, aby powtórzyć je teraz.</string>
     <string name="exam_service_unavailable">Usługa egzaminów jest niedostępna (%1$s).</string>
+    <string name="example_sentences">Przykładowe zdania</string>
     <string name="exams">Egzaminy</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Egzaminy otwierają się na stronie — w tej wersji nie jest skonfigurowana.</string>
     <string name="excerpt">Fragment</string>
@@ -432,6 +433,7 @@
     <string name="guest">Gość</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Posłuchaj dokładnie tej frazy z nagrania.</string>
     <string name="help_and_tutorial">Pomoc i samouczek</string>
+    <string name="here">Tutaj</string>
     <string name="highlight_is_stuck_or_missing">Podświetlenie utknęło lub zniknęło</string>
     <string name="highlight_lags_behind_the_audio">Podświetlenie spóźnia się względem dźwięku</string>
     <string name="highlight_runs_ahead_of_the_audio">Podświetlenie wyprzedza dźwięk</string>
@@ -457,6 +459,7 @@
     <string name="in_dictionary">W słowniku</string>
     <string name="in_progress">W toku</string>
     <string name="in_progress_level_d">W toku · Poziom %1$d</string>
+    <string name="in_simple_words">Prostymi słowami</string>
     <string name="includes_unfinished_training">Zawiera niedokończony trening.</string>
     <string name="incorrect">Źle</string>
     <string name="interface_language">Język interfejsu</string>
@@ -504,7 +507,7 @@
     <string name="learn">Ucz się</string>
     <string name="learn_how">Jak uzyskać</string>
     <string name="learning">W nauce</string>
-    <string name="learning_d">W nauce: %1$d</string>
+    <string name="learning_d">W nauce %1$d</string>
     <string name="learning_progress">Postęp nauki</string>
     <string name="learnt_58112dec">nauczona</string>
     <string name="learnt_ea44d6cf">Opanowane</string>
@@ -676,6 +679,7 @@
     <string name="paid_until">Opłacone do</string>
     <string name="parallel_text">Tekst równoległy</string>
     <string name="part_d_of_d">Część %1$d z %2$d</string>
+    <string name="part_length_d_min">Długość części: %1$d min</string>
     <string name="part_of">Część zbioru: %1$s</string>
     <string name="partly_synchronized">Częściowo zsynchronizowano</string>
     <string name="parts">Części</string>
@@ -709,7 +713,7 @@
     <string name="play">Odtwórz</string>
     <string name="play_and_follow_the_voice">Słuchaj i śledź tekst</string>
     <string name="play_context">Odtwórz kontekst</string>
-    <string name="play_or_pause_the_narration_and_jump_10_seconds_back_or">Odtwarzaj lub wstrzymuj nagranie i przeskakuj o 10 sekund do tyłu lub do przodu. Tekst podąża za nagraniem; przewijanie lub zaznaczanie wstrzymuje śledzenie, a „Śledź audio” przywraca bieżące miejsce.</string>
+    <string name="play_or_pause_the_narration_and_jump_10_seconds_back_or">Odtwarzaj lub wstrzymuj nagranie i przeskakuj o 10 sekund do tyłu lub do przodu. Tekst podąża za nagraniem; przewijanie lub zaznaczanie wstrzymuje śledzenie, a „Podążaj za audio” przywraca bieżące miejsce.</string>
     <string name="play_phrase">Odtwórz frazę</string>
     <string name="play_preview">Odsłuchaj</string>
     <string name="play_selected_word">Odtwórz wybrane słowo</string>
@@ -827,7 +831,6 @@
     <string name="round_size">Rozmiar rundy</string>
     <string name="russian">Rosyjski</string>
     <string name="russian_translation">Tłumaczenie na rosyjski</string>
-    <string name="s_36c0b0be">Przykładowe zdania</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
     <string name="save">Zapisz</string>
@@ -1029,6 +1032,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Przesyłanie nie zostało ukończone. Prześlij pliki ponownie.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Przesłany plik nie przeszedł weryfikacji. Prześlij go ponownie.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Przesłane pliki są uszkodzone. Wybierz je ponownie.</string>
+    <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">Film wymaga połączenia z internetem. Napisy można czytać bez niego.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.</string>
     <string name="thinking">Myślę…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.</string>
@@ -1062,7 +1066,7 @@
     <string name="tips_will_appear_next_time_you_open_the_relevant_screens">Wskazówki pojawią się przy następnym otwarciu odpowiednich ekranów.</string>
     <string name="title">Tytuł</string>
     <string name="to_repeat">do powtórki</string>
-    <string name="to_repeat_d">Do powtórki: %1$d</string>
+    <string name="to_repeat_d">Do powtórki %1$d</string>
     <string name="today">Dzisiaj</string>
     <string name="token_saved_in_keychain">Token zapisany w pęku kluczy</string>
     <string name="too_many_language_training_checkpoints">Kopia zapasowa zawiera zbyt wiele niedokończonych treningów.</string>
