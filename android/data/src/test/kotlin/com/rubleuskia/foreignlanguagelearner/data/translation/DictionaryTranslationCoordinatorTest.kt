@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.data.translation
 
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
+import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -160,6 +161,58 @@ class DictionaryTranslationCoordinatorTest {
         assertEquals(item.id, database.dictionaryEntries().get(pending.id)?.localSourceItemID)
         assertEquals("дом", database.dictionaryEntries().get(imported.id)?.translationText)
         assertEquals(TranslationStatus.UNSUPPORTED, database.dictionaryEntries().get(foreign.id)?.translationStatus)
+    }
+
+    /** R4-AND1-01: the profile may come from another device, and a later version of the engine may know more pairs. */
+    @Test fun recoverAsksThisDeviceAgainAboutPhrasesItCouldNotTranslate() = runTest {
+        translator.install()
+        translator.unsupported.add("xx>ru")
+        database.learningItems().upsert(item)
+        val unsupported = TestEntries.entry("pies", item).copy(
+            translationStatusRaw = TranslationStatus.UNSUPPORTED.rawValue,
+            translationErrorCode = TranslationUnavailable.Reason.UNSUPPORTED_PAIR.code,
+        )
+        val waiting = TestEntries.entry("kot", item).copy(
+            translationStatusRaw = TranslationStatus.NEEDS_DOWNLOAD.rawValue,
+        )
+        val foreign = TestEntries.entry("zz", TestEntries.item(language = "xx")).copy(
+            translationStatusRaw = TranslationStatus.UNSUPPORTED.rawValue,
+        )
+        val german = TestEntries.entry("Hund", TestEntries.item(language = "de")).copy(
+            translationStatusRaw = TranslationStatus.UNSUPPORTED.rawValue,
+        )
+        val failed = TestEntries.entry("dom", item).copy(translationStatusRaw = TranslationStatus.FAILED.rawValue)
+        database.dictionaryEntries().upsert(listOf(unsupported, waiting, foreign, german, failed))
+
+        coordinator().recover()
+        advanceUntilIdle()
+
+        suspend fun stored(entry: DictionaryEntryEntity) = database.dictionaryEntries().get(entry.id)!!
+        assertEquals("pies (ru)", stored(unsupported).translationText)
+        assertNull(stored(unsupported).translationErrorCode)
+        assertEquals("kot (ru)", stored(waiting).translationText)
+        assertEquals(TranslationStatus.UNSUPPORTED, stored(foreign).translationStatus)
+        assertEquals(TranslationStatus.NEEDS_DOWNLOAD, stored(german).translationStatus)
+        // A failed phrase has its own "Retry translation" button.
+        assertEquals(TranslationStatus.FAILED, stored(failed).translationStatus)
+    }
+
+    /** R4-AND1-01: a downloaded pack leaves no phrase of its pair behind, whatever happened to it before. */
+    @Test fun installedPackTranslatesPhrasesThatWereUnsupportedOrFailed() = runTest {
+        database.learningItems().upsert(item)
+        val entries = listOf("pies" to TranslationStatus.UNSUPPORTED, "kot" to TranslationStatus.FAILED).map { (text, status) ->
+            TestEntries.entry(text, item).copy(translationStatusRaw = status.rawValue)
+        }
+        database.dictionaryEntries().upsert(entries)
+
+        translator.install()
+        coordinator().languagePackInstalled("pl", "ru")
+        advanceUntilIdle()
+
+        assertEquals(setOf("pies", "kot"), translator.translated.toSet())
+        for (entry in entries) {
+            assertEquals(TranslationStatus.READY, database.dictionaryEntries().get(entry.id)?.translationStatus)
+        }
     }
 
     @Test fun forceDropsTranslationAndPutsEntryFirst() = runTest {
