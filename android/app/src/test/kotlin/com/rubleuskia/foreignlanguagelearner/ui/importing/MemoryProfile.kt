@@ -27,9 +27,11 @@ import java.io.File
 import javax.inject.Provider
 
 /** A guest profile over an in-memory database, opened the way the app opens a real one; any audio file is a minute long. */
-class MemoryProfile(root: File) : ProfileComponent, ProfileEntryPoint, GeneratedComponent {
+class MemoryProfile(
+    root: File,
+    private val database: ProfileDatabase = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext()),
+) : ProfileComponent, ProfileEntryPoint, GeneratedComponent {
     private val modules = ProfileLibraryModule
-    private val database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
     val paths = LibraryPaths(
         ProfileStorage(ProfileStorage.Roots(File(root, "files"), File(root, "caches"))),
         AccountProfile.GUEST_ID,
