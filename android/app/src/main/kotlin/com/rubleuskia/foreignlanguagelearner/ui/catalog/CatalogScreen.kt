@@ -23,14 +23,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -50,8 +48,8 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusLine
+import com.rubleuskia.foreignlanguagelearner.ui.common.SearchField
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
-import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 
 /** The Catalog tab (`CatalogView`): shelves, genres and search for every signed-in account, the free shelf for guests. */
 @Composable
@@ -88,14 +86,11 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val searchField = rememberFieldText(state.search, actions.setSearch)
-                    OutlinedTextField(
-                        value = searchField.text,
-                        onValueChange = searchField::edit,
-                        placeholder = { Text(stringResource(R.string.search_by_title_or_author)) },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f).testTag("catalog.search"),
+                    SearchField(
+                        state.search,
+                        actions.setSearch,
+                        R.string.search_by_title_or_author,
+                        Modifier.weight(1f).testTag("catalog.search"),
                     )
                     IconButton(
                         onClick = actions.reload,
@@ -152,7 +147,7 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
             }
             when {
                 !catalog.hasCatalogAccess -> item { FreeShelf(filtered, actions) }
-                state.search.isNotBlank() -> item { CatalogGrid(filtered, actions.openBook) }
+                !state.query.isEmpty -> item { CatalogGrid(filtered, actions.openBook) }
                 else -> items(CatalogShelf.entries.filter { state.shelf(it).isNotEmpty() }, key = { it.id }) { shelf ->
                     ShelfRow(shelf, state.shelf(shelf), actions)
                 }

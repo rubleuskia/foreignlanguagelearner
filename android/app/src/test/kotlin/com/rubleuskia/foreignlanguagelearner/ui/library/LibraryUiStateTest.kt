@@ -43,6 +43,17 @@ class LibraryUiStateTest {
         assertFalse(search.showsContinueReading)
     }
 
+    /** R3-AND1-01, R3-AND1-02: the shelf searches by the rule of `SearchQuery`. */
+    @Test
+    fun searchNeedsNoPolishLettersAndIgnoresSpacesAroundIt() {
+        val polish = state.copy(items = listOf(book("Mały Książę"), book("Lalka")))
+        assertEquals(listOf("Mały Książę"), polish.copy(search = "ksiaze ").filtered.map { it.title })
+        assertEquals(listOf("Mały Książę"), polish.copy(search = "maly").filtered.map { it.title })
+        val blank = state.copy(search = " ")
+        assertEquals(state.filtered, blank.filtered)
+        assertTrue(blank.showsContinueReading)
+    }
+
     @Test
     fun titleSortUsesTheCollator() {
         assertEquals(
