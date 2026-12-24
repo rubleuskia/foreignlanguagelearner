@@ -1,11 +1,13 @@
 package com.rubleuskia.foreignlanguagelearner.data.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
@@ -119,14 +121,39 @@ class DeviceSettings(
         preferences[ACTIVE_PROFILE]?.let(StoredProfile::decode)?.toProfile()
     }
 
+    /** An account that is opened again keeps the files that were still to be deleted. */
     suspend fun setActiveProfile(profile: AccountProfile?) {
         store.edit { preferences ->
             if (profile == null || profile.isGuest) {
                 preferences.remove(ACTIVE_PROFILE)
             } else {
                 preferences[ACTIVE_PROFILE] = StoredProfile.encode(profile)
+                preferences.setFilesToDelete(preferences[FILES_TO_DELETE].orEmpty() - profile.id)
             }
         }
+    }
+
+    /**
+     * Removes the active profile [id]: the guest becomes active, the profile's consent is forgotten and its files are due for
+     * deletion. One write, so an app that ends right after it still deletes the files at the next launch.
+     */
+    suspend fun removeActiveProfile(id: String) {
+        store.edit {
+            it.remove(ACTIVE_PROFILE)
+            it.remove(cloudAnalysisKey(id))
+            it.setFilesToDelete(it[FILES_TO_DELETE].orEmpty() + id)
+        }
+    }
+
+    /** The removed profiles whose files are still on this device (`account.files-to-delete.v1`, as on iOS). */
+    suspend fun profilesWithFilesToDelete(): Set<String> = store.data.first()[FILES_TO_DELETE].orEmpty()
+
+    suspend fun markFilesDeleted(id: String) {
+        store.edit { it.setFilesToDelete(it[FILES_TO_DELETE].orEmpty() - id) }
+    }
+
+    private fun MutablePreferences.setFilesToDelete(ids: Set<String>) {
+        if (ids.isEmpty()) remove(FILES_TO_DELETE) else this[FILES_TO_DELETE] = ids
     }
 
     /**
@@ -139,11 +166,6 @@ class DeviceSettings(
 
     suspend fun setCloudAnalysisEnabled(enabled: Boolean) {
         store.edit { it[cloudAnalysisKey(activeProfileID(it))] = enabled }
-    }
-
-    /** Removes what this store keeps for a deleted profile. */
-    suspend fun forgetProfile(id: String) {
-        store.edit { it.remove(cloudAnalysisKey(id)) }
     }
 
     private fun activeProfileID(preferences: Preferences): String =
@@ -192,6 +214,7 @@ class DeviceSettings(
         val INTERFACE_LANGUAGE = stringPreferencesKey("interface.language.v1")
         val GUEST_TRANSFERRED = booleanPreferencesKey("account.guest-transferred.v1")
         val ACTIVE_PROFILE = stringPreferencesKey("account.active-profile.v1")
+        val FILES_TO_DELETE = stringSetPreferencesKey("account.files-to-delete.v1")
         val READER_FONT_SCALE = doublePreferencesKey("reader.font-scale")
         val READER_TEXT_LAYOUT = stringPreferencesKey("reader.text-layout")
         val READER_HIGHLIGHT_NEW_WORDS = booleanPreferencesKey("reader.highlight-new-words")
