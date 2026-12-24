@@ -164,7 +164,7 @@ struct ImportItemView: View {
 }
 
 #if DEBUG
-private enum SubtitleImportUIFixture {
+enum SubtitleImportUIFixture {
     static func files() throws -> (URL, URL) {
         let directory = FileManager.default.temporaryDirectory
         let media = directory.appending(path: "subtitle-import-example.wav")
