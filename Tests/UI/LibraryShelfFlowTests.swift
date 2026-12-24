@@ -117,9 +117,15 @@ final class ScreenTitleFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = launch(size: Self.largest, "--progressive-books-fixture")
-        let sidebar = app.buttons["ToggleSidebar"].firstMatch
-        if sidebar.waitForExistence(timeout: 3), !app.collectionViews["Sidebar"].exists { sidebar.tap() }
-        for tab in ["Библиотека", "Каталог", "Словарь", "Активность"] { try assertWhole(tab, in: app, "tabs of the iPad") }
+        let names = ["Библиотека", "Каталог", "Словарь", "Активность"]
+        for name in names { try assertWhole(name, in: app, "tabs of the iPad") }
+        // The sidebar may start open or closed: where there is one, the other state is checked too.
+        let sidebar = app.buttons.matching(NSPredicate(format: "identifier ==[c] 'ToggleSidebar'")).firstMatch
+        if sidebar.exists {
+            sidebar.tap()
+            sidebar.waitUntilStill()
+            for name in names { try assertWhole(name, in: app, "tabs of the iPad, the sidebar toggled") }
+        }
         app.buttons["Каталог"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Каталог"].waitForExistence(timeout: 5))
     }
