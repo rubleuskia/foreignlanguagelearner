@@ -54,7 +54,7 @@ final class ActivityDashboardFlowTests: XCTestCase {
 
     @MainActor func testRussianDashboardAtAccessibilityTextSize() {
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--activity-fixture", "--test-russian-ui",
+        app.launchArguments = ["--uitesting", "--activity-fixture", "--test-russian-ui", "--reset-interface-language",
                                "--reset-interface-language", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         app.waitForLibraryStartup()

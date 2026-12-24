@@ -6,7 +6,7 @@ final class LargeTextPracticeFlowTests: XCTestCase {
     @MainActor private func launch(_ fixtures: String...) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--learning-ux-fixture", "--test-russian-ui",
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture", "--test-russian-ui", "--reset-interface-language",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + fixtures
         app.launch()
         app.buttons["Словарь"].firstMatch.tap()
