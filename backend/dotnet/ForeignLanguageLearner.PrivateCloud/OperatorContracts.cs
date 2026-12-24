@@ -183,7 +183,9 @@ internal sealed record OperatorSubmission(
     [property: JsonPropertyName("kind")] string Kind,
     [property: JsonPropertyName("payload")] JsonElement Payload);
 
-/// <summary>OpenAI credential secret.</summary>
+/// <summary>The answer of the daily model check: whether every configured model is available to its key.</summary>
+internal sealed record ModelCheckResult([property: JsonPropertyName("passed")] bool Passed);
+
 internal sealed record ModelCompletedLog
 {
     [JsonPropertyName("event")] public string Event { get; init; } = "model_completed";

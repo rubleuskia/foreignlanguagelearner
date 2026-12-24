@@ -21,6 +21,32 @@ internal static class CloudResources
         }).AddAlarmAction(new SnsAction(topic));
 
     /// <summary>
+    /// Alarms on the metrics of the daily model check: two warnings before an announced shutdown, and silence of the check itself. The
+    /// window of two days keeps an alarm raised between daily runs, so each sends one message and not one a day.
+    /// </summary>
+    public static void ModelCheckAlarms(Construct scope, string service, ITopic topic)
+    {
+        Watch("ModelRetiringAlarm", "ModelDaysLeft", "Minimum", 90, ComparisonOperator.LESS_THAN_OR_EQUAL_TO_THRESHOLD, TreatMissingData.NOT_BREACHING, 1,
+            "OpenAI shuts a configured model down within 90 days: choose its replacement. The model and the date are in the ModelCheck log.");
+        Watch("ModelRetiringSoonAlarm", "ModelDaysLeft", "Minimum", 30, ComparisonOperator.LESS_THAN_OR_EQUAL_TO_THRESHOLD, TreatMissingData.NOT_BREACHING, 1,
+            "OpenAI shuts a configured model down within 30 days: deploy its replacement now. The model and the date are in the ModelCheck log.");
+        Watch("ModelCheckSilentAlarm", "ModelCheckPassed", "Sum", 1, ComparisonOperator.LESS_THAN_THRESHOLD, TreatMissingData.BREACHING, 2,
+            "The daily check of the OpenAI models has not passed for two days: it does not run, or a key or a model fails. See the ModelCheck log.");
+
+        void Watch(string id, string metric, string statistic, int threshold, ComparisonOperator comparison, TreatMissingData missing, int breaching,
+            string description) => new Alarm(scope, id, new AlarmProps
+            {
+                Metric = new Metric(new MetricProps
+                {
+                    Namespace = "FLL/Inference", MetricName = metric, DimensionsMap = new Dictionary<string, string> { ["Service"] = service },
+                    Statistic = statistic, Period = Duration.Days(1),
+                }),
+                Threshold = threshold, EvaluationPeriods = 2, DatapointsToAlarm = breaching, ComparisonOperator = comparison,
+                TreatMissingData = missing, AlarmDescription = description,
+            }).AddAlarmAction(new SnsAction(topic));
+    }
+
+    /// <summary>
     /// Alarms on the model provider metrics that <c>InferenceTelemetry</c> writes as embedded metrics (namespace <c>FLL/Inference</c>,
     /// dimension <c>Service</c> = <paramref name="service"/>): a revoked key, an exhausted budget or a retired model on any attempt,
     /// sustained rate limiting, every request answered by the fallback key, and every failure of the fallback itself.

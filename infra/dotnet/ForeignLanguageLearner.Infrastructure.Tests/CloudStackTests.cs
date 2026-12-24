@@ -40,7 +40,7 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/listening-choices" });
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/sentence-questions" });
         var providerAlarms = OfType(Resources(foundation), "AWS::CloudWatch::Alarm").Where(alarm => alarm["Namespace"]?.ToString() == "FLL/Inference").ToArray();
-        Assert.Equal(7, providerAlarms.Length);
+        Assert.Equal(10, providerAlarms.Length);
         Assert.All(providerAlarms, alarm => Assert.Contains(alarm["Dimensions"]!.AsArray(),
             dimension => dimension!["Name"]!.ToString() == "Service" && dimension["Value"]!.ToString() == "operator"));
         Assert.Contains(providerAlarms, alarm => alarm["MetricName"]!.ToString() == "FallbackServed");
@@ -73,7 +73,17 @@ public sealed class CloudStackTests
             client["RefreshTokenValidity"]!.GetValue<int>()));
         Assert.Equal(("minutes", "minutes", "minutes"), (client["TokenValidityUnits"]!["AccessToken"]!.ToString(),
             client["TokenValidityUnits"]!["IdToken"]!.ToString(), client["TokenValidityUnits"]!["RefreshToken"]!.ToString()));
-        var api =Assert.Single(OfType(baseResources, "AWS::Lambda::Function"));
+        var api = Assert.Single(OfType(baseResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "Operator");
+        // The daily model check: reads only the provider secret, warns before a shutdown and when it stops passing.
+        var check = Assert.Single(OfType(baseResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "ModelCheck");
+        Assert.Equal((OpenAi, "gpt-6-luna"), (check["Environment"]!["Variables"]!["OPENAI_SECRET_ARN"]!.ToString(), check["Environment"]!["Variables"]!["TRIAL_MODEL"]!.ToString()));
+        Assert.All(PolicyFor(baseResources, check)["PolicyDocument"]!["Statement"]!.AsArray(), statement => Assert.Equal(OpenAi, statement!["Resource"]!.ToString()));
+        Assert.Equal("cron(0 6 * * ? *)", Assert.Single(OfType(baseResources, "AWS::Events::Rule"))["ScheduleExpression"]!.ToString());
+        Assert.Equal([90, 30], providerAlarms.Where(alarm => alarm["MetricName"]!.ToString() == "ModelDaysLeft")
+            .Select(alarm => alarm["Threshold"]!.GetValue<int>()).OrderDescending());
+        var silent = Assert.Single(providerAlarms, alarm => alarm["MetricName"]!.ToString() == "ModelCheckPassed");
+        Assert.Equal(("breaching", 2), (silent["TreatMissingData"]!.ToString(), silent["DatapointsToAlarm"]!.GetValue<int>()));
+        Assert.All(providerAlarms, alarm => Assert.NotEmpty(alarm["AlarmActions"]!.AsArray()));
         Assert.Equal("Operator", api["Handler"]!.ToString());
         Assert.Equal("provided.al2023", api["Runtime"]!.ToString());
         foreach (var name in new[] { "BookApi", "BookDispatch", "BookScale" })
@@ -206,7 +216,7 @@ public sealed class CloudStackTests
         Assert.Null(Options(("appleEnvironments", "Sandbox")).Apple);
         var resources = Resources(Template.FromStack(Stack("Sale", Options(("appleApiSecretArn", secret),
             ("appleEnvironments", "Production,Sandbox"), ("appleAppId", "1234567890")))));
-        var handler = Assert.Single(OfType(resources, "AWS::Lambda::Function"));
+        var handler = Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "Operator");
         var environment = handler["Environment"]!["Variables"]!;
         Assert.Equal((secret, "Production,Sandbox", "1234567890"), (environment["APPLE_API_SECRET_ARN"]!.ToString(),
             environment["APPLE_ENVIRONMENTS"]!.ToString(), environment["APPLE_APP_ID"]!.ToString()));
@@ -230,7 +240,7 @@ public sealed class CloudStackTests
 
         Assert.Null(Options(("googlePlayPushAccount", push)).GooglePlay);
         var resources = Resources(Template.FromStack(Stack("Sale", Options(("googlePlaySecretArn", secret), ("googlePlayPushAccount", push)))));
-        var handler = Assert.Single(OfType(resources, "AWS::Lambda::Function"));
+        var handler = Assert.Single(OfType(resources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "Operator");
         var environment = handler["Environment"]!["Variables"]!;
         Assert.Equal((secret, push, "com.rubleuskia.foreignlanguagelearner", "premium"), (environment["GOOGLE_SERVICE_ACCOUNT_SECRET_ARN"]!.ToString(),
             environment["GOOGLE_PUSH_SERVICE_ACCOUNT"]!.ToString(), environment["GOOGLE_PACKAGE_NAME"]!.ToString(), environment["GOOGLE_PRODUCTS"]!.ToString()));
