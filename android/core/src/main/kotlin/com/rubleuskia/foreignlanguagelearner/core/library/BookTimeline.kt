@@ -1,6 +1,13 @@
 package com.rubleuskia.foreignlanguagelearner.core.library
 
-class BookTimelineException(val error: BookTimeline.TimelineError) : Exception(error.message)
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+
+class BookTimelineException(val error: BookTimeline.TimelineError) :
+    Exception(error.text.toString()),
+    LocalizableFailure {
+    override val text: LocalizableMessage get() = error.text
+}
 
 /** The global playback scale of a multi-track book: half-open track intervals, exact total. */
 class BookTimeline private constructor(
@@ -11,11 +18,12 @@ class BookTimeline private constructor(
 ) {
     data class Location(val index: Int, val trackID: String, val localTime: Double)
 
-    sealed class TimelineError(val message: String) {
-        data object NoTracks : TimelineError("A book must contain at least one track.")
-        data class InvalidDuration(val trackID: String) : TimelineError("Track $trackID has an invalid duration.")
-        data object InvalidTotal : TimelineError("The combined book duration is invalid.")
-        data object InvalidTime : TimelineError("Playback time must be finite.")
+    sealed class TimelineError(val text: LocalizableMessage) {
+        data object NoTracks : TimelineError(LocalizableMessage("A book must contain at least one track."))
+        data class InvalidDuration(val trackID: String) :
+            TimelineError(LocalizableMessage("Track %@ has an invalid duration.", trackID))
+        data object InvalidTotal : TimelineError(LocalizableMessage("The combined book duration is invalid."))
+        data object InvalidTime : TimelineError(LocalizableMessage("Playback time must be finite."))
     }
 
     fun location(seconds: Double): Location {

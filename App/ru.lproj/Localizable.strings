@@ -438,6 +438,10 @@
 "File has no audio track: %@" = "В файле нет звуковой дорожки: %@";
 "Audio file exceeds 2 GiB: %@" = "Аудиофайл больше 2 ГиБ: %@";
 "Combined duration is invalid." = "Неверная общая длительность дорожек.";
+"A book must contain at least one track." = "В книге должна быть хотя бы одна дорожка.";
+"Track %@ has an invalid duration." = "У дорожки %@ неверная длительность.";
+"The combined book duration is invalid." = "Неверная общая длительность книги.";
+"Playback time must be finite." = "Неверное место в аудио.";
 "ZIP must be nonempty and no larger than 4 GiB." = "ZIP должен быть непустым и не больше 4 ГиБ.";
 "ZIP contains more than 1,000 entries." = "В ZIP больше 1000 файлов.";
 "Raw ZIP must contain 1–100 supported audio files." = "В ZIP без манифеста должно быть от 1 до 100 аудиофайлов поддерживаемых форматов.";

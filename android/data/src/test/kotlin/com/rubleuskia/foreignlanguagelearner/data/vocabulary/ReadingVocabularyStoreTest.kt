@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.vocabulary
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -61,7 +62,7 @@ class ReadingVocabularyStoreTest {
         )
         database.learningItems().upsert(item)
         store.start()
-        assertTrue(store.state.value.errorMessage, store.ready)
+        assertTrue(store.state.value.errorMessage.toString(), store.ready)
         assertEquals(setOf("kot", "śpi"), store.forms("pl"))
         assertEquals(1, database.learningItems().get(item.id)?.readingVocabularyMigrationVersion)
         assertEquals(1, database.readingVocabulary().batchCount())
@@ -128,5 +129,26 @@ class ReadingVocabularyStoreTest {
         } catch (error: kotlinx.coroutines.TimeoutCancellationException) {
             throw AssertionError("$what did not happen: ${store.state.value}", error)
         }
+    }
+
+    /** R3-PAR-05: English glue around the title and the reason could not be translated. */
+    @Test fun aFailedMigrationNamesTheBookAndTheReasonApart() = runTest {
+        val item = LearningItemEntity(
+            id = UUID.randomUUID(),
+            title = "Lalka",
+            mediaKind = "text",
+            mediaFilename = "",
+            transcriptFilename = "missing.txt",
+            duration = 0.0,
+            sourceLanguageCode = "?",
+            segments = listOf(TranscriptSegment(0.0, 10.0, "Kot śpi")),
+            isBookCompleted = true,
+        )
+        database.learningItems().upsert(item)
+        store.start()
+        val message = checkNotNull(store.state.value.errorMessage)
+        assertEquals("Could not update reading vocabulary for %@: %@", message.key)
+        assertEquals(listOf("Lalka"), message.arguments)
+        assertEquals(LocalizableMessage(ReadingVocabularyError.INVALID_LANGUAGE.message), message.reason)
     }
 }

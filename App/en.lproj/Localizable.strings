@@ -389,6 +389,10 @@
 "File has no audio track: %@" = "File has no audio track: %@";
 "Audio file exceeds 2 GiB: %@" = "Audio file exceeds 2 GiB: %@";
 "Combined duration is invalid." = "Combined duration is invalid.";
+"A book must contain at least one track." = "A book must contain at least one track.";
+"Track %@ has an invalid duration." = "Track %@ has an invalid duration.";
+"The combined book duration is invalid." = "The combined book duration is invalid.";
+"Playback time must be finite." = "Playback time must be finite.";
 "ZIP must be nonempty and no larger than 4 GiB." = "ZIP must be nonempty and no larger than 4 GiB.";
 "ZIP contains more than 1,000 entries." = "ZIP contains more than 1,000 entries.";
 "Raw ZIP must contain 1–100 supported audio files." = "Raw ZIP must contain 1–100 supported audio files.";
