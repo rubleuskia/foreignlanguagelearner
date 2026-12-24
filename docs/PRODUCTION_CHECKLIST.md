@@ -71,7 +71,7 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 
 ## Premium purchases
 
-The code is written and tested with stubs only (2026-12-23). Until these steps are done the app says Premium is not on sale.
+The owner decided on 2026-12-24 that the first release sells Premium. The code is written and tested with stubs only (2026-12-23). Until these steps are done the app says Premium is not on sale.
 See [purchases](PURCHASES.md).
 
 - [ ] **Sign the Paid Applications Agreement, add bank and tax data, and apply for the Small Business Program** in App Store
@@ -166,7 +166,7 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
       explanations) reach the backend over TLS, and signing in gives the Google account identity to the Cognito pool
       ([accounts](ACCOUNTS.md)). No analytics, no advertising ID. Same privacy policy as iOS.
 - [ ] **Complete the content rating questionnaire (IARC)** in Play Console → App content: no user-generated content
-      shared with others, digital purchases (Premium); the YouTube import shows third-party web content in a `WebView`. Why: an
+      shared with others, digital purchases (Premium), no web browser in the app. Why: an
       unrated app cannot be published, and the rating decides the countries.
 - [ ] Decide on ML Kit: devices without Google Play services get no on-device translation
       (`docs/ANDROID_IMPLEMENTATION_PLAN.md`, 4.1); state it in the listing or ship an alternative.

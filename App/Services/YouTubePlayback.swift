@@ -75,7 +75,7 @@ struct YouTubePlayerView: UIViewRepresentable {
         view.scrollView.isScrollEnabled = false
         playback.webView = view
         // Only validated IDs and numeric positions are interpolated into the player document.
-        guard YouTubeImport.videoID(from: "https://www.youtube.com/watch?v=\(videoID)") == videoID else { return view }
+        guard YouTubeLink.videoID(from: "https://www.youtube.com/watch?v=\(videoID)") == videoID else { return view }
         let initial = start.isFinite ? min(86_400, max(0, start)) : 0
         view.loadHTMLString("""
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">

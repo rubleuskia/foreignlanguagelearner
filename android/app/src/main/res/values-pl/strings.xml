@@ -127,7 +127,6 @@
     <string name="by_ear">Ze słuchu</string>
     <string name="cancel">Anuluj</string>
     <string name="captured_moment">Zgłaszany moment</string>
-    <string name="captured_subtitles">Pobrane napisy: %1$s</string>
     <string name="cards_need_a_ready_russian_translation_and_an_expired">Fiszki wymagają gotowego rosyjskiego tłumaczenia, a przerwa przed powtórką musi minąć. Pozostały czas widać w słowniku.</string>
     <string name="catalog">Katalog</string>
     <string name="catalog_books">Książki z katalogu</string>
@@ -164,8 +163,6 @@
     <string name="choose_audio_or_an_audiobook_zip">Wybierz audio lub ZIP z audiobookiem.</string>
     <string name="choose_audio_or_audio_zip">Wybierz audio lub ZIP ze ścieżkami</string>
     <string name="choose_audio_or_video">Wybierz audio lub wideo</string>
-    <string name="choose_different_subtitles">Wybierz inne napisy</string>
-    <string name="choose_different_subtitles_to_change_their_language">Wybierz inne napisy, aby zmienić ich język.</string>
     <string name="choose_english_french_spanish_german_italian_or_polish_as">Jako język książki wybierz angielski, francuski, hiszpański, niemiecki, włoski lub polski.</string>
     <string name="choose_mp3_m4a_or_wav_files">Wybierz pliki MP3, M4A lub WAV.</string>
     <string name="choose_mp3_m4a_wav_or_an_audio_zip">Wybierz plik MP3, M4A, WAV lub ZIP z audio.</string>
@@ -241,7 +238,6 @@
     <string name="could_not_download_the_book_please_try_again">Nie udało się pobrać książki. Spróbuj ponownie.</string>
     <string name="could_not_download_the_synchronized_book">Nie udało się pobrać zsynchronizowanej książki.</string>
     <string name="could_not_export_logs">Nie udało się wyeksportować logów</string>
-    <string name="could_not_load_subtitles_play_the_video_enable_subtitles">Nie udało się wczytać napisów. Uruchom wideo, włącz napisy i spróbuj ponownie.</string>
     <string name="could_not_mark_read">Nie udało się oznaczyć jako przeczytane</string>
     <string name="could_not_open_the_library">Nie udało się otworzyć biblioteki</string>
     <string name="could_not_prepare_cover_image">Nie udało się przygotować okładki.</string>
@@ -287,7 +283,6 @@
     <string name="d_reading_words_will_be_skipped_this_mode_updates">Słowa z czytania (%1$d) zostaną pominięte. Ten tryb aktualizuje tylko tłumaczenia.</string>
     <string name="d_ready_d_new">Gotowe: %1$d · nowe: %2$d · %3$s</string>
     <string name="d_ready_to_repeat">Gotowe do powtórki: %1$d</string>
-    <string name="d_subtitle_segments">Fragmentów napisów: %1$d</string>
     <string name="d_tracks_d_min">Ścieżki: %1$d · %2$d min · %3$s</string>
     <string name="d_unique_words">Unikalne słowa: %1$d</string>
     <string name="d_unrelated_files_will_be_ignored">Pominięte niepowiązane pliki: %1$d.</string>
@@ -339,7 +334,6 @@
     <string name="end_s">Koniec: %1$s s</string>
     <string name="english">English</string>
     <string name="enter_a_non_negative_number_of_hours_for_each_level">Podaj nieujemną liczbę godzin dla każdego poziomu.</string>
-    <string name="enter_a_valid_https_youtube_video_link">Wpisz poprawny link HTTPS do wideo YouTube.</string>
     <string name="enter_a_valid_source_language_tag">Podaj prawidłowy kod języka książki.</string>
     <string name="enter_my_own">Wpisz własne</string>
     <string name="entries_to_restore">Wpisy do przywrócenia</string>
@@ -375,7 +369,6 @@
     <string name="generate_context_translation">Przetłumacz w kontekście</string>
     <string name="generating_context_translation">Tłumaczenie w kontekście…</string>
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Otrzymaj tłumaczenie uwzględniające otaczający tekst, z objaśnieniami gramatycznymi.</string>
-    <string name="get_subtitles">Pobierz napisy</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Globalne ustawienia nowych rund. Ustaw 0, aby wyłączyć przerwę dla poziomu. Zmiany zaczną obowiązywać po zapisaniu przerw.</string>
     <string name="google_account">Konto Google</string>
     <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Logowanie przez Google jest chwilowo niedostępne. Spróbuj ponownie.</string>
@@ -403,7 +396,6 @@
     <string name="import_preview">Podgląd importu</string>
     <string name="import_requests">Zgłoszenia importu</string>
     <string name="import_the_same_books_on_this_phone_first_then_import_this">Najpierw zaimportuj te same książki na to urządzenie, a potem zaimportuj tę kopię. Książki są dopasowywane po tekście i układzie audio, nawet jeśli zmienił się tytuł.</string>
-    <string name="import_youtube">Import z YouTube</string>
     <string name="importing">Importowanie…</string>
     <string name="in">za %1$s</string>
     <string name="in_dictionary">W słowniku</string>
@@ -548,7 +540,6 @@
     <string name="no_surrounding_sentence_is_available_for_this_entry">Brak zdania z kontekstem dla tego wpisu.</string>
     <string name="no_synchronization_you_can_read_and_listen_independently">Brak synchronizacji. Możesz czytać i słuchać osobno, a synchronizację dodać później.</string>
     <string name="no_text_is_attached_to_this_selection_completion_will_be">Do wybranej części nie dołączono tekstu. Przeczytanie zostanie zapisane bez nowych przerobionych słów. Dodanie tekstu później nie oznaczy go jako przeczytanego. Tej czynności nie można cofnąć; język książki zostanie zablokowany.</string>
-    <string name="no_timed_subtitles_were_found_enable_subtitles_and_try_again">Nie znaleziono napisów ze znacznikami czasu. Włącz napisy i spróbuj ponownie.</string>
     <string name="no_timed_transcript_for_this_track">Brak zsynchronizowanej transkrypcji dla tej ścieżki</string>
     <string name="no_translation_yet">Brak tłumaczenia</string>
     <string name="no_word_timings">Brak czasów słów</string>
@@ -575,9 +566,6 @@
     <string name="open_the_book">Otwórz książkę</string>
     <string name="open_the_library">Otwórz bibliotekę</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Otwórz listę rozdziałów, aby przejść do innego. Ukończone rozdziały są oznaczone.</string>
-    <string name="open_the_original_youtube_video_to_replace_its_subtitles">Aby zastąpić napisy, otwórz oryginalne wideo YouTube.</string>
-    <string name="open_video">Otwórz wideo</string>
-    <string name="open_youtube">Otwórz YouTube</string>
     <string name="opens_on_the_exam_website">Otwiera się na stronie egzaminów.</string>
     <string name="ordinary_translation_into_russian_uses_apple_language_packs">Zwykłe tłumaczenie na rosyjski korzysta z pakietów językowych Apple. Pierwsze żądanie może wymagać ich pobrania. Analiza kontekstu w chmurze jest opcjonalna, wymaga zalogowania na konto i przesyła zaznaczoną frazę z ograniczonym kontekstem przez nasz serwer do OpenAI.</string>
     <string name="ordinary_word_translation_into_russian_works_offline_with">Zwykłe tłumaczenie słów na rosyjski wykonuje Apple Translate bez internetu. Przy pierwszej potrzebie iOS zaproponuje pobranie języka; można go też dodać ręcznie: Ustawienia iOS → Aplikacje → Tłumacz → Pobrane języki.</string>
@@ -596,7 +584,6 @@
     <string name="partly_synchronized">Częściowo zsynchronizowano</string>
     <string name="parts">Części</string>
     <string name="parts_share_the_imported_media_file_splitting_requires_a">Części korzystają z jednego zaimportowanego pliku multimedialnego. Podział wymaga transkrypcji SRT lub WebVTT ze znacznikami czasu.</string>
-    <string name="paste_youtube_link">Wklej link do YouTube</string>
     <string name="pause">Pauza</string>
     <string name="pause_context">Wstrzymaj kontekst</string>
     <string name="pause_phrase">Wstrzymaj frazę</string>
@@ -630,8 +617,6 @@
     <string name="play_phrase">Odtwórz frazę</string>
     <string name="play_preview">Odsłuchaj</string>
     <string name="play_selected_word">Odtwórz wybrane słowo</string>
-    <string name="play_the_video_and_enable_subtitles_in_the_desired_language">Uruchom wideo, włącz napisy w wybranym języku i stuknij „Pobierz napisy”.</string>
-    <string name="play_the_video_enable_subtitles_in_the_desired_language">Uruchom wideo, włącz napisy w wybranym języku i spróbuj ponownie.</string>
     <string name="play_whole_phrase">Odtwórz całą frazę</string>
     <string name="playback_error">Błąd odtwarzania</string>
     <string name="playback_position">Pozycja odtwarzania</string>
@@ -715,7 +700,6 @@
     <string name="replace_audio">Zastąp audio</string>
     <string name="replace_existing_files">Zastąpić istniejące pliki?</string>
     <string name="replace_saved_translation">Zastąpić zapisane tłumaczenie?</string>
-    <string name="replace_subtitles">Zastąp napisy</string>
     <string name="replace_text">Zastąp tekst</string>
     <string name="replace_token">Zastąp token</string>
     <string name="report_a_sync_issue">Zgłoś problem z synchronizacją</string>
@@ -904,7 +888,7 @@
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">Dostawca mógł już przetworzyć to zapytanie. Nie zostanie ono wysłane ponownie automatycznie. Zapytanie nie zostało odliczone od limitu.</string>
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Zakup jest opłacony, ale jeszcze niepotwierdzony. Nie zapłacisz ponownie: sprawdź jeszcze raz za minutę.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Zakup czeka na zatwierdzenie. Premium włączy się po zatwierdzeniu.</string>
-    <string name="the_reader_dictionary_practice_youtube_videos_and_on_device">Czytanie, słownik, powtórki, filmy z YouTube i tłumaczenie na urządzeniu są bez ograniczeń.</string>
+    <string name="the_reader_dictionary_practice_and_on_device_translation">Czytanie, słownik, powtórki i tłumaczenie na urządzeniu są bez limitów.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">Zgłoszenie zawiera książkę i rozdział, tę pozycję, sąsiednie wiersze i czasy słów, prędkość odtwarzania oraz wersje aplikacji i urządzenia.</string>
     <string name="the_report_was_not_sent_d_please_try_again">Nie wysłano zgłoszenia (%1$d). Spróbuj ponownie.</string>
     <string name="the_request_changed_refresh_its_status">Zadanie się zmieniło. Odśwież jego status.</string>
@@ -923,7 +907,6 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Przesyłanie nie zostało ukończone. Prześlij pliki ponownie.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Przesłany plik nie przeszedł weryfikacji. Prześlij go ponownie.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Przesłane pliki są uszkodzone. Wybierz je ponownie.</string>
-    <string name="the_video_streams_from_youtube_the_transcript_is_saved_on">Wideo jest odtwarzane z YouTube. Tekst jest zapisywany na tym urządzeniu. Do oglądania potrzebny jest internet.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.</string>
     <string name="thinking">Myślę…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.</string>
@@ -944,15 +927,12 @@
     <string name="this_round">Ta runda</string>
     <string name="this_sentence_is_too_long_for_automatic_translation">To zdanie jest za długie do automatycznego tłumaczenia.</string>
     <string name="this_subscription_was_bought_for_another_account_sign_in">Tę subskrypcję kupiono dla innego konta. Zaloguj się na nie, aby z niej korzystać.</string>
-    <string name="this_subtitle_language_is_not_supported_choose_another">Ten język napisów nie jest obsługiwany. Wybierz inny język w YouTube.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">Ta transkrypcja nie ma znaczników czasu. Możesz czytać i zapisywać frazy; synchronizacja z audio wymaga SRT lub WebVTT.</string>
-    <string name="this_video_has_no_available_subtitles_or_is_a_live_video">To wideo nie ma dostępnych napisów lub jest transmisją na żywo. Wybierz nagrane wideo z napisami.</string>
     <string name="time_includes_an_open_reader_in_the_foreground_and_actual">Czas obejmuje otwarty ekran czytania oraz odtwarzanie audio w tle. Jednoczesne czytanie i słuchanie liczy się raz.</string>
     <string name="time_with_books">Czas z książką</string>
     <string name="tips_reset_enable_show_tips_to_see_them_again">Zresetowano wskazówki. Włącz ich pokazywanie, aby znów je zobaczyć.</string>
     <string name="tips_will_appear_next_time_you_open_the_relevant_screens">Wskazówki pojawią się przy następnym otwarciu odpowiednich ekranów.</string>
     <string name="title">Tytuł</string>
-    <string name="to_change_the_language_choose_subtitles_in_the_youtube">Aby zmienić język, wybierz napisy w odtwarzaczu YouTube i pobierz je ponownie.</string>
     <string name="to_repeat">do powtórki</string>
     <string name="to_repeat_d">Do powtórki: %1$d</string>
     <string name="today">Dzisiaj</string>
@@ -1006,7 +986,6 @@
     <string name="unsupported_library_backup_format_or_version">Nieobsługiwany format lub wersja kopii zapasowej biblioteki.</string>
     <string name="update_book">Zaktualizuj książkę</string>
     <string name="update_phrase_audio">Zaktualizuj audio frazy</string>
-    <string name="update_subtitles">Zaktualizuj napisy</string>
     <string name="update_synchronization">Zaktualizuj synchronizację</string>
     <string name="update_translations_only">Tylko aktualizuj tłumaczenia</string>
     <string name="updated">Zaktualizowano: %1$s</string>
@@ -1050,7 +1029,6 @@
     <string name="wrong">Źle</string>
     <string name="wrong_attempts">Błędne odpowiedzi</string>
     <string name="wrong_attempts_d">Błędne odpowiedzi: %1$d</string>
-    <string name="you_can_also_open_a_video_in_safari_enable_subtitles_and">Możesz też otworzyć wideo w Safari, włączyć napisy i udostępnić je do Language Learner.</string>
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">Dodano już wszystkie darmowe książki z katalogu. Usunięcie książki nie zwalnia miejsca.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">Dodano już wszystkie darmowe własne książki. Usunięcie książki nie zwalnia miejsca.</string>
@@ -1073,9 +1051,7 @@
     <string name="your_synchronized_books">Twoje zsynchronizowane książki</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">Działania YouTube</string>
-    <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube nie zwrócił napisów. Włącz napisy i spróbuj ponownie.</string>
     <string name="youtube_synchronized">YouTube · Zsynchronizowano</string>
-    <string name="youtube_video">Wideo YouTube</string>
     <string name="zip_tracks_are_joined_in_filename_order_1_2_10_use_matching">Ścieżki z ZIP są łączone według nazw plików (1, 2, 10). Audio musi w pełni odpowiadać tekstowi.</string>
     <string name="zoom_to_phrase">Przybliż frazę</string>
 </resources>

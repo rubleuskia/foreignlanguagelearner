@@ -59,7 +59,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionExplanationSheet
 
 /**
  * `YouTubeReaderView`: the iframe player, the hints for a blocked autoplay or a player error, the play/pause and
- * ±10 s bar with the resource menu, and the vertical transcript following the active cue. Selecting pauses the
+ * ±10 s bar, and the vertical transcript following the active cue. Selecting pauses the
  * video; the dock's dictionary buttons go through the view model's `ReaderSelectionActions`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,16 +86,6 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
             navigationIcon = {
                 IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.testTag("nav.back")) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                }
-            },
-            actions = {
-                current?.item?.let { item ->
-                    YouTubeResourceMenu(
-                        onUpdateSubtitles = {
-                            viewModel.leave()
-                            navController.navigate(Route.YouTubeImport(replacingItemID = item.id.toString()))
-                        },
-                    )
                 }
             },
         )

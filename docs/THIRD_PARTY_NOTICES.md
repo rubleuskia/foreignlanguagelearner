@@ -31,7 +31,7 @@ License 2.0 unless noted; test and build tooling is listed separately and is not
 | Dagger Hilt (`hilt-android`) and AndroidX Hilt Navigation Compose | 2.57.2 / 1.2.0 | dependency injection, the per-profile component | Apache-2.0 |
 
 The Android app also contains, copied at build time from this repository, the six bundled covers
-(`App/Resources/Covers`, original illustrations), `Shared/YouTubeCapture.js` and the iOS key map of
+(`App/Resources/Covers`, original illustrations) and the iOS key map of
 `tools/android-strings`; none of these is third-party.
 
 Apache License 2.0 text: <https://www.apache.org/licenses/LICENSE-2.0>. The Kotlin and AndroidX distributions carry

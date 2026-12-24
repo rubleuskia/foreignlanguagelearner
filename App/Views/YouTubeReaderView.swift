@@ -42,7 +42,7 @@ struct YouTubeReaderView: View {
         .toolbar {
             ReaderDisplayMenu()
             ReadingActionsMenu(item: item, chapterScope: nil)
-            YouTubeResourceMenu(item: item, beforeUpdate: { save(); playback.pause() })
+            YouTubeResourceMenu(item: item)
         }
         .readingActivity(language: item.sourceLanguageCode, isPlaying: { playback.isPlaying })
         .safeAreaInset(edge: .bottom) {

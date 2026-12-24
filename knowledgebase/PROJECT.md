@@ -141,17 +141,9 @@ not changed the live Polish pilot. See [workflow and boundaries](../docs/CLOUD_B
 
 ## YouTube learning material
 
-Import captioned YouTube videos through the library's + menu or Safari Share Extension.
-The in-app importer supports pasted links or browsing/searching from the YouTube homepage.
-New imports save the video thumbnail locally as cover art and display a YouTube badge.
-YouTube actions retain/open the source link and recapture a different caption language in
-the same item. The reader persists video progress and requests autoplay from the saved time.
-Review the source language, retain timed captions locally, and watch the online embedded
-video above the native transcript with cue highlighting, translation and dictionary capture.
-Enable the desired captions on the video before capture. This best-effort integration does
-not download media or provide offline phrase audio/word-level timing. Safari handoff requires
-App Group provisioning in paid-team Release; Personal Team device Debug uses URL import.
-See [YouTube import](../docs/YOUTUBE_IMPORT.md).
+Neither app can add YouTube videos: the import was withdrawn before the first release because it broke YouTube's rules. Videos saved by
+earlier development builds stay in the library and open in the embedded player above the native transcript. See
+[YouTube videos](../docs/YOUTUBE_IMPORT.md) for the reasons and the conditions for a return.
 
 ## Curated audiobook library (2026-11-11)
 
@@ -267,13 +259,12 @@ backup, the `index-v1.sqlite` schema), the profile folder layout, the backend ro
 Cognito client and callback `fll://operator/callback` with the same Google account, the user-visible strings
 (generated from the iOS localizations, plural forms included, by `tools/android-strings/`, so iOS stays the single source
 of text), the six
-bundled covers and `Shared/YouTubeCapture.js` (copied at build time), the free built-in book and the tour, the same
+bundled covers (copied at build time), the free built-in book and the tour, the same
 three interface languages with Russian by default, and the same hidden Exams domain (no Exams tab).
 
 Different by design (`DECISIONS.md`, plan section 4): ML Kit on-device translation instead of Apple Translation,
 with explicit model downloads; the sign-in in a Chrome Custom Tab, which is not ephemeral, so "Switch Google account"
-goes through Cognito's logout URL; YouTube import through the share intent and a `WebView` bridge instead of the
-Share Extension; Material 3 instead of Liquid Glass; Room instead of SwiftData; no Sign in with Apple; devices
+goes through Cognito's logout URL; Material 3 instead of Liquid Glass; Room instead of SwiftData; no Sign in with Apple; devices
 without Google Play services get no on-device translation and cannot buy Premium. Google Play is replaced by a stand-in only in
 the Debug source set and tests.
 

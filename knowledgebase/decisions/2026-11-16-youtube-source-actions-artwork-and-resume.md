@@ -1,7 +1,8 @@
 ---
 title: "YouTube source actions, artwork and resume"
 date: 2026-11-16
-status: accepted
+status: superseded
+superseded_by: 2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md
 ---
 
 # YouTube source actions, artwork and resume
