@@ -50,6 +50,18 @@ class PagedTranscriptFollowTest {
         finishAndAssertLastPage()
     }
 
+    /** A reopened chapter: the audio stands in its middle and nothing changes after the first pagination. */
+    @Test
+    fun aChapterOpenedAwayFromItsStartShowsTheTextOfTheAudiosPage() {
+        cue = text.cues.size / 2
+        setContent()
+        compose.waitUntil(LAYOUT_TIMEOUT_MILLIS) { pagesExist() }
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("reader.transcript")
+            .filterToOne(hasText("Phrase ${text.cues.size / 2}:", substring = true))
+            .assertIsDisplayed()
+    }
+
     private fun setContent() {
         compose.setContent {
             MaterialTheme {

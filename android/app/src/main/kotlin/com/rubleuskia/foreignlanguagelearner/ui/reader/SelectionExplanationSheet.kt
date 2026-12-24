@@ -139,7 +139,7 @@ internal fun SelectionExplanationContent(
             Button(
                 onClick = callbacks.onSave,
                 enabled = !state.saved,
-                modifier = Modifier.weight(1f).testTag("preview.add"),
+                modifier = Modifier.weight(1f).testTag("preview.add-to-dictionary"),
             ) {
                 Text(stringResource(if (state.saved) R.string.added_to_dictionary else R.string.add_to_dictionary))
             }

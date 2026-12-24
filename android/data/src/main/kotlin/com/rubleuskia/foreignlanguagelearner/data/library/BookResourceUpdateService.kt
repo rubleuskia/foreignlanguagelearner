@@ -183,6 +183,7 @@ class BookResourceUpdateService(
                                 wordTimingsFilename = null,
                                 alignmentStatus = TrackAlignmentStatus.UNTIMED,
                                 isCompleted = false,
+                                readingCharacterOffset = null,
                             )
                         },
                     )
@@ -235,6 +236,7 @@ class BookResourceUpdateService(
                             subtitleFilename = incoming.subtitleFilename?.let(::path),
                             wordTimingsFilename = incoming.wordTimingsFilename?.let(::path),
                             alignmentStatus = incoming.alignmentStatus,
+                            readingCharacterOffset = null,
                         )
                     }
                     updated = updated.copy(tracks = tracks)

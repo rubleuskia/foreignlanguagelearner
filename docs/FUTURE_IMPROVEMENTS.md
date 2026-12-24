@@ -85,9 +85,6 @@ listed side by side in `android/README.md`; the instrumented suite runs on every
   "Try again" after a failure, lets a guest reach the form, and imports the result straight into the library; iOS takes up to 500 audio
   files, starts on one button, retries with a new key, sends a guest to sign in and imports through the review screen with the
   `personal_book_id`. Bringing Android to the iOS flow is a rewrite of `ui/cloud/*` and `CloudAlignmentModel.kt`, not a fix.
-- **Android: the reader's manual page in a synchronized chapter.** iOS saves the page the reader turned to in each chapter
-  (`LearningTrack.readingCharacterOffset`) and restores it; Android restores the page of the saved audio position only
-  (`ReaderViewModel.onReadingOffsetChanged` ignores track mode). Same model, same restore rule on both platforms.
 - **Legacy import (`ImportItemView`) ends without "Book added".** An SRT/VTT import closes the sheet silently; the wizard says "Book added"
   with "Start reading". Either give the legacy screen the same result step or fold its remaining use into the wizard.
 

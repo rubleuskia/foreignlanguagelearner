@@ -84,6 +84,10 @@ class TranscriptTests {
         assertNull(document.activeSegment(2.0))
         assertEquals(1, document.activeSegment(3.2))
         assertNull(document.activeSegment(4.5))
+        assertNull(document.startedSegment(0.0))
+        assertEquals(0, document.startedSegment(2.5), "In a pause the place is still the last phrase")
+        assertEquals(1, document.startedSegment(3.2))
+        assertEquals(1, document.startedSegment(9.0))
         for ((index, range) in document.ranges.withIndex()) {
             assertEquals(document.segments[index].text, range.substring(document.text))
         }

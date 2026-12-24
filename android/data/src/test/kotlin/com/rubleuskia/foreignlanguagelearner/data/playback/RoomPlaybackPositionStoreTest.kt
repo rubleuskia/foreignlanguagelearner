@@ -85,4 +85,15 @@ class RoomPlaybackPositionStoreTest {
         assertEquals("t2", saved.lastTrackID)
         assertEquals(15.0, saved.lastPosition, 0.0)
     }
+
+    @Test
+    fun aChaptersPlaceIsStoredOnItsTrackAndRemovedWhenItFollowsTheAudio() = runTest {
+        database.learningItems().upsert(book)
+        progress.saveChapterOffset(book.id, "t2", 321)
+        val saved = database.learningItems().get(book.id)!!
+        assertEquals(listOf(null, 321), saved.tracks.map { it.readingCharacterOffset })
+        assertEquals(7, saved.readingCharacterOffset)
+        progress.saveChapterOffset(book.id, "t2", null)
+        assertEquals(book.tracks, database.learningItems().get(book.id)!!.tracks)
+    }
 }

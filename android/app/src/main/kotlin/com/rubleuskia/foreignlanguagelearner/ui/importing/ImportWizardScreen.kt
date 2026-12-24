@@ -51,6 +51,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 import com.rubleuskia.foreignlanguagelearner.ui.showBook
 
@@ -307,9 +308,10 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
     val resolver = LocalContext.current.contentResolver
     val preview = state.preview ?: return
     Section(stringResource(R.string.book)) {
+        val titleField = rememberFieldText(state.title, viewModel::setTitle)
         OutlinedTextField(
-            value = state.title,
-            onValueChange = viewModel::setTitle,
+            value = titleField.text,
+            onValueChange = titleField::edit,
             label = { Text(stringResource(R.string.title)) },
             enabled = !state.isUpdate,
             singleLine = true,

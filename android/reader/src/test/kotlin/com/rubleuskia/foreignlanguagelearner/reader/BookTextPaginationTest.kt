@@ -76,6 +76,28 @@ class BookTextPaginationTest {
         }
     }
 
+    /** R2-PAR-09: "Wstęp." before a sentence longer than the page is not left alone on a nearly empty page. */
+    @Test
+    fun aShortLeadInStaysOnThePageOfTheOversizedPhraseAfterIt() {
+        val source = timed(listOf("Introduction.", "Long phrase with words. ".repeat(80), "Last phrase."))
+        val text = ReaderText.of(source).text
+        val pages = BookTextPagination.ranges(text, FakeMeasurer(width = 36, lines = 7), source.ranges)
+        assertEquals(2, pages.size)
+        assertEquals(text, pages.joinToString("") { it.substring(text) })
+        assertTrue(pages[0].substring(text).startsWith("Introduction."))
+        assertEquals(source.ranges[1], source.ranges[1].intersection(pages[0]))
+    }
+
+    /** A page more than half full is a page: the oversized phrase after it still starts on the next one. */
+    @Test
+    fun anOversizedPhraseStartsItsOwnPageAfterAPageMoreThanHalfFull() {
+        val source = timed(listOf("Words of a page. ".repeat(10), "Long phrase with words. ".repeat(80)))
+        val text = ReaderText.of(source).text
+        val pages = BookTextPagination.ranges(text, FakeMeasurer(width = 36, lines = 7), source.ranges)
+        assertEquals(2, pages.size)
+        assertEquals(source.ranges[1].location, pages[1].location)
+    }
+
     @Test
     fun pagesCoverUnicodeTextWithoutGapsAndNeverSplitClusters() {
         val text = "A story about żółw, café and a family 👨‍👩‍👧‍👦. ".repeat(180)

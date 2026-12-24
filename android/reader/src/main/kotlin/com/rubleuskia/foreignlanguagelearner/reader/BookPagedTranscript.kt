@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
@@ -64,7 +64,10 @@ import kotlinx.coroutines.withContext
 /**
  * The chapter as book pages (`BookPagedTranscriptView` + `StableBookPager`): paginated with the
  * invariants of `BookTextPagination`, a pager that keeps one page each side, the "‹ N / M ›" footer,
- * a "Follow audio" button and, while following, the page that holds the active cue. Swipes are
+ * a "Follow audio" button (offered only away from the audio's page) and, while following, the page that holds
+ * `audioOffset`, where the audio stands in the text. Every pagination gets a pager of its own that opens on the
+ * right page, and the footer shows that pager's page, so the counter and the text cannot disagree. The place on
+ * screen is reported through `onReadingOffsetChanged` whoever moved it, the audio or the reader. Swipes are
  * blocked while `allowManualTurn` returns `false` (auto-translation still running), and a manual
  * turn stops following. Selection is reported through `onSelectionChange`; `onPageVisible` tells
  * the host which range is on screen (for auto-translation), with `true` for a new visit and the
@@ -87,6 +90,8 @@ fun BookPagedTranscript(
     /** "Audio first": sentences starting at or after this offset show "…" instead of their translation. */
     revealedEnd: Int? = null,
     activeCue: Int? = null,
+    /** Where the audio stands in the text, also in a pause between cues, when no cue is active. */
+    audioOffset: Int? = activeCue?.let(text.cues::getOrNull)?.location,
     following: Boolean = false,
     followGeneration: Int = 0,
     onFollowingChanged: (Boolean) -> Unit = {},
@@ -95,9 +100,13 @@ fun BookPagedTranscript(
     onReadingOffsetChanged: (Int) -> Unit = {},
     onPageVisible: ((range: Utf16Range, newVisit: Boolean, lookahead: List<Utf16Range>) -> Unit)? = null,
     allowManualTurn: () -> Boolean = { true },
+    /** The selection the host's dock shows when the transcript is built again, as after a rotation. */
+    initialSelection: Utf16Range? = null,
     selectionClearGeneration: Int = 0,
     onSelectionChange: (ReaderTextSelection?) -> Unit = {},
     onSelectionBegan: () -> Unit = {},
+    /** How much of the bottom, footer included, the host's selection dock covers. */
+    coveredBottom: Dp = 0.dp,
     colors: ReaderColors = ReaderColors.fromTheme(),
 ) {
     val density = LocalDensity.current
@@ -105,91 +114,83 @@ fun BookPagedTranscript(
     val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
     val registry = remember(text.text) { TranscriptGeometryRegistry() }
-    val controller = remember(text.text) { TranscriptSelectionController(text.text, vocabulary.language) }
-    val state = remember(text.text) { PagedTranscriptState(initialReadingOffset ?: 0) }
+    val controller = remember(text.text) {
+        val selected = initialSelection?.takeIf { it.isValidIn(text.text) }
+        TranscriptSelectionController(text.text, vocabulary.language, selected)
+    }
+    val state = remember(text.text) { PagedTranscriptState(controller.range?.location ?: initialReadingOffset ?: 0) }
     val latestSelectionChange by rememberUpdatedState(onSelectionChange)
     val latestSelectionBegan by rememberUpdatedState(onSelectionBegan)
     val latestFollowingChanged by rememberUpdatedState(onFollowingChanged)
     val latestReadingOffsetChanged by rememberUpdatedState(onReadingOffsetChanged)
     val latestPageVisible by rememberUpdatedState(onPageVisible)
     val latestAllowManualTurn by rememberUpdatedState(allowManualTurn)
+    val latestAudioOffset by rememberUpdatedState(audioOffset.takeIf { following })
     controller.language = vocabulary.language
     controller.onSelectionChange = { range -> latestSelectionChange(ReaderSelections.selection(text, range, vocabulary.language)) }
     controller.onSelectionBegan = { latestSelectionBegan() }
     controller.onManualStart = { latestFollowingChanged(false) }
 
     var layout by remember(text.text) { mutableStateOf<PagedLayout?>(null) }
-    val pages = layout?.pages
     val translatedRanges = remember(translations) { translations.map { it.range } }
-    val pagerState = rememberPagerState { pages?.size ?: 0 }
 
     fun pageVisible(current: List<Utf16Range>, index: Int, newVisit: Boolean) {
         latestPageVisible?.invoke(current[index], newVisit, BookTextPagination.lookahead(current, index))
     }
 
     /** Turns to `destination` as the reader asked (footer, edge hold, TalkBack): following stops. */
-    suspend fun move(destination: Int, animate: Boolean = true): Boolean {
-        val current = pages ?: return false
-        if (destination !in current.indices || destination == state.visiblePage) return false
+    suspend fun move(destination: Int): Boolean {
+        val current = layout ?: return false
+        if (destination !in current.pages.indices || destination == current.pager.targetPage) return false
         if (!latestAllowManualTurn()) return false
         latestFollowingChanged(false)
-        state.visiblePage = destination
-        state.readingOffset = current[destination].location
+        state.readingOffset = current.pages[destination].location
         latestReadingOffsetChanged(state.readingOffset)
-        if (animate) pagerState.animateScrollToPage(destination) else pagerState.scrollToPage(destination)
-        pageVisible(current, destination, true)
+        current.pager.animateScrollToPage(destination)
         return true
     }
 
-    LaunchedEffect(selectionClearGeneration) { if (selectionClearGeneration > 0) controller.clear(report = false) }
+    ClearSelectionEffect(controller, selectionClearGeneration)
     LaunchedEffect(following) { if (following) controller.clear() }
-    LaunchedEffect(pagerState) {
-        pagerState.interactionSource.interactions.collect { interaction ->
-            if (interaction is DragInteraction.Start) latestFollowingChanged(false)
+    LaunchedEffect(layout) {
+        val current = layout ?: return@LaunchedEffect
+        launch {
+            current.pager.interactionSource.interactions.collect { interaction ->
+                if (interaction is DragInteraction.Start) latestFollowingChanged(false)
+            }
+        }
+        var shown = current.pager.settledPage
+        pageVisible(current.pages, shown, false)
+        snapshotFlow { current.pager.settledPage }.collect { index ->
+            if (index == shown || index !in current.pages.indices) return@collect
+            shown = index
+            // A turn from the footer or by the audio has recorded its place already; any other page was swiped to.
+            if (BookTextPagination.page(state.readingOffset, current.pages) != index) {
+                state.readingOffset = current.pages[index].location
+                latestReadingOffsetChanged(state.readingOffset)
+            }
+            pageVisible(current.pages, index, true)
         }
     }
-    // A swipe (or a cancelled one) reports the page that is actually visible.
-    LaunchedEffect(pagerState, state) {
-        snapshotFlow { pagerState.settledPage }.collect { index ->
-            val current = pages ?: return@collect
-            if (index == state.visiblePage || index !in current.indices) return@collect
-            state.visiblePage = index
-            state.readingOffset = current[index].location
-            latestReadingOffsetChanged(state.readingOffset)
-            pageVisible(current, index, true)
-        }
-    }
-    LaunchedEffect(following, followGeneration, activeCue, pages) {
-        val current = pages ?: return@LaunchedEffect
-        if (!following) return@LaunchedEffect
-        val cue = activeCue?.let(text.cues::getOrNull) ?: return@LaunchedEffect
-        val destination = BookTextPagination.page(cue.location, current)
-        val force = state.followKey != followGeneration
-        state.followKey = followGeneration
-        // Whether the turn happened is the pager's say, not `visiblePage`: an earlier run may have been cancelled
-        // (another cue or a re-pagination on the same frame, as when a book is reopened after process death) after
-        // it had recorded the destination but before its scroll ever started.
-        val turned = pagerState.currentPage == destination && !pagerState.isScrollInProgress
-        if (!force && destination == state.visiblePage && turned) return@LaunchedEffect
-        state.visiblePage = destination
-        state.readingOffset = cue.location
-        latestReadingOffsetChanged(state.readingOffset)
-        if (!turned) {
-            pagerState.animateScrollToPage(destination)
-            pageVisible(current, destination, true)
-        }
+    LaunchedEffect(following, followGeneration, audioOffset, layout) {
+        val current = layout ?: return@LaunchedEffect
+        if (!following || audioOffset == null) return@LaunchedEffect
+        state.readingOffset = audioOffset
+        latestReadingOffsetChanged(audioOffset)
+        current.pager.animateScrollToPage(BookTextPagination.page(audioOffset, current.pages))
     }
 
     val host = remember(registry, controller, state) {
         TranscriptGestureHost(
-            geometry = { registry.pages[pagerState.settledPage] },
-            visibleRange = { pages?.getOrNull(pagerState.settledPage) },
-            enabled = { !pagerState.isScrollInProgress },
+            geometry = { layout?.let { registry.pages[it.pager.settledPage] } },
+            moves = { registry.moves },
+            visibleRange = { layout?.let { it.pages.getOrNull(it.pager.settledPage) } },
+            enabled = { layout?.pager?.isScrollInProgress == false },
             turnPage = { direction, completion ->
-                scope.launch { if (move(state.visiblePage + direction)) completion() }
+                scope.launch { if (move((layout?.pager?.targetPage ?: 0) + direction)) completion() }
             },
             revealOffset = { offset ->
-                val current = pages ?: return@TranscriptGestureHost
+                val current = layout?.pages ?: return@TranscriptGestureHost
                 scope.launch { move(BookTextPagination.page(minOf(text.text.length - 1, offset), current)) }
             },
             allowManualTurn = { latestAllowManualTurn() },
@@ -234,7 +235,7 @@ fun BookPagedTranscript(
                 )
             }
             val phrases = BookTextPagination.phrases(text, vocabulary.language)
-            val result = withContext(Dispatchers.Default) {
+            val (pages, plan) = withContext(Dispatchers.Default) {
                 val measurer = TextMeasurer(fontFamilyResolver, density, layoutDirection, cacheSize = 0)
                 if (key.mode.drawsOnPage) {
                     val paragraphs = ComposeParagraphMeasurer(measurer, style, translationStyle)
@@ -251,71 +252,68 @@ fun BookPagedTranscript(
                         metrics.blockSpacingPx,
                         availableHeight,
                     ) { !isActive }
-                    PagedLayout(ranges, plan)
+                    ranges to plan
                 } else {
                     val pageMeasurer = ComposePageMeasurer(measurer, style, availableWidth, availableHeight)
-                    PagedLayout(
-                        BookTextPagination.ranges(text.text, pageMeasurer, phrases, isCancelled = { !isActive }),
-                        null,
-                    )
+                    BookTextPagination.ranges(text.text, pageMeasurer, phrases, isCancelled = { !isActive }) to null
                 }
             }
             ensureActive()
-            if (result.pages.isEmpty()) return@LaunchedEffect
-            layout = result
-            state.visiblePage = BookTextPagination.page(state.readingOffset, result.pages)
-            pagerState.scrollToPage(state.visiblePage)
-            pageVisible(result.pages, state.visiblePage, false)
+            if (pages.isEmpty()) return@LaunchedEffect
+            val place = latestAudioOffset ?: state.readingOffset
+            layout = PagedLayout(pages, plan, BookTextPagination.page(place, pages))
         }
-        val current = pages
-        val plan = layout?.plan
+        val current = layout
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (current == null || current.isEmpty()) {
+                if (current == null) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("reader.pages.loading"))
                 } else {
-                    TranscriptGestureLayer(controller, host, colors) {
-                        // The pager reads the page count from `pages` before this lambda is recomposed with the
-                        // re-paginated list, so an index past the stale list falls back to itself instead of crashing.
-                        HorizontalPager(
-                            state = pagerState,
-                            beyondViewportPageCount = 1,
-                            key = { current.getOrNull(it)?.location ?: it },
-                            modifier = Modifier.fillMaxSize().testTag("reader.pages"),
-                        ) { index ->
-                            // The pager reads the page count at layout time, so a re-pagination (the page height
-                            // changed: a tip above the text folded, an inset moved) can ask for a page this
-                            // composition does not have yet; the next composition brings the new list.
-                            val range = current.getOrNull(index) ?: return@HorizontalPager
-                            TranscriptPage(
-                                text = text,
-                                range = range,
-                                index = index,
-                                style = style,
-                                translationStyle = translationStyle,
-                                colors = colors,
-                                registry = registry,
-                                margin = margin,
-                                vocabulary = vocabulary,
-                                translatedSentences = translatedRanges,
-                                plan = plan,
-                                revealedEnd = revealedEnd,
-                                activeCue = activeCue,
-                                differentiateWithoutColor = differentiateWithoutColor,
-                                selection = { controller.range },
-                            )
+                    TranscriptGestureLayer(controller, host, colors, coveredBottom = coveredBottom - FOOTER_HEIGHT) {
+                        // A new pagination is a new pager: nothing of the old one's scrolling can reach it.
+                        key(current) {
+                            HorizontalPager(
+                                state = current.pager,
+                                beyondViewportPageCount = 1,
+                                key = { current.pages[it].location },
+                                modifier = Modifier.fillMaxSize().testTag("reader.pages"),
+                            ) { index ->
+                                TranscriptPage(
+                                    text = text,
+                                    range = current.pages[index],
+                                    index = index,
+                                    style = style,
+                                    translationStyle = translationStyle,
+                                    colors = colors,
+                                    registry = registry,
+                                    margin = margin,
+                                    vocabulary = vocabulary,
+                                    translatedSentences = translatedRanges,
+                                    plan = current.plan,
+                                    revealedEnd = revealedEnd,
+                                    activeCue = activeCue,
+                                    differentiateWithoutColor = differentiateWithoutColor,
+                                    selection = { controller.range },
+                                )
+                            }
                         }
                     }
                 }
             }
+            val page = current?.pager?.targetPage ?: 0
+            val audioPage = if (current == null || audioOffset == null) {
+                null
+            } else {
+                BookTextPagination.page(audioOffset, current.pages)
+            }
             PageFooter(
-                page = state.visiblePage,
-                count = current?.size ?: 0,
+                page = page,
+                count = current?.pages?.size ?: 0,
                 showsFollow = showsFollow,
-                following = following,
+                followOffered = !following && page != audioPage,
                 onFollowAudio = onFollowAudio,
-                onPrevious = { scope.launch { move(state.visiblePage - 1) } },
-                onNext = { scope.launch { move(state.visiblePage + 1) } },
+                onPrevious = { scope.launch { move((layout?.pager?.targetPage ?: 0) - 1) } },
+                onNext = { scope.launch { move((layout?.pager?.targetPage ?: 0) + 1) } },
             )
         }
     }
@@ -324,15 +322,16 @@ fun BookPagedTranscript(
 /** One row: previous, "N / M", "Follow audio" for timed text, next; 44 dp so the buttons stay touchable. */
 private val FOOTER_HEIGHT = 44.dp
 
-/** The page ranges and, in the `under` and `columns` modes, the plan they were built from. */
-private class PagedLayout(val pages: List<Utf16Range>, val plan: ParallelTextPlan?)
-
-/** Mutable bookkeeping of the pager that must not trigger recomposition. */
-private class PagedTranscriptState(initialReadingOffset: Int) {
-    var readingOffset = initialReadingOffset
-    var visiblePage by mutableStateOf(0)
-    var followKey: Int? = null
+/**
+ * One pagination: the page ranges, in the `under` and `columns` modes the plan they were built from, and the pager
+ * that shows them, already on [firstPage].
+ */
+private class PagedLayout(val pages: List<Utf16Range>, val plan: ParallelTextPlan?, firstPage: Int) {
+    val pager = PagerState(currentPage = firstPage) { pages.size }
 }
+
+/** The place on screen, kept across paginations; it must not trigger recomposition. */
+private class PagedTranscriptState(var readingOffset: Int)
 
 /**
  * One page: the range's text at the page insets, scrollable only when an oversized cue (or sentence block)
@@ -464,7 +463,7 @@ private fun PageFooter(
     page: Int,
     count: Int,
     showsFollow: Boolean,
-    following: Boolean,
+    followOffered: Boolean,
     onFollowAudio: (() -> Unit)?,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -494,7 +493,7 @@ private fun PageFooter(
             )
             if (showsFollow) {
                 FollowAudioButton(
-                    visible = !following,
+                    visible = followOffered,
                     onClick = onFollowAudio ?: {},
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -509,7 +508,7 @@ private fun PageFooter(
     }
 }
 
-/** "Follow audio": hidden, not removed, while following, so the layout does not jump. */
+/** "Follow audio": hidden, not removed, while there is nothing to offer, so the layout does not jump. */
 @Composable
 internal fun FollowAudioButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     TextButton(
@@ -522,6 +521,6 @@ internal fun FollowAudioButton(visible: Boolean, onClick: () -> Unit, modifier: 
     ) {
         Icon(Icons.Filled.VerticalAlignBottom, contentDescription = null)
         Spacer(Modifier.padding(horizontal = 4.dp))
-        Text(stringResource(R.string.reader_follow_audio), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FittingText(stringResource(R.string.reader_follow_audio))
     }
 }

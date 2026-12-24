@@ -53,7 +53,7 @@ enum class TourStep(
         "complete",
         "reader.actions",
         R.string.mark_as_read,
-        R.string.the_button_at_the_top_when_you_finish_a_chapter_or_the,
+        R.string.android_tour_mark_as_read,
         group = TOOLBAR_GROUP,
     ),
     RESOURCES(
