@@ -162,6 +162,11 @@ class PremiumModelTest {
         model.load()
         assertNotNull(model.state.value.allowance)
         assertEquals(text(R.string.android_google_play_unavailable), model.message)
+        assertTrue(model.state.value.loadFailed)
+        store.failure = null
+        model.load()
+        assertFalse(model.state.value.loadFailed)
+        assertEquals(2, model.state.value.plans.size)
     }
 
     @Test fun subscriptionBoughtElsewhereHasNothingToManageHere() = check { model ->

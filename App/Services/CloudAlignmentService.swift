@@ -120,10 +120,16 @@ actor CloudAlignmentService {
         } while cursor != nil
         return jobs.sorted { ($0.created_at ?? 0, $0.id) > ($1.created_at ?? 0, $1.id) }
     }
-    nonisolated static func message(for code: String) -> String {
+    /// Shown before own files leave the device. The periods are those of the artifacts bucket (`BookStorage`): 30 days until
+    /// the files expire and 30 more until their old versions are erased.
+    nonisolated static let uploadNotice = "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use."
+
+    /// `catalog` marks an import from the catalog, where the learner chooses no files and the limits are the worker's.
+    nonisolated static func message(for code: String, catalog: Bool = false) -> String {
         let text = switch code {
+        case "INPUT_TOO_LARGE" where catalog: "This book is too large to import."
         case "INPUT_TOO_LARGE": "Audio and text together exceed 100 MB. Choose smaller files."
-        case "TRACK_LIMIT_EXCEEDED": "This book exceeds the current limit of 100 chapters."
+        case "TRACK_LIMIT_EXCEEDED": "This book has more than 500 audio files, which is the current limit."
         case "ALIGNMENT_IN_PROGRESS": "Another book is being synchronized. Start this one when it is finished."
         case "ALIGNMENT_DAILY_LIMIT": "Too many synchronization requests today. Try again tomorrow."
         case "SOURCE_CHANGED": "The source book changed. Refresh the catalog before trying again."

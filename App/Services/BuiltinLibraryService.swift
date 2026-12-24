@@ -20,7 +20,8 @@ struct LibraryBook: Codable, Identifiable, Sendable {
         return .init(author: author ?? fallback.author, authorInfo: authorInfo ?? fallback.authorInfo,
                      authorURL: authorURL ?? fallback.authorURL, coverName: coverName ?? fallback.coverName,
                      chapterCount: chapterCount ?? fallback.chapterCount,
-                     contentFingerprint: contentFingerprint ?? fallback.contentFingerprint)
+                     contentFingerprint: contentFingerprint ?? fallback.contentFingerprint,
+                     credits: fallback.credits)
     }
 }
 
@@ -31,6 +32,8 @@ struct LibraryBookMetadata: Decodable, Sendable {
     var coverName: String? = nil
     var chapterCount: Int? = nil
     var contentFingerprint: String? = nil
+    /// Only from the bundled file: the library API does not carry it.
+    var credits: BookCredits? = nil
 
     static let bundled: [String: Self] = {
         guard let url = Bundle.main.url(forResource: "BookLibraryMetadata", withExtension: "json"),
@@ -46,6 +49,19 @@ struct LibraryBookMetadata: Decodable, Sendable {
         guard let authorURL, authorURL.scheme == "https", authorURL.host != nil else { return nil }
         return authorURL
     }
+}
+
+/// Where a prepared book comes from and under which licences. The values are those of the source files: the note at the end of
+/// the text and the copyright tags of the recordings.
+struct BookCredits: Decodable, Sendable {
+    struct License: Decodable, Sendable, Hashable { let name: String; let url: URL }
+    let url: URL
+    let translator: String?
+    let narrator: String
+    let director: String
+    /// `nil` when the text is in the public domain.
+    let textLicense: License?
+    let recordingLicenses: [License]
 }
 
 /// A content match upgrades old imports without relying on an editable title.

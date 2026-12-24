@@ -31,6 +31,7 @@ class ServiceMessagesTest {
             add(CloudAlignmentClient.UNAVAILABLE)
             add(CloudAlignmentClient.INVALID_CURSOR_MESSAGE)
             addAll(CloudAlignmentClient.messages.values)
+            add(CloudAlignmentClient.CATALOG_TOO_LARGE)
         }
         assertEquals(emptyList<String>(), messages.filterNot { it in keys })
     }

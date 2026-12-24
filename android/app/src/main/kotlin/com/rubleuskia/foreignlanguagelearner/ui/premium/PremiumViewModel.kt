@@ -41,6 +41,8 @@ class PremiumViewModel @Inject constructor(
 /** What the Premium screen can do. */
 data class PremiumActions(
     val buy: (PremiumPlan) -> Unit,
+    /** Loads the places and the prices again. */
+    val reload: () -> Unit,
     val restore: () -> Unit,
     val retry: () -> Unit,
     /** Opens the subscription in Google Play. */

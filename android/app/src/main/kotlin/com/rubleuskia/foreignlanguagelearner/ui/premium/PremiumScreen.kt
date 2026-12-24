@@ -61,6 +61,7 @@ fun PremiumScreen(limit: LibraryLimit? = null, viewModel: PremiumViewModel = hil
         limit = limit,
         actions = PremiumActions(
             buy = { plan -> activity?.let { viewModel.buy(it, plan) } },
+            reload = viewModel::load,
             restore = viewModel::restore,
             retry = viewModel::retry,
             manage = { uriHandler.openUri(manageSubscriptionUrl(it, packageName)) },
@@ -78,7 +79,10 @@ fun PremiumScreen(limit: LibraryLimit? = null, viewModel: PremiumViewModel = hil
 
 /** The page of one subscription in Google Play, the address Google documents for apps. */
 internal fun manageSubscriptionUrl(productId: String, packageName: String): String =
-    "https://play.google.com/store/account/subscriptions?sku=$productId&package=$packageName"
+    "$SUBSCRIPTIONS_URL?sku=$productId&package=$packageName"
+
+/** All subscriptions of the Google account. */
+internal const val SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions"
 
 @Composable
 fun PremiumContent(
@@ -171,6 +175,11 @@ private fun OfferSection(state: PremiumState, actions: PremiumActions) {
                 modifier = Modifier.testTag("premium.message"),
             )
         }
+        if (state.loadFailed) {
+            TextButton(onClick = actions.reload, modifier = Modifier.testTag("premium.reload")) {
+                Text(stringResource(R.string.try_again))
+            }
+        }
         if (state.unconfirmed) {
             TextButton(
                 onClick = actions.retry,
@@ -191,9 +200,10 @@ private fun PlanButton(plan: PremiumPlan, enabled: Boolean, onClick: () -> Unit)
     val yearly = plan.period == PremiumPeriod.YEAR
     val label: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(if (yearly) R.string.a_year else R.string.a_month, plan.price))
+            val price = stringResource(if (yearly) R.string.a_year else R.string.a_month, plan.price)
+            Text(price)
             val details = listOfNotNull(
-                plan.trialDays?.let { stringResource(R.string.free_trial_days_d, it) },
+                plan.trialDays?.let { stringResource(R.string.first_d_days_free_then, it, price) },
                 plan.monthlyPrice?.let { stringResource(R.string.a_month, it) },
             )
             if (details.isNotEmpty()) {

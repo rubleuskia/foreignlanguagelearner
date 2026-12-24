@@ -138,6 +138,7 @@ final class BookRedesignFlowTests: XCTestCase {
         let yearly = app.buttons["premium.buy.yearly"]
         XCTAssertTrue(yearly.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["premium.buy.monthly"].exists)
+        XCTAssertTrue(yearly.label.contains("39.99") && yearly.label.contains("7"))
         capture(app, "Premium — Plans")
         if !yearly.isHittable { app.swipeUp() }
         yearly.tap()

@@ -55,6 +55,7 @@ final class AccountFlowTests: XCTestCase {
         delete.tap()
         let confirmDelete = app.buttons["account.delete.confirm"].firstMatch
         XCTAssertTrue(confirmDelete.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["account.delete.subscription"].firstMatch.exists)
         let screen = XCTAttachment(screenshot: app.screenshot())
         screen.name = "delete-account"; screen.lifetime = .keepAlways
         add(screen)

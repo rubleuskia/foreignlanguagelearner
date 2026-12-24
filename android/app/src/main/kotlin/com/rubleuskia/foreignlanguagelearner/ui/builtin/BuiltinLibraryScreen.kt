@@ -48,8 +48,10 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
+import com.rubleuskia.foreignlanguagelearner.ui.common.BookCreditsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.common.SourceDisclosure
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
@@ -156,6 +158,7 @@ private fun BookRow(
             }
         }
         AuthorInfo(book)
+        metadata.credits?.let { SourceDisclosure { BookCreditsView(it) } }
         when {
             existing != null -> Row(
                 verticalAlignment = Alignment.CenterVertically,

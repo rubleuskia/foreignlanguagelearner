@@ -63,7 +63,7 @@ internal sealed class OperatorSignIn
             RefreshTokenValidity = Duration.Days(365),
             OAuth = new OAuthSettings
             {
-                Flows = new OAuthFlows { AuthorizationCodeGrant = true }, CallbackUrls = [AppCallbackUrl, LocalCallbackUrl],
+                Flows = new OAuthFlows { AuthorizationCodeGrant = true }, CallbackUrls = [AppCallbackUrl, LocalCallbackUrl], LogoutUrls = [AppCallbackUrl],
                 Scopes = [OAuthScope.OPENID, OAuthScope.EMAIL, OAuthScope.PROFILE, OAuthScope.COGNITO_ADMIN],
             },
         });

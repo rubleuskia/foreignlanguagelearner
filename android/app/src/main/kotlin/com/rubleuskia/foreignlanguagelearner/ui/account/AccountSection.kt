@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
@@ -27,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +40,7 @@ import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
+import com.rubleuskia.foreignlanguagelearner.ui.premium.SUBSCRIPTIONS_URL
 
 /**
  * The account section of Settings (`AccountSection` in `AccountViews.swift`): who is signed in, sign in with
@@ -267,6 +271,13 @@ fun AccountControls(state: AccountUiState, actions: AccountActions, compact: Boo
             message = stringResource(R.string.your_account_your_messages_to_us_and_the_files_you_uploaded),
             confirmLabel = stringResource(R.string.delete_account_1753c206),
             confirmTag = "account.delete.confirm",
+            extra = {
+                val uriHandler = LocalUriHandler.current
+                TextButton(
+                    onClick = { uriHandler.openUri(SUBSCRIPTIONS_URL) },
+                    modifier = Modifier.testTag("account.delete.subscription"),
+                ) { Text(stringResource(R.string.manage_subscription)) }
+            },
             onConfirm = {
                 confirmDeleteAccount = false
                 actions.deleteAccount()
@@ -333,6 +344,7 @@ fun AccountDialogs(state: AccountUiState, actions: AccountActions) {
 }
 
 @Composable
+@Suppress("LongParameterList")
 private fun ConfirmDialog(
     title: String,
     message: String,
@@ -340,11 +352,17 @@ private fun ConfirmDialog(
     confirmTag: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    extra: (@Composable () -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(message) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(message)
+                extra?.invoke()
+            }
+        },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag(confirmTag)) {
                 Text(confirmLabel, color = MaterialTheme.colorScheme.error)

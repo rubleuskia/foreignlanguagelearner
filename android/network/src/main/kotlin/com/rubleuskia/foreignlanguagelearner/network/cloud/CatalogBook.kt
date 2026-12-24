@@ -45,7 +45,7 @@ data class CatalogBook(
             chapterCount = book.metadata.chapterCount ?: 0,
             parentID = null,
             parentTitle = null,
-            sourceURL = READY_SOURCE_URL,
+            sourceURL = book.metadata.credits?.url ?: READY_SOURCE_URL,
             sourceVersion = book.sha256,
             prepared = book,
         )

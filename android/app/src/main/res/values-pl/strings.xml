@@ -123,6 +123,7 @@
     <string name="backup_date">Data kopii</string>
     <string name="backup_exceeds_the_size_limit_20_mib_for_v1_v2_64_mib_for_v3">Kopia zapasowa przekracza dopuszczalny rozmiar (20 MiB dla v1/v2; 64 MiB dla v3).</string>
     <string name="backup_library">Utwórz kopię biblioteki</string>
+    <string name="based_on_a_book_from_wolne_lektury_we_changed_it_the_text">Utwór oparty na książce pochodzącej z serwisu Wolne Lektury. Zmieniliśmy ją: tekst przygotowaliśmy do czytania i zsynchronizowaliśmy z nagraniem.</string>
     <string name="book">Książka</string>
     <string name="book_actions">Działania na książce</string>
     <string name="book_added">Dodano książkę</string>
@@ -214,6 +215,7 @@
     <string name="cloud_alignment">Synchronizacja w chmurze</string>
     <string name="cloud_alignment_error_please_try_again">Błąd synchronizacji w chmurze: %1$s. Spróbuj ponownie.</string>
     <string name="cloud_alignment_is_temporarily_unavailable_please_try_again">Synchronizacja w chmurze jest chwilowo niedostępna. Spróbuj ponownie.</string>
+    <string name="collapsed">Zwinięte</string>
     <string name="combined_duration_is_invalid">Łączna długość ścieżek jest nieprawidłowa.</string>
     <string name="combined_subtitles_exceed_50_mb">Napisy łącznie przekraczają 50 MB.</string>
     <string name="combined_word_timings_exceed_50_mb">Czasy słów łącznie przekraczają 50 MB.</string>
@@ -364,6 +366,7 @@
     <string name="did_you_remember_it">Udało się przypomnieć?</string>
     <string name="different_phrases_d_promotions_d">Różne frazy: %1$d · awanse: %2$d</string>
     <string name="different_phrases_in_this_period">Różne frazy w tym okresie</string>
+    <string name="directed_by">Reżyseria: %1$s</string>
     <string name="direction">Kierunek</string>
     <string name="done">Gotowe</string>
     <string name="download">Pobierz</string>
@@ -398,6 +401,7 @@
     <string name="exams">Egzaminy</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Egzaminy otwierają się na stronie — w tej wersji nie jest skonfigurowana.</string>
     <string name="excerpt">Fragment</string>
+    <string name="expanded">Rozwinięte</string>
     <string name="explain">Objaśnij</string>
     <string name="explain_each_word_in_this_sentence">Objaśnij każde słowo w zdaniu</string>
     <string name="explain_in_context">Objaśnienie w kontekście</string>
@@ -409,6 +413,7 @@
     <string name="file_exceeds_the_size_limit">Plik przekracza dopuszczalny rozmiar.</string>
     <string name="file_has_no_audio_track">Plik nie ma ścieżki dźwiękowej: %1$s</string>
     <string name="finish">Zakończ</string>
+    <string name="first_d_days_free_then">Pierwsze %1$d dni bezpłatnie, potem %2$s</string>
     <string name="first_encounters_in_completed_chapters">Pierwsze wystąpienia w ukończonych rozdziałach</string>
     <string name="follow_audio">Podążaj za audio</string>
     <string name="for_example_the_highlight_is_one_sentence_behind">Na przykład: podświetlenie spóźnia się o jedno zdanie</string>
@@ -417,7 +422,6 @@
     <string name="free">Za darmo</string>
     <string name="free_books">Darmowe książki</string>
     <string name="free_limits_used">Wykorzystane za darmo</string>
-    <string name="free_trial_days_d">Bezpłatny okres próbny, dni: %1$d</string>
     <string name="full_text">Pełny tekst</string>
     <string name="future_day">Przyszły dzień</string>
     <string name="generate_alignment">Wygeneruj synchronizację</string>
@@ -525,6 +529,7 @@
     <string name="library_unavailable_d_please_try_again">Biblioteka niedostępna (%1$d). Spróbuj ponownie.</string>
     <string name="library_unavailable_please_try_again">Biblioteka niedostępna. Spróbuj ponownie.</string>
     <string name="license_and_attribution">Licencja i autorstwo</string>
+    <string name="licenses">Licencje</string>
     <string name="lined_page">Kartka w linie</string>
     <string name="listen">Słuchaj</string>
     <string name="listen_and_choose_a_translation_up_to_10_random_phrases">Słuchaj i wybieraj tłumaczenie. Do 10 losowych fraz; postęp nie jest zapisywany.</string>
@@ -758,6 +763,7 @@
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Dodaj tekst, audio lub cały audiobook. Brakujące pliki możesz dodać później.</string>
     <string name="read_along_with_audio">Czytaj razem z audio</string>
     <string name="read_and_listen_independently_add_synchronization_from_the">Czytaj i słuchaj osobno. Aby podążać za nagraniem, dodaj synchronizację z menu ⋮.</string>
+    <string name="read_by">Czyta: %1$s</string>
     <string name="read_words_d">Przeczytane słowa: %1$d</string>
     <string name="reading_actions">Czynności czytania</string>
     <string name="reading_and_audio">Czytanie i audio</string>
@@ -778,6 +784,7 @@
     <string name="ready_to_upload">Gotowe do przesłania</string>
     <string name="recall_the_original">Przypomnij sobie oryginał</string>
     <string name="recent">Ostatnie</string>
+    <string name="recording_license">Licencja nagrania: %1$s</string>
     <string name="refresh">Odśwież</string>
     <string name="refresh_context_translation">Odśwież tłumaczenie z kontekstem</string>
     <string name="refresh_status">Odśwież status</string>
@@ -959,6 +966,7 @@
     <string name="text">Tekst</string>
     <string name="text_follows_the_recording_scrolling_or_selecting_pauses">Tekst podąża za nagraniem. Przewijanie lub zaznaczanie wstrzymuje podążanie; stuknij „Podążaj za audio”, aby wrócić do bieżącego fragmentu. Zaznaczenie tekstu wstrzymuje też odtwarzanie.</string>
     <string name="text_layout">Układ tekstu</string>
+    <string name="text_license">Licencja tekstu: %1$s</string>
     <string name="text_only">Tylko tekst</string>
     <string name="text_size">Rozmiar tekstu</string>
     <string name="text_size_and_translation">Rozmiar tekstu i tłumaczenie</string>
@@ -1018,6 +1026,7 @@
     <string name="the_source_or_target_language_code_is_invalid">Nieprawidłowy kod języka źródłowego lub docelowego.</string>
     <string name="the_subscription_renews_automatically_at_the_same_price">Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w ustawieniach App Store najpóźniej dzień przed końcem okresu.</string>
     <string name="the_text_and_audio_of_a_youtube_video_cannot_be_replaced">Tekstu i dźwięku wideo z YouTube nie można zastąpić.</string>
+    <string name="the_text_is_in_the_public_domain">Tekst jest w domenie publicznej.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">Tekst lub znane słowa się zmieniły. Sprawdź ponownie oznaczenie przeczytania.</string>
     <string name="the_transcript_changed_select_the_text_again">Transkrypcja się zmieniła. Zaznacz frazę ponownie.</string>
     <string name="the_transcript_is_empty">Transkrypcja jest pusta.</string>
@@ -1035,9 +1044,10 @@
     <string name="this_archive_has_different_tracks_from_the_open_book">Ścieżki w archiwum różnią się od ścieżek otwartej książki.</string>
     <string name="this_archive_s_word_timings_belong_to_different_audio_track">Czasy słów w archiwum dotyczą innego audio (ścieżka %1$s).</string>
     <string name="this_book_archive_has_no_word_timings">To archiwum książki nie zawiera czasów słów.</string>
-    <string name="this_book_exceeds_the_current_limit_of_100_chapters">Książka przekracza obecny limit 100 rozdziałów.</string>
+    <string name="this_book_has_more_than_500_audio_files_which_is_the">Książka ma ponad 500 plików audio, a to obecny limit.</string>
     <string name="this_book_has_no_dictionary_phrases">W słowniku nie ma fraz z tej książki.</string>
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">Ta książka nie jest jeszcze gotowa. Odśwież katalog i wybierz inną.</string>
+    <string name="this_book_is_too_large_to_import">Książka jest zbyt duża, aby ją zaimportować.</string>
     <string name="this_book_or_chapter_is_no_longer_available">Ta książka lub ten rozdział nie jest już dostępny.</string>
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">Lokalna wersja robocza zostanie wyczyszczona. Wysłane zadania pozostaną na liście.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">Wynik z chmury wygasł. Zaznacz tekst ponownie, aby utworzyć nowe zapytanie.</string>
@@ -1089,6 +1099,7 @@
     <string name="translate_now">Przetłumacz teraz</string>
     <string name="translate_the_sentence">Tłumaczenie zdania</string>
     <string name="translate_the_whole_sentence_around_your_selection">Przetłumacz całe zdanie wokół zaznaczenia.</string>
+    <string name="translated_by">Przekład: %1$s</string>
     <string name="translating_before_saving">Tłumaczenie przed zapisaniem…</string>
     <string name="translating_now_this_may_take_a_moment">Trwa tłumaczenie — to może chwilę potrwać.</string>
     <string name="translating_page">Tłumaczenie strony…</string>
@@ -1188,6 +1199,7 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Konto w usłudze, przez którą się logujesz, pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.</string>
     <string name="your_answer">twoja odpowiedź</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Twoje odpowiedzi i poziomy słów zostały zapisane. Możesz dokończyć tę rundę później.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam dostępne przez 30 dni i zostają całkowicie usunięte w ciągu około 60 dni lub przy usunięciu konta. Przesyłaj tylko pliki, do których masz prawo.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.</string>
     <string name="your_data">Twoje dane</string>
     <string name="your_first_phrase">Twoja pierwsza fraza</string>

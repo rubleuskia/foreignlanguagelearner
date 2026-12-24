@@ -29,6 +29,9 @@ struct PremiumView: View {
                 if let message = model.message {
                     Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("premium.message")
                 }
+                if model.loadFailed {
+                    Button(AppLanguage.text("Try again")) { Task { await model.load() } }.accessibilityIdentifier("premium.reload")
+                }
                 if model.unconfirmed {
                     Button(AppLanguage.text("Check the purchase again")) { Task { await model.retry() } }
                 }
@@ -93,7 +96,7 @@ struct PremiumView: View {
     }
 
     private func detail(_ plan: PremiumPlan) -> String? {
-        let parts = [plan.trialDays.map { AppLanguage.format("Free trial, days: %d", $0) },
+        let parts = [plan.trialDays.map { AppLanguage.format("First %d days free, then %@", $0, title(plan)) },
                      plan.monthlyPrice.map { AppLanguage.format("%@ a month", $0) }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
