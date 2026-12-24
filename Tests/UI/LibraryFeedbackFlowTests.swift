@@ -61,15 +61,17 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         }
     }
 
+    /// The wizard refuses to save: the error belongs beside the button at the end of a long form.
     @MainActor func testAnErrorOfTheBookWizardIsInSight() {
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
-            let app = launch("--progressive-books-fixture", "--book-files-fixture", "--broken-text-fixture",
+            let app = launch("--progressive-books-fixture", "--book-files-fixture", "--changed-book-fixture",
                              "-UIPreferredContentSizeCategoryName", size)
             openFiles(app, of: "Text example", action: "Replace text")
             let check = app.buttons["import.check"]
             for _ in 0..<6 where !(check.exists && check.isHittable) { app.swipeUp() }
             check.tap()
-            assertInSight(app, message: "Choose a UTF-8 transcript", "book wizard, \(size)")
+            commit(app, question: "Replace and save")
+            assertInSight(app, message: "The text or known words changed", "book wizard, \(size)")
             app.terminate()
         }
     }
@@ -110,11 +112,13 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         for _ in 0..<4 where !download.isHittable { app.swipeUp() }
         download.tap()
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
-        app.selectTab("Dictionary")
-        app.selectTab("Library")
+        // The iPad has no tab bar element: its tabs are buttons at the top.
+        for tab in ["Dictionary", "Library"] {
+            if UIDevice.current.userInterfaceIdiom == .pad { app.buttons[tab].firstMatch.tap() } else { app.selectTab(tab) }
+        }
         XCTAssertTrue(progress.waitForExistence(timeout: 5), "Another tab stopped the download")
         XCTAssertFalse(download.exists)
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["library.builtin"].waitForExistence(timeout: 5))
         app.buttons["library.builtin"].tap()
         XCTAssertTrue(app.staticTexts["Lewis Carroll"].waitForExistence(timeout: 10))

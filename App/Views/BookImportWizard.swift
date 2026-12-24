@@ -287,11 +287,12 @@ struct BookImportView: View {
                     #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("--uitesting"),
                        ProcessInfo.processInfo.arguments.contains("--book-files-fixture"), action != .synchronization {
+                        // Another screen has changed the book since the wizard was opened, so it refuses to save.
+                        if LaunchArguments.contains("--changed-book-fixture") { expectedRevision = "another" }
                         // Stands in for the file picker, which UI tests cannot drive.
                         let url = FileManager.default.temporaryDirectory.appending(path: "replace-text-example.txt")
                         do {
                             if action == .audio { audioURL = try SubtitleImportUIFixture.files().0 }
-                            else if LaunchArguments.contains("--broken-text-fixture") { textURL = try SubtitleImportUIFixture.brokenText() }
                             else { try Data("A replaced story. Anna reads a brave cat story.".utf8).write(to: url); textURL = url }
                         } catch { self.error = error.interfaceText }
                     }
