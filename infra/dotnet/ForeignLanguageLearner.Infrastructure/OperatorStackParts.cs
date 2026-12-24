@@ -18,7 +18,7 @@ namespace ForeignLanguageLearner.Infrastructure;
 // Plain builders creating resources in the stack scope with their original construct IDs, so logical IDs stay unchanged and the
 // retained user pool and table are not replaced.
 
-/// <summary>Operator user pool federated with Google as its only sign-in: a public authorization-code + PKCE client for the app
+/// <summary>Operator user pool federated with Google and, when configured, Apple; there is no other sign-in: a public authorization-code + PKCE client for the app
 /// and the local operator login, a Cognito domain, and the <c>operator</c> group that grants the role.</summary>
 internal sealed class OperatorSignIn
 {
@@ -44,12 +44,21 @@ internal sealed class OperatorSignIn
             Scopes = ["openid", "email", "profile"],
             AttributeMapping = new AttributeMapping { Email = ProviderAttribute.GOOGLE_EMAIL, Fullname = ProviderAttribute.GOOGLE_NAME },
         });
+        var apple = options.AppleSignIn is not { } settings ? null : new UserPoolIdentityProviderApple(scope, "AppleSignIn", new UserPoolIdentityProviderAppleProps
+        {
+            UserPool = Pool, ClientId = settings.ServicesId, TeamId = settings.TeamId, KeyId = settings.KeyId,
+            PrivateKeyValue = SecretValue.SecretsManager(settings.SecretArn, new SecretsManagerSecretOptions { JsonField = "private_key" }),
+            Scopes = ["email", "name"],
+            // Apple sends the name only at the first sign-in, and the email may be a private relay address.
+            AttributeMapping = new AttributeMapping { Email = ProviderAttribute.APPLE_EMAIL, Fullname = ProviderAttribute.APPLE_NAME },
+        });
         Client = Pool.AddClient("OperatorClient", new UserPoolClientOptions
         {
             GenerateSecret = false, PreventUserExistenceErrors = true, EnableTokenRevocation = true,
-            SupportedIdentityProviders = [UserPoolClientIdentityProvider.GOOGLE],
+            SupportedIdentityProviders = apple is null ? [UserPoolClientIdentityProvider.GOOGLE]
+                : [UserPoolClientIdentityProvider.GOOGLE, UserPoolClientIdentityProvider.APPLE],
             AccessTokenValidity = Duration.Minutes(15), IdTokenValidity = Duration.Minutes(15),
-            // The app's only sign-in: a learner signs in with Google once a year. Without rotation the refresh token counts
+            // A learner signs in once a year. Without rotation the refresh token counts
             // from sign-in, not from last use. Access and ID tokens stay 15 minutes.
             RefreshTokenValidity = Duration.Days(365),
             OAuth = new OAuthSettings
@@ -58,9 +67,10 @@ internal sealed class OperatorSignIn
                 Scopes = [OAuthScope.OPENID, OAuthScope.EMAIL, OAuthScope.PROFILE, OAuthScope.COGNITO_ADMIN],
             },
         });
-        // Only the hosted Google sign-in issues sessions: no password or SRP flow, refresh only.
+        // Only the hosted sign-in issues sessions: no password or SRP flow, refresh only.
         ((CfnUserPoolClient)Client.Node.DefaultChild!).ExplicitAuthFlows = ["ALLOW_REFRESH_TOKEN_AUTH"];
         Client.Node.AddDependency(google);
+        if (apple is not null) Client.Node.AddDependency(apple);
         Domain = Pool.AddDomain("Login", new UserPoolDomainOptions { CognitoDomain = new CognitoDomainOptions { DomainPrefix = options.LoginDomainPrefix } });
         _ = new CfnUserPoolGroup(scope, "OperatorGroup", new CfnUserPoolGroupProps
         {

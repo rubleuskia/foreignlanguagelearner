@@ -14,6 +14,8 @@ internal sealed record OperatorOptions
     public required string GoogleClientId { get; init; }
     public required string GoogleClientSecretArn { get; init; }
     public required string LoginDomainPrefix { get; init; }
+    /// <summary>Sign in with Apple; <c>null</c> leaves Google as the only provider.</summary>
+    public AppleSignInOptions? AppleSignIn { get; init; }
     public required int DailyModelLimit { get; init; }
     public required string OpenAiSecretArn { get; init; }
     public required bool AlignmentEnabled { get; init; }
@@ -48,6 +50,16 @@ internal sealed record OperatorOptions
     public AppleOptions? Apple { get; init; }
     /// <summary>Google Play purchases; <c>null</c> keeps Premium off sale there.</summary>
     public GooglePlayOptions? GooglePlay { get; init; }
+}
+
+internal sealed record AppleSignInOptions
+{
+    /// <summary>The Services ID in the Apple Developer portal, not the app's bundle ID.</summary>
+    public required string ServicesId { get; init; }
+    public required string TeamId { get; init; }
+    public required string KeyId { get; init; }
+    /// <summary>Secret with the Sign in with Apple key: <c>private_key</c>, the content of the <c>.p8</c> file.</summary>
+    public required string SecretArn { get; init; }
 }
 
 internal sealed record AppleOptions
@@ -103,6 +115,15 @@ internal sealed class OperatorStack : Stack
         if (!Regex.IsMatch(options.GoogleClientSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
             throw new ArgumentException("googleClientSecretArn must be a complete secret ARN in the selected project and Region");
         if (!Regex.IsMatch(options.LoginDomainPrefix, @"\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z")) throw new ArgumentException("Invalid operatorLoginDomainPrefix");
+        if (options.AppleSignIn is { } appleSignIn)
+        {
+            if (!Regex.IsMatch(appleSignIn.ServicesId, @"\A[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\z") || appleSignIn.ServicesId == AppleOptions.BundleId)
+                throw new ArgumentException("appleSignInServicesId must be an Apple Services ID, not the app's bundle ID");
+            if (!Regex.IsMatch(appleSignIn.TeamId, @"\A[A-Z0-9]{10}\z") || !Regex.IsMatch(appleSignIn.KeyId, @"\A[A-Z0-9]{10}\z"))
+                throw new ArgumentException("appleSignInTeamId and appleSignInKeyId must be 10-character Apple IDs");
+            if (!Regex.IsMatch(appleSignIn.SecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
+                throw new ArgumentException("appleSignInSecretArn must be a complete secret ARN in the selected project and Region");
+        }
         if (options.DailyModelLimit is < 1 or > 1000) throw new ArgumentException("dailyModelLimit must be 1..1000");
         if (options.TrialRequests is < 1 or > 10000) throw new ArgumentException("trialRequests must be 1..10000");
         if (options.TrialDailyLimit is < 1 or > 100000) throw new ArgumentException("trialDailyLimit must be 1..100000");

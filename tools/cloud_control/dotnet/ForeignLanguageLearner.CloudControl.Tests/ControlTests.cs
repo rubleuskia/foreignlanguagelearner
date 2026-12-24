@@ -61,6 +61,20 @@ public sealed class ControlTests
     }
 
     [Fact]
+    public void AppleSignInSettingsAreCheckedBeforeDeployment()
+    {
+        var secret = ("appleSignInSecretArn", $"arn:aws:secretsmanager:eu-north-1:{Configuration()["account_id"]}:secret:apple-sign-in-AbCdEf");
+        var services = ("appleSignInServicesId", "com.example.reader.login");
+        var team = ("appleSignInTeamId", "ABCDE12345");
+        var key = ("appleSignInKeyId", "KEY1234567");
+        Assert.False(Context().ContainsKey("appleSignInSecretArn"));
+        Assert.Equal("KEY1234567", Context(secret, services, team, key)["appleSignInKeyId"]);
+        Assert.Throws<ControlError>(() => Context(secret, team, key));
+        Assert.Throws<ControlError>(() => Context(secret, services, team));
+        Assert.Throws<ControlError>(() => Context(("appleSignInSecretArn", "-----BEGIN PRIVATE KEY-----"), services, team, key));
+    }
+
+    [Fact]
     public void ApplePurchaseSettingsAreCheckedBeforeDeployment()
     {
         var secret = ("appleApiSecretArn", $"arn:aws:secretsmanager:eu-north-1:{Configuration()["account_id"]}:secret:apple-iap-AbCdEf");

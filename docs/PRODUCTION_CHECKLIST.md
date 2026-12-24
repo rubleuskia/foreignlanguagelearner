@@ -22,9 +22,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   and deploy), and refresh tokens issued before that keep their 30 days, so signed-in devices and the
   Cloud Control session file need one more sign-in. See [accounts](ACCOUNTS.md) and the decision of
   2026-12-21 in `knowledgebase/DECISIONS.md`.
-- [ ] **Add Sign in with Apple next to Google.** App Store Review Guideline 4.8 requires an equivalent
-  privacy-focused login when a third-party login is offered. Needs a paid Apple Developer team and an
-  Apple identity provider in the pool. See [accounts](ACCOUNTS.md#not-done-yet).
+- [x] **Add Sign in with Apple next to Google in the code.** App Store Review Guideline 4.8 requires an equivalent privacy-focused login
+  when a third-party login is offered. Done 2026-12-24 for the iOS app, the CDK stack and Cloud Control. See [accounts](ACCOUNTS.md#sign-in).
+- [ ] **Turn on Sign in with Apple before the App Store build.** Create the App ID capability, the Services ID and the key in the Apple Developer
+  portal, put the key in Secrets Manager, set the four `appleSignIn…` settings and deploy `OperatorStack`:
+  [the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). Then sign in on a device with a real Apple Account, once with
+  "Hide My Email", sign out, sign in again (the same data must return), and delete the account. Why: until the deploy the button ends in an
+  error, which App Review rejects, and Cognito's acceptance of the key was not tried without a real one.
 - [x] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
   must offer account deletion. Done 2026-12-24 in the code of both apps and the backend: Settings → Account → "Delete account"
   calls `DELETE /v1/me` and then removes the local profile. See [accounts](ACCOUNTS.md#deleting-an-account).

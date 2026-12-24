@@ -230,6 +230,29 @@ create-secret --name fll/operator/google-oauth --secret-string file://...`, and 
 the panel. Only Cognito uses Google's tokens, at sign-in; sessions then run on Cognito's own 365-day
 refresh token, so Google's 7-day refresh-token limit for Testing apps does not apply.
 
+## Sign in with Apple for the operator pool
+
+Needs the paid Apple Developer team. In Certificates, Identifiers & Profiles:
+
+1. **App ID** `com.rubleuskia.foreignlanguagelearner`: enable the capability Sign in with Apple as a primary App ID.
+2. **Services ID**, for example `com.rubleuskia.foreignlanguagelearner.login`: enable Sign in with Apple, choose that App ID, and set
+   the domain `fll-operator-ACCOUNT_ID.auth.eu-north-1.amazoncognito.com` and the return URL
+   `https://fll-operator-ACCOUNT_ID.auth.eu-north-1.amazoncognito.com/oauth2/idpresponse`.
+3. **Key** with Sign in with Apple for that App ID. Apple lets you download the `.p8` file once.
+
+Store the key in Secrets Manager in the project's Region as JSON `{"private_key": "<content of the .p8 file, line breaks as \n>"}`, never
+in Git. Then add four settings to `context` in the Cloud Control configuration file and deploy the operator stack:
+
+| Setting | Value |
+|---|---|
+| `appleSignInSecretArn` | complete ARN of the secret; turns the provider on |
+| `appleSignInServicesId` | the Services ID, not the bundle ID |
+| `appleSignInTeamId` | Team ID, 10 characters |
+| `appleSignInKeyId` | Key ID, 10 characters |
+
+Cognito makes Apple's client secret from the key by itself. A new key value under the same ARN reaches Cognito only when the provider
+changes in a deployment, which a new `appleSignInKeyId` causes. Removing the settings removes the provider at the next deployment.
+
 ## Create and exercise the operator
 
 After deployment, the overview displays API URL, Cognito pool/client IDs, the hosted login URL, the

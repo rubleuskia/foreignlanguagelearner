@@ -80,9 +80,9 @@ final class AccountModel {
         catch { session = nil; openError = error.localizedDescription }
     }
 
-    func signIn() async {
+    func signIn(with provider: SignInProvider) async {
         #if DEBUG
-        if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity); return }
+        if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity(provider)); return }
         #endif
         guard !busy else { return }
         guard CatalogModel.shared.downloading.isEmpty else {
@@ -90,7 +90,7 @@ final class AccountModel {
         }
         busy = true; message = nil; defer { busy = false }
         do {
-            let result = try await flow.signIn(cloud.login)
+            let result = try await flow.signIn(cloud.login(provider))
             await open(identity: try await cloud.signIn(code: result.code, verifier: result.verifier))
         } catch is CancellationError {
         } catch {
@@ -100,7 +100,7 @@ final class AccountModel {
     }
 
     #if DEBUG
-    private func signIn(identity: GoogleIdentity) async {
+    private func signIn(identity: AccountIdentity) async {
         guard !busy else { return }
         busy = true; message = nil; defer { busy = false }
         await open(identity: identity)
@@ -108,8 +108,8 @@ final class AccountModel {
     #endif
 
     /// Opens the account for a verified identity, first offering the one-time guest transfer when it applies.
-    private func open(identity: GoogleIdentity) async {
-        let target = AccountProfile.google(subject: identity.subject, email: identity.email, name: identity.name)
+    private func open(identity: AccountIdentity) async {
+        let target = AccountProfile.account(identity.provider, subject: identity.subject, email: identity.email, name: identity.name)
         if target.id == profile.id { save(target); profile = target; return }
         if profile.isGuest, !defaults.bool(forKey: Self.guestTransferredKey), ProfileStorage.isEmpty(target.id),
            session?.hasLearningData() == true {
@@ -173,7 +173,7 @@ final class AccountModel {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
-        let deleted = profile.id
+        let deleted = profile.id, provider = profile.provider
         do {
             #if DEBUG
             if !AccountUIFixture.enabled { try await cloud.deleteAccount() }
@@ -192,6 +192,10 @@ final class AccountModel {
             let drafts = CloudAlignmentFiles.drafts(profile: deleted)
             if FileManager.default.fileExists(atPath: drafts.path) { try FileManager.default.removeItem(at: drafts) }
         } catch { message = error.localizedDescription }
+        // Cognito keeps no Apple token that could revoke the link, so Apple's TN3194 asks to direct the person to do it.
+        if provider == .apple, message == nil {
+            message = AppLanguage.text("The account is deleted. To also stop using your Apple Account with this app, open iOS Settings → your name → Sign in with Apple, choose this app and tap Stop Using.")
+        }
     }
 
     private func switchProfile(to target: AccountProfile, moveGuest: Bool) async {
@@ -230,7 +234,9 @@ final class AccountModel {
 #if DEBUG
 enum AccountUIFixture {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("--account-fixture") }
-    static let identity = GoogleIdentity(subject: "ui-fixture", email: "fixture@example.com", name: "Fixture")
+    static func identity(_ provider: SignInProvider) -> AccountIdentity {
+        AccountIdentity(provider: provider, subject: "ui-fixture", email: "fixture@example.com", name: "Fixture")
+    }
 
     static func prepare(defaults: UserDefaults) {
         let base = FileManager.default.temporaryDirectory.appending(path: "AccountUIFixture", directoryHint: .isDirectory)

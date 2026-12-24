@@ -16,7 +16,7 @@ struct FeedbackView: View {
                 }
             } else {
                 Section {
-                    Text(AppLanguage.text("Sign in with Google to send feedback: the answer comes to your account."))
+                    Text(AppLanguage.text("Sign in to send feedback: the answer comes to your account."))
                         .accessibilityIdentifier("feedback.sign-in")
                 }
                 AccountSection()

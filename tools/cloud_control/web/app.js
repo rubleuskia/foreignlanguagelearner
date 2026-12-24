@@ -828,7 +828,10 @@ $('config-form').onsubmit = async event => {
   event.preventDefault(); const finish = beginLoading([event.currentTarget.querySelector('button[type="submit"]')]);
   try {
     const c = {account_id: $('account-id').value.trim(), profile: $('profile').value.trim(), region: $('region').value};
-    c.context = {openaiSecretArn: $('openai-secret-arn').value.trim(), googleClientId: $('google-client-id').value.trim(), googleClientSecretArn: $('google-secret-arn').value.trim(), dailyModelLimit: $('daily-model-limit').value, operatorAlignment: $('operator-alignment').value};
+    // Settings the form does not show (Apple, Google Play, limits) stay as saved: losing one would remove it at the next deployment.
+    const shown = ['workerRepositoryName', 'workerImageDigest'];
+    const kept = Object.fromEntries(Object.entries(state.configuration?.context || {}).filter(([key]) => !shown.includes(key)));
+    c.context = {...kept, openaiSecretArn: $('openai-secret-arn').value.trim(), googleClientId: $('google-client-id').value.trim(), googleClientSecretArn: $('google-secret-arn').value.trim(), dailyModelLimit: $('daily-model-limit').value, operatorAlignment: $('operator-alignment').value};
     if ($('worker-repository').value.trim()) c.context.workerRepositoryName = $('worker-repository').value.trim();
     if ($('worker-digest').value.trim()) c.context.workerImageDigest = $('worker-digest').value.trim();
     if ($('access-token-file').value.trim()) c.access_token_file = $('access-token-file').value.trim();

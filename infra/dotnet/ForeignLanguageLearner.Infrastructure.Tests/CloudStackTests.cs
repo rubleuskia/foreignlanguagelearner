@@ -165,6 +165,37 @@ public sealed class CloudStackTests
     }
 
     [Fact]
+    public void SignInWithAppleNeedsACompleteSetup()
+    {
+        using var fixture = new Fixture();
+        const string secret = "arn:aws:secretsmanager:eu-north-1:123456789012:secret:apple-sign-in-AbCdEf";
+        (string, string)[] complete = [("appleSignInSecretArn", secret), ("appleSignInServicesId", "com.example.reader.login"),
+            ("appleSignInTeamId", "ABCDE12345"), ("appleSignInKeyId", "KEY1234567")];
+        (string, string)[] With(string name, string value) => [.. complete.Where(item => item.Item1 != name), (name, value)];
+        OperatorStack Stack(string id, OperatorOptions options) => new(fixture.App, id, Env, fixture.Code, options);
+
+        Assert.Null(Options().AppleSignIn);
+        var template = Template.FromStack(Stack("Apple", Options(complete)));
+        template.HasResourceProperties("AWS::Cognito::UserPoolIdentityProvider", new Dictionary<string, object>
+        {
+            ["ProviderName"] = "SignInWithApple", ["ProviderType"] = "SignInWithApple",
+            ["AttributeMapping"] = new Dictionary<string, object> { ["email"] = "email", ["name"] = "name" },
+            ["ProviderDetails"] = new Dictionary<string, object>
+            {
+                ["client_id"] = "com.example.reader.login", ["team_id"] = "ABCDE12345", ["key_id"] = "KEY1234567", ["authorize_scopes"] = "email name",
+                ["private_key"] = $"{{{{resolve:secretsmanager:{secret}:SecretString:private_key::}}}}",
+            },
+        });
+        template.HasResourceProperties("AWS::Cognito::UserPoolClient",
+            new Dictionary<string, object> { ["SupportedIdentityProviders"] = new[] { "Google", "SignInWithApple" } });
+
+        Assert.Throws<ArgumentException>(() => Options(("appleSignInSecretArn", secret)));
+        Assert.Throws<ArgumentException>(() => Stack("Bundle", Options(With("appleSignInServicesId", "com.rubleuskia.foreignlanguagelearner"))));
+        Assert.Throws<ArgumentException>(() => Stack("Team", Options(With("appleSignInTeamId", "short"))));
+        Assert.Throws<ArgumentException>(() => Stack("Foreign", Options(With("appleSignInSecretArn", secret.Replace("eu-north-1", "us-east-1")))));
+    }
+
+    [Fact]
     public void PremiumIsSoldOnlyWithACompleteAppleSetup()
     {
         using var fixture = new Fixture();

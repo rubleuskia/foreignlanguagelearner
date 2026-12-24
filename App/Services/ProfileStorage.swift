@@ -2,21 +2,29 @@ import CryptoKit
 import Foundation
 import os
 
+/// The external account a learner signs in with, through the Cognito pool's hosted login.
+enum SignInProvider: String, Codable, Sendable, CaseIterable {
+    case google, apple
+    /// The provider's name in the pool: `identity_provider` of the login and `providerName` in the ID token.
+    var cognitoName: String { self == .google ? "Google" : "SignInWithApple" }
+    var title: String { self == .google ? "Google" : "Apple" }
+}
+
 /// Who owns the learning data currently on screen: the device guest or a signed-in account.
 struct AccountProfile: Codable, Sendable, Equatable, Identifiable {
-    enum Provider: String, Codable, Sendable { case guest, google }
     let id: String
-    let provider: Provider
+    /// `nil` for the guest.
+    let provider: SignInProvider?
     var email: String? = nil
     var name: String? = nil
 
-    static let guest = AccountProfile(id: "guest", provider: .guest)
-    var isGuest: Bool { provider == .guest }
+    static let guest = AccountProfile(id: "guest", provider: nil)
+    var isGuest: Bool { provider == nil }
 
     /// The directory name never contains the raw provider subject.
-    static func google(subject: String, email: String?, name: String?) -> Self {
-        let digest = SHA256.hash(data: Data("google|\(subject)".utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
-        return .init(id: "google-\(digest)", provider: .google, email: email, name: name)
+    static func account(_ provider: SignInProvider, subject: String, email: String?, name: String?) -> Self {
+        let digest = SHA256.hash(data: Data("\(provider.rawValue)|\(subject)".utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        return .init(id: "\(provider.rawValue)-\(digest)", provider: provider, email: email, name: name)
     }
 }
 
