@@ -92,7 +92,7 @@ final class BookRedesignFlowTests: XCTestCase {
                        "The shelf counts the seven words of the replacement text, not the eleven of the old one")
         row.buttons["book.resources"].tap()
         app.buttons["Book files"].tap()
-        XCTAssertTrue(app.staticTexts["transcript.txt"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'transcript.txt'")).firstMatch.waitForExistence(timeout: 5),
                       "The book now has the replacement text, stored under the service's name")
     }
 

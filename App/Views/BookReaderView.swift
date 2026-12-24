@@ -147,6 +147,7 @@ struct BookReaderView: View {
                 savePosition()
                 playback.selectTrack(id)
                 mode = activeTrack?.alignmentStatus.hasTimedTranscript == true ? .track : .full
+                restoredTrackID = nil
                 manualChapterGeneration += 1
                 followGeneration += 1
                 following = true
