@@ -35,7 +35,7 @@ internal sealed record OperatorOptions
     public int PremiumAlignmentHours { get; init; } = 20;
     /// <summary>Alignment requests each person may create per UTC day: bounds stored uploads and repeated failing alignments.</summary>
     public int AlignmentDailyLimit { get; init; } = 10;
-    public string TrialModel { get; init; } = "gpt-5-nano";
+    public string TrialModel { get; init; } = "gpt-6-luna";
     /// <summary>
     /// Book worker tasks (8 vCPU each) that may align at once. 1 until the App Store release, 4 after it; bounded by the project's
     /// Fargate On-Demand vCPU quota of 32 (docs/PRODUCTION_CHECKLIST.md).
@@ -137,7 +137,7 @@ internal sealed class OperatorStack : Stack
         if (options.BookWorkerLimit is < 1 or > 10) throw new ArgumentException("bookWorkerLimit must be 1..10");
         BookWorkerLimit = options.BookWorkerLimit;
         // Kept in step with TranslationProtocol.ModelReasoning; the Lambda rejects any other model at start too.
-        if (options.TrialModel is not ("gpt-5-nano" or "gpt-5-mini" or "gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
+        if (options.TrialModel is not ("gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
             throw new ArgumentException("trialModel must be a supported model");
         if (!Regex.IsMatch(options.OpenAiSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
             throw new ArgumentException("openaiSecretArn must be a complete secret ARN in the selected project and Region");
@@ -178,7 +178,7 @@ internal sealed class OperatorStack : Stack
         new CfnOutput(this, "ClientId", new CfnOutputProps { Value = signIn.Client.UserPoolClientId });
         new CfnOutput(this, "LoginUrl", new CfnOutputProps { Value = signIn.Domain.BaseUrl() });
         new CfnOutput(this, "OperatorGroupName", new CfnOutputProps { Value = OperatorSignIn.GroupName });
-        new CfnOutput(this, "OpenAIModelId", new CfnOutputProps { Value = "gpt-5-mini" });
+        new CfnOutput(this, "OpenAIModelId", new CfnOutputProps { Value = "gpt-6.1-terra" });
         new CfnOutput(this, "AlarmTopicArn", new CfnOutputProps { Value = Alarms.TopicArn });
     }
 }

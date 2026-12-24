@@ -7,8 +7,6 @@ public static class TranslationProtocol
 {
     public static readonly IReadOnlyDictionary<string, string[]> ModelReasoning = new Dictionary<string, string[]>
     {
-        ["gpt-5-mini"] = ["minimal", "low", "medium", "high"],
-        ["gpt-5-nano"] = ["minimal", "low", "medium", "high"],
         ["gpt-6-luna"] = ["none", "low", "medium", "high", "xhigh", "max"],
         ["gpt-6.1-terra"] = ["none", "low", "medium", "high", "xhigh", "max"],
         ["gpt-6.1-sol"] = ["low", "medium", "high", "xhigh", "max"],
@@ -17,7 +15,7 @@ public static class TranslationProtocol
     /// <summary>The reasoning effort a server-chosen model runs with: the cheapest one it supports.</summary>
     public static string DefaultEffort(string model) => model switch
     {
-        "gpt-5-mini" or "gpt-5-nano" => "minimal", "gpt-6-luna" or "gpt-6.1-terra" => "none", _ => "low",
+        "gpt-6-luna" or "gpt-6.1-terra" => "none", _ => "low",
     };
 
     /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, <c>word</c>, <c>listening</c> or

@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-24 — [GPT-6 Luna serves users, GPT-6.1 Terra serves operators](decisions/2026-12-24-gpt-6-luna-for-users-gpt-6-1-terra-for-operators.md)
 - 2026-12-24 — [Live tests sign in as a synthetic Cognito user](decisions/2026-12-24-live-tests-sign-in-as-a-synthetic-cognito-user.md)
 - 2026-12-24 — [Each account has its own consent to cloud analysis](decisions/2026-12-24-each-account-has-its-own-consent-to-cloud-analysis.md)
 - 2026-12-24 — [Every date in a backup or dictionary file is rounded to the nearest millisecond on both platforms](decisions/2026-12-24-backup-dates-are-rounded-to-the-millisecond.md)

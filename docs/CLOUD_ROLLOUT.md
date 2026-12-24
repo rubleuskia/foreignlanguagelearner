@@ -52,7 +52,7 @@ asynchronous job API because it cannot finish within one HTTP request.
 
 The operator switched stage one to OpenAI API on 2026-11-11 after the project showed zero
 model-specific Bedrock inference quotas in eu-north-1. Use the same default as the iOS app:
-`gpt-5-mini`, Responses API, minimal reasoning, strict structured JSON and `store: false`.
+`gpt-6.1-terra` (users: `gpt-6-luna`), Responses API, no reasoning, strict structured JSON and `store: false`.
 The external provider receives only the bounded excerpt/context; AWS resources stay in Stockholm.
 The server owns its OpenAI project credential and billing, stored in a selected-project/Region
 Secrets Manager secret as `{"api_key":"..."}`. Grant only the translation API handler read access.

@@ -10,7 +10,7 @@ namespace ForeignLanguageLearner.Cloud;
 /// </summary>
 public sealed record InferenceCredentials(string ApiKey, string? FallbackApiKey, string FallbackModel)
 {
-    public const string DefaultFallbackModel = "gpt-5-nano";
+    public const string DefaultFallbackModel = "gpt-6-luna";
 
     public static InferenceCredentials Parse(string secret)
     {
