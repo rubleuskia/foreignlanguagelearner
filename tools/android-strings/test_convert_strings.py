@@ -1,3 +1,5 @@
+import json
+import plistlib
 import unittest
 
 import convert_strings as convert
@@ -58,3 +60,67 @@ class ParsingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class PluralTests(unittest.TestCase):
+    STRINGSDICT = plistlib.dumps({
+        "Repeat %d phrases": {
+            "NSStringLocalizedFormatKey": "%#@count@",
+            "count": {
+                "NSStringFormatSpecTypeKey": "NSStringPluralRuleType",
+                "NSStringFormatValueTypeKey": "d",
+                "one": "Повторить %d фразу",
+                "few": "Повторить %d фразы",
+                "many": "Повторить %d фраз",
+                "other": "Повторить %d фразы",
+            },
+        },
+    })
+
+    def test_stringsdict_categories_are_read(self):
+        plurals = convert.parse_plurals(self.STRINGSDICT)
+        self.assertEqual({"one", "few", "many", "other"}, set(plurals["Repeat %d phrases"]))
+        self.assertEqual("Повторить %d фраз", plurals["Repeat %d phrases"]["many"])
+
+    def test_a_plural_key_renders_as_plurals_not_string(self):
+        plurals = convert.parse_plurals(self.STRINGSDICT)
+        names = convert.assign_names(["Repeat %d phrases", "Repeat"])
+        xml = convert.render("ru", names, {"Repeat %d phrases": "Повторить %d фраз", "Repeat": "Повторить"}, plurals)
+        self.assertIn('<plurals name="repeat_d_phrases">', xml)
+        self.assertIn('<item quantity="one">Повторить %1$d фразу</item>', xml)
+        self.assertIn('<item quantity="other">Повторить %1$d фразы</item>', xml)
+        self.assertNotIn('<string name="repeat_d_phrases">', xml)
+        self.assertIn('<string name="repeat">Повторить</string>', xml)
+
+    def test_the_other_form_is_required(self):
+        broken = plistlib.dumps({
+            "%d chapters": {
+                "NSStringLocalizedFormatKey": "%#@count@",
+                "count": {"NSStringFormatSpecTypeKey": "NSStringPluralRuleType", "NSStringFormatValueTypeKey": "d", "one": "%d chapter"},
+            },
+        })
+        with self.assertRaises(ValueError):
+            convert.parse_plurals(broken)
+
+
+class RepositoryTests(unittest.TestCase):
+    """The committed iOS files convert; the reader list and the plural files are consistent."""
+
+    def test_reader_keys_point_at_ios_keys_and_every_locale_is_generated(self):
+        outputs = convert.convert()
+        reader = json.loads(convert.READER_KEYS_FILE.read_text(encoding="utf-8"))
+        self.assertTrue(all(name.startswith("reader_") for name in reader))
+        for locale in convert.IOS_STRINGS:
+            path = convert.READER_RESOURCES / convert.folder(locale) / "strings.xml"
+            self.assertIn(path, outputs)
+            for name in reader:
+                self.assertIn(f'name="{name}"', outputs[path])
+
+    def test_plural_keys_exist_in_every_locale(self):
+        tables = {locale: convert.parse_plurals(path.read_bytes()) for locale, path in convert.IOS_PLURALS.items()}
+        keys = {frozenset(table) for table in tables.values()}
+        self.assertEqual(1, len(keys), "every locale needs the same plural keys")
+        self.assertIn("Repeat %d phrases", tables["ru"])
+        self.assertIn("%d chapters", tables["ru"])
+        self.assertEqual({"one", "few", "many", "other"}, set(tables["ru"]["%d chapters"]))

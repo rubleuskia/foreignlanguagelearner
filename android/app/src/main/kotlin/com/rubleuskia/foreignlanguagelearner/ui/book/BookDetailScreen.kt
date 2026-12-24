@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -164,7 +165,7 @@ private fun Metadata(item: LearningItemEntity) {
         Text(languageName(item.sourceLanguageCode), style = style, color = color)
         if (item.tracks.isNotEmpty()) {
             Text(
-                stringResource(R.string.d_chapters, item.tracks.size),
+                pluralStringResource(R.plurals.d_chapters, item.tracks.size, item.tracks.size),
                 style = style,
                 color = color,
             )

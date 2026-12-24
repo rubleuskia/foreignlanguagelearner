@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,7 +82,7 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(stringResource(R.string.d_chapters, book.chapterCount))
+        Text(pluralStringResource(R.plurals.d_chapters, book.chapterCount, book.chapterCount))
         ImportControls(book, state, existing, pending, navController, viewModel)
         state.catalog.error?.let { Text(localizedMessage(it).orEmpty(), color = MaterialTheme.colorScheme.error) }
         if (book.prepared == null) {

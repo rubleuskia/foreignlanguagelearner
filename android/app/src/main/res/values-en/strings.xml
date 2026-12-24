@@ -82,11 +82,16 @@
     <string name="audio_must_be_between_1_byte_and_100_mb">Audio must be between 1 byte and 100 MB.</string>
     <string name="audio_only">Audio only</string>
     <string name="audio_or_video_with_srt_vtt_subtitles">Audio or video with SRT / VTT subtitles</string>
+    <string name="audio_or_zip_must_be_between_1_byte_and_100_mb">Audio or ZIP must be between 1 byte and 100 MB.</string>
     <string name="audio_source">Audio source</string>
     <string name="audio_start">Audio start</string>
     <string name="audio_tracks">Audio tracks</string>
     <string name="audio_unavailable_on_this_device">Audio unavailable on this device</string>
     <string name="audio_zip">Audio ZIP</string>
+    <string name="audio_zip_contains_too_many_files_or_expands_beyond_1_gb">Audio ZIP contains too many files or expands beyond 1 GB.</string>
+    <string name="audio_zip_contains_unsafe_or_duplicate_paths">Audio ZIP contains unsafe or duplicate paths.</string>
+    <string name="audio_zip_is_damaged">Audio ZIP is damaged.</string>
+    <string name="audio_zip_must_contain_only_mp3_m4a_or_wav_tracks">Audio ZIP must contain only MP3, M4A or WAV tracks.</string>
     <string name="audio_zip_separate_text">Audio ZIP + separate text</string>
     <string name="auto_translate">Auto translate</string>
     <string name="automatic_boundaries_will_be_restored_when_you_save">Automatic boundaries will be restored when you save.</string>
@@ -149,6 +154,7 @@
     <string name="choose_a_txt_file">Choose a TXT file.</string>
     <string name="choose_a_utf_8_transcript_under_10_mb">Choose a UTF-8 transcript under 10 MB.</string>
     <string name="choose_a_valid_cover_image_under_16_mib">Choose a valid cover image under 16 MiB.</string>
+    <string name="choose_a_zip_with_1_500_audio_tracks">Choose a ZIP with 1–500 audio tracks.</string>
     <string name="choose_an_srt_webvtt_or_txt_transcript">Choose an SRT, WebVTT, or TXT transcript.</string>
     <string name="choose_at_most_500_audio_files">Choose at most 100 audio files.</string>
     <string name="choose_audio">Choose audio</string>
@@ -159,6 +165,7 @@
     <string name="choose_different_subtitles_to_change_their_language">Choose different subtitles to change their language.</string>
     <string name="choose_english_french_spanish_german_italian_or_polish_as">Choose English, French, Spanish, German, Italian or Polish as the source language.</string>
     <string name="choose_mp3_m4a_or_wav_files">Choose MP3, M4A or WAV files.</string>
+    <string name="choose_mp3_m4a_wav_or_an_audio_zip">Choose MP3, M4A, WAV or an audio ZIP.</string>
     <string name="choose_speakers_d_d">Choose speakers: %1$d / %2$d</string>
     <string name="choose_text">Choose text</string>
     <string name="choose_text_or_audio_to_start">Choose text or audio to start.</string>
@@ -224,6 +231,7 @@
     <string name="correct">Correct</string>
     <string name="correct_answer">Correct answer</string>
     <string name="could_not_access_the_account_session_in_keychain">Could not access the account session in Keychain.</string>
+    <string name="could_not_access_the_account_session_in_the_device_s_secure">Could not access the account session in the device\'s secure storage.</string>
     <string name="could_not_align_this_book_check_that_the_narration_matches">Could not align this book. Check that the narration matches the complete text.</string>
     <string name="could_not_count_words_retry">Could not count words · Retry</string>
     <string name="could_not_decode_the_audio_use_valid_mp3_m4a_or_wav_tracks">Could not decode the audio. Use valid MP3, M4A or WAV tracks.</string>
@@ -249,7 +257,10 @@
     <string name="current_period">Current period</string>
     <string name="d">%1$s: %2$d</string>
     <string name="d_audio_files">%1$d audio files</string>
-    <string name="d_chapters">%1$d chapters</string>
+    <plurals name="d_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
     <string name="d_d">%1$d d</string>
     <string name="d_day_streak">%1$d day streak</string>
     <string name="d_exams">%1$d exams</string>
@@ -394,6 +405,7 @@
     <string name="interface_language">Interface language</string>
     <string name="invalid_active_source_language_preference">Invalid active source language preference.</string>
     <string name="invalid_artifact_address">Invalid artifact address.</string>
+    <string name="invalid_catalog_cursor">Invalid catalog cursor.</string>
     <string name="invalid_epub_file">Invalid EPUB file.</string>
     <string name="invalid_interface_language_preference">Invalid interface language preference.</string>
     <string name="invalid_library_backup_settings_or_identities">Invalid library backup settings or identities.</string>
@@ -430,6 +442,7 @@
     <string name="library_backup_exceeds_128_mib">Library backup exceeds 128 MiB.</string>
     <string name="library_changed_review_the_updated_matches_before_restoring">Library changed. Review the updated matches before restoring.</string>
     <string name="library_unavailable_d_please_try_again">Library unavailable (%1$d). Please try again.</string>
+    <string name="library_unavailable_please_try_again">Library unavailable. Please try again.</string>
     <string name="license_and_attribution">License and attribution</string>
     <string name="lined_page">Lined page</string>
     <string name="listen">Listen</string>
@@ -508,6 +521,7 @@
     <string name="no_exams_available">No exams available</string>
     <string name="no_learnt_phrases_yet">No learnt phrases yet</string>
     <string name="no_matching_books">No matching books</string>
+    <string name="no_network_connection_check_the_connection_and_try_again">No network connection. Check the connection and try again.</string>
     <string name="no_new_reading_words_in_this_period_complete_a_chapter_to">No new reading words in this period. Complete a chapter to add its new words.</string>
     <string name="no_phrases_are_due_right_now">No phrases are due right now</string>
     <string name="no_phrases_are_ready_wait_for_cooldown_enable_ignore_words">No phrases are ready. Wait for cooldown, enable Ignore words cooldown, or add translated entries.</string>
@@ -674,7 +688,10 @@
     <string name="refresh_context_translation">Refresh Context Translation</string>
     <string name="refresh_status">Refresh status</string>
     <string name="repeat">Repeat</string>
-    <string name="repeat_d_phrases">Repeat %1$d phrases</string>
+    <plurals name="repeat_d_phrases">
+        <item quantity="one">Repeat %1$d phrase</item>
+        <item quantity="other">Repeat %1$d phrases</item>
+    </plurals>
     <string name="repeat_in_7851a22f">repeat in %1$s</string>
     <string name="repeat_in_a00a0586">Repeat in %1$s</string>
     <string name="repeat_intervals">Repeat intervals</string>
@@ -773,6 +790,7 @@
     <string name="sign_out_dc1649a1">Sign out</string>
     <string name="skip">Skip</string>
     <string name="skip_tutorial">Skip tutorial</string>
+    <string name="skipped">Skipped</string>
     <string name="skipped_d">Skipped: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Slow the narration down while you learn, or speed it up later.</string>
     <string name="smaller_text">Smaller text</string>
@@ -859,6 +877,7 @@
     <string name="the_phrase_comes_back_at_the_start_of_your_next_repeat">The phrase comes back at the start of your next repeat.</string>
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">The phrase is saved. It joins practice once it has a translation.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">The phrase is saved. Its translation will be added later.</string>
+    <string name="the_prepared_zip_exceeds_100_mb_choose_smaller_files">The prepared ZIP exceeds 100 MB. Choose smaller files.</string>
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">The provider may have processed this request. It will not be sent again automatically. Your allowance was released.</string>
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">The purchase is waiting for approval. Premium turns on after it is approved.</string>
@@ -866,6 +885,8 @@
     <string name="the_report_includes_the_book_and_track_this_position_the">The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions.</string>
     <string name="the_report_was_not_sent_d_please_try_again">The report was not sent (%1$d). Please try again.</string>
     <string name="the_request_changed_refresh_its_status">The request changed. Refresh its status.</string>
+    <string name="the_request_timed_out_try_again">The request timed out. Try again.</string>
+    <string name="the_request_was_cancelled">The request was cancelled.</string>
     <string name="the_result_has_expired_create_a_new_alignment">The result has expired. Create a new alignment.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">The saved source context is missing or no longer matches this phrase.</string>
     <string name="the_service_returned_an_unusable_response">The service returned an unusable response.</string>
@@ -948,6 +969,7 @@
     <string name="two_columns">Two columns</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT or EPUB · MP3, M4A, WAV or audio ZIP · 100 MB maximum prepared ZIP</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Type the translation yourself on the phrase page. The phrase then joins practice at once.</string>
+    <string name="unchanged">Unchanged</string>
     <string name="under_the_sentence">Under the sentence</string>
     <string name="undo">Undo</string>
     <string name="unfinished_round">Unfinished round</string>

@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.library
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -12,7 +13,7 @@ import java.io.File
 @Composable
 fun bookMetadata(item: LearningItemEntity): String {
     val values = mutableListOf(languageName(item.sourceLanguageCode))
-    if (item.tracks.isNotEmpty()) values += stringResource(R.string.d_chapters, item.tracks.size)
+    if (item.tracks.isNotEmpty()) values += pluralStringResource(R.plurals.d_chapters, item.tracks.size, item.tracks.size)
     if (item.hasAudio || item.youtubeVideoID != null) values += Formatting.time(item.duration)
     return values.joinToString(" · ")
 }
