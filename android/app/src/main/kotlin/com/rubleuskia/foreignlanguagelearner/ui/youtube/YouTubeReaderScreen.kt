@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,16 +26,18 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -83,6 +86,8 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
                 )
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            // The shell's scaffold already applies the window insets around the NavHost.
+            windowInsets = WindowInsets(0),
             navigationIcon = {
                 IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.testTag("nav.back")) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -104,7 +109,6 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
         }
     }
     ReaderLifecycle(viewModel)
-    LaunchedEffect(current?.item?.resourceRevision) { viewModel.selection.clear() }
     SelectionExplanationSheet(viewModel.selection, onOpenTranslationHelp = openTranslationHelp)
     val message by viewModel.message.collectAsStateWithLifecycle()
     MessageAlert(stringResource(R.string.dictionary), message?.resolve(), onDismiss = viewModel::dismissMessage)
@@ -122,8 +126,10 @@ private fun ReaderBody(
     val dock by viewModel.dock.collectAsStateWithLifecycle()
     val item = content.item
     val videoID = item.youtubeVideoID ?: return
-    var following by remember(content) { mutableStateOf(true) }
+    var following by rememberSaveable(item.resourceRevision) { mutableStateOf(true) }
     var followGeneration by remember(content) { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    var dockHeight by remember { mutableStateOf(0.dp) }
     val context = LocalContext.current
     YouTubePlayerView(videoID, item.lastPosition, playback, Modifier.fillMaxWidth().height(PLAYER_HEIGHT))
     localizedMessage(state.error)?.let { message ->
@@ -155,14 +161,16 @@ private fun ReaderBody(
                 following = true
                 followGeneration += 1
             },
-            initialReadingOffset = item.readingCharacterOffset,
-            onReadingOffsetChanged = viewModel::saveReadingOffset,
+            initialReadingOffset = viewModel.readingOffset ?: item.readingCharacterOffset,
+            onReadingOffsetChanged = { viewModel.onReadingOffsetChanged(it, following) },
+            initialSelection = selection.selection?.range,
             selectionClearGeneration = selection.clearGeneration,
             onSelectionChange = viewModel.selection::update,
             onSelectionBegan = {
                 playback.pause()
                 following = false
             },
+            coveredBottom = if (selection.selection == null) 0.dp else dockHeight,
         )
         selection.toast?.let { toast ->
             ReaderDictionaryToast(
@@ -190,7 +198,10 @@ private fun ReaderBody(
                 onSentence = viewModel.selection::sentence,
                 onCopy = { copy(context, selected.text) },
                 onClose = viewModel.selection::clear,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { dockHeight = with(density) { it.height.toDp() } }
+                    .padding(12.dp),
             )
         }
     }

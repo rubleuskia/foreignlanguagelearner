@@ -112,8 +112,11 @@ data class ReaderUiState(
     val vocabularyReady: Boolean = false,
     val playback: BookPlaybackController.State = BookPlaybackController.State(),
     val activeCue: Int? = null,
+    /** Where the audio stands in a timed chapter, also between cues: the start of the sentence it read last. */
+    val audioOffset: Int? = null,
     val following: Boolean = true,
     val followGeneration: Int = 0,
+    /** Where a transcript built now opens: at the audio while following it, else at the place the reader left. */
     val initialReadingOffset: Int? = null,
     val message: ReaderMessage? = null,
     val chapterPicker: ChapterPickerSnapshot? = null,
