@@ -2,7 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
-import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
@@ -20,7 +20,7 @@ import java.util.UUID
 interface ReaderEnvironment {
     val repository: LibraryRepository
     val vocabulary: ReadingVocabularyStore
-    val settings: ProfileSettings
+    val settings: DeviceSettings
     val readingProgress: ReadingProgressStore
 
     /** The profile's auto-translation worker; the reader opens and closes it with the book. */

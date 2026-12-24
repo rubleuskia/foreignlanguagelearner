@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.reader
 
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
@@ -164,12 +166,15 @@ fun BookPagedTranscript(
         val destination = BookTextPagination.page(cue.location, current)
         val force = state.followKey != followGeneration
         state.followKey = followGeneration
-        if (!force && destination == state.visiblePage) return@LaunchedEffect
-        val changed = destination != state.visiblePage
+        // Whether the turn happened is the pager's say, not `visiblePage`: an earlier run may have been cancelled
+        // (another cue or a re-pagination on the same frame, as when a book is reopened after process death) after
+        // it had recorded the destination but before its scroll ever started.
+        val turned = pagerState.currentPage == destination && !pagerState.isScrollInProgress
+        if (!force && destination == state.visiblePage && turned) return@LaunchedEffect
         state.visiblePage = destination
         state.readingOffset = cue.location
         latestReadingOffsetChanged(state.readingOffset)
-        if (changed) {
+        if (!turned) {
             pagerState.animateScrollToPage(destination)
             pageVisible(current, destination, true)
         }
@@ -450,6 +455,10 @@ private fun SentenceTranslation(text: String, style: TextStyle, reservedHeightPx
     )
 }
 
+/**
+ * The arrows keep their place at both edges whatever the font scale: the counter and "Follow audio" share the
+ * middle, and the button's label ellipsizes when the two do not fit between the arrows.
+ */
 @Composable
 private fun PageFooter(
     page: Int,
@@ -470,18 +479,27 @@ private fun PageFooter(
                 contentDescription = stringResource(R.string.reader_previous_page),
             )
         }
-        Spacer(Modifier.weight(1f))
-        Text(
-            text = stringResource(R.string.reader_page_of, page + 1, count),
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("reader.page-number"),
-        )
-        if (showsFollow) {
-            Spacer(Modifier.weight(1f))
-            FollowAudioButton(visible = !following, onClick = onFollowAudio ?: {})
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.reader_page_of, page + 1, count),
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag("reader.page-number"),
+            )
+            if (showsFollow) {
+                FollowAudioButton(
+                    visible = !following,
+                    onClick = onFollowAudio ?: {},
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         IconButton(onClick = onNext, enabled = page < count - 1, modifier = Modifier.testTag("reader.page-next")) {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -504,6 +522,6 @@ internal fun FollowAudioButton(visible: Boolean, onClick: () -> Unit, modifier: 
     ) {
         Icon(Icons.Filled.VerticalAlignBottom, contentDescription = null)
         Spacer(Modifier.padding(horizontal = 4.dp))
-        Text(stringResource(R.string.reader_follow_audio))
+        Text(stringResource(R.string.reader_follow_audio), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

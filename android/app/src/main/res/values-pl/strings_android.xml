@@ -39,4 +39,6 @@
     <string name="android_no_active_premium">Nie znaleziono aktywnej subskrypcji Premium dla konta Google Play na tym urządzeniu.</string>
     <string name="android_google_play_did_not_confirm">Google Play nie potwierdził tego zakupu.</string>
     <string name="android_subscription_renewal">Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w każdej chwili w Google Play: Premium działa do końca opłaconego okresu.</string>
+    <string name="android_language_pack">2. Pakiet językowy</string>
+    <string name="android_language_pack_hint">Zwykłe tłumaczenie słów na rosyjski wykonuje ML Kit bez internetu. Aplikacja zaproponuje pobranie pakietu językowego przy pierwszej potrzebie; można go też pobrać na stronie frazy w słowniku.</string>
 </resources>

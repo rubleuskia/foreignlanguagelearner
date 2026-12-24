@@ -21,7 +21,7 @@ import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.playback.RoomPlaybackPositionStore
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
-import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableSentenceQuestionGateway
@@ -85,7 +85,7 @@ class ReaderViewModelTest {
         vocabulary = ReadingVocabularyStore(database, paths::bookDirectory, VocabularyIndex(null))
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val store = PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("settings.preferences_pb") }
-        val settings = ProfileSettings(store)
+        val settings = DeviceSettings(store)
         val repository = LibraryRepository(database, paths)
         val autoTranslation = BookAutoTranslationCoordinator(
             database,
@@ -98,7 +98,7 @@ class ReaderViewModelTest {
         environment = object : ReaderEnvironment {
             override val repository: LibraryRepository = repository
             override val vocabulary: ReadingVocabularyStore get() = this@ReaderViewModelTest.vocabulary
-            override val settings: ProfileSettings = settings
+            override val settings: DeviceSettings = settings
             override val readingProgress = ReadingProgressStore { database }
             override val autoTranslation: BookAutoTranslationCoordinator = autoTranslation
             override val questions: SentenceQuestionGateway = UnavailableSentenceQuestionGateway
@@ -219,6 +219,49 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun parallelTextSaysWhyItWaitsWhenTheReadingVocabularyCouldNotLoad() {
+        // A completed chapter whose subtitles are gone: loading the vocabulary fails and the store never gets ready.
+        val directory = paths.bookDirectory(itemID).apply { mkdirs() }
+        File(directory, "text.txt").writeText("Pierwszy rozdział.")
+        File(directory, "01.mp3").writeBytes(ByteArray(1))
+        runBlocking {
+            database.learningItems().upsert(
+                LearningItemEntity(
+                    id = itemID,
+                    title = "Book",
+                    mediaKind = "audio",
+                    mediaFilename = "",
+                    transcriptFilename = "text.txt",
+                    duration = 10.0,
+                    sourceLanguageCode = "pl",
+                    tracks = listOf(
+                        LearningTrack(
+                            id = "t1",
+                            title = "One",
+                            mediaFilename = "01.mp3",
+                            subtitleFilename = "missing.srt",
+                            duration = 10.0,
+                            isCompleted = true,
+                        ),
+                    ),
+                ),
+            )
+            vocabulary.start()
+        }
+        assertFalse(vocabulary.ready)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.setParallelTextMode(ParallelTextMode.TAP)
+        awaitUntil(dispatcher) { model.state.value.autoTranslation.enabled }
+        val auto = model.state.value.autoTranslation
+        assertTrue(auto.waitingForVocabulary)
+        assertTrue(
+            auto.errorMessage.orEmpty(),
+            auto.errorMessage.orEmpty().startsWith("Could not update reading vocabulary"),
+        )
+    }
+
+    @Test
     fun openingRestoresTheLastTrackAndItsPositionAndLoadsTheText() {
         seedBook(lastTrackID = "t2", lastPosition = 15.0, secondTrackPosition = 5.0)
         val model = open()
@@ -256,6 +299,11 @@ class ReaderViewModelTest {
         awaitUntil(dispatcher) { model.state.value.playback.activeTrackID == "t2" }
         assertTrue(model.state.value.playback.wantsToPlay)
         awaitUntil(dispatcher) { vocabulary.forms("pl").isNotEmpty() }
+        // "Continue" opens the chapter now playing: the completion must not overwrite the position saved meanwhile.
+        awaitUntil(dispatcher) {
+            val saved = runBlocking { database.learningItems().get(itemID) }
+            saved?.lastTrackID == "t2" && saved.tracks.first { it.id == "t1" }.isCompleted
+        }
         assertEquals(setOf("pierwszy", "rozdział"), vocabulary.forms("pl"))
         assertTrue(listening.contains("listening"))
     }

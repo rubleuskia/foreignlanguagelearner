@@ -17,8 +17,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +69,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumScreen
 import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
+import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinkViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeReaderScreen
@@ -170,6 +174,13 @@ object Route {
     @Serializable
     data class YouTubeReader(val itemID: String)
 
+    /**
+     * "How to get translations" (`TranslationHelpView` on iOS): reached from the reader's toast and sheets, and
+     * open to the dictionary card and a practice round for a phrase without a translation.
+     */
+    @Serializable
+    data object TranslationHelp
+
     /** `ReaderView.swift`: a captured video opens the YouTube reader, every other item the book reader. */
     fun reader(item: LearningItemEntity): Any =
         if (item.youtubeVideoID != null) YouTubeReader(item.id.toString()) else Reader(item.id.toString())
@@ -199,6 +210,19 @@ private val screenTitles: Map<KClass<*>, Int> = mapOf(
     Route.CatalogRequests::class to R.string.import_requests,
     Route.CloudAlignment::class to R.string.cloud_alignment,
     Route.CloudAlignmentJob::class to R.string.cloud_alignment,
+    Route.TranslationHelp::class to R.string.how_to_get_translations,
+)
+
+/**
+ * Screens pushed over the tabs on iOS with the tab bar hidden: the reader, a practice round, listening practice
+ * and the YouTube import. The bar (or rail) would only take space from the text and the cards.
+ */
+private val immersiveRoutes = listOf(
+    Route.Reader::class,
+    Route.YouTubeReader::class,
+    Route.Practice::class,
+    Route.Listening::class,
+    Route.YouTubeImport::class,
 )
 
 private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenChrome = when {
@@ -230,6 +254,7 @@ fun AppShell() {
         destination?.hasRoute(Route.LegacyImport::class) == true ||
         destination?.hasRoute(Route.Reader::class) == true ||
         destination?.hasRoute(Route.YouTubeReader::class) == true
+    val immersive = immersiveRoutes.any { destination?.hasRoute(it) == true }
     // A YouTube link shared to the app opens the import screen on it (plan 4.2).
     val incomingLinks = hiltViewModel<YouTubeIncomingLinkViewModel>().links
     val incomingLink by incomingLinks.pending.collectAsStateWithLifecycle()
@@ -240,6 +265,11 @@ fun AppShell() {
     }
 
     NavigationSuiteScaffold(
+        layoutType = if (immersive) {
+            NavigationSuiteType.None
+        } else {
+            NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
+        },
         navigationSuiteItems = {
             MainTab.entries.forEach { tab ->
                 item(
@@ -336,6 +366,7 @@ fun AppShell() {
                 composable<Route.CatalogRequests> { CatalogRequestsScreen(navController) }
                 composable<Route.CloudAlignment> { CloudAlignmentScreen(navController) }
                 composable<Route.CloudAlignmentJob> { CloudAlignmentJobScreen(navController) }
+                composable<Route.TranslationHelp> { TranslationHelpScreen(navController) }
             }
         }
     }

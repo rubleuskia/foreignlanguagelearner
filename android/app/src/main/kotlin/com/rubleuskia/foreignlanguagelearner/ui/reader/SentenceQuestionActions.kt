@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.QuestionQuota
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
@@ -23,7 +24,8 @@ import kotlinx.coroutines.launch
 /**
  * The "Ask about the sentence" sheet (`docs/PARALLEL_TEXT.md` §3): one sentence of the book, the phrase selected
  * in it, the four kinds of question and a free one, the answer of [SentenceQuestionGateway] and the two saves.
- * Repeating a question in the same sheet reuses its answer; the sheet closes with the reader.
+ * Repeating a question is answered from the gateway's cache without spending a question; the sheet closes with
+ * the reader.
  */
 class SentenceQuestionActions(
     private val scope: CoroutineScope,
@@ -48,6 +50,8 @@ class SentenceQuestionActions(
         val answer: String? = null,
         /** The English `userMessage` of the failure; the sheet localizes it. */
         val failureMessage: String? = null,
+        /** The failure's code: a spent quota hides "Retry", a missing setup links to "How to get translations". */
+        val failureCode: ContextAnalysisError? = null,
         val quota: QuestionQuota? = null,
         val inDictionary: Boolean = false,
         val adding: Boolean = false,
@@ -62,7 +66,6 @@ class SentenceQuestionActions(
     }
 
     private val mutable = MutableStateFlow<State?>(null)
-    private val answers = HashMap<Pair<SentenceQuestionKind, String?>, String>()
     private var askJob: Job? = null
     private var audioJob: Job? = null
 
@@ -92,7 +95,6 @@ class SentenceQuestionActions(
         askJob = null
         audioJob?.cancel()
         audioJob = null
-        answers.clear()
         mutable.value = null
     }
 
@@ -113,7 +115,11 @@ class SentenceQuestionActions(
         if (question.isEmpty()) return
         if (question.length > SentenceQuestionLimits.MAXIMUM_QUESTION_UTF16) {
             mutable.update {
-                it?.copy(status = Status.FAILED, failureMessage = SentenceQuestionLimits.SHORTEN_QUESTION_MESSAGE)
+                it?.copy(
+                    status = Status.FAILED,
+                    failureMessage = SentenceQuestionLimits.SHORTEN_QUESTION_MESSAGE,
+                    failureCode = null,
+                )
             }
             return
         }
@@ -169,22 +175,16 @@ class SentenceQuestionActions(
     private fun submit(asked: Asked) {
         val current = mutable.value ?: return
         val context = source() ?: return
-        val key = asked.kind to asked.question
-        answers[key]?.let { answer ->
-            mutable.update {
-                it?.copy(
-                    asked = asked,
-                    status = Status.READY,
-                    answer = answer,
-                    failureMessage = null,
-                    answerSaved = false,
-                )
-            }
-            return
-        }
         askJob?.cancel()
         mutable.update {
-            it?.copy(asked = asked, status = Status.THINKING, answer = null, failureMessage = null, answerSaved = false)
+            it?.copy(
+                asked = asked,
+                status = Status.THINKING,
+                answer = null,
+                failureMessage = null,
+                failureCode = null,
+                answerSaved = false,
+            )
         }
         val request = SentenceQuestionRequest(
             sentence = current.sentence.text,
@@ -197,14 +197,15 @@ class SentenceQuestionActions(
         askJob = scope.launch {
             try {
                 val result = gateway.ask(request)
-                answers[key] = result.answer
                 mutable.update {
                     it?.copy(status = Status.READY, answer = result.answer, quota = result.quota ?: it.quota)
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: ContextAnalysisException) {
-                mutable.update { it?.copy(status = Status.FAILED, failureMessage = error.error.userMessage) }
+                mutable.update {
+                    it?.copy(status = Status.FAILED, failureMessage = error.error.userMessage, failureCode = error.error)
+                }
             }
         }
     }

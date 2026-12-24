@@ -20,8 +20,10 @@ import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.LevelChangeSink
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.ProfilePhraseAudioEnvironment
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.CachingSentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.ConnectivityNetworkMeter
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextAnalysisGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationCoordinator
@@ -133,7 +135,8 @@ object TranslationModule {
         client: AccountTranslationClient,
         availability: CloudAnalysisAvailability,
         presence: AccountPresence,
-    ): SentenceQuestionGateway = AccountSentenceQuestionGateway(client::askSentence, availability, presence)
+    ): SentenceQuestionGateway =
+        CachingSentenceQuestionGateway(AccountSentenceQuestionGateway(client::askSentence, availability, presence))
 
     /** "Translate ahead" prefetches on unmetered networks only. */
     @Provides
@@ -189,7 +192,7 @@ object ProfileTranslationModule {
         database: ProfileDatabase,
         vocabulary: ReadingVocabularyStore,
         gateway: ContextAnalysisGateway,
-        settings: ProfileSettings,
+        settings: DeviceSettings,
         network: NetworkMeter,
         scope: CoroutineScope,
     ): BookAutoTranslationCoordinator =

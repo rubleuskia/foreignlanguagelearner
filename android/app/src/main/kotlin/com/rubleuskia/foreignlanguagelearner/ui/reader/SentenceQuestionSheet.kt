@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AssistChip
@@ -35,18 +36,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /**
  * "Ask about the sentence" (`docs/PARALLEL_TEXT.md` §3): the sentence card with Listen/Pause, the selected phrase,
- * the question chips, the free question with "Send", the answer (or "Thinking…", or the error with "Retry"), the
- * footer with the day's quota, and "Add to Dictionary with audio" and "Save answer".
+ * the question chips, the free question with "Send", the answer (or "Thinking…", or the error with "Retry"; a
+ * spent quota has no retry, a missing setup links to "How to get translations"), the footer with the day's quota,
+ * and "Add to Dictionary with audio" and "Save answer".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SentenceQuestionSheet(questions: SentenceQuestionActions) {
+fun SentenceQuestionSheet(questions: SentenceQuestionActions, onOpenTranslationHelp: () -> Unit) {
     val current by questions.state.collectAsStateWithLifecycle()
     val state = current ?: return
     ModalBottomSheet(onDismissRequest = questions::close, modifier = Modifier.testTag("ask.sheet")) {
@@ -65,7 +68,7 @@ fun SentenceQuestionSheet(questions: SentenceQuestionActions) {
             }
             QuestionChips(state, questions)
             FreeQuestion(state, questions)
-            Answer(state, questions::retry)
+            Answer(state, questions::retry, onOpenTranslationHelp)
             Footer(state)
             localizedMessage(state.errorMessage)?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -153,8 +156,9 @@ private fun FreeQuestion(state: SentenceQuestionActions.State, questions: Senten
     }
 }
 
+/** `SentenceQuestionView` on iOS: no "Retry" once the day's questions are spent; the setup link instead for a missing configuration. */
 @Composable
-private fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit) {
+internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, onOpenTranslationHelp: () -> Unit) {
     when (state.status) {
         SentenceQuestionActions.Status.IDLE -> Unit
         SentenceQuestionActions.Status.THINKING ->
@@ -174,8 +178,19 @@ private fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.testTag("ask.error"),
             )
-            if (state.asked != null) {
-                TextButton(onClick = onRetry, modifier = Modifier.testTag("ask.retry")) {
+            when {
+                state.failureCode == ContextAnalysisError.MISSING_CONFIGURATION -> TextButton(
+                    onClick = onOpenTranslationHelp,
+                    modifier = Modifier.testTag("ask.translation-settings"),
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.how_to_get_translations))
+                }
+                state.failureCode != ContextAnalysisError.QUESTION_LIMIT_REACHED && state.asked != null -> TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.testTag("ask.retry"),
+                ) {
                     Text(stringResource(R.string.retry))
                 }
             }

@@ -1,0 +1,117 @@
+package com.rubleuskia.foreignlanguagelearner.ui.reader
+
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
+import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * `SelectionTranslationView` on iOS: the phrase audio with its speed, a copy button for every text, and the
+ * "How to get translations" link in place of "Retry" when the failure is a missing setup.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en")
+class SelectionExplanationContentTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val events = ArrayList<String>()
+    private val callbacks = ExplanationCallbacks(
+        onSave = { events.add("save") },
+        onClose = { events.add("close") },
+        onRetry = { events.add("retry") },
+        onListen = { events.add("listen") },
+        onRate = { events.add("rate ${it.title}") },
+        onOpenTranslationHelp = { events.add("help") },
+    )
+    private val ready = ExplanationState(
+        original = "dzień dobry",
+        sourceTitle = "Book",
+        status = ExplanationState.Status.READY,
+        translation = "добрый день",
+        explanation = "dzień — день; dobry — добрый",
+        sourceSentence = "Dzień dobry, panie.",
+    )
+
+    private fun show(state: ExplanationState, audio: DockAudioState? = DockAudioState(isPlaying = false)) {
+        compose.setContent {
+            ForeignLanguageLearnerTheme { SelectionExplanationContent(state, audio, PlaybackRate.NORMAL, callbacks) }
+        }
+    }
+
+    private fun clipboard(): String? {
+        val manager = ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(ClipboardManager::class.java)
+        return manager.primaryClip?.getItemAt(0)?.text?.toString()
+    }
+
+    @Test
+    fun theAudioRowPlaysThePhraseAndOffersTheSpeed() {
+        show(ready)
+        compose.onNodeWithTag("preview.play-audio").performClick()
+        assertEquals(listOf("listen"), events)
+        compose.onNodeWithTag("preview.rate").performClick()
+        compose.onNodeWithTag("preview.rate.150").performClick()
+        assertEquals(listOf("listen", "rate 1.5×"), events)
+        compose.onNodeWithTag("preview.audio-unavailable").assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutAudioTheRowSaysSo() {
+        show(ready, audio = null)
+        compose.onNodeWithTag("preview.play-audio").assertDoesNotExist()
+        compose.onNodeWithTag("preview.audio-unavailable").assertTextEquals("Audio unavailable on this device")
+    }
+
+    @Test
+    fun everyTextHasItsCopyButton() {
+        show(ready)
+        compose.onNodeWithTag("preview.copy-original").assertContentDescriptionEquals("Copy original").performClick()
+        assertEquals("dzień dobry", clipboard())
+        compose.onNodeWithTag("preview.copy-translation").performClick()
+        assertEquals("добрый день", clipboard())
+        compose.onNodeWithTag("preview.copy-word-explanations").performClick()
+        assertEquals("dzień — день; dobry — добрый", clipboard())
+        compose.onNodeWithTag("preview.copy-source-sentence").performClick()
+        assertEquals("Dzień dobry, panie.", clipboard())
+    }
+
+    @Test
+    fun aMissingSetupLinksToTheHelpInsteadOfRetry() {
+        show(
+            ready.copy(
+                status = ExplanationState.Status.FAILED,
+                translation = null,
+                explanation = null,
+                failureMessage = "Contextual translation is not configured.",
+                needsSetup = true,
+                saved = true,
+            ),
+        )
+        compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+        compose.onNodeWithTag("preview.translation-settings").performClick()
+        assertEquals(listOf("help"), events)
+    }
+
+    @Test
+    fun anyOtherFailureOffersRetry() {
+        show(ready.copy(status = ExplanationState.Status.FAILED, failureMessage = "Network unavailable."))
+        compose.onNodeWithTag("preview.translation-settings").assertDoesNotExist()
+        compose.onNodeWithTag("preview.retry").performClick()
+        assertEquals(listOf("retry"), events)
+    }
+}
