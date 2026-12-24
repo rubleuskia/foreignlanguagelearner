@@ -44,15 +44,16 @@ final class YouTubeReaderFlowTests: XCTestCase {
     }
 
     /// R4-PAR-04: with the first script in the cache, the next part of the player failed without a word.
-    @MainActor func testEveryPartOfThePlayerThatDoesNotLoadSaysWhy() {
-        for part in ["script", "frame", "code"] {
-            let app = openVideo(["--youtube-offline-\(part)-fixture"])
-            let message = app.staticTexts["The video needs an internet connection. The subtitles can be read without it."]
-            XCTAssertTrue(message.waitForExistence(timeout: 10), part)
-            app.buttons["youtube.retry"].tap()
-            XCTAssertTrue(message.waitForExistence(timeout: 10), "\(part): still no network")
-            app.terminate()
-        }
+    @MainActor func testTheSecondScriptOfThePlayerThatDoesNotLoadSaysWhy() { expectMessage(withoutThe: "script") }
+    @MainActor func testTheFrameOfThePlayerThatDoesNotLoadSaysWhy() { expectMessage(withoutThe: "frame") }
+    @MainActor func testTheCodeOfThePlayerThatDoesNotLoadSaysWhy() { expectMessage(withoutThe: "code") }
+
+    @MainActor private func expectMessage(withoutThe part: String) {
+        let app = openVideo(["--youtube-offline-\(part)-fixture"])
+        let message = app.staticTexts["The video needs an internet connection. The subtitles can be read without it."]
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        app.buttons["youtube.retry"].tap()
+        XCTAssertTrue(message.waitForExistence(timeout: 10), "Still no network")
     }
 
     /// R4-IOS2-04: beside the text the message had the height the video left it, one line.
