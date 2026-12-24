@@ -72,7 +72,15 @@ class BuiltinLibraryService(
         return downloads.download(info, progress)
     }
 
-    private suspend fun isOperator(): Boolean = authentication?.isOperator() == true
+    /**
+     * Only an operator account gets the whole catalog. A saved session that cannot be read (a broken Keystore key, an
+     * undecodable record) reads as a guest, because the free books need no account.
+     */
+    private suspend fun isOperator(): Boolean = try {
+        authentication?.isOperator() == true
+    } catch (@Suppress("SwallowedException") error: AccountSessionException) {
+        false
+    }
 
     private suspend fun <T> anonymous(path: String, deserializer: DeserializationStrategy<T>): T =
         decode(exchange(Request.Builder().url(url(path)).get().build()), deserializer)
