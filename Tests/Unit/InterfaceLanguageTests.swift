@@ -49,4 +49,21 @@ final class InterfaceLanguageTests: XCTestCase {
         let range = NSRange(text.startIndex..., in: text)
         return regex.matches(in: text, range: range).compactMap { Range($0.range, in: text).map { String(text[$0]) } }.sorted()
     }
+
+    /// IOS1-03: "1 chapters" and "1 глав" came from a single format for every number.
+    func testCountsUseThePluralFormOfTheInterfaceLanguage() {
+        let stored = UserDefaults.standard.string(forKey: AppLanguage.key)
+        defer { UserDefaults.standard.set(stored, forKey: AppLanguage.key) }
+        let expected: [String: [Int: String]] = [
+            "en": [1: "1 chapter", 2: "2 chapters"],
+            "ru": [1: "1 глава", 3: "3 главы", 5: "5 глав", 21: "21 глава"],
+            "pl": [1: "1 rozdział", 3: "3 rozdziały", 5: "5 rozdziałów"],
+        ]
+        for (language, counts) in expected {
+            UserDefaults.standard.set(language, forKey: AppLanguage.key)
+            for (count, text) in counts {
+                XCTAssertEqual(AppLanguage.format("%d chapters", count), text)
+            }
+        }
+    }
 }

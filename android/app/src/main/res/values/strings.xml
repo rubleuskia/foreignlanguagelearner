@@ -602,6 +602,7 @@
     <string name="personal_note">Личная заметка</string>
     <string name="phrase">Фраза</string>
     <string name="phrase_audio">Аудио фразы</string>
+    <string name="phrase_audio_updated_chapters_d_saved_phrases_d_words">Аудио фраз обновлено. Глав: %1$d, сохранённых фраз: %2$d. Слова без точных таймингов по-прежнему звучат с контекстом.</string>
     <string name="phrase_boundaries">Границы фразы</string>
     <string name="phrase_cooldown">Пауза между повторениями</string>
     <string name="phrase_d_of_d">Фраза %1$d из %2$d</string>

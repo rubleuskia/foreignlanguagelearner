@@ -32,7 +32,6 @@ import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
-import java.io.InputStream
 import java.util.UUID
 import java.util.zip.CRC32
 import kotlin.coroutines.coroutineContext
@@ -624,19 +623,6 @@ class BookImportService(
         }
     }
 
-    private fun extractData(archive: ZipFile, entry: ZipArchiveEntry, maximumBytes: Long): ByteArray {
-        if (!entry.isFile || entry.size > maximumBytes) {
-            throw BookImportException("Archive entry exceeds its size limit: ${entry.name}")
-        }
-        val output = java.io.ByteArrayOutputStream()
-        val checksum = CRC32()
-        archive.getInputStream(
-            entry,
-        ).use { input -> copyChecked(input, entry, maximumBytes, checksum) { output.write(it, 0, it.size) } }
-        if (checksum.value != entry.crc) throw BookImportException("CRC mismatch for ${entry.name}.")
-        return output.toByteArray()
-    }
-
     private fun extractFile(archive: ZipFile, entry: ZipArchiveEntry, destination: File, maximumBytes: Long) {
         if (!entry.isFile || entry.size > maximumBytes) {
             throw BookImportException("Archive entry exceeds its size limit: ${entry.name}")
@@ -659,27 +645,6 @@ class BookImportService(
         } finally {
             if (!done) destination.delete()
         }
-    }
-
-    /** Streams an entry through [sink] in 64 KiB chunks, counting and checksumming; stops past [maximumBytes]. */
-    private inline fun copyChecked(
-        input: InputStream,
-        entry: ZipArchiveEntry,
-        maximumBytes: Long,
-        checksum: CRC32,
-        sink: (ByteArray) -> Unit,
-    ): Long {
-        val buffer = ByteArray(BUFFER_SIZE)
-        var count = 0L
-        while (true) {
-            val read = input.read(buffer)
-            if (read < 0) break
-            count += read
-            if (count > maximumBytes) throw BookImportException("Decoded entry exceeds its size limit: ${entry.name}")
-            checksum.update(buffer, 0, read)
-            sink(if (read == buffer.size) buffer else buffer.copyOf(read))
-        }
-        return count
     }
 
     private suspend fun probeAudio(file: File): Double {
@@ -722,32 +687,6 @@ class BookImportService(
         }
     }
 
-    private suspend fun copyStreamed(source: ImportSource, destination: File, maximumBytes: Long) {
-        destination.parentFile?.let(LibraryFileTransactionService::createDirectory)
-        val size = source.size
-        if (size != null && size > maximumBytes) throw BookImportException("Selected file exceeds its size limit.")
-        var count = 0L
-        val buffer = ByteArray(BUFFER_SIZE)
-        source.open().use { input ->
-            destination.outputStream().use { output ->
-                while (true) {
-                    coroutineContext.ensureActive()
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    count += read
-                    if (count > maximumBytes) throw BookImportException("Selected file exceeds its size limit.")
-                    output.write(buffer, 0, read)
-                }
-            }
-        }
-    }
-
-    private fun openArchive(file: File): ZipFile = try {
-        ZipFile.builder().setFile(file).get()
-    } catch (error: java.io.IOException) {
-        throw BookImportException("The file is not a ZIP archive.", error)
-    }
-
     companion object {
         const val BOOK_DIRECTORY = "book"
         const val CANDIDATES_DIRECTORY = "transcript-candidates"
@@ -756,9 +695,6 @@ class BookImportService(
         const val TRANSCRIPT_NAME = "transcript.txt"
         const val DEFAULT_LANGUAGE = "pl"
         private const val SUBTITLE_TOLERANCE = 0.100
-
-        /** A regular file entry: neither a directory nor a symbolic link. */
-        private val ZipArchiveEntry.isFile: Boolean get() = !isDirectory && !isUnixSymlink
 
         /** The entry as the `core` archive checks see it. */
         private fun ZipArchiveEntry.archiveEntry(): BookArchiveEntry = BookArchiveEntry(

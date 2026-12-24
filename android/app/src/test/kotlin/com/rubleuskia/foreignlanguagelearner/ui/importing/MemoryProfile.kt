@@ -15,6 +15,7 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.MediaInfo
 import com.rubleuskia.foreignlanguagelearner.data.importing.MediaProbe
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
@@ -47,6 +48,7 @@ class MemoryProfile(root: File) : ProfileComponent, ProfileEntryPoint, Generated
     override fun recovery(): LibraryRecoveryService = error("unused")
     override fun vocabulary(): ReadingVocabularyStore = words
     override fun bookImport(): BookImportService = books
+    override fun wordTimingUpdates(): WordTimingUpdateService = modules.wordTimingUpdates(database, paths)
     override fun importer(): LibraryBookImporter = modules.importer(
         database,
         paths,

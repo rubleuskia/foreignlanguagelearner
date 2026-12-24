@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
@@ -58,6 +59,7 @@ abstract class ReaderModule {
                 override val readingProgress: ReadingProgressStore get() = progress
                 override val autoTranslation: BookAutoTranslationCoordinator get() = translation.entry.bookAutoTranslation()
                 override val questions: SentenceQuestionGateway get() = questions
+                override val wordTimings: WordTimingUpdateService get() = profile.entry.wordTimingUpdates()
                 override val io: CoroutineDispatcher get() = Dispatchers.IO
                 override val computation: CoroutineDispatcher get() = Dispatchers.Default
 

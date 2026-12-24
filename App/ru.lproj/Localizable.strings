@@ -1097,3 +1097,4 @@
 "Audio ZIP must contain only MP3, M4A or WAV tracks." = "ZIP с аудио должен содержать только дорожки MP3, M4A или WAV.";
 "Choose a ZIP with 1–500 audio tracks." = "Выберите ZIP с 1–500 аудиодорожками.";
 "The prepared ZIP exceeds 100 MB. Choose smaller files." = "Подготовленный ZIP больше 100 МБ. Выберите файлы поменьше.";
+"Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context." = "Аудио фраз обновлено. Глав: %d, сохранённых фраз: %d. Слова без точных таймингов по-прежнему звучат с контекстом.";

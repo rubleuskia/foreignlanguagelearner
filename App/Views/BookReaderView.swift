@@ -400,7 +400,8 @@ struct BookReaderView: View {
                     trackDocuments.removeAll()
                     await loadTrackTranscript()
                     selection.reset()
-                    message = "Phrase audio updated for \(prepared.filenames.count) tracks and \(updated) saved phrases. Words without usable timings still play their context."
+                    message = AppLanguage.format("Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context.",
+                                                 prepared.filenames.count, updated)
                 } catch {
                     try? FileManager.default.removeItem(at: prepared.directory)
                     throw error

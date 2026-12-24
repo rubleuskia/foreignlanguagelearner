@@ -15,6 +15,7 @@ import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateServ
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
@@ -79,6 +80,11 @@ object ProfileLibraryModule {
     @ProfileScoped
     fun resourceUpdates(database: ProfileDatabase, paths: LibraryPaths): BookResourceUpdateService =
         BookResourceUpdateService(database, paths)
+
+    @Provides
+    @ProfileScoped
+    fun wordTimingUpdates(database: ProfileDatabase, paths: LibraryPaths): WordTimingUpdateService =
+        WordTimingUpdateService(database, paths)
 
     @Provides
     @ProfileScoped

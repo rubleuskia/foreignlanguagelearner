@@ -16,7 +16,9 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.playback.RoomPlaybackPositionStore
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
@@ -102,6 +104,7 @@ class ReaderViewModelTest {
             override val readingProgress = ReadingProgressStore { database }
             override val autoTranslation: BookAutoTranslationCoordinator = autoTranslation
             override val questions: SentenceQuestionGateway = UnavailableSentenceQuestionGateway
+            override val wordTimings = WordTimingUpdateService(database, paths)
             override val io: CoroutineDispatcher = dispatcher
             override val computation: CoroutineDispatcher = dispatcher
 
@@ -216,6 +219,22 @@ class ReaderViewModelTest {
         player.finishSeek()
         settle(dispatcher)
         return model
+    }
+
+    /** PAR-09: a refused archive leaves the chapter on the screen and says why. */
+    @Test
+    fun aRefusedPhraseAudioUpdateReportsTheReasonAndKeepsTheChapter() {
+        seedBook()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val text = model.state.value.text
+        val file = folder.newFile("not-a-book.zip").apply { writeText("plain text") }
+        model.updateWordTimings(ImportSource.of(file))
+        assertTrue(model.state.value.updatingWordTimings || model.state.value.message == null)
+        awaitUntil(dispatcher) { model.state.value.message != null }
+        assertEquals("The file is not a ZIP archive.", model.state.value.message?.text)
+        assertFalse(model.state.value.updatingWordTimings)
+        assertEquals(text, model.state.value.text)
     }
 
     @Test

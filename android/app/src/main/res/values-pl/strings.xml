@@ -602,6 +602,7 @@
     <string name="personal_note">Osobista notatka</string>
     <string name="phrase">Fraza</string>
     <string name="phrase_audio">Audio frazy</string>
+    <string name="phrase_audio_updated_chapters_d_saved_phrases_d_words">Zaktualizowano dźwięk zwrotów. Rozdziały: %1$d, zapisane zwroty: %2$d. Słowa bez dokładnych czasów nadal są odtwarzane z kontekstem.</string>
     <string name="phrase_boundaries">Granice frazy</string>
     <string name="phrase_cooldown">Przerwa między powtórkami</string>
     <string name="phrase_d_of_d">Fraza %1$d z %2$d</string>

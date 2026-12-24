@@ -600,6 +600,7 @@
     <string name="personal_note">Personal note</string>
     <string name="phrase">Phrase</string>
     <string name="phrase_audio">Phrase audio</string>
+    <string name="phrase_audio_updated_chapters_d_saved_phrases_d_words">Phrase audio updated. Chapters: %1$d, saved phrases: %2$d. Words without usable timings still play their context.</string>
     <string name="phrase_boundaries">Phrase boundaries</string>
     <string name="phrase_cooldown">Phrase cooldown</string>
     <string name="phrase_d_of_d">Phrase %1$d of %2$d</string>

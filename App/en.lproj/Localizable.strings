@@ -375,3 +375,4 @@
 "Your synchronized books" = "Your synchronized books";
 "Start another book" = "Start another book";
 "Start another book?" = "Start another book?";
+"Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context." = "Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context.";

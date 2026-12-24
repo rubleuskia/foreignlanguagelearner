@@ -24,6 +24,7 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
@@ -166,6 +167,7 @@ class BackupViewModelTest {
         override fun recovery(): LibraryRecoveryService = error("unused")
         override fun vocabulary(): ReadingVocabularyStore = words
         override fun bookImport(): BookImportService = error("unused")
+        override fun wordTimingUpdates(): WordTimingUpdateService = error("unused")
         override fun importer(): LibraryBookImporter = error("unused")
         override fun backup(): LibraryBackupService = this@BackupViewModelTest.backup
         override fun dictionaryStore(): DictionaryStore = error("unused")

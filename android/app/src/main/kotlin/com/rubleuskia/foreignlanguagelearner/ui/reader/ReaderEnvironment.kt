@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
@@ -28,6 +29,9 @@ interface ReaderEnvironment {
 
     /** "Ask about the sentence": the account backend behind the sheet. */
     val questions: SentenceQuestionGateway
+
+    /** "Update phrase audio" in the ⋮ menu: word timings from a book ZIP. */
+    val wordTimings: WordTimingUpdateService
 
     /** File reads and writes (`Dispatchers.IO` in the app, the test dispatcher in tests). */
     val io: CoroutineDispatcher

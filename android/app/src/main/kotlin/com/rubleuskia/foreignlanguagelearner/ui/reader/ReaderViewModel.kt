@@ -15,6 +15,7 @@ import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTextIndex
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionService
@@ -125,6 +126,7 @@ class ReaderViewModel @Inject constructor(
         val chapterPicker: ChapterPickerSnapshot? = null,
         val completion: CompletionPrompt? = null,
         val completing: Boolean = false,
+        val updatingWordTimings: Boolean = false,
         val syncReport: SyncReportMoment? = null,
         val settingsApplied: Boolean = false,
         /** The high-water mark of the active cue's end in this document visit ("Audio first"). */
@@ -175,6 +177,7 @@ class ReaderViewModel @Inject constructor(
             chapterPicker = current.chapterPicker,
             completion = current.completion,
             completing = current.completing,
+            updatingWordTimings = current.updatingWordTimings,
             syncReport = current.syncReport,
             dock = playing.dock,
             autoTranslation = AutoTranslationUiState(
@@ -445,6 +448,33 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun cancelCompletion() = local.update { it.copy(completion = null) }
+
+    // "Update phrase audio".
+
+    /** The word timings of a book ZIP replace those of this book; the open chapter reloads with them. */
+    fun updateWordTimings(source: ImportSource) {
+        if (local.value.updatingWordTimings) return
+        local.update { it.copy(updatingWordTimings = true) }
+        viewModelScope.launch {
+            val message = try {
+                val result = environment.wordTimings.update(itemID, source)
+                environment.repository.item(itemID)?.let { item ->
+                    currentItem = item
+                    transcriptKey = null
+                    loadTranscript(item, local.value.mode, controller.activeTrackID)
+                }
+                ReaderMessage(
+                    R.string.phrase_audio_updated_chapters_d_saved_phrases_d_words,
+                    arguments = listOf(result.tracks, result.phrases),
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+                ReaderMessage(text = error.message ?: error.toString())
+            }
+            local.update { it.copy(updatingWordTimings = false, message = message) }
+        }
+    }
 
     // "Report a sync issue".
 

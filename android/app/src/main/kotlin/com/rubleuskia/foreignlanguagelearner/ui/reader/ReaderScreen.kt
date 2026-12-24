@@ -60,6 +60,7 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.reader.BookPagedTranscript
@@ -237,10 +238,16 @@ private fun ReaderTopBar(
     )
 }
 
-/** "Report a sync issue" (the `syncReportButton` of the iOS player bar), the completion actions and "Book files". */
+private val zipTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+
+/** "Report a sync issue" (the `syncReportButton` of the iOS player bar), completion, "Update phrase audio", "Book files". */
 @Composable
 private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFiles: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val resolver = LocalContext.current.contentResolver
+    val pickTimings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.updateWordTimings(ImportSource.of(resolver, uri))
+    }
     Box {
         IconButton(
             onClick = { expanded = true },
@@ -279,6 +286,18 @@ private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFil
                     },
                     enabled = !state.completing && state.item?.isBookCompleted != true,
                     modifier = Modifier.testTag("reader.complete-book"),
+                )
+            }
+            if (state.item?.tracks?.isNotEmpty() == true) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.update_phrase_audio)) },
+                    onClick = {
+                        expanded = false
+                        viewModel.stopPlayback()
+                        pickTimings.launch(zipTypes)
+                    },
+                    enabled = !state.updatingWordTimings,
+                    modifier = Modifier.testTag("reader.update-phrase-audio"),
                 )
             }
             DropdownMenuItem(

@@ -35,11 +35,17 @@ data class DockState(
 )
 
 /** A message for the reader's alert: a string resource, raw text from an exception, or both ("title: detail"). */
-data class ReaderMessage(@StringRes val resource: Int? = null, val text: String? = null) {
+data class ReaderMessage(
+    @StringRes val resource: Int? = null,
+    val text: String? = null,
+    /** Values of a [resource] with placeholders. */
+    val arguments: List<Any> = emptyList(),
+) {
     @Composable
+    @Suppress("SpreadOperator") // A handful of format values.
     fun resolve(): String = when {
         resource != null && text != null -> "${stringResource(resource)}: $text"
-        resource != null -> stringResource(resource)
+        resource != null -> stringResource(resource, *arguments.toTypedArray())
         else -> text.orEmpty()
     }
 }
@@ -113,6 +119,8 @@ data class ReaderUiState(
     val chapterPicker: ChapterPickerSnapshot? = null,
     val completion: CompletionPrompt? = null,
     val completing: Boolean = false,
+    /** "Update phrase audio" is reading the picked ZIP. */
+    val updatingWordTimings: Boolean = false,
     /** The sync report sheet is open for this moment. */
     val syncReport: SyncReportMoment? = null,
     val dock: DockState = DockState(),

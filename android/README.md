@@ -97,7 +97,9 @@ configuration cache (`gradle.properties`).
 
 Every user-visible string comes from the iOS localizations. `tools/android-strings/convert_strings.py` converts
 `App/{ru,en,pl}.lproj/Localizable.strings` into `app/src/main/res/values{,-en,-pl}/strings.xml` and records the
-mapping iOS key → Android resource name in `tools/android-strings/keys.json`. Do not edit `strings.xml` by hand: change
+mapping iOS key → Android resource name in `tools/android-strings/keys.json`. Plural forms come from
+`Localizable.stringsdict` as `<plurals>`; the `reader` module gets its own files with the keys listed in
+`tools/android-strings/reader_keys.json`. Do not edit `strings.xml` by hand: change
 the iOS strings, run the script and commit all of it. CI runs the script with `--check`. Android-only strings go to
 `app/src/main/res/values{,-en,-pl}/strings_android.xml`. The six bundled covers (`App/Resources/Covers`) and
 `tools/android-strings/keys.json` are copied into the build by `app/build.gradle.kts`; `BookLibraryMetadata.json` by
