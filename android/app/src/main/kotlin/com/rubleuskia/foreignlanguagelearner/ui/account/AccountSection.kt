@@ -298,7 +298,7 @@ fun AccountCopy(state: AccountUiState, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 4.dp),
         )
-        val message = state.message?.let { Localize.text(context, it) }
+        val message = state.message?.let { Localize.message(context, it) }
         val texts = listOfNotNull(message, state.notice?.let { stringResource(it) })
         if (texts.isNotEmpty()) {
             Text(

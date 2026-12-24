@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.annotation.StringRes
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
@@ -357,13 +359,13 @@ class AccountModel(
     }
 
     private fun setMessage(error: Throwable) {
-        _state.update { it.copy(message = error.message ?: error.toString()) }
+        _state.update { it.copy(message = error.localizableMessage) }
     }
 
     /** iOS: `guard CatalogModel.shared.downloading.isEmpty else { message = …; return }`. */
     private fun refusedWhileCatalogBusy(): Boolean {
         if (!catalog.isBusy()) return false
-        _state.update { it.copy(message = CATALOG_BUSY_MESSAGE) }
+        _state.update { it.copy(message = LocalizableMessage(CATALOG_BUSY_MESSAGE)) }
         return true
     }
 
@@ -373,7 +375,7 @@ class AccountModel(
     companion object {
         private const val TAG = "Login"
 
-        /** The English key the screen localizes, as the other messages of [AccountUiState.message]. */
+        /** The English key the screen localizes. */
         const val CATALOG_BUSY_MESSAGE = "Wait for catalog downloads to finish before changing the account."
     }
 }

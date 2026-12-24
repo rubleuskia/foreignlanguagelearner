@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -25,7 +27,11 @@ import kotlin.coroutines.coroutineContext
 data class BookDownload(val url: String, val bytes: Long, val sha256: String)
 
 /** The four user-facing failures of a download; the messages are the English keys the UI localizes. */
-sealed class BookDownloadException(message: String) : IOException(message) {
+sealed class BookDownloadException(message: String) :
+    IOException(message),
+    LocalizableFailure {
+    override val text = LocalizableMessage(message)
+
     class InvalidAddress : BookDownloadException("Invalid artifact address.")
     class InvalidMetadata : BookDownloadException("The catalog changed. Refresh the book list.")
     class DownloadFailed(cause: Throwable? = null) : BookDownloadException(

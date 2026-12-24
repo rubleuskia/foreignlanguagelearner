@@ -27,6 +27,7 @@ import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.network.BookDownloadException
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
@@ -56,7 +57,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 
 /** R4-AND1-02: a free book on its way into the library belongs to the profile, not to the screen that asked for it. */
@@ -207,7 +207,7 @@ class BuiltinDownloadTest {
 
     @Test
     fun aFailureWaitsForTheScreenToReturn() = runBlocking {
-        failure = IOException("Could not download the book. Please try again.")
+        failure = BookDownloadException.DownloadFailed()
         leaveDuringTheDownload()
         fetching.release()
         awaitIdle()

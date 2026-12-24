@@ -4,6 +4,8 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.InterfaceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.settings.OnboardingSettings
@@ -33,8 +35,8 @@ class SettingsViewModel @Inject constructor(
     private val logExport: DiagnosticLogExport,
 ) : ViewModel() {
     /** Why the last "Export logs" failed (`ExportLogsButton.errorMessage`); null while there is nothing to show. */
-    val exportError: StateFlow<String?> get() = mutableExportError
-    private val mutableExportError = MutableStateFlow<String?>(null)
+    val exportError: StateFlow<LocalizableMessage?> get() = mutableExportError
+    private val mutableExportError = MutableStateFlow<LocalizableMessage?>(null)
 
     private val profileSettings: ProfileSettings get() = services.entry.settings()
 
@@ -94,7 +96,7 @@ class SettingsViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                mutableExportError.value = error.message ?: error.toString()
+                mutableExportError.value = error.localizableMessage
             }
         }
     }

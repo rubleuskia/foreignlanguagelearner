@@ -1,8 +1,14 @@
 package com.rubleuskia.foreignlanguagelearner.core.transcript
 
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 
-class TranscriptParseException(message: String) : Exception(message)
+class TranscriptParseException(message: String) :
+    Exception(message),
+    LocalizableFailure {
+    override val text = LocalizableMessage(message)
+}
 
 /** SRT, WebVTT and plain-text transcripts, parsed exactly as the iOS reader parses them. */
 object TranscriptParser {

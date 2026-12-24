@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.core.context
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -86,4 +88,8 @@ enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
     }
 }
 
-class ContextAnalysisException(val error: ContextAnalysisError) : Exception(error.userMessage)
+class ContextAnalysisException(val error: ContextAnalysisError) :
+    Exception(error.userMessage),
+    LocalizableFailure {
+    override val text = LocalizableMessage(error.userMessage)
+}
