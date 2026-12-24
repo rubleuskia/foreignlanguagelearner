@@ -88,6 +88,8 @@ enum Theme {
             ?? UIFont.preferredFont(forTextStyle: .largeTitle).fontDescriptor
         let font = UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: UIFont(descriptor: descriptor, size: 34))
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: font]
+        // Equal segments cut a long title while a short one beside it has room to spare ("Do powtórki…" in the dictionary).
+        UISegmentedControl.appearance().apportionsSegmentWidthsByContent = true
     }
 }
 

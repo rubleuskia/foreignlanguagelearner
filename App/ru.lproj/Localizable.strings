@@ -252,7 +252,9 @@
 "Update phrase audio" = "Обновить аудио фразы";
 "Use the book’s ⋮ menu to add missing files or replace current ones. Text and audio work independently until you add a compatible synchronization package." = "Через меню книги ⋮ можно добавить недостающие файлы или заменить существующие. Текст и аудио работают отдельно, пока не добавлен совместимый пакет синхронизации.";
 "Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions." = "Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.";
-"Примеры предложений" = "Примеры предложений";
+"In simple words" = "Простыми словами";
+"Here" = "Здесь";
+"Example sentences" = "Примеры предложений";
 "Read: %@" = "Прочитано: %@";
 "Language: %@" = "Язык: %@";
 "Audio: %@" = "Аудио: %@";
@@ -1236,6 +1238,7 @@
 "Could not count words: %@" = "Не удалось посчитать слова: %@";
 "Could not open %@." = "Не удалось открыть «%@».";
 "YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube не может показать это видео здесь (%d). Возможно, оно недоступно или его нельзя встраивать.";
+"The video needs an internet connection. The subtitles can be read without it." = "Для видео нужен интернет. Субтитры можно читать и без него.";
 "Could not update reading vocabulary for %@: %@" = "Не удалось обновить словарь чтения для «%@»: %@";
 "Could not update reading vocabulary: %@" = "Не удалось обновить словарь чтения: %@";
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Прежнюю незавершённую тренировку нельзя продолжить: её фраз нет или они на разных языках. Сохранённые уровни изучения не изменились.";

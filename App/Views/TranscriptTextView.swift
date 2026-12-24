@@ -50,6 +50,8 @@ struct TranscriptTextView: UIViewRepresentable {
     /// The place the person left (read when a document opens), and the report that they moved to another one.
     var readingPlace: Int? = nil
     var onReadingPlaceChanged: ((Int) -> Void)? = nil
+    /// Scrolling text: whether any line of the audio's phrase is on the screen.
+    var onAudioOnScreenChanged: ((Bool) -> Void)? = nil
     /// Where a newly opened document starts: the place left, else the audio.
     var openingOffset: Int {
         readingPlace ?? audioSegment.flatMap { document.ranges.indices.contains($0) ? document.ranges[$0].location : nil } ?? 0
@@ -119,6 +121,7 @@ struct TranscriptTextView: UIViewRepresentable {
             coordinator.restoreReadingPosition(in: view)
             coordinator.applyFollow(to: view)
             coordinator.updateWordStyles(in: view)
+            coordinator.reportAudioOnScreen(in: view)
         }
         return view
     }
@@ -127,6 +130,8 @@ struct TranscriptTextView: UIViewRepresentable {
         context.coordinator.parent = self
         view.isScrollEnabled = !isBookPage || allowsPageOverflow
         context.coordinator.apply(to: view)
+        // The audio goes on to the next phrase without moving or laying out the text.
+        context.coordinator.reportAudioOnScreen(in: view)
     }
 
     static func dismantleUIView(_ view: LayoutAwareTextView, coordinator: Coordinator) {
@@ -202,6 +207,7 @@ struct TranscriptTextView: UIViewRepresentable {
         private var pendingReadingOffset: Int?
         private var appliedClearGeneration: Int
         private var reportedRange: NSRange?
+        private var reportedAudioOnScreen: Bool?
         private var selectionAtTouch: NSRange?
 
         func resetFollow(in view: UITextView) {
@@ -329,6 +335,28 @@ struct TranscriptTextView: UIViewRepresentable {
             DispatchQueue.main.async { callback(value) }
         }
 
+        /// Deferred like the selection: it is asked while SwiftUI is updating the view.
+        func reportAudioOnScreen(in view: UITextView) {
+            guard let callback = parent.onAudioOnScreenChanged, view.bounds.height > 0 else { return }
+            let onScreen = audioIsOnScreen(in: view)
+            guard onScreen != reportedAudioOnScreen else { return }
+            reportedAudioOnScreen = onScreen
+            DispatchQueue.main.async { callback(onScreen) }
+        }
+
+        /// Without a phrase there is nowhere to go back to, as on book pages. Half a line at either edge does not
+        /// count: nobody can read it.
+        private func audioIsOnScreen(in view: UITextView) -> Bool {
+            guard let segment = parent.audioSegment, parent.document.ranges.indices.contains(segment) else { return true }
+            let edge = (view.font?.lineHeight ?? 0) / 2
+            let visible = view.bounds.inset(by: view.adjustedContentInset).insetBy(dx: 0, dy: edge)
+                .offsetBy(dx: -view.textContainerInset.left, dy: -view.textContainerInset.top)
+            guard visible.height > 0 else { return false }
+            let glyphs = view.layoutManager.glyphRange(forBoundingRect: visible, in: view.textContainer)
+            let characters = view.layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            return NSIntersectionRange(characters, parent.document.ranges[segment]).length > 0
+        }
+
         func applyFollow(to view: UITextView) {
             guard !parent.isBookPage, parent.following, view.selectedRange.length == 0,
                   !view.isDragging, !view.isDecelerating,
@@ -390,6 +418,7 @@ struct TranscriptTextView: UIViewRepresentable {
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
             if let view = scrollView as? UITextView {
                 updateWordStyles(in: view)
+                reportAudioOnScreen(in: view)
                 guard !isApplyingProgrammaticUpdate, pendingReadingOffset == nil,
                       view.isDragging || view.isDecelerating else { return }
                 let point = CGPoint(x: view.textContainerInset.left + 1,

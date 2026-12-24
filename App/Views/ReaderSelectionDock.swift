@@ -93,7 +93,9 @@ private struct ReaderSelectionDockModifier: ViewModifier {
             .accessibilityHidden(model.selection != nil)
             .overlay(alignment: .bottom) {
                 if let selection = model.selection {
+                    // As tall as it needs: the player underneath only marks the edge to stand on.
                     ReaderSelectionDock(model: model, selection: selection, makePreview: makePreview)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 12)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -142,6 +144,8 @@ private struct ReaderSelectionDock: View {
     @State private var playback = PlaybackController()
     @State private var openedAudio: PhraseAudioSource.Identity?
     @State private var onDevice = OnDeviceQuickTranslation()
+    /// As in the player it covers: any larger, five actions would take the page away from the text.
+    private static let largestControl = DynamicTypeSize.accessibility1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -162,6 +166,7 @@ private struct ReaderSelectionDock: View {
                         Text("Tap a neighbouring word or drag a handle to extend.")
                             .font(.caption)
                             .foregroundStyle(Theme.textSecondary)
+                            .dynamicTypeSize(...Self.largestControl)
                     }
                     if let sentence = selection.sentence?.translation, sentence != quickTranslation {
                         Text(sentence)
@@ -192,6 +197,7 @@ private struct ReaderSelectionDock: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 36)
+                    .dynamicTypeSize(...Self.largestControl)
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
@@ -199,13 +205,19 @@ private struct ReaderSelectionDock: View {
             .accessibilityIdentifier("reader.selection.add")
             .tourStep(.add)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { translationActions; sentenceActions }
+                HStack(spacing: 8) { translationActions; sentenceActions; copyAction }
                 // Two rows: what the selection does, then what its sentence does.
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) { translationActions }
-                    HStack(spacing: 8) { sentenceActions }
+                    HStack(spacing: 8) { sentenceActions; copyAction }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { translationActions }
+                    sentenceActions
+                    copyAction
                 }
             }
+            .dynamicTypeSize(...Self.largestControl)
         }
         .padding(.horizontal, 14)
         .padding(.top, 8)
@@ -262,6 +274,9 @@ private struct ReaderSelectionDock: View {
             .accessibilityLabel(Text("Ask about the sentence"))
             .accessibilityIdentifier("reader.selection.ask")
         }
+    }
+
+    private var copyAction: some View {
         Button {
             UIPasteboard.general.string = selection.text
         } label: {

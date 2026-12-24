@@ -52,6 +52,18 @@ final class LargeTextLibraryFlowTests: XCTestCase {
         }
     }
 
+    /// R3-IOS2-06: "Новых слов: 3…" instead of 3 159. The row gave the text the height of one line.
+    @MainActor func testTheNumberOfNewWordsIsShownWhole() {
+        continueAfterFailure = false
+        let app = launch(Self.sizes[1], "--reading-vocabulary-fixture", "--many-new-words-fixture")
+        let count = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'library.vocabulary.'")).firstMatch
+        let phrases = app.staticTexts["Фразы: 0"].firstMatch
+        scroll(to: phrases, in: app)
+        XCTAssertTrue(count.label.filter(\.isNumber) == "3159", count.label)
+        capture(app, "Large text — number of new words")
+        XCTAssertGreaterThan(count.frame.height, phrases.frame.height * 1.5, "The line does not fit the width, so it takes two")
+    }
+
     @MainActor func testDictionaryStacksAtAccessibilitySizes() {
         continueAfterFailure = false
         for size in Self.sizes {

@@ -8,7 +8,10 @@ import Observation
     var hasReceivedPosition = false
     var autoplayBlocked = false
     var error: String?
+    /// The player's own script did not load, so there is nobody to report an error or to play.
+    private(set) var isUnreachable = false
     var webView: WKWebView?
+    var loadPlayer: ((_ start: Double) -> Void)?
 
     init(initialPosition: Double = 0) {
         position = initialPosition.isFinite ? max(0, initialPosition) : 0
@@ -17,11 +20,17 @@ import Observation
 
     func pause() { webView?.evaluateJavaScript("player?.pauseVideo()", completionHandler: nil) }
 
+    func retry() {
+        isUnreachable = false
+        loadPlayer?(position)
+    }
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let value = message.body as? [String: Any] else { return }
         if let code = value["error"] as? Int {
             error = AppLanguage.format("YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled.", code)
         }
+        if value["unreachable"] as? Bool == true { isUnreachable = true }
         if let blocked = value["autoplayBlocked"] as? Bool { autoplayBlocked = blocked }
         if let time = value["time"] as? Double, time.isFinite, time >= 0 {
             position = time
@@ -61,6 +70,11 @@ struct YouTubePlayerView: UIViewRepresentable {
     })();
     """
 
+    /// With the fixture, an address nobody answers at: what a phone without a network sees.
+    private static var playerAPI: String {
+        LaunchArguments.contains("--youtube-offline-fixture") ? "https://127.0.0.1:9/iframe_api" : "https://www.youtube.com/iframe_api"
+    }
+
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -76,6 +90,12 @@ struct YouTubePlayerView: UIViewRepresentable {
         playback.webView = view
         // Only validated IDs and numeric positions are interpolated into the player document.
         guard YouTubeLink.videoID(from: "https://www.youtube.com/watch?v=\(videoID)") == videoID else { return view }
+        playback.loadPlayer = { [weak view] start in if let view { load(into: view, start: start) } }
+        load(into: view, start: start)
+        return view
+    }
+
+    private func load(into view: WKWebView, start: Double) {
         let initial = start.isFinite ? min(86_400, max(0, start)) : 0
         view.loadHTMLString("""
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -97,10 +117,10 @@ struct YouTubePlayerView: UIViewRepresentable {
           if(player.getDuration()>0&&[0,1,2].includes(state))sample.time=player.getCurrentTime();
           webkit.messageHandlers.youtube.postMessage(sample);
         },200);
-        </script><script src="https://www.youtube.com/iframe_api"></script></body></html>
+        </script><script src="\(Self.playerAPI)" onerror="webkit.messageHandlers.youtube.postMessage({unreachable:true})"></script></body></html>
         """, baseURL: URL(string: "https://com.rubleuskia.foreignlanguagelearner"))
-        return view
     }
+
     func updateUIView(_ view: WKWebView, context: Context) {}
     static func dismantleUIView(_ view: WKWebView, coordinator: ()) {
         view.evaluateJavaScript("player?.pauseVideo()", completionHandler: nil)

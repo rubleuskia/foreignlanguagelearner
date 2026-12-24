@@ -4,6 +4,8 @@ import XCTest
 final class ReaderPlaceFlowTests: XCTestCase {
     private let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
 
+    override func tearDown() async throws { await MainActor.run { XCUIDevice.shared.orientation = .portrait } }
+
     @MainActor private func launch(_ arguments: [String], vertical: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -116,6 +118,106 @@ final class ReaderPlaceFlowTests: XCTestCase {
         XCTAssertTrue(follow.waitForNonExistence(timeout: 3))
         close.tap()
         XCTAssertTrue(follow.waitForExistence(timeout: 3), "Back with the player")
+    }
+
+    /// R3-IOS2-03: scrolling text offers the way back only when the phrase of the audio is not on the screen, as book pages do.
+    @MainActor func testVerticalTextDoesNotOfferToFollowAudioThatIsOnTheScreen() {
+        let app = launch(["--cue-gaps-fixture"], vertical: true)
+        let text = app.textViews["reader.transcript"].firstMatch
+        let follow = app.buttons["Follow audio"], close = app.buttons["reader.selection.close"]
+        // At 0:00 the narrator has not started; the first phrase, the place of the audio, is at the top.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.1)).tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(follow.waitForExistence(timeout: 1.5), "The selection is gone and the text has not moved")
+        text.swipeUp()
+        text.swipeUp()
+        XCTAssertTrue(follow.waitForExistence(timeout: 3), "The phrase of the audio is above the screen")
+        text.swipeDown()
+        text.swipeDown()
+        text.swipeDown()
+        XCTAssertTrue(follow.waitForNonExistence(timeout: 3), "It is on the screen again")
+    }
+
+    /// The narrator goes on and the text stands still: the offer appears when his phrase leaves the screen.
+    @MainActor func testVerticalTextOffersToFollowAudioThatWentOnWithoutIt() {
+        let app = launch([], vertical: true)
+        let follow = app.buttons["Follow audio"], text = app.textViews["reader.transcript"].firstMatch
+        app.buttons["Play"].tap()
+        // A short drag stops following and leaves the phrase of the audio on the screen.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            .press(forDuration: 0.05, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertTrue(follow.waitForExistence(timeout: 15))
+    }
+
+    /// R3-IOS2-04: the actions kept their height in a dock no taller than the player, so their rows lay on one another.
+    @MainActor func testSelectionDockIsWholeAtTheLargestTextSize() {
+        for vertical in [false, true] {
+            let app = launch(largest + ["--test-russian-ui", "--reset-interface-language"], vertical: vertical)
+            app.textViews["reader.transcript"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.1)).tap()
+            expectWholeDock(in: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor private func expectWholeDock(in app: XCUIApplication) {
+        let dock = app.descendants(matching: .any)["reader.selection.dock"].firstMatch
+        XCTAssertTrue(dock.waitForExistence(timeout: 5))
+        let actions = ["add", "explain", "listen", "ask", "copy"].map { app.buttons["reader.selection.\($0)"] }
+        XCTAssertTrue(actions[2].waitForExistence(timeout: 5))
+        dock.waitUntilStill()
+        capture(app, "Selection dock")
+        for (index, action) in actions.enumerated() {
+            XCTAssertTrue(dock.frame.insetBy(dx: -1, dy: -1).contains(action.frame), "\(action.identifier) \(action.frame) leaves \(dock.frame)")
+            for other in actions[(index + 1)...] {
+                XCTAssertFalse(action.frame.insetBy(dx: 1, dy: 1).intersects(other.frame),
+                               "\(action.identifier) \(action.frame), \(other.identifier) \(other.frame)")
+            }
+        }
+        XCTAssertGreaterThan(dock.frame.minY, app.navigationBars.firstMatch.frame.maxY, "The dock leaves the text on the screen")
+    }
+
+    /// R3-IOS2-02: the hint of the dock is a sentence and a half in Polish; one line cut it off ("…uchwyt, ab…").
+    @MainActor func testPolishSelectionHintIsShownWhole() {
+        let app = launch(["--test-russian-ui", "-interface.language.v1", "pl"])
+        app.textViews["reader.transcript"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.1)).tap()
+        let hint = app.staticTexts["Stuknij sąsiednie słowo lub przeciągnij uchwyt, aby rozszerzyć."]
+        let title = app.staticTexts["reader.selection.text"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        capture(app, "Polish selection dock")
+        // The caption is smaller than the headline above it, so only two of its lines are clearly taller.
+        XCTAssertGreaterThan(hint.frame.height, title.frame.height * 1.3, "The hint takes two lines")
+    }
+
+    /// R3-IOS2-07: two columns need 600 pt, which a phone has only on its side.
+    @MainActor func testTwoColumnsAreOfferedOnlyWhereTheyFit() {
+        let app = launch(["--auto-translation-fixture"])
+        let columns = app.readerOption("reader.parallel-text.columns")
+        XCTAssertTrue(columns.exists)
+        capture(app, "Two columns on a phone")
+        XCTAssertFalse(columns.isEnabled, "402 pt is too narrow for two columns")
+        XCTAssertTrue(app.buttons["reader.parallel-text.under"].isEnabled)
+        app.buttons["reader.parallel-text.under"].tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let window = app.windows.firstMatch
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in window.frame.width > window.frame.height }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 5), .completed)
+        let pages = app.readerOption("reader.layout.pages")
+        XCTAssertTrue(pages.waitForExistence(timeout: 3))
+        // The menu is taller than the screen now and builds its rows as they come into view.
+        let row = pages.frame, origin = app.coordinate(withNormalizedOffset: .zero)
+        let from = origin.withOffset(CGVector(dx: row.midX, dy: row.midY)), to = origin.withOffset(CGVector(dx: row.midX, dy: row.midY - 150))
+        for _ in 0..<4 where !columns.exists { from.press(forDuration: 0.05, thenDragTo: to) }
+        capture(app, "Two columns on a phone on its side")
+        XCTAssertTrue(columns.isEnabled)
+    }
+
+    @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     /// R2-IOS2-03: at the largest text size the offer has room of its own next to the page controls.

@@ -163,6 +163,29 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertEqual(try WordExplanationCache.backupRecords(at: targetCache).first?.value, explanation)
     }
 
+    /// R3-PAR-02: the text of a chapter stands where it stood in the backup, like its audio.
+    @MainActor func testRestoreReturnsEveryChapterToItsSavedPlace() throws {
+        let store = try container()
+        let item = try book(); defer { cleanup(item); withExtendedLifetime(store) { } }
+        item.lastTrackID = "two"; item.lastPosition = 52
+        item.tracks[0].readingCharacterOffset = 120
+        item.tracks[1].lastPosition = 12
+        store.mainContext.insert(item)
+        let document = try LibraryBackupService.decode(LibraryBackupService.export(context: store.mainContext, cacheURL: nil).data)
+        func restore() throws {
+            _ = try LibraryBackupService.restore(LibraryBackupService.preview(document, context: store.mainContext),
+                                                 context: store.mainContext, cacheURL: nil)
+        }
+        try restore()
+        XCTAssertEqual(item.tracks.map(\.readingCharacterOffset), [120, nil], "Nothing changed since the backup, so nothing is lost")
+        // The person leafs through both chapters without playing.
+        item.tracks[0].readingCharacterOffset = 700
+        item.tracks[1].readingCharacterOffset = 900
+        try restore()
+        XCTAssertEqual(item.tracks.map(\.readingCharacterOffset), [120, nil], "The second chapter followed the audio in the backup")
+        XCTAssertEqual(item.tracks[1].lastPosition, 12)
+    }
+
     @MainActor func testBackgroundExportIncludesUnsavedEditsAndRunsOffTheMainContext() async throws {
         let db = try container()
         let item = try book(); defer { cleanup(item) }

@@ -252,7 +252,9 @@
 "Update phrase audio" = "Zaktualizuj audio frazy";
 "Use the book’s ⋮ menu to add missing files or replace current ones. Text and audio work independently until you add a compatible synchronization package." = "Użyj menu ⋮ książki, aby dodać brakujące pliki lub zastąpić obecne. Tekst i audio działają niezależnie, dopóki nie dodasz zgodnego pakietu synchronizacji.";
 "Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions." = "Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.";
-"Примеры предложений" = "Przykładowe zdania";
+"In simple words" = "Prostymi słowami";
+"Here" = "Tutaj";
+"Example sentences" = "Przykładowe zdania";
 "Read: %@" = "Przeczytano: %@";
 "Language: %@" = "Język: %@";
 "Audio: %@" = "Audio: %@";
@@ -904,7 +906,7 @@
 "How many phrases" = "Ile fraz";
 "I know it" = "Znam";
 "Its learning progress is deleted too." = "Postęp nauki również zostanie usunięty.";
-"Learning %d" = "W nauce: %d";
+"Learning %d" = "W nauce %d";
 "Listen and choose the meaning" = "Posłuchaj i wybierz znaczenie";
 "Mark as learnt" = "Oznacz jako nauczoną";
 "More" = "Więcej";
@@ -927,7 +929,7 @@
 "Repeat %d phrases" = "Powtórz frazy: %d";
 "Repeat intervals" = "Odstępy powtórek";
 "Repeat phrases" = "Powtórz frazy";
-"To repeat %d" = "Do powtórki: %d";
+"To repeat %d" = "Do powtórki %d";
 "to repeat" = "do powtórki";
 "Nothing to repeat now. Next phrase in %@." = "Na razie nie ma nic do powtórki. Następna fraza za %@.";
 "Save a few more translated phrases to listen offline, or set up contextual translation." = "Zapisz jeszcze kilka fraz z tłumaczeniem, aby słuchać offline, lub skonfiguruj tłumaczenie kontekstowe.";
@@ -1013,7 +1015,7 @@
 "Listen to the phrase" = "Posłuchaj frazy";
 "Translate the sentence" = "Tłumaczenie zdania";
 "Clear the selection" = "Wyczyść zaznaczenie";
-"Play or pause the narration and jump 10 seconds back or forward. The text follows the recording; scrolling or selecting pauses following, and Follow audio brings you back." = "Odtwarzaj lub wstrzymuj nagranie i przeskakuj o 10 sekund do tyłu lub do przodu. Tekst podąża za nagraniem; przewijanie lub zaznaczanie wstrzymuje śledzenie, a „Śledź audio” przywraca bieżące miejsce.";
+"Play or pause the narration and jump 10 seconds back or forward. The text follows the recording; scrolling or selecting pauses following, and Follow audio brings you back." = "Odtwarzaj lub wstrzymuj nagranie i przeskakuj o 10 sekund do tyłu lub do przodu. Tekst podąża za nagraniem; przewijanie lub zaznaczanie wstrzymuje śledzenie, a „Podążaj za audio” przywraca bieżące miejsce.";
 "Drag the slider to any moment of the current chapter." = "Przeciągnij suwak do dowolnego miejsca bieżącego rozdziału.";
 "Open the list of chapters to jump to another one. Finished chapters are marked." = "Otwórz listę rozdziałów, aby przejść do innego. Ukończone rozdziały są oznaczone.";
 "Slow the narration down while you learn, or speed it up later." = "Zwolnij nagranie, gdy się uczysz, lub przyspiesz je później.";
@@ -1260,6 +1262,7 @@
 "Could not count words: %@" = "Nie udało się policzyć słów: %@";
 "Could not open %@." = "Nie udało się otworzyć „%@”.";
 "YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube nie może odtworzyć tutaj tego filmu (%d). Film może być niedostępny lub nie można go osadzać.";
+"The video needs an internet connection. The subtitles can be read without it." = "Film wymaga połączenia z internetem. Napisy można czytać bez niego.";
 "Could not update reading vocabulary for %@: %@" = "Nie udało się zaktualizować słownictwa z lektury dla „%@”: %@";
 "Could not update reading vocabulary: %@" = "Nie udało się zaktualizować słownictwa z lektury: %@";
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Nie można wznowić starszego niedokończonego treningu: brakuje jego fraz lub są w różnych językach. Zapisane poziomy nauki się nie zmieniły.";
