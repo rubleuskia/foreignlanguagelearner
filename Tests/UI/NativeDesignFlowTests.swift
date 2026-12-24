@@ -254,8 +254,6 @@ extension NativeDesignFlowTests {
             let tab = app.tabBars.buttons[title]
             if tab.exists && tab.isHittable { tab.tap() }
             else {
-                let sidebar = app.buttons["Toggle Sidebar"]
-                if sidebar.exists && sidebar.isHittable { sidebar.tap() }
                 let item = app.buttons[title].firstMatch
                 if item.exists { item.tap() } else { app.staticTexts[title].firstMatch.tap() }
             }

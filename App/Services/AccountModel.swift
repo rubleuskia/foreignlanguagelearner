@@ -109,7 +109,7 @@ final class AccountModel {
 
     private func open() {
         do { session = try ProfileSession(profileID: profile.id, inMemory: inMemory); openError = nil }
-        catch { session = nil; openError = error.localizedDescription }
+        catch { session = nil; openError = error.interfaceText }
     }
 
     func signIn(with provider: SignInProvider) async {
@@ -117,7 +117,7 @@ final class AccountModel {
         if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity(provider)); return }
         #endif
         guard !busy else { return }
-        guard CatalogModel.shared.downloading.isEmpty else {
+        guard CatalogModel.shared.downloads.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
@@ -127,7 +127,7 @@ final class AccountModel {
         } catch is CancellationError {
         } catch {
             Self.logger.error("Sign-in failed: \(String(reflecting: error), privacy: .public)")
-            message = error.localizedDescription
+            message = error.interfaceText
         }
     }
 
@@ -156,7 +156,7 @@ final class AccountModel {
             Self.logger.info("Live test session opened")
         } catch {
             Self.logger.error("Live test session failed: \(String(reflecting: error), privacy: .public)")
-            message = error.localizedDescription
+            message = error.interfaceText
         }
     }
     #endif
@@ -188,7 +188,7 @@ final class AccountModel {
     func cancelSignIn() async {
         transferOffer = nil
         guard profile.isGuest else { return }
-        do { try await cloud.signOut() } catch { message = error.localizedDescription }
+        do { try await cloud.signOut() } catch { message = error.interfaceText }
     }
 
     /// True while an account with a live cloud session is open: guests get the free shelf only.
@@ -205,12 +205,12 @@ final class AccountModel {
 
     func signOut() async {
         guard !busy, !profile.isGuest else { return }
-        guard CatalogModel.shared.downloading.isEmpty else {
+        guard CatalogModel.shared.downloads.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
         // The session is cleared even when revocation fails, so the profile switches to the guest either way.
-        do { try await cloud.signOut() } catch { message = error.localizedDescription }
+        do { try await cloud.signOut() } catch { message = error.interfaceText }
         await switchProfile(to: .guest, moveGuest: false)
     }
 
@@ -223,7 +223,7 @@ final class AccountModel {
     /// device until the server has confirmed.
     func deleteAccount() async {
         guard !busy, !profile.isGuest else { return }
-        guard CatalogModel.shared.downloading.isEmpty else {
+        guard CatalogModel.shared.downloads.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
@@ -237,7 +237,7 @@ final class AccountModel {
             #endif
         } catch {
             Self.logger.error("Account deletion failed: \(String(reflecting: error), privacy: .public)")
-            message = error.localizedDescription
+            message = error.interfaceText
             return
         }
         // Whatever happens from here on, the next launch opens the guest and deletes the files. The cloud session has already ended.
@@ -278,7 +278,7 @@ final class AccountModel {
         } catch {
             // Stay on the previous profile with its own values.
             if captured { try? ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: previous.id)) }
-            message = error.localizedDescription
+            message = error.interfaceText
         }
         ProfileStorage.currentID = profile.id
         open()

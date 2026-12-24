@@ -320,6 +320,7 @@
 "Synchronization included. Tracks marked for review may need timing corrections." = "Synchronizacja dołączona. Ścieżki oznaczone do sprawdzenia mogą wymagać korekty czasów.";
 "No synchronization. You can read and listen independently, and add synchronization later." = "Brak synchronizacji. Możesz czytać i słuchać osobno, a synchronizację dodać później.";
 "Add later" = "Dodaj później";
+"Already in the book" = "Jest już w książce";
 "Audio tracks" = "Ścieżki audio";
 "Text" = "Tekst";
 "Play" = "Odtwórz";
@@ -1195,6 +1196,9 @@
 "No network connection. Check the connection and try again." = "Brak połączenia z siecią. Sprawdź połączenie i spróbuj ponownie.";
 "The request timed out. Try again." = "Przekroczono czas oczekiwania. Spróbuj ponownie.";
 "The request was cancelled." = "Żądanie zostało anulowane.";
+"The file could not be saved. Check the free space on the device and try again." = "Nie udało się zapisać pliku. Sprawdź wolne miejsce na urządzeniu i spróbuj ponownie.";
+"The file could not be read. Choose it again." = "Nie udało się odczytać pliku. Wybierz go ponownie.";
+"Something went wrong. Please try again. (%@)" = "Coś poszło nie tak. Spróbuj ponownie. (%@)";
 "Library unavailable. Please try again." = "Biblioteka niedostępna. Spróbuj ponownie.";
 "Could not access the account session in the device's secure storage." = "Nie udało się uzyskać dostępu do sesji konta w bezpiecznym magazynie urządzenia.";
 "Invalid catalog cursor." = "Nieprawidłowy kursor katalogu.";

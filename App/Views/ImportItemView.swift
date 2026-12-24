@@ -66,16 +66,18 @@ struct ImportItemView: View {
                     }
                 }
                 if importing { ProgressView("Importing…") }
-                if let errorMessage { Text(AppLanguage.text(errorMessage)).foregroundStyle(.red) }
             }
             .nativeForm()
+            .errorBanner(errorMessage.map(AppLanguage.text), identifier: "import.error")
+            // The message is about the files and the parts as they were.
+            .onChange(of: [media?.absoluteString, transcript?.absoluteString, "\(splitIntoParts) \(partMinutes)"]) { errorMessage = nil }
             .fileImporter(isPresented: $pickingFile, allowedContentTypes: fileChoice == .media
                 ? [.audio, .movie]
                 : [.plainText, UTType(filenameExtension: "srt") ?? .data, UTType(filenameExtension: "vtt") ?? .data]) { result in
                 switch result {
                 case .success(let url):
                     if fileChoice == .media { media = url } else { transcript = url }
-                case .failure(let error): errorMessage = error.localizedDescription
+                case .failure(let error): errorMessage = error.interfaceText
                 }
             }
             .toolbar {
@@ -95,7 +97,7 @@ struct ImportItemView: View {
                 guard ProcessInfo.processInfo.arguments.contains("--uitesting"),
                       ProcessInfo.processInfo.arguments.contains("--subtitle-import-fixture"), media == nil else { return }
                 do { (media, transcript) = try SubtitleImportUIFixture.files(); sourceLanguageCode = "en" }
-                catch { errorMessage = error.localizedDescription }
+                catch { errorMessage = error.interfaceText }
             }
             #endif
             .task { sourceLanguages = await SourceLanguage.availableForRussian() }
@@ -114,7 +116,7 @@ struct ImportItemView: View {
             guard key == previewKey else { return }
             wordPreview = result; wordPreviewKey = key
         } catch is CancellationError { }
-        catch { if key == previewKey { wordError = error.localizedDescription; wordPreview = nil } }
+        catch { if key == previewKey { wordError = error.interfaceText; wordPreview = nil } }
     }
 
     @MainActor private func importItem() async {
@@ -136,7 +138,7 @@ struct ImportItemView: View {
             catch { await service.discard(imported.id); throw error }
             await service.complete(imported.id)
             dismiss()
-        } catch { limit = error as? LibraryLimit; errorMessage = error.localizedDescription }
+        } catch { limit = error as? LibraryLimit; errorMessage = error.interfaceText }
     }
 
     @MainActor private func save(_ imported: MediaImportService.Imported, reviewed: VocabularyImportPreview,
@@ -165,6 +167,13 @@ struct ImportItemView: View {
 
 #if DEBUG
 enum SubtitleImportUIFixture {
+    /// A text in Windows-1251, which the app does not read.
+    static func brokenText() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(path: "broken-text-example.txt")
+        try Data([0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2]).write(to: url)
+        return url
+    }
+
     static func files() throws -> (URL, URL) {
         let directory = FileManager.default.temporaryDirectory
         let media = directory.appending(path: "subtitle-import-example.wav")

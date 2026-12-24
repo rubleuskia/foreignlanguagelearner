@@ -128,9 +128,21 @@ enum BookManifestValidator {
         let decoder = JSONDecoder()
         let manifest: BookManifest
         do { manifest = try decoder.decode(BookManifest.self, from: data) }
-        catch { throw invalid(AppLanguage.format("Manifest JSON does not match schema v1: %@", error.localizedDescription)) }
+        catch { throw invalid(AppLanguage.format("Manifest JSON does not match schema v1: %@", place(of: error))) }
         try validate(manifest, transcriptData: transcriptData, limits: limits)
         return manifest
+    }
+
+    /// The path of the field that did not decode, "tracks.0.title": the system describes the error in the language of the phone.
+    private static func place(of error: any Error) -> String {
+        let (context, missing): (DecodingError.Context, (any CodingKey)?)
+        switch error {
+        case DecodingError.keyNotFound(let key, let value): (context, missing) = (value, key)
+        case DecodingError.valueNotFound(_, let value), DecodingError.typeMismatch(_, let value), DecodingError.dataCorrupted(let value): (context, missing) = (value, nil)
+        default: return "manifest.json"
+        }
+        let path = (context.codingPath + [missing].compactMap { $0 }).map { $0.intValue.map(String.init) ?? $0.stringValue }
+        return path.isEmpty ? "manifest.json" : path.joined(separator: ".")
     }
 
     static func validate(_ manifest: BookManifest, transcriptData: Data? = nil,

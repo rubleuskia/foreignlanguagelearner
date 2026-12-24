@@ -113,6 +113,9 @@ actor CloudAlignmentService {
         return try JSONDecoder().decode(T.self, from: data)
     }
     func jobs() async throws -> [CloudAlignmentJob] {
+        #if DEBUG
+        if CloudResultUIFixture.enabled { return [CloudResultUIFixture.job] }
+        #endif
         var jobs: [CloudAlignmentJob] = [], cursor: String?
         repeat {
             let page: Jobs = try await request("v1/book-alignments", cursor: cursor)
@@ -147,7 +150,12 @@ actor CloudAlignmentService {
         }
         return AppLanguage.text(text)
     }
-    func status(_ id: String) async throws -> CloudAlignmentJob { try await request("v1/book-alignments/\(id)") }
+    func status(_ id: String) async throws -> CloudAlignmentJob {
+        #if DEBUG
+        if CloudResultUIFixture.enabled { return CloudResultUIFixture.job }
+        #endif
+        return try await request("v1/book-alignments/\(id)")
+    }
     func create(title: String, language: String, package: CloudAlignmentFiles.Package, key: String) async throws -> CloudAlignmentJob {
         let body = try JSONSerialization.data(withJSONObject: ["title": title, "language": language,
             "size_bytes": package.bytes, "sha256": package.sha256])
@@ -169,6 +177,9 @@ actor CloudAlignmentService {
         return try await complete(id)
     }
     func download(_ id: String) async throws -> URL {
+        #if DEBUG
+        if CloudResultUIFixture.enabled { return try CloudResultUIFixture.archive() }
+        #endif
         let info: BookDownload = try await request("v1/book-alignments/\(id)/result")
         return try await downloads.download(info)
     }

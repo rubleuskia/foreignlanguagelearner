@@ -559,3 +559,7 @@
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged.";
 "The unfinished round was unreadable. Your saved learning levels are unchanged." = "The unfinished round was unreadable. Your saved learning levels are unchanged.";
 "The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged." = "The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged.";
+"Already in the book" = "Already in the book";
+"The file could not be saved. Check the free space on the device and try again." = "The file could not be saved. Check the free space on the device and try again.";
+"The file could not be read. Choose it again." = "The file could not be read. Choose it again.";
+"Something went wrong. Please try again. (%@)" = "Something went wrong. Please try again. (%@)";

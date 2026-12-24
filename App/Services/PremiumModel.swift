@@ -63,7 +63,7 @@ final class PremiumModel {
             plans = try await store.plans(offer.products).sorted { $0.period == .year && $1.period != .year }
             if plans.isEmpty { loadFailed = true; message = AppLanguage.text("The App Store is unavailable now. Try again later.") }
         } catch where error.isCancellation { }
-        catch { loadFailed = true; message = error.localizedDescription }
+        catch { loadFailed = true; message = error.interfaceText }
     }
 
     /// At launch and after a change of account: reports purchases the backend may have missed, for example a renewal
@@ -88,7 +88,7 @@ final class PremiumModel {
             case .cancelled: break
             }
         } catch where error.isCancellation { }
-        catch { message = error.localizedDescription }
+        catch { message = error.interfaceText }
     }
 
     func restore() async {
@@ -99,7 +99,7 @@ final class PremiumModel {
             await confirm(await store.owned(), for: offer)
             if !premium, message == nil { message = AppLanguage.text("No active Premium subscription was found for this Apple Account.") }
         } catch where error.isCancellation { }
-        catch { message = error.localizedDescription }
+        catch { message = error.interfaceText }
     }
 
     /// Repeats the confirmation of a paid purchase.
