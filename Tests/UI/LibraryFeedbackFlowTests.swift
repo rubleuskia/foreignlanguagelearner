@@ -197,6 +197,37 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         }
     }
 
+    /// R4-IOS1-05 in the dictionary: both questions come from the "•••" menu of the phrase and hung on the whole page.
+    @MainActor func testTheQuestionsOfAPhraseComeFromItsMenu() {
+        for (action, question) in [("Translate Again", "Replace saved translation?"), ("Delete from dictionary", "Delete “dzień dobry”?")] {
+            let app = launch("--learning-ux-fixture")
+            app.selectTab("Dictionary")
+            let phrase = app.buttons["dictionary.entry.dzień dobry"]
+            XCTAssertTrue(phrase.waitForExistence(timeout: 5))
+            for _ in 0..<5 where !phrase.isHittable { app.swipeUp(velocity: .slow) }
+            phrase.tap()
+            let more = app.buttons["dictionary.more"].firstMatch
+            XCTAssertTrue(more.waitForExistence(timeout: 5))
+            more.waitUntilStill()
+            let anchor = more.frame
+            more.tap()
+            let item = app.buttons[action].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            for _ in 0..<4 where !item.isHittable { app.swipeUp(velocity: .slow) }
+            item.waitUntilStill()
+            item.tap()
+            let title = app.staticTexts[question]
+            XCTAssertTrue(title.waitForExistence(timeout: 5), question)
+            title.waitUntilStill()
+            capture(app, "Question — \(question)")
+            // From a button of the navigation bar the question grows over the button itself, or hangs right under it.
+            let bubble = app.popovers.firstMatch.exists ? app.popovers.firstMatch.frame : app.sheets.firstMatch.frame
+            XCTAssertTrue((bubble.minX...bubble.maxX).contains(anchor.midX) && bubble.minY < anchor.maxY + 24,
+                          "\(question) at \(bubble) does not come from the button at \(anchor)")
+            app.terminate()
+        }
+    }
+
     /// The bubble with the question lies right above or right below the pressed button, or beside it.
     @MainActor private func assertPopover(_ app: XCUIApplication, question: String, pointsAt place: @autoclosure () -> CGRect,
                                           file: StaticString = #filePath, line: UInt = #line) {
