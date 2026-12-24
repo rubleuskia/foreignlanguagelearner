@@ -28,6 +28,7 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
+import com.rubleuskia.foreignlanguagelearner.ui.common.ignoringTheSecondTap
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.shortDuration

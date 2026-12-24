@@ -50,6 +50,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusLine
 import com.rubleuskia.foreignlanguagelearner.ui.common.SearchField
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
 /** The Catalog tab (`CatalogView`): shelves, genres and search for every signed-in account, the free shelf for guests. */
 @Composable
@@ -61,10 +62,10 @@ fun CatalogScreen(navController: NavController, viewModel: CatalogViewModel = hi
             reload = viewModel::reload,
             setSearch = viewModel::setSearch,
             setGenre = viewModel::setGenre,
-            openBook = { navController.navigate(Route.CatalogBook(it)) },
-            openGenre = { navController.navigate(Route.CatalogGenre(it)) },
-            openRequests = { navController.navigate(Route.CatalogRequests) },
-            addOwnBook = { navController.navigate(Route.ImportWizard()) },
+            openBook = { navController.openPage(Route.CatalogBook(it)) },
+            openGenre = { navController.openPage(Route.CatalogGenre(it)) },
+            openRequests = { navController.openPage(Route.CatalogRequests) },
+            addOwnBook = { navController.openPage(Route.ImportWizard()) },
         ),
     )
 }
@@ -292,7 +293,7 @@ fun CatalogGenreScreen(navController: NavController, id: String, viewModel: Cata
             )
         }
         items(books, key = { it.id }) { book ->
-            CatalogCard(book, Modifier.clickable { navController.navigate(Route.CatalogBook(book.id)) })
+            CatalogCard(book, Modifier.clickable { navController.openPage(Route.CatalogBook(book.id)) })
         }
     }
 }
@@ -305,7 +306,7 @@ fun CatalogRequestsScreen(navController: NavController, viewModel: CatalogViewMo
     LazyColumn(Modifier.fillMaxSize().testTag("catalog.requests-list")) {
         items(requests, key = { it.book.id }) { request ->
             Column(
-                Modifier.fillMaxWidth().clickable { navController.navigate(Route.CatalogBook(request.book.id)) }
+                Modifier.fillMaxWidth().clickable { navController.openPage(Route.CatalogBook(request.book.id)) }
                     .padding(horizontal = 16.dp, vertical = 12.dp).testTag("catalog.request.${request.book.id}"),
             ) {
                 Text(request.book.title, style = MaterialTheme.typography.bodyLarge)

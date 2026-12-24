@@ -43,6 +43,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.BookCreditsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookLicenseNote
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private const val PROGRESS_TOTAL = 100f
@@ -116,7 +117,7 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
                 Text(
                     child.title,
                     Modifier.fillMaxWidth().clickable {
-                        navController.navigate(
+                        navController.openPage(
                             Route.CatalogBook(child.id),
                         )
                     }.padding(vertical = 8.dp),
@@ -140,7 +141,7 @@ private fun ImportControls(
     when {
         existing != null -> {
             OutlinedButton(
-                onClick = { navController.navigate(Route.BookDetail(existing.id.toString())) },
+                onClick = { navController.openPage(Route.BookDetail(existing.id.toString())) },
                 modifier = Modifier.testTag("catalog.open-book"),
             ) { Text(stringResource(R.string.open_book)) }
             if (pending?.job?.state == CloudAlignmentStatus.SUCCEEDED_WITH_REVIEW) ReviewHint()

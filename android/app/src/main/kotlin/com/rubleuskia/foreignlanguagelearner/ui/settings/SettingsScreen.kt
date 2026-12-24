@@ -45,6 +45,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.AccountSection
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.practice.PracticeSettingsSection
 
 /** Language names are endonyms and stay untranslated, as in the iOS Settings screen. */
@@ -71,14 +72,14 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         AccountSection(
             state = account,
             actions = actions,
-            onOpenAccount = { navController.navigate(Route.Account) { launchSingleTop = true } },
+            onOpenAccount = { navController.openPage(Route.Account) },
         )
         SectionDivider()
         LinkRow(
             label = stringResource(R.string.premium_and_free_books),
             icon = Icons.Filled.Star,
             tag = "settings.premium",
-            onOpen = { navController.navigate(Route.Premium) { launchSingleTop = true } },
+            onOpen = { navController.openPage(Route.Premium) },
         )
         SectionDivider()
         InterfaceLanguageSection(selected, onSelect = viewModel::selectInterfaceLanguage)
@@ -86,7 +87,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         HelpSection(
             tipsEnabled = onboarding?.enabled ?: true,
             tipsReset = tipsReset,
-            onOpenGuide = { navController.navigate(Route.QuickGuide) { launchSingleTop = true } },
+            onOpenGuide = { navController.openPage(Route.QuickGuide) },
             onToggleTips = viewModel::setTipsEnabled,
             onResetTips = viewModel::resetTips,
         )
@@ -101,7 +102,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
             label = stringResource(R.string.send_feedback),
             icon = Icons.AutoMirrored.Filled.Send,
             tag = "settings.feedback",
-            onOpen = { navController.navigate(Route.Feedback) { launchSingleTop = true } },
+            onOpen = { navController.openPage(Route.Feedback) },
         )
         SectionDivider()
         val context = LocalContext.current

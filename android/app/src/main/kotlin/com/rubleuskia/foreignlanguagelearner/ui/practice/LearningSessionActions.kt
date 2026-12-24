@@ -12,6 +12,8 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewAction
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
 /** What the session screen can ask for; the view model answers, the tests record. */
 @Suppress("LongParameterList")
@@ -60,8 +62,8 @@ fun rememberLearningSessionActions(
             setIncludeResting = viewModel::setIncludeResting,
             start = viewModel::start,
             resume = viewModel::resume,
-            openSettings = { navController.navigate(Route.Settings) { launchSingleTop = true } },
-            openTranslationHelp = { navController.navigate(Route.TranslationHelp) { launchSingleTop = true } },
+            openSettings = { navController.openPage(Route.Settings) },
+            openTranslationHelp = { navController.openPage(Route.TranslationHelp) },
             reveal = viewModel::reveal,
             toggleRevealed = viewModel::toggleRevealed,
             answer = viewModel::answer,
@@ -70,8 +72,8 @@ fun rememberLearningSessionActions(
             undo = viewModel::undo,
             previewAction = viewModel::previewAction,
             startMore = viewModel::startMore,
-            close = { navController.popBackStack() },
-            openEntry = { navController.navigate(Route.DictionaryEntry(it.id.toString())) },
+            close = { navController.closePage() },
+            openEntry = { navController.openPage(Route.DictionaryEntry(it.id.toString())) },
             editTranslation = viewModel::editTranslation,
             setTranslationDraft = viewModel::setTranslationDraft,
             cancelTranslationEdit = viewModel::cancelTranslationEdit,
@@ -85,7 +87,7 @@ fun rememberLearningSessionActions(
                 val state = viewModel.state.value
                 state.current?.let { entry ->
                     viewModel.stopAudio()
-                    navController.navigate(Route.PhraseAudioEditor(entry.id.toString(), state.audio.editingMode.name))
+                    navController.openPage(Route.PhraseAudioEditor(entry.id.toString(), state.audio.editingMode.name))
                 }
             },
             requestLeave = viewModel::requestLeave,
