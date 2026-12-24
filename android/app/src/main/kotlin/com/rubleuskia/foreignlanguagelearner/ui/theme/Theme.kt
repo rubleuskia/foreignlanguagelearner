@@ -8,7 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
 
-internal val DarkColors = darkColorScheme(
+private val DarkColors = darkColorScheme(
     primary = EditorialColors.DarkAccent,
     onPrimary = EditorialColors.DarkBackground,
     primaryContainer = EditorialColors.DarkSurfaceRaised,
@@ -33,7 +33,7 @@ internal val DarkColors = darkColorScheme(
     outlineVariant = EditorialColors.DarkSurfaceRaised,
 )
 
-internal val LightColors = lightColorScheme(
+private val LightColors = lightColorScheme(
     primary = EditorialColors.LightAccent,
     onPrimary = EditorialColors.LightSurface,
     primaryContainer = EditorialColors.LightSurfaceRaised,

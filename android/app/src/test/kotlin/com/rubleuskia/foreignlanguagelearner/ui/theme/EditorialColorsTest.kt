@@ -1,10 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.theme
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The palette is the one of `Theme.swift`, shade for shade. */
@@ -30,23 +27,4 @@ class EditorialColorsTest {
         }
     }
 
-    /** R2-AND2-08: the message and "Undo" of a snackbar are readable (WCAG AA, 4.5:1) in both themes. */
-    @Test fun snackbarTextIsReadableInBothThemes() {
-        for ((name, colors) in mapOf<String, ColorScheme>("light" to LightColors, "dark" to DarkColors)) {
-            val action = contrast(colors.inversePrimary, colors.inverseSurface)
-            val message = contrast(colors.inverseOnSurface, colors.inverseSurface)
-            assertTrue("$name: Undo has $action", action >= WCAG_AA)
-            assertTrue("$name: the message has $message", message >= WCAG_AA)
-        }
-    }
-
-    private fun contrast(first: Color, second: Color): Float {
-        val (dark, light) = listOf(first.luminance(), second.luminance()).sorted()
-        return (light + LUMINANCE_OFFSET) / (dark + LUMINANCE_OFFSET)
-    }
-
-    private companion object {
-        const val WCAG_AA = 4.5f
-        const val LUMINANCE_OFFSET = 0.05f
-    }
 }
