@@ -1,0 +1,107 @@
+package com.rubleuskia.foreignlanguagelearner.ui.importing
+
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.compose.rememberNavController
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
+import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
+import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
+import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
+import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** R4-IOS1-01: "Add material" is longer than a small phone, and what went wrong has to be on the screen. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w320dp-h480dp")
+class LegacyImportScreenTest {
+    @get:Rule(order = 0)
+    val folder = TemporaryFolder()
+
+    @get:Rule(order = 1)
+    val closing = object : ExternalResource() {
+        override fun after() = profiles.close()
+    }
+
+    @get:Rule(order = 2)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var profiles: ProfileScopeManager
+    private lateinit var viewModel: LegacyImportViewModel
+
+    @Before
+    fun setUp() {
+        profiles = MemoryProfile(folder.root).open()
+        viewModel = LegacyImportViewModel(
+            ProfileServices(profiles),
+            PersonalBookGate(FakePremiumBackend().apply { premium = true }),
+        )
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                LegacyImportScreen(rememberNavController(), viewModel)
+            }
+        }
+    }
+
+    private fun file(name: String, bytes: ByteArray): File = folder.newFile(name).apply { writeBytes(bytes) }
+
+    private fun pickTranscript(file: File) =
+        viewModel.pickTranscript(compose.activity.contentResolver, Uri.fromFile(file))
+
+    @Test
+    fun aTranscriptThatCannotBeReadShowsWhyOnTheScreen() {
+        compose.onNodeWithTag("import.transcript").assertIsDisplayed()
+        repeat(2) { attempt ->
+            pickTranscript(file("broken$attempt.txt", byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0xFD.toByte())))
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                compose.waitForIdle()
+                viewModel.state.value.vocabularyError != null
+            }
+            compose.waitForIdle()
+            val message = Localize.message(compose.activity, checkNotNull(viewModel.state.value.vocabularyError))
+            compose.onNodeWithText(message).assertIsDisplayed()
+            // The next file is chosen at the top again.
+            compose.onNodeWithTag("import.media").performScrollTo()
+        }
+    }
+
+    @Test
+    fun aFailedImportShowsWhyOnTheScreen() {
+        viewModel.pickMedia(compose.activity.contentResolver, Uri.fromFile(file("voice.mp3", ByteArray(8))))
+        val transcript = file("text.txt", "Ala ma kota.".toByteArray())
+        pickTranscript(transcript)
+        compose.waitUntil(TIMEOUT_MILLIS) {
+            compose.onAllNodes(hasTestTag("import.commit") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+        // The file is no longer the reviewed one, so the import refuses it.
+        transcript.writeText("Kot ma Alę.")
+        compose.onNodeWithTag("import.commit").performScrollTo().performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) {
+            compose.onAllNodes(hasTestTag("import.error")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("import.error").assertIsDisplayed()
+    }
+
+    private companion object {
+        const val TIMEOUT_MILLIS = 10_000L
+    }
+}

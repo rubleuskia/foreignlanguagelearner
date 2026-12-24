@@ -53,6 +53,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
+import com.rubleuskia.foreignlanguagelearner.ui.common.revealed
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private const val PROGRESS_TOTAL = 100f
@@ -99,17 +100,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         UploadSection(alignment, onUpload = viewModel::upload)
         GenerateSection(alignment, state.result, onStart = viewModel::start, onImport = viewModel::importResult)
         if (alignment.working) InlineProgress(localizedMessage(alignment.activity).orEmpty())
-        (alignment.error ?: alignment.statusError)?.let { error ->
-            Text(
-                localizedMessage(error).orEmpty(),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("alignment.error"),
-            )
-            TextButton(
-                onClick = viewModel::refresh,
-                enabled = !alignment.working,
-            ) { Text(stringResource(R.string.refresh_status)) }
-        }
+        AlignmentError(alignment, onRefresh = viewModel::refresh)
         JobList(alignment.jobs) { navController.navigate(Route.CloudAlignmentJob(it)) }
         OutlinedButton(onClick = {
             confirmingReset = true
@@ -126,6 +117,23 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
             },
             onDismiss = { confirmingReset = false },
         )
+    }
+}
+
+/** The answer to the last step, or why the status did not load. */
+@Composable
+internal fun AlignmentError(alignment: CloudAlignmentState, onRefresh: () -> Unit) {
+    val error = alignment.error ?: alignment.statusError ?: return
+    Column(Modifier.revealed(alignment.error)) {
+        Text(
+            localizedMessage(error).orEmpty(),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag("alignment.error"),
+        )
+        TextButton(
+            onClick = onRefresh,
+            enabled = !alignment.working,
+        ) { Text(stringResource(R.string.refresh_status)) }
     }
 }
 
@@ -312,7 +320,9 @@ fun CloudAlignmentStatusView(job: CloudAlignmentJob, result: ResultImport, onImp
             }
         }
         if (result.downloading) InlineProgress(Localize.text(context, "Downloading book…"))
-        result.error?.let { Text(localizedMessage(it).orEmpty(), color = MaterialTheme.colorScheme.error) }
+        result.error?.let {
+            Text(localizedMessage(it).orEmpty(), Modifier.revealed(it), color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 

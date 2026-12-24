@@ -40,6 +40,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.revealed
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private val MEDIA_TYPES = arrayOf("audio/*", "video/*", "application/octet-stream")
@@ -143,11 +144,12 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                         ready = state.statistics != null,
                         error = localizedMessage(state.vocabularyError),
                         showsBars = true,
+                        modifier = Modifier.revealed(state.vocabularyError),
                     )
                 }
             }
             localizedMessage(state.error)?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("import.error"))
+                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.revealed(it).testTag("import.error"))
             }
             if (state.importing) {
                 InlineProgress(stringResource(R.string.importing))

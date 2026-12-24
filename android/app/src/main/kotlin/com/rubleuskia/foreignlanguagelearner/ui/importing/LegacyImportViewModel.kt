@@ -81,6 +81,7 @@ class LegacyImportViewModel @Inject constructor(
                 transcript = ImportSource.of(resolver, uri),
                 statistics = null,
                 reviewedFingerprint = null,
+                vocabularyError = null,
             )
         }
         refreshPreview()
