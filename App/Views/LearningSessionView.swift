@@ -634,7 +634,7 @@ struct LearningSessionView: View {
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(Theme.accent)
-                        .accessibilityLabel(playback.isPlaying ? source.pauseLabel : source.playLabel)
+                        .accessibilityLabel(AppLanguage.text(playback.isPlaying ? source.pauseLabel : source.playLabel))
                         .accessibilityIdentifier("learn.play-audio")
                     }
                     if entry.phraseAudioStart != nil {
@@ -652,7 +652,7 @@ struct LearningSessionView: View {
                         .buttonStyle(.borderless)
                         .font(.subheadline.weight(.medium))
                         .accessibilityLabel("Audio fragment")
-                        .accessibilityValue(audioMode.title)
+                        .accessibilityValue(AppLanguage.text(audioMode.title))
                         .accessibilityIdentifier("learn.audio-mode")
                         .onChange(of: audioMode) { _, _ in closeAudio() }
                     } else if source != nil {

@@ -22,7 +22,7 @@ struct YouTubeImportView: View {
             VStack {
                 if let payload {
                     Form {
-                        Section("YouTube") { Text(payload.title); Text("\(payload.cues.count) subtitle segments") }
+                        Section("YouTube") { Text(payload.title); Text(AppLanguage.format("%d subtitle segments", payload.cues.count)) }
                         Text(AppLanguage.format("Captured subtitles: %@", SourceLanguage.name(for: payload.language)))
                             .font(.caption).foregroundStyle(.secondary)
                         Button("Choose different subtitles") {

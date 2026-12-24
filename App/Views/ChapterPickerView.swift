@@ -36,11 +36,12 @@ struct ChapterPickerView: View {
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(Theme.textSecondary)
                             .accessibilityLabel(AppLanguage.format("Audio duration %@", Self.formattedDuration(chapter.duration)))
-                        if chapter.completed { Image(systemName: "checkmark.circle").accessibilityLabel("Read") }
-                        if chapter.id == snapshot.selectedID { Image(systemName: "speaker.wave.2.fill").accessibilityLabel("Current chapter") }
+                        if chapter.completed { Image(systemName: "checkmark.circle") }
+                        if chapter.id == snapshot.selectedID { Image(systemName: "speaker.wave.2.fill") }
                     }
                     .frame(minHeight: 44)
                 }
+                .accessibilityLabel(Self.accessibilityLabel(chapter, selectedID: snapshot.selectedID))
                 .accessibilityIdentifier("reader.chapter.\(chapter.id)")
             }
             .accessibilityIdentifier("reader.chapters-list")
@@ -48,6 +49,16 @@ struct ChapterPickerView: View {
             .navigationTitle("Chapters")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+    }
+
+    /// Title, status, duration and (for the current chapter) whether it was read: each said once.
+    static func accessibilityLabel(_ chapter: ChapterPickerSnapshot.Chapter, selectedID: String?) -> String {
+        let current = chapter.id == selectedID
+        var parts = [chapter.title,
+                     AppLanguage.text(current ? "Current chapter" : chapter.completed ? "Read" : "Not read yet"),
+                     AppLanguage.format("Audio duration %@", formattedDuration(chapter.duration))]
+        if current, chapter.completed { parts.append(AppLanguage.text("Read")) }
+        return parts.joined(separator: ", ")
     }
 
     private static func formattedDuration(_ duration: TimeInterval) -> String {

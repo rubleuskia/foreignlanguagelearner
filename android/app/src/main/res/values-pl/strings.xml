@@ -272,6 +272,7 @@
     <string name="d_reading_words_will_be_skipped_this_mode_updates">Słowa z czytania (%1$d) zostaną pominięte. Ten tryb aktualizuje tylko tłumaczenia.</string>
     <string name="d_ready_d_new">Gotowe: %1$d · nowe: %2$d · %3$s</string>
     <string name="d_ready_to_repeat">Gotowe do powtórki: %1$d</string>
+    <string name="d_subtitle_segments">Fragmentów napisów: %1$d</string>
     <string name="d_tracks_d_min">Ścieżki: %1$d · %2$d min · %3$s</string>
     <string name="d_unique_words">Unikalne słowa: %1$d</string>
     <string name="d_unrelated_files_will_be_ignored">Pominięte niepowiązane pliki: %1$d.</string>
@@ -738,7 +739,8 @@
     <string name="search_by_title_or_author">Szukaj po tytule lub autorze</string>
     <string name="search_exams">Szukaj egzaminów</string>
     <string name="search_library">Szukaj w bibliotece</string>
-    <string name="seconds">Sekundy</string>
+    <string name="seconds_4b2069b4">%1$s s</string>
+    <string name="seconds_5fb1db52">Sekundy</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Wybierz krótszą frazę lub zmniejsz kontekst.</string>
     <string name="selected">Zaznaczono: %1$s</string>
     <string name="selected_size">Wybrany rozmiar</string>

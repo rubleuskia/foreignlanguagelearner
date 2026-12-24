@@ -274,3 +274,29 @@ final class BookFeatureTests: XCTestCase {
         XCTAssertEqual(try reopened.mainContext.fetch(FetchDescriptor<DictionaryEntry>()).first?.id, dictionaryID)
     }
 }
+
+/// IOS2-04: a chapter row reads as one VoiceOver element that names the chapter's status once.
+final class ChapterPickerLabelTests: XCTestCase {
+    private func chapter(_ id: String, completed: Bool, duration: TimeInterval = 754) -> ChapterPickerSnapshot.Chapter {
+        .init(id: id, title: "Rozdział \(id)", completed: completed, duration: duration)
+    }
+
+    func testLabelNamesTitleStatusAndDurationWithoutRepeatingTheCurrentChapter() {
+        let current = ChapterPickerView.accessibilityLabel(chapter("1", completed: false), selectedID: "1")
+        XCTAssertEqual(current.components(separatedBy: ", ").count, 3, current)
+        XCTAssertTrue(current.hasPrefix("Rozdział 1, " + AppLanguage.text("Current chapter") + ", "), current)
+        XCTAssertEqual(current.components(separatedBy: AppLanguage.text("Current chapter")).count, 2,
+                       "The status is said once: \(current)")
+        XCTAssertTrue(current.contains("12:34"), current)
+    }
+
+    func testLabelDistinguishesReadAndUnreadChaptersAndAReadCurrentOne() {
+        let read = ChapterPickerView.accessibilityLabel(chapter("2", completed: true), selectedID: "1")
+        let unread = ChapterPickerView.accessibilityLabel(chapter("3", completed: false), selectedID: "1")
+        let readCurrent = ChapterPickerView.accessibilityLabel(chapter("1", completed: true), selectedID: "1")
+        XCTAssertTrue(read.contains(", " + AppLanguage.text("Read") + ", "), read)
+        XCTAssertTrue(unread.contains(", " + AppLanguage.text("Not read yet") + ", "), unread)
+        XCTAssertTrue(readCurrent.contains(AppLanguage.text("Current chapter")), readCurrent)
+        XCTAssertTrue(readCurrent.hasSuffix(", " + AppLanguage.text("Read")), readCurrent)
+    }
+}

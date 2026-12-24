@@ -39,11 +39,10 @@ struct SourceLanguage: Identifiable, Hashable {
         return supported + historical.map { .init(code: $0, name: name(for: $0)) }
     }
 
-    /// Filter choices come from books, including books without dictionary entries.
-    /// Orphan entries remain accessible when the library has no books at all.
+    /// Filter choices come from books, including books without dictionary entries, and from
+    /// entries, so phrases imported for a language without a book stay reachable.
     static func filterGroups(bookCodes: [String], entryCodes: [String]) -> [SourceLanguage] {
-        let codes = bookCodes.isEmpty ? entryCodes : bookCodes
-        let present = Set(codes.map(canonical).filter { !$0.isEmpty })
+        let present = Set((bookCodes + entryCodes).map(canonical).filter { !$0.isEmpty })
         return present.map { .init(code: $0, name: name(for: $0)) }
             .sorted { lhs, rhs in
                 let left = supportedCodes.firstIndex(of: lhs.code) ?? supportedCodes.count

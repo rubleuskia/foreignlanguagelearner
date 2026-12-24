@@ -272,6 +272,7 @@
     <string name="d_reading_words_will_be_skipped_this_mode_updates">%1$d reading words will be skipped. This mode updates translations only.</string>
     <string name="d_ready_d_new">%1$d ready · %2$d new · %3$s</string>
     <string name="d_ready_to_repeat">%1$d ready to repeat</string>
+    <string name="d_subtitle_segments">%1$d subtitle segments</string>
     <string name="d_tracks_d_min">%1$d tracks · %2$d min · %3$s</string>
     <string name="d_unique_words">%1$d unique words</string>
     <string name="d_unrelated_files_will_be_ignored">%1$d unrelated files will be ignored.</string>
@@ -738,7 +739,8 @@
     <string name="search_by_title_or_author">Search by title or author</string>
     <string name="search_exams">Search exams</string>
     <string name="search_library">Search library</string>
-    <string name="seconds">Seconds</string>
+    <string name="seconds_4b2069b4">%1$s seconds</string>
+    <string name="seconds_5fb1db52">Seconds</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Select a shorter phrase or use less surrounding context.</string>
     <string name="selected">Selected: %1$s</string>
     <string name="selected_size">Selected size</string>

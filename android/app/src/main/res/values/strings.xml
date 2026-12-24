@@ -272,6 +272,7 @@
     <string name="d_reading_words_will_be_skipped_this_mode_updates">Слова из чтения (%1$d) будут пропущены. Этот режим обновляет только переводы.</string>
     <string name="d_ready_d_new">Готовы %1$d · новых %2$d · %3$s</string>
     <string name="d_ready_to_repeat">Готово к повторению: %1$d</string>
+    <string name="d_subtitle_segments">Фрагментов субтитров: %1$d</string>
     <string name="d_tracks_d_min">Дорожек: %1$d · %2$d мин · %3$s</string>
     <string name="d_unique_words">%1$d уникальных слов</string>
     <string name="d_unrelated_files_will_be_ignored">Посторонних файлов будет пропущено: %1$d.</string>
@@ -738,7 +739,8 @@
     <string name="search_by_title_or_author">Поиск по названию или автору</string>
     <string name="search_exams">Поиск экзаменов</string>
     <string name="search_library">Поиск по библиотеке</string>
-    <string name="seconds">Секунды</string>
+    <string name="seconds_4b2069b4">%1$s с</string>
+    <string name="seconds_5fb1db52">Секунды</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Выберите более короткую фразу или уменьшите контекст.</string>
     <string name="selected">Выделено: %1$s</string>
     <string name="selected_size">Выбранный размер</string>

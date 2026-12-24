@@ -1078,3 +1078,5 @@
 "Update translations only" = "Только обновить переводы";
 "Unchanged" = "Без изменений";
 "Skipped" = "Пропущено";
+"%d subtitle segments" = "Фрагментов субтитров: %d";
+"%@ seconds" = "%@ с";

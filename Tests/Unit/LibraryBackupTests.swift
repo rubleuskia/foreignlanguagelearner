@@ -4,6 +4,14 @@ import XCTest
 @testable import ForeignLanguageLearner
 
 final class LibraryBackupTests: XCTestCase {
+    func testExportFilenameUsesTheLearnersCalendarDay() throws {
+        let lateEvening = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-23T23:33:00Z"))
+        XCTAssertEqual(LibraryBackupMenu.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "Europe/Warsaw"))),
+                       "library-backup-2026-12-24.json")
+        XCTAssertEqual(LibraryBackupMenu.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "UTC"))),
+                       "library-backup-2026-12-23.json")
+    }
+
     @MainActor private func container(url: URL? = nil) throws -> ModelContainer {
         let schema = Schema([LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self, ReadVocabularyBatch.self, UserActivityEvent.self])
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0) }

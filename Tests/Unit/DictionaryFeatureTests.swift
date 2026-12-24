@@ -479,15 +479,19 @@ extension DictionaryFeatureTests {
         XCTAssertTrue(SourceLanguage.groups(["pt-BR"]).contains { $0.code == "pt-br" })
     }
 
-    func testFilterLanguagesFollowBooksAndSingleLanguageResolvesSelection() {
-        let polishOnly = SourceLanguage.filterGroups(bookCodes: ["pl", "PL-pl"], entryCodes: ["en", "it"])
+    func testFilterLanguagesUnionBooksAndEntriesAndSingleLanguageResolvesSelection() {
+        let polishOnly = SourceLanguage.filterGroups(bookCodes: ["pl", "PL-pl"], entryCodes: ["pl"])
         XCTAssertEqual(polishOnly.map(\.code), ["pl"])
         XCTAssertEqual(polishOnly[0].flag, "🇵🇱")
         XCTAssertEqual(SourceLanguage.resolvedActive("en", available: polishOnly), "pl")
-        let books = SourceLanguage.filterGroups(bookCodes: ["fr-CA", "pl"], entryCodes: ["it"])
+        let books = SourceLanguage.filterGroups(bookCodes: ["fr-CA", "pl"], entryCodes: [])
         XCTAssertEqual(books.map(\.code), ["fr", "pl"])
         XCTAssertEqual(SourceLanguage.resolvedActive("pl", available: books), "pl")
         XCTAssertEqual(SourceLanguage.filterGroups(bookCodes: [], entryCodes: ["en"]).map(\.code), ["en"])
+        // IOS1-12: a dictionary imported for a language without a book is still offered in the filter.
+        let imported = SourceLanguage.filterGroups(bookCodes: ["en", "en"], entryCodes: ["pl", "it"])
+        XCTAssertEqual(imported.map(\.code), ["en", "it", "pl"], "supported order, whichever side a language comes from")
+        XCTAssertEqual(SourceLanguage.resolvedActive("pl", available: imported), "pl")
     }
 
     @MainActor func testTwoTenEntryGroupsUsePersistedEntryLanguageAndSeparatePracticePools() throws {

@@ -1102,3 +1102,5 @@
 "Update translations only" = "Tylko aktualizuj tłumaczenia";
 "Unchanged" = "Bez zmian";
 "Skipped" = "Pominięte";
+"%d subtitle segments" = "Fragmentów napisów: %d";
+"%@ seconds" = "%@ s";

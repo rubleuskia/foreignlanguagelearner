@@ -273,7 +273,7 @@ private struct AudioRangeSlider: View {
                     change(bounds.lowerBound + fraction * span, isEnd)
                 })
             .accessibilityLabel(AppLanguage.text(isEnd ? "Audio end" : "Audio start"))
-            .accessibilityValue("\((isEnd ? end : start).formatted(.number.precision(.fractionLength(1)))) seconds")
+            .accessibilityValue(AppLanguage.format("%@ seconds", (isEnd ? end : start).formatted(.number.precision(.fractionLength(1)))))
             .accessibilityAdjustableAction { direction in
                 let delta = direction == .increment ? 0.1 : -0.1
                 change((isEnd ? end : start) + delta, isEnd)
