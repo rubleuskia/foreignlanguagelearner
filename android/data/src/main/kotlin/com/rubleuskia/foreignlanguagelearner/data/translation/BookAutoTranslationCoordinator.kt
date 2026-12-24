@@ -23,7 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.SentenceTranslationEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.sha256Hex
-import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -62,8 +62,9 @@ class ConnectivityNetworkMeter(context: Context) : NetworkMeter {
  * page's sentences through [ContextAnalysisGateway], caching them in `sentence_translations` and anchoring them to
  * the document in `book_sentence_translations`. The worker runs while the book's parallel text mode
  * (`reader.parallel-text.<item UUID>`, `docs/PARALLEL_TEXT.md` §1) is not `off`; "Only sentences with new words"
- * decides whether a sentence without unknown words is a candidate, "Translate ahead" queues the next pages'
- * sentences after the visible ones on an unmetered network. Page changes snapshot eligibility before any result
+ * decides whether a visible sentence without unknown words is a candidate, "Translate ahead" queues every
+ * untranslated sentence of the next pages after the visible ones on an unmetered network (the filter is for the
+ * page on screen, as in `queuePrefetch` on iOS). Page changes snapshot eligibility before any result
  * changes vocabulary; jobs keep their own source identity when audio advances pages. The pager asks
  * [requestManualTurn] before turning while jobs for the visible page are pending; prefetch jobs never block it,
  * never report failures and never learn words.
@@ -73,7 +74,7 @@ class BookAutoTranslationCoordinator(
     private val database: ProfileDatabase,
     private val vocabulary: ReadingVocabularyStore,
     private val gateway: ContextAnalysisGateway,
-    private val settings: ProfileSettings,
+    private val settings: DeviceSettings,
     private val network: NetworkMeter,
     private val scope: CoroutineScope,
 ) {
@@ -350,8 +351,9 @@ class BookAutoTranslationCoordinator(
     }
 
     /**
-     * A sentence of [window] that is still worth a request: with "Only sentences with new words" one whose part in
-     * the window has unknown words; otherwise any sentence without a translation yet.
+     * A sentence of [window] that is still worth a request: on the visible page with "Only sentences with new
+     * words" one whose part in the window has unknown words, otherwise any sentence without a translation yet; a
+     * page ahead takes every sentence without a translation.
      */
     @Suppress("LongParameterList")
     private fun candidate(
@@ -364,12 +366,13 @@ class BookAutoTranslationCoordinator(
     ): PageJob? {
         val text = range.substring(current.text)
         val words = VocabularyTokenizer.forms(text) - known
-        if (options.onlyNewWords) {
+        val translated = translations.any { it.range == range }
+        if (translated && (prefetch || currentKnowledge.containsAll(words))) return null
+        if (options.onlyNewWords && !prefetch) {
             val overlap = range.intersection(window)
             if ((VocabularyTokenizer.forms(overlap.substring(current.text)) - known).isEmpty()) return null
             if (words.isEmpty()) return null
         }
-        if (translations.any { it.range == range } && currentKnowledge.containsAll(words)) return null
         val translationKey = SentenceTranslationEntity.key(text, current.source.language, TARGET)
         val id = BookSentenceTranslationEntity.key(
             current.source.itemID,

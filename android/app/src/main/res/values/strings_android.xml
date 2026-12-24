@@ -42,4 +42,6 @@
     <string name="android_google_play_did_not_confirm">Google Play не подтвердил эту покупку.</string>
     <string name="android_subscription_renewal">Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в любой момент в Google Play: Premium останется до конца оплаченного периода.</string>
     <string name="android_ordinary_translation_uses_ml_kit_language_packs">Обычный перевод на русский использует языковые пакеты Google ML Kit. При первом запросе может потребоваться их загрузка. Облачный анализ контекста включается отдельно, требует входа в аккаунт и отправляет выбранную фразу с коротким контекстом через наш сервер в OpenAI.</string>
+    <string name="android_language_pack">2. Языковой пакет</string>
+    <string name="android_language_pack_hint">Обычный перевод слов на русский делает ML Kit без интернета. Языковой пакет приложение предложит скачать при первой необходимости; скачать его можно и на странице фразы в словаре.</string>
 </resources>

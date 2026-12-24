@@ -82,7 +82,7 @@ fun ReaderPlayerBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RateMenu(state.rate, onRate)
+                PlaybackRateMenu(state.rate, onRate)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.testTag("reader.player.transport").anchor("reader.player.transport"),
@@ -155,16 +155,21 @@ private fun PositionSlider(position: Double, duration: Double, onSeek: (Double) 
 }
 
 @Composable
-private fun RateMenu(rate: PlaybackRate, onRate: (PlaybackRate) -> Unit) {
+internal fun PlaybackRateMenu(
+    rate: PlaybackRate,
+    onRate: (PlaybackRate) -> Unit,
+    modifier: Modifier = Modifier,
+    tag: String = "reader.player.rate",
+) {
     var expanded by remember { mutableStateOf(false) }
     val description = stringResource(R.string.playback_speed_751a1ae1, rate.title)
-    Box {
+    Box(modifier) {
         TextButton(
             onClick = { expanded = true },
             modifier = Modifier
                 .semantics { contentDescription = description }
-                .testTag("reader.player.rate")
-                .anchor("reader.player.rate"),
+                .testTag(tag)
+                .anchor(tag),
         ) {
             Text(rate.title, style = MaterialTheme.typography.labelLarge)
         }
@@ -176,7 +181,7 @@ private fun RateMenu(rate: PlaybackRate, onRate: (PlaybackRate) -> Unit) {
                         expanded = false
                         onRate(option)
                     },
-                    modifier = Modifier.testTag("reader.player.rate.${(option.value * PERCENT).roundToInt()}"),
+                    modifier = Modifier.testTag("$tag.${(option.value * PERCENT).roundToInt()}"),
                 )
             }
         }

@@ -94,6 +94,8 @@ class BookPlaybackControllerTest {
         assertEquals("t2", snapshot.lastTrackID)
         assertEquals(10.0, snapshot.trackPositions.getValue("t1"), 0.0)
         assertEquals(10.0, snapshot.lastPosition, 0.0)
+        // Saved at once, so "Continue" opens the next chapter even if the app dies before the autosave.
+        assertEquals(snapshot, store.saved[itemID])
     }
 
     @Test

@@ -182,7 +182,9 @@ class ReaderViewModel @Inject constructor(
                 enabled = playing.auto.enabled,
                 translations = playing.auto.translations.map { TranslatedSentence(it.range, it.translation) },
                 pendingCount = playing.auto.pendingCount,
-                errorMessage = playing.auto.errorMessage,
+                errorMessage = playing.auto.errorMessage
+                    ?: vocabularyState.errorMessage?.takeIf { playing.auto.enabled && !vocabularyState.ready },
+                waitingForVocabulary = playing.auto.enabled && !vocabularyState.ready,
                 showBlockedPopup = playing.auto.showBlockedPopup,
                 layoutRevision = playing.auto.layoutRevision,
             ),
@@ -401,8 +403,12 @@ class ReaderViewModel @Inject constructor(
 
     fun dismissBlockedPopup() = autoTranslation.dismissBlockedPopup()
 
+    /** "Retry" on the status strip: the failed sentences, and the reading vocabulary when it could not load. */
     fun retryAutoTranslation() {
-        viewModelScope.launch { autoTranslation.retry() }
+        viewModelScope.launch {
+            if (!environment.vocabulary.ready) environment.vocabulary.start()
+            autoTranslation.retry()
+        }
     }
 
     // Completion ("Complete" menu).

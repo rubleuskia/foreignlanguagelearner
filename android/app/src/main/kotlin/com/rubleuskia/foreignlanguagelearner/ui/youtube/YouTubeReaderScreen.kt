@@ -70,6 +70,7 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
     val selection = viewModel.selection.model
     val current = content
     val player = playback
+    val openTranslationHelp = { navController.navigate(Route.TranslationHelp) }
     Column(Modifier.fillMaxSize().testTag("youtube.reader")) {
         TopAppBar(
             title = {
@@ -99,12 +100,12 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
             },
         )
         if (current != null && player != null) {
-            ReaderBody(current, player, selection, viewModel)
+            ReaderBody(current, player, selection, viewModel, openTranslationHelp)
         }
     }
     ReaderLifecycle(viewModel)
     LaunchedEffect(current?.item?.resourceRevision) { viewModel.selection.clear() }
-    SelectionExplanationSheet(viewModel.selection)
+    SelectionExplanationSheet(viewModel.selection, onOpenTranslationHelp = openTranslationHelp)
     val message by viewModel.message.collectAsStateWithLifecycle()
     MessageAlert(stringResource(R.string.dictionary), message?.resolve(), onDismiss = viewModel::dismissMessage)
 }
@@ -115,6 +116,7 @@ private fun ReaderBody(
     playback: YouTubePlayback,
     selection: ReaderSelectionModel,
     viewModel: YouTubeReaderViewModel,
+    openTranslationHelp: () -> Unit,
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
     val dock by viewModel.dock.collectAsStateWithLifecycle()
@@ -166,7 +168,10 @@ private fun ReaderBody(
             ReaderDictionaryToast(
                 toast = toast,
                 onUndo = viewModel.selection::undo,
-                onLearnHow = viewModel.selection::dismissToast,
+                onLearnHow = {
+                    viewModel.selection.dismissToast()
+                    openTranslationHelp()
+                },
                 onDismiss = viewModel.selection::dismissToast,
                 modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),
             )

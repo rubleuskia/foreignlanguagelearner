@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -49,7 +48,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -69,7 +67,6 @@ import com.rubleuskia.foreignlanguagelearner.reader.ParallelTextCallbacks
 import com.rubleuskia.foreignlanguagelearner.reader.ParallelTextOptions
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderDictionaryToast
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderDisplayMenu
-import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionDock
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
@@ -85,8 +82,10 @@ import com.rubleuskia.foreignlanguagelearner.ui.tour.ReaderTourHost
  * The reader (`BookReaderView` + `ReaderLayoutView` on iOS): the transcript of the active chapter or the full
  * text, the playback bar, the chapter picker, the "Aa" menu and the selection dock. In landscape and on a wide
  * window (tablets, from 800 dp) the player (or the video) sits beside the text; a book without audio shows the
- * text alone. The first-run tour and the reading tip are hosted here; their state lives in `ui/tour` and
- * `ui/onboarding`.
+ * text alone. While a selection exists the dock takes the player's place (`readerSelectionDock` on iOS overlays
+ * the player bar), so the selected words and the handles stay visible; a book without audio shows it over the
+ * bottom of the text. The first-run tour and the reading tip are hosted here; their state lives in `ui/tour`
+ * and `ui/onboarding`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,7 +98,9 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
     val sidePlayer = landscape || isWideWindow()
     val compactHeight = isCompactHeight()
     val isTutorialBook = state.item?.builtinLibraryID == GuidedTour.BOOK_ID && state.hasText
-    val selecting = viewModel.selection.model.selection != null
+    val selection = viewModel.selection.model.selection
+    val selecting = selection != null
+    val openTranslationHelp = { navController.navigate(Route.TranslationHelp) }
 
     ReaderTourHost(isTutorialBook = isTutorialBook, hasSelection = selecting) {
         Scaffold(
@@ -127,13 +128,23 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
                         if (!compactHeight) {
                             ReaderOnboardingTip(state, selecting, isTutorialBook, Modifier.padding(horizontal = 8.dp))
                         }
-                        ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxWidth())
+                        ReaderBody(
+                            state,
+                            viewModel,
+                            openTranslationHelp,
+                            Modifier.weight(1f).fillMaxWidth(),
+                            hostsDock = false,
+                        )
                     }
                     Column(
                         Modifier.width(SIDE_PLAYER_WIDTH).fillMaxHeight(),
                         verticalArrangement = Arrangement.Bottom,
                     ) {
-                        PlayerBar(state, viewModel, requestPlayback, compact = true)
+                        if (selection != null) {
+                            SelectionDock(selection, state, viewModel, Modifier.padding(12.dp))
+                        } else {
+                            PlayerBar(state, viewModel, requestPlayback, compact = true)
+                        }
                     }
                 }
                 else -> Column(Modifier.fillMaxSize().padding(padding)) {
@@ -147,8 +158,14 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
                     if (!compactHeight) {
                         ReaderOnboardingTip(state, selecting, isTutorialBook, Modifier.padding(horizontal = 8.dp))
                     }
-                    ReaderBody(state, viewModel, Modifier.weight(1f).fillMaxWidth())
-                    if (state.hasAudio) PlayerBar(state, viewModel, requestPlayback, compact = false)
+                    ReaderBody(
+                        state,
+                        viewModel,
+                        openTranslationHelp,
+                        Modifier.weight(1f).fillMaxWidth(),
+                        hostsDock = !state.hasAudio,
+                    )
+                    if (state.hasAudio) PlayerSlot(state, viewModel, requestPlayback, selection)
                 }
             }
         }
@@ -278,9 +295,15 @@ private fun OverflowMenu(state: ReaderUiState, viewModel: ReaderViewModel, onFil
 
 /** The transcript with the selection dock and the dictionary toast over it. */
 @Composable
-private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, modifier: Modifier) {
+private fun ReaderBody(
+    state: ReaderUiState,
+    viewModel: ReaderViewModel,
+    openTranslationHelp: () -> Unit,
+    modifier: Modifier,
+    /** Whether the dock overlays the bottom of the text here; with a player it takes the player's slot instead. */
+    hostsDock: Boolean,
+) {
     val model = viewModel.selection.model
-    val clipboard = LocalClipboardManager.current
     Box(modifier.anchor("reader.text")) {
         val text = state.text
         when {
@@ -312,32 +335,22 @@ private fun ReaderBody(state: ReaderUiState, viewModel: ReaderViewModel, modifie
             ReaderDictionaryToast(
                 toast = toast,
                 onUndo = viewModel.selection::undo,
-                onLearnHow = viewModel.selection::dismissToast,
+                onLearnHow = {
+                    viewModel.selection.dismissToast()
+                    openTranslationHelp()
+                },
                 onDismiss = viewModel.selection::dismissToast,
                 modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),
             )
         }
-        model.selection?.let { selection ->
-            ReaderSelectionDock(
-                selection = selection,
-                quickTranslation = state.dock.quickTranslation,
-                inDictionary = state.dock.inDictionary,
-                canAdd = state.dock.canAdd,
-                canExplain = state.dock.canExplain,
-                audio = state.dock.audio,
-                onAdd = viewModel.selection::add,
-                onExplain = viewModel.selection::explain,
-                onListen = { viewModel.selection.listen() },
-                onSentence = viewModel.selection::sentence,
-                onCopy = { clipboard.setText(AnnotatedString(selection.text)) },
-                onClose = viewModel.selection::clear,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-                onAsk = viewModel::askAboutSentence,
-            )
+        if (hostsDock) {
+            model.selection?.let { selection ->
+                SelectionDock(selection, state, viewModel, Modifier.align(Alignment.BottomCenter).padding(12.dp))
+            }
         }
     }
-    SelectionExplanationSheet(viewModel.selection)
-    SentenceQuestionSheet(viewModel.questions)
+    SelectionExplanationSheet(viewModel.selection, onOpenTranslationHelp = openTranslationHelp)
+    SentenceQuestionSheet(viewModel.questions, onOpenTranslationHelp = openTranslationHelp)
 }
 
 @Composable
@@ -393,13 +406,15 @@ private fun Transcript(state: ReaderUiState, viewModel: ReaderViewModel, modifie
 }
 
 @Composable
-private fun PlayerBar(
+internal fun PlayerBar(
     state: ReaderUiState,
     viewModel: ReaderViewModel,
     requestPlayback: () -> Unit,
     compact: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     ReaderPlayerBar(
+        modifier = modifier,
         state = state.playback,
         trackTitle = state.activeTrack?.title,
         trackDuration = state.activeTrack?.duration ?: 0.0,

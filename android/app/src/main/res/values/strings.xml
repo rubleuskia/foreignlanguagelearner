@@ -826,7 +826,7 @@
     <string name="start_learning_again">Начать изучение заново</string>
     <string name="start_listening">Начать прослушивание</string>
     <string name="start_reading">Начать чтение</string>
-    <string name="start_round">Начать раунд</string>
+    <string name="start_round">Начать</string>
     <string name="start_s">Начало: %1$s с</string>
     <string name="start_s_end_s">Начало: %1$s с · Конец: %2$s с</string>
     <string name="start_with_any_book">Начните с любой книги</string>

@@ -8,7 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
-import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
 import kotlinx.coroutines.CompletableDeferred
@@ -43,12 +43,12 @@ class BookAutoTranslationCoordinatorTest {
             listOf(TranscriptSegment(0.0, 5.0, "Kot śpi. Pies biega."), TranscriptSegment(5.0, 9.0, "Dom stoi.")),
         )
 
-    private var settings: ProfileSettings? = null
+    private var settings: DeviceSettings? = null
     private var unmetered = true
 
     @After fun close() = database.close()
 
-    private fun TestScope.settings(): ProfileSettings = settings ?: ProfileSettings(
+    private fun TestScope.settings(): DeviceSettings = settings ?: DeviceSettings(
         PreferenceDataStoreFactory.create(scope = this) { File(folder.root, "settings.preferences_pb") },
     ).also { settings = it }
 
@@ -207,6 +207,27 @@ class BookAutoTranslationCoordinatorTest {
         assertEquals(3, database.sentenceTranslations().countBookSentences())
         assertEquals(0, coordinator.pendingCount)
         assertFalse(coordinator.blocksManualTurn)
+    }
+
+    @Test fun prefetchTakesEverySentenceAheadEvenWhenOnlyNewWordsFiltersTheVisiblePage() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        vocabulary.learnTranslated(setOf("dom", "stoi"), "pl") {}
+        settings().setParallelTextPrefetch(true)
+        gateway.result = { ContextualPhraseResult("перевод: ${it.selectedText}", "") }
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.TAP)
+        val page = Utf16Range(0, document.text.indexOf("Dom"))
+        coordinator.pageVisible(page, document, item, "book", lookahead = listOf(secondPage))
+        advanceUntilIdle()
+        // "Dom stoi." has no new words: not a candidate on screen, but still translated ahead (`queuePrefetch` on iOS).
+        assertEquals(listOf("Kot śpi.", "Pies biega.", "Dom stoi."), gateway.requests.map { it.selectedText })
+        assertEquals(3, coordinator.state.value.translations.size)
+        // Turning to the second page asks for nothing more.
+        coordinator.pageVisible(secondPage, document, item, "book")
+        advanceUntilIdle()
+        assertEquals(3, gateway.requests.size)
     }
 
     @Test fun prefetchWaitsForAnUnmeteredNetworkAndHidesItsFailures() = runTest {

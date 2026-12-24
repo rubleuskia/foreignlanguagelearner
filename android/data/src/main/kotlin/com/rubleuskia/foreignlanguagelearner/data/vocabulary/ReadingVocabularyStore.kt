@@ -144,8 +144,11 @@ class ReadingVocabularyStore(
         )
     }
 
-    /** Re-checks the proposal against the current text and knowledge, then saves completion and words together. */
-    @Suppress("CyclomaticComplexMethod")
+    /**
+     * Re-checks the proposal against the current text and knowledge, then saves completion and words together.
+     * The completion flags are written onto the row as it is inside the transaction, not onto the copy read before
+     * the slow re-check: the playback position (`lastTrackID`, `lastPosition`) saved meanwhile must survive.
+     */
     suspend fun complete(proposal: ReadingCompletionProposal) = mutation.withLock {
         if (!ready) throw ReadingVocabularyException(ReadingVocabularyError.NOT_READY)
         val item = database.learningItems().get(proposal.itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
@@ -158,30 +161,34 @@ class ReadingVocabularyStore(
         }
         val delta = fresh.words - forms(fresh.language)
         val blobs = ReadingKnowledge.encode(delta)
-        val updated = when (val scope = fresh.scope) {
-            ReadingScope.Book -> item.copy(
-                isBookCompleted = true,
-                tracks = item.tracks.map { it.copy(isCompleted = true) },
-                parts = item.parts.map { it.copy(isCompleted = true) },
-            )
-            is ReadingScope.Track -> {
-                if (item.tracks.none { it.id == scope.id }) {
-                    throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
-                }
-                item.copy(tracks = item.tracks.map { if (it.id == scope.id) it.copy(isCompleted = true) else it })
-            }
-            is ReadingScope.Part -> {
-                if (item.parts.none { it.id == scope.id }) {
-                    throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
-                }
-                item.copy(parts = item.parts.map { if (it.id == scope.id) it.copy(isCompleted = true) else it })
-            }
-        }.copy(readingVocabularyMigrationVersion = 1)
         database.withTransaction {
+            val stored = database.learningItems().get(proposal.itemID)
+                ?: throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
             ReadingKnowledge.insert(database.readingVocabulary(), blobs, fresh.language)
-            database.learningItems().upsert(updated)
+            database.learningItems().upsert(completed(stored, fresh.scope).copy(readingVocabularyMigrationVersion = 1))
         }
         recordLearned(fresh.language, delta)
+    }
+
+    /** The item with the scope marked read; the scope's track or part must still exist. */
+    private fun completed(item: LearningItemEntity, scope: ReadingScope): LearningItemEntity = when (scope) {
+        ReadingScope.Book -> item.copy(
+            isBookCompleted = true,
+            tracks = item.tracks.map { it.copy(isCompleted = true) },
+            parts = item.parts.map { it.copy(isCompleted = true) },
+        )
+        is ReadingScope.Track -> {
+            if (item.tracks.none { it.id == scope.id }) {
+                throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
+            }
+            item.copy(tracks = item.tracks.map { if (it.id == scope.id) it.copy(isCompleted = true) else it })
+        }
+        is ReadingScope.Part -> {
+            if (item.parts.none { it.id == scope.id }) {
+                throw ReadingVocabularyException(ReadingVocabularyError.MISSING_ITEM)
+            }
+            item.copy(parts = item.parts.map { if (it.id == scope.id) it.copy(isCompleted = true) else it })
+        }
     }
 
     /** Commits words learned from a translation together with the caller's write, without completing anything. */

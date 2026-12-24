@@ -3,23 +3,95 @@ package com.rubleuskia.foreignlanguagelearner.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.util.UUID
+
+/**
+ * How the reader shows a chapter, the values behind the "Aa" menu. The `reader.font-scale`, `reader.text-layout`,
+ * `reader.highlight-new-words` and `reader.parallel-text.*` keys are the iOS `@AppStorage` names, device-wide on
+ * iOS too (`ProfileStorage.prefixes` leaves `reader.*` out); the rest exist only on Android: iOS reads
+ * "differentiate without colour" from the system accessibility settings and always starts a chapter following
+ * the audio. The parallel text mode itself is per book: [DeviceSettings.parallelTextMode].
+ */
+data class ReaderSettings(
+    val fontScale: Double = DEFAULT_FONT_SCALE,
+    /** `pages` or `vertical`; the reader module maps the raw value. */
+    val textLayout: String = LAYOUT_PAGES,
+    val showsNewWords: Boolean = true,
+    val differentiateWithoutColor: Boolean = false,
+    val followAudio: Boolean = true,
+    /** "Only sentences with new words" (`reader.parallel-text.only-new-words`, `docs/PARALLEL_TEXT.md` §1). */
+    val parallelTextOnlyNewWords: Boolean = true,
+    /** "Audio first" (`reader.parallel-text.audio-first`). */
+    val parallelTextAudioFirst: Boolean = true,
+    /** "Translate ahead" (`reader.parallel-text.prefetch`). */
+    val parallelTextPrefetch: Boolean = false,
+) {
+    companion object {
+        const val DEFAULT_FONT_SCALE = 1.0
+        const val LAYOUT_PAGES = "pages"
+        const val LAYOUT_VERTICAL = "vertical"
+    }
+}
 
 /**
  * Settings that belong to the device, not to a profile: the same keys as the iOS `UserDefaults` values with the
- * `interface.language.v1`, `account.*` and `contextAnalysis.*` names. Stored in `device.preferences_pb` next to the
- * guest's data.
+ * `interface.language.v1`, `account.*`, `contextAnalysis.*` and `reader.*` names. Stored in `device.preferences_pb`
+ * next to the guest's data.
  */
 class DeviceSettings(private val store: DataStore<Preferences>) {
+    val reader: Flow<ReaderSettings> = store.data.map { preferences ->
+        ReaderSettings(
+            fontScale = preferences[READER_FONT_SCALE] ?: ReaderSettings.DEFAULT_FONT_SCALE,
+            textLayout = preferences[READER_TEXT_LAYOUT] ?: ReaderSettings.LAYOUT_PAGES,
+            showsNewWords = preferences[READER_HIGHLIGHT_NEW_WORDS] ?: true,
+            differentiateWithoutColor = preferences[READER_DIFFERENTIATE_WITHOUT_COLOR] ?: false,
+            followAudio = preferences[READER_FOLLOW_AUDIO] ?: true,
+            parallelTextOnlyNewWords = preferences[READER_PARALLEL_TEXT_ONLY_NEW_WORDS] ?: true,
+            parallelTextAudioFirst = preferences[READER_PARALLEL_TEXT_AUDIO_FIRST] ?: true,
+            parallelTextPrefetch = preferences[READER_PARALLEL_TEXT_PREFETCH] ?: false,
+        )
+    }.distinctUntilChanged()
+
+    /** The parallel text mode of one book (`reader.parallel-text.<item UUID>`), `off` until the reader chooses. */
+    fun parallelTextMode(itemID: UUID): Flow<ParallelTextMode> =
+        store.data.map { ParallelTextMode.from(it[parallelTextModeKey(itemID)]) }.distinctUntilChanged()
+
+    /** `ParallelTextSettings.setMode` on iOS: "off" is the absence of the key, not a value. */
+    suspend fun setParallelTextMode(itemID: UUID, mode: ParallelTextMode) = store.edit {
+        val key = parallelTextModeKey(itemID)
+        if (mode == ParallelTextMode.OFF) it.remove(key) else it[key] = mode.rawValue
+    }
+
+    suspend fun setParallelTextOnlyNewWords(value: Boolean) = store.edit { it[READER_PARALLEL_TEXT_ONLY_NEW_WORDS] = value }
+
+    suspend fun setParallelTextAudioFirst(value: Boolean) = store.edit { it[READER_PARALLEL_TEXT_AUDIO_FIRST] = value }
+
+    suspend fun setParallelTextPrefetch(value: Boolean) = store.edit { it[READER_PARALLEL_TEXT_PREFETCH] = value }
+
+    suspend fun setReaderFontScale(value: Double) = store.edit { it[READER_FONT_SCALE] = value }
+
+    suspend fun setReaderTextLayout(value: String) = store.edit { it[READER_TEXT_LAYOUT] = value }
+
+    suspend fun setReaderShowsNewWords(value: Boolean) = store.edit { it[READER_HIGHLIGHT_NEW_WORDS] = value }
+
+    suspend fun setReaderDifferentiateWithoutColor(value: Boolean) =
+        store.edit { it[READER_DIFFERENTIATE_WITHOUT_COLOR] = value }
+
+    suspend fun setReaderFollowAudio(value: Boolean) = store.edit { it[READER_FOLLOW_AUDIO] = value }
+
     val interfaceLanguage: Flow<String> = store.data.map { InterfaceLanguage.resolved(it[INTERFACE_LANGUAGE]) }
 
     suspend fun setInterfaceLanguage(tag: String) {
@@ -104,6 +176,18 @@ class DeviceSettings(private val store: DataStore<Preferences>) {
         val GUEST_TRANSFERRED = booleanPreferencesKey("account.guest-transferred.v1")
         val ACTIVE_PROFILE = stringPreferencesKey("account.active-profile.v1")
         val CLOUD_ANALYSIS_ENABLED = booleanPreferencesKey(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY)
+        val READER_FONT_SCALE = doublePreferencesKey("reader.font-scale")
+        val READER_TEXT_LAYOUT = stringPreferencesKey("reader.text-layout")
+        val READER_HIGHLIGHT_NEW_WORDS = booleanPreferencesKey("reader.highlight-new-words")
+        val READER_DIFFERENTIATE_WITHOUT_COLOR = booleanPreferencesKey("reader.differentiate-without-color")
+        val READER_FOLLOW_AUDIO = booleanPreferencesKey("reader.follow-audio")
+        val READER_PARALLEL_TEXT_ONLY_NEW_WORDS = booleanPreferencesKey("reader.parallel-text.only-new-words")
+        val READER_PARALLEL_TEXT_AUDIO_FIRST = booleanPreferencesKey("reader.parallel-text.audio-first")
+        val READER_PARALLEL_TEXT_PREFETCH = booleanPreferencesKey("reader.parallel-text.prefetch")
+
+        /** `reader.parallel-text.<item UUID>`: the mode of one book; the UUID upper-case, as `uuidString` on iOS. */
+        fun parallelTextModeKey(itemID: UUID) =
+            stringPreferencesKey("reader.parallel-text.${itemID.toString().uppercase()}")
     }
 }
 

@@ -51,7 +51,7 @@ class SettingsViewModel @Inject constructor(
     val tipsReset: StateFlow<Boolean> get() = mutableTipsReset
     private val mutableTipsReset = MutableStateFlow(false)
 
-    val reader: StateFlow<ReaderSettings> = profileSettings.reader
+    val reader: StateFlow<ReaderSettings> = deviceSettings.reader
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderSettings())
 
     /** "Enable cloud analysis" (`contextAnalysis.cloudEnabled`), a device setting as on iOS. */
@@ -87,7 +87,7 @@ class SettingsViewModel @Inject constructor(
      * apps, so the reader's own switch stands in (see DECISIONS.md).
      */
     fun setDifferentiateWithoutColor(enabled: Boolean) {
-        viewModelScope.launch { profileSettings.setReaderDifferentiateWithoutColor(enabled) }
+        viewModelScope.launch { deviceSettings.setReaderDifferentiateWithoutColor(enabled) }
     }
 
     /** The save sheet returned a document: the diagnostic log is written into it. */
