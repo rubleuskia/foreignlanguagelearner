@@ -461,7 +461,7 @@
     <string name="importing">Импорт…</string>
     <string name="in">через %1$s</string>
     <string name="in_dictionary">В словаре</string>
-    <string name="in_progress">В процессе</string>
+    <string name="in_progress_">В процессе</string>
     <string name="in_progress_level_d">В процессе · Уровень %1$d</string>
     <string name="in_simple_words">Простыми словами</string>
     <string name="includes_unfinished_training">Содержит незавершённую тренировку.</string>
@@ -864,7 +864,7 @@
     <string name="seconds_4b2069b4">%1$s с</string>
     <string name="seconds_5fb1db52">Секунды</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Выберите более короткую фразу или уменьшите контекст.</string>
-    <string name="selected">Выделено: %1$s</string>
+    <string name="selected_">Выделено: %1$s</string>
     <string name="selected_file_exceeds_its_size_limit">Выбранный файл слишком большой.</string>
     <string name="selected_size">Выбранный размер</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI.</string>

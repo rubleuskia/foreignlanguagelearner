@@ -22,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -55,6 +56,35 @@ class LibraryShelfTest {
         val node = compose.onNodeWithText("Wszystkie książki", useUnmergedTree = true).fetchSemanticsNode()
         checkNotNull(node.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
         assertEquals(1, layouts.single().lineCount)
+    }
+
+    /** R4-IOS1-08: at the largest font the labels used to lose their ends ("Прочитан"). */
+    @Test
+    @Config(qualifiers = "ru-rRU-w411dp-h891dp-xxhdpi")
+    fun theRussianFiltersKeepTheirWholeLabelsAtTheLargestFont() = filtersAreWhole("Все книги", "В процессе", "Прочитано")
+
+    @Test
+    fun thePolishFiltersKeepTheirWholeLabelsAtTheLargestFont() =
+        filtersAreWhole("Wszystkie książki", "W toku", "Przeczytane")
+
+    private fun filtersAreWhole(vararg labels: String) {
+        RuntimeEnvironment.setFontScale(2f)
+        compose.activityRule.scenario.recreate()
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { LibraryFilterRow(LibraryFilter.ALL, onSelect = {}) }
+        }
+        val row = compose.onNodeWithTag("library.filter").fetchSemanticsNode().boundsInRoot
+        for (label in labels) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            val node = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+            checkNotNull(node.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
+            val layout = layouts.single()
+            assertEquals("$label is on one line", 1, layout.lineCount)
+            assertTrue("$label is cut", layout.getLineRight(0) <= layout.size.width && !layout.didOverflowHeight)
+            assertEquals("the font follows the setting", 2f, layout.layoutInput.density.fontScale)
+            assertTrue("$label is small", layout.layoutInput.style.fontSize.value >= NORMAL_CHIP_FONT)
+            assertTrue("$label leaves the screen", node.boundsInRoot.right <= row.right)
+        }
     }
 
     @Test
@@ -158,3 +188,4 @@ class LibraryShelfTest {
 }
 
 private const val TOLERANCE = 0.05f
+private const val NORMAL_CHIP_FONT = 12f
