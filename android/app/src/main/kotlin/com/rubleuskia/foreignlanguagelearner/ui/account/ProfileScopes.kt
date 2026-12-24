@@ -34,11 +34,7 @@ class HiltProfileScopes @Inject constructor(
         startup.start()
     }
 
-    /** The startup job stops first: it reads the vocabulary index and the database that are about to close. */
-    override fun close() {
-        startup.stop()
-        manager.close()
-    }
+    override fun close() = manager.close()
 
     override suspend fun hasLearningData(): Boolean {
         val database = manager.active.value?.entry?.database() ?: return false
