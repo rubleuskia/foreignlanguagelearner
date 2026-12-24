@@ -1,20 +1,27 @@
 package com.rubleuskia.foreignlanguagelearner.data.backup
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
 import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupException
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecord
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecords
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferDocument
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferService
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPart
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
+import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.ReadVocabularyWordEntity
+import com.rubleuskia.foreignlanguagelearner.data.db.UserActivityEventEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.toRecord
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
@@ -29,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -40,6 +48,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupService as CoreBackup
 
 /** The data-layer half of the backup: records and files in, the `core` document out, and the plan applied to Room. */
 @RunWith(RobolectricTestRunner::class)
@@ -63,7 +72,15 @@ class LibraryBackupServiceTest {
         val device = DeviceSettings(
             PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "$name-device.preferences_pb") },
         )
-        val service = ProfileLibraryBackupService(database, paths, settings, device)
+        val explanations = File(folder.root, "$name-${WordExplanationRecords.FILE_NAME}")
+        val service = ProfileLibraryBackupService(
+            database,
+            paths,
+            settings,
+            device,
+            explanations,
+            BackupClient("1.2 (34)", "Android 15"),
+        )
 
         suspend fun book(title: String, text: String, lastPosition: Double): LearningItemEntity {
             val id = UUID.randomUUID()
@@ -192,5 +209,117 @@ class LibraryBackupServiceTest {
         } catch (error: LibraryBackupException) {
             assertTrue(error.message, error.message!!.contains("format"))
         }
+    }
+
+    /**
+     * Room stores dates as epoch milliseconds and the backup as a Double of seconds, so a level event re-read from the
+     * database differs from its decoded copy by a fraction of a millisecond. Both platforms compare activity identity
+     * at millisecond precision, which keeps a second restore of the same backup idempotent.
+     */
+    @Test fun theSameBackupRestoresTwice() = runBlocking {
+        val source = profile("source")
+        val book = source.book("Antek", "Kot śpi na macie.", lastPosition = 7.0)
+        val entry = DictionaryEntryEntity(
+            id = UUID.randomUUID(),
+            text = "kot",
+            sourceItemID = book.id,
+            sourceTitle = "Antek",
+            segmentIndex = 0,
+        )
+        source.database.dictionaryEntries().upsert(listOf(entry))
+        source.database.userActivityEvents().upsert(
+            listOf(
+                UserActivityEventEntity(
+                    language = "pl",
+                    date = Instant.ofEpochMilli(1_700_000_000_123),
+                    kind = ActivityRecord.KIND_LEVEL,
+                    entryID = entry.id,
+                    phrase = "kot",
+                    fromLevel = 1,
+                    toLevel = 2,
+                    origin = "round",
+                ),
+            ),
+        )
+        val bytes = source.service.export()
+
+        val target = profile("target")
+        target.book("Antek", "Kot śpi na macie.", lastPosition = 0.0)
+        val first = target.service.preview(bytes, DictionaryImportMode.RESTORE) as BackupImportPreview.Library
+        target.service.restore(first)
+        assertEquals(1, target.database.userActivityEvents().all().size)
+
+        val second = target.service.preview(bytes, DictionaryImportMode.RESTORE) as BackupImportPreview.Library
+        assertTrue(second.preview.issues.joinToString(), second.preview.canRestore)
+        target.service.restore(second)
+        val events = target.database.userActivityEvents().all()
+        assertEquals(1, events.size)
+        assertEquals(Instant.ofEpochMilli(1_700_000_000_123), events.single().date)
+    }
+
+    @Test fun cloudAnalysisTravelsThroughTheDeviceStore() = runBlocking {
+        val source = profile("source")
+        source.device.setCloudAnalysisEnabled(true)
+        val bytes = source.service.export()
+        assertTrue(CoreBackup.decode(bytes).settings.cloudEnabled)
+
+        val target = profile("target")
+        assertFalse(target.device.isCloudAnalysisEnabled.first())
+        target.service.restore(target.service.preview(bytes, DictionaryImportMode.RESTORE))
+        assertTrue(target.device.isCloudAnalysisEnabled.first())
+        val key = booleanPreferencesKey(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY)
+        assertNull(target.settings.store.data.first()[key])
+    }
+
+    @Test fun wordExplanationsRoundTripThroughTheCacheFile() = runBlocking {
+        val source = profile("source")
+        val record = WordExplanationRecord(
+            "a".repeat(64),
+            WordExplanation(
+                "Кот — домашнее животное.",
+                "Здесь это кот.",
+                listOf(WordExplanation.Example("Kot śpi.", "Кот спит.")),
+            ),
+        )
+        WordExplanationRecords.restoreRecords(listOf(record), source.explanations)
+        val bytes = source.service.export()
+
+        val target = profile("target")
+        val preview = target.service.preview(bytes, DictionaryImportMode.RESTORE) as BackupImportPreview.Library
+        assertEquals(1, preview.preview.wordExplanations)
+        target.service.restore(preview)
+        assertEquals(listOf(record), WordExplanationRecords.backupRecords(target.explanations))
+    }
+
+    @Test fun restoreReturnsTheEntriesStillWaitingForATranslation() = runBlocking {
+        val source = profile("source")
+        val book = source.book("Antek", "Pies biega.", lastPosition = 1.0)
+        val pending = DictionaryEntryEntity(
+            id = UUID.randomUUID(),
+            text = "pies",
+            sourceItemID = book.id,
+            sourceTitle = "Antek",
+            segmentIndex = 0,
+        )
+        val translated = pending.copy(
+            id = UUID.randomUUID(),
+            text = "biega",
+            translationText = "бегает",
+            translationStatusRaw = "ready",
+        )
+        source.database.dictionaryEntries().upsert(listOf(pending, translated))
+        val bytes = source.service.export()
+
+        val target = profile("target")
+        target.book("Antek", "Pies biega.", lastPosition = 0.0)
+        val ids = target.service.restore(target.service.preview(bytes, DictionaryImportMode.RESTORE))
+        assertEquals(listOf(pending.id), ids)
+    }
+
+    @Test fun theDictionaryDocumentRecordsTheExportingBuild() = runBlocking {
+        val bytes = profile("source").service.export()
+        val dictionary = DictionaryTransferService.decode(CoreBackup.decode(bytes).dictionary)
+        assertEquals("1.2 (34)", dictionary.diagnostics?.appVersion)
+        assertEquals("Android 15", dictionary.diagnostics?.operatingSystem)
     }
 }

@@ -2,7 +2,6 @@ package com.rubleuskia.foreignlanguagelearner
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,7 +35,7 @@ class AccountSectionTest {
     private fun tag(value: String) = compose.onNodeWithTag(value, useUnmergedTree = true)
 
     @Test
-    fun guestSeesTheGoogleSignInAndADisabledCloudSwitch() {
+    fun guestSeesTheGoogleSignInAndAnEnabledCloudSwitch() {
         val clicks = mutableListOf<String>()
         compose.setContent {
             ForeignLanguageLearnerTheme {
@@ -46,7 +45,7 @@ class AccountSectionTest {
                         actions = AccountActions.none.copy(signIn = { clicks += "signIn" }),
                         onOpenAccount = { clicks += "open" },
                     )
-                    ContextualTranslationSection(AccountUiState(), enabled = false, onToggle = {})
+                    ContextualTranslationSection(enabled = false, onToggle = {})
                 }
             }
         }
@@ -55,7 +54,7 @@ class AccountSectionTest {
         tag("account.sign-out").assertDoesNotExist()
         tag("account.switch").assertDoesNotExist()
         tag("account.operator").assertDoesNotExist()
-        tag("settings.cloud-analysis").assertIsNotEnabled().assertIsOff()
+        tag("settings.cloud-analysis").assertIsEnabled().assertIsOff()
         tag("settings.provider-description").assertIsDisplayed()
         tag("account.open").performClick()
         assertEquals(listOf("signIn", "open"), clicks)
@@ -76,7 +75,7 @@ class AccountSectionTest {
                         ),
                         onOpenAccount = {},
                     )
-                    ContextualTranslationSection(state, enabled = false, onToggle = { clicks += "toggle:$it" })
+                    ContextualTranslationSection(enabled = false, onToggle = { clicks += "toggle:$it" })
                 }
             }
         }

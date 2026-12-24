@@ -31,7 +31,8 @@ fun OnboardingGuideScreen() {
         }
         OnboardingStep.entries.forEach { step -> GuideSection(step.title) { Paragraph(step.message) } }
         GuideSection(R.string.translation) {
-            Paragraph(R.string.ordinary_translation_into_russian_uses_apple_language_packs)
+            // The iOS sentence names Apple language packs; on Android the ordinary translation is Google ML Kit.
+            Paragraph(R.string.android_ordinary_translation_uses_ml_kit_language_packs)
         }
         GuideSection(R.string.your_data) {
             Paragraph(R.string.your_books_dictionary_and_reading_history_are_stored_on)

@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.network.di
 
 import android.content.Context
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecords
+import com.rubleuskia.foreignlanguagelearner.data.backup.WordExplanationCacheFile
 import com.rubleuskia.foreignlanguagelearner.data.secrets.SessionSecrets
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountConfig
@@ -9,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.network.account.SecretsAccountCrede
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.diagnostics.DiagnosticLog
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
+import com.rubleuskia.foreignlanguagelearner.network.http.MessageFormatter
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
 import com.rubleuskia.foreignlanguagelearner.network.translation.AccountContextAnalysisProvider
 import com.rubleuskia.foreignlanguagelearner.network.translation.AccountTranslationClient
@@ -70,16 +73,26 @@ object AccountNetworkModule {
     ): AccountTranslationClient =
         AccountTranslationClient(session, client = client, log = log)
 
+    /** `WordExplanationCache.defaultFile`: the cache file the explanation service and the library backup share. */
     @Provides
     @Singleton
-    fun wordExplanationCache(@ApplicationContext context: Context): WordExplanationCache = WordExplanationCache(
-        context.cacheDir,
-    )
+    @WordExplanationCacheFile
+    fun wordExplanationCacheFile(@ApplicationContext context: Context): File =
+        File(context.cacheDir, WordExplanationRecords.FILE_NAME)
 
     @Provides
     @Singleton
-    fun syncReports(session: AccountSession, @AccountHttp client: okhttp3.OkHttpClient): SyncReportService =
-        SyncReportService(session, client = client)
+    fun wordExplanationCache(
+        @WordExplanationCacheFile file: File,
+    ): WordExplanationCache = WordExplanationCache(file.parentFile)
+
+    @Provides
+    @Singleton
+    fun syncReports(
+        session: AccountSession,
+        @AccountHttp client: okhttp3.OkHttpClient,
+        formatter: MessageFormatter,
+    ): SyncReportService = SyncReportService(session, client = client, formatter = formatter)
 
     @Provides
     @Singleton

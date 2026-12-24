@@ -14,11 +14,13 @@ import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.tokens
 import com.rubleuskia.foreignlanguagelearner.network.account.MemoryAccountCredentialStore
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
+import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -135,6 +137,32 @@ class SyncReportTest {
         server.enqueue(json("{}", status = 500))
         val failed = runCatching { service.send(report) }.exceptionOrNull()
         assertEquals("The report was not sent (500). Please try again.", (failed as SyncReportException).message)
+        assertEquals(500, failed.status)
+
+        server.enqueue(json("{\"ok\":true}").setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
+        val dropped = runCatching { service.send(report) }.exceptionOrNull()
+        assertEquals(HttpFailure.NETWORK.userMessage, (dropped as SyncReportException).message)
+        assertEquals(null, dropped.status)
+    }
+
+    /** iOS has no local size limit: a long report goes to the server, which answers 413 like any other status. */
+    @Test fun aLargeReportIsSentAndTheServersRefusalIsShown() = runTest {
+        val credentials = AccountCredentials(
+            "client",
+            server.url("/").toString(),
+            "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
+        )
+        val session = AccountTestSupport.session(
+            server,
+            MemoryAccountCredentialStore(credentials),
+            HttpExchange.client(20),
+        )
+        val service = SyncReportService(session, server.url("/"), HttpExchange.client(20))
+        val report = report().copy(comment = "x".repeat(40_000))
+        server.enqueue(json("{}", status = 413))
+        val refused = runCatching { service.send(report) }.exceptionOrNull()
+        assertEquals("The report was not sent (413). Please try again.", (refused as SyncReportException).message)
+        assertTrue(server.takeRequest().bodySize > 16 * 1024)
     }
 
     private fun report(): SyncReport {

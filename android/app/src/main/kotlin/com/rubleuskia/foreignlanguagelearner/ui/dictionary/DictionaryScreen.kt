@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -159,7 +160,7 @@ private fun DictionaryHeader(
         }
         if (state.roundAvailable > 0) {
             OutlinedButton(onClick = onRepeat, modifier = Modifier.fillMaxWidth().testTag("dictionary.repeat")) {
-                Text(stringResource(R.string.repeat_d_phrases, state.roundAvailable))
+                Text(pluralStringResource(R.plurals.repeat_d_phrases, state.roundAvailable, state.roundAvailable))
             }
         } else if (state.total > 0) {
             OutlinedButton(

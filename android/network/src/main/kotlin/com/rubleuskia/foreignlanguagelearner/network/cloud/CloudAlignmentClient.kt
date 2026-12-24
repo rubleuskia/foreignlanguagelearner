@@ -11,7 +11,9 @@ import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.exchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.toOneShotBody
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.withCallTimeout
+import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpReply
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,6 +28,7 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 
 /** A refused alignment or catalog call: the backend's error code and the English key the UI localizes. */
 class CloudAlignmentException(
@@ -136,7 +139,16 @@ class CloudAlignmentClient(
             .header("Content-Type", "application/json")
             .method(call.method, body?.toOneShotBody(JSON_TYPE))
         if (call.key != null) builder.header("Idempotency-Key", call.key)
-        return client.exchange(builder.build())
+        return exchange(client, builder.build())
+    }
+
+    /** No reply at all: the network failure text, as iOS shows the `URLError`; a cancelled coroutine stays cancelled. */
+    private suspend fun exchange(client: OkHttpClient, request: Request): HttpReply = try {
+        client.exchange(request)
+    } catch (error: IOException) {
+        val failure = HttpExchange.classify(error)
+        if (failure == HttpFailure.CANCELLED) coroutineContext.ensureActive()
+        throw CloudAlignmentException(failure.name, failure.userMessage).apply { initCause(error) }
     }
 
     // Free places and Premium
@@ -201,7 +213,7 @@ class CloudAlignmentClient(
         val url = info.url.toHttpUrlOrNull()?.takeIf(allowedUpload) ?: throw BookDownloadException.InvalidAddress()
         val put = Request.Builder().url(url).put(file.asRequestBody(null))
         for ((name, value) in info.headers) put.header(name, value)
-        val reply = uploads.exchange(put.build())
+        val reply = exchange(uploads, put.build())
         if (reply.code != HTTP_OK) throw CloudAlignmentException(UPLOAD_FAILED, "Upload failed. Try uploading again.")
         return complete(id)
     }
@@ -243,7 +255,7 @@ class CloudAlignmentClient(
             if (cursor != null && !seen.add(cursor)) {
                 throw CloudAlignmentException(
                     INVALID_CURSOR,
-                    "Invalid catalog cursor.",
+                    INVALID_CURSOR_MESSAGE,
                 )
             }
         } while (cursor != null)
@@ -254,6 +266,7 @@ class CloudAlignmentClient(
         const val REQUEST_TIMEOUT_SECONDS = 25L
         const val UPLOAD_TIMEOUT_SECONDS = 3600L
         const val INVALID_CURSOR = "INVALID_CURSOR"
+        const val INVALID_CURSOR_MESSAGE = "Invalid catalog cursor."
         const val INVALID_RESPONSE = "INVALID_RESPONSE"
         const val UPLOAD_FAILED = "UPLOAD_FAILED"
         private const val HTTP_OK = 200
@@ -266,10 +279,11 @@ class CloudAlignmentClient(
         }
 
         /** The user-facing text of a backend error code (`CloudAlignmentService.message(for:)`). */
-        fun message(code: String): String = messages[code]
-            ?: "Cloud alignment is temporarily unavailable. Please try again."
+        fun message(code: String): String = messages[code] ?: UNAVAILABLE
 
-        private val messages = mapOf(
+        const val UNAVAILABLE = "Cloud alignment is temporarily unavailable. Please try again."
+
+        internal val messages = mapOf(
             "INPUT_TOO_LARGE" to "Audio and text together exceed 100 MB. Choose smaller files.",
             "TRACK_LIMIT_EXCEEDED" to "This book exceeds the current limit of 100 chapters.",
             "ALIGNMENT_IN_PROGRESS" to "Another book is being synchronized. Start this one when it is finished.",

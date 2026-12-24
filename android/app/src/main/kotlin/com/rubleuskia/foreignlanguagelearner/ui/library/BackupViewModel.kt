@@ -11,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyEx
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.di.TranslationServices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import javax.inject.Inject
 
 data class BackupUiState(
@@ -37,7 +39,10 @@ data class BackupUiState(
 
 /** Export and import of library backups and older dictionary JSON (`LibraryBackupMenu` on iOS). */
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val services: ProfileServices) : ViewModel() {
+class BackupViewModel @Inject constructor(
+    private val services: ProfileServices,
+    private val translation: TranslationServices,
+) : ViewModel() {
     private val service: LibraryBackupService get() = services.entry.backup()
     private val local = MutableStateFlow(BackupUiState())
     val state: StateFlow<BackupUiState> = local
@@ -93,12 +98,19 @@ class BackupViewModel @Inject constructor(private val services: ProfileServices)
         }
     }
 
+    /**
+     * `LibraryBackupMenu.restore`: queued translations of the incoming entries are dropped first, so a result that
+     * arrives late cannot overwrite the restored state, and the restored entries still pending are queued afterwards.
+     */
     fun restore() {
         val preview = local.value.preview ?: return
         viewModelScope.launch {
             try {
-                service.restore(preview)
+                val coordinator = translation.entry.dictionaryTranslation()
+                incomingEntryIDs(preview).forEach { coordinator.cancel(it) }
+                val pending = service.restore(preview)
                 services.entry.vocabulary().reload()
+                pending.forEach { coordinator.enqueue(it) }
                 local.update { it.copy(preview = null) }
             } catch (error: CancellationException) {
                 throw error
@@ -108,6 +120,11 @@ class BackupViewModel @Inject constructor(private val services: ProfileServices)
                 local.update { it.copy(restoreError = error.message ?: error.toString()) }
             }
         }
+    }
+
+    private fun incomingEntryIDs(preview: BackupImportPreview): List<UUID> = when (preview) {
+        is BackupImportPreview.Library -> preview.plan.dictionary.entries.map { it.id }
+        is BackupImportPreview.Dictionary -> preview.plan.document.entries.map { it.id }
     }
 
     fun dismissPreview() = local.update { it.copy(preview = null, restoreError = null) }

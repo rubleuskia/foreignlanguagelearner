@@ -853,7 +853,6 @@
 "repeat in %@" = "повтор через %@";
 "waits for a translation" = "ждёт перевода";
 "your answer" = "ваш ответ";
-"Start round" = "Начать";
 "Repetition" = "Повторение";
 "Account" = "Аккаунт";
 "Guest" = "Гость";
@@ -1083,3 +1082,18 @@
 "Skipped" = "Пропущено";
 "%d subtitle segments" = "Фрагментов субтитров: %d";
 "%@ seconds" = "%@ с";
+// Messages the Android app shares with the iOS one (2026-12-24): network failures, file checks of the cloud alignment, the dictionary import preview.
+"No network connection. Check the connection and try again." = "Нет подключения к сети. Проверьте соединение и попробуйте снова.";
+"The request timed out. Try again." = "Время ожидания ответа истекло. Попробуйте снова.";
+"The request was cancelled." = "Запрос отменён.";
+"Library unavailable. Please try again." = "Библиотека недоступна. Повторите попытку.";
+"Could not access the account session in the device's secure storage." = "Не удалось получить доступ к сессии аккаунта в защищённом хранилище устройства.";
+"Invalid catalog cursor." = "Недопустимый курсор каталога.";
+"Choose MP3, M4A, WAV or an audio ZIP." = "Выберите файл MP3, M4A, WAV или ZIP с аудио.";
+"Audio or ZIP must be between 1 byte and 100 MB." = "Аудиофайл или ZIP должен быть непустым и не больше 100 МБ.";
+"Audio ZIP contains too many files or expands beyond 1 GB." = "В ZIP с аудио слишком много файлов, или после распаковки он больше 1 ГБ.";
+"Audio ZIP contains unsafe or duplicate paths." = "В ZIP с аудио есть небезопасные или повторяющиеся пути.";
+"Audio ZIP is damaged." = "ZIP с аудио повреждён.";
+"Audio ZIP must contain only MP3, M4A or WAV tracks." = "ZIP с аудио должен содержать только дорожки MP3, M4A или WAV.";
+"Choose a ZIP with 1–500 audio tracks." = "Выберите ZIP с 1–500 аудиодорожками.";
+"The prepared ZIP exceeds 100 MB. Choose smaller files." = "Подготовленный ZIP больше 100 МБ. Выберите файлы поменьше.";

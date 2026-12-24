@@ -39,4 +39,5 @@
     <string name="android_no_active_premium">Nie znaleziono aktywnej subskrypcji Premium dla konta Google Play na tym urządzeniu.</string>
     <string name="android_google_play_did_not_confirm">Google Play nie potwierdził tego zakupu.</string>
     <string name="android_subscription_renewal">Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w każdej chwili w Google Play: Premium działa do końca opłaconego okresu.</string>
+    <string name="android_ordinary_translation_uses_ml_kit_language_packs">Zwykłe tłumaczenie na rosyjski korzysta z pakietów językowych Google ML Kit. Pierwsze żądanie może wymagać ich pobrania. Analiza kontekstu w chmurze jest opcjonalna, wymaga zalogowania na konto i przesyła zaznaczoną frazę z ograniczonym kontekstem przez nasz serwer do OpenAI.</string>
 </resources>

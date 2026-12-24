@@ -19,8 +19,11 @@ import kotlinx.coroutines.tasks.await
  * Dictionary shows its own download screen and calls [downloadModel] on the user's action.
  */
 class MlKitTranslator(
-    private val modelManager: RemoteModelManager = RemoteModelManager.getInstance(),
+    manager: () -> RemoteModelManager = { RemoteModelManager.getInstance() },
 ) : OnDeviceTranslator {
+    /** ML Kit is touched on the first use, not when the profile opens: the translator exists before any pair is needed. */
+    private val modelManager: RemoteModelManager by lazy(manager)
+
     override suspend fun availability(sourceLanguage: String, targetLanguage: String): LanguageAvailability {
         val source = language(sourceLanguage) ?: return LanguageAvailability.UNSUPPORTED
         val target = language(targetLanguage) ?: return LanguageAvailability.UNSUPPORTED

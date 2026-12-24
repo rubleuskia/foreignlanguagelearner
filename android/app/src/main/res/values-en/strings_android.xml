@@ -39,4 +39,5 @@
     <string name="android_no_active_premium">No active Premium subscription was found for the Google Play account on this device.</string>
     <string name="android_google_play_did_not_confirm">Google Play did not confirm this purchase.</string>
     <string name="android_subscription_renewal">The subscription renews automatically at the same price until you cancel it. You can cancel at any time in Google Play: Premium stays until the paid period ends.</string>
+    <string name="android_ordinary_translation_uses_ml_kit_language_packs">Ordinary translation into Russian uses Google ML Kit language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI.</string>
 </resources>

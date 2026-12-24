@@ -90,7 +90,7 @@ enum class AccountSessionError(val userMessage: String) {
     SIGN_IN_REQUIRED("Sign in with Google in Settings."),
     DENIED("This Google account has no access to this feature."),
     UNAVAILABLE("Google sign-in is temporarily unavailable. Please try again."),
-    STORAGE("Could not access the account session in Keychain."),
+    STORAGE("Could not access the account session in the device's secure storage."),
     CHANGED("The account changed. Refresh and try again."),
 }
 

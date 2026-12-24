@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%d chapters</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d rozdziały</string>
+			<key>many</key>
+			<string>%d rozdziałów</string>
+			<key>one</key>
+			<string>%d rozdział</string>
+			<key>other</key>
+			<string>%d rozdziału</string>
+		</dict>
+	</dict>
+	<key>Repeat %d phrases</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>Powtórz %d frazy</string>
+			<key>many</key>
+			<string>Powtórz %d fraz</string>
+			<key>one</key>
+			<string>Powtórz %d frazę</string>
+			<key>other</key>
+			<string>Powtórz %d frazy</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

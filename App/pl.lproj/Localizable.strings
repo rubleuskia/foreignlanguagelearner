@@ -877,7 +877,6 @@
 "repeat in %@" = "powtórka za %@";
 "waits for a translation" = "czeka na tłumaczenie";
 "your answer" = "twoja odpowiedź";
-"Start round" = "Zacznij";
 "Repetition" = "Powtórki";
 "Account" = "Konto";
 "Guest" = "Gość";
@@ -1107,3 +1106,18 @@
 "Skipped" = "Pominięte";
 "%d subtitle segments" = "Fragmentów napisów: %d";
 "%@ seconds" = "%@ s";
+// Messages the Android app shares with the iOS one (2026-12-24): network failures, file checks of the cloud alignment, the dictionary import preview.
+"No network connection. Check the connection and try again." = "Brak połączenia z siecią. Sprawdź połączenie i spróbuj ponownie.";
+"The request timed out. Try again." = "Przekroczono czas oczekiwania. Spróbuj ponownie.";
+"The request was cancelled." = "Żądanie zostało anulowane.";
+"Library unavailable. Please try again." = "Biblioteka niedostępna. Spróbuj ponownie.";
+"Could not access the account session in the device's secure storage." = "Nie udało się uzyskać dostępu do sesji konta w bezpiecznym magazynie urządzenia.";
+"Invalid catalog cursor." = "Nieprawidłowy kursor katalogu.";
+"Choose MP3, M4A, WAV or an audio ZIP." = "Wybierz plik MP3, M4A, WAV lub ZIP z audio.";
+"Audio or ZIP must be between 1 byte and 100 MB." = "Plik audio lub ZIP nie może być pusty ani większy niż 100 MB.";
+"Audio ZIP contains too many files or expands beyond 1 GB." = "ZIP z audio zawiera zbyt wiele plików lub po rozpakowaniu przekracza 1 GB.";
+"Audio ZIP contains unsafe or duplicate paths." = "ZIP z audio zawiera niebezpieczne lub powtarzające się ścieżki.";
+"Audio ZIP is damaged." = "ZIP z audio jest uszkodzony.";
+"Audio ZIP must contain only MP3, M4A or WAV tracks." = "ZIP z audio może zawierać tylko ścieżki MP3, M4A lub WAV.";
+"Choose a ZIP with 1–500 audio tracks." = "Wybierz ZIP z 1–500 ścieżkami audio.";
+"The prepared ZIP exceeds 100 MB. Choose smaller files." = "Przygotowany ZIP przekracza 100 MB. Wybierz mniejsze pliki.";

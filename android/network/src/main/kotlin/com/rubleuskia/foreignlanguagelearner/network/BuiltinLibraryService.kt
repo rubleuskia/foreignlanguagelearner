@@ -3,8 +3,12 @@ package com.rubleuskia.foreignlanguagelearner.network
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
+import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.exchange
+import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpReply
+import com.rubleuskia.foreignlanguagelearner.network.http.MessageFormatter
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -15,6 +19,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 
 /** A catalog failure shown as is; the message is the English key the UI localizes. */
 class BuiltinLibraryException(message: String, cause: Throwable? = null) : IOException(message, cause)
@@ -29,6 +34,7 @@ class BuiltinLibraryService(
     private val client: OkHttpClient = defaultClient(),
     baseUrl: String = DEFAULT_BASE_URL,
     private val authentication: AccountSession? = null,
+    private val formatter: MessageFormatter = MessageFormatter.ENGLISH,
 ) {
     /** The books and whether they are the full operator catalog rather than the free shelf. */
     data class Listing(val books: List<LibraryBook>, val full: Boolean)
@@ -61,7 +67,7 @@ class BuiltinLibraryService(
             anonymous("v1/library/free-books/${book.id}/download", BookDownload.serializer())
         }
         if (info.bytes != book.bytes || !info.sha256.equals(book.sha256, ignoreCase = true)) {
-            throw BuiltinLibraryException("The catalog changed. Refresh the book list.")
+            throw BuiltinLibraryException(CATALOG_CHANGED)
         }
         return downloads.download(info, progress)
     }
@@ -89,27 +95,31 @@ class BuiltinLibraryService(
 
     private fun url(path: String): HttpUrl = baseUrl.newBuilder().addEncodedPathSegments(path).build()
 
+    /** No reply at all: the network failure text, as iOS shows the `URLError`; a cancelled coroutine stays cancelled. */
     private suspend fun exchange(request: Request): HttpReply = try {
         client.exchange(request)
     } catch (error: IOException) {
-        throw BuiltinLibraryException("Library unavailable. Please try again.", error)
+        val failure = HttpExchange.classify(error)
+        if (failure == HttpFailure.CANCELLED) coroutineContext.ensureActive()
+        throw BuiltinLibraryException(failure.userMessage, error)
     }
 
     private fun <T> decode(reply: HttpReply, deserializer: DeserializationStrategy<T>): T {
-        if (reply.code != HTTP_OK) {
-            throw BuiltinLibraryException(
-                "Library unavailable (${reply.code}). Please try again.",
-            )
-        }
+        if (reply.code != HTTP_OK) throw BuiltinLibraryException(formatter.format(UNAVAILABLE_WITH_STATUS, reply.code))
         return try {
             json.decodeFromString(deserializer, reply.text)
         } catch (error: IllegalArgumentException) {
-            throw BuiltinLibraryException("Library unavailable. Please try again.", error)
+            throw BuiltinLibraryException(UNAVAILABLE, error)
         }
     }
 
     companion object {
         const val DEFAULT_BASE_URL = "https://5h6q49tdi4.execute-api.eu-north-1.amazonaws.com"
+
+        /** `BuiltinLibraryService.swift`: the status goes into the localized template. */
+        const val UNAVAILABLE_WITH_STATUS = "Library unavailable (%d). Please try again."
+        const val UNAVAILABLE = "Library unavailable. Please try again."
+        const val CATALOG_CHANGED = "The catalog changed. Refresh the book list."
         private const val HTTP_OK = 200
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403

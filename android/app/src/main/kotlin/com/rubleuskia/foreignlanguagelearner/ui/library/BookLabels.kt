@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
@@ -25,7 +26,7 @@ import java.io.File
 @Composable
 fun bookMetadata(item: LearningItemEntity): String {
     val values = mutableListOf(languageName(item.sourceLanguageCode))
-    if (item.tracks.isNotEmpty()) values += stringResource(R.string.d_chapters, item.tracks.size)
+    if (item.tracks.isNotEmpty()) values += pluralStringResource(R.plurals.d_chapters, item.tracks.size, item.tracks.size)
     if (item.hasAudio || item.youtubeVideoID != null) values += Formatting.time(item.duration)
     return values.joinToString(" · ")
 }

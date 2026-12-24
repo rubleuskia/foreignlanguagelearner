@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -145,7 +146,7 @@ private fun BookRow(
                 Text(book.title, style = MaterialTheme.typography.titleMedium)
                 metadata.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 val parts = mutableListOf(languageName(book.language))
-                metadata.chapterCount?.let { parts += stringResource(R.string.d_chapters, it) }
+                metadata.chapterCount?.let { parts += pluralStringResource(R.plurals.d_chapters, it, it) }
                 parts += Formatting.bytes(context, book.bytes)
                 Text(
                     parts.joinToString(" · "),
