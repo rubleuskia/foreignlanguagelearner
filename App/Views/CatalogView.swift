@@ -38,10 +38,10 @@ struct CatalogView: View {
     @State private var search = ""
     @State private var genre: String?
     @State private var addingOwnBook = false
+    private var query: SearchQuery { SearchQuery(search) }
     private var filtered: [CatalogBook] {
-        (search.isEmpty ? model.shelfBooks : model.books).filter { book in
-            let matches = search.isEmpty || "\(book.title) \(book.author)".localizedStandardContains(search)
-            return matches && (genre == nil || book.shelves.contains(genre!))
+        (query.isEmpty ? model.shelfBooks : model.books).filter { book in
+            query.matches("\(book.title) \(book.author)") && (genre == nil || book.shelves.contains(genre!))
         }
     }
     var body: some View {
@@ -78,7 +78,7 @@ struct CatalogView: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("catalog.free-shelf")
-                } else if !search.isEmpty {
+                } else if !query.isEmpty {
                     CatalogGrid(books: filtered)
                 } else {
                     ForEach(Self.shelves, id: \.0) { shelf in
@@ -108,6 +108,7 @@ struct CatalogView: View {
         .background(Theme.background)
         .interfaceTitle("Catalog")
         .searchable(text: $search, prompt: "Search by title or author")
+        .autocorrectionDisabled()
         .sheet(isPresented: $addingOwnBook) { BookImportView() }
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } }.disabled(model.loading) }
         .refreshable { await model.reload() }
