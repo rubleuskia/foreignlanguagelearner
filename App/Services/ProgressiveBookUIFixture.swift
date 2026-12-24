@@ -11,7 +11,9 @@ import SwiftData
             OnboardingPreferences.reset()
             UserDefaults.standard.set(true, forKey: OnboardingPreferences.enabledKey)
         }
-        for kind in ["Text", "Audio", "Combined"] {
+        // Enough books for the heading of the shelf to be pinned over them.
+        let more = ProcessInfo.processInfo.arguments.contains("--long-shelf-fixture") ? Array(repeating: "Text", count: 5) : []
+        for kind in more + ["Text", "Audio", "Combined"] {
             let id = UUID(), directory = MediaImportService.directory(for: id)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let text = "A new day begins. " + String(repeating: "Anna reads a short story and saves a new word.\n\n", count: 80)

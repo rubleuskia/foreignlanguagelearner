@@ -232,7 +232,14 @@ private struct BookLibraryShelfContent: View {
                     pendingDeletion = offsets.map { filtered[$0] }
                 }
                 if filtered.isEmpty { Text("No matching books").foregroundStyle(Theme.textSecondary) }
-            } header: { if !stacks { shelfHeading } }
+            } header: {
+                if !stacks {
+                    // The rows scroll under the pinned heading, so it covers them from edge to edge.
+                    shelfHeading.scenePadding(.horizontal).padding(.vertical, 8)
+                        .background(BookLibraryDesign.background)
+                        .listRowInsets(EdgeInsets())
+                }
+            }
                 .listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
