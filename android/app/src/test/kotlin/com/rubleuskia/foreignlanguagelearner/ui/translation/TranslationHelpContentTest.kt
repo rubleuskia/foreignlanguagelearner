@@ -48,7 +48,7 @@ class TranslationHelpContentTest {
     fun aGuestSeesTheThreeWaysWithoutTheCloudSwitch() {
         show(AccountUiState(profile = AccountProfile.guest))
         compose.onNodeWithTag("translation-help").assertExists()
-        compose.onNodeWithText("1. Sign in with Google").assertIsDisplayed()
+        compose.onNodeWithText("1. Your account").assertIsDisplayed()
         compose.onNodeWithText("2. Language pack").assertExists()
         compose.onNodeWithText("3. Your own translation").assertExists()
         compose.onNodeWithText("Account section").assertExists()

@@ -18,17 +18,19 @@ final class ProfileStorageTests: XCTestCase {
     }
 
     func testGuestKeepsOriginalLayoutAndAccountsAreIsolated() {
-        let account = AccountProfile.google(subject: "123", email: "a@example.com", name: nil)
+        let account = AccountProfile.account(.google, subject: "123", email: "a@example.com", name: nil)
         XCTAssertEqual(ProfileStorage.url(.store, profile: "guest", roots: roots), roots.applicationSupport.appending(path: "default.store"))
         XCTAssertEqual(ProfileStorage.url(.library, profile: account.id, roots: roots).deletingLastPathComponent().lastPathComponent, account.id)
         XCTAssertNotEqual(ProfileStorage.url(.activity, profile: account.id, roots: roots), ProfileStorage.url(.activity, profile: "guest", roots: roots))
         XCTAssertFalse(account.id.contains("123"))
-        XCTAssertEqual(account.id, AccountProfile.google(subject: "123", email: nil, name: nil).id)
-        XCTAssertNotEqual(account.id, AccountProfile.google(subject: "124", email: nil, name: nil).id)
+        XCTAssertEqual(account.id, AccountProfile.account(.google, subject: "123", email: nil, name: nil).id)
+        XCTAssertNotEqual(account.id, AccountProfile.account(.google, subject: "124", email: nil, name: nil).id)
+        XCTAssertNotEqual(account.id, AccountProfile.account(.apple, subject: "123", email: nil, name: nil).id)
+        XCTAssertTrue(AccountProfile.account(.apple, subject: "123", email: nil, name: nil).id.hasPrefix("apple-"))
     }
 
     func testMovingGuestTransfersOwnedDataDropsDerivedAndKeepsDeviceData() throws {
-        let target = AccountProfile.google(subject: "s", email: nil, name: nil).id
+        let target = AccountProfile.account(.google, subject: "s", email: nil, name: nil).id
         try write("db", ProfileStorage.url(.store, profile: "guest", roots: roots))
         try write("book", ProfileStorage.url(.library, profile: "guest", roots: roots).appending(path: "B/transcript.txt"))
         try write("defaults", ProfileStorage.url(.defaults, profile: "guest", roots: roots))
@@ -50,8 +52,8 @@ final class ProfileStorageTests: XCTestCase {
     }
 
     func testDeletingAnAccountLeavesTheGuestAndOtherAccounts() throws {
-        let account = AccountProfile.google(subject: "s", email: nil, name: nil).id
-        let other = AccountProfile.google(subject: "o", email: nil, name: nil).id
+        let account = AccountProfile.account(.google, subject: "s", email: nil, name: nil).id
+        let other = AccountProfile.account(.google, subject: "o", email: nil, name: nil).id
         for profile in ["guest", account, other] {
             try write("db", ProfileStorage.url(.store, profile: profile, roots: roots))
             try write("stats", ProfileStorage.url(.activity, profile: profile, roots: roots).appending(path: "statistics-v1.json"))
@@ -67,7 +69,7 @@ final class ProfileStorageTests: XCTestCase {
     }
 
     func testGuestIsNeverMergedIntoAnAccountWithData() throws {
-        let target = AccountProfile.google(subject: "s", email: nil, name: nil).id
+        let target = AccountProfile.account(.google, subject: "s", email: nil, name: nil).id
         try write("guest", ProfileStorage.url(.store, profile: "guest", roots: roots))
         try write("account", ProfileStorage.url(.store, profile: target, roots: roots))
         XCTAssertThrowsError(try ProfileStorage.moveGuest(to: target, roots: roots)) {

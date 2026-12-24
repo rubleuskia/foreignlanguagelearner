@@ -369,7 +369,6 @@
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Get a translation that takes the surrounding text into account, with grammar notes.</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Global settings for new practice rounds. Set 0 to disable a level’s cooldown. Changes apply after Save cooldowns.</string>
     <string name="google_account">Google account</string>
-    <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Google sign-in is temporarily unavailable. Please try again.</string>
     <string name="got_it">Got it</string>
     <string name="grammar">Grammar</string>
     <string name="green_marks_days_with_reading_listening_or_phrase_practice">Green marks days with reading, listening or phrase practice.</string>
@@ -486,7 +485,7 @@
     <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 contextual translations, explanations and questions a month.</string>
     <string name="n_100_contextual_translations_explanations_and_questions_for">100 contextual translations, explanations and questions, for all time.</string>
     <string name="n_1_choose_files">1. Choose files</string>
-    <string name="n_1_sign_in_with_google">1. Sign in with Google</string>
+    <string name="n_1_your_account">1. Your account</string>
     <string name="n_2_apple_language_pack">2. Apple language pack</string>
     <string name="n_2_upload_artifacts">2. Upload artifacts</string>
     <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">3 catalog books and 3 own books, for all time. Books you delete still count.</string>
@@ -751,8 +750,8 @@
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Select a shorter phrase or use less surrounding context.</string>
     <string name="selected">Selected: %1$s</string>
     <string name="selected_size">Selected size</string>
-    <string name="selected_text_and_bounded_context_are_sent_through_our_286ca01e">Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it.</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Selected text and bounded context are sent through our backend to OpenAI.</string>
+    <string name="selected_text_and_bounded_context_are_sent_through_our_7d923a64">Selected text and bounded context are sent through our backend to OpenAI. Sign in at the top of Settings to use it.</string>
     <string name="selected_word">Selected word</string>
     <string name="selection_end">Selection end</string>
     <string name="selection_start">Selection start</string>
@@ -776,14 +775,16 @@
     <string name="sign_in">Sign in</string>
     <string name="sign_in_again">Sign in again</string>
     <string name="sign_in_failed">Sign-in failed</string>
+    <string name="sign_in_is_temporarily_unavailable_please_try_again">Sign-in is temporarily unavailable. Please try again.</string>
     <string name="sign_in_returned_an_unexpected_response_try_again">Sign-in returned an unexpected response. Try again.</string>
+    <string name="sign_in_to_add_books_free_books_are_counted_per_account">Sign in to add books. Free books are counted per account.</string>
+    <string name="sign_in_to_send_feedback_the_answer_comes_to_your_account">Sign in to send feedback: the answer comes to your account.</string>
+    <string name="sign_in_to_your_account_in_settings">Sign in to your account in Settings.</string>
+    <string name="sign_in_to_your_account_in_settings_to_open_the_whole">Sign in to your account in Settings to open the whole catalog: 3 books are free.</string>
     <string name="sign_in_to_your_account_in_settings_to_use_contextual">Sign in to your account in Settings to use contextual translation.</string>
     <string name="sign_in_to_your_cloud_library_in_settings_then_refresh_the">Sign in to your cloud library in Settings, then refresh the exam catalog.</string>
+    <string name="sign_in_with_apple">Sign in with Apple</string>
     <string name="sign_in_with_google">Sign in with Google</string>
-    <string name="sign_in_with_google_in_settings">Sign in with Google in Settings.</string>
-    <string name="sign_in_with_google_in_settings_to_open_the_whole_catalog_3">Sign in with Google in Settings to open the whole catalog: 3 books are free.</string>
-    <string name="sign_in_with_google_to_add_books_free_books_are_counted_per">Sign in with Google to add books. Free books are counted per account.</string>
-    <string name="sign_in_with_google_to_send_feedback_the_answer_comes_to">Sign in with Google to send feedback: the answer comes to your account.</string>
     <string name="sign_out_b115557a">Sign out?</string>
     <string name="sign_out_dc1649a1">Sign out</string>
     <string name="skip">Skip</string>
@@ -831,6 +832,7 @@
     <string name="sunrise">Sunrise</string>
     <string name="swipe_left_wrong">Swipe left: Wrong</string>
     <string name="swipe_right_right">Swipe right: Right</string>
+    <string name="switch_account">Switch account</string>
     <string name="switch_google_account">Switch Google account</string>
     <string name="switching_account">Switching account…</string>
     <string name="synchronization_included_tracks_marked_for_review_may_need">Synchronization included. Tracks marked for review may need timing corrections.</string>
@@ -855,6 +857,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">The Aa button at the top: make the text larger or smaller, change the layout and turn on automatic translation.</string>
     <string name="the_account_changed_refresh_and_try_again">The account changed. Refresh and try again.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">The account changed. Refresh the exam catalog.</string>
+    <string name="the_account_is_deleted_to_also_stop_using_your_apple">The account is deleted. To also stop using your Apple Account with this app, open iOS Settings → your name → Sign in with Apple, choose this app and tap Stop Using.</string>
     <string name="the_account_was_not_deleted_please_try_again">The account was not deleted. Please try again.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">The analysis could not be saved. Your previous result is unchanged.</string>
     <string name="the_app_store_did_not_confirm_this_purchase">The App Store did not confirm this purchase.</string>
@@ -870,7 +873,6 @@
     <string name="the_exam_catalog_uses_an_unsupported_format">The exam catalog uses an unsupported format.</string>
     <string name="the_file_is_damaged_download_the_book_again">The file is damaged. Download the book again.</string>
     <string name="the_file_is_not_a_zip_archive">The file is not a ZIP archive.</string>
-    <string name="the_google_session_has_ended_sign_in_again_to_restore_the">The Google session has ended. Sign in again to restore the full library.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">The language is locked after marking a text read.</string>
     <string name="the_media_has_no_valid_duration">The media has no valid duration.</string>
     <string name="the_message_is_too_long_d_of_d_characters">The message is too long: %1$d of %2$d characters.</string>
@@ -893,6 +895,7 @@
     <string name="the_result_has_expired_create_a_new_alignment">The result has expired. Create a new alignment.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">The saved source context is missing or no longer matches this phrase.</string>
     <string name="the_service_returned_an_unusable_response">The service returned an unusable response.</string>
+    <string name="the_session_has_ended_sign_in_again_to_restore_the_full">The session has ended. Sign in again to restore the full library.</string>
     <string name="the_source_book_changed_refresh_the_catalog_before_trying">The source book changed. Refresh the catalog before trying again.</string>
     <string name="the_source_file_is_unavailable_try_again_later">The source file is unavailable. Try again later.</string>
     <string name="the_source_or_target_language_code_is_invalid">The source or target language code is invalid.</string>
@@ -907,6 +910,7 @@
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">This account does not have access to contextual translation.</string>
+    <string name="this_account_has_no_access_to_this_feature">This account has no access to this feature.</string>
     <string name="this_account_s_data_stays_on_this_device_and_returns_when">This account\'s data stays on this device and returns when you sign in again. The app will show guest data.</string>
     <string name="this_book_exceeds_the_current_limit_of_100_chapters">This book exceeds the current limit of 100 chapters.</string>
     <string name="this_book_has_no_dictionary_phrases">This book has no dictionary phrases.</string>
@@ -915,7 +919,6 @@
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">This clears the local draft. Submitted requests stay in the list.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">This cloud result has expired. Select the text again to make a new request.</string>
     <string name="this_dictionary_file_version_is_not_supported">This dictionary file version is not supported.</string>
-    <string name="this_google_account_has_no_access_to_this_feature">This Google account has no access to this feature.</string>
     <string name="this_is_not_a_foreign_language_learner_dictionary_file">This is not a Foreign Language Learner dictionary file.</string>
     <string name="this_media_format_cannot_be_played_on_this_device">This media format cannot be played on this device.</string>
     <string name="this_older_backup_does_not_contain_word_explanations">This older backup does not contain word explanations, personal notes or audio links.</string>
@@ -1032,7 +1035,7 @@
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">You have used all synchronization hours for this month. New hours start on the 1st.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">You have used today\'s questions. More tomorrow.</string>
-    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew.</string>
+    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew.</string>
     <string name="your_answer">your answer</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Your answers and word levels are saved. You can continue this round later.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.</string>

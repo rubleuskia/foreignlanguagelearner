@@ -317,7 +317,7 @@ fun ContextualTranslationSection(
             tag = "settings.cloud-analysis",
         )
         Text(
-            stringResource(R.string.selected_text_and_bounded_context_are_sent_through_our_286ca01e),
+            stringResource(R.string.selected_text_and_bounded_context_are_sent_through_our_7d923a64),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 4.dp).testTag("settings.provider-description"),

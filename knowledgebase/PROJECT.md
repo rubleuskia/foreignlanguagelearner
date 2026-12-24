@@ -74,7 +74,7 @@ The interface defaults to Russian and can be switched to English in Settings wit
 - Local Activity dashboard with day/week/month views, language-scoped reading-word counts, distinct phrase advancements and level-4 completions, reading/listening wall time, charts, monthly activity calendar, current streak and recent transitions. Phrase/time history starts with the update, survives source deletion and is included in library-state backups; reading words reuse their existing first-learned dates. Statistics reuse a persistent derived snapshot and prepared reports; pull down from the top of Activity to refresh explicitly. A missing cache is built once, and the last-update timestamp remains visible.
 - XcodeGen project generation, XCTest unit/UI coverage, GitHub Actions CI, and manually triggered signed publishing.
 - Local subtitle alignment with normal and guided modes, diagnostics, review flags, SRT/WebVTT output, and manifest-driven sequential audiobook batch/rerun support.
-- Google account sign-in through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests, 1000 a month with Premium, or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
+- Google sign-in, on iOS also Apple, through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests, 1000 a month with Premium, or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
 - AWS implementations for optional temporary audio + TXT alignment jobs. The private operator
   variant is deployed for Polish up to 5 minutes. The anonymous public-test variant with per-job
   bearer capabilities, strict global admission limits and a 60-minute ceiling remains undeployed.
@@ -84,7 +84,7 @@ The interface defaults to Russian and can be switched to English in Settings wit
 Any signed-in user can send feedback from Settings and read the answers there; at most three messages wait for an answer
 at once (`/v1/feedback`, answered from Cloud Control).
 
-There is one account backend, the deployed operator stack: any Google sign-in is a `user` with a free
+There is one account backend, the deployed operator stack: any signed-in account is a `user` with a free
 trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHAUSTED` when used up),
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
@@ -99,10 +99,10 @@ The normal build has the account backend endpoint and no analytics. Media, saved
 
 ## Accounts and local profiles
 
-Learners can use the app as a guest or sign in with Google (Settings → Account). Each account has its own
+Learners can use the app as a guest or sign in with Google or, on iOS, Apple (Settings → Account). Each account has its own
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
 Signing out shows guest data; account data stays on the device. Guest data can move into a new account once per
-device after confirmation. Google identity is verified on the device only; there is no server account or sync
+device after confirmation. The identity is verified on the device only; there is no server account or sync
 for these profiles yet, and Sign in with Apple is future work. "Delete account" removes the sign-in, the
 person's server data (`DELETE /v1/me`) and the local profile. See [accounts](../docs/ACCOUNTS.md).
 
@@ -186,7 +186,7 @@ explanation acceptance remains pending; no successful model inference is claimed
 The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
 113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot
 and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
-and the immutable worker image remain available. The app's single Google account sign-in goes through the operator Cognito pool; an account in the `operator`
+and the immutable worker image remain available. The app's Google and Apple sign-in goes through the operator Cognito pool; an account in the `operator`
 group sees the whole built-in library, with automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
 alignment workflow above requires its next operator release. Sign in with Apple and broader public alignment deployments remain pending.
 See [the operator guide](../docs/OPERATOR_CLOUD.md). Everything still needed for the first App Store

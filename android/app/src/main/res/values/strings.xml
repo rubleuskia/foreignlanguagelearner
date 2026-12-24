@@ -371,7 +371,6 @@
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Получите перевод с учётом окружающего текста и пояснениями по грамматике.</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Общие интервалы для новых раундов. Значение 0 отключает паузу уровня. Изменения вступят в силу после сохранения.</string>
     <string name="google_account">Аккаунт Google</string>
-    <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Вход через Google временно недоступен. Попробуйте ещё раз.</string>
     <string name="got_it">Понятно</string>
     <string name="grammar">Грамматика</string>
     <string name="green_marks_days_with_reading_listening_or_phrase_practice">Зелёным отмечены дни чтения, прослушивания или практики фраз.</string>
@@ -488,7 +487,7 @@
     <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 переводов с контекстом, объяснений и вопросов в месяц.</string>
     <string name="n_100_contextual_translations_explanations_and_questions_for">100 переводов с контекстом, объяснений и вопросов за всё время.</string>
     <string name="n_1_choose_files">1. Выбор файлов</string>
-    <string name="n_1_sign_in_with_google">1. Войти через Google</string>
+    <string name="n_1_your_account">1. Ваш аккаунт</string>
     <string name="n_2_apple_language_pack">2. Языковой пакет Apple</string>
     <string name="n_2_upload_artifacts">2. Загрузка файлов</string>
     <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">3 книги из каталога и 3 личные книги за всё время. Удалённые книги тоже считаются.</string>
@@ -755,8 +754,8 @@
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Выберите более короткую фразу или уменьшите контекст.</string>
     <string name="selected">Выделено: %1$s</string>
     <string name="selected_size">Выбранный размер</string>
-    <string name="selected_text_and_bounded_context_are_sent_through_our_286ca01e">Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Чтобы пользоваться переводом, войдите через Google в начале настроек.</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI.</string>
+    <string name="selected_text_and_bounded_context_are_sent_through_our_7d923a64">Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI. Чтобы пользоваться переводом, войдите в аккаунт в начале настроек.</string>
     <string name="selected_word">Выбранное слово</string>
     <string name="selection_end">Конец выделения</string>
     <string name="selection_start">Начало выделения</string>
@@ -780,14 +779,16 @@
     <string name="sign_in">Войти</string>
     <string name="sign_in_again">Войти снова</string>
     <string name="sign_in_failed">Вход не выполнен</string>
+    <string name="sign_in_is_temporarily_unavailable_please_try_again">Вход временно недоступен. Попробуйте ещё раз.</string>
     <string name="sign_in_returned_an_unexpected_response_try_again">Вход вернул неожиданный ответ. Попробуйте ещё раз.</string>
+    <string name="sign_in_to_add_books_free_books_are_counted_per_account">Войдите в аккаунт, чтобы добавлять книги. Бесплатные книги считаются для каждого аккаунта.</string>
+    <string name="sign_in_to_send_feedback_the_answer_comes_to_your_account">Войдите в аккаунт, чтобы отправить отзыв: ответ придёт в ваш аккаунт.</string>
+    <string name="sign_in_to_your_account_in_settings">Войдите в аккаунт в настройках.</string>
+    <string name="sign_in_to_your_account_in_settings_to_open_the_whole">Войдите в аккаунт в настройках, чтобы открыть весь каталог: 3 книги бесплатно.</string>
     <string name="sign_in_to_your_account_in_settings_to_use_contextual">Чтобы пользоваться переводом с контекстом, войдите в аккаунт в настройках.</string>
     <string name="sign_in_to_your_cloud_library_in_settings_then_refresh_the">Войдите в облачную библиотеку в настройках и обновите каталог экзаменов.</string>
+    <string name="sign_in_with_apple">Войти с Apple</string>
     <string name="sign_in_with_google">Войти через Google</string>
-    <string name="sign_in_with_google_in_settings">Войдите через Google в настройках.</string>
-    <string name="sign_in_with_google_in_settings_to_open_the_whole_catalog_3">Войдите через Google в настройках, чтобы открыть весь каталог: 3 книги бесплатно.</string>
-    <string name="sign_in_with_google_to_add_books_free_books_are_counted_per">Войдите через Google, чтобы добавлять книги. Бесплатные книги считаются для каждого аккаунта.</string>
-    <string name="sign_in_with_google_to_send_feedback_the_answer_comes_to">Войдите через Google, чтобы отправить отзыв: ответ придёт в ваш аккаунт.</string>
     <string name="sign_out_b115557a">Выйти из аккаунта?</string>
     <string name="sign_out_dc1649a1">Выйти</string>
     <string name="skip">Пропустить</string>
@@ -835,6 +836,7 @@
     <string name="sunrise">Восход</string>
     <string name="swipe_left_wrong">Влево — неверно</string>
     <string name="swipe_right_right">Вправо — верно</string>
+    <string name="switch_account">Сменить аккаунт</string>
     <string name="switch_google_account">Сменить аккаунт Google</string>
     <string name="switching_account">Переключаем аккаунт…</string>
     <string name="synchronization_included_tracks_marked_for_review_may_need">Синхронизация включена. У дорожек с отметкой проверки может потребоваться исправление таймингов.</string>
@@ -859,6 +861,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">Кнопка Aa вверху: увеличьте или уменьшите текст, смените раскладку и включите автоматический перевод.</string>
     <string name="the_account_changed_refresh_and_try_again">Аккаунт сменился. Обновите и попробуйте ещё раз.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Аккаунт изменился. Обновите каталог экзаменов.</string>
+    <string name="the_account_is_deleted_to_also_stop_using_your_apple">Аккаунт удалён. Чтобы отвязать от приложения и свой аккаунт Apple, откройте «Настройки» iOS → ваше имя → «Вход с Apple», выберите это приложение и нажмите «Прекратить использование».</string>
     <string name="the_account_was_not_deleted_please_try_again">Аккаунт не удалён. Попробуйте ещё раз.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Не удалось сохранить анализ. Предыдущий результат не изменился.</string>
     <string name="the_app_store_did_not_confirm_this_purchase">App Store не подтвердил эту покупку.</string>
@@ -874,7 +877,6 @@
     <string name="the_exam_catalog_uses_an_unsupported_format">Каталог экзаменов в неподдерживаемом формате.</string>
     <string name="the_file_is_damaged_download_the_book_again">Файл повреждён. Скачайте книгу ещё раз.</string>
     <string name="the_file_is_not_a_zip_archive">Файл не является ZIP-архивом.</string>
-    <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Сессия Google закончилась. Войдите снова, чтобы вернуть полную библиотеку.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">После отметки текста прочитанным язык книги менять нельзя.</string>
     <string name="the_media_has_no_valid_duration">У медиафайла неверная длительность.</string>
     <string name="the_message_is_too_long_d_of_d_characters">Сообщение слишком длинное: %1$d из %2$d символов.</string>
@@ -897,6 +899,7 @@
     <string name="the_result_has_expired_create_a_new_alignment">Срок хранения результата истёк. Создайте новую синхронизацию.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">Сохранённый контекст отсутствует или больше не соответствует фразе.</string>
     <string name="the_service_returned_an_unusable_response">Сервис вернул ответ, который нельзя использовать.</string>
+    <string name="the_session_has_ended_sign_in_again_to_restore_the_full">Сессия закончилась. Войдите снова, чтобы вернуть полную библиотеку.</string>
     <string name="the_source_book_changed_refresh_the_catalog_before_trying">Исходная книга изменилась. Обновите каталог перед повторной попыткой.</string>
     <string name="the_source_file_is_unavailable_try_again_later">Исходный файл недоступен. Попробуйте позже.</string>
     <string name="the_source_or_target_language_code_is_invalid">Неверный код исходного языка или языка перевода.</string>
@@ -911,6 +914,7 @@
     <string name="thinking">Думаю…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">У этого аккаунта нет доступа к переводу с контекстом.</string>
+    <string name="this_account_has_no_access_to_this_feature">У этого аккаунта нет доступа к этой функции.</string>
     <string name="this_account_s_data_stays_on_this_device_and_returns_when">Данные этого аккаунта останутся на устройстве и вернутся при следующем входе. Приложение покажет гостевые данные.</string>
     <string name="this_book_exceeds_the_current_limit_of_100_chapters">Книга превышает текущий лимит в 100 глав.</string>
     <string name="this_book_has_no_dictionary_phrases">Фраз из этой книги в словаре нет.</string>
@@ -919,7 +923,6 @@
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">Локальный черновик будет очищен. Отправленные задачи останутся в списке.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">Срок хранения облачного результата истёк. Чтобы создать новый запрос, выберите текст заново.</string>
     <string name="this_dictionary_file_version_is_not_supported">Эта версия файла словаря не поддерживается.</string>
-    <string name="this_google_account_has_no_access_to_this_feature">У этого аккаунта Google нет доступа к этой функции.</string>
     <string name="this_is_not_a_foreign_language_learner_dictionary_file">Это не файл словаря приложения.</string>
     <string name="this_media_format_cannot_be_played_on_this_device">Этот формат медиа нельзя воспроизвести на устройстве.</string>
     <string name="this_older_backup_does_not_contain_word_explanations">Эта старая копия не содержит пояснений слов, личных заметок и ссылок на аудио.</string>
@@ -1036,7 +1039,7 @@
     <string name="you_have_used_all_free_contextual_translation_requests">Бесплатные запросы перевода с контекстом закончились.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Часы синхронизации на этот месяц закончились. Новые появятся 1-го числа.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">Вопросы на сегодня закончились. Завтра будут новые.</string>
-    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Сам аккаунт Google останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.</string>
+    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Аккаунт в сервисе, через который вы входили, останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.</string>
     <string name="your_answer">ваш ответ</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Ответы и уровни слов сохранены. Вы сможете продолжить раунд позже.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.</string>

@@ -175,7 +175,7 @@ fun AccountControls(state: AccountUiState, actions: AccountActions, compact: Boo
         } else {
             if (!state.cloudSession) {
                 Text(
-                    stringResource(R.string.the_google_session_has_ended_sign_in_again_to_restore_the),
+                    stringResource(R.string.the_session_has_ended_sign_in_again_to_restore_the_full),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.padding(vertical = 4.dp).testTag("account.session-ended"),

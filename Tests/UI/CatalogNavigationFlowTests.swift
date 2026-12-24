@@ -12,7 +12,7 @@ final class CatalogNavigationFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["catalog.add-own-book"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["catalog.free-shelf"].exists)
         XCTAssertFalse(app.buttons["All genres"].exists)
-        XCTAssertFalse(app.staticTexts["Sign in with Google in Settings."].exists)
+        XCTAssertFalse(app.staticTexts["Sign in to your account in Settings."].exists)
         app.buttons["catalog.add-own-book"].tap()
         XCTAssertTrue(app.navigationBars["Add book"].waitForExistence(timeout: 5))
     }

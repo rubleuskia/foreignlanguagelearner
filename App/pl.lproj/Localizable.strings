@@ -859,12 +859,15 @@
 "Guest" = "Gość";
 "Sign in with Google" = "Zaloguj się przez Google";
 "Switch Google account" = "Zmień konto Google";
+"Switch account" = "Zmień konto";
+"Sign in with Apple" = "Zaloguj się przez Apple";
+"The account is deleted. To also stop using your Apple Account with this app, open iOS Settings → your name → Sign in with Apple, choose this app and tap Stop Using." = "Konto zostało usunięte. Aby odłączyć od aplikacji także swoje konto Apple, otwórz Ustawienia iOS → swoje imię → Zaloguj się przez Apple, wybierz tę aplikację i zakończ jej używanie.";
 "Sign out?" = "Wylogować się?";
 "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "Każde konto ma na tym urządzeniu własne książki, słownik, postęp i statystyki. Po wylogowaniu widać dane gościa, a dane konta zostają na urządzeniu do następnego logowania.";
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "Dane tego konta zostaną na urządzeniu i wrócą po ponownym zalogowaniu. Aplikacja pokaże dane gościa.";
 "Delete account" = "Usuń konto";
 "Delete account?" = "Usunąć konto?";
-"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Samo konto Google pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.";
+"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Konto w usłudze, przez którą się logujesz, pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.";
 "The account was not deleted. Please try again." = "Konto nie zostało usunięte. Spróbuj ponownie.";
 "Move guest data to this account?" = "Przenieść dane gościa na to konto?";
 "Move to account" = "Przenieś na konto";
@@ -926,11 +929,11 @@
 "Copy the selected text." = "Skopiuj zaznaczony tekst.";
 "Close the panel when you are done and keep reading." = "Zamknij panel i czytaj dalej.";
 "Could not access the account session in Keychain." = "Nie udało się uzyskać dostępu do sesji konta w pęku kluczy.";
-"Sign in with Google in Settings." = "Zaloguj się przez Google w Ustawieniach.";
-"This Google account has no access to this feature." = "To konto Google nie ma dostępu do tej funkcji.";
-"Google sign-in is temporarily unavailable. Please try again." = "Logowanie przez Google jest chwilowo niedostępne. Spróbuj ponownie.";
+"Sign in to your account in Settings." = "Zaloguj się na konto w Ustawieniach.";
+"This account has no access to this feature." = "To konto nie ma dostępu do tej funkcji.";
+"Sign-in is temporarily unavailable. Please try again." = "Logowanie jest chwilowo niedostępne. Spróbuj ponownie.";
 "The account changed. Refresh and try again." = "Konto się zmieniło. Odśwież i spróbuj ponownie.";
-"The Google session has ended. Sign in again to restore the full library." = "Sesja Google wygasła. Zaloguj się ponownie, aby przywrócić pełną bibliotekę.";
+"The session has ended. Sign in again to restore the full library." = "Sesja wygasła. Zaloguj się ponownie, aby przywrócić pełną bibliotekę.";
 "Sign in again" = "Zaloguj się ponownie";
 "No books available. Please try again later." = "Brak dostępnych książek. Spróbuj później.";
 "Sign-in failed" = "Logowanie nie powiodło się";
@@ -938,7 +941,7 @@
 
 // Contextual translation through the account backend
 "Google account" = "Konto Google";
-"Selected text and bounded context are sent through our backend to OpenAI. Sign in with Google at the top of Settings to use it." = "Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI. Aby z tego korzystać, zaloguj się przez Google na górze Ustawień.";
+"Selected text and bounded context are sent through our backend to OpenAI. Sign in at the top of Settings to use it." = "Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI. Aby z tego korzystać, zaloguj się na górze Ustawień.";
 "Sign in to your account in Settings to use contextual translation." = "Zaloguj się na konto w Ustawieniach, aby korzystać z tłumaczenia kontekstowego.";
 "This account does not have access to contextual translation." = "To konto nie ma dostępu do tłumaczenia kontekstowego.";
 "Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone." = "Tekst książek, audio, napisy i synchronizacje nie są uwzględnione. Na nowym telefonie zaloguj się ponownie na konto.";
@@ -954,7 +957,7 @@
 "Learn how" = "Jak uzyskać";
 "Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Do ćwiczeń fraza potrzebuje tłumaczenia na rosyjski. Można je uzyskać na trzy sposoby, wystarczy dowolny.";
 "Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.";
-"1. Sign in with Google" = "1. Zaloguj się przez Google";
+"1. Your account" = "1. Twoje konto";
 "Selected text and bounded context are sent through our backend to OpenAI." = "Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI.";
 "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Zwykłe tłumaczenie słów na rosyjski wykonuje Apple Translate bez internetu. Przy pierwszej potrzebie iOS zaproponuje pobranie języka; można go też dodać ręcznie: Ustawienia iOS → Aplikacje → Tłumacz → Pobrane języki.";
 "2. Apple language pack" = "2. Pakiet językowy Apple";
@@ -994,7 +997,7 @@
 "Selected: %@" = "Zaznaczono: %@";
 "You have used today's questions. More tomorrow." = "Wykorzystano dzisiejsze pytania. Jutro będą nowe.";
 "Shorten the question." = "Skróć pytanie.";
-"Sign in with Google to add books. Free books are counted per account." = "Zaloguj się przez Google, aby dodawać książki. Darmowe książki są liczone dla konta.";
+"Sign in to add books. Free books are counted per account." = "Zaloguj się, aby dodawać książki. Darmowe książki są liczone dla konta.";
 "You have added all your free catalog books. Deleting a book does not free a place." = "Dodano już wszystkie darmowe książki z katalogu. Usunięcie książki nie zwalnia miejsca.";
 "You have added all your free own books. Deleting a book does not free a place." = "Dodano już wszystkie darmowe własne książki. Usunięcie książki nie zwalnia miejsca.";
 "Premium is active" = "Premium jest aktywne";
@@ -1019,7 +1022,7 @@
 "%@ a year" = "%@ rocznie";
 "%@ a month" = "%@ miesięcznie";
 "Free trial, days: %d" = "Bezpłatny okres próbny, dni: %d";
-"Sign in with Google in Settings to open the whole catalog: 3 books are free." = "Zaloguj się przez Google w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.";
+"Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Zaloguj się na konto w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "Ta książka nie jest jeszcze gotowa. Odśwież katalog i wybierz inną.";
 "Audio and text" = "Nagranie i tekst";
 "Choose the recording and the text of one book. We synchronize them, so the text follows the voice." = "Wybierz nagranie i tekst jednej książki. Zsynchronizujemy je, a tekst będzie podążał za głosem.";
@@ -1108,7 +1111,7 @@
 "Waiting for an answer" = "Czeka na odpowiedź";
 "Answered" = "Jest odpowiedź";
 "Answer" = "Odpowiedź";
-"Sign in with Google to send feedback: the answer comes to your account." = "Zaloguj się przez Google, aby wysłać opinię: odpowiedź trafi na Twoje konto.";
+"Sign in to send feedback: the answer comes to your account." = "Zaloguj się, aby wysłać opinię: odpowiedź trafi na Twoje konto.";
 "Too many messages are waiting for an answer. You can write again after we answer one of them." = "Zbyt wiele wiadomości czeka na odpowiedź. Napiszesz ponownie, gdy odpowiemy na jedną z nich.";
 "The app version, device model, system version and language are sent with the message. The answer will appear here." = "Razem z wiadomością wysyłane są wersja aplikacji, model urządzenia, wersja systemu i język. Odpowiedź pojawi się tutaj.";
 "The message is too long: %d of %d characters." = "Wiadomość jest za długa: %d z %d znaków.";
