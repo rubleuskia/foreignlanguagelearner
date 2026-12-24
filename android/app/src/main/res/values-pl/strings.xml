@@ -982,6 +982,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">Przycisk Aa u góry: powiększ lub pomniejsz tekst, zmień układ i włącz automatyczne tłumaczenie.</string>
     <string name="the_account_changed_refresh_and_try_again">Konto się zmieniło. Odśwież i spróbuj ponownie.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Konto się zmieniło. Odśwież katalog egzaminów.</string>
+    <string name="the_account_is_deleted_its_data_on_this_device_will_be">Konto zostało usunięte. Jego dane na tym urządzeniu zostaną usunięte przy następnym uruchomieniu aplikacji.</string>
     <string name="the_account_is_deleted_to_also_stop_using_your_apple">Konto zostało usunięte. Aby odłączyć od aplikacji także swoje konto Apple, otwórz Ustawienia iOS → swoje imię → Zaloguj się przez Apple, wybierz tę aplikację i zakończ jej używanie.</string>
     <string name="the_account_was_not_deleted_please_try_again">Konto nie zostało usunięte. Spróbuj ponownie.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Nie udało się zapisać analizy. Poprzedni wynik się nie zmienił.</string>
@@ -1003,6 +1004,7 @@
     <string name="the_file_is_not_a_zip_archive">Plik nie jest archiwum ZIP.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Nie udało się odczytać lub zapisać plików. Sprawdź wolne miejsce na urządzeniu i wybierz pliki ponownie.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
+    <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">Biblioteka jest jeszcze w użyciu. Dane gościa nie zostały przeniesione. Spróbuj ponownie.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">Zaznaczono dni z czytaniem, słuchaniem lub ćwiczeniem fraz.</string>
     <string name="the_media_has_no_valid_duration">Plik multimedialny ma nieprawidłowy czas trwania.</string>
     <string name="the_message_is_too_long_d_of_d_characters">Wiadomość jest za długa: %1$d z %2$d znaków.</string>

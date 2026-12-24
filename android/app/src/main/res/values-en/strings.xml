@@ -976,6 +976,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">The Aa button at the top: make the text larger or smaller, change the layout and turn on automatic translation.</string>
     <string name="the_account_changed_refresh_and_try_again">The account changed. Refresh and try again.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">The account changed. Refresh the exam catalog.</string>
+    <string name="the_account_is_deleted_its_data_on_this_device_will_be">The account is deleted. Its data on this device will be removed the next time the app starts.</string>
     <string name="the_account_is_deleted_to_also_stop_using_your_apple">The account is deleted. To also stop using your Apple Account with this app, open iOS Settings → your name → Sign in with Apple, choose this app and tap Stop Using.</string>
     <string name="the_account_was_not_deleted_please_try_again">The account was not deleted. Please try again.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">The analysis could not be saved. Your previous result is unchanged.</string>
@@ -997,6 +998,7 @@
     <string name="the_file_is_not_a_zip_archive">The file is not a ZIP archive.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">The files could not be read or saved. Check the free space on the device and choose the files again.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">The language is locked after marking a text read.</string>
+    <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">The library is still in use. Guest data was not moved. Please try again.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">The marked days had reading, listening or phrase practice.</string>
     <string name="the_media_has_no_valid_duration">The media has no valid duration.</string>
     <string name="the_message_is_too_long_d_of_d_characters">The message is too long: %1$d of %2$d characters.</string>

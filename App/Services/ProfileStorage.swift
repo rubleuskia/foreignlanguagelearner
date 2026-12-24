@@ -62,9 +62,9 @@ enum ProfileStorage {
     }
 
     private static let active = OSAllocatedUnfairLock(initialState: AccountProfile.guest.id)
-    /// DEBUG UI tests only: profile data on disk under a throwaway root instead of the app's real directories.
+    /// Tests only: profile data on disk under a throwaway root instead of the app's real directories.
     fileprivate static let fixtureRoots = OSAllocatedUnfairLock<Roots?>(initialState: nil)
-    static func useFixtureRoots(_ roots: Roots) { fixtureRoots.withLock { $0 = roots } }
+    static func useFixtureRoots(_ roots: Roots?) { fixtureRoots.withLock { $0 = roots } }
     static var currentID: String {
         get { active.withLock { $0 } }
         set { active.withLock { $0 = newValue } }
@@ -131,8 +131,13 @@ enum ProfileStorage {
 
 enum ProfileStorageError: Error, LocalizedError, Equatable {
     case targetNotEmpty
+    /// Something still keeps the profile's store open, so its files must stay where they are.
+    case storeInUse
     var errorDescription: String? {
-        AppLanguage.text("This account already has data on this device. Guest data was not moved.")
+        switch self {
+        case .targetNotEmpty: AppLanguage.text("This account already has data on this device. Guest data was not moved.")
+        case .storeInUse: AppLanguage.text("The library is still in use. Guest data was not moved. Please try again.")
+        }
     }
 }
 

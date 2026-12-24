@@ -15,19 +15,29 @@ actor VocabularyIndex {
     }
     private let url: URL?
     private var database: VocabularyDatabase?
+    private var closed = false
     private(set) var tokenizedSources = 0
     private(set) var visitedPostings = 0
 
     init(url: URL? = nil) { self.url = url }
 
     private func db() throws -> VocabularyDatabase {
+        guard !closed else { throw ReadingVocabularyError.notReady }
         if let database { return database }
         let value = try VocabularyDatabase(url: url)
         database = value
         return value
     }
 
+    /// Closes the file for good, after the work in progress. Late work then fails instead of opening the file again:
+    /// by that time it may belong to another profile or be deleted.
+    func close() {
+        closed = true
+        database = nil
+    }
+
     func reset() throws {
+        guard !closed else { throw ReadingVocabularyError.notReady }
         database = nil
         guard let url else { return }
         for path in [url.path, url.path + "-wal", url.path + "-shm"] where FileManager.default.fileExists(atPath: path) {

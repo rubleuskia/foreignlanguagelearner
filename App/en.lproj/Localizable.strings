@@ -228,6 +228,8 @@
 "Keep with guest" = "Keep with guest";
 "Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest." = "Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest.";
 "This account already has data on this device. Guest data was not moved." = "This account already has data on this device. Guest data was not moved.";
+"The library is still in use. Guest data was not moved. Please try again." = "The library is still in use. Guest data was not moved. Please try again.";
+"The account is deleted. Its data on this device will be removed the next time the app starts." = "The account is deleted. Its data on this device will be removed the next time the app starts.";
 "Wait for catalog downloads to finish before changing the account." = "Wait for catalog downloads to finish before changing the account.";
 "Could not open the library" = "Could not open the library";
 "Switching account…" = "Switching account…";
