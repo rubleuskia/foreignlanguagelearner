@@ -399,6 +399,25 @@ class LibraryBackupTests {
         assertEquals(value, WordExplanationRecords.backupRecords(file).first { it.key == key }.value)
     }
 
+    /** R3-PAR-02: a chapter whose audio the backup moved opens at the audio, one it left alone where it was read. */
+    @Test
+    fun testRestoreForgetsTheTextPlaceOfAChapterWhoseAudioMoved() {
+        val item = book()
+        item.progress = item.progress.copy(
+            tracks = listOf(
+                item.progress.tracks[0].copy(lastPosition = 12.5, readingCharacterOffset = 300),
+                item.progress.tracks[1].copy(lastPosition = 7.25, readingCharacterOffset = 40),
+            ),
+        )
+        val saved = item.exported()
+        val moved = item.progress.copy(
+            tracks = listOf(item.progress.tracks[0].copy(lastPosition = 30.0), item.progress.tracks[1]),
+        )
+        val restored = LibraryBackupService.applied(saved, moved)
+        assertEquals(listOf(12.5, 7.25), restored.tracks.map { it.lastPosition })
+        assertEquals(listOf(null, 40), restored.tracks.map { it.readingCharacterOffset })
+    }
+
     @Test
     fun testMultilingualOrphanEntriesCheckpointsAndPreferencesRoundTripTogether() {
         val sourcePreferences = InMemoryPreferenceStore()

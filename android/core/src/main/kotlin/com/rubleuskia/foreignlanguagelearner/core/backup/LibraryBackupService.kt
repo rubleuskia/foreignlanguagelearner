@@ -502,7 +502,11 @@ object LibraryBackupService {
         localSourceItemID = entry.localSourceItemID?.let { matches[it] ?: it },
     )
 
-    /** The saved progress written over a matched book: optional fields only when the backup carries them. */
+    /**
+     * The saved progress written over a matched book: optional fields only when the backup carries them. The place in a
+     * chapter's text stays on the device it was saved on; when the chapter's audio goes to another place, the text goes
+     * with it.
+     */
     fun applied(book: LibraryBackupDocument.Book, current: BookProgress): BookProgress = BookProgress(
         title = book.title,
         createdAt = book.createdAt,
@@ -514,7 +518,11 @@ object LibraryBackupService {
         parts = book.parts,
         tracks = current.tracks.map { track ->
             val saved = book.tracks.firstOrNull { it.id == track.id } ?: return@map track
-            track.copy(lastPosition = saved.lastPosition, isCompleted = saved.isCompleted)
+            track.copy(
+                lastPosition = saved.lastPosition,
+                isCompleted = saved.isCompleted,
+                readingCharacterOffset = track.readingCharacterOffset.takeIf { saved.lastPosition == track.lastPosition },
+            )
         },
         readingCharacterOffset = book.readingCharacterOffset ?: current.readingCharacterOffset,
         sourceLanguageLockedByHistory = book.sourceLanguageLockedByHistory ?: current.sourceLanguageLockedByHistory,
