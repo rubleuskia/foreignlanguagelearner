@@ -31,6 +31,19 @@ import this file; tool-specific notes live there.
 - If an agent is already working in the current working copy, create and use a separate Git worktree for the new chat so the agents do not interfere with each other's changes.
 - Do not reset, overwrite, or otherwise discard existing working-copy changes when preparing a branch or worktree. If the current checkout cannot safely be updated because it has uncommitted work, keep that work intact and create the new worktree from the fetched `origin/main` instead.
 
+## Finishing work: test, open a pull request, merge
+
+This is the default for every agent; an explicit instruction from the user for the task (no PR, leave the PR open, wait for CI) overrides it.
+
+1. Before opening the PR, run the tests that cover the code you changed, on the final state of the branch. Pick the
+   affected projects, modules or test classes, not the whole suite; the commands are in the documents listed in
+   [the map](#where-to-find-what). A change with no code to test (documentation only) needs no test run.
+2. If those tests fail or cannot be run, do not merge: fix the cause, or tell the user what is failing or could not be run.
+3. Open the PR against `main` and say in its description which tests were run and their result.
+4. Merge it right away with a squash merge, without waiting for CI checks: `gh pr merge <number> --squash --admin`.
+   `--admin` is needed because `main` asks for an approving review; use it only for your own PR for the task at hand.
+   On a merge conflict, merge `origin/main` into the branch, rerun the tests from step 1 and try again.
+
 ## The repository is the project's memory
 
 Agents start every session empty; what they know about this project is what the repository tells them. Knowledge is
