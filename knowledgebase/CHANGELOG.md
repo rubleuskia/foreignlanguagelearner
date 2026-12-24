@@ -2,8 +2,8 @@
 
 - v0.0.1-backend.438 (worker image `sha256:2f621f52…`) is in production. *Wesele* (3.94 h, 107 tracks, formerly
   `INPUT_TOO_LARGE`/`TRACK_LIMIT_EXCEEDED`) succeeded with review in 89 minutes: 54 chapters, word timings in
-  every chapter, peak service memory about 1.4 GiB of 8 GiB. The other 159 long books are queued after the short
-  ones. Measurements are in `docs/CATALOG.md#long-books`.
+  every chapter, peak service memory about 1.4 GiB of 8 GiB. The remaining catalog books are aligned locally,
+  not on Fargate. Measurements are in `docs/CATALOG.md#long-books`.
 - No decision changed.
 
 ## 2026-12-23 — Android: the first book download of a fresh install works, and the practice answer updates atomically

@@ -106,7 +106,8 @@ from submission to `succeeded_with_review` (0.38 × audio length, including down
 107 tracks became 54 chapters, each with word timings (23,522 words); the result package is 124 MB. The
 service's `MemoryUtilization` peaked at 17.8 % of 8 GiB (about 1.4 GiB) and CPU averaged 80 % (peak 93 %).
 Peak disk is not recorded: the cluster has no Container Insights. The memory and time of a book of tens of
-hours (for example *Hrabia Monte Christo*, 50.7 h) still have to be recorded when the queue reaches it.
+hours (for example *Hrabia Monte Christo*, 50.7 h) on Fargate is not recorded: since 2026-12-23 the rest of
+the catalog is aligned locally instead, so the time and cost estimate below applies only if Fargate is used again.
 
 The whole-book `subtitles.srt` the aligner writes must stay under 10 MB (`OUTPUT_TOO_LARGE`); for a 50 h
 Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subtitles are packaged.
