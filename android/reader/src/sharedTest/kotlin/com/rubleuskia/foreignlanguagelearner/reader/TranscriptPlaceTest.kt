@@ -171,11 +171,11 @@ class TranscriptPlaceTest {
         awaitText()
     }
 
-    /** Wired as the reader screen wires it: the place is the audio's while following and the reader's otherwise. */
+    /** While following, the host has no place to give: where the audio stands is enough to open at. */
     @Composable
     private fun Transcript() {
         val audioOffset = text.cues[audioCue].location
-        val initial = if (following) audioOffset else place
+        val initial = place.takeUnless { following }
         // As after a rotation, when the dock was closed several times in this visit.
         val generation = 2
         if (vertical) {
