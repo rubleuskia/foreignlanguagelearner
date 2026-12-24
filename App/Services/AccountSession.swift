@@ -145,6 +145,14 @@ actor AccountSession {
         try store.save(credentials)
         return AccountIdentity(provider: provider, subject: credentials.subject, email: credentials.email, name: credentials.name)
     }
+    #if DEBUG
+    /// Keeps a session issued outside the app (`LiveTestSession`).
+    func adopt(accessToken: String, refreshToken: String, expiresAt: Date, identity: AccountIdentity) throws {
+        try clear()
+        try store.save(AccountCredentials(clientID: clientID, apiURL: apiURL, subject: identity.subject, email: identity.email,
+            name: identity.name, isOperator: false, accessToken: accessToken, refreshToken: refreshToken, expiresAt: expiresAt))
+    }
+    #endif
     func signOut() async throws {
         let previous = try saved()
         try clear() // A late refresh cannot restore the signed-out session, even if revocation fails.

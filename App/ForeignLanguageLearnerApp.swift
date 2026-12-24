@@ -62,6 +62,9 @@ struct ForeignLanguageLearnerApp: App {
     var body: some Scene {
         WindowGroup {
             profileContent
+                #if DEBUG
+                .task { await account.openLiveTestSession() }
+                #endif
                 .task(id: account.profile.id) { await PremiumModel.shared.recover() }
                 .environment(\.locale, Locale(identifier:
                 LaunchArguments.contains("--uitesting") &&

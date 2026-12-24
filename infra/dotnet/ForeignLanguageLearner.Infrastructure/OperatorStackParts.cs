@@ -67,8 +67,9 @@ internal sealed class OperatorSignIn
                 Scopes = [OAuthScope.OPENID, OAuthScope.EMAIL, OAuthScope.PROFILE, OAuthScope.COGNITO_ADMIN],
             },
         });
-        // Only the hosted sign-in issues sessions: no password or SRP flow, refresh only.
-        ((CfnUserPoolClient)Client.Node.DefaultChild!).ExplicitAuthFlows = ["ALLOW_REFRESH_TOKEN_AUTH"];
+        // People get sessions only from the hosted sign-in: no public password or SRP flow. The admin password flow needs AWS credentials
+        // of the project (cognito-idp:AdminInitiateAuth); `live-test` signs its synthetic user in with it.
+        ((CfnUserPoolClient)Client.Node.DefaultChild!).ExplicitAuthFlows = ["ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_ADMIN_USER_PASSWORD_AUTH"];
         Client.Node.AddDependency(google);
         if (apple is not null) Client.Node.AddDependency(apple);
         Domain = Pool.AddDomain("Login", new UserPoolDomainOptions { CognitoDomain = new CognitoDomainOptions { DomainPrefix = options.LoginDomainPrefix } });

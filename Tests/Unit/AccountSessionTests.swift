@@ -40,6 +40,21 @@ final class AccountSessionTests: XCTestCase {
         let count = await client.requests.count
         XCTAssertEqual(count, 1)
     }
+    func testLiveTestSessionIsReadOnceAndAuthorizesRequests() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "live-test-\(UUID().uuidString).json")
+        let expires = Int(Date().timeIntervalSince1970) + 900
+        try Data(#"{"access_token":"access","refresh_token":"refresh","expires_at":\#(expires)}"#.utf8).write(to: file)
+        let test = try XCTUnwrap(LiveTestSession.take(from: file))
+        XCTAssertNil(try LiveTestSession.take(from: file))
+        let store = LibraryMemoryStore(nil)
+        let session = AccountSession(clientID: "client", store: store, client: LibraryHTTPClient([]))
+        try await session.adopt(accessToken: test.accessToken, refreshToken: test.refreshToken, expiresAt: test.expiresAt,
+                                identity: LiveTestSession.identity)
+        let lease = try await session.lease()
+        XCTAssertEqual(lease.token, "access")
+        XCTAssertEqual(store.value?.subject, "live-test")
+        XCTAssertEqual(store.value?.isOperator, false)
+    }
     func testDeletingTheAccountRefreshesARejectedTokenAndEndsTheSession() async throws {
         let store = LibraryMemoryStore(credentials(expired: false))
         let client = LibraryHTTPClient([.success(try response([:], status: 401)), .success(try tokens()), .success(try response(["deleted": true]))])

@@ -99,6 +99,30 @@ class AccountSession(
         return GoogleIdentity(credentials.subject, credentials.email, credentials.name)
     }
 
+    /** Keeps a session issued outside the app: debug builds only, see `LiveTestSession` in the app module. */
+    @Throws(AccountSessionException::class)
+    suspend fun adopt(
+        identity: GoogleIdentity,
+        accessToken: String,
+        refreshToken: String,
+        expiresAt: Long,
+    ) = mutex.withLock {
+        clear()
+        store.save(
+            AccountCredentials(
+                clientID = config.clientID,
+                apiURL = config.apiUrl.toString(),
+                subject = identity.subject,
+                email = identity.email,
+                name = identity.name,
+                isOperator = false,
+                accessToken = accessToken,
+                refreshToken = refreshToken,
+                expiresAt = expiresAt,
+            ),
+        )
+    }
+
     /** Clears the session first, so a late refresh cannot restore it even if revocation fails, then revokes the refresh token. */
     @Throws(AccountSessionException::class)
     suspend fun signOut() {

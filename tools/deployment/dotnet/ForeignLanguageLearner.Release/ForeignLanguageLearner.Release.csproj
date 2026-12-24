@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.Core" Version="4.0.3.3" />
+    <PackageReference Include="AWSSDK.CognitoIdentityProvider" Version="4.0.0.1" />
     <PackageReference Include="AWSSDK.ECR" Version="4.0.1" />
     <!-- Resolves `aws login` (login_session) profiles; without it the SDK cannot load the default profile. -->
     <PackageReference Include="AWSSDK.Signin" Version="4.0.0.1" />

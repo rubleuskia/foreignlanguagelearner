@@ -99,6 +99,21 @@ class AccountModelTest {
     )
 
     @Test
+    fun liveTestOpensItsOwnProfileWithCloudAnalysisOn() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        model.openLiveTest(identity)
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertNull(model.state.value.transferOffer)
+        assertTrue(settings.isCloudAnalysisEnabled.first())
+        model.signOutNow()
+        advanceUntilIdle()
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+    }
+
+    @Test
     fun launchOpensTheGuestWhenNothingIsStored() = runTest(dispatcher) {
         val model = model()
         model.restore()

@@ -18,8 +18,9 @@ The earlier subscription assembly was removed unreleased; a paid service is to b
   prerequisites. Explicitly deferring audio creates only the first stack; it is not full-stage acceptance.
 
 Google is the pool's only sign-in: the app client allows the authorization code grant with PKCE
-through the hosted login (`identity_provider=Google`), no password, SRP or implicit flow, and refresh
-only through the token endpoint. Password self-registration is off; any Google account that signs in becomes a
+through the hosted login (`identity_provider=Google`), no public password, SRP or implicit flow, and refresh
+only through the token endpoint. The admin password flow, which needs AWS credentials of the project, serves only the synthetic user of
+[live tests](LIVE_TESTING.md). Password self-registration is off; any Google account that signs in becomes a
 pool user with the `user` role. Issuer, client, scope and token type are checked, with `GetUser`
 confirming the live session and subject. Roles are Cognito groups, read from the access token's
 `cognito:groups`:
@@ -195,8 +196,8 @@ operator backend.
    automatic rotation unless you have an actual OpenAI key rotation integration; replace/revoke
    keys manually and recycle warm handlers when rotating the cached credential.
    A metadata-only readiness check proves that the secret has an active version, not that its
-   JSON/key, OpenAI billing, model access or rate limit work. Run the separately confirmed live
-   acceptance only after publication. Existing deployed Bedrock releases keep their original
+   JSON/key, OpenAI billing, model access or rate limit work. Run
+   `live-test backend` ([live testing](LIVE_TESTING.md)) after publication and after every change of the key. Existing deployed Bedrock releases keep their original
    behavior until a new verified release is deployed; old unknown requests are never resubmitted.
 
 ## Publish from the dashboard
