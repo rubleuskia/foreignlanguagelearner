@@ -41,6 +41,7 @@ struct BookReaderView: View {
     /// The backend takes sync reports from operators only.
     @State private var reportsSync = false
     @State private var tour = GuidedTour()
+    @State private var readerWidth: CGFloat = 0
     private var isTutorialBook: Bool { item.builtinLibraryID == GuidedTour.bookID && item.hasText }
     private let timingUpdates = WordTimingUpdateService()
 
@@ -63,6 +64,7 @@ struct BookReaderView: View {
             transcriptContent
                 .tourStep(.text, attachment: .point(UnitPoint(x: 0.5, y: 0.12)))
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { readerWidth = $0 }
         .background(Theme.background)
         .safeAreaInset(edge: .bottom) { playerBar.readerSelectionDock(selection, makePreview: preview(for:)) }
         .safeAreaInset(edge: .top) {
@@ -82,7 +84,7 @@ struct BookReaderView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 8) {
                     ReaderTranslationProgress(coordinator: autoTranslation)
-                    ReaderDisplayMenu(translation: item.hasText ? autoTranslation : nil)
+                    ReaderDisplayMenu(translation: item.hasText ? autoTranslation : nil, readerWidth: readerWidth)
                     ReadingActionsMenu(item: item, chapterScope: activeTrack.map { .track($0.id) })
                     BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() },
                         onUpdatePhraseAudio: { choosingWordTimings = true },
