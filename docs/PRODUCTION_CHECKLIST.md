@@ -193,7 +193,7 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   Public traffic and up to 5 workers would use the credits up quickly. The project owner upgrades in AWS Settings →
   Billing; the remaining credits carry over to the paid plan. Then set a budget and alerts in Billing and Cost Management,
   and decide on a spend limit (a limit pauses the project when reached). The plan does not raise service quotas by
-  itself: the Fargate vCPU quota is requested separately (see the item on 5 alignment workers).
+  itself: the Fargate vCPU quota is requested separately (see the item on 4 alignment workers).
 
 - [ ] **Deploy the backend before an app build with book limits.** The app asks `POST /v1/library/personal-books` before
   every own import and opens the catalog to ordinary accounts; against the backend without these routes no account can
@@ -207,15 +207,17 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Release the worker image with personal jobs.** An older worker rejects jobs whose owner is not `system`, so own books of
   ordinary accounts would stay queued. Publish the image together with `OperatorAlignment`, then run one alignment from an
   ordinary Google account end to end.
-- [ ] **Turn on 5 alignment workers at release.** Set `"bookWorkerLimit": "5"` in the `context` of `.cloud-control/config.json`,
-  run Cloud Control plan and deploy (the worker image of this change must already be live). Before that, check the Fargate
-  On-Demand vCPU quota in eu-north-1 (12 now; 5 workers × 2 vCPU = 10 plus one-shot tasks) and raise it if the task size
-  grows to 4 or 8 vCPU (an increase to 32 was requested on 2026-12-24, support case 179806876800091; AWS asked for the
-  architecture, OS and use case: X86_64, LINUX, audiobook alignment workers). After the deploy, check that `BookScale` reports `limit: 5`, that the ConcurrencyAlarm threshold is 5
-  and that two books in a row run at the same time. Watch the Fargate cost: up to 5 tasks at once while books wait.
-- [ ] **Recheck the alignment time estimate.** `BookEstimate` uses 7 s + 0.44 × audio length (2 vCPU) and an unmeasured even
-  split between transcription and passages inside aligning. Update it after the 4/8 vCPU measurements and compare
-  `remaining_seconds` with real durations of the first production books.
+- [ ] **Turn on 4 alignment workers at release.** Set `"bookWorkerLimit": "4"` in the `context` of `.cloud-control/config.json`,
+  run Cloud Control plan and deploy (the worker image of this change must already be live). Each worker has 8 vCPU, so four
+  of them fill the project's Fargate On-Demand vCPU quota in eu-north-1, which is 32 since 2026-12-24 (raised from 12 on
+  support case 179806876800091). While four books align, no other Fargate task (a one-shot alignment, a benchmark) can start;
+  raise the quota first if such tasks must run alongside, or for a fifth worker (40 vCPU). After the deploy, check that
+  `BookScale` reports `limit: 4`, that the ConcurrencyAlarm threshold is 4 and that two books in a row run at the same time.
+  Watch the Fargate cost: about $0.43 per worker-hour, up to four at once while books wait (decision
+  `knowledgebase/decisions/2026-12-24-alignment-workers-run-on-8-vcpu-four-at-release.md`).
+- [ ] **Recheck the alignment time estimate.** `BookEstimate` uses 7 s + 0.19 × audio length, measured on 8 vCPU with one
+  book; the fixed part and the 5/90/5 split come from 2 vCPU, and the split between transcription and passages inside
+  aligning is unmeasured. Compare `remaining_seconds` with real durations of the first production books and refit it.
 - [ ] **Describe uploads of own files to users.** Audio and text now leave the device for ordinary accounts: cover it in the privacy
   policy, the App Store privacy answers and the terms (the learner must have the right to the files). Artifacts expire after
   30 days, job records do not; account deletion must remove both.

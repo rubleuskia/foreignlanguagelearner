@@ -1,7 +1,8 @@
 ---
 title: "Configurable alignment worker limit, queue place and time estimate"
 date: 2026-12-23
-status: accepted
+status: superseded
+superseded_by: 2026-12-24-alignment-workers-run-on-8-vcpu-four-at-release.md
 ---
 
 # Configurable alignment worker limit, queue place and time estimate

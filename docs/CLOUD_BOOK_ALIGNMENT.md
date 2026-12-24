@@ -66,8 +66,9 @@ three optional fields while a job is owed compute:
 | `workers_busy` | waiting | every slot of `BOOK_WORKER_LIMIT` runs another book |
 | `remaining_seconds` | waiting or running | estimated seconds until the result, waiting included |
 
-`BookEstimate` (`backend/dotnet/ForeignLanguageLearner.Books/BookEstimate.cs`) is the one place of the time model. On
-Fargate 2 vCPU / 8 GiB, 390 catalog books took **7 s + 0.44 × audio length** from the start of the download to publication
+`BookEstimate` (`backend/dotnet/ForeignLanguageLearner.Books/BookEstimate.cs`) is the one place of the time model: **7 s +
+0.19 × audio length** on the 8 vCPU worker. The fixed part and the shares come from the earlier 2 vCPU / 8 GiB task, where
+390 catalog books took **7 s + 0.44 × audio length** from the start of the download to publication
 (0.42–0.45, r = 0.99): about 5 % preparing, 90 % aligning, 5 % packaging. The audio length is the one the worker decoded
 (stored as `audio_seconds` when alignment starts), else the catalog's `audio_length`, else the upload size read at 64 kbit/s.
 A running job's estimate is what the model leaves after the time since its claim (`claimed_at`); while aligning, the pace
@@ -87,10 +88,11 @@ prices ($0.0445 per vCPU-hour, $0.0049 per GB-hour):
 | 8 vCPU / 16 GB | 2113 s | 0.19 | 2.4× | ≈ $0.26 |
 | 16 vCPU / 32 GB | 2336 s | 0.21 | 2.1× | ≈ $0.56 |
 
-4 vCPU is the cheapest per book and almost halves the wait; past 8 vCPU one engine process does not get faster, because
+The worker runs on 8 vCPU (decision of 2026-12-24): 4 vCPU are cheapest per book, but 8 vCPU cut the wait for a long book
+more than twice; past 8 vCPU one engine process does not get faster, because
 transcription windows and passages are processed one after another. More vCPU pay off only with parallel passages
 (`FUTURE_IMPROVEMENTS.md`). A single Fargate task has at most 16 vCPU; the project's vCPU quota (32) bounds all tasks
-together. If the task moves to 4 vCPU, `BookEstimate` needs about 0.24 × audio instead of 0.44.
+together, so 4 workers × 8 vCPU fill it.
 
 Aligning progress comes from the engine log: `guided.py` prints `Transcribed window i/n` and then `Aligned passage i/n` to
 stderr, the worker reads them (`AlignmentProgress`) and stores at most one new percentage every 15 s. Transcription and
@@ -113,8 +115,8 @@ Recovery is independent of SQS's maximum visibility period. Infrastructure failu
 three claimed attempts; deterministic input/alignment errors become terminal with a safe code.
 
 One ECS Fargate service runs up to `bookWorkerLimit` workers (CDK context, default 1, 1..10; Lambda env
-`BOOK_WORKER_LIMIT`; Cloud Control may set it), each processing one book at a time (2 vCPU, 8 GiB, 40 GiB ephemeral
-storage). It stays at 1 until the App Store release and becomes 5 then (see the production checklist). It scales to zero:
+`BOOK_WORKER_LIMIT`; Cloud Control may set it), each processing one book at a time (8 vCPU, 16 GiB, 40 GiB ephemeral
+storage). It stays at 1 until the App Store release and becomes 4 then (4 × 8 vCPU = the Fargate quota of 32) (see the production checklist). It scales to zero:
 the service is deployed and idles at desired count 0. The `BookScale` Lambda (reserved concurrency 1, so decisions are
 serialized) is the only actuator and sets the desired count from 0 up to the limit. It is woken by queued-job stream records and by the
 once-per-minute recovery schedule, and decides from durable DynamoDB state (every active job in the
