@@ -30,8 +30,6 @@ struct BookReaderView: View {
     @State private var message: String?
     @State private var selection = ReaderSelectionModel()
     @State private var lastSavedPosition = 0.0
-    /// The chapter whose saved page the reader restores on opening; a chapter chosen later starts where its audio is.
-    @State private var restoredTrackID: String?
     @State private var followGeneration = 0
     @State private var autoTranslation = BookAutoTranslationCoordinator()
     @State private var choosingWordTimings = false
@@ -108,33 +106,30 @@ struct BookReaderView: View {
             openedRevision = item.resourceRevision
             let initial = item.tracks.first(where: { $0.id == item.lastTrackID }) ?? item.tracks.first
             mode = initial?.alignmentStatus.hasTimedTranscript == true ? .track : .full
-            restoredTrackID = initial?.id
+            // The place the person left away from the audio comes back as it was; otherwise the text follows the audio.
+            following = initial?.readingCharacterOffset == nil
             playback.open(item: item)
             playback.didFinishTrack = { id in completeTrack(id) }
             if isTutorialBook { tour.start(.reader) }
         }
         .task(id: transcriptTrack) { await loadTrackTranscript() }
         .task(id: item.transcriptFilename) { await loadFullText() }
-        .onChange(of: playback.activeTrackID) { previous, _ in
+        .onChange(of: playback.activeTrackID) { previous, current in
             scrubbing = false
             scrubPosition = playback.localPosition
-            // Opening the book is not a chapter change: the saved page decides whether the text follows the audio.
-            guard previous != nil else { return }
-            restoredTrackID = nil
-            followGeneration += 1
-            following = true
+            // Opening and closing the book are not chapter changes: the place left stays as it is.
+            guard previous != nil, current != nil else { return }
+            followAudio()
+            savePosition()
             mode = activeTrack?.alignmentStatus.hasTimedTranscript == true ? .track : .full
             showAudioTip = false
-        }
-        .onChange(of: mode) { _, _ in
-            followGeneration += 1
-            following = true
         }
         .onChange(of: playback.localPosition) { _, value in
             if abs(value - lastSavedPosition) >= 5 { savePosition(); lastSavedPosition = value }
         }
         .onChange(of: playback.wantsToPlay) { _, value in
             if value && mode == .track { showAudioTip = true }
+            if !value { savePosition() }
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { savePosition() } }
         .onDisappear { savePosition(); playback.close(); autoTranslation.close(); tour.cancel() }
@@ -144,13 +139,11 @@ struct BookReaderView: View {
         .sheet(item: $chapterPicker) { snapshot in
             ChapterPickerView(snapshot: snapshot) { id in
                 guard item.tracks.contains(where: { $0.id == id }) else { return }
-                savePosition()
-                playback.selectTrack(id)
+                playback.chooseTrack(id, in: item)
                 mode = activeTrack?.alignmentStatus.hasTimedTranscript == true ? .track : .full
-                restoredTrackID = nil
                 manualChapterGeneration += 1
-                followGeneration += 1
-                following = true
+                followAudio()
+                savePosition()
             }
         }
         .alert("Book", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -173,6 +166,7 @@ struct BookReaderView: View {
             let trackID = mode == .track ? playback.activeTrackID : nil
             VocabularyTranscriptView(document: document, language: item.sourceLanguageCode,
                                activeSegment: mode == .track ? document.activeSegment(at: playback.localPosition) : nil,
+                               audioSegment: mode == .track ? document.audioSegment(at: playback.localPosition) : nil,
                                following: $following,
                                followGeneration: followGeneration,
                                onSelectionBegan: {
@@ -180,11 +174,10 @@ struct BookReaderView: View {
                 following = false
                 selecting = true
             },
-                onFollowAudio: { followGeneration += 1; following = true },
-                initialReadingOffset: mode == .full ? item.readingCharacterOffset
-                    : trackID != nil && trackID == restoredTrackID ? activeTrack?.readingCharacterOffset ?? 0 : nil,
-                onReadingOffsetChanged: { offset in
-                    if mode == .full { item.readingCharacterOffset = offset }
+                onFollowAudio: followAudio,
+                readingPlace: mode == .full ? item.readingPlace : activeTrack?.readingCharacterOffset,
+                onReadingPlaceChanged: { offset in
+                    if mode == .full { item.readingPlace = offset }
                     else if let index = item.tracks.firstIndex(where: { $0.id == trackID }) {
                         item.tracks[index].readingCharacterOffset = offset
                     }
@@ -198,6 +191,16 @@ struct BookReaderView: View {
         } else {
             ProgressView("Loading transcript…")
         }
+    }
+
+    /// The text returns to the audio, and the place left away from it is no longer where the chapter opens.
+    private func followAudio() {
+        if let index = item.tracks.firstIndex(where: { $0.id == playback.activeTrackID }),
+           item.tracks[index].readingCharacterOffset != nil {
+            item.tracks[index].readingCharacterOffset = nil
+        }
+        followGeneration += 1
+        following = true
     }
 
     private var chapterButton: some View {
@@ -219,7 +222,7 @@ struct BookReaderView: View {
             set: { scrubPosition = $0 }
         ), in: 0...max(activeTrack?.duration ?? 0, 0.01)) { editing in
             scrubbing = editing
-            if !editing { savePosition(); playback.seekLocal(scrubPosition); followGeneration += 1; following = true }
+            if !editing { savePosition(); playback.seekLocal(scrubPosition); followAudio() }
         }
         .accessibilityLabel("Track playback position")
         .tourStep(.position)
@@ -227,7 +230,7 @@ struct BookReaderView: View {
 
     private var transport: some View {
         NativeTransportControls(isPlaying: playback.wantsToPlay, back: {
-            playback.seekLocal(playback.localPosition - 10); followGeneration += 1; following = true
+            playback.seekLocal(playback.localPosition - 10); followAudio()
         }, toggle: {
             let wasPlaying = playback.wantsToPlay
             if !wasPlaying, let intro = narratorIntroductionEnd, playback.localPosition < 1 { playback.seekLocal(intro) }
@@ -238,9 +241,9 @@ struct BookReaderView: View {
                 do { try context.save() }
                 catch { item.lastPlayedAt = previous; message = error.localizedDescription }
             }
-            if playback.wantsToPlay { followGeneration += 1; following = true }
+            if playback.wantsToPlay { followAudio() }
         }, forward: {
-            playback.seekLocal(playback.localPosition + 10); followGeneration += 1; following = true
+            playback.seekLocal(playback.localPosition + 10); followAudio()
         })
         .tourStep(.play)
     }
@@ -296,6 +299,8 @@ struct BookReaderView: View {
                         syncReportButton
                         PlaybackRateMenu(playback: playback.playback).tourStep(.speed)
                     }
+                    // One line of controls: any larger, the symbols leave the chapter's title two or three letters.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     positionSlider
                     HStack {
                         Text(time(scrubbing ? scrubPosition : playback.localPosition))
@@ -343,11 +348,12 @@ struct BookReaderView: View {
         return PhraseAudioTiming.range(for: selectionRange, in: document, duration: track.duration)
     }
 
-    /// Ignore playhead/completion changes when deciding whether a transcript needs loading.
+    /// Ignore playhead, reading place and completion changes when deciding whether a transcript needs loading.
     private var transcriptTrack: LearningTrack? {
         guard var track = activeTrack else { return nil }
         track.lastPosition = 0
         track.isCompleted = false
+        track.readingCharacterOffset = nil
         return track
     }
 

@@ -44,9 +44,12 @@ import SwiftData
         }
         if ProcessInfo.processInfo.arguments.contains("--phrase-pages-fixture") {
             let phrase = String(repeating: "Kot i pies czytają książkę przy oknie. ", count: 8)
+            // With gaps, the narrator is silent at 0:00 and at every even second: 9.0–9.5 is a phrase, 10.0 is a pause.
+            let gaps = ProcessInfo.processInfo.arguments.contains("--cue-gaps-fixture")
             let subtitles = (0..<10).map { index in
-                let start = String(format: "00:00:%02d,000", index * 2)
-                let end = String(format: "00:00:%02d,000", (index + 1) * 2)
+                let start = String(format: "00:00:%02d,000", index * 2 + (gaps ? 1 : 0))
+                let end = gaps ? String(format: "00:00:%02d,500", index * 2 + 1)
+                    : String(format: "00:00:%02d,000", (index + 1) * 2)
                 return "\(index + 1)\n\(start) --> \(end)\n\(phrase)\n"
             }.joined(separator: "\n")
             try subtitles.write(to: directory.appending(path: "one.srt"), atomically: true, encoding: .utf8)

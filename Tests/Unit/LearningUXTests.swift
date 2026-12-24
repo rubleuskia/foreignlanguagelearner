@@ -608,7 +608,7 @@ final class LearningUXTests: XCTestCase {
                   text: "A passage with several words for testing transcript layout.")
         })
         let representable = TranscriptTextView(
-            document: document, activeSegment: 15, following: .constant(true),
+            document: document, activeSegment: nil, audioSegment: 15, following: .constant(true),
             followGeneration: 0, onSelectionBegan: {}
         )
         let coordinator = representable.makeCoordinator()
@@ -655,7 +655,7 @@ final class LearningUXTests: XCTestCase {
                   text: "Passage \($0). A long sentence that wraps across several visual lines on the phone.")
         })
         let active = 1700
-        let parent = TranscriptTextView(document: document, activeSegment: active,
+        let parent = TranscriptTextView(document: document, activeSegment: active, audioSegment: active,
             following: .constant(true), followGeneration: 1, onSelectionBegan: {})
         let coordinator = parent.makeCoordinator()
         final class ImmediateTextView: UITextView {

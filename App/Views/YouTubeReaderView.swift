@@ -15,6 +15,7 @@ struct YouTubeReaderView: View {
         self.item = item
         self.videoID = videoID
         _playback = State(initialValue: YouTubePlayback(initialPosition: item.lastPosition))
+        _following = State(initialValue: item.readingPlace == nil)
     }
 
     var body: some View {
@@ -29,12 +30,13 @@ struct YouTubeReaderView: View {
                     .font(.caption).foregroundStyle(.secondary).padding()
             }
             VocabularyTranscriptView(document: document, language: item.sourceLanguageCode,
-                activeSegment: document.activeSegment(at: playback.position), following: $following,
+                activeSegment: document.activeSegment(at: playback.position),
+                audioSegment: document.audioSegment(at: playback.position), following: $following,
                 followGeneration: followGeneration,
                 onSelectionBegan: { playback.pause(); following = false },
-                onFollowAudio: { following = true; followGeneration += 1 },
-                initialReadingOffset: item.readingCharacterOffset,
-                onReadingOffsetChanged: { item.readingCharacterOffset = $0 }, selection: selection)
+                onFollowAudio: { item.readingPlace = nil; following = true; followGeneration += 1 },
+                readingPlace: item.readingPlace,
+                onReadingPlaceChanged: { item.readingPlace = $0 }, selection: selection)
                 .id(item.resourceRevision)
         }
         .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)

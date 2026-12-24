@@ -59,15 +59,16 @@ private struct LocalReaderView: View {
             if let document {
             VocabularyTranscriptView(document: document, language: item.sourceLanguageCode,
                                activeSegment: document.activeSegment(at: playback.position),
+                               audioSegment: document.audioSegment(at: playback.position),
                                following: $following,
                                followGeneration: followGeneration,
                                onSelectionBegan: {
                 playback.pause()
                 following = false
                 selecting = true
-            }, onFollowAudio: { followGeneration += 1; following = true },
-                initialReadingOffset: item.readingCharacterOffset,
-                onReadingOffsetChanged: { item.readingCharacterOffset = $0 },
+            }, onFollowAudio: followAudio,
+                readingPlace: item.readingPlace,
+                onReadingPlaceChanged: { item.readingPlace = $0 },
                 item: item, sourceScope: currentPart.map { "part:\($0.id)" } ?? "main",
                 autoTranslation: autoTranslation, selection: selection)
             .id(manualChapterGeneration)
@@ -118,6 +119,7 @@ private struct LocalReaderView: View {
         .onAppear {
             autoTranslation.open(itemID: item.id)
             openedRevision = item.resourceRevision
+            following = item.readingPlace == nil
             selectedPart = item.partIndex(containing: item.lastPosition)
             openCurrentPart()
         }
@@ -170,7 +172,7 @@ private struct LocalReaderView: View {
                 HStack {
                     Button(AppLanguage.format("Part %d of %d", selectedPart + 1, item.parts.count)) {
                         chapterPicker = .init(chapters: item.parts.enumerated().map { index, part in
-                            .init(id: part.id.uuidString, title: "Part \(index + 1)", completed: part.isCompleted,
+                            .init(id: part.id.uuidString, title: AppLanguage.format("Part %d of %d", index + 1, item.parts.count), completed: part.isCompleted,
                                   duration: part.end - part.start)
                         }, selectedID: currentPart?.id.uuidString)
                     }
@@ -187,13 +189,13 @@ private struct LocalReaderView: View {
     private var positionSlider: some View {
         Slider(value: Binding(get: { scrubbing ? scrubPosition : min(max(playback.position, lowerBound), upperBound) }, set: { scrubPosition = $0 }), in: lowerBound...max(upperBound, lowerBound + 0.01)) { editing in
             scrubbing = editing
-            if !editing { playback.seek(to: scrubPosition); followGeneration += 1; following = true }
+            if !editing { playback.seek(to: scrubPosition); followAudio() }
         }.accessibilityLabel("Playback position")
     }
 
     private var transport: some View {
         NativeTransportControls(isPlaying: playback.isPlaying, back: {
-            playback.seek(to: max(lowerBound, playback.position - 10)); followGeneration += 1; following = true
+            playback.seek(to: max(lowerBound, playback.position - 10)); followAudio()
         }, toggle: {
             let wasPlaying = playback.isPlaying
             playback.toggle()
@@ -203,12 +205,9 @@ private struct LocalReaderView: View {
                 do { try context.save() }
                 catch { item.lastPlayedAt = previous; message = error.localizedDescription }
             }
-            if playback.isPlaying {
-                followGeneration += 1
-                following = true
-            }
+            if playback.isPlaying { followAudio() }
         }, forward: {
-            playback.seek(to: min(upperBound, playback.position + 10)); followGeneration += 1; following = true
+            playback.seek(to: min(upperBound, playback.position + 10)); followAudio()
         })
     }
 
@@ -228,7 +227,7 @@ private struct LocalReaderView: View {
                 }
             } else {
                 VStack(spacing: 4) {
-                    trackControls
+                    trackControls.dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     positionSlider
                     HStack {
                         Text(time(playback.position - lowerBound))
@@ -289,9 +288,16 @@ private struct LocalReaderView: View {
         selectedPart = index
         item.parts[index].lastPosition = item.parts[index].start
         manualChapterGeneration += 1
+        followAudio()
+        openCurrentPart()
+        savePosition()
+    }
+
+    /// The text returns to the audio, and the place left away from it is no longer where the book opens.
+    private func followAudio() {
+        if item.segments.first?.start != nil { item.readingPlace = nil }
         followGeneration += 1
         following = true
-        openCurrentPart()
     }
 
     private func updatePartPosition(_ position: Double) {

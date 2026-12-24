@@ -76,6 +76,16 @@ import Observation
         openTrack(id, position: 0, shouldPlay: wantsToPlay)
     }
 
+    /// The person picked a chapter: it starts from its beginning, and the book knows it at once. A reader opened right
+    /// after this one closes reads the book before this reader has gone (R2-IOS2-06).
+    func chooseTrack(_ id: String, in item: LearningItem) {
+        guard tracks.contains(where: { $0.id == id }) else { return }
+        snapshot(into: item)
+        selectTrack(id)
+        snapshot(into: item)
+        if let index = item.tracks.firstIndex(where: { $0.id == id }) { item.tracks[index].readingCharacterOffset = nil }
+    }
+
     func snapshot(into item: LearningItem) {
         // Teardown callbacks must not overwrite the last live snapshot with stale track positions.
         guard let id = activeTrackID, let index = item.tracks.firstIndex(where: { $0.id == id }) else { return }
