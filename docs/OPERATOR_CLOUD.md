@@ -107,6 +107,27 @@ any `unauthorized`, `quota_exhausted`, `model_unavailable` or `credential_unavai
 `rate_limited` failures in 5 minutes, on any failure of the fallback key and on any request served by it.
 A refused key also drops the cached credential, so a rotated secret is read on the next request.
 
+<a id="daily-model-check"></a>
+**Daily model check.** These alarms need a request to fail first. The Lambda `ModelCheck` runs every day at 06:00 UTC without one: it lists
+the models of each key (`GET /v1/models`, no tokens spent) and looks up the operators' model and `trialModel` on the primary key and
+`fallback_model` on the fallback key. A refused key, an unreadable secret or a missing model raises the provider alarm of the same reason,
+each day until it is fixed. OpenAI announces the shutdown of a generally available model at least six months ahead in the field `shutdown_date`:
+
+| Alarm | Fires when |
+|---|---|
+| `ModelRetiringAlarm` | a configured model shuts down within 90 days |
+| `ModelRetiringSoonAlarm` | the same within 30 days |
+| `ModelCheckSilentAlarm` | the check has not passed for two days: it does not run, or a key or a model fails |
+
+The model and the date are in the log group `ModelCheckLogs` (kept a month), event `model_checked`. Its `dated_models` counts all models of
+the key with a shutdown date: 0 means OpenAI reports no dates to this key, and then only the
+[deprecations page](https://developers.openai.com/api/docs/deprecations) warns ahead. The check does not generate text, so it does not see exhausted
+credits or a bad prompt; `live-test backend` does. To run the check at once, invoke the function; it answers `{"passed": true}`:
+
+```sh
+aws lambda invoke --region eu-north-1 --function-name MODEL_CHECK_FUNCTION_NAME /dev/stdout
+```
+
 The server keys are loaded lazily from a JSON secret
 (`{"api_key":"PRIMARY_KEY","fallback_api_key":"SPARE_KEY","fallback_model":"gpt-6-luna"}`; only `api_key` is required),
 cached only in the warm handler process and never fetched by health, login or audio routes.
@@ -293,8 +314,16 @@ paid model calls, validates the existing JSON contracts and same-key replay, and
 POST. An interrupted run never automatically resubmits. Audio acceptance separately exercises real
 upload/start/result/cancel/expiry; merely checking JWT rejection is not audio quality validation.
 
-Subscribe the operator's chosen destination to the output SNS topic and confirm the subscription.
-Exercise an alarm and verify delivery. Logs retain one week. Retained Cognito/table/bucket resources
+Subscribe the operator's chosen destination to the output SNS topic (`AlarmTopicArn`) and confirm the subscription from the message
+that arrives; without a confirmed subscription every alarm fires unseen, as they did until 2026-12-25. Exercise an alarm and verify delivery:
+
+```sh
+aws sns subscribe --region eu-north-1 --topic-arn ALARM_TOPIC_ARN --protocol email --notification-endpoint YOUR_EMAIL
+```
+
+**After every deployment** invoke the [daily model check](#daily-model-check) and run `live-test backend` ([live testing](LIVE_TESTING.md)).
+The deployment is finished only when both pass. After the first deployment of the check `ModelCheckSilentAlarm` fires until it has run once.
+ Logs retain one week. Retained Cognito/table/bucket resources
 and image storage persist until explicitly cleaned up; keep them while using the service and decide
 on cleanup when retiring it. Deployment is not an automatic cleanup or restoration procedure.
 
