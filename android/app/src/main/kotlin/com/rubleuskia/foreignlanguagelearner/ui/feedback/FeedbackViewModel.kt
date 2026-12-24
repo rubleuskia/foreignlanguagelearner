@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.ui.feedback
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackDraft
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackLimitException
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackList
@@ -30,10 +32,10 @@ data class FeedbackUiState(
     val list: FeedbackList? = null,
     val loading: Boolean = false,
     val sending: Boolean = false,
-    /** Why the last message was not sent; an English key is localized by the screen. */
-    val error: String? = null,
+    /** Why the last message was not sent. */
+    val error: LocalizableMessage? = null,
     /** Why the messages did not load; they can be requested again. */
-    val loadError: String? = null,
+    val loadError: LocalizableMessage? = null,
 ) {
     val limitReached: Boolean get() = list?.limitReached == true
     val length: Int get() = FeedbackDraft.clean(text).length
@@ -101,7 +103,7 @@ class FeedbackViewModel @Inject constructor(
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(loadError = error.message ?: error.toString()) }
+            _state.update { it.copy(loadError = error.localizableMessage) }
         }
         _state.update { it.copy(loading = false) }
     }
@@ -114,9 +116,9 @@ class FeedbackViewModel @Inject constructor(
         } catch (error: FeedbackLimitException) {
             // Messages sent from another device: the list shows what is waiting.
             refresh()
-            _state.update { it.copy(error = error.message) }
+            _state.update { it.copy(error = error.text) }
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(error = error.message ?: error.toString()) }
+            _state.update { it.copy(error = error.localizableMessage) }
         }
     }
 }

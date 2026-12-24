@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportKind
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportSource
@@ -28,7 +30,7 @@ data class SyncReportUiState(
     val comment: String = "",
     val sending: Boolean = false,
     /** The English message of the last failure; the sheet localizes it. */
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
     /** The report went out: the sheet closes. */
     val sent: Boolean = false,
 ) {
@@ -98,7 +100,7 @@ class SyncReportViewModel @Inject constructor(
                 _state.update { it.copy(sending = false) }
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                _state.update { it.copy(sending = false, error = error.message ?: error.toString()) }
+                _state.update { it.copy(sending = false, error = error.localizableMessage) }
             }
         }
     }

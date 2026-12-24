@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -7,7 +9,6 @@ import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.exchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpReply
-import com.rubleuskia.foreignlanguagelearner.network.http.MessageFormatter
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
@@ -21,8 +22,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
-/** A catalog failure shown as is; the message is the English key the UI localizes. */
-class BuiltinLibraryException(message: String, cause: Throwable? = null) : IOException(message, cause)
+/** A catalog failure; the UI shows [text] in the interface language. */
+class BuiltinLibraryException(
+    override val text: LocalizableMessage,
+    cause: Throwable? = null,
+) : IOException(text.toString(), cause), LocalizableFailure {
+    constructor(key: String, cause: Throwable? = null) : this(LocalizableMessage(key), cause)
+}
 
 /**
  * The built-in library: the free catalog and a signed download per book for everyone, the whole catalog and its
@@ -34,7 +40,6 @@ class BuiltinLibraryService(
     private val client: OkHttpClient = defaultClient(),
     baseUrl: String = DEFAULT_BASE_URL,
     private val authentication: AccountSession? = null,
-    private val formatter: MessageFormatter = MessageFormatter.ENGLISH,
 ) {
     /** The books and whether they are the full operator catalog rather than the free shelf. */
     data class Listing(val books: List<LibraryBook>, val full: Boolean)
@@ -113,7 +118,7 @@ class BuiltinLibraryService(
     }
 
     private fun <T> decode(reply: HttpReply, deserializer: DeserializationStrategy<T>): T {
-        if (reply.code != HTTP_OK) throw BuiltinLibraryException(formatter.format(UNAVAILABLE_WITH_STATUS, reply.code))
+        if (reply.code != HTTP_OK) throw BuiltinLibraryException(LocalizableMessage(UNAVAILABLE_WITH_STATUS, reply.code))
         return try {
             json.decodeFromString(deserializer, reply.text)
         } catch (error: IllegalArgumentException) {

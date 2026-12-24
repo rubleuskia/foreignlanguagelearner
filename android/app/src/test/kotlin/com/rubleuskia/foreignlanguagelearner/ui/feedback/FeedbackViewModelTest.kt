@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.feedback
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackDraft
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackLimitException
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackList
@@ -59,7 +60,7 @@ class FeedbackViewModelTest {
         failure = IOException("offline")
         viewModel.setText("  First ")
         viewModel.send()
-        assertEquals("offline", viewModel.state.value.error)
+        assertEquals(LocalizableMessage("offline"), viewModel.state.value.error)
         assertEquals("  First ", viewModel.state.value.text)
         viewModel.send()
         failure = null
@@ -107,7 +108,7 @@ class FeedbackViewModelTest {
         waiting = 1
         val viewModel = viewModel()
         viewModel.setText("Draft")
-        assertEquals("offline", viewModel.state.value.loadError)
+        assertEquals(LocalizableMessage("offline"), viewModel.state.value.loadError)
         assertNull("nothing was sent", viewModel.state.value.error)
         assertFalse(viewModel.state.value.loading)
         listFailure = null

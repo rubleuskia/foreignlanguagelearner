@@ -178,7 +178,7 @@ private fun FeedbackForm(state: FeedbackUiState, onText: (String) -> Unit, onSen
             Text(stringResource(R.string.send))
         }
     }
-    if (state.error != null && !(state.limitReached && state.error == FeedbackLimitException.MESSAGE)) {
+    if (state.error != null && !(state.limitReached && state.error.key == FeedbackLimitException.MESSAGE)) {
         Text(
             localizedMessage(state.error).orEmpty(),
             color = MaterialTheme.colorScheme.error,

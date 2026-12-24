@@ -4,7 +4,9 @@ import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
+import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportException
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportKind
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportSource
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +21,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.IOException
 
 /** `SyncReportSheet.send`: the kind and the trimmed, clipped comment go out; the moment is captured once. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -69,9 +70,10 @@ class SyncReportViewModelTest {
     @Test fun blankCommentIsLeftOutAndAFailureIsShown() {
         val viewModel = viewModel()
         viewModel.setComment("   ")
-        failure = IOException("The report was not sent (503). Please try again.")
+        val message = LocalizableMessage("The report was not sent (%d). Please try again.", 503)
+        failure = SyncReportException(503, message)
         viewModel.send()
-        assertEquals("The report was not sent (503). Please try again.", viewModel.state.value.error)
+        assertEquals(message, viewModel.state.value.error)
         assertFalse(viewModel.state.value.sent)
         failure = null
         viewModel.send()
