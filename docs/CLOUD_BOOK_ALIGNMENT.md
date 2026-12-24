@@ -74,7 +74,23 @@ A running job's estimate is what the model leaves after the time since its claim
 observed since the stage began takes over in proportion to the stage's progress. A waiting job is simulated: running jobs
 hold their slots until their estimate, a slot without a running job costs a 3-minute task start, and the waiting jobs ahead
 (ordered by when they entered `queued`) take the earliest free slot. SQS does not keep strict order, so the place is
-approximate. Change the coefficients there after new measurements (for example on 4 or 8 vCPU).
+approximate. Change the coefficients there when the task size changes.
+
+Larger tasks were measured on 2026-12-23 and 2026-12-24 with one book, «Sny i kamienie» (3:08:55, one mp3), on the same
+worker image, one book per task (`--parallel 1`, so the engine uses every vCPU). Costs are at the eu-north-1 Fargate
+prices ($0.0445 per vCPU-hour, $0.0049 per GB-hour):
+
+| Task | Time | × audio | Speed-up | Cost of the book |
+| --- | --- | --- | --- | --- |
+| 2 vCPU / 8 GB | ≈ 5000 s (from the model above) | 0.44 | 1× | ≈ $0.18 |
+| 4 vCPU / 8 GB | 2744 s | 0.24 | 1.8× | ≈ $0.17 |
+| 8 vCPU / 16 GB | 2113 s | 0.19 | 2.4× | ≈ $0.26 |
+| 16 vCPU / 32 GB | 2336 s | 0.21 | 2.1× | ≈ $0.56 |
+
+4 vCPU is the cheapest per book and almost halves the wait; past 8 vCPU one engine process does not get faster, because
+transcription windows and passages are processed one after another. More vCPU pay off only with parallel passages
+(`FUTURE_IMPROVEMENTS.md`). A single Fargate task has at most 16 vCPU; the project's vCPU quota (32) bounds all tasks
+together. If the task moves to 4 vCPU, `BookEstimate` needs about 0.24 × audio instead of 0.44.
 
 Aligning progress comes from the engine log: `guided.py` prints `Transcribed window i/n` and then `Aligned passage i/n` to
 stderr, the worker reads them (`AlignmentProgress`) and stores at most one new percentage every 15 s. Transcription and
