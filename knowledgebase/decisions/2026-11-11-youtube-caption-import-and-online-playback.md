@@ -1,7 +1,8 @@
 ---
 title: "YouTube caption import and online playback"
 date: 2026-11-11
-status: accepted
+status: superseded
+superseded_by: 2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md
 ---
 
 # YouTube caption import and online playback

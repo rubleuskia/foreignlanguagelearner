@@ -71,7 +71,7 @@ extension CloudAlignmentService {
     }
 }
 
-/// Asks the account backend before an own book enters the library. Replacing the files of an existing book, YouTube
+/// Asks the account backend before an own book enters the library. Replacing the files of an existing book, saved YouTube
 /// videos, the built-in free book and restoring a backup are not new books and do not come here.
 struct PersonalBookGate: Sendable {
     var signedIn: @MainActor @Sendable () async -> Bool

@@ -15,7 +15,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 - [PURCHASES.md](PURCHASES.md) — Premium as an App Store and Google Play subscription: StoreKit 2 and Play Billing in the apps, verification and notifications in the backend, stand-ins for tests and Debug builds.
 - [PARALLEL_TEXT.md](PARALLEL_TEXT.md) — parallel text modes and "Ask about the sentence" on iOS, Android and the backend (the authoritative contract).
 - [AUTO_TRANSLATION_REQUIREMENTS.md](AUTO_TRANSLATION_REQUIREMENTS.md) — the original automatic sentence translation while reading (RU); PARALLEL_TEXT.md supersedes the behaviour.
-- [YOUTUBE_IMPORT.md](YOUTUBE_IMPORT.md) — importing captioned YouTube videos through the in-app browser or the share path.
+- [YOUTUBE_IMPORT.md](YOUTUBE_IMPORT.md) — why adding YouTube videos was withdrawn, what is left, and the conditions for its return.
 - [WORD_AUDIO_TIMINGS.md](WORD_AUDIO_TIMINGS.md) — word-level phrase audio, timing sidecars and phrase-audio updates.
 - [DICTIONARY_BACKUP.md](DICTIONARY_BACKUP.md) — dictionary JSON and library-state backup formats and restoration.
 - [TRANSLATION_REQUEST_SETTINGS.md](TRANSLATION_REQUEST_SETTINGS.md) — per-request model and reasoning settings of the translation routes.

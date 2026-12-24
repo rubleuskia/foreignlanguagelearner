@@ -1,7 +1,8 @@
 ---
 title: "Android phase 10: YouTube through WebView bridges, share intents and one copy of the capture script"
 date: 2026-12-23
-status: accepted
+status: superseded
+superseded_by: 2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md
 ---
 
 # Android phase 10: YouTube through WebView bridges, share intents and one copy of the capture script

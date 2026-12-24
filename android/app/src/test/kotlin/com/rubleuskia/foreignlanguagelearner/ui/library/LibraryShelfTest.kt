@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
@@ -87,17 +86,11 @@ class LibraryShelfTest {
     }
 
     @Test
-    fun theMenuOfAVideoOffersOnlyAnUpdateOfItsSubtitles() {
-        var updates = 0
+    fun aVideoHasNoMenuToReplaceItsFiles() {
         compose.setContent {
-            ForeignLanguageLearnerTheme(darkTheme = false) { Row(book("Wideo", youtube = "abc")) { updates += 1 } }
+            ForeignLanguageLearnerTheme(darkTheme = false) { Row(book("Wideo", youtube = "abc")) }
         }
         compose.onNodeWithTag("book.resources").assertDoesNotExist()
-        compose.onNodeWithTag("youtube.actions").performClick()
-        compose.onNodeWithTag("book.resources.text").assertDoesNotExist()
-        compose.onNodeWithTag("book.resources.audio").assertDoesNotExist()
-        compose.onNodeWithTag("youtube.update-subtitles").performClick()
-        assertEquals(1, updates)
     }
 
     @Test
@@ -119,7 +112,6 @@ class LibraryShelfTest {
     private fun Row(
         item: LearningItemEntity,
         vocabulary: ReadingVocabularyState = ReadingVocabularyState(),
-        onUpdateSubtitles: () -> Unit = {},
     ) = BookRow(
         item = item,
         directory = File("missing"),
@@ -129,7 +121,6 @@ class LibraryShelfTest {
         onDelete = {},
         onRebuildVocabulary = {},
         onUpdate = {},
-        onUpdateSubtitles = onUpdateSubtitles,
         onFiles = {},
     )
 

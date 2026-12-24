@@ -70,7 +70,6 @@ fun LibraryShelf(
     onOpenBook: (LearningItemEntity) -> Unit,
     onResume: (LearningItemEntity) -> Unit,
     onUpdate: (LearningItemEntity, BookResourceAction) -> Unit,
-    onUpdateSubtitles: (LearningItemEntity) -> Unit,
     onFiles: (LearningItemEntity) -> Unit,
 ) {
     val filtered = state.filtered
@@ -126,7 +125,6 @@ fun LibraryShelf(
                 onDelete = { viewModel.requestDeletion(listOf(item)) },
                 onRebuildVocabulary = viewModel::rebuildVocabulary,
                 onUpdate = { onUpdate(item, it) },
-                onUpdateSubtitles = { onUpdateSubtitles(item) },
                 onFiles = { onFiles(item) },
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -288,7 +286,6 @@ internal fun BookRow(
     onDelete: () -> Unit,
     onRebuildVocabulary: () -> Unit,
     onUpdate: (BookResourceAction) -> Unit,
-    onUpdateSubtitles: () -> Unit,
     onFiles: () -> Unit,
 ) {
     val dismissState = rememberSwipeToDismissBoxState()
@@ -347,7 +344,7 @@ internal fun BookRow(
                         }
                     }
                 }
-                LibraryItemMenu(item, onUpdate, onUpdateSubtitles, onFiles)
+                LibraryItemMenu(item, onUpdate, onFiles)
             }
         }
     }

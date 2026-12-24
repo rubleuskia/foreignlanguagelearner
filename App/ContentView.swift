@@ -10,9 +10,6 @@ struct ContentView: View {
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
     @Query(sort: \LearningItem.createdAt, order: .reverse) private var items: [LearningItem]
     @State private var featuredReader: LearningItem?
-    @State private var showingYouTube = false
-    @State private var pendingYouTube: YouTubeImport?
-    @State private var pendingYouTubeURL: URL?
     @State private var showingBookImport = false
     @State private var showingCloudAlignment = false
     @State private var errorMessage: String?
@@ -38,8 +35,6 @@ struct ContentView: View {
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
             } while !Task.isCancelled
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { checkYouTubeInbox() } }
-        .task { checkYouTubeInbox() }
         .tint(Theme.accent)
         .task {
             do {
@@ -137,8 +132,6 @@ struct ContentView: View {
                         Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
                             .accessibilityIdentifier("library.cloud-alignment")
                         Button("Add book", systemImage: "book") { showingBookImport = true }
-                        Button("YouTube video", systemImage: "play.rectangle") { pendingYouTube = nil; pendingYouTubeURL = nil; showingYouTube = true }
-                            .accessibilityIdentifier("library.youtube")
                     } label: { Label("Add material", systemImage: "plus") }
                         .accessibilityIdentifier("library.add-menu")
                 }
@@ -147,18 +140,7 @@ struct ContentView: View {
             .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
             .sheet(isPresented: $showingBookImport) { BookImportView() }
             .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
-            .sheet(isPresented: $showingYouTube) { YouTubeImportView() }
-            .sheet(item: $pendingYouTube) { value in YouTubeImportView(incoming: value, inboxURL: pendingYouTubeURL) }
         }
-    }
-
-    private func checkYouTubeInbox() {
-        guard !showingYouTube, pendingYouTube == nil, !showingBookImport, !showingCloudAlignment else { return }
-        do {
-            if let (url, payload) = try YouTubeInbox.pending().first {
-                pendingYouTubeURL = url; pendingYouTube = payload
-            }
-        } catch { errorMessage = error.localizedDescription }
     }
 
     @ViewBuilder private func reader(for item: LearningItem) -> some View {

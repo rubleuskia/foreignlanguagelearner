@@ -161,8 +161,8 @@ struct TranscriptDocument: Sendable {
     var isYouTube: Bool { youtubeVideoID != nil }
     var youtubeURL: URL? {
         guard let youtubeVideoID,
-              YouTubeImport.videoID(from: "https://www.youtube.com/watch?v=\(youtubeVideoID)") == youtubeVideoID else { return nil }
-        if let youtubeSourceURL, YouTubeImport.videoID(from: youtubeSourceURL) == youtubeVideoID {
+              YouTubeLink.videoID(from: "https://www.youtube.com/watch?v=\(youtubeVideoID)") == youtubeVideoID else { return nil }
+        if let youtubeSourceURL, YouTubeLink.videoID(from: youtubeSourceURL) == youtubeVideoID {
             return URL(string: youtubeSourceURL)
         }
         return URL(string: "https://www.youtube.com/watch?v=\(youtubeVideoID)")

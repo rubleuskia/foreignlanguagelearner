@@ -23,7 +23,6 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -73,8 +71,6 @@ import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpScreen
-import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeImportScreen
-import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeIncomingLinkViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeReaderScreen
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
@@ -173,11 +169,7 @@ object Route {
     @Serializable
     data object Listening
 
-    /** The YouTube import: a shared or pasted [url], or the subtitle replacement of [replacingItemID]. */
-    @Serializable
-    data class YouTubeImport(val url: String? = null, val replacingItemID: String? = null)
-
-    /** The YouTube reader: the iframe player over the item's captured transcript. */
+    /** The reader of a saved YouTube video: the iframe player over the item's transcript. */
     @Serializable
     data class YouTubeReader(val itemID: String)
 
@@ -188,7 +180,7 @@ object Route {
     @Serializable
     data object TranslationHelp
 
-    /** `ReaderView.swift`: a captured video opens the YouTube reader, every other item the book reader. */
+    /** `ReaderView.swift`: a saved video opens the YouTube reader, every other item the book reader. */
     fun reader(item: LearningItemEntity): Any =
         if (item.youtubeVideoID != null) YouTubeReader(item.id.toString()) else Reader(item.id.toString())
 }
@@ -212,7 +204,6 @@ private val screenTitles: Map<KClass<*>, Int> = mapOf(
     Route.PhraseAudioEditor::class to R.string.edit_audio,
     Route.Practice::class to R.string.repeat_phrases,
     Route.Listening::class to R.string.listening_practice,
-    Route.YouTubeImport::class to R.string.import_youtube,
     Route.CatalogGenre::class to R.string.catalog,
     Route.CatalogBook::class to R.string.catalog,
     Route.CatalogRequests::class to R.string.import_requests,
@@ -222,15 +213,14 @@ private val screenTitles: Map<KClass<*>, Int> = mapOf(
 )
 
 /**
- * Screens pushed over the tabs on iOS with the tab bar hidden: the reader, a practice round, listening practice
- * and the YouTube import. The bar (or rail) would only take space from the text and the cards.
+ * Screens pushed over the tabs on iOS with the tab bar hidden: the reader, a practice round and listening
+ * practice. The bar (or rail) would only take space from the text and the cards.
  */
 private val immersiveRoutes = listOf(
     Route.Reader::class,
     Route.YouTubeReader::class,
     Route.Practice::class,
     Route.Listening::class,
-    Route.YouTubeImport::class,
 )
 
 private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenChrome = when {
@@ -238,10 +228,6 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     destination == null -> ScreenChrome(R.string.library, isTab = true)
     else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
 }
-
-/** A shared video takes the place of the one an open import shows: that screen reads its link only once. */
-internal fun NavController.openYouTubeImport(url: String) =
-    navigate(Route.YouTubeImport(url = url)) { popUpTo<Route.YouTubeImport> { inclusive = true } }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -267,14 +253,6 @@ fun AppShell() {
         destination?.hasRoute(Route.Reader::class) == true ||
         destination?.hasRoute(Route.YouTubeReader::class) == true
     val immersive = immersiveRoutes.any { destination?.hasRoute(it) == true }
-    // A YouTube link shared to the app opens the import screen on it (plan 4.2).
-    val incomingLinks = hiltViewModel<YouTubeIncomingLinkViewModel>().links
-    val incomingLink by incomingLinks.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(incomingLink) {
-        val url = incomingLink ?: return@LaunchedEffect
-        incomingLinks.clear()
-        navController.openYouTubeImport(url)
-    }
 
     NavigationSuiteScaffold(
         layoutType = if (immersive) {
@@ -367,7 +345,6 @@ fun AppShell() {
                 composable<Route.Practice> { LearningSessionScreen(navController) }
                 composable<Route.Listening> { ListeningPracticeScreen(navController) }
                 composable<Route.Reader> { ReaderScreen(navController) }
-                composable<Route.YouTubeImport> { YouTubeImportScreen(navController) }
                 composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }
                 composable<Route.CatalogGenre> {
                     CatalogGenreScreen(

@@ -22,26 +22,6 @@
 			<string>%d rozdziału</string>
 		</dict>
 	</dict>
-	<key>%d subtitle segments</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d fragmenty napisów</string>
-			<key>many</key>
-			<string>%d fragmentów napisów</string>
-			<key>one</key>
-			<string>%d fragment napisów</string>
-			<key>other</key>
-			<string>%d fragmentu napisów</string>
-		</dict>
-	</dict>
 	<key>%d unique words</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

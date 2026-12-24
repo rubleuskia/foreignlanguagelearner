@@ -18,22 +18,6 @@
 			<string>%d chapters</string>
 		</dict>
 	</dict>
-	<key>%d subtitle segments</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d subtitle segment</string>
-			<key>other</key>
-			<string>%d subtitle segments</string>
-		</dict>
-	</dict>
 	<key>%d unique words</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

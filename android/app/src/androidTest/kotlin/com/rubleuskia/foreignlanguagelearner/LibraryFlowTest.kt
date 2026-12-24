@@ -93,12 +93,12 @@ class LibraryFlowTest {
     }
 
     @Test
-    fun addMenuOffersAudioAndTextAddBookAndYouTubeAndTheWizardLeadsToTheLegacyImport() {
+    fun addMenuOffersAudioAndTextAndAddBookAndTheWizardLeadsToTheLegacyImport() {
         scenario = UiTestLaunch.launch()
         compose.awaitText("Your library is empty")
         compose.awaitTag("library.add-menu").performClick()
         compose.awaitTag("library.cloud-alignment").assertExists()
-        compose.awaitTag("library.youtube").assertExists()
+        compose.assertNoTag("library.youtube")
         compose.assertNoTag("library.add-material")
         compose.awaitTag("library.add-book").performClick()
         compose.awaitTag("import.source.aligned").assertExists()

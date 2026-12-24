@@ -1,6 +1,6 @@
 import Foundation
 
-/// The interface languages and the texts in them, for the app and for its share extension.
+/// The interface languages and the texts in them; `AppLanguage.swift` adds the chosen one.
 enum AppLanguage {
     static let key = "interface.language.v1"
     static let supported = ["ru", "en", "pl"]
@@ -22,12 +22,5 @@ enum AppLanguage {
 
     static func format(_ key: String, language: String, arguments: [CVarArg]) -> String {
         String(format: text(key, language: language), locale: Locale(identifier: language), arguments: arguments)
-    }
-
-    /// The language chosen in the app. The share extension is another process and cannot read the app's own settings,
-    /// so the app keeps a copy in the storage they share.
-    static var sharedWithExtension: String? {
-        get { UserDefaults(suiteName: YouTubeInbox.group)?.string(forKey: key) }
-        set { UserDefaults(suiteName: YouTubeInbox.group)?.set(newValue, forKey: key) }
     }
 }

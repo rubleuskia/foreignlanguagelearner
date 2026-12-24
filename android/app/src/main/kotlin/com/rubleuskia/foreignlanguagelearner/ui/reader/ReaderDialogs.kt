@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPicker
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.syncreport.SyncReportSheet
 
 /**
@@ -77,7 +78,7 @@ internal fun ReaderDialogs(state: ReaderUiState, viewModel: ReaderViewModel) {
             },
         )
     }
-    state.playback.errorMessage?.let { message ->
+    localizedMessage(state.playback.error)?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::stopPlayback,
             title = { Text(stringResource(R.string.playback_error)) },

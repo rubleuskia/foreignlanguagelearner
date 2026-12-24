@@ -8,7 +8,7 @@
 -dontwarn org.tukaani.xz.**
 -dontwarn org.brotli.dec.**
 
-# The YouTube player and capture pages call these through addJavascriptInterface; R8 must keep the names.
+# The YouTube player page calls these through addJavascriptInterface; R8 must keep the names.
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }

@@ -38,7 +38,6 @@ private final class InterfaceLanguagePreference: Observable, Sendable {
     private init() {
         let value = UserDefaults.standard.string(forKey: AppLanguage.key)
         announced = OSAllocatedUnfairLock(initialState: value)
-        AppLanguage.sharedWithExtension = value
         // Delivered on the main thread, where views redraw. The object lives as long as the app, so nothing unsubscribes.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.announceChange()
@@ -52,7 +51,6 @@ private final class InterfaceLanguagePreference: Observable, Sendable {
             return last != value
         }
         guard changed else { return }
-        AppLanguage.sharedWithExtension = value
         registrar.withMutation(of: self, keyPath: \.stored) {}
     }
 }

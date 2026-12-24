@@ -22,7 +22,7 @@ gets it from the backend and recognizes the plans by their billing period (`P1M`
 Console without a release.
 
 Both apps stop a learner without a place before choosing files and ask the backend for one before an own book is added. Replacing files of a
-book, YouTube videos, the built-in book and restoring a backup take no place.
+book, the built-in book and restoring a backup take no place.
 
 ## App Store flow
 

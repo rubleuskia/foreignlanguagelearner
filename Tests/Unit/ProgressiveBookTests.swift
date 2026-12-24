@@ -198,7 +198,7 @@ final class ProgressiveBookTests: XCTestCase {
             _ = try audio(in: stage)
             XCTAssertThrowsError(try BookResourceUpdateService.apply(try prepared(in: stage, tracks: [track]), to: item,
                 action: action, expectedRevision: "", context: context), "\(action)") {
-                XCTAssertEqual($0.localizedDescription, "A YouTube video has its own subtitles. Use “Update subtitles” in its menu.")
+                XCTAssertEqual($0.localizedDescription, "The text and audio of a YouTube video cannot be replaced.")
             }
             XCTAssertEqual(item.transcriptFilename, "original.txt")
             XCTAssertEqual(item.segments.map(\.text), ["Old text"])

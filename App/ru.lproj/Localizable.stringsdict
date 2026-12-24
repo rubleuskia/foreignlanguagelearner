@@ -22,26 +22,6 @@
 			<string>%d главы</string>
 		</dict>
 	</dict>
-	<key>%d subtitle segments</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@count@</string>
-		<key>count</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>few</key>
-			<string>%d фрагмента субтитров</string>
-			<key>many</key>
-			<string>%d фрагментов субтитров</string>
-			<key>one</key>
-			<string>%d фрагмент субтитров</string>
-			<key>other</key>
-			<string>%d фрагмента субтитров</string>
-		</dict>
-	</dict>
 	<key>%d unique words</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

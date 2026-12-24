@@ -109,17 +109,14 @@ final class InterfaceLanguageTests: XCTestCase {
         return regex.matches(in: text, range: range).compactMap { Range($0.range, in: text).map { String(text[$0]) } }.sorted()
     }
 
-    /// R2-PAR-10: "1 сегментов субтитров" and "1 уникальных слов" came from a single format for every number.
-    func testSubtitleAndWordCountsUseThePluralForm() {
+    /// R2-PAR-10: "1 уникальных слов" came from a single format for every number.
+    func testWordCountsUseThePluralForm() {
         let stored = UserDefaults.standard.string(forKey: AppLanguage.key)
         defer { UserDefaults.standard.set(stored, forKey: AppLanguage.key) }
         let expected: [String: [String: [Int: String]]] = [
-            "en": ["%d subtitle segments": [1: "1 subtitle segment", 2: "2 subtitle segments"],
-                   "%d unique words": [1: "1 unique word", 2: "2 unique words"]],
-            "ru": ["%d subtitle segments": [1: "1 фрагмент субтитров", 3: "3 фрагмента субтитров", 5: "5 фрагментов субтитров"],
-                   "%d unique words": [1: "1 уникальное слово", 3: "3 уникальных слова", 5: "5 уникальных слов"]],
-            "pl": ["%d subtitle segments": [1: "1 fragment napisów", 3: "3 fragmenty napisów", 5: "5 fragmentów napisów"],
-                   "%d unique words": [1: "1 unikalne słowo", 3: "3 unikalne słowa", 5: "5 unikalnych słów"]],
+            "en": ["%d unique words": [1: "1 unique word", 2: "2 unique words"]],
+            "ru": ["%d unique words": [1: "1 уникальное слово", 3: "3 уникальных слова", 5: "5 уникальных слов"]],
+            "pl": ["%d unique words": [1: "1 unikalne słowo", 3: "3 unikalne słowa", 5: "5 unikalnych słów"]],
         ]
         for (language, formats) in expected {
             UserDefaults.standard.set(language, forKey: AppLanguage.key)

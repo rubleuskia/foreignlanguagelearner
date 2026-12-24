@@ -511,7 +511,7 @@
 "Choose a synchronized book package with the same audio tracks in the same order." = "Выберите пакет с синхронизацией, в котором те же аудиодорожки в том же порядке.";
 "The package text differs from this book. Replace the text separately before adding synchronization." = "Текст пакета отличается от текста книги. Сначала отдельно замените текст, затем добавьте синхронизацию.";
 "Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Аудио «%@» отличается. Выберите пакет, созданный из текущих записей в показанном порядке.";
-"A YouTube video has its own subtitles. Use “Update subtitles” in its menu." = "У видео YouTube свои субтитры. Выберите «Обновить субтитры» в его меню.";
+"The text and audio of a YouTube video cannot be replaced." = "Текст и аудио видео YouTube заменить нельзя.";
 "A recovered library record is missing its resource update %@." = "Для восстановленной книги не найдены файлы обновления %@.";
 "A recovered library record is missing its book files. Keep the database for repair." = "У восстановленной книги не найдены файлы. Не удаляйте данные приложения, чтобы её можно было восстановить.";
 "Choose a TXT file." = "Выберите файл TXT.";
@@ -710,35 +710,12 @@
 
 
 "Sign in" = "Войти";
-"YouTube video" = "Видео YouTube";
 "YouTube" = "YouTube";
-"Import YouTube" = "Импорт из YouTube";
-"Paste YouTube link" = "Вставьте ссылку YouTube";
-"Open video" = "Открыть видео";
-"Open YouTube" = "Открыть YouTube";
 "Open on YouTube" = "Открыть на YouTube";
 "YouTube actions" = "Действия с YouTube";
-"Update subtitles" = "Обновить субтитры";
-"Replace subtitles" = "Заменить субтитры";
-"Captured subtitles: %@" = "Полученные субтитры: %@";
-"Choose different subtitles" = "Выбрать другие субтитры";
-"Choose different subtitles to change their language." = "Выберите другие субтитры, чтобы изменить их язык.";
-"To change the language, choose subtitles in the YouTube player and capture again." = "Чтобы изменить язык, выберите субтитры в плеере YouTube и получите их заново.";
-"This subtitle language is not supported. Choose another subtitle language in YouTube." = "Этот язык субтитров не поддерживается. Выберите другой язык в YouTube.";
-"Open the original YouTube video to replace its subtitles." = "Для замены субтитров откройте исходное видео YouTube.";
 "Tap Play in the video to continue from your saved position." = "Нажмите кнопку воспроизведения в видео, чтобы продолжить с сохранённого места.";
-"Get subtitles" = "Получить субтитры";
 "Add to library" = "Добавить в библиотеку";
 "YouTube · Synchronized" = "YouTube · Синхронизировано";
-"The video streams from YouTube. The transcript is saved on this device. Internet is required to watch." = "Видео воспроизводится с YouTube. Текст сохраняется на этом устройстве. Для просмотра нужен интернет.";
-"You can also open a video in Safari, enable subtitles, and share it to Language Learner." = "Также можно открыть видео в Safari, включить субтитры и выбрать Language Learner в меню «Поделиться».";
-"Play the video and enable subtitles in the desired language, then tap Get subtitles." = "Запустите видео, включите субтитры на нужном языке и нажмите «Получить субтитры».";
-"Enter a valid HTTPS YouTube video link." = "Введите корректную HTTPS-ссылку на видео YouTube.";
-"Play the video, enable subtitles in the desired language, then try again." = "Запустите видео, включите субтитры на нужном языке и повторите попытку.";
-"This video has no available subtitles, or is a live video. Choose a recorded video with subtitles." = "У видео нет доступных субтитров или это прямая трансляция. Выберите записанное видео с субтитрами.";
-"YouTube did not return subtitles. Enable subtitles and try again." = "YouTube не вернул субтитры. Включите их и повторите попытку.";
-"No timed subtitles were found. Enable subtitles and try again." = "Субтитры с таймкодами не найдены. Включите их и повторите попытку.";
-"Could not load subtitles. Play the video, enable subtitles, then try again." = "Не удалось загрузить субтитры. Запустите видео, включите субтитры и повторите попытку.";
 "Choose a supported source language before saving this transcript." = "Выберите поддерживаемый язык перед сохранением текста.";
 
 /* Cloud book alignment */
@@ -1095,7 +1072,7 @@
 "Catalog books" = "Книги из каталога";
 "Own books" = "Личные книги";
 "3 catalog books and 3 own books, for all time. Books you delete still count." = "3 книги из каталога и 3 личные книги за всё время. Удалённые книги тоже считаются.";
-"The reader, dictionary, practice, YouTube videos and on-device translation have no limits." = "Чтение, словарь, повторение, видео с YouTube и перевод на устройстве — без ограничений.";
+"The reader, dictionary, practice and on-device translation have no limits." = "Чтение, словарь, повторение и перевод на устройстве не ограничены.";
 "Free" = "Бесплатно";
 "Premium is not on sale yet. Books already in your library stay available." = "Premium пока не продаётся. Книги, которые уже есть в библиотеке, остаются доступны.";
 "Premium and free books" = "Premium и бесплатные книги";
@@ -1179,7 +1156,6 @@
 "Update translations only" = "Только обновить переводы";
 "Unchanged" = "Без изменений";
 "Skipped" = "Пропущено";
-"%d subtitle segments" = "%d фрагмента субтитров";
 "%@ seconds" = "%@ с";
 // Messages the Android app shares with the iOS one (2026-12-24): network failures, file checks of the cloud alignment, the dictionary import preview.
 "No network connection. Check the connection and try again." = "Нет подключения к сети. Проверьте соединение и попробуйте снова.";
@@ -1249,16 +1225,6 @@
 "The message is too long: %d of %d characters." = "Сообщение слишком длинное: %d из %d символов.";
 "The message was not sent (%d). Please try again." = "Сообщение не отправлено (%d). Попробуйте ещё раз.";
 "Your messages could not be loaded (%d). Please try again." = "Не удалось загрузить ваши сообщения (%d). Попробуйте ещё раз.";
-"Loading YouTube subtitles…" = "Загружаем субтитры YouTube…";
-"Open the YouTube video in Safari, enable subtitles, then use Safari’s Share button. You can also paste the video link in Language Learner." = "Откройте видео YouTube в Safari, включите субтитры и нажмите «Поделиться». Можно также вставить ссылку на видео в Language Learner.";
-"Safari import requires the signed app with shared storage. In this build, paste the video link in Language Learner." = "В этой сборке нельзя добавить видео из Safari. Вставьте ссылку на видео в Language Learner.";
-"Save this video to Language Learner?" = "Сохранить это видео в Language Learner?";
-"Save to Language Learner" = "Сохранить в Language Learner";
-"Saved. Open Language Learner to review and add the video to your library." = "Сохранено. Откройте Language Learner, чтобы проверить видео и добавить его в библиотеку.";
-"The YouTube subtitles are invalid or exceed the supported limits." = "Субтитры YouTube повреждены или слишком большие.";
-"Play the video in Safari, enable subtitles in the desired language, then share the page again." = "Запустите видео в Safari, включите субтитры на нужном языке и поделитесь страницей ещё раз.";
-"Open the video on youtube.com in Safari." = "Откройте видео на youtube.com в Safari.";
-"The subtitle address is not supported." = "Адрес субтитров не поддерживается.";
 "Could not mark chapter read: %@" = "Не удалось отметить главу прочитанной: %@";
 "Could not count words: %@" = "Не удалось посчитать слова: %@";
 "Could not open %@." = "Не удалось открыть «%@».";

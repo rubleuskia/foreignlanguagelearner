@@ -31,6 +31,7 @@ superseded_by: <file name>     # optional
 ## Index (newest first)
 
 - 2026-12-24 — [Every date in a backup or dictionary file is rounded to the nearest millisecond on both platforms](decisions/2026-12-24-backup-dates-are-rounded-to-the-millisecond.md)
+- 2026-12-24 — [YouTube import is withdrawn until learners bring their own subtitles](decisions/2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md)
 - 2026-12-24 — [Deleting an account removes the sign-in last and keeps the used limits under a hash](decisions/2026-12-24-deleting-an-account-removes-the-sign-in-last-and-keeps-the-used-limits.md)
 - 2026-12-24 — [CI compiles the iOS device Release only for iOS changes](decisions/2026-12-24-ios-device-release-is-compiled-only-for-ios-changes.md)
 - 2026-12-24 — [Feedback has its own table, is answered from Cloud Control, and three messages may wait at once](decisions/2026-12-24-feedback-is-answered-in-cloud-control-and-limited-by-a-transactional-set.md)
@@ -46,7 +47,7 @@ superseded_by: <file name>     # optional
 - 2026-12-23 — [Android release pipeline: upload key with a debug fallback, run number as versionCode, testing tracks only](decisions/2026-12-23-android-release-pipeline-upload-key-with-a-debug-fallback-run.md)
 - 2026-12-23 — [Android practice rounds: the start sheet as a page, a Leave/Stay dialog on Back, the answer in one Room transaction](decisions/2026-12-23-android-practice-rounds-the-start-sheet-as-a-page-a-leave-stay.md)
 - 2026-12-23 — [Android phase 9: the catalog and cloud alignment models live in `app`, results are imported without the wizard](decisions/2026-12-23-android-phase-9-the-catalog-and-cloud-alignment-models-live.md)
-- 2026-12-23 — [Android phase 10: YouTube through WebView bridges, share intents and one copy of the capture script](decisions/2026-12-23-android-phase-10-youtube-through-webview-bridges-share-intents.md)
+- 2026-12-23 — [Android phase 10: YouTube through WebView bridges, share intents and one copy of the capture script](decisions/2026-12-23-android-phase-10-youtube-through-webview-bridges-share-intents.md) — superseded by the 2026-12-24 withdrawal
 - 2026-12-23 — [Android phase 3/4: the reader screen is composed around two seams, dictionary and activity](decisions/2026-12-23-android-phase-3-4-the-reader-screen-is-composed-around-two.md)
 - 2026-12-23 — [Android on-device translation: ML Kit instead of Apple Translation, explicit Wi-Fi-only model downloads](decisions/2026-12-23-android-on-device-translation-ml-kit-instead-of-apple.md)
 - 2026-12-23 — [Android phase 8: profiles switch through the Hilt profile scope and the guest moves, never merges](decisions/2026-12-23-android-phase-8-profiles-switch-through-the-hilt-profile-scope.md)
@@ -112,7 +113,7 @@ superseded_by: <file name>     # optional
 - 2026-11-17 — [Pre-release compatibility policy](decisions/2026-11-17-pre-release-compatibility-policy.md)
 - 2026-11-17 — [Benchmark evidence moves out of manual deployment gates](decisions/2026-11-17-benchmark-evidence-moves-out-of-manual-deployment-gates.md)
 - 2026-11-17 — [One client download boundary for book archives](decisions/2026-11-17-one-client-download-boundary-for-book-archives.md)
-- 2026-11-16 — [YouTube source actions, artwork and resume](decisions/2026-11-16-youtube-source-actions-artwork-and-resume.md)
+- 2026-11-16 — [YouTube source actions, artwork and resume](decisions/2026-11-16-youtube-source-actions-artwork-and-resume.md) — superseded by the 2026-12-24 withdrawal
 - 2026-11-16 — [Shared Wolne Lektury catalog and chapter imports](decisions/2026-11-16-shared-wolne-lektury-catalog-and-chapter-imports.md)
 - 2026-11-16 — [Shared provider catalog and chapter-preserving imports](decisions/2026-11-16-shared-provider-catalog-and-chapter-preserving-imports.md)
 - 2026-11-16 — [Practice entry after adding Catalog](decisions/2026-11-16-practice-entry-after-adding-catalog.md)
@@ -124,7 +125,7 @@ superseded_by: <file name>     # optional
 - 2026-11-13 — [Curated library identity and metadata](decisions/2026-11-13-curated-library-identity-and-metadata.md)
 - 2026-11-13 — [Durable queue-only cloud book alignment](decisions/2026-11-13-durable-queue-only-cloud-book-alignment.md)
 - 2026-11-13 — [Explicit per-request inference settings and honest route labels](decisions/2026-11-13-explicit-per-request-inference-settings-and-honest-route-labels.md)
-- 2026-11-11 — [YouTube caption import and online playback](decisions/2026-11-11-youtube-caption-import-and-online-playback.md)
+- 2026-11-11 — [YouTube caption import and online playback](decisions/2026-11-11-youtube-caption-import-and-online-playback.md) — superseded by the 2026-12-24 withdrawal
 - 2026-11-11 — [Native renewable operator session for the library](decisions/2026-11-11-native-renewable-operator-session-for-the-library.md)
 - 2026-11-11 — [OpenAI replaces Bedrock for private inference](decisions/2026-11-11-openai-replaces-bedrock-for-private-inference.md)
 - 2026-11-11 — [Curated library uses the private operator boundary](decisions/2026-11-11-curated-library-uses-the-private-operator-boundary.md)

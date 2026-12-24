@@ -37,7 +37,7 @@ struct PremiumView: View {
                 Text(AppLanguage.text("3 catalog books and 3 own books, for all time. Books you delete still count."))
                 Text(AppLanguage.text("100 contextual translations, explanations and questions, for all time."))
                 Text(AppLanguage.text("Own books with audio and text are synchronized for you."))
-                Text(AppLanguage.text("The reader, dictionary, practice, YouTube videos and on-device translation have no limits."))
+                Text(AppLanguage.text("The reader, dictionary, practice and on-device translation have no limits."))
             } header: { Text(AppLanguage.text("Free")) }
         }.themeRows() }
         .nativeForm()

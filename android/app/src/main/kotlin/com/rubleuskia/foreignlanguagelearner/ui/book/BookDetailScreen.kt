@@ -137,9 +137,6 @@ private fun BookDetailContent(
                             Route.ImportWizard(itemID = item.id.toString(), action = it.raw),
                         )
                     },
-                    onUpdateSubtitles = {
-                        navController.navigate(Route.YouTubeImport(replacingItemID = item.id.toString()))
-                    },
                     onFiles = { navController.navigate(Route.BookFiles(item.id.toString())) },
                 )
             }

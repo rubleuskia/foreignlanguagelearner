@@ -33,6 +33,13 @@ class ImportMessagesTest {
     }
 
     @Test
+    fun aChapterThatDoesNotOpenIsNamedInTheInterfaceLanguage() {
+        val failure = LocalizableMessage("Could not open %@.", "Rozdział I")
+        assertEquals("Не удалось открыть «Rozdział I».", Localize.message(context("ru"), failure))
+        assertEquals("Nie udało się otworzyć „Rozdział I”.", Localize.message(context("pl"), failure))
+    }
+
+    @Test
     fun everyMessageOfAnImportHasATranslation() {
         val keys = listOf("../core/src/main/kotlin", "../data/src/main/kotlin").flatMap { root ->
             File(root).walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
@@ -54,11 +61,8 @@ class ImportMessagesTest {
     fun countsUseThePluralFormOfTheInterfaceLanguage() {
         val russian = context("ru").resources
         val polish = context("pl").resources
-        assertEquals("1 фрагмент субтитров", russian.getQuantityString(R.plurals.d_subtitle_segments, 1, 1))
-        assertEquals("3 фрагмента субтитров", russian.getQuantityString(R.plurals.d_subtitle_segments, 3, 3))
         assertEquals("5 уникальных слов", russian.getQuantityString(R.plurals.d_unique_words, 5, 5))
         assertEquals("21 уникальное слово", russian.getQuantityString(R.plurals.d_unique_words, 21, 21))
-        assertEquals("1 fragment napisów", polish.getQuantityString(R.plurals.d_subtitle_segments, 1, 1))
         assertEquals("3 unikalne słowa", polish.getQuantityString(R.plurals.d_unique_words, 3, 3))
         assertEquals("5 unikalnych słów", polish.getQuantityString(R.plurals.d_unique_words, 5, 5))
     }
