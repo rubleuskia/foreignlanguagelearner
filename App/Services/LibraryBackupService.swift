@@ -36,6 +36,8 @@ struct LibraryBackupDocument: Codable {
         let id: String
         var lastPosition: Double
         let isCompleted: Bool
+        /// The place in the chapter's text left away from the audio; absent while the text followed the audio.
+        var readingCharacterOffset: Int? = nil
     }
     struct Settings: Codable {
         var interfaceLanguage: String? = nil
@@ -154,7 +156,8 @@ enum LibraryBackupError: LocalizedError {
                 lastPosition: item.lastPosition, lastTrackID: item.lastTrackID,
                 isCompleted: item.isBookCompleted, migrationVersion: item.readingVocabularyMigrationVersion,
                 parts: item.parts, tracks: item.tracks.map {
-                    .init(id: $0.id, lastPosition: $0.lastPosition, isCompleted: $0.isCompleted)
+                    .init(id: $0.id, lastPosition: $0.lastPosition, isCompleted: $0.isCompleted,
+                          readingCharacterOffset: $0.readingCharacterOffset)
                 }, readingCharacterOffset: item.readingCharacterOffset,
                 sourceLanguageLockedByHistory: item.sourceLanguageLockedByHistory,
                 lastPlayedAt: item.lastPlayedAt, bundledCoverName: item.bundledCoverName,
@@ -248,7 +251,8 @@ enum LibraryBackupError: LocalizedError {
                   (0...1).contains(book.migrationVersion),
                   Set(book.tracks.map(\.id)).count == book.tracks.count,
                   book.lastTrackID == nil || book.tracks.contains(where: { $0.id == book.lastTrackID }),
-                  book.tracks.allSatisfy({ !$0.id.isEmpty && $0.lastPosition.isFinite && $0.lastPosition >= 0 }),
+                  book.tracks.allSatisfy({ !$0.id.isEmpty && $0.lastPosition.isFinite && $0.lastPosition >= 0
+                      && ($0.readingCharacterOffset ?? 0) >= 0 }),
                   Set(book.parts.map(\.id)).count == book.parts.count,
                   book.parts.allSatisfy({ $0.start.isFinite && $0.end.isFinite && $0.start >= 0 && $0.end > $0.start
                       && $0.lastPosition.isFinite && $0.lastPosition >= $0.start && $0.lastPosition <= $0.end }) else {
@@ -398,6 +402,8 @@ enum LibraryBackupError: LocalizedError {
                         var value = track
                         if let saved = book.tracks.first(where: { $0.id == track.id }) {
                             value.lastPosition = saved.lastPosition; value.isCompleted = saved.isCompleted
+                            // Together with the audio, also when the file has no place: the text followed the audio then.
+                            value.readingCharacterOffset = saved.readingCharacterOffset
                         }
                         return value
                     }
