@@ -54,6 +54,14 @@ import SwiftData
             }.joined(separator: "\n")
             try subtitles.write(to: directory.appending(path: "one.srt"), atomically: true, encoding: .utf8)
         }
+        if ProcessInfo.processInfo.arguments.contains("--long-audio-fixture") {
+            // Five minutes, so a book started by a test is still playing at its end.
+            let minutes = try AVAudioFile(forWriting: directory.appending(path: "long.wav"), settings: format.settings)
+            for _ in 0..<15 { try minutes.write(from: buffer) }
+            item.tracks[0].mediaFilename = "long.wav"
+            item.tracks[0].duration = 300
+            item.duration = 320
+        }
         if ProcessInfo.processInfo.arguments.contains("--punctuation-pages-fixture") {
             let text = "Leon począł biegać po pokoju i trząść rękoma. — Co za lód w tych sercach!... co za chłód!... co za upodlenie!... — wołał — jeżeli nawet taki człowiek jak ty jeszcze nie ufa. Więc przypomnij sobie, coś już zrobił w tak krótkim czasie: tyle umiesz, że mógłbyś dzisiaj zdawać egzamin... — Co ja tam zrobię!... — westchnął Stach."
             try "1\n00:00:00,000 --> 00:00:20,000\n\(text)\n".write(
@@ -64,10 +72,11 @@ import SwiftData
         if ProcessInfo.processInfo.arguments.contains("--legacy-reader-fixture") {
             item.tracks = []
             item.lastTrackID = nil
-            item.mediaFilename = "media.wav"
-            item.duration = 20
+            let long = ProcessInfo.processInfo.arguments.contains("--long-audio-fixture")
+            item.mediaFilename = long ? "long.wav" : "media.wav"
+            item.duration = long ? 300 : 20
             item.segments = [.init(start: 0, end: 20, text: "Kot i kot.")]
-            item.parts = [.init(start: 0, end: 20)]
+            item.parts = [.init(start: 0, end: item.duration)]
         }
         if ProcessInfo.processInfo.arguments.contains("--youtube-fixture") {
             item.tracks = []
@@ -87,6 +96,8 @@ import SwiftData
             }
             try words.joined(separator: " ").write(to: directory.appending(path: "text.txt"), atomically: true, encoding: .utf8)
         }
+        // The book was opened before, so the tests enter it through "Continue reading".
+        if !item.isYouTube, !ProcessInfo.processInfo.arguments.contains("--never-opened-fixture") { item.lastPlayedAt = .now }
         item.readingVocabularyMigrationVersion = 1
         context.insert(item)
         if ProcessInfo.processInfo.arguments.contains("--audio-boundary-fixture") {

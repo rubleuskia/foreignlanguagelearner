@@ -107,7 +107,7 @@ struct ContentView: View {
                 if items.isEmpty {
                     emptyLibrary
                 } else {
-                    BookLibraryShelf(items: items, recent: continueReadingItem,
+                    BookLibraryShelf(items: items, recent: LearningItem.continueReading(in: items),
                                      resume: { featuredReader = $0 }, delete: deleteItems)
                 }
             }
@@ -143,14 +143,6 @@ struct ContentView: View {
             .sheet(isPresented: $showingBookImport) { BookImportView() }
             .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
         }
-    }
-
-    /// The unfinished book opened last; if none was opened yet, the newest one with a place to continue from.
-    private var continueReadingItem: LearningItem? {
-        let unfinished = items.filter { !$0.isBookCompleted }
-        return unfinished.filter { $0.lastPlayedAt != nil }
-            .max { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) }
-            ?? unfinished.first { $0.lastPosition > 0 || $0.lastTrackID != nil || $0.readingCharacterOffset > 0 }
     }
 
     private var vocabularyIndexIdentity: String {
