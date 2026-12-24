@@ -24,6 +24,8 @@ final class CloudAlignmentFlowTests: XCTestCase {
         field.typeText("Alignment draft persistence")
         app.buttons["Done"].tap()
         app.buttons["library.add-menu"].tap()
+        XCTAssertTrue(app.buttons["library.cloud-alignment"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["library.youtube"].exists, "Adding YouTube videos is withdrawn")
         app.buttons["library.cloud-alignment"].tap()
         XCTAssertEqual(app.textFields["alignment.title"].value as? String, "Alignment draft persistence")
         app.terminate()

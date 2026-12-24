@@ -131,7 +131,6 @@ private struct BookLibraryShelfContent: View {
     @State private var sortByTitle = false
     @State private var selectedBook: LearningItem?
     @State private var resourceUpdate: BookResourceRequest?
-    @State private var subtitleUpdate: LearningItem?
 
     private var filtered: [LearningItem] {
         let values = items.filter { item in
@@ -192,7 +191,7 @@ private struct BookLibraryShelfContent: View {
                             }.padding(.vertical, 8)
                         }.accessibilityIdentifier("library.book.\(item.id)")
                         if item.isYouTube {
-                            YouTubeResourceMenu(item: item, present: { subtitleUpdate = item }).buttonStyle(.borderless)
+                            YouTubeResourceMenu(item: item).buttonStyle(.borderless)
                         } else {
                             BookResourceMenu(item: item, present: { resourceUpdate = BookResourceRequest(item: item, action: $0) })
                                 .buttonStyle(.borderless)
@@ -218,7 +217,6 @@ private struct BookLibraryShelfContent: View {
         .navigationDestination(item: $selectedBook) { BookDetailView(item: $0) }
         // The wizards keep their state only when the list, not a row, presents them (see BookResourceMenu.present).
         .sheet(item: $resourceUpdate) { BookImportView(item: $0.item, action: $0.action) }
-        .sheet(item: $subtitleUpdate) { YouTubeImportView(replacing: $0) }
         // An alert keeps an explicit Cancel button next to the destructive action on iPhone.
         .alert(deletionTitle, isPresented: Binding(
             get: { !pendingDeletion.isEmpty },

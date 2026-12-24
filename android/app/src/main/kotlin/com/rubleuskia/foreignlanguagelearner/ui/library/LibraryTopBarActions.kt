@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,7 +24,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 
 /**
  * The trailing toolbar of the Library tab: built-in library, backup, add menu (Settings is the shell's). The add
- * menu is the iOS `Menu`: "Audio and text" (cloud synchronization), "Add book", "YouTube video", open to everyone
+ * menu is the iOS `Menu`: "Audio and text" (cloud synchronization), "Add book", open to everyone
  * (the synchronization screen itself asks for the account). The legacy SRT / VTT import is reached from the wizard.
  */
 @Composable
@@ -59,15 +58,6 @@ fun LibraryTopBarActions(navController: NavController) {
                 navController.navigate(Route.ImportWizard())
             },
             modifier = Modifier.testTag("library.add-book"),
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.youtube_video)) },
-            leadingIcon = { Icon(Icons.Filled.PlayCircleOutline, contentDescription = null) },
-            onClick = {
-                adding = false
-                navController.navigate(Route.YouTubeImport())
-            },
-            modifier = Modifier.testTag("library.youtube"),
         )
     }
 }

@@ -111,7 +111,7 @@ fun PremiumContent(
             Text(stringResource(R.string.n_3_catalog_books_and_3_own_books_for_all_time_books_you))
             Text(stringResource(R.string.n_100_contextual_translations_explanations_and_questions_for))
             Text(stringResource(R.string.own_books_with_audio_and_text_are_synchronized_for_you))
-            Text(stringResource(R.string.the_reader_dictionary_practice_youtube_videos_and_on_device))
+            Text(stringResource(R.string.the_reader_dictionary_practice_and_on_device_translation))
         }
     }
 }

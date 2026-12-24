@@ -28,8 +28,6 @@
     <string name="android_language_downloaded">Язык скачан</string>
     <string name="android_wifi_only">Только по Wi-Fi</string>
     <string name="android_no_pack_for_this_language_pair">Для этой языковой пары нет пакета перевода на устройстве. Введите свой перевод.</string>
-    <string name="android_subtitle_segments">%1$d сегментов субтитров</string>
-    <string name="android_youtube_share_hint">Можно также открыть видео в браузере, включить субтитры и поделиться ссылкой с Language Learner.</string>
     <string name="android_leave_the_round">Прервать раунд?</string>
     <string name="android_leave_the_round_message">Ответы сохранены. Продолжить раунд можно из словаря.</string>
     <string name="android_leave">Прервать</string>

@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
-import com.rubleuskia.foreignlanguagelearner.data.youtube.YouTubeImport
+import com.rubleuskia.foreignlanguagelearner.data.youtube.YouTubeLink
 import java.util.Locale
 
 /**
@@ -63,7 +63,7 @@ private fun createPlayerWebView(
     view.addJavascriptInterface(PlayerBridge(playback), BRIDGE_NAME)
     if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
     playback.evaluate = { script -> view.post { view.evaluateJavascript(script, null) } }
-    if (YouTubeImport.videoID(YouTubeImport.watchURL(videoID)) == videoID) {
+    if (YouTubeLink.videoID(YouTubeLink.watchURL(videoID)) == videoID) {
         view.loadDataWithBaseURL(PLAYER_ORIGIN, playerPage(context, videoID, start), "text/html", "utf-8", null)
     }
     return view
@@ -71,7 +71,7 @@ private fun createPlayerWebView(
 
 /** The page with the placeholders filled; the Node test `Tests/YouTubeAndroidPlayback.test.cjs` fills them the same way. */
 internal fun playerPage(context: Context, videoID: String, start: Double): String {
-    val initial = if (start.isFinite()) start.coerceIn(0.0, YouTubeImport.MAXIMUM_DURATION) else 0.0
+    val initial = if (start.isFinite()) start.coerceIn(0.0, YouTubeLink.MAXIMUM_DURATION) else 0.0
     val template = context.assets.open(PLAYER_ASSET).use { it.readBytes().decodeToString() }
     return template
         .replace("__VIDEO_ID__", videoID)

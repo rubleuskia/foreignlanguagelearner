@@ -8,7 +8,7 @@ internal static partial class CiCoverage
 {
     private static readonly string[] IosPrefixes =
     [
-        "App/", "Shared/", "YouTubeShare/", "Tests/UI/", ".swiftpm/",
+        "App/", "Tests/UI/", ".swiftpm/",
         "ForeignLanguageLearner.xcodeproj/", "ForeignLanguageLearner.xcworkspace/",
     ];
     private static readonly HashSet<string> IosFiles = ["project.yml", "Package.swift", "Package.resolved", "scripts/bootstrap.sh"];

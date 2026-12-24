@@ -15,12 +15,6 @@ val copyBundledCovers by tasks.registering(Copy::class) {
     into(bundledCoversDirectory.map { it.dir("drawable-nodpi") })
     rename { it.replace('-', '_') }
 }
-// The subtitle capture script is shared with the iOS app and its share extension; it is copied, never duplicated.
-val youtubeCaptureDirectory = layout.buildDirectory.dir("generated/youtubeCapture")
-val copyYouTubeCapture by tasks.registering(Copy::class) {
-    from(rootDir.resolve("../Shared/YouTubeCapture.js"))
-    into(youtubeCaptureDirectory)
-}
 val stringKeysDirectory = layout.buildDirectory.dir("generated/stringKeys")
 val copyStringKeys by tasks.registering(Copy::class) {
     from(rootDir.resolve("../tools/android-strings/keys.json"))
@@ -71,7 +65,6 @@ android {
     sourceSets.getByName("main") {
         res.srcDir(bundledCoversDirectory)
         assets.srcDir(stringKeysDirectory)
-        assets.srcDir(youtubeCaptureDirectory)
     }
 
     testOptions {
@@ -140,7 +133,7 @@ kotlin {
 }
 
 tasks.named("preBuild") {
-    dependsOn(copyBundledCovers, copyStringKeys, copyYouTubeCapture)
+    dependsOn(copyBundledCovers, copyStringKeys)
 }
 
 dependencies {

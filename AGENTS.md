@@ -89,7 +89,7 @@ Read only what the task needs; start from the index files.
 
 - **Product and system as they are:** `knowledgebase/PROJECT.md`. **Why:** `knowledgebase/DECISIONS.md` → `decisions/`.
   **History:** `knowledgebase/CHANGELOG.md` → `changelog/`. **All documents, one line each:** `docs/README.md`.
-- **iOS app** (`App/`, `Tests/`, `project.yml`, `Shared/`): the Xcode project is generated; after adding, moving or
+- **iOS app** (`App/`, `Tests/`, `project.yml`): the Xcode project is generated; after adding, moving or
   deleting files or switching branches run `bash scripts/bootstrap.sh` (`docs/PREVENTING_GENERATED_PROJECT_DRIFT.md`).
   Tests: `bash scripts/test.sh`. Manual scenarios: `docs/UI_PLAYBOOK.md`. The iOS `Localizable.strings` are the single
   source of user-visible text; Android strings are generated from them by `tools/android-strings/`.

@@ -127,7 +127,6 @@
     <string name="by_ear">By ear</string>
     <string name="cancel">Cancel</string>
     <string name="captured_moment">Captured moment</string>
-    <string name="captured_subtitles">Captured subtitles: %1$s</string>
     <string name="cards_need_a_ready_russian_translation_and_an_expired">Cards need a ready Russian translation and an expired waiting period. Check each card in Dictionary for its remaining time.</string>
     <string name="catalog">Catalog</string>
     <string name="catalog_books">Catalog books</string>
@@ -164,8 +163,6 @@
     <string name="choose_audio_or_an_audiobook_zip">Choose audio or an audiobook ZIP.</string>
     <string name="choose_audio_or_audio_zip">Choose audio or audio ZIP</string>
     <string name="choose_audio_or_video">Choose audio or video</string>
-    <string name="choose_different_subtitles">Choose different subtitles</string>
-    <string name="choose_different_subtitles_to_change_their_language">Choose different subtitles to change their language.</string>
     <string name="choose_english_french_spanish_german_italian_or_polish_as">Choose English, French, Spanish, German, Italian or Polish as the source language.</string>
     <string name="choose_mp3_m4a_or_wav_files">Choose MP3, M4A or WAV files.</string>
     <string name="choose_mp3_m4a_wav_or_an_audio_zip">Choose MP3, M4A, WAV or an audio ZIP.</string>
@@ -241,7 +238,6 @@
     <string name="could_not_download_the_book_please_try_again">Could not download the book. Please try again.</string>
     <string name="could_not_download_the_synchronized_book">Could not download the synchronized book.</string>
     <string name="could_not_export_logs">Could not export logs</string>
-    <string name="could_not_load_subtitles_play_the_video_enable_subtitles">Could not load subtitles. Play the video, enable subtitles, then try again.</string>
     <string name="could_not_mark_read">Could not mark read</string>
     <string name="could_not_open_the_library">Could not open the library</string>
     <string name="could_not_prepare_cover_image">Could not prepare cover image.</string>
@@ -285,7 +281,6 @@
     <string name="d_reading_words_will_be_skipped_this_mode_updates">%1$d reading words will be skipped. This mode updates translations only.</string>
     <string name="d_ready_d_new">%1$d ready · %2$d new · %3$s</string>
     <string name="d_ready_to_repeat">%1$d ready to repeat</string>
-    <string name="d_subtitle_segments">%1$d subtitle segments</string>
     <string name="d_tracks_d_min">%1$d tracks · %2$d min · %3$s</string>
     <string name="d_unique_words">%1$d unique words</string>
     <string name="d_unrelated_files_will_be_ignored">%1$d unrelated files will be ignored.</string>
@@ -337,7 +332,6 @@
     <string name="end_s">End: %1$s s</string>
     <string name="english">English</string>
     <string name="enter_a_non_negative_number_of_hours_for_each_level">Enter a non-negative number of hours for each level.</string>
-    <string name="enter_a_valid_https_youtube_video_link">Enter a valid HTTPS YouTube video link.</string>
     <string name="enter_a_valid_source_language_tag">Enter a valid source language tag.</string>
     <string name="enter_my_own">Enter my own</string>
     <string name="entries_to_restore">Entries to restore</string>
@@ -373,7 +367,6 @@
     <string name="generate_context_translation">Generate context translation</string>
     <string name="generating_context_translation">Generating context translation…</string>
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Get a translation that takes the surrounding text into account, with grammar notes.</string>
-    <string name="get_subtitles">Get subtitles</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Global settings for new practice rounds. Set 0 to disable a level’s cooldown. Changes apply after Save cooldowns.</string>
     <string name="google_account">Google account</string>
     <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Google sign-in is temporarily unavailable. Please try again.</string>
@@ -401,7 +394,6 @@
     <string name="import_preview">Import Preview</string>
     <string name="import_requests">Import requests</string>
     <string name="import_the_same_books_on_this_phone_first_then_import_this">Import the same books on this phone first, then import this backup. Books are matched by their text and audio layout, even if their title changed.</string>
-    <string name="import_youtube">Import YouTube</string>
     <string name="importing">Importing…</string>
     <string name="in">in %1$s</string>
     <string name="in_dictionary">In Dictionary</string>
@@ -546,7 +538,6 @@
     <string name="no_surrounding_sentence_is_available_for_this_entry">No surrounding sentence is available for this entry.</string>
     <string name="no_synchronization_you_can_read_and_listen_independently">No synchronization. You can read and listen independently, and add synchronization later.</string>
     <string name="no_text_is_attached_to_this_selection_completion_will_be">No text is attached to this selection. Completion will be saved without adding studied words. Adding text later will not mark the new text read. This cannot be undone. The source language will be locked.</string>
-    <string name="no_timed_subtitles_were_found_enable_subtitles_and_try_again">No timed subtitles were found. Enable subtitles and try again.</string>
     <string name="no_timed_transcript_for_this_track">No timed transcript for this track</string>
     <string name="no_translation_yet">No translation yet</string>
     <string name="no_word_timings">No word timings</string>
@@ -573,9 +564,6 @@
     <string name="open_the_book">Open the book</string>
     <string name="open_the_library">Open the library</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Open the list of chapters to jump to another one. Finished chapters are marked.</string>
-    <string name="open_the_original_youtube_video_to_replace_its_subtitles">Open the original YouTube video to replace its subtitles.</string>
-    <string name="open_video">Open video</string>
-    <string name="open_youtube">Open YouTube</string>
     <string name="opens_on_the_exam_website">Opens on the exam website.</string>
     <string name="ordinary_translation_into_russian_uses_apple_language_packs">Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI.</string>
     <string name="ordinary_word_translation_into_russian_works_offline_with">Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages.</string>
@@ -594,7 +582,6 @@
     <string name="partly_synchronized">Partly synchronized</string>
     <string name="parts">Parts</string>
     <string name="parts_share_the_imported_media_file_splitting_requires_a">Parts share the imported media file. Splitting requires a timed SRT or WebVTT transcript.</string>
-    <string name="paste_youtube_link">Paste YouTube link</string>
     <string name="pause">Pause</string>
     <string name="pause_context">Pause context</string>
     <string name="pause_phrase">Pause phrase</string>
@@ -628,8 +615,6 @@
     <string name="play_phrase">Play phrase</string>
     <string name="play_preview">Play preview</string>
     <string name="play_selected_word">Play selected word</string>
-    <string name="play_the_video_and_enable_subtitles_in_the_desired_language">Play the video and enable subtitles in the desired language, then tap Get subtitles.</string>
-    <string name="play_the_video_enable_subtitles_in_the_desired_language">Play the video, enable subtitles in the desired language, then try again.</string>
     <string name="play_whole_phrase">Play whole phrase</string>
     <string name="playback_error">Playback error</string>
     <string name="playback_position">Playback position</string>
@@ -711,7 +696,6 @@
     <string name="replace_audio">Replace audio</string>
     <string name="replace_existing_files">Replace existing files?</string>
     <string name="replace_saved_translation">Replace saved translation?</string>
-    <string name="replace_subtitles">Replace subtitles</string>
     <string name="replace_text">Replace text</string>
     <string name="replace_token">Replace token</string>
     <string name="report_a_sync_issue">Report a sync issue</string>
@@ -900,7 +884,7 @@
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">The provider may have processed this request. It will not be sent again automatically. Your allowance was released.</string>
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">The purchase is waiting for approval. Premium turns on after it is approved.</string>
-    <string name="the_reader_dictionary_practice_youtube_videos_and_on_device">The reader, dictionary, practice, YouTube videos and on-device translation have no limits.</string>
+    <string name="the_reader_dictionary_practice_and_on_device_translation">The reader, dictionary, practice and on-device translation have no limits.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions.</string>
     <string name="the_report_was_not_sent_d_please_try_again">The report was not sent (%1$d). Please try again.</string>
     <string name="the_request_changed_refresh_its_status">The request changed. Refresh its status.</string>
@@ -919,7 +903,6 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">The upload is incomplete. Upload the artifacts again.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">The uploaded file failed verification. Upload it again.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">The uploaded files are damaged. Choose them again.</string>
-    <string name="the_video_streams_from_youtube_the_transcript_is_saved_on">The video streams from YouTube. The transcript is saved on this device. Internet is required to watch.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>
@@ -940,15 +923,12 @@
     <string name="this_round">This round</string>
     <string name="this_sentence_is_too_long_for_automatic_translation">This sentence is too long for automatic translation.</string>
     <string name="this_subscription_was_bought_for_another_account_sign_in">This subscription was bought for another account. Sign in with that account to use it.</string>
-    <string name="this_subtitle_language_is_not_supported_choose_another">This subtitle language is not supported. Choose another subtitle language in YouTube.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">This transcript has no timestamps. You can read and save phrases; synchronized scrolling requires SRT or WebVTT.</string>
-    <string name="this_video_has_no_available_subtitles_or_is_a_live_video">This video has no available subtitles, or is a live video. Choose a recorded video with subtitles.</string>
     <string name="time_includes_an_open_reader_in_the_foreground_and_actual">Time includes an open reader in the foreground and actual audio playback in the background. Reading and listening together count once.</string>
     <string name="time_with_books">Time with books</string>
     <string name="tips_reset_enable_show_tips_to_see_them_again">Tips reset. Enable Show tips to see them again.</string>
     <string name="tips_will_appear_next_time_you_open_the_relevant_screens">Tips will appear next time you open the relevant screens.</string>
     <string name="title">Title</string>
-    <string name="to_change_the_language_choose_subtitles_in_the_youtube">To change the language, choose subtitles in the YouTube player and capture again.</string>
     <string name="to_repeat">to repeat</string>
     <string name="to_repeat_d">To repeat %1$d</string>
     <string name="today">Today</string>
@@ -1002,7 +982,6 @@
     <string name="unsupported_library_backup_format_or_version">Unsupported library backup format or version.</string>
     <string name="update_book">Update book</string>
     <string name="update_phrase_audio">Update phrase audio</string>
-    <string name="update_subtitles">Update subtitles</string>
     <string name="update_synchronization">Update synchronization</string>
     <string name="update_translations_only">Update translations only</string>
     <string name="updated">Updated: %1$s</string>
@@ -1046,7 +1025,6 @@
     <string name="wrong">Wrong</string>
     <string name="wrong_attempts">Wrong attempts</string>
     <string name="wrong_attempts_d">Wrong attempts: %1$d</string>
-    <string name="you_can_also_open_a_video_in_safari_enable_subtitles_and">You can also open a video in Safari, enable subtitles, and share it to Language Learner.</string>
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">You have added all your free catalog books. Deleting a book does not free a place.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">You have added all your free own books. Deleting a book does not free a place.</string>
@@ -1069,9 +1047,7 @@
     <string name="your_synchronized_books">Your synchronized books</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">YouTube actions</string>
-    <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube did not return subtitles. Enable subtitles and try again.</string>
     <string name="youtube_synchronized">YouTube · Synchronized</string>
-    <string name="youtube_video">YouTube video</string>
     <string name="zip_tracks_are_joined_in_filename_order_1_2_10_use_matching">ZIP tracks are joined in filename order (1, 2, 10). Use matching, complete narration and text.</string>
     <string name="zoom_to_phrase">Zoom to phrase</string>
 </resources>

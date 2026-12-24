@@ -638,35 +638,12 @@
 
 
 "Sign in" = "Zaloguj się";
-"YouTube video" = "Wideo YouTube";
 "YouTube" = "YouTube";
-"Import YouTube" = "Import z YouTube";
-"Paste YouTube link" = "Wklej link do YouTube";
-"Open video" = "Otwórz wideo";
-"Open YouTube" = "Otwórz YouTube";
 "Open on YouTube" = "Otwórz w YouTube";
 "YouTube actions" = "Działania YouTube";
-"Update subtitles" = "Zaktualizuj napisy";
-"Replace subtitles" = "Zastąp napisy";
-"Captured subtitles: %@" = "Pobrane napisy: %@";
-"Choose different subtitles" = "Wybierz inne napisy";
-"Choose different subtitles to change their language." = "Wybierz inne napisy, aby zmienić ich język.";
-"To change the language, choose subtitles in the YouTube player and capture again." = "Aby zmienić język, wybierz napisy w odtwarzaczu YouTube i pobierz je ponownie.";
-"This subtitle language is not supported. Choose another subtitle language in YouTube." = "Ten język napisów nie jest obsługiwany. Wybierz inny język w YouTube.";
-"Open the original YouTube video to replace its subtitles." = "Aby zastąpić napisy, otwórz oryginalne wideo YouTube.";
 "Tap Play in the video to continue from your saved position." = "Stuknij przycisk odtwarzania w wideo, aby kontynuować od zapisanego miejsca.";
-"Get subtitles" = "Pobierz napisy";
 "Add to library" = "Dodaj do biblioteki";
 "YouTube · Synchronized" = "YouTube · Zsynchronizowano";
-"The video streams from YouTube. The transcript is saved on this device. Internet is required to watch." = "Wideo jest odtwarzane z YouTube. Tekst jest zapisywany na tym urządzeniu. Do oglądania potrzebny jest internet.";
-"You can also open a video in Safari, enable subtitles, and share it to Language Learner." = "Możesz też otworzyć wideo w Safari, włączyć napisy i udostępnić je do Language Learner.";
-"Play the video and enable subtitles in the desired language, then tap Get subtitles." = "Uruchom wideo, włącz napisy w wybranym języku i stuknij „Pobierz napisy”.";
-"Enter a valid HTTPS YouTube video link." = "Wpisz poprawny link HTTPS do wideo YouTube.";
-"Play the video, enable subtitles in the desired language, then try again." = "Uruchom wideo, włącz napisy w wybranym języku i spróbuj ponownie.";
-"This video has no available subtitles, or is a live video. Choose a recorded video with subtitles." = "To wideo nie ma dostępnych napisów lub jest transmisją na żywo. Wybierz nagrane wideo z napisami.";
-"YouTube did not return subtitles. Enable subtitles and try again." = "YouTube nie zwrócił napisów. Włącz napisy i spróbuj ponownie.";
-"No timed subtitles were found. Enable subtitles and try again." = "Nie znaleziono napisów ze znacznikami czasu. Włącz napisy i spróbuj ponownie.";
-"Could not load subtitles. Play the video, enable subtitles, then try again." = "Nie udało się wczytać napisów. Uruchom wideo, włącz napisy i spróbuj ponownie.";
 "Choose a supported source language before saving this transcript." = "Przed zapisaniem tekstu wybierz obsługiwany język źródłowy.";
 
 /* Cloud book alignment */
@@ -1024,7 +1001,7 @@
 "Catalog books" = "Książki z katalogu";
 "Own books" = "Własne książki";
 "3 catalog books and 3 own books, for all time. Books you delete still count." = "3 książki z katalogu i 3 własne książki na zawsze. Usunięte książki też się liczą.";
-"The reader, dictionary, practice, YouTube videos and on-device translation have no limits." = "Czytanie, słownik, powtórki, filmy z YouTube i tłumaczenie na urządzeniu są bez ograniczeń.";
+"The reader, dictionary, practice and on-device translation have no limits." = "Czytanie, słownik, powtórki i tłumaczenie na urządzeniu są bez limitów.";
 "Free" = "Za darmo";
 "Premium is not on sale yet. Books already in your library stay available." = "Premium nie jest jeszcze w sprzedaży. Książki, które są już w bibliotece, pozostają dostępne.";
 "Premium and free books" = "Premium i darmowe książki";
@@ -1108,7 +1085,6 @@
 "Update translations only" = "Tylko aktualizuj tłumaczenia";
 "Unchanged" = "Bez zmian";
 "Skipped" = "Pominięte";
-"%d subtitle segments" = "Fragmentów napisów: %d";
 "%@ seconds" = "%@ s";
 // Messages the Android app shares with the iOS one (2026-12-24): network failures, file checks of the cloud alignment, the dictionary import preview.
 "No network connection. Check the connection and try again." = "Brak połączenia z siecią. Sprawdź połączenie i spróbuj ponownie.";
