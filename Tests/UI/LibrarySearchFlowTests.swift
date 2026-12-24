@@ -52,4 +52,21 @@ final class LibrarySearchFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["dictionary.entry.dzień dobry"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["dictionary.entry.do widzenia"].exists)
     }
+
+    /// R4-IOS2-02: the round, the levels and the filter stayed above the phrases found, and those lay under the keyboard.
+    @MainActor func testFoundPhrasesStandAboveTheKeyboard() {
+        let app = launch("--learning-ux-fixture")
+        app.selectTab("Dictionary")
+        let phrase = app.buttons["dictionary.entry.dzień dobry"], field = app.searchFields.firstMatch
+        type("dzien", into: field)
+        XCTAssertTrue(phrase.waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Dictionary search"; shot.lifetime = .keepAlways
+        add(shot)
+        // With a hardware keyboard connected the simulator shows none; the one of a phone starts at 0.6 of the height.
+        XCTAssertLessThan(phrase.frame.maxY, app.frame.height * 0.55)
+        XCTAssertFalse(app.buttons["dictionary.repeat"].exists)
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
+        XCTAssertTrue(app.buttons["dictionary.repeat"].waitForExistence(timeout: 5), "An empty search shows the whole dictionary")
+    }
 }

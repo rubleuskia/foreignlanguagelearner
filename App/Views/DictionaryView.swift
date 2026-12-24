@@ -49,10 +49,14 @@ struct DictionaryView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
+            // While searching, only the filter stays above what is found: on a phone the rest took the list under the keyboard.
+            let searching = !SearchQuery(search).isEmpty && !entries.isEmpty
             List { Group {
-                header
-                OnboardingTip(step: .dictionary, allowed: !entries.isEmpty && launch == nil && !showingRoundStart)
-                if !entries.isEmpty {
+                if !searching {
+                    header
+                    OnboardingTip(step: .dictionary, allowed: !entries.isEmpty && launch == nil && !showingRoundStart)
+                }
+                if !entries.isEmpty, !searching {
                     practiceSection
                     Section {
                         LevelSummary(entries: entries)
