@@ -43,6 +43,11 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 
 - [ ] **Put Premium on sale before the release**, see [Premium purchases](#premium-purchases). Why: after `trialRequests` (100) model
   requests a free user gets `TRIAL_EXHAUSTED` and has nothing to buy until then.
+- [ ] **Restore or replace the OpenAI key, then run the live acceptance of contextual translation.** Why: the secret `open-ai-key` that the
+  operator Lambda reads was scheduled for deletion on 2026-12-20 with a 7-day recovery window, so after about 2026-12-27 it can no longer be
+  restored. Every model request since then fails with `credential_unavailable` (7 on 2026-12-22 and 2026-12-23), and translation in context, word
+  explanations and sentence questions have only been tested with stubs. Restore the secret or create a new one, put its ARN into
+  `openaiSecretArn`, deploy, then check all three features from a signed-in app. See [the operator guide](OPERATOR_CLOUD.md).
 - [ ] **Measure request cost and set `trialDailyLimit`, `premiumRequests` and `premiumDailyLimit`.** The daily ceilings for all trial users
   (1000) and all Premium users (5000) together are guesses, and nobody has compared 1000 Premium requests a month with the price; set them
   from measured token usage and the OpenAI project budget. Keep prepaid credits without auto-recharge on the provider project.
