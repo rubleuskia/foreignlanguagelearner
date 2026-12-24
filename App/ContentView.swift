@@ -27,7 +27,7 @@ struct ContentView: View {
             NavigationStack { ActivityDashboardView() }
                 .tabItem { Label("Activity", systemImage: "chart.bar.xaxis") }
         }
-        .tabViewStyle(.sidebarAdaptable)
+        .modifier(MainTabStyle())
         .task(id: scenePhase) {
             guard scenePhase == .active else { CatalogModel.shared.suspendAutomaticDownloads(); return }
             repeat {
@@ -234,6 +234,17 @@ struct ContentView: View {
         context.insert(item)
         context.insert(practice)
         context.insert(learnt)
+
+/// The iPad sidebar has a fixed width and broke the names of the tabs by letters at accessibility text sizes, so there the
+/// tabs stay in the bar.
+private struct MainTabStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad, typeSize.isAccessibilitySize { content.tabViewStyle(.tabBarOnly) }
+        else { content.tabViewStyle(.sidebarAdaptable) }
+    }
+}
         try? context.save()
     }
     #endif
