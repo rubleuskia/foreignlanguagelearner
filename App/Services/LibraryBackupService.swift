@@ -87,8 +87,8 @@ enum LibraryBackupError: LocalizedError {
     nonisolated static let format = "foreign-language-learner.library"
     nonisolated static let maximumBytes = 128 * 1_024 * 1_024
 
-    /// Titles and UUIDs can change on reimport. Match normalized source text and the ordered
-    /// audio layout; no source text, subtitle, audio or word-timing file is exported here.
+    /// Titles and UUIDs can change on reimport. Match normalized source text and the ordered audio layout (track ids
+    /// and the size of each audio file); no source text, subtitle, audio or word-timing file is exported here.
     nonisolated static func fingerprint(_ item: LearningItem) throws -> String {
         let text: String
         if !item.hasText {
@@ -110,14 +110,28 @@ enum LibraryBackupError: LocalizedError {
         }
         struct Identity: Encodable {
             let text: String
-            let durations: [Double]
+            let audioBytes: [Int]
             let trackIDs: [String]
         }
         let identity = Identity(text: try BookTextNormalization.normalize(text),
-            durations: (item.tracks.isEmpty ? [item.duration] : item.tracks.map(\.duration))
-                .map { ($0 * 1_000).rounded() / 1_000 }, trackIDs: item.tracks.map(\.id))
+            audioBytes: try audioBytes(item), trackIDs: item.tracks.map(\.id))
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         return SHA256.hash(data: try encoder.encode(identity)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The size of each audio file, in track order. Decoded durations are no identity: AVFoundation counts the frames
+    /// of an MP3 without a Xing header while Android estimates from the bitrate, and the two differ by a frame or more
+    /// for the same file. A byte count is the same on every platform and costs one stat.
+    nonisolated private static func audioBytes(_ item: LearningItem) throws -> [Int] {
+        let root = MediaImportService.directory(for: item.id)
+        let files = item.tracks.isEmpty ? (item.mediaFilename.isEmpty ? [] : [item.mediaFilename]) : item.tracks.map(\.mediaFilename)
+        return try files.map { name in
+            try BookManifestValidator.validatePath(name)
+            guard let size = try? FileManager.default.attributesOfItem(atPath: root.appending(path: name).path)[.size] as? Int else {
+                throw LibraryBackupError.invalid("Missing audio file \(name) for \(item.title).")
+            }
+            return size
+        }
     }
 
     /// Hashes book text and audio and encodes the whole library, so callers run it off the main actor

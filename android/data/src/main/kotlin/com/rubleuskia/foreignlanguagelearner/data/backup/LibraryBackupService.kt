@@ -273,7 +273,6 @@ class ProfileLibraryBackupService(
             title = item.title,
             hasText = item.hasText,
             mediaFilename = item.mediaFilename,
-            duration = item.duration,
             segmentTexts = item.segments.map { it.text },
             tracks = item.tracks,
         )
@@ -291,6 +290,12 @@ class ProfileLibraryBackupService(
             directory,
             filename,
         ).inputStream().use { Sha256.hex(it) }
+
+        override fun audioBytes(filename: String): Long {
+            val file = File(directory, filename)
+            if (!file.isFile) throw IOException("Missing audio file $filename")
+            return file.length()
+        }
 
         override fun transcriptText(): String = File(directory, transcriptFilename).readText(Charsets.UTF_8)
     }

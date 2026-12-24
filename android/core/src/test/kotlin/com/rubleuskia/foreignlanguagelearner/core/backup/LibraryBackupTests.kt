@@ -36,6 +36,10 @@ import java.io.File
 import java.time.Instant
 import java.util.UUID
 
+/** The decoded duration of every test book, and the bytes of the audio files the test books are said to have. */
+private const val DURATION = 100.0
+private val AUDIO_BYTES = mapOf("one.m4a" to 40L, "two.m4a" to 60L, "media.m4a" to 100L)
+
 /** The portable half of the iOS `LibraryBackupTests`; the SwiftData transaction, rollback and background export live in the data layer. */
 class LibraryBackupTests {
     /** A `LearningItem` as the tests need it: identity, files and progress, with an in-memory transcript. */
@@ -47,11 +51,10 @@ class LibraryBackupTests {
         segments: List<String> = emptyList(),
     ) {
         val id: UUID = UUID.randomUUID()
-        val identity = BookIdentity(
+        var identity = BookIdentity(
             title = title,
             hasText = true,
             mediaFilename = if (legacy) "media.m4a" else "",
-            duration = 100.0,
             segmentTexts = segments,
             tracks = tracks,
         )
@@ -73,6 +76,7 @@ class LibraryBackupTests {
         )
         var files: BookFiles = object : BookFiles {
             override fun audioHash(filename: String): String = error("no audio")
+            override fun audioBytes(filename: String): Long = AUDIO_BYTES.getValue(filename)
             override fun transcriptText(): String = text
         }
 
@@ -84,7 +88,7 @@ class LibraryBackupTests {
                 fingerprint()
             }.getOrNull(),
             progress.sourceLanguageCode,
-            identity.duration,
+            DURATION,
             progress.tracks,
         )
 
@@ -427,31 +431,37 @@ class LibraryBackupTests {
     }
 
     @Test
-    fun testFingerprintIgnoresTitlesAndIdsButNotTextOrAudioLayout() {
-        val base = LibraryBackupService.fingerprint("Tekst  książki", listOf(40.0004, 60.0), listOf("one", "two"))
-        assertEquals(base, LibraryBackupService.fingerprint("Tekst książki", listOf(40.0, 60.0), listOf("one", "two")))
+    fun testFingerprintIgnoresTitlesIdsAndDurationsButNotTextOrAudioLayout() {
+        val base = LibraryBackupService.fingerprint("Tekst  książki", listOf(40L, 60L), listOf("one", "two"))
+        assertEquals(base, LibraryBackupService.fingerprint("Tekst książki", listOf(40L, 60L), listOf("one", "two")))
         assertTrue(
-            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40.001, 60.0), listOf("one", "two")),
+            base != LibraryBackupService.fingerprint("Tekst książki", listOf(41L, 60L), listOf("one", "two")),
         )
         assertTrue(
-            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40.0, 60.0), listOf("one", "three")),
+            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40L, 60L), listOf("one", "three")),
         )
-        assertTrue(base != LibraryBackupService.fingerprint("Inny tekst", listOf(40.0, 60.0), listOf("one", "two")))
+        assertTrue(base != LibraryBackupService.fingerprint("Inny tekst", listOf(40L, 60L), listOf("one", "two")))
         assertTrue(Regex("[0-9a-f]{64}").matches(base))
         val item = book()
         assertEquals(item.fingerprint(), item.exported().fingerprint)
+        // The duration a decoder reports differs between platforms for the same file; only the bytes count.
+        val slower = book().also { slow ->
+            slow.identity = slow.identity.copy(tracks = slow.identity.tracks.map { it.copy(duration = it.duration + 0.026) })
+        }
+        assertEquals(item.fingerprint(), slower.fingerprint())
         val legacy = TestBook("Legacy", text = "", tracks = emptyList(), legacy = true, segments = listOf("A", "B"))
-        assertEquals(LibraryBackupService.fingerprint("A B", listOf(100.0), emptyList()), legacy.fingerprint())
+        assertEquals(LibraryBackupService.fingerprint("A B", listOf(100L), emptyList()), legacy.fingerprint())
         val audioOnly = book().also {
             it.files = object : BookFiles {
                 override fun audioHash(filename: String): String = filename.hashCode().toString()
+                override fun audioBytes(filename: String): Long = AUDIO_BYTES.getValue(filename)
                 override fun transcriptText(): String = error("unused")
             }
         }
         val audioIdentity = audioOnly.identity.copy(hasText = false)
         val expected = LibraryBackupService.fingerprint(
             "audio-only:" + "one.m4a".hashCode() + ":" + "two.m4a".hashCode(),
-            listOf(40.0, 60.0),
+            listOf(40L, 60L),
             listOf("one", "two"),
         )
         assertEquals(expected, LibraryBackupService.fingerprint(audioIdentity, audioOnly.files))

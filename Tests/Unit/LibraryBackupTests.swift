@@ -21,7 +21,21 @@ final class LibraryBackupTests: XCTestCase {
         let root = MediaImportService.directory(for: item.id)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try text.write(to: root.appending(path: "book.txt"), atomically: true, encoding: .utf8)
+        try Data(repeating: 1, count: 40).write(to: root.appending(path: "one.m4a"))
+        try Data(repeating: 2, count: 60).write(to: root.appending(path: "two.m4a"))
         return item
+    }
+
+    /// The identity of a book is its text and the bytes of its audio: the duration a decoder reports for the same MP3
+    /// differs between platforms, so it must not take part.
+    @MainActor func testFingerprintFollowsAudioFileSizesNotDecodedDurations() throws {
+        let item = try book(), twin = try book(); defer { cleanup(item, twin) }
+        twin.tracks[0].duration = 40.026
+        XCTAssertEqual(try LibraryBackupService.fingerprint(item), try LibraryBackupService.fingerprint(twin))
+        try Data(repeating: 1, count: 41).write(to: MediaImportService.directory(for: twin.id).appending(path: "one.m4a"))
+        XCTAssertNotEqual(try LibraryBackupService.fingerprint(item), try LibraryBackupService.fingerprint(twin))
+        try FileManager.default.removeItem(at: MediaImportService.directory(for: twin.id).appending(path: "one.m4a"))
+        XCTAssertThrowsError(try LibraryBackupService.fingerprint(twin))
     }
 
     @MainActor private func cleanup(_ items: LearningItem...) {
@@ -259,6 +273,12 @@ final class LibraryBackupTests: XCTestCase {
             parts: [.init(start: 0, end: 50, isCompleted: true, lastPosition: 50), .init(start: 50, end: 100, lastPosition: 75)])
         let replacement = LearningItem(id: UUID(), title: "Renamed", mediaKind: "audio", mediaFilename: "media.m4a",
             transcriptFilename: "transcript.srt", duration: 100, segments: original.segments)
+        defer { cleanup(original, replacement) }
+        for item in [original, replacement] {
+            let root = MediaImportService.directory(for: item.id)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try Data(repeating: 3, count: 100).write(to: root.appending(path: "media.m4a"))
+        }
         original.lastPosition = 75; source.mainContext.insert(original); target.mainContext.insert(replacement)
         let document = try LibraryBackupService.decode(LibraryBackupService.export(context: source.mainContext, cacheURL: nil).data)
         let preview = try LibraryBackupService.preview(document, context: target.mainContext)

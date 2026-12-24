@@ -25,7 +25,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import java.time.Instant
 import java.util.UUID
-import kotlin.math.floor
 
 class LibraryBackupException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -34,7 +33,6 @@ data class BookIdentity(
     val title: String,
     val hasText: Boolean,
     val mediaFilename: String,
-    val duration: Double,
     val segmentTexts: List<String>,
     val tracks: List<LearningTrack>,
 )
@@ -42,6 +40,9 @@ data class BookIdentity(
 /** The files of one book the fingerprint may need; the data layer resolves paths and reads them. */
 interface BookFiles {
     fun audioHash(filename: String): String
+
+    /** The size of an audio file in bytes; a missing file is an [java.io.IOException]. */
+    fun audioBytes(filename: String): Long
 
     fun transcriptText(): String
 }
@@ -140,16 +141,19 @@ object LibraryBackupService {
     const val MESSAGE_DISCARDED_CHECKPOINT = "An imported unfinished round could not be resumed because its phrases are missing " +
         "or use different source languages. Restored learning levels are preserved."
     private const val HASH_LENGTH = 64
-    private const val MILLIS = 1_000.0
     private val hashPattern = Regex("[0-9a-f]{64}")
     private val backupFormat = SwiftJson.Format(prettyPrinted = true, sortedKeys = true)
 
     @Serializable
-    private data class Identity(val text: String, val durations: List<Double>, val trackIDs: List<String>)
+    private data class Identity(val text: String, val audioBytes: List<Long>, val trackIDs: List<String>)
 
-    /** `sha256hex` of the sorted-keys JSON of the normalised text, millisecond-rounded durations and track ids. */
-    fun fingerprint(text: String, durations: List<Double>, trackIDs: List<String>): String {
-        val identity = Identity(BookTextNormalization.normalize(text), durations.map { roundedToMillis(it) }, trackIDs)
+    /**
+     * `sha256hex` of the sorted-keys JSON of the normalised text, the byte size of each audio file and the track ids.
+     * Decoded durations take no part: `MediaMetadataRetriever` estimates an MP3 without a Xing header from its bitrate
+     * and AVFoundation counts its frames, so the same file has different durations on the two platforms.
+     */
+    fun fingerprint(text: String, audioBytes: List<Long>, trackIDs: List<String>): String {
+        val identity = Identity(BookTextNormalization.normalize(text), audioBytes, trackIDs)
         return Sha256.hex(SwiftJson.encode(Identity.serializer(), identity, SwiftJson.Format(sortedKeys = true)))
     }
 
@@ -171,16 +175,16 @@ object LibraryBackupService {
             book.tracks.isEmpty() -> book.segmentTexts.joinToString(" ")
             else -> files.transcriptText()
         }
-        val durations = if (book.tracks.isEmpty()) listOf(book.duration) else book.tracks.map { it.duration }
-        return fingerprint(text, durations, book.tracks.map { it.id })
-    }
-
-    /** Swift `(x * 1000).rounded() / 1000`: half away from zero. */
-    private fun roundedToMillis(value: Double): Double {
-        if (!value.isFinite()) return value
-        val scaled = value * MILLIS
-        val rounded = if (scaled >= 0) floor(scaled + 0.5) else -floor(-scaled + 0.5)
-        return rounded / MILLIS
+        val audioFiles = when {
+            book.tracks.isNotEmpty() -> book.tracks.map { it.mediaFilename }
+            book.mediaFilename.isNotEmpty() -> listOf(book.mediaFilename)
+            else -> emptyList()
+        }
+        val audioBytes = audioFiles.map { name ->
+            BookManifestValidator.validatePath(name)
+            files.audioBytes(name)
+        }
+        return fingerprint(text, audioBytes, book.tracks.map { it.id })
     }
 
     fun export(input: LibraryExport): ByteArray {
