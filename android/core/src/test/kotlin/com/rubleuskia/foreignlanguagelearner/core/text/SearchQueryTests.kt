@@ -22,6 +22,29 @@ class SearchQueryTests {
         assertFalse(SearchQuery("laka").matches("Lalka"))
     }
 
+    /** R4-PAR-03: letters that iOS folds although Unicode does not decompose them, and those both sides keep apart. */
+    @Test fun aLetterIsFoundByWhatStandsForIt() {
+        val pairs = listOf(
+            "strasse" to "Straße",
+            "STRASSE" to "Straße",
+            "straße" to "Strasse",
+            "weiß" to "WEISS",
+            "GROẞ" to "groß",
+            "ΛΟΓΟΣ" to "λόγος και",
+            "μουσ" to "Μοῦς",
+            "senor" to "El señor",
+            "garcon" to "Le garçon",
+            "perche" to "Perché no",
+            "uber" to "Über den Wolken",
+            "fin" to "ﬁn",
+            "abc" to "ＡＢＣ",
+        )
+        for ((query, text) in pairs) assertTrue(SearchQuery(query).matches(text), "$query finds $text")
+        for ((query, text) in listOf("o" to "ø", "ae" to "æ", "oe" to "œ", "d" to "đ", "i" to "ı", "ss" to "s")) {
+            assertFalse(SearchQuery(query).matches(text), "$query does not find $text")
+        }
+    }
+
     /** The marks of a name may be stored apart from their letters, as macOS writes them in file names. */
     @Test fun theUnicodeFormDoesNotMatter() {
         assertTrue(SearchQuery("książę").matches("Mały Ksia\u0328z\u0307e\u0328"))

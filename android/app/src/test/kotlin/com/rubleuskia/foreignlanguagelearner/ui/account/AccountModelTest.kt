@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +56,7 @@ class AccountModelTest {
     private lateinit var settings: DeviceSettings
     private lateinit var gateway: FakeGateway
     private lateinit var profiles: FakeProfileScopes
+    private val screens = FakeProfileScreens()
     private var catalogBusy = false
 
     private val identity = GoogleIdentity(subject = "107", email = "a@example.com", name = "Anna B")
@@ -66,7 +69,7 @@ class AccountModelTest {
         val store = PreferenceDataStoreFactory.create(scope = storeScope) { File(files, DeviceSettings.FILE_NAME) }
         settings = DeviceSettings(store)
         gateway = FakeGateway()
-        profiles = FakeProfileScopes(storage)
+        profiles = FakeProfileScopes(storage, screens)
     }
 
     @After
@@ -78,6 +81,7 @@ class AccountModelTest {
     private fun model(): AccountModel = AccountModel(
         gateway,
         profiles,
+        screens,
         GuestTransfer(storage, settings),
         storage,
         settings,
@@ -174,7 +178,7 @@ class AccountModelTest {
         assertEquals(listOf(AccountProfile.guest, account), profiles.opened)
         assertEquals(1, profiles.closed)
         assertEquals(account, settings.activeProfile.first())
-        assertEquals(1, model.state.value.profileGeneration)
+        assertTrue("the screens are back", screens.shown)
         assertEquals(AccountStatus.SignedIn(account, cloudSession = true, isOperator = false), model.state.value.status)
         assertNull(model.state.value.transferOffer)
         assertFalse("an empty guest is not offered", settings.isGuestTransferred())
@@ -451,6 +455,64 @@ class AccountModelTest {
         assertNull(model.state.value.message)
     }
 
+    /** R4-PAR-01: a screen that asked for its profile between the close and the next open ended the app. */
+    @Test
+    fun theProfileClosesOnlyAfterItsScreensAreGone() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val gone = CompletableDeferred<Unit>()
+        screens.gone = gone
+
+        model.resolveTransfer(account, move = true)
+        advanceUntilIdle()
+        assertEquals("the screens are still on their way out", 0, profiles.closed)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, AccountProfile.GUEST_ID).readText())
+
+        gone.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, profiles.closed)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, account.id).readText())
+        assertTrue(screens.shown)
+    }
+
+    /** An activity built during a switch blocks the main thread in `restore`, the thread the switch ends on. */
+    @Test
+    fun anActivityCreatedDuringASwitchDoesNotWaitForIt() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val gone = CompletableDeferred<Unit>()
+        screens.gone = gone
+        model.resolveTransfer(account, move = false)
+        advanceUntilIdle()
+
+        val restored = launch { model.restore() }
+        runCurrent()
+        assertTrue(restored.isCompleted)
+        assertEquals("the switch opens the profile itself", listOf(AccountProfile.guest), profiles.opened)
+
+        gone.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(AccountProfile.guest, account), profiles.opened)
+    }
+
+    @Test
+    fun aFailedTransferShowsTheScreensOfTheGuestWithTheError() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        settings.markGuestTransferred()
+
+        model.resolveTransfer(account, move = true)
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, AccountProfile.GUEST_ID).readText())
+        assertEquals(ProfileStorageException.AlreadyTransferred().message, model.state.value.message)
+        assertTrue(screens.shown)
+    }
+
     @Test
     fun displayNameAndInitialsFallBackToTheEmail() {
         assertEquals("Anna B", account.displayName)
@@ -503,7 +565,10 @@ class AccountModelTest {
     }
 
     /** Opening a profile creates its store file, as the real scope creates `default.db`. */
-    private class FakeProfileScopes(private val storage: ProfileStorage) : ProfileScopes {
+    private class FakeProfileScopes(
+        private val storage: ProfileStorage,
+        private val screens: FakeProfileScreens,
+    ) : ProfileScopes {
         val opened = mutableListOf<AccountProfile>()
         var closed = 0
         var learningData = false
@@ -521,10 +586,25 @@ class AccountModelTest {
 
         override fun close() {
             check(activeProfile != null) { "No profile is open" }
+            check(!screens.shown) { "The screens still use the profile" }
             activeProfile = null
             closed += 1
         }
 
         override suspend fun hasLearningData(): Boolean = learningData
+    }
+
+    private class FakeProfileScreens : ProfileScreens {
+        var shown = true
+        var gone: CompletableDeferred<Unit>? = null
+
+        override suspend fun close() {
+            gone?.await()
+            shown = false
+        }
+
+        override fun open() {
+            shown = true
+        }
     }
 }

@@ -16,8 +16,6 @@ data class AccountUiState(
     val message: String? = null,
     /** A new account waiting for the learner's decision about the guest's data. */
     val transferOffer: AccountProfile? = null,
-    /** Grows by one each time the active profile changed; the UI rebuilds itself on a change. */
-    val profileGeneration: Int = 0,
 ) {
     val status: AccountStatus
         get() = when {

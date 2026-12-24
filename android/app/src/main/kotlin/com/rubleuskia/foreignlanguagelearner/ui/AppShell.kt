@@ -30,13 +30,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -44,6 +43,7 @@ import com.rubleuskia.foreignlanguagelearner.reader.FittingText
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountHost
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountScreen
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
+import com.rubleuskia.foreignlanguagelearner.ui.account.ProfileContent
 import com.rubleuskia.foreignlanguagelearner.ui.activity.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookFilesScreen
@@ -235,20 +235,23 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell() {
-    // A closed sign-in tab cancels the sign-in; a completed profile switch rebuilds the activity on the new profile.
     val accountViewModel: AccountViewModel = hiltViewModel()
-    val account by accountViewModel.account.state.collectAsStateWithLifecycle()
-    AccountHost(accountViewModel.account, account.profileGeneration)
+    AccountHost(accountViewModel.account)
+    ProfileContent { ProfileShell(it) }
+}
+
+/** The tabs and pages of the open profile, built anew for every change of account. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProfileShell(navController: NavHostController) {
     // Purchases the backend may have missed: at launch, after a change of account and on every return to the app.
     val premium: PremiumViewModel = hiltViewModel()
     LifecycleResumeEffect(premium) {
         premium.recover()
         onPauseOrDispose { }
     }
-    val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val currentTab = MainTab.entries.firstOrNull { tab -> destination?.hasRoute(tab.route::class) == true }

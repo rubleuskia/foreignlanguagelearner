@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityCalendar
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -89,6 +90,19 @@ class ActivityTimeDriverTest {
         assertNull(driver.error.value)
         advance(10) // stopped: no ticks, nothing grows
         assertEquals(5.0, seconds(), 0.01)
+    }
+
+    /** R4-PAR-02: the reader is cleared and its profile closes at once; the last seconds are still saved. */
+    @Test
+    fun aProfileThatClosesWaitsForTheLastSeconds() = runBlocking {
+        val driver = driver()
+        driver.setForeground(true)
+        driver.startReading(book)
+        advance(3)
+        driver.stop()
+        scope.cancel()
+        runCurrent()
+        assertEquals(3.0, seconds(), 0.01)
     }
 
     @Test

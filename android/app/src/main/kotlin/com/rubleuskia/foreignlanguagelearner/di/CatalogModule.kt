@@ -18,6 +18,7 @@ import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupClient
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileClosedException
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponent
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScoped
@@ -125,7 +126,7 @@ interface CatalogServices {
 class ProfileCatalogServices @Inject constructor(private val manager: ProfileScopeManager) : CatalogServices {
     override val entry: CatalogEntryPoint
         get() = EntryPoints.get(
-            checkNotNull(manager.active.value) { "No profile is open" }.component,
+            manager.requireActive().component,
             CatalogEntryPoint::class.java,
         )
 }
@@ -171,7 +172,11 @@ class CatalogPoller internal constructor(
         job?.cancel()
         job = scope.launch {
             while (true) {
-                model()?.poll()
+                try {
+                    model()?.poll()
+                } catch (@Suppress("SwallowedException") error: ProfileClosedException) {
+                    // The account changed under a finished import; the next poll asks the new profile.
+                }
                 delay(POLL_INTERVAL_MILLIS)
             }
         }

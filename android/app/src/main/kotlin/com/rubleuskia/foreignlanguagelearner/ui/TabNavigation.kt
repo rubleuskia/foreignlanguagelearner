@@ -24,3 +24,13 @@ fun NavController.selectTab(tab: MainTab) {
         restoreState = true
     }
 }
+
+/**
+ * The open pages that mean the same in every profile, in the order they open from each other. The learner changed the
+ * account on one of them, or above it, and returns there; a page of a book belongs to the profile that is closing.
+ */
+private val profileFreePages: List<Any> = MainTab.entries.map { it.route }.filter { it != Route.Library } +
+    listOf(Route.TranslationHelp, Route.Settings, Route.Premium, Route.Feedback, Route.Account)
+
+fun NavController.openPlaces(): List<Any> =
+    profileFreePages.filter { route -> runCatching { getBackStackEntry(route) }.isSuccess }

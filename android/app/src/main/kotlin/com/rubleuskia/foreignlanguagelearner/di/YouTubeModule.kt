@@ -34,7 +34,7 @@ interface YouTubeServices {
 class ProfileYouTubeServices @Inject constructor(private val manager: ProfileScopeManager) : YouTubeServices {
     override val entry: YouTubeEntryPoint
         get() = EntryPoints.get(
-            checkNotNull(manager.active.value) { "No profile is open" }.component,
+            manager.requireActive().component,
             YouTubeEntryPoint::class.java,
         )
 }

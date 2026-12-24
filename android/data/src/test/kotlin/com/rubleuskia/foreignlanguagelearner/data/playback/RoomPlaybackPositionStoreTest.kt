@@ -17,8 +17,8 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 class RoomPlaybackPositionStoreTest {
     private val database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
-    private val store = RoomPlaybackPositionStore { database }
-    private val progress = ReadingProgressStore { database }
+    private val store = RoomPlaybackPositionStore { it(database) }
+    private val progress = ReadingProgressStore { it(database) }
     private val book = LearningItemEntity(
         id = UUID.randomUUID(),
         title = "Book",

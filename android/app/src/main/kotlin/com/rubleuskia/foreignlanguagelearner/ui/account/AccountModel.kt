@@ -47,6 +47,7 @@ fun interface CatalogActivity {
 class AccountModel(
     private val gateway: AccountGateway,
     private val profiles: ProfileScopes,
+    private val screens: ProfileScreens,
     private val transfer: GuestTransfer,
     private val storage: ProfileStorage,
     private val settings: DeviceSettings,
@@ -64,13 +65,19 @@ class AccountModel(
     @Volatile
     private var switchAccountPending = false
 
+    /** The profile is closed for a switch, which opens the next one itself. */
+    @Volatile
+    private var changingProfile = false
+
     val profile: AccountProfile get() = _state.value.profile
 
     /**
      * Opens the stored profile when none is open (process start, first activity): the saved account, else the
-     * account of a kept cloud session, else the guest. Cheap when a profile is already open.
+     * account of a kept cloud session, else the guest. Cheap when a profile is already open. An activity created in the
+     * middle of a switch holds the main thread here and the switch needs that thread to finish, so it does not wait.
      */
     suspend fun restore() {
+        if (changingProfile) return
         switching.withLock {
             if (profiles.activeProfile == null) {
                 val stored = settings.activeProfile.first()
@@ -276,10 +283,24 @@ class AccountModel(
     }
 
     /**
-     * Releases the active profile, moves the guest's data when asked, records the new profile and opens it.
+     * Takes the screens away, releases the active profile, moves the guest's data when asked, records the new profile,
+     * opens it and shows the screens again.
      * On a failure the previous profile stays active with the error shown; a failed deletion leaves the guest active.
      */
     private suspend fun switchProfile(target: AccountProfile, moveGuest: Boolean, deleteProfile: String? = null) {
+        changingProfile = true
+        try {
+            // The screens go first: one of them asking for its profile while none is open would end the app.
+            screens.close()
+            replaceProfile(target, moveGuest, deleteProfile)
+        } finally {
+            changingProfile = false
+            screens.open()
+        }
+        refreshCloudSession()
+    }
+
+    private suspend fun replaceProfile(target: AccountProfile, moveGuest: Boolean, deleteProfile: String?) {
         switching.withLock {
             withContext(io) {
                 // The previous store is released before its files are touched, as iOS drops the ProfileSession first.
@@ -299,9 +320,7 @@ class AccountModel(
                 }
                 profiles.open(profile)
             }
-            _state.update { it.copy(profileGeneration = it.profileGeneration + 1) }
         }
-        refreshCloudSession()
     }
 
     private suspend fun refreshCloudSession() {
