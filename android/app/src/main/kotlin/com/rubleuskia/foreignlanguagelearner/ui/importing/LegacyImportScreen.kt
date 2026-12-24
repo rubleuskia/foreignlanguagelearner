@@ -149,7 +149,11 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                 }
             }
             localizedMessage(state.error)?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.revealed(it).testTag("import.error"))
+                Text(
+                    it,
+                    Modifier.revealed(it).testTag("import.error"),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
             if (state.importing) {
                 InlineProgress(stringResource(R.string.importing))

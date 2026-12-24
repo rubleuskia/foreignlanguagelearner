@@ -200,7 +200,8 @@ class DictionaryTranslationCoordinatorTest {
     /** R4-AND1-01: a downloaded pack leaves no phrase of its pair behind, whatever happened to it before. */
     @Test fun installedPackTranslatesPhrasesThatWereUnsupportedOrFailed() = runTest {
         database.learningItems().upsert(item)
-        val entries = listOf("pies" to TranslationStatus.UNSUPPORTED, "kot" to TranslationStatus.FAILED).map { (text, status) ->
+        val statuses = listOf("pies" to TranslationStatus.UNSUPPORTED, "kot" to TranslationStatus.FAILED)
+        val entries = statuses.map { (text, status) ->
             TestEntries.entry(text, item).copy(translationStatusRaw = status.rawValue)
         }
         database.dictionaryEntries().upsert(entries)

@@ -66,6 +66,7 @@ object CatalogProfileModule {
 
     @Provides
     @ProfileScoped
+    @Suppress("LongParameterList")
     fun catalogModel(
         storage: ProfileStorage,
         profile: AccountProfile,

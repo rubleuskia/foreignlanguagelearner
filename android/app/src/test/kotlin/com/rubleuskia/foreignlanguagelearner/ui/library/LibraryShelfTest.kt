@@ -61,7 +61,8 @@ class LibraryShelfTest {
     /** R4-IOS1-08: at the largest font the labels used to lose their ends ("Прочитан"). */
     @Test
     @Config(qualifiers = "ru-rRU-w411dp-h891dp-xxhdpi")
-    fun theRussianFiltersKeepTheirWholeLabelsAtTheLargestFont() = filtersAreWhole("Все книги", "В процессе", "Прочитано")
+    fun theRussianFiltersKeepTheirWholeLabelsAtTheLargestFont() =
+        filtersAreWhole("Все книги", "В процессе", "Прочитано")
 
     @Test
     fun thePolishFiltersKeepTheirWholeLabelsAtTheLargestFont() =

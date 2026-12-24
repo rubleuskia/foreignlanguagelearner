@@ -34,8 +34,12 @@ class RussianStringsTest {
 
     private fun strings(directory: String): List<Pair<String, String>> =
         checkNotNull(File(directory).listFiles { file -> file.name.startsWith("strings") }).flatMap { file ->
-            val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")
-            (0 until nodes.length).map { nodes.item(it) as Element }.map { it.getAttribute("name") to unescape(it.textContent) }
+            val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+            val nodes = document.getElementsByTagName("string")
+            (0 until nodes.length).map { index ->
+                val node = nodes.item(index) as Element
+                node.getAttribute("name") to unescape(node.textContent)
+            }
         }
 
     private fun unescape(text: String): String = text.removeSurrounding("\"").replace(Regex("""\\(.)""")) {

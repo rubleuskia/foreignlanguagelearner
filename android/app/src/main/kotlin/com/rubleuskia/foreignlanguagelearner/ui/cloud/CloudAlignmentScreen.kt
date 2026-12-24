@@ -120,23 +120,6 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
     }
 }
 
-/** The answer to the last step, or why the status did not load. */
-@Composable
-internal fun AlignmentError(alignment: CloudAlignmentState, onRefresh: () -> Unit) {
-    val error = alignment.error ?: alignment.statusError ?: return
-    Column(Modifier.revealed(alignment.error)) {
-        Text(
-            localizedMessage(error).orEmpty(),
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testTag("alignment.error"),
-        )
-        TextButton(
-            onClick = onRefresh,
-            enabled = !alignment.working,
-        ) { Text(stringResource(R.string.refresh_status)) }
-    }
-}
-
 /** Section 1: the title, the source language and the two files. Disabled once a request exists. */
 @Composable
 internal fun FilesSection(

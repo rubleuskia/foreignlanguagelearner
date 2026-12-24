@@ -106,7 +106,7 @@ class BuiltinDownloadTest {
     private val service by lazy {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-                .body("""{"books":[{"id":"antek","title":"Antek","language":"pl","bytes":100,"sha256":"a"}]}""".toResponseBody())
+                .body(CATALOG.toResponseBody())
                 .build()
         }.build()
         BuiltinLibraryService(BookDownloadService(temporaryDirectory = folder.root), client)
@@ -155,7 +155,8 @@ class BuiltinDownloadTest {
 
     private fun awaitIdle() = await("the download ends") { !downloads.busy }
 
-    private fun shows(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun shows(tag: String) =
+        compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     /** The free shelf over a stand-in library and reader. */
     private fun show(): NavHostController {
@@ -288,3 +289,6 @@ class BuiltinDownloadTest {
         const val TIMEOUT_MILLIS = 10_000L
     }
 }
+
+private const val CATALOG =
+    """{"books":[{"id":"antek","title":"Antek","language":"pl","bytes":100,"sha256":"a"}]}"""

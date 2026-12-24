@@ -118,7 +118,9 @@ class BuiltinLibraryService(
     }
 
     private fun <T> decode(reply: HttpReply, deserializer: DeserializationStrategy<T>): T {
-        if (reply.code != HTTP_OK) throw BuiltinLibraryException(LocalizableMessage(UNAVAILABLE_WITH_STATUS, reply.code))
+        if (reply.code != HTTP_OK) {
+            throw BuiltinLibraryException(LocalizableMessage(UNAVAILABLE_WITH_STATUS, reply.code))
+        }
         return try {
             json.decodeFromString(deserializer, reply.text)
         } catch (error: IllegalArgumentException) {

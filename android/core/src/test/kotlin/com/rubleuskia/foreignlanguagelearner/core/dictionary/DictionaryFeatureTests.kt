@@ -394,7 +394,8 @@ class DictionaryFeatureTests {
                 translationErrorCode = "unsupportedLanguagePair",
             )
             val copy = document.copy(entries = listOf(incoming.copy(details = details)))
-            for (existing in listOf(emptyList(), listOf(local.copy(translationStatus = TranslationStatus.UNSUPPORTED)))) {
+            val unsupported = local.copy(translationStatus = TranslationStatus.UNSUPPORTED)
+            for (existing in listOf(emptyList(), listOf(unsupported))) {
                 val preview = DictionaryTransferService.preview(copy, DictionaryImportMode.RESTORE, existing)
                 val plan = DictionaryTransferService.plan(preview, existing)
                 val restored = (plan.updated + plan.inserted).single()
