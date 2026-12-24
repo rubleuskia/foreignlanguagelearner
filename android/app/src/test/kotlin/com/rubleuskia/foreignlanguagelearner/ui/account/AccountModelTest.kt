@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -487,6 +488,30 @@ class AccountModelTest {
         stuck.parentFile?.setWritable(true)
         profiles.onOpen = { assertFalse("deleted before a profile opens", storage.filesRoot(account.id).exists()) }
         relaunch()
+        assertEquals(emptySet<String>(), settings.profilesWithFilesToDelete())
+    }
+
+    /** R4-PAR-01: the app ends while the screens of the deleted account are still on their way out. */
+    @Test
+    fun launchAfterAnInterruptedDeletionOpensTheGuest() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        settings.setCloudAnalysisEnabled(true)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        screens.gone = CompletableDeferred()
+        val deletion = launch { model.deleteAccountNow() }
+        advanceUntilIdle()
+        assertEquals("the switch has not begun", account, profiles.activeProfile)
+        assertNull("the cloud session has ended", gateway.stored)
+        deletion.cancelAndJoin()
+
+        relaunch()
+        assertEquals(AccountProfile.guest, profiles.activeProfile)
+        assertNull(settings.activeProfile.first())
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+        assertFalse(storage.filesRoot(account.id).exists())
         assertEquals(emptySet<String>(), settings.profilesWithFilesToDelete())
     }
 

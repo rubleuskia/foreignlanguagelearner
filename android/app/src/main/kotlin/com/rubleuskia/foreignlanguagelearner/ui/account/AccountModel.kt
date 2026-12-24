@@ -268,10 +268,17 @@ class AccountModel(
         try {
             val removal = Removal(profile.id, R.string.the_account_is_deleted_its_data_on_this_device_will_be)
             gateway.deleteAccount()
+            // Before the screens close: an app that ends meanwhile opens the guest and deletes the files at its next launch.
+            settings.removeActiveProfile(removal.profileId)
             switchProfile(AccountProfile.guest, moveGuest = false, removal = removal)
         } catch (error: AccountSessionException) {
             Log.e(TAG, "Account deletion failed: ${error.error}")
             setMessage(error)
+        } catch (error: IOException) {
+            // The deleted account stays open, without its cloud session.
+            Log.e(TAG, "Removal of a deleted account is not recorded: $error")
+            setMessage(error)
+            refreshCloudSession()
         } finally {
             _state.update { it.copy(busy = false) }
         }
