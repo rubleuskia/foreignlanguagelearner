@@ -312,7 +312,11 @@ class AccountModel(
                 profiles.close()
                 try {
                     if (moveGuest) transfer.transfer(target)
-                    if (removal == null) settings.setActiveProfile(target) else settings.removeActiveProfile(removal.profileId)
+                    if (removal == null) {
+                        settings.setActiveProfile(target)
+                    } else {
+                        settings.removeActiveProfile(removal.profileId)
+                    }
                     _state.update { it.copy(profile = target) }
                     if (removal != null && !deleteFiles(removal.profileId)) {
                         _state.update { it.copy(notice = removal.postponed) }
