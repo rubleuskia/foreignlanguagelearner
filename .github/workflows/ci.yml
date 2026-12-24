@@ -208,6 +208,8 @@ jobs:
           retention-days: 14
   ios-release:
     name: Compile iOS device Release
+    needs: changes
+    if: needs.changes.outputs.run_ios_tests == 'true'
     runs-on: macos-26
     timeout-minutes: 25
     env:
@@ -236,7 +238,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
   test:
-    # Require every selected shard; only PRs into main touching iOS inputs include UI. Android runs only for Android inputs.
+    # Require every selected shard; only PRs into main touching iOS inputs include UI. iOS and Android jobs run only for their inputs.
     name: Build and test
     if: always()
     needs: [changes, alignment-backend, android, ios-build, ios-tests, ios-release]
