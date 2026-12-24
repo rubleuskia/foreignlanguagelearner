@@ -95,20 +95,30 @@ final class ScreenTitleFlowTests: XCTestCase {
         return app
     }
 
-    /// A cut title keeps its whole label and accessibility frame, so the words are read from the screenshot.
-    @MainActor private func assertWhole(_ title: String, in app: XCUIApplication, below: CGFloat = 0, height: CGFloat = 1, _ note: String) throws {
-        // The screen, not the app: a screenshot of the app is cropped in landscape.
-        let screenshot = XCUIScreen.main.screenshot()
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = "\(title), \(note)"; attachment.lifetime = .keepAlways; add(attachment)
+    /// A cut title keeps its whole label and accessibility frame, so the words are read from the screen. A sheet may still
+    /// be on its way up at first; a title that is cut stays so.
+    @MainActor private func assertWhole(_ title: String, in app: XCUIApplication, height: CGFloat = 1, _ note: String) throws {
+        let deadline = Date().addingTimeInterval(5)
+        while true {
+            // The screen, not the app: a screenshot of the app is cropped in landscape.
+            let screenshot = XCUIScreen.main.screenshot(), text = try words(on: screenshot, height: height)
+            let whole = text.localizedCaseInsensitiveContains(title)
+            guard whole || Date() >= deadline else { continue }
+            let attachment = XCTAttachment(screenshot: screenshot)
+            attachment.name = "\(title), \(note)"; attachment.lifetime = .keepAlways; add(attachment)
+            return XCTAssertTrue(whole, "\(title) is cut, \(note). The screen says: \(text)")
+        }
+    }
+
+    /// The words in the upper part of the screen, `height` of it, from top to bottom.
+    @MainActor private func words(on screenshot: XCUIScreenshot, height: CGFloat) throws -> String {
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = ["ru-RU", "en-US"]
         // Vision counts from the bottom.
-        request.regionOfInterest = CGRect(x: 0, y: 1 - below - height, width: 1, height: height)
+        request.regionOfInterest = CGRect(x: 0, y: 1 - height, width: 1, height: height)
         try VNImageRequestHandler(cgImage: XCTUnwrap(screenshot.image.cgImage)).perform([request])
-        let text = (request.results ?? []).sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }
+        return (request.results ?? []).sorted { $0.boundingBox.maxY > $1.boundingBox.maxY }
             .compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-        XCTAssertTrue(text.localizedCaseInsensitiveContains(title), "\(title) is cut, \(note). The screen says: \(text)")
     }
 
     /// R3-IOS1-05: the sidebar of the iPad wrote "Библ-иотека", "Катал-ог". Runs on an iPad only.
