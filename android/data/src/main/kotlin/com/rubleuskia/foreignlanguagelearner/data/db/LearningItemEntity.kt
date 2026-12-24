@@ -79,4 +79,20 @@ data class LearningItemEntity(
     fun partIndex(position: Double): Int = parts.indexOfFirst { position >= it.start && position < it.end }.coerceAtLeast(
         0,
     )
+
+    /** Whether the book was ever read. [lastTrackID] does not tell: a download and an import set the first chapter. */
+    val isStarted: Boolean
+        get() = lastPlayedAt != null || hasReadingCompletion || lastPosition > 0 || readingCharacterOffset > 0 ||
+            tracks.any { it.lastPosition > 0 }
+
+    /** Started and not finished: the "In progress" filter and the only books "Continue reading" offers. */
+    val isInProgress: Boolean get() = isStarted && !isBookCompleted && readingProgress < 1
+
+    companion object {
+        /** The book of "Continue reading": the one opened last, else the first of [items] with a trace of reading. */
+        fun continueReading(items: List<LearningItemEntity>): LearningItemEntity? {
+            val reading = items.filter { it.isInProgress }
+            return reading.filter { it.lastPlayedAt != null }.maxByOrNull { it.lastPlayedAt!! } ?: reading.firstOrNull()
+        }
+    }
 }
