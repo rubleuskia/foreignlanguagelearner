@@ -1028,7 +1028,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Przesyłanie nie zostało ukończone. Prześlij pliki ponownie.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Przesłany plik nie przeszedł weryfikacji. Prześlij go ponownie.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Przesłane pliki są uszkodzone. Wybierz je ponownie.</string>
-    <string name="the_video_could_not_be_loaded_check_your_internet">Nie udało się wczytać wideo. Sprawdź połączenie z internetem i stuknij przycisk odtwarzania. Napisy można czytać także bez wideo.</string>
+    <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">Film wymaga połączenia z internetem. Napisy można czytać bez niego.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.</string>
     <string name="thinking">Myślę…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.</string>

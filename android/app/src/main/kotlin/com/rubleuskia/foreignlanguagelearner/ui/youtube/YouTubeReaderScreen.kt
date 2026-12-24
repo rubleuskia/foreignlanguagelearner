@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -117,7 +118,7 @@ private fun ReaderBody(
     YouTubeReaderLayout(
         video = { YouTubePlayerView(player) },
         controls = {
-            PlaybackHints(state)
+            PlaybackHints(state, onRetry = playback::retry)
             PlaybackBar(state.isPlaying, playback)
         },
         text = { ReaderText(content, playback, selection, viewModel, openTranslationHelp) },
@@ -125,24 +126,30 @@ private fun ReaderBody(
 }
 
 @Composable
-internal fun PlaybackHints(state: YouTubePlayback.State) {
-    val failure = when {
-        state.errorCode != null -> stringResource(
-            R.string.youtube_cannot_play_this_video_here_d_it_may_be_unavailable,
-            state.errorCode,
-        )
-        state.loadFailed -> stringResource(
-            R.string.the_video_could_not_be_loaded_check_your_internet,
-        )
-        else -> null
-    }
-    failure?.let { message ->
+internal fun PlaybackHints(state: YouTubePlayback.State, onRetry: () -> Unit) {
+    state.errorCode?.let { code ->
         Text(
-            message,
+            stringResource(R.string.youtube_cannot_play_this_video_here_d_it_may_be_unavailable, code),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("youtube.player-error"),
         )
+    }
+    if (state.loadFailed) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.the_video_needs_an_internet_connection_the_subtitles_can_be),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("youtube.unreachable"),
+            )
+            TextButton(onClick = onRetry, modifier = Modifier.testTag("youtube.retry")) {
+                Text(stringResource(R.string.retry))
+            }
+        }
     }
     if (state.autoplayBlocked) {
         Text(

@@ -716,7 +716,6 @@
 "Open on YouTube" = "Открыть на YouTube";
 "YouTube actions" = "Действия с YouTube";
 "Tap Play in the video to continue from your saved position." = "Нажмите кнопку воспроизведения в видео, чтобы продолжить с сохранённого места.";
-"The video could not be loaded. Check your internet connection and press Play. The subtitles can be read without the video." = "Не удалось загрузить видео. Проверьте подключение к интернету и нажмите кнопку воспроизведения. Субтитры можно читать и без видео.";
 "Add to library" = "Добавить в библиотеку";
 "YouTube · Synchronized" = "YouTube · Синхронизировано";
 "Choose a supported source language before saving this transcript." = "Выберите поддерживаемый язык перед сохранением текста.";
@@ -1235,6 +1234,7 @@
 "Could not count words: %@" = "Не удалось посчитать слова: %@";
 "Could not open %@." = "Не удалось открыть «%@».";
 "YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube не может показать это видео здесь (%d). Возможно, оно недоступно или его нельзя встраивать.";
+"The video needs an internet connection. The subtitles can be read without it." = "Для видео нужен интернет. Субтитры можно читать и без него.";
 "Could not update reading vocabulary for %@: %@" = "Не удалось обновить словарь чтения для «%@»: %@";
 "Could not update reading vocabulary: %@" = "Не удалось обновить словарь чтения: %@";
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Прежнюю незавершённую тренировку нельзя продолжить: её фраз нет или они на разных языках. Сохранённые уровни изучения не изменились.";

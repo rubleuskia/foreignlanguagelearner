@@ -739,7 +739,6 @@
 "Open on YouTube" = "Otwórz w YouTube";
 "YouTube actions" = "Działania YouTube";
 "Tap Play in the video to continue from your saved position." = "Stuknij przycisk odtwarzania w wideo, aby kontynuować od zapisanego miejsca.";
-"The video could not be loaded. Check your internet connection and press Play. The subtitles can be read without the video." = "Nie udało się wczytać wideo. Sprawdź połączenie z internetem i stuknij przycisk odtwarzania. Napisy można czytać także bez wideo.";
 "Add to library" = "Dodaj do biblioteki";
 "YouTube · Synchronized" = "YouTube · Zsynchronizowano";
 "Choose a supported source language before saving this transcript." = "Przed zapisaniem tekstu wybierz obsługiwany język źródłowy.";
@@ -1259,6 +1258,7 @@
 "Could not count words: %@" = "Nie udało się policzyć słów: %@";
 "Could not open %@." = "Nie udało się otworzyć „%@”.";
 "YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube nie może odtworzyć tutaj tego filmu (%d). Film może być niedostępny lub nie można go osadzać.";
+"The video needs an internet connection. The subtitles can be read without it." = "Film wymaga połączenia z internetem. Napisy można czytać bez niego.";
 "Could not update reading vocabulary for %@: %@" = "Nie udało się zaktualizować słownictwa z lektury dla „%@”: %@";
 "Could not update reading vocabulary: %@" = "Nie udało się zaktualizować słownictwa z lektury: %@";
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Nie można wznowić starszego niedokończonego treningu: brakuje jego fraz lub są w różnych językach. Zapisane poziomy nauki się nie zmieniły.";

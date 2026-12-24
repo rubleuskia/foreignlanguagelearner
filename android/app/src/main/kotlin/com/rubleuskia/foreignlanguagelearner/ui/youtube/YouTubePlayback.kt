@@ -19,7 +19,7 @@ class YouTubePlayback(initialPosition: Double = 0.0) {
         val autoplayBlocked: Boolean = false,
         /** YouTube's code of the error that keeps the video from playing here. */
         val errorCode: Int? = null,
-        /** The player itself did not load, as without a connection: "Play" loads it again. */
+        /** The player itself did not load, as without a connection: [retry] loads it again. */
         val loadFailed: Boolean = false,
     )
 
@@ -49,11 +49,12 @@ class YouTubePlayback(initialPosition: Double = 0.0) {
 
     fun pause() = command("player?.pauseVideo()")
 
-    fun play() {
-        val current = state.value
-        if (!current.loadFailed) return command("player?.playVideo()")
+    fun play() = if (state.value.loadFailed) retry() else command("player?.playVideo()")
+
+    /** Loads a player that did not load once more, to play from the same place. */
+    fun retry() {
         mutableState.update { it.copy(loadFailed = false) }
-        page?.load(current.position)
+        page?.load(state.value.position)
     }
 
     /** A request of the player page failed; a video that has already played goes on from what it has loaded. */

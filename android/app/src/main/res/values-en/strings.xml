@@ -1022,7 +1022,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">The upload is incomplete. Upload the artifacts again.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">The uploaded file failed verification. Upload it again.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">The uploaded files are damaged. Choose them again.</string>
-    <string name="the_video_could_not_be_loaded_check_your_internet">The video could not be loaded. Check your internet connection and press Play. The subtitles can be read without the video.</string>
+    <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">The video needs an internet connection. The subtitles can be read without it.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>

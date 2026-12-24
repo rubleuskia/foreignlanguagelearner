@@ -1028,7 +1028,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Загрузка не завершена. Загрузите файлы повторно.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Загруженный файл не прошёл проверку. Повторите загрузку.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Загруженные файлы повреждены. Выберите их ещё раз.</string>
-    <string name="the_video_could_not_be_loaded_check_your_internet">Не удалось загрузить видео. Проверьте подключение к интернету и нажмите кнопку воспроизведения. Субтитры можно читать и без видео.</string>
+    <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">Для видео нужен интернет. Субтитры можно читать и без него.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.</string>
     <string name="thinking">Думаю…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.</string>

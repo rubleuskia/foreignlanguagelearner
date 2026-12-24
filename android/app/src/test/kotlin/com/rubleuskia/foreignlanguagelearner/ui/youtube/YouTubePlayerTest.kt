@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,12 +65,16 @@ class YouTubePlayerTest {
     @Config(qualifiers = "ru")
     fun theReasonIsShownInTheLanguageOfTheInterface() {
         var state by mutableStateOf(YouTubePlayback.State(position = 0.0, loadFailed = true))
-        compose.setContent { Column { PlaybackHints(state) } }
-        compose.onNodeWithText("Не удалось загрузить видео", substring = true).assertIsDisplayed()
+        var retried = false
+        compose.setContent { Column { PlaybackHints(state, onRetry = { retried = true }) } }
+        compose.onNodeWithText("Для видео нужен интернет. Субтитры можно читать и без него.").assertIsDisplayed()
+        compose.onNodeWithText("Повторить").performClick()
+        assertTrue(retried)
         state = YouTubePlayback.State(position = 0.0, errorCode = 150)
         compose.onNodeWithText("YouTube не может показать это видео здесь (150)", substring = true).assertIsDisplayed()
         state = YouTubePlayback.State(position = 0.0)
         compose.onNodeWithTag("youtube.player-error").assertDoesNotExist()
+        compose.onNodeWithTag("youtube.retry").assertDoesNotExist()
     }
 
     private fun request(url: String) = object : WebResourceRequest {
