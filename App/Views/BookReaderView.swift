@@ -30,6 +30,8 @@ struct BookReaderView: View {
     @State private var message: String?
     @State private var selection = ReaderSelectionModel()
     @State private var lastSavedPosition = 0.0
+    /// The chapter whose saved page the reader restores on opening; a chapter chosen later starts where its audio is.
+    @State private var restoredTrackID: String?
     @State private var followGeneration = 0
     @State private var autoTranslation = BookAutoTranslationCoordinator()
     @State private var choosingWordTimings = false
@@ -106,15 +108,19 @@ struct BookReaderView: View {
             openedRevision = item.resourceRevision
             let initial = item.tracks.first(where: { $0.id == item.lastTrackID }) ?? item.tracks.first
             mode = initial?.alignmentStatus.hasTimedTranscript == true ? .track : .full
+            restoredTrackID = initial?.id
             playback.open(item: item)
             playback.didFinishTrack = { id in completeTrack(id) }
             if isTutorialBook { tour.start(.reader) }
         }
         .task(id: transcriptTrack) { await loadTrackTranscript() }
         .task(id: item.transcriptFilename) { await loadFullText() }
-        .onChange(of: playback.activeTrackID) { _, _ in
+        .onChange(of: playback.activeTrackID) { previous, _ in
             scrubbing = false
             scrubPosition = playback.localPosition
+            // Opening the book is not a chapter change: the saved page decides whether the text follows the audio.
+            guard previous != nil else { return }
+            restoredTrackID = nil
             followGeneration += 1
             following = true
             mode = activeTrack?.alignmentStatus.hasTimedTranscript == true ? .track : .full
@@ -174,8 +180,14 @@ struct BookReaderView: View {
                 selecting = true
             },
                 onFollowAudio: { followGeneration += 1; following = true },
-                initialReadingOffset: mode == .full ? item.readingCharacterOffset : nil,
-                onReadingOffsetChanged: { if mode == .full { item.readingCharacterOffset = $0 } },
+                initialReadingOffset: mode == .full ? item.readingCharacterOffset
+                    : trackID != nil && trackID == restoredTrackID ? activeTrack?.readingCharacterOffset ?? 0 : nil,
+                onReadingOffsetChanged: { offset in
+                    if mode == .full { item.readingCharacterOffset = offset }
+                    else if let index = item.tracks.firstIndex(where: { $0.id == trackID }) {
+                        item.tracks[index].readingCharacterOffset = offset
+                    }
+                },
                 item: item, sourceScope: mode == .full ? "full" : "track:\(trackID ?? "")",
                 autoTranslation: autoTranslation, selection: selection)
             .id(manualChapterGeneration)

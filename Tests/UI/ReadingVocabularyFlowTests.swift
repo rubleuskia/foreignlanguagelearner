@@ -180,6 +180,37 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertEqual(number.label, audioPage)
     }
 
+    /// IOS2-01 and IOS2-08: a page turned by hand in a timed chapter is where the book reopens, and
+    /// "Follow audio" is offered only while the page differs from the audio's.
+    @MainActor func testManualPageIsRestoredAndFollowAudioHidesOnTheAudioPage() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture"]
+        app.launch()
+        XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
+        openReader(app)
+        let number = app.staticTexts["reader.page-number"]
+        XCTAssertTrue(number.waitForExistence(timeout: 10))
+        XCTAssertTrue(number.label.hasPrefix("1 /"), number.label)
+        XCTAssertFalse(number.label.hasSuffix("/ 1"), "The fixture has several pages: \(number.label)")
+        let follow = app.buttons["Follow audio"]
+        XCTAssertFalse(follow.exists, "The first page is the audio's page")
+        app.buttons["Next page"].tap()
+        XCTAssertTrue(follow.waitForExistence(timeout: 3), "A page away from the audio offers Follow audio")
+        app.buttons["Previous page"].tap()
+        XCTAssertTrue(follow.waitForNonExistence(timeout: 3), "Back on the audio's page the button is gone")
+        app.buttons["Next page"].tap()
+        app.buttons["Next page"].tap()
+        XCTAssertTrue(number.label.hasPrefix("3 /"), number.label)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
+        openReader(app)
+        XCTAssertTrue(number.waitForExistence(timeout: 10))
+        let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH '3 /'"), object: number)
+        XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed, "The reader reopens on the page it left: \(number.label)")
+        XCTAssertTrue(follow.waitForExistence(timeout: 3), "The audio is still on page 1, so following is offered")
+    }
+
     @MainActor private func openReader(_ app: XCUIApplication) {
         if app.buttons["library.continue"].exists {
             app.buttons["library.continue"].tap()

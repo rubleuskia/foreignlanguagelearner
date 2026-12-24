@@ -45,6 +45,33 @@ final class BookPaginationTests: XCTestCase {
         }
     }
 
+    /// IOS2-06: at accessibility sizes a sentence can outgrow the page; the short line before it
+    /// (a dedication, a heading) shares its scrollable page instead of sitting alone on an empty one.
+    func testShortLeadInSharesThePageOfAnOversizedPhrase() throws {
+        let source = TranscriptDocument(segments: [
+            .init(start: 0, end: 1, text: "Leonowi Werthowi"),
+            .init(start: 1, end: 2, text: String(repeating: "Przepraszam wszystkie dzieci za to. ", count: 40)),
+            .init(start: 2, end: 3, text: "Koniec.")
+        ])
+        let text = BookTextPagination.readingText(source)
+        let pages = try BookTextPagination.ranges(text: text, size: CGSize(width: 390, height: 500),
+            scale: 1.12, category: UIContentSizeCategory.accessibilityExtraExtraExtraLarge.rawValue, phrases: source.ranges)
+        XCTAssertEqual(pages.map { (text as NSString).substring(with: $0) }.joined(), text)
+        XCTAssertEqual(BookTextPagination.page(containing: source.ranges[0].location, ranges: pages),
+                       BookTextPagination.page(containing: source.ranges[1].location, ranges: pages))
+        XCTAssertEqual(NSIntersectionRange(source.ranges[1], pages[0]), source.ranges[1], "The oversized phrase stays whole")
+        // A lead-in that is itself a page's worth keeps its own page; the oversized phrase gets another.
+        let filled = TranscriptDocument(segments: [
+            .init(start: 0, end: 1, text: String(repeating: "Krótkie zdanie. ", count: 12)),
+            .init(start: 1, end: 2, text: String(repeating: "Przepraszam wszystkie dzieci za to. ", count: 40))
+        ])
+        let filledText = BookTextPagination.readingText(filled)
+        let kept = try BookTextPagination.ranges(text: filledText, size: CGSize(width: 390, height: 500),
+            scale: 1.12, category: UIContentSizeCategory.accessibilityExtraExtraExtraLarge.rawValue, phrases: filled.ranges)
+        XCTAssertNotEqual(BookTextPagination.page(containing: filled.ranges[0].location, ranges: kept),
+                          BookTextPagination.page(containing: filled.ranges[1].location, ranges: kept))
+    }
+
     @MainActor func testPagerRetainsControllersAndDefersUpdatesDuringCancelledSwipe() throws {
         var manualStarts = 0
         var selected = -1
