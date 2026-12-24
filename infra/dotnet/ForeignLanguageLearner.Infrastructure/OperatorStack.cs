@@ -35,8 +35,8 @@ internal sealed record OperatorOptions
     public int AlignmentDailyLimit { get; init; } = 10;
     public string TrialModel { get; init; } = "gpt-5-nano";
     /// <summary>
-    /// Book worker tasks (2 vCPU each) that may align at once. 1 until the App Store release, 5 after it; bounded by the project's
-    /// Fargate On-Demand vCPU quota (docs/PRODUCTION_CHECKLIST.md).
+    /// Book worker tasks (8 vCPU each) that may align at once. 1 until the App Store release, 4 after it; bounded by the project's
+    /// Fargate On-Demand vCPU quota of 32 (docs/PRODUCTION_CHECKLIST.md).
     /// </summary>
     public int BookWorkerLimit { get; init; } = 1;
     /// <summary>Sentence questions each person (operators included) may ask per UTC day.</summary>
