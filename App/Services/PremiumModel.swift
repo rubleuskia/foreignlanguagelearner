@@ -32,6 +32,8 @@ final class PremiumModel {
     /// Paid, but the backend has not confirmed it yet.
     private(set) var unconfirmed = false
     private(set) var message: String?
+    /// The places or the prices did not load; the learner can ask for them again.
+    private(set) var loadFailed = false
 
     var premium: Bool { allowance?.premium == true }
     /// Purchases are configured on the backend.
@@ -52,16 +54,16 @@ final class PremiumModel {
 
     /// Loads the account's places and, when Premium is on sale, the prices.
     func load() async {
-        allowance = nil; plans = []; message = nil; unconfirmed = false
+        allowance = nil; plans = []; message = nil; unconfirmed = false; loadFailed = false
         signedIn = await backend.signedIn()
         guard signedIn else { return }
         do {
             allowance = try await backend.allowance()
             guard let offer = allowance?.purchases, !premium else { return }
             plans = try await store.plans(offer.products).sorted { $0.period == .year && $1.period != .year }
-            if plans.isEmpty { message = AppLanguage.text("The App Store is unavailable now. Try again later.") }
+            if plans.isEmpty { loadFailed = true; message = AppLanguage.text("The App Store is unavailable now. Try again later.") }
         } catch where error.isCancellation { }
-        catch { message = error.localizedDescription }
+        catch { loadFailed = true; message = error.localizedDescription }
     }
 
     /// At launch and after a change of account: reports purchases the backend may have missed, for example a renewal

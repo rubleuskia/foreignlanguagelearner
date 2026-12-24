@@ -38,6 +38,10 @@ struct CloudAlignmentView: View {
                         CloudAlignmentStatus(job: job, service: model.service)
                         if job.status == "failed" { Button(AppLanguage.text("Try again")) { Task { await model.retry() } }.disabled(model.working) }
                     } else {
+                        Text(AppLanguage.text(CloudAlignmentService.uploadNotice))
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                            .accessibilityIdentifier("alignment.notice")
                         Button(AppLanguage.text("Create synchronized book")) { Task { await model.submit() } }
                             .buttonStyle(.borderedProminent).controlSize(.large)
                             .disabled(!model.canSubmit || model.working)

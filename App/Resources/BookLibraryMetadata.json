@@ -9,7 +9,18 @@
     "authorURL": "https://library.syracuse.edu/digital/guides/d/dumas_a.htm",
     "coverName": "cover-leather",
     "chapterCount": 69,
-    "contentFingerprint": "5bb211bd7a761b65b37c3def60eb5c1bd17d487c463def31a3bfc218e1bb1624"
+    "contentFingerprint": "5bb211bd7a761b65b37c3def60eb5c1bd17d487c463def31a3bfc218e1bb1624",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/aleksander-dumas-trzej-muszkieterowie/",
+      "narrator": "Aleksander Bauman",
+      "director": "Studio Postęp",
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 4.0",
+          "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.pl"
+        }
+      ]
+    }
   },
   "carroll-alicja-w-krainie-czarow": {
     "author": "Lewis Carroll",
@@ -21,7 +32,23 @@
     "authorURL": "https://www.simonandschuster.com/authors/Lewis-Carroll/141018570",
     "coverName": "cover-yellow",
     "chapterCount": 12,
-    "contentFingerprint": "7dee7857d76c1cb0c30c3da677b3074cf09fd9f994cd564569292f377da9222b"
+    "contentFingerprint": "7dee7857d76c1cb0c30c3da677b3074cf09fd9f994cd564569292f377da9222b",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/carroll-alicja-w-krainie-czarow/",
+      "translator": "Jarek Westermark",
+      "narrator": "Joanna Domańska",
+      "director": "Adam Bień",
+      "textLicense": {
+        "name": "Licencja Wolnej Sztuki 1.3",
+        "url": "https://artlibre.org/licence/lal/pl/"
+      },
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 4.0",
+          "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.pl"
+        }
+      ]
+    }
   },
   "don-kichot-z-la-manchy": {
     "author": "Miguel de Cervantes",
@@ -33,7 +60,19 @@
     "authorURL": "https://cultura.cervantes.es/nuevadelhi/en/miguel-de-cervantes/139925",
     "coverName": "cover-ornate",
     "chapterCount": 62,
-    "contentFingerprint": "b2867ec7dfcf89361ab3680691962a8ba7c79623d46afefa5f68918fa9900f3f"
+    "contentFingerprint": "b2867ec7dfcf89361ab3680691962a8ba7c79623d46afefa5f68918fa9900f3f",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/don-kichot-z-la-manchy/",
+      "translator": "Walenty Zakrzewski",
+      "narrator": "Wiktor Korzeniewski",
+      "director": "Adam Bień",
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 3.0",
+          "url": "https://creativecommons.org/licenses/by-sa/3.0/deed.pl"
+        }
+      ]
+    }
   },
   "doyle-czlowiek-z-blizna": {
     "author": "Arthur Conan Doyle",
@@ -45,7 +84,18 @@
     "authorURL": "https://www.arthurconandoyle.com/",
     "coverName": "cover-dark",
     "chapterCount": 1,
-    "contentFingerprint": "e4d0cb71b13f856591baaba9932093569bf1670ac2c85d7bec5210e9fd15566c"
+    "contentFingerprint": "e4d0cb71b13f856591baaba9932093569bf1670ac2c85d7bec5210e9fd15566c",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/doyle-czlowiek-z-blizna/",
+      "narrator": "Robert Koszucki",
+      "director": "Rafał Poławski",
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 4.0",
+          "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.pl"
+        }
+      ]
+    }
   },
   "doyle-dolina-trwogi": {
     "author": "Arthur Conan Doyle",
@@ -57,7 +107,18 @@
     "authorURL": "https://www.arthurconandoyle.com/",
     "coverName": "cover-dark",
     "chapterCount": 16,
-    "contentFingerprint": "3aefb728663d3f022dca12759b3559a754a0a461f0d7d5cdd3fa5efa5febfd11"
+    "contentFingerprint": "3aefb728663d3f022dca12759b3559a754a0a461f0d7d5cdd3fa5efa5febfd11",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/doyle-dolina-trwogi/",
+      "narrator": "Robert Koszucki",
+      "director": "Rafał Poławski",
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 4.0",
+          "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.pl"
+        }
+      ]
+    }
   },
   "hrabia-monte-christo": {
     "author": "Alexandre Dumas",
@@ -69,7 +130,23 @@
     "authorURL": "https://library.syracuse.edu/digital/guides/d/dumas_a.htm",
     "coverName": "cover-leather",
     "chapterCount": 58,
-    "contentFingerprint": "4da5850790e7682a883b2a897b09b5fb313406ed478d709c9dfd0848d3e7c7cc"
+    "contentFingerprint": "4da5850790e7682a883b2a897b09b5fb313406ed478d709c9dfd0848d3e7c7cc",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/hrabia-monte-christo/",
+      "translator": "Klemens Łukaszewicz",
+      "narrator": "Jan Staszczyk",
+      "director": "Jan Staszczyk",
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 4.0",
+          "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.pl"
+        },
+        {
+          "name": "Licencja Wolnej Sztuki 1.3",
+          "url": "https://artlibre.org/licence/lal/pl/"
+        }
+      ]
+    }
   },
   "lalka": {
     "author": "Bolesław Prus",
@@ -81,7 +158,18 @@
     "authorURL": "https://culture.pl/en/artist/boleslaw-prus-aleksander-glowacki",
     "coverName": "cover-ornate",
     "chapterCount": 39,
-    "contentFingerprint": "cec6735d5aa4e85a4f7560817df03276ff22a7dbc8d666dded1bddb4456cc57e"
+    "contentFingerprint": "cec6735d5aa4e85a4f7560817df03276ff22a7dbc8d666dded1bddb4456cc57e",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/lalka/",
+      "narrator": "Albert Osik",
+      "director": "Dominik Lehman",
+      "recordingLicenses": [
+        {
+          "name": "Licencja Wolnej Sztuki 1.3",
+          "url": "https://artlibre.org/licence/lal/pl/"
+        }
+      ]
+    }
   },
   "robinson-crusoe": {
     "author": "Daniel Defoe",
@@ -93,7 +181,23 @@
     "authorURL": "https://www.penguin.co.uk/authors/7030/daniel-defoe",
     "coverName": "cover-white",
     "chapterCount": 14,
-    "contentFingerprint": "e010615444a3523bb41e2520be73729f626e4b70d4ae45ab3afa445fafd87213"
+    "contentFingerprint": "e010615444a3523bb41e2520be73729f626e4b70d4ae45ab3afa445fafd87213",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/robinson-crusoe/",
+      "translator": "Franciszek Mirandola",
+      "narrator": "Wiktor Korzeniewski",
+      "director": "Marcin Cisło",
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 3.0",
+          "url": "https://creativecommons.org/licenses/by-sa/3.0/deed.pl"
+        },
+        {
+          "name": "Licencja Wolnej Sztuki 1.3",
+          "url": "https://artlibre.org/licence/lal/pl/"
+        }
+      ]
+    }
   },
   "saint-exupery-maly-ksiaze": {
     "author": "Antoine de Saint-Exupéry",
@@ -105,6 +209,22 @@
     "authorURL": "https://www.antoinedesaintexupery.com/wp-content/uploads/2021/03/LETTRE-dANTOINE-DE-SAINT-EXUPERY-4-OCTOBRE-2020.pdf",
     "coverName": "cover-yellow",
     "chapterCount": 27,
-    "contentFingerprint": "367150f0e08d74daf9b0faf56095cdca99d2a0bb8e56a48b2611b627c53e96eb"
+    "contentFingerprint": "367150f0e08d74daf9b0faf56095cdca99d2a0bb8e56a48b2611b627c53e96eb",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/saint-exupery-maly-ksiaze/",
+      "translator": "Agata Kozak",
+      "narrator": "Katarzyna Faszczewska",
+      "director": "Dominik Lehman",
+      "textLicense": {
+        "name": "Licencja Wolnej Sztuki 1.3",
+        "url": "https://artlibre.org/licence/lal/pl/"
+      },
+      "recordingLicenses": [
+        {
+          "name": "Licencja Wolnej Sztuki 1.3",
+          "url": "https://artlibre.org/licence/lal/pl/"
+        }
+      ]
+    }
   }
 }

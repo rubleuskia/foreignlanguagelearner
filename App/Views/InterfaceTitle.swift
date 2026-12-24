@@ -8,7 +8,7 @@ extension View {
 }
 
 private struct InterfaceTitle: ViewModifier {
-    @AppStorage(AppLanguage.key) private var language = "ru"
+    @AppStorage(AppLanguage.key) private var language = AppLanguage.deviceDefault
     let key: String
 
     func body(content: Content) -> some View {

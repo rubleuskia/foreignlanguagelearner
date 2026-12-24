@@ -700,7 +700,6 @@
 "Excerpt" = "Отрывок";
 "Source and license" = "Источник и лицензия";
 "Part of: %@" = "В составе: %@";
-"This book exceeds the current limit of 100 chapters." = "Книга превышает текущий лимит в 100 глав.";
 "The source book changed. Refresh the catalog before trying again." = "Исходная книга изменилась. Обновите каталог перед повторной попыткой.";
 "The source file is unavailable. Try again later." = "Исходный файл недоступен. Попробуйте позже.";
 
@@ -997,7 +996,6 @@
 "The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings." = "Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в настройках App Store не позднее чем за день до конца периода.";
 "%@ a year" = "%@ в год";
 "%@ a month" = "%@ в месяц";
-"Free trial, days: %d" = "Бесплатный период, дней: %d";
 "Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Войдите в аккаунт в настройках, чтобы открыть весь каталог: 3 книги бесплатно.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "Эта книга ещё не готова. Обновите каталог и выберите другую.";
 "Audio and text" = "Аудио и текст";
@@ -1093,3 +1091,15 @@
 "The message is too long: %d of %d characters." = "Сообщение слишком длинное: %d из %d символов.";
 "The message was not sent (%d). Please try again." = "Сообщение не отправлено (%d). Попробуйте ещё раз.";
 "Your messages could not be loaded (%d). Please try again." = "Не удалось загрузить ваши сообщения (%d). Попробуйте ещё раз.";
+"Licenses" = "Лицензии";
+"Translated by: %@" = "Перевод: %@";
+"Read by: %@" = "Читает: %@";
+"Directed by: %@" = "Режиссёр: %@";
+"Text license: %@" = "Лицензия текста: %@";
+"Recording license: %@" = "Лицензия записи: %@";
+"The text is in the public domain." = "Текст находится в общественном достоянии.";
+"Based on a book from Wolne Lektury. We changed it: the text is prepared for reading and synchronized with the recording." = "По книге из библиотеки Wolne Lektury. Мы изменили её: подготовили текст для чтения и синхронизировали его с записью.";
+"Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use." = "Аудио и текст отправятся на наш сервер для синхронизации. Они доступны там 30 дней и полностью стираются примерно за 60 дней или при удалении аккаунта. Загружайте только файлы, на использование которых у вас есть право.";
+"This book is too large to import." = "Книга слишком большая для импорта.";
+"This book has more than 500 audio files, which is the current limit." = "В книге больше 500 аудиофайлов — это текущий предел.";
+"First %d days free, then %@" = "Первые %d дн. бесплатно, затем %@";

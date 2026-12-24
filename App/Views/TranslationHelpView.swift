@@ -5,7 +5,7 @@ import SwiftUI
 /// has no language pack and no account never has to find the answer in Settings.
 struct TranslationHelpView: View {
     /// `AppLanguage.text` reads UserDefaults, which SwiftUI does not track: observing the key re-renders on a language change.
-    @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
+    @AppStorage(AppLanguage.key) private var interfaceLanguage = AppLanguage.deviceDefault
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey) private var cloudAnalysisEnabled = false
     @State private var account = AccountModel.shared
     /// Opens the phrase's own translation editor, when the help is shown from a phrase.

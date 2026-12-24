@@ -39,8 +39,12 @@ struct BuiltinLibraryView: View {
                         if let biography = book.metadata.biography {
                             DisclosureGroup("About the author") {
                                 Text(biography).font(.caption).foregroundStyle(.secondary)
-                                if let url = book.metadata.sourceURL { Link("Source", destination: url).font(.caption) }
+                                // Without a style of its own a link takes the taps of the whole list row.
+                                if let url = book.metadata.sourceURL { Link("Source", destination: url).font(.caption).buttonStyle(.borderless) }
                             }.font(.caption)
+                        }
+                        if let credits = book.metadata.credits {
+                            DisclosureGroup("Source and license") { BookCreditsView(credits: credits).padding(.top, 4) }.font(.caption)
                         }
                         if let existing = BuiltinLibraryIdentity.existing(bookID: book.id, items: items) {
                             Label("Already in library", systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green)

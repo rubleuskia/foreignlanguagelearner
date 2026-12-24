@@ -4,7 +4,7 @@ import SwiftUI
 /// Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription.
 struct PremiumView: View {
     /// `AppLanguage.text` reads UserDefaults, which SwiftUI does not track: observing the key re-renders on a language change.
-    @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
+    @AppStorage(AppLanguage.key) private var interfaceLanguage = AppLanguage.deviceDefault
     /// Set when the learner was stopped while adding a book.
     var limit: LibraryLimit? = nil
     @State private var account = AccountModel.shared
@@ -30,6 +30,9 @@ struct PremiumView: View {
                 if model.onSale, !model.premium { offer }
                 if let message = model.message {
                     Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("premium.message")
+                }
+                if model.loadFailed {
+                    Button(AppLanguage.text("Try again")) { Task { await model.load() } }.accessibilityIdentifier("premium.reload")
                 }
                 if model.unconfirmed {
                     Button(AppLanguage.text("Check the purchase again")) { Task { await model.retry() } }
@@ -95,7 +98,7 @@ struct PremiumView: View {
     }
 
     private func detail(_ plan: PremiumPlan) -> String? {
-        let parts = [plan.trialDays.map { AppLanguage.format("Free trial, days: %d", $0) },
+        let parts = [plan.trialDays.map { AppLanguage.format("First %d days free, then %@", $0, title(plan)) },
                      plan.monthlyPrice.map { AppLanguage.format("%@ a month", $0) }].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

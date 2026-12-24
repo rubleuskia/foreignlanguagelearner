@@ -31,6 +31,8 @@ data class PremiumState(
     /** Paid, but the backend has not confirmed it yet. */
     val unconfirmed: Boolean = false,
     val message: PremiumMessage? = null,
+    /** The places or the prices did not load; the learner can ask for them again. */
+    val loadFailed: Boolean = false,
     /** The subscription Google Play manages for this Google account; Premium bought on an iPhone has none here. */
     val managedProduct: String? = null,
 ) {
@@ -61,18 +63,24 @@ class PremiumModel(
         if (_state.value.busy) return
         _state.value = PremiumState(signedIn = backend.account() != null)
         if (!_state.value.signedIn) return
-        attempt {
-            val allowance = backend.allowance()
-            _state.update { it.copy(allowance = allowance) }
-            val offer = allowance?.purchases ?: return@attempt
-            if (allowance.premium) {
-                showManaged()
-                return@attempt
-            }
-            val plans = store.plans(offer.products).sortedByDescending { it.period }
-            _state.update { it.copy(plans = plans) }
-            if (plans.isEmpty()) show(R.string.android_google_play_unavailable)
+        var loaded = false
+        attempt { loaded = loadOffer() }
+        _state.update { it.copy(loadFailed = !loaded) }
+    }
+
+    /** False when Premium is on sale but the store returned no prices. */
+    private suspend fun loadOffer(): Boolean {
+        val allowance = backend.allowance()
+        _state.update { it.copy(allowance = allowance) }
+        val offer = allowance?.purchases ?: return true
+        if (allowance.premium) {
+            showManaged()
+            return true
         }
+        val plans = store.plans(offer.products).sortedByDescending { it.period }
+        _state.update { it.copy(plans = plans) }
+        if (plans.isEmpty()) show(R.string.android_google_play_unavailable)
+        return plans.isNotEmpty()
     }
 
     /**

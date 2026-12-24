@@ -15,6 +15,7 @@ final class CloudAlignmentFlowTests: XCTestCase {
         openWizard()
         XCTAssertTrue(app.buttons["alignment.audio"].exists)
         XCTAssertTrue(app.buttons["alignment.text"].exists)
+        XCTAssertTrue(app.staticTexts["alignment.notice"].exists, "Uploading own files is explained before the button")
         XCTAssertFalse(app.buttons["alignment.create"].isEnabled)
         let field = app.textFields["alignment.title"]
         field.tap()

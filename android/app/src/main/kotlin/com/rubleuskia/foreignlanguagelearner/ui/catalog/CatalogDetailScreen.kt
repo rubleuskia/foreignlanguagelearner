@@ -39,11 +39,12 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentRemainingText
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusText
+import com.rubleuskia.foreignlanguagelearner.ui.common.BookCreditsView
+import com.rubleuskia.foreignlanguagelearner.ui.common.BookLicenseNote
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
-private const val LICENSE_URL = "https://wolnelektury.pl/info/zasady-wykorzystania/"
 private const val PROGRESS_TOTAL = 100f
 
 /** A book page (`CatalogDetailView`): the card, the import state, the excerpt, the chapters and the collection. */
@@ -89,9 +90,9 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
             TextButton(
                 onClick = { uriHandler.openUri(book.sourceURL) },
             ) { Text(stringResource(R.string.source_wolne_lektury)) }
-            TextButton(
-                onClick = { uriHandler.openUri(LICENSE_URL) },
-            ) { Text(stringResource(R.string.license_and_attribution)) }
+            BookLicenseNote()
+        } else {
+            book.prepared?.metadata?.credits?.let { BookCreditsView(it) }
         }
         detail?.excerpt?.takeIf { it.isNotEmpty() }?.let { excerpt ->
             Text(stringResource(R.string.excerpt), style = MaterialTheme.typography.titleMedium)
@@ -162,7 +163,7 @@ private fun ImportControls(
             }
             job.errorCode?.takeIf { it.isNotEmpty() }?.let {
                 Text(
-                    localizedMessage(CloudAlignmentClient.message(it)).orEmpty(),
+                    localizedMessage(CloudAlignmentClient.catalogMessage(it)).orEmpty(),
                     color = MaterialTheme.colorScheme.error,
                 )
             }

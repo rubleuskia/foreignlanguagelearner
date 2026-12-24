@@ -12,6 +12,7 @@ import XCTest
         var outcome: Result<PurchaseOutcome, Error> = .success(.cancelled)
         var current: [StorePurchase] = []
         var syncError: Error?
+        var unavailable = false
         private(set) var boughtFor: [UUID] = []
         private(set) var finished: [String] = []
         let stream = AsyncStream<StorePurchase>.makeStream()
@@ -20,8 +21,9 @@ import XCTest
             StorePurchase(productID: PremiumProduct.monthly, account: account, signed: signed, unfinished: unfinished) { self.finished.append(signed) }
         }
         func plans(_ ids: [String]) async throws -> [PremiumPlan] {
-            [PremiumPlan(id: PremiumProduct.monthly, period: .month, price: "$5.99"),
-             PremiumPlan(id: PremiumProduct.yearly, period: .year, price: "$39.99")].filter { ids.contains($0.id) }
+            guard !unavailable else { return [] }
+            return [PremiumPlan(id: PremiumProduct.monthly, period: .month, price: "$5.99"),
+                    PremiumPlan(id: PremiumProduct.yearly, period: .year, price: "$39.99")].filter { ids.contains($0.id) }
         }
         func buy(_ id: String, account: UUID) async throws -> PurchaseOutcome { boughtFor.append(account); return try outcome.get() }
         func owned() async -> [StorePurchase] { current }
@@ -84,6 +86,23 @@ import XCTest
         // An active subscription cannot be bought twice.
         await model.buy(PremiumPlan(id: PremiumProduct.monthly, period: .month, price: ""))
         XCTAssertEqual(store.boughtFor.count, 1)
+    }
+
+    func testPricesThatDidNotLoadCanBeAskedForAgain() async {
+        let (store, backend, model) = make()
+        store.unavailable = true
+        await model.load()
+        XCTAssertTrue(model.loadFailed)
+        XCTAssertNotNil(model.message)
+        store.unavailable = false
+        await model.load()
+        XCTAssertFalse(model.loadFailed)
+        XCTAssertNil(model.message)
+        XCTAssertEqual(model.plans.count, 2)
+        // Not being on sale is not a failure.
+        backend.onSale = false
+        await model.load()
+        XCTAssertFalse(model.loadFailed)
     }
 
     func testCancelledAndPendingPurchasesChangeNothing() async {

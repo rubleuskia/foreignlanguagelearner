@@ -124,7 +124,8 @@ class PremiumFlowTest {
             val state by model.state.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { model.load() }
             val activity = checkNotNull(LocalActivity.current)
-            PremiumContent(state, limit, PremiumActions({ model.buy(activity, it) }, model::restore, model::retry, {}))
+            val actions = PremiumActions({ model.buy(activity, it) }, {}, model::restore, model::retry, {})
+            PremiumContent(state, limit, actions)
         }
     }
 
@@ -145,7 +146,7 @@ class PremiumFlowTest {
         compose.onNodeWithTag("premium.limit").assertExists()
         await("premium.buy.yearly")
         compose.onNodeWithTag("premium.buy.monthly").assertExists()
-        compose.onNodeWithText("$39.99", substring = true).assertExists()
+        compose.onNodeWithText("First 7 days free, then $39.99 a year", substring = true).assertExists()
         compose.onNodeWithTag("premium.buy.yearly").performScrollTo().performClick()
         await("premium.active")
         compose.onNodeWithTag("premium.limit").assertDoesNotExist()

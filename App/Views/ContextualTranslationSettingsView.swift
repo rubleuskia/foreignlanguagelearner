@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContextualTranslationSettingsView: View {
-    @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
+    @AppStorage(AppLanguage.key) private var interfaceLanguage = AppLanguage.deviceDefault
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey)
     private var cloudAnalysisEnabled = false
 
@@ -31,6 +31,8 @@ struct ContextualTranslationSettingsView: View {
             Section {
                 NavigationLink { FeedbackView() } label: { Label(AppLanguage.text("Send feedback"), systemImage: "bubble.left.and.text.bubble.right") }
                     .accessibilityIdentifier("settings.feedback")
+                NavigationLink { LicensesView() } label: { Label(AppLanguage.text("Licenses"), systemImage: "doc.text") }
+                    .accessibilityIdentifier("settings.licenses")
             }
             Section { DisclosureGroup("Diagnostics") { ExportLogsButton() } }
         }.themeRows() }

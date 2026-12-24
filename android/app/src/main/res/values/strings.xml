@@ -106,6 +106,7 @@
     <string name="backup_date">Дата копии</string>
     <string name="backup_exceeds_the_size_limit_20_mib_for_v1_v2_64_mib_for_v3">Резервная копия превышает допустимый размер (20 МиБ для v1/v2; 64 МиБ для v3).</string>
     <string name="backup_library">Создать копию библиотеки</string>
+    <string name="based_on_a_book_from_wolne_lektury_we_changed_it_the_text">По книге из библиотеки Wolne Lektury. Мы изменили её: подготовили текст для чтения и синхронизировали его с записью.</string>
     <string name="book">Книга</string>
     <string name="book_actions">Действия с книгой</string>
     <string name="book_added">Книга добавлена</string>
@@ -311,6 +312,7 @@
     <string name="did_you_remember_it">Вспомнили?</string>
     <string name="different_phrases_d_promotions_d">Разных фраз: %1$d · повышений: %2$d</string>
     <string name="different_phrases_in_this_period">Разные фразы за период</string>
+    <string name="directed_by">Режиссёр: %1$s</string>
     <string name="direction">Направление</string>
     <string name="done">Готово</string>
     <string name="download">Скачать</string>
@@ -354,6 +356,7 @@
     <string name="fairy_tales">Сказки</string>
     <string name="file_exceeds_the_size_limit">Файл превышает допустимый размер.</string>
     <string name="finish">Завершить</string>
+    <string name="first_d_days_free_then">Первые %1$d дн. бесплатно, затем %2$s</string>
     <string name="first_encounters_in_completed_chapters">Впервые встречены в завершённых главах</string>
     <string name="follow_audio">Следовать за аудио</string>
     <string name="for_example_the_highlight_is_one_sentence_behind">Например: подсветка отстаёт на одно предложение</string>
@@ -362,7 +365,6 @@
     <string name="free">Бесплатно</string>
     <string name="free_books">Бесплатные книги</string>
     <string name="free_limits_used">Использовано бесплатно</string>
-    <string name="free_trial_days_d">Бесплатный период, дней: %1$d</string>
     <string name="full_text">Полный текст</string>
     <string name="future_day">Будущий день</string>
     <string name="generate_alignment">Сгенерировать синхронизацию</string>
@@ -444,6 +446,7 @@
     <string name="library_unavailable_d_please_try_again">Библиотека недоступна (%1$d). Повторите попытку.</string>
     <string name="library_unavailable_please_try_again">Библиотека недоступна. Повторите попытку.</string>
     <string name="license_and_attribution">Лицензия и авторство</string>
+    <string name="licenses">Лицензии</string>
     <string name="lined_page">Страница в линейку</string>
     <string name="listen">Слушать</string>
     <string name="listen_and_choose_a_translation_up_to_10_random_phrases">Слушайте и выбирайте перевод. До 10 случайных фраз; прогресс не сохраняется.</string>
@@ -661,6 +664,7 @@
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Добавьте текст, аудио или целую аудиокнигу. Недостающие файлы можно добавить позже.</string>
     <string name="read_along_with_audio">Читайте вместе с аудио</string>
     <string name="read_and_listen_independently_add_synchronization_from_the">Читайте и слушайте отдельно. Для следования за записью добавьте синхронизацию через меню ⋮.</string>
+    <string name="read_by">Читает: %1$s</string>
     <string name="read_words_d">Прочитано слов: %1$d</string>
     <string name="reading_actions">Действия с чтением</string>
     <string name="reading_and_audio">Чтение и аудио</string>
@@ -680,6 +684,7 @@
     <string name="ready_to_upload">Готово к загрузке</string>
     <string name="recall_the_original">Вспомните оригинал</string>
     <string name="recent">Недавние</string>
+    <string name="recording_license">Лицензия записи: %1$s</string>
     <string name="refresh">Обновить</string>
     <string name="refresh_context_translation">Обновить перевод с контекстом</string>
     <string name="refresh_status">Обновить статус</string>
@@ -852,6 +857,7 @@
     <string name="text">Текст</string>
     <string name="text_follows_the_recording_scrolling_or_selecting_pauses">Текст следует за записью. Прокрутка и выделение останавливают слежение; нажмите «Следовать за аудио», чтобы вернуться к текущему фрагменту. Выделение также приостанавливает воспроизведение.</string>
     <string name="text_layout">Раскладка текста</string>
+    <string name="text_license">Лицензия текста: %1$s</string>
     <string name="text_only">Только текст</string>
     <string name="text_size">Размер шрифта</string>
     <string name="text_size_and_translation">Размер текста и перевод</string>
@@ -904,6 +910,7 @@
     <string name="the_source_file_is_unavailable_try_again_later">Исходный файл недоступен. Попробуйте позже.</string>
     <string name="the_source_or_target_language_code_is_invalid">Неверный код исходного языка или языка перевода.</string>
     <string name="the_subscription_renews_automatically_at_the_same_price">Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в настройках App Store не позднее чем за день до конца периода.</string>
+    <string name="the_text_is_in_the_public_domain">Текст находится в общественном достоянии.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">Текст или известные слова изменились. Проверьте отметку о прочтении ещё раз.</string>
     <string name="the_transcript_changed_select_the_text_again">Текст записи изменился. Выберите фразу ещё раз.</string>
     <string name="the_transcript_is_empty">Текст записи пуст.</string>
@@ -916,9 +923,10 @@
     <string name="this_account_does_not_have_access_to_contextual_translation">У этого аккаунта нет доступа к переводу с контекстом.</string>
     <string name="this_account_has_no_access_to_this_feature">У этого аккаунта нет доступа к этой функции.</string>
     <string name="this_account_s_data_stays_on_this_device_and_returns_when">Данные этого аккаунта останутся на устройстве и вернутся при следующем входе. Приложение покажет гостевые данные.</string>
-    <string name="this_book_exceeds_the_current_limit_of_100_chapters">Книга превышает текущий лимит в 100 глав.</string>
+    <string name="this_book_has_more_than_500_audio_files_which_is_the">В книге больше 500 аудиофайлов — это текущий предел.</string>
     <string name="this_book_has_no_dictionary_phrases">Фраз из этой книги в словаре нет.</string>
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">Эта книга ещё не готова. Обновите каталог и выберите другую.</string>
+    <string name="this_book_is_too_large_to_import">Книга слишком большая для импорта.</string>
     <string name="this_book_or_chapter_is_no_longer_available">Эта книга или глава больше недоступна.</string>
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">Локальный черновик будет очищен. Отправленные задачи останутся в списке.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">Срок хранения облачного результата истёк. Чтобы создать новый запрос, выберите текст заново.</string>
@@ -955,6 +963,7 @@
     <string name="translate_now">Перевести сейчас</string>
     <string name="translate_the_sentence">Перевод предложения</string>
     <string name="translate_the_whole_sentence_around_your_selection">Переведите всё предложение вокруг выделения.</string>
+    <string name="translated_by">Перевод: %1$s</string>
     <string name="translating_before_saving">Перевод перед сохранением…</string>
     <string name="translating_now_this_may_take_a_moment">Идёт перевод — это может занять некоторое время.</string>
     <string name="translating_page">Перевод страницы…</string>
@@ -1042,6 +1051,7 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Аккаунт в сервисе, через который вы входили, останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.</string>
     <string name="your_answer">ваш ответ</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Ответы и уровни слов сохранены. Вы сможете продолжить раунд позже.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Аудио и текст отправятся на наш сервер для синхронизации. Они доступны там 30 дней и полностью стираются примерно за 60 дней или при удалении аккаунта. Загружайте только файлы, на использование которых у вас есть право.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.</string>
     <string name="your_data">Ваши данные</string>
     <string name="your_first_phrase">Ваша первая фраза</string>

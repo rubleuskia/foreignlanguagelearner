@@ -192,6 +192,10 @@ private fun UploadSection(alignment: CloudAlignmentState, onUpload: () -> Unit) 
             Text(stringResource(R.string.artifacts_uploaded), Modifier.padding(start = 8.dp))
         }
     } else {
+        Footnote(
+            stringResource(R.string.your_audio_and_text_are_sent_to_our_server_to_be),
+            Modifier.testTag("alignment.notice"),
+        )
         Button(
             onClick = onUpload,
             enabled = alignment.canUpload && !alignment.working,
@@ -273,8 +277,13 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun Footnote(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Footnote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** The status, progress, hints, error and the import of a job (`CloudAlignmentStatus`). */

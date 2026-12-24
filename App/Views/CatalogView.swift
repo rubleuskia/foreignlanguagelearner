@@ -182,7 +182,7 @@ struct CatalogDetailView: View {
                     if let remaining = pending.job.remainingText {
                         Text(remaining).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("catalog.remaining")
                     }
-                    if let code = pending.job.error_code, !code.isEmpty { Text(CloudAlignmentService.message(for: code)).foregroundStyle(.red) }
+                    if let code = pending.job.error_code, !code.isEmpty { Text(CloudAlignmentService.message(for: code, catalog: true)).foregroundStyle(.red) }
                     if pending.job.succeeded {
                         if pending.job.status == "succeeded_with_review" { Text("Listen to the result and review uncertain word timings.").font(.footnote) }
                         Button("Download and import book") { Task { await model.download(book, context: context) } }.buttonStyle(.borderedProminent)
@@ -193,8 +193,8 @@ struct CatalogDetailView: View {
                 if let error = model.error { Text(error).foregroundStyle(.red) }
                 if book.prepared == nil {
                     Link("Source: Wolne Lektury", destination: book.sourceURL)
-                    Link("License and attribution", destination: URL(string: "https://wolnelektury.pl/info/zasady-wykorzystania/")!)
-                }
+                    BookLicenseNote()
+                } else if let credits = book.prepared?.metadata.credits { BookCreditsView(credits: credits) }
                 if let excerpt = detail?.excerpt, !excerpt.isEmpty {
                     Text("Excerpt").font(.headline)
                     Text(excerpt).font(.body).foregroundStyle(.secondary)
@@ -252,10 +252,14 @@ struct CatalogSourceInfoView: View {
                     Text(Set(info.narration.map(\.artist).filter { !$0.isEmpty }).sorted().joined(separator: ", "))
                     Text(Set(info.narration.map(\.director).filter { !$0.isEmpty }).sorted().joined(separator: ", "))
                     if let notices = info.originalNotices { Text(notices).font(.caption).textSelection(.enabled) }
-                    Link("License and attribution", destination: URL(string: "https://wolnelektury.pl/info/zasady-wykorzystania/")!)
+                    BookLicenseNote()
                 }.font(.subheadline)
             }
             .task(id: item.resourceRevision) { await load() }
+        } else if let credits = item.builtinLibraryID.flatMap({ LibraryBookMetadata.bundled[$0]?.credits }) {
+            // The prepared packages carry no provenance.json.
+            DisclosureGroup("Source and license") { BookCreditsView(credits: credits).frame(maxWidth: .infinity, alignment: .leading) }
+                .task(id: item.resourceRevision) { await load() }
         } else { Color.clear.frame(height: 0).task(id: item.resourceRevision) { await load() } }
     }
     private func load() async {
