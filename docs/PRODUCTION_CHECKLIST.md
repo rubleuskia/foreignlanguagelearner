@@ -47,11 +47,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   requests a free user gets `TRIAL_EXHAUSTED` and has nothing to buy until then.
 - [ ] **Restore or replace the OpenAI key.** Why: the secret `open-ai-key` that the operator Lambda reads was scheduled for deletion on
   2026-12-20 with a 7-day recovery window, so after about 2026-12-27 it can no longer be restored. Every model request since then fails with
-  `credential_unavailable` (7 on 2026-12-22 and 2026-12-23). Restore the secret, or create a new one, put its ARN into `openaiSecretArn` and
-  deploy. See [the operator guide](OPERATOR_CLOUD.md).
+  `credential_unavailable` (7 on 2026-12-22 and 2026-12-23). On 2026-12-24 the secret was restored with a new primary and a fallback key; tick
+  this when `live-test backend` passes ([live testing](LIVE_TESTING.md)), which first needs a deployment of `OperatorStack` with the admin
+  password flow.
 - [ ] **After the key works again, test the model features live on iOS and Android.** Why: translation in context, word explanations and
-  sentence questions have only been tested with stubs; no successful request to the real model is recorded. These tests spend OpenAI credits
-  and need a person to sign in. On each platform, signed in and with cloud analysis switched on by hand:
+  sentence questions have only been tested with stubs; no successful request to the real model is recorded. These tests spend OpenAI credits.
+  `live-test ios` and `live-test android` open the app signed in ([live testing](LIVE_TESTING.md)); the Google sign-in and switching cloud
+  analysis on by hand still need a person once. On each platform:
   - translate a word and a phrase in context, save it to the dictionary, and check the meaning against the sentence (Polish and English
     books; Russian, English and Polish as the language of translations);
   - open "Explain" for a word in the reader and in practice: definition, meaning here and examples; open it again and check that no second

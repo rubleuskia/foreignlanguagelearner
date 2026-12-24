@@ -150,6 +150,16 @@ class AccountModel(
         }
     }
 
+    /**
+     * Opens the profile of the synthetic test user, whose session `LiveTestSession` has already stored. The guest's data stays
+     * with the guest, and cloud analysis is switched on: the test user is no person whose consent is needed.
+     */
+    suspend fun openLiveTest(identity: GoogleIdentity) {
+        val target = AccountProfile.google(subject = identity.subject, email = identity.email, name = identity.name)
+        if (target.id == profile.id) refreshCloudSession() else switchProfile(target, moveGuest = false)
+        if (profile.id == target.id) settings.setCloudAnalysisEnabled(true)
+    }
+
     /** Opens the account for a verified identity, first offering the one-time guest transfer when it applies. */
     private suspend fun open(identity: GoogleIdentity) {
         val target = AccountProfile.google(subject = identity.subject, email = identity.email, name = identity.name)

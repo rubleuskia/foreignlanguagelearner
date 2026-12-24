@@ -32,6 +32,8 @@ try
             return 0;
         case ["operator-login", .. var options]:
             return await OperatorLogin.Run(options);
+        case ["live-test", var target, .. var options]:
+            return await LiveTest.Run(root, target, options);
         case ["prepare-book-library", var source, var destination]:
             return await BookLibrary.Prepare(source, destination, Path.Combine(root, "App/Resources/BookLibraryMetadata.json"));
         case ["ios-ci", var action, .. var options]:
@@ -69,7 +71,7 @@ try
                 Commands:
                   package-exam-web, package-operator, package-alignment
                   alignment-image, alignment-benchmark-local, alignment-benchmark-aws, cleanup-alignment-benchmark
-                  operator-login, prepare-book-library, cloud-releases
+                  operator-login, live-test (backend, ios, android), prepare-book-library, cloud-releases
                   test-cloud, ci-coverage, tag-verified-main, ios-ci, ios-ci-gate, ios-signing-install, ios-signing-clean
                 """);
             return 2;

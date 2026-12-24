@@ -107,6 +107,28 @@ final class AccountModel {
     }
     #endif
 
+    #if DEBUG
+    /// Signs the synthetic test user in with the session `live-test ios` left in the container. The guest's data stays with the guest,
+    /// and cloud analysis is switched on: the test user is no person whose consent is needed.
+    func openLiveTestSession() async {
+        guard LiveTestSession.requested, !busy else { return }
+        busy = true; message = nil; defer { busy = false }
+        do {
+            guard let test = try LiveTestSession.take() else { return }
+            try await cloud.adopt(accessToken: test.accessToken, refreshToken: test.refreshToken, expiresAt: test.expiresAt,
+                                  identity: LiveTestSession.identity)
+            let target = AccountProfile.account(.google, subject: LiveTestSession.identity.subject, email: nil, name: LiveTestSession.identity.name)
+            if target.id != profile.id { await switchProfile(to: target, moveGuest: false) }
+            guard profile.id == target.id else { return }
+            ContextAnalysisSettings.setCloudAnalysisEnabled(true, in: defaults)
+            Self.logger.info("Live test session opened")
+        } catch {
+            Self.logger.error("Live test session failed: \(String(reflecting: error), privacy: .public)")
+            message = error.localizedDescription
+        }
+    }
+    #endif
+
     /// Opens the account for a verified identity, first offering the one-time guest transfer when it applies.
     private func open(identity: AccountIdentity) async {
         let target = AccountProfile.account(identity.provider, subject: identity.subject, email: identity.email, name: identity.name)
