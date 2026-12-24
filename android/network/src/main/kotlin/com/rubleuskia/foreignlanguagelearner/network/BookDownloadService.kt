@@ -1,9 +1,13 @@
 package com.rubleuskia.foreignlanguagelearner.network
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -13,6 +17,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 
 /** The signed artifact a catalog route hands out: where the ZIP is and what it must hash to. */
@@ -54,19 +59,30 @@ class BookDownloadService(
             throw BookDownloadException.InvalidMetadata()
         }
         val destination = File(temporaryDirectory, "$ARCHIVE_PREFIX${UUID.randomUUID()}.zip")
+        val call = AtomicReference<Call>()
+        // OkHttp blocks its thread: a cancelled download would otherwise hold its caller until the network answers.
+        val interrupter = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                call.get()?.cancel()
+            }
+        }
         var done = false
         try {
             // The cache subfolder is not created by the app's installation: on a fresh install the first
             // download failed with "Could not download the book" before a single byte was requested.
             temporaryDirectory.mkdirs()
-            open(url).use { response -> receive(response, book, destination, progress) }
+            open(url, call).use { response -> receive(response, book, destination, progress) }
             done = true
             destination
         } catch (error: BookDownloadException) {
             throw error
         } catch (error: IOException) {
+            ensureActive()
             throw BookDownloadException.DownloadFailed(error)
         } finally {
+            interrupter.cancel()
             if (!done) destination.delete()
         }
     }
@@ -102,10 +118,14 @@ class BookDownloadService(
     }
 
     /** Follows at most [MAXIMUM_REDIRECTS] hops, each of which must pass the allowlist, and insists on 200. */
-    private fun open(start: HttpUrl): okhttp3.Response {
+    private suspend fun open(start: HttpUrl, current: AtomicReference<Call>): okhttp3.Response {
         var url = start
         repeat(MAXIMUM_REDIRECTS + 1) {
-            val response = client.newCall(Request.Builder().url(url).get().build()).execute()
+            val call = client.newCall(Request.Builder().url(url).get().build())
+            current.set(call)
+            // A cancellation that came before the line above has found no call to stop.
+            coroutineContext.ensureActive()
+            val response = call.execute()
             if (response.isRedirect) {
                 val location = response.header("Location")?.let { url.resolve(it) }
                 response.close()
