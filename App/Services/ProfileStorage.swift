@@ -155,13 +155,13 @@ enum ProfileDefaults {
         values.keys.forEach(defaults.removeObject(forKey:))
     }
 
-    /// Loads a profile's saved values into `defaults`; a profile without a file starts from defaults.
+    /// Loads a profile's saved values into `defaults`; a profile without a file starts from defaults. The file stays until the
+    /// profile is recorded as the active one (`AccountModel`).
     static func restore(into defaults: UserDefaults, from file: URL) throws {
         defaults.dictionaryRepresentation().keys.filter(isScoped).forEach(defaults.removeObject(forKey:))
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         let data = try Data(contentsOf: file)
         guard let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return }
         for (key, value) in values where isScoped(key) { defaults.set(value, forKey: key) }
-        try FileManager.default.removeItem(at: file)
     }
 }

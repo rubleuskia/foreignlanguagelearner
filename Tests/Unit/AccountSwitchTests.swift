@@ -117,6 +117,84 @@ import XCTest
         XCTAssertEqual(try phrases(in: next), 2)
     }
 
+    /// The app may be closed while the account's screens go: by then the removal is recorded and the cloud session is gone.
+    func testDeletionIsRecordedBeforeTheGuestOpens() async throws {
+        let model = try await launchWithAccount()
+        var holder = try XCTUnwrap(model.session?.container) as ModelContainer?
+        let deletion = Task { await model.deleteAccount() }
+        while model.session != nil { await Task.yield() }
+
+        XCTAssertNotNil(holder)
+        XCTAssertNotNil(defaults.data(forKey: AccountModel.activeKey), "The guest is not open yet")
+        XCTAssertEqual(defaults.stringArray(forKey: AccountModel.filesToDeleteKey), [account.id])
+        XCTAssertNil(try credentials.load())
+        holder = nil
+        await deletion.value
+        XCTAssertTrue(model.profile.isGuest)
+        XCTAssertNil(defaults.stringArray(forKey: AccountModel.filesToDeleteKey))
+    }
+
+    func testLaunchAfterAnInterruptedDeletionOpensTheGuest() async throws {
+        var model = try await launchWithAccount() as AccountModel?
+        try await closeApp(&model)
+        defaults.set([account.id], forKey: AccountModel.filesToDeleteKey)
+
+        try assertGuestIsWhole(launch())
+        try assertGuestIsWhole(launch())
+    }
+
+    /// The guest's values were already back in the standard defaults when the app closed.
+    func testLaunchAfterADeletionInterruptedAtItsLastStepKeepsTheGuestsSettings() async throws {
+        var model = try await launchWithAccount() as AccountModel?
+        try await closeApp(&model)
+        defaults.set([account.id], forKey: AccountModel.filesToDeleteKey)
+        try ProfileDefaults.capture(from: defaults, to: ProfileStorage.url(.defaults, profile: account.id))
+        try ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: "guest"))
+
+        try assertGuestIsWhole(launch())
+    }
+
+    func testGuestThatCouldNotOpenAfterADeletionOpensAtTheNextLaunch() async throws {
+        var model = try await launchWithAccount() as AccountModel?
+        let guestValues = ProfileStorage.url(.defaults, profile: "guest").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: guestValues)
+        await model?.deleteAccount()
+
+        XCTAssertEqual(model?.profile.id, account.id)
+        XCTAssertEqual(model?.message, AppLanguage.text("The account is deleted. Its data on this device will be removed the next time the app starts."))
+        XCTAssertEqual(try phrases(in: XCTUnwrap(model)), 3)
+        let hasCloudSession = await model?.hasCloudSession()
+        XCTAssertEqual(hasCloudSession, false)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: guestValues)
+        try await closeApp(&model)
+        try assertGuestIsWhole(launch())
+    }
+
+    /// The deleted account is still on screen, and its learner signs in again: a new account with the same files.
+    func testSigningInAgainOnAnOpenDeletedAccountCancelsTheRemoval() async throws {
+        var model = try await launchWithAccount() as AccountModel?
+        defaults.set([account.id], forKey: AccountModel.filesToDeleteKey)
+        await model?.open(identity: AccountIdentity(provider: .google, subject: "107", email: nil, name: nil))
+        try await closeApp(&model)
+
+        let next = launch()
+        XCTAssertEqual(next.profile.id, account.id)
+        XCTAssertEqual(try phrases(in: next), 3)
+    }
+
+    /// The account's values could not be written to its file, so it stays open and must keep them.
+    func testAccountThatCouldNotBeLeftKeepsItsSettings() async throws {
+        let model = try await launchWithAccount()
+        try FileManager.default.createDirectory(at: ProfileStorage.url(.defaults, profile: account.id), withIntermediateDirectories: false)
+        await model.signOut()
+
+        XCTAssertEqual(model.profile.id, account.id)
+        XCTAssertNotNil(model.message)
+        XCTAssertEqual(defaults.double(forKey: cooldown), 9)
+        XCTAssertTrue(ContextAnalysisSettings.isCloudAnalysisEnabled(in: defaults))
+    }
+
     func testVocabularyIndexIsClosedBeforeItsFileIsDeleted() async throws {
         let model = launch(), folder = ProfileStorage.Roots.system.applicationSupport(for: account.id)
         let guest = try XCTUnwrap(model.session?.readingVocabulary.index)
@@ -158,6 +236,43 @@ import XCTest
         AccountModel(defaults: defaults, inMemory: false,
                      cloud: AccountSession(clientID: "client", store: credentials, client: SwitchHTTPClient()),
                      releaseTimeout: .milliseconds(300))
+    }
+
+    private let cooldown = "learning.cooldown.level.1"
+
+    /// The account is open with 3 phrases, its own setting and consent; the guest left 2 phrases and another setting.
+    private func launchWithAccount() async throws -> AccountModel {
+        let model = launch()
+        try addPhrases(2, to: model)
+        defaults.set(6.0, forKey: cooldown)
+        await model.resolveTransfer(account, move: false)
+        try addPhrases(3, to: model)
+        defaults.set(9.0, forKey: cooldown)
+        ContextAnalysisSettings.setCloudAnalysisEnabled(true, in: defaults)
+        try credentials.save(savedSession)
+        return model
+    }
+
+    /// Ends the process as far as the files can tell: nothing keeps the store open and nothing else changes.
+    private func closeApp(_ model: inout AccountModel?) async throws {
+        weak var container = model?.session?.container
+        await model?.session?.readingVocabulary.index.close()
+        model = nil
+        await ActivityStatisticsCache.shared.reset()
+        await ProfileStoreReads.cancelAll()
+        for _ in 0..<100 where container != nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNil(container)
+    }
+
+    private func assertGuestIsWhole(_ model: AccountModel, line: UInt = #line) throws {
+        XCTAssertTrue(model.profile.isGuest, line: line)
+        XCTAssertEqual(ProfileStorage.currentID, "guest", line: line)
+        XCTAssertNil(defaults.data(forKey: AccountModel.activeKey), line: line)
+        XCTAssertEqual(try phrases(in: model), 2, line: line)
+        XCTAssertEqual(defaults.double(forKey: cooldown), 6, "The guest's own setting", line: line)
+        XCTAssertFalse(ContextAnalysisSettings.isCloudAnalysisEnabled(in: defaults), "Consent of the deleted account", line: line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ProfileStorage.Roots.system.applicationSupport(for: account.id).path), line: line)
+        XCTAssertNil(defaults.stringArray(forKey: AccountModel.filesToDeleteKey), line: line)
     }
 
     private func addPhrases(_ count: Int, to model: AccountModel) throws {

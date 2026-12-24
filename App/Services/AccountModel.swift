@@ -76,9 +76,21 @@ final class AccountModel {
         let saved = defaults.data(forKey: Self.activeKey).flatMap { try? JSONDecoder().decode(AccountProfile.self, from: $0) }
         profile = inMemory ? .guest : saved ?? .guest
         ProfileStorage.currentID = profile.id
-        // No store of a deleted account can be open before the first session.
-        for id in filesToDelete where (try? Self.deleteFiles(of: id)) != nil { filesToDelete.remove(id) }
+        if !inMemory { finishDeletions() }
         open()
+    }
+
+    /// Ends the account deletions that the last launch could not: no store of a deleted account can be open before the first session.
+    private func finishDeletions() {
+        if filesToDelete.contains(profile.id) {
+            // The app was closed on the way to the guest, or could not open it. The standard defaults may still hold the account's
+            // values, the consent among them.
+            do { try ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: AccountProfile.guest.id)) }
+            catch { Self.logger.error("The guest's settings are unreadable: \(String(reflecting: error), privacy: .public)") }
+            activate(.guest)
+            ProfileStorage.currentID = profile.id
+        }
+        for id in filesToDelete where (try? Self.deleteFiles(of: id)) != nil { filesToDelete.remove(id) }
     }
 
     private var filesToDelete: Set<String> {
@@ -150,7 +162,7 @@ final class AccountModel {
     #endif
 
     /// Opens the account for a verified identity, first offering the one-time guest transfer when it applies.
-    private func open(identity: AccountIdentity) async {
+    func open(identity: AccountIdentity) async {
         let target = AccountProfile.account(identity.provider, subject: identity.subject, email: identity.email, name: identity.name)
         if target.id == profile.id { save(target); profile = target; return }
         if profile.isGuest, !defaults.bool(forKey: Self.guestTransferredKey), ProfileStorage.isEmpty(target.id),
@@ -228,14 +240,15 @@ final class AccountModel {
             message = error.localizedDescription
             return
         }
+        // Whatever happens from here on, the next launch opens the guest and deletes the files. The cloud session has already ended.
+        filesToDelete.insert(deleted)
         await switchProfile(to: .guest, moveGuest: false)
-        guard profile.isGuest else { return }
         do {
-            guard container == nil else { throw ProfileStorageError.storeInUse }
+            guard profile.isGuest, container == nil else { throw ProfileStorageError.storeInUse }
             try Self.deleteFiles(of: deleted)
+            filesToDelete.remove(deleted)
         } catch {
             Self.logger.error("Files of a deleted account stay: \(String(reflecting: error), privacy: .public)")
-            filesToDelete.insert(deleted)
             message = AppLanguage.text("The account is deleted. Its data on this device will be removed the next time the app starts.")
         }
         // Cognito keeps no Apple token that could revoke the link, so Apple's TN3194 asks to direct the person to do it.
@@ -248,6 +261,7 @@ final class AccountModel {
         CatalogModel.shared.suspendAutomaticDownloads()
         let previous = profile
         let released = await closeSession()
+        var captured = false
         do {
             if moveGuest {
                 guard released else { throw ProfileStorageError.storeInUse }
@@ -257,15 +271,13 @@ final class AccountModel {
                 defaults.set(true, forKey: Self.guestTransferredKey)
             } else {
                 try ProfileDefaults.capture(from: defaults, to: ProfileStorage.url(.defaults, profile: previous.id))
+                captured = true
                 try ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: target.id))
             }
-            profile = target
-            save(target)
-            // Whoever signs in to a deleted account again keeps what is there.
-            filesToDelete.remove(target.id)
+            activate(target)
         } catch {
             // Stay on the previous profile with its own values.
-            if !moveGuest { try? ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: previous.id)) }
+            if captured { try? ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: previous.id)) }
             message = error.localizedDescription
         }
         ProfileStorage.currentID = profile.id
@@ -294,7 +306,17 @@ final class AccountModel {
         }
     }
 
+    /// Makes `target` the profile of this and the next launch. Its saved values go only now that the standard defaults hold them for
+    /// good: an app closed any earlier reads them again.
+    private func activate(_ target: AccountProfile) {
+        profile = target
+        save(target)
+        try? FileManager.default.removeItem(at: ProfileStorage.url(.defaults, profile: target.id))
+    }
+
     private func save(_ value: AccountProfile) {
+        // Whoever signs in to a deleted account again keeps what is there.
+        filesToDelete.remove(value.id)
         if value.isGuest { defaults.removeObject(forKey: Self.activeKey) }
         else { defaults.set(try? JSONEncoder().encode(value), forKey: Self.activeKey) }
     }
