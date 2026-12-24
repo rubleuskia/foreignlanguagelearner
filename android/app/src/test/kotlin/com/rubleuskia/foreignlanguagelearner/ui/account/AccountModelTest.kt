@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.account
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
@@ -17,9 +18,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -74,6 +77,8 @@ class AccountModelTest {
 
     @After
     fun tearDown() {
+        // A test that failed half-way must not leave a folder the temporary folder cannot delete.
+        storage.file(ProfileStorage.Item.LIBRARY, account.id).setWritable(true)
         modelScope.cancel()
         storeScope.cancel()
     }
@@ -455,6 +460,122 @@ class AccountModelTest {
         assertNull(model.state.value.message)
     }
 
+    /** R4-PAR-01: the files stayed for good, and the message did not say that they had. */
+    @Test
+    fun filesOfADeletedAccountThatStayAreDeletedAtTheNextLaunch() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val stuck = undeletableFile()
+
+        model.deleteAccountNow()
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals("the guest is open", AccountProfile.guest, profiles.activeProfile)
+        assertNull("the guest is active after a restart too", settings.activeProfile.first())
+        assertTrue(stuck.exists())
+        assertEquals(R.string.the_account_is_deleted_its_data_on_this_device_will_be, model.state.value.notice)
+        assertEquals("nothing to retry", AccountStatus.SignedOut, model.state.value.status)
+
+        // The files still cannot be deleted: the app opens all the same and tries again next time.
+        relaunch()
+        assertTrue(stuck.exists())
+        assertEquals(AccountProfile.guest, profiles.activeProfile)
+
+        stuck.parentFile?.setWritable(true)
+        profiles.onOpen = { assertFalse("deleted before a profile opens", storage.filesRoot(account.id).exists()) }
+        relaunch()
+        assertEquals(emptySet<String>(), settings.profilesWithFilesToDelete())
+    }
+
+    /** R4-PAR-01: the app ends while the screens of the deleted account are still on their way out. */
+    @Test
+    fun launchAfterAnInterruptedDeletionOpensTheGuest() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        settings.setCloudAnalysisEnabled(true)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        screens.gone = CompletableDeferred()
+        val deletion = launch { model.deleteAccountNow() }
+        advanceUntilIdle()
+        assertEquals("the switch has not begun", account, profiles.activeProfile)
+        assertNull("the cloud session has ended", gateway.stored)
+        deletion.cancelAndJoin()
+
+        relaunch()
+        assertEquals(AccountProfile.guest, profiles.activeProfile)
+        assertNull(settings.activeProfile.first())
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+        assertFalse(storage.filesRoot(account.id).exists())
+        assertEquals(emptySet<String>(), settings.profilesWithFilesToDelete())
+    }
+
+    @Test
+    fun localDataThatStaysIsNotReportedAsADeletedAccount() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val stuck = undeletableFile()
+
+        model.deleteLocalDataNow()
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, profiles.activeProfile)
+        assertNull(settings.activeProfile.first())
+        assertEquals(R.string.android_local_account_data_removed_at_next_launch, model.state.value.notice)
+
+        stuck.parentFile?.setWritable(true)
+        relaunch()
+        assertFalse(storage.filesRoot(account.id).exists())
+    }
+
+    @Test
+    fun signingInAgainKeepsTheFilesThatWereDueForDeletion() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val stuck = undeletableFile()
+        model.deleteAccountNow()
+        advanceUntilIdle()
+        stuck.parentFile?.setWritable(true)
+
+        gateway.identity = identity
+        model.signInNow(context)
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertNull("the next action clears the notice", model.state.value.notice)
+        model.signOutNow()
+        advanceUntilIdle()
+
+        relaunch()
+        assertTrue(stuck.exists())
+    }
+
+    /** A book file of the account in a folder that refuses deletion. */
+    private fun undeletableFile(): File {
+        val file = File(storage.file(ProfileStorage.Item.LIBRARY, account.id), "book.txt")
+        file.parentFile?.mkdirs()
+        file.writeText("text")
+        assertTrue(file.parentFile?.setWritable(false) == true)
+        return file
+    }
+
+    /** A new process on the same files. */
+    private suspend fun TestScope.relaunch() {
+        profiles.activeProfile = null
+        model().restore()
+        advanceUntilIdle()
+    }
+
     /** R4-PAR-01: a screen that asked for its profile between the close and the next open ended the app. */
     @Test
     fun theProfileClosesOnlyAfterItsScreensAreGone() = runTest(dispatcher) {
@@ -572,10 +693,12 @@ class AccountModelTest {
         val opened = mutableListOf<AccountProfile>()
         var closed = 0
         var learningData = false
+        var onOpen: () -> Unit = {}
         override var activeProfile: AccountProfile? = null
 
         override fun open(profile: AccountProfile) {
             check(activeProfile == null) { "A profile is already open" }
+            onOpen()
             activeProfile = profile
             opened += profile
             storage.file(ProfileStorage.Item.STORE, profile.id).let {

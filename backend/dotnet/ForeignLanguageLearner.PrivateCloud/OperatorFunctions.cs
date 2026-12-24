@@ -178,7 +178,7 @@ internal static class OperatorFunctions
                     {
                         var model = await Provider(context, cancellation);
                         // The server chooses the model of translation kinds; exam assessments keep their contract's settings.
-                        // Requests of users, free and Premium, run on the trial model (default the cheapest, gpt-5-nano).
+                        // Requests of users, free and Premium, run on the trial model (default the cheapest, gpt-6-luna).
                         var chosen = access.IsOperator ? TranslationText.DefaultModel : TrialModel();
                         var (id, effort) = assessment is null
                             ? (chosen, TranslationProtocol.DefaultEffort(chosen))
@@ -265,7 +265,7 @@ internal static class OperatorFunctions
 
     private static string TrialModel() => Environment.GetEnvironmentVariable("TRIAL_MODEL") is { Length: > 0 } model
         ? TranslationProtocol.ModelReasoning.ContainsKey(model) ? model : throw new InvalidOperationException("Invalid TRIAL_MODEL")
-        : "gpt-5-nano";
+        : "gpt-6-luna";
 
     internal static string Required(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } value
         ? value : throw new InvalidOperationException($"Missing {name}");

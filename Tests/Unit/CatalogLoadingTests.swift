@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import XCTest
 @testable import ForeignLanguageLearner
 
@@ -78,6 +79,58 @@ final class CatalogLoadingTests: XCTestCase {
         XCTAssertTrue(URLError(.cancelled).isCancellation)
         XCTAssertTrue(CancellationError().isCancellation)
         XCTAssertFalse(URLError(.notConnectedToInternet).isCancellation)
+    }
+
+    /// R4-IOS1-04: the system wrote "The Internet connection appears to be offline." on a Russian screen.
+    @MainActor func testANetworkErrorIsShownInTheInterfaceLanguage() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let expected: [(URLError.Code, String, String)] = [
+            (.notConnectedToInternet, "ru", "Нет подключения к сети. Проверьте соединение и попробуйте снова."),
+            (.timedOut, "ru", "Время ожидания ответа истекло. Попробуйте снова."),
+            (.notConnectedToInternet, "pl", AppLanguage.text("No network connection. Check the connection and try again.", language: "pl")),
+        ]
+        for (code, language, message) in expected {
+            useInterfaceLanguage(language)
+            let model = CatalogModel(browser: Browser(pages: [.failure(URLError(code))]), cache: CatalogCache(directory: root),
+                                     directory: root, catalogAccess: { true })
+            await model.reload()
+            XCTAssertEqual(model.error, message)
+        }
+    }
+
+    /// R4-IOS1-02: a download belongs to the model, so a screen can leave it, stop it and try again.
+    @MainActor func testADownloadIsSharedStoppedAndRepeated() async throws {
+        useInterfaceLanguage("en")
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let container = try ModelContainer(for: Schema(ProfileSession.schema), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let free = CatalogBook.ready(LibraryBook(id: "free", title: "Free", language: "pl", bytes: 1, sha256: "a"))
+        let calls = Calls()
+        let model = CatalogModel(browser: Browser(pages: []), cache: CatalogCache(directory: root), directory: root, fetchPrepared: { _ in
+            if await calls.next() == 1 { try await Task.sleep(for: .seconds(60)) }
+            throw URLError(.notConnectedToInternet)
+        }, catalogAccess: { false })
+        let first = Task { await model.download(free, context: container.mainContext) != nil }
+        while model.downloads["free"] == nil { await Task.yield() }
+        XCTAssertEqual(model.downloads["free"], .downloading)
+        // The same book from another screen is the same download.
+        let second = await model.download(free, context: container.mainContext)
+        XCTAssertNil(second)
+        model.cancelDownload("free")
+        let added = await first.value
+        XCTAssertFalse(added)
+        XCTAssertEqual(model.downloads.count, 0)
+        XCTAssertNil(model.downloadErrors["free"], "A stopped download is not a failure")
+
+        await model.download(free, context: container.mainContext)
+        XCTAssertEqual(model.downloadErrors["free"], "No network connection. Check the connection and try again.")
+        XCTAssertNil(model.error, "The failure belongs to the book, not to the catalog")
+        let count = await calls.count
+        XCTAssertEqual(count, 2)
+    }
+
+    private actor Calls {
+        private(set) var count = 0
+        func next() -> Int { count += 1; return count }
     }
 
     @MainActor func testStaleCacheRemainsVisibleWhenOffline() async throws {

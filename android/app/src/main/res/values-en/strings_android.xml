@@ -13,6 +13,7 @@
     <string name="android_delete_local_account_data">Delete account data from this device</string>
     <string name="android_delete_local_account_data_question">Delete account data from this device?</string>
     <string name="android_delete_local_account_data_message">This account\'s books, dictionary, progress and statistics are removed from this device; the Google account itself stays. The app will show guest data.</string>
+    <string name="android_local_account_data_removed_at_next_launch">Some of this account\'s data could not be deleted from this device. The rest will be removed the next time the app starts.</string>
     <string name="android_open_account">Open account</string>
     <string name="android_listen_to_phrases">Listen to phrases</string>
     <string name="android_download_the_language">Download the language</string>

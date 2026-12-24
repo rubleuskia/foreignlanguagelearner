@@ -58,7 +58,9 @@ def transcribe(model, audio, language, size=WINDOW_SECONDS):
     segments = []
     ranges = windows(audio.duration, size)
     for index, (start, end) in enumerate(ranges, 1):
-        result = model.transcribe(audio.read(start, end), language=language, fp16=False).to_dict()
+        # Conditioned on its own previous text, the model can repeat one phrase for minutes, which leaves no anchors there.
+        result = model.transcribe(audio.read(start, end), language=language, fp16=False,
+                                  condition_on_previous_text=False).to_dict()
         for segment in result["segments"]:
             segments.append({
                 "start": segment["start"] + start, "end": segment["end"] + start, "text": segment["text"],

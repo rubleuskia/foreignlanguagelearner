@@ -38,6 +38,7 @@ struct CatalogView: View {
     @State private var search = ""
     @State private var genre: String?
     @State private var addingOwnBook = false
+    @State private var openingReader: LearningItem?
     private var query: SearchQuery { SearchQuery(search) }
     private var filtered: [CatalogBook] {
         (query.isEmpty ? model.shelfBooks : model.books).filter { book in
@@ -109,7 +110,10 @@ struct CatalogView: View {
         .interfaceTitle("Catalog")
         .searchable(text: $search, prompt: "Search by title or author")
         .autocorrectionDisabled()
-        .sheet(isPresented: $addingOwnBook) { BookImportView() }
+        .sheet(isPresented: $addingOwnBook) {
+            BookImportView().environment(\.openImportedBook) { addingOwnBook = false; openingReader = $0 }
+        }
+        .navigationDestination(item: $openingReader) { BookReadingView(item: $0) }
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } }.disabled(model.loading) }
         .refreshable { await model.reload() }
         .task { await model.reload(force: false) }
@@ -174,7 +178,7 @@ struct CatalogDetailView: View {
                     if let pending = model.pending[book.id], pending.job.status == "succeeded_with_review" {
                         Text("Listen to the result and review uncertain word timings.").font(.footnote)
                     }
-                } else if model.downloading.contains(book.id) {
+                } else if model.downloads[book.id] != nil {
                     ProgressView("Downloading and verifying…")
                 } else if let pending = model.pending[book.id] {
                     Text(pending.job.statusText).accessibilityIdentifier("catalog.status")
@@ -190,7 +194,7 @@ struct CatalogDetailView: View {
                 } else if book.prepared != nil {
                     Button("Add to library") { Task { await model.download(book, context: context) } }.buttonStyle(.borderedProminent)
                 } else { startButton }
-                if let error = model.error { Text(error).foregroundStyle(.red) }
+                if let error = model.downloadErrors[book.id] ?? model.error { Text(error).foregroundStyle(.red) }
                 if book.prepared == nil {
                     Link("Source: Wolne Lektury", destination: book.sourceURL)
                     BookLicenseNote()
@@ -210,6 +214,7 @@ struct CatalogDetailView: View {
             }.padding()
         }
         .libraryLimitSheet($model.limit)
+        .announcesError(model.downloadErrors[book.id] ?? model.error)
         .background(BookLibraryDesign.background).navigationTitle(book.title).navigationBarTitleDisplayMode(.inline)
         .task(id: book.id) {
             if book.chapters != nil { detail = book }

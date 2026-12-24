@@ -62,9 +62,9 @@ enum ProfileStorage {
     }
 
     private static let active = OSAllocatedUnfairLock(initialState: AccountProfile.guest.id)
-    /// DEBUG UI tests only: profile data on disk under a throwaway root instead of the app's real directories.
+    /// Tests only: profile data on disk under a throwaway root instead of the app's real directories.
     fileprivate static let fixtureRoots = OSAllocatedUnfairLock<Roots?>(initialState: nil)
-    static func useFixtureRoots(_ roots: Roots) { fixtureRoots.withLock { $0 = roots } }
+    static func useFixtureRoots(_ roots: Roots?) { fixtureRoots.withLock { $0 = roots } }
     static var currentID: String {
         get { active.withLock { $0 } }
         set { active.withLock { $0 = newValue } }
@@ -131,8 +131,13 @@ enum ProfileStorage {
 
 enum ProfileStorageError: Error, LocalizedError, Equatable {
     case targetNotEmpty
+    /// Something still keeps the profile's store open, so its files must stay where they are.
+    case storeInUse
     var errorDescription: String? {
-        AppLanguage.text("This account already has data on this device. Guest data was not moved.")
+        switch self {
+        case .targetNotEmpty: AppLanguage.text("This account already has data on this device. Guest data was not moved.")
+        case .storeInUse: AppLanguage.text("The library is still in use. Guest data was not moved. Please try again.")
+        }
     }
 }
 
@@ -150,13 +155,13 @@ enum ProfileDefaults {
         values.keys.forEach(defaults.removeObject(forKey:))
     }
 
-    /// Loads a profile's saved values into `defaults`; a profile without a file starts from defaults.
+    /// Loads a profile's saved values into `defaults`; a profile without a file starts from defaults. The file stays until the
+    /// profile is recorded as the active one (`AccountModel`).
     static func restore(into defaults: UserDefaults, from file: URL) throws {
         defaults.dictionaryRepresentation().keys.filter(isScoped).forEach(defaults.removeObject(forKey:))
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         let data = try Data(contentsOf: file)
         guard let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return }
         for (key, value) in values where isScoped(key) { defaults.set(value, forKey: key) }
-        try FileManager.default.removeItem(at: file)
     }
 }

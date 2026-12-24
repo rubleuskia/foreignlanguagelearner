@@ -43,6 +43,8 @@ final class AccountModel {
     static let shared = AccountModel()
     nonisolated static let activeKey = "account.active-profile.v1"
     nonisolated static let guestTransferredKey = "account.guest-transferred.v1"
+    /// Accounts deleted on the server whose files are still on this device. The next launch removes them.
+    nonisolated static let filesToDeleteKey = "account.files-to-delete.v1"
 
     private(set) var profile: AccountProfile
     private(set) var session: ProfileSession?
@@ -54,12 +56,13 @@ final class AccountModel {
 
     private let defaults: UserDefaults
     private let inMemory: Bool
+    private let releaseTimeout: Duration
     private static let logger = Logger(subsystem: "ForeignLanguageLearner", category: "Login")
     private let flow = CognitoLoginFlow()
     private let cloud: AccountSession
 
     init(defaults: UserDefaults = .standard, inMemory: Bool = LaunchArguments.contains("--uitesting"),
-         cloud: AccountSession = .shared) {
+         cloud: AccountSession = .shared, releaseTimeout: Duration = .seconds(5)) {
         var inMemory = inMemory
         #if DEBUG
         if AccountUIFixture.enabled {
@@ -69,15 +72,44 @@ final class AccountModel {
         }
         #endif
         self.defaults = defaults; self.inMemory = inMemory; self.cloud = cloud
+        self.releaseTimeout = releaseTimeout
         let saved = defaults.data(forKey: Self.activeKey).flatMap { try? JSONDecoder().decode(AccountProfile.self, from: $0) }
         profile = inMemory ? .guest : saved ?? .guest
         ProfileStorage.currentID = profile.id
+        if !inMemory { finishDeletions() }
         open()
+    }
+
+    /// Ends the account deletions that the last launch could not: no store of a deleted account can be open before the first session.
+    private func finishDeletions() {
+        if filesToDelete.contains(profile.id) {
+            // The app was closed on the way to the guest, or could not open it. The standard defaults may still hold the account's
+            // values, the consent among them.
+            do { try ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: AccountProfile.guest.id)) }
+            catch { Self.logger.error("The guest's settings are unreadable: \(String(reflecting: error), privacy: .public)") }
+            activate(.guest)
+            ProfileStorage.currentID = profile.id
+        }
+        for id in filesToDelete where (try? Self.deleteFiles(of: id)) != nil { filesToDelete.remove(id) }
+    }
+
+    private var filesToDelete: Set<String> {
+        get { Set(defaults.stringArray(forKey: Self.filesToDeleteKey) ?? []) }
+        set {
+            if newValue.isEmpty { defaults.removeObject(forKey: Self.filesToDeleteKey) }
+            else { defaults.set(newValue.sorted(), forKey: Self.filesToDeleteKey) }
+        }
+    }
+
+    private static func deleteFiles(of id: String) throws {
+        try ProfileStorage.delete(id)
+        let drafts = CloudAlignmentFiles.drafts(profile: id)
+        if FileManager.default.fileExists(atPath: drafts.path) { try FileManager.default.removeItem(at: drafts) }
     }
 
     private func open() {
         do { session = try ProfileSession(profileID: profile.id, inMemory: inMemory); openError = nil }
-        catch { session = nil; openError = error.localizedDescription }
+        catch { session = nil; openError = error.interfaceText }
     }
 
     func signIn(with provider: SignInProvider) async {
@@ -85,7 +117,7 @@ final class AccountModel {
         if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity(provider)); return }
         #endif
         guard !busy else { return }
-        guard CatalogModel.shared.downloading.isEmpty else {
+        guard CatalogModel.shared.downloads.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
@@ -95,7 +127,7 @@ final class AccountModel {
         } catch is CancellationError {
         } catch {
             Self.logger.error("Sign-in failed: \(String(reflecting: error), privacy: .public)")
-            message = error.localizedDescription
+            message = error.interfaceText
         }
     }
 
@@ -124,13 +156,13 @@ final class AccountModel {
             Self.logger.info("Live test session opened")
         } catch {
             Self.logger.error("Live test session failed: \(String(reflecting: error), privacy: .public)")
-            message = error.localizedDescription
+            message = error.interfaceText
         }
     }
     #endif
 
     /// Opens the account for a verified identity, first offering the one-time guest transfer when it applies.
-    private func open(identity: AccountIdentity) async {
+    func open(identity: AccountIdentity) async {
         let target = AccountProfile.account(identity.provider, subject: identity.subject, email: identity.email, name: identity.name)
         if target.id == profile.id { save(target); profile = target; return }
         if profile.isGuest, !defaults.bool(forKey: Self.guestTransferredKey), ProfileStorage.isEmpty(target.id),
@@ -156,7 +188,7 @@ final class AccountModel {
     func cancelSignIn() async {
         transferOffer = nil
         guard profile.isGuest else { return }
-        do { try await cloud.signOut() } catch { message = error.localizedDescription }
+        do { try await cloud.signOut() } catch { message = error.interfaceText }
     }
 
     /// True while an account with a live cloud session is open: guests get the free shelf only.
@@ -173,12 +205,12 @@ final class AccountModel {
 
     func signOut() async {
         guard !busy, !profile.isGuest else { return }
-        guard CatalogModel.shared.downloading.isEmpty else {
+        guard CatalogModel.shared.downloads.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
         // The session is cleared even when revocation fails, so the profile switches to the guest either way.
-        do { try await cloud.signOut() } catch { message = error.localizedDescription }
+        do { try await cloud.signOut() } catch { message = error.interfaceText }
         await switchProfile(to: .guest, moveGuest: false)
     }
 
@@ -191,11 +223,12 @@ final class AccountModel {
     /// device until the server has confirmed.
     func deleteAccount() async {
         guard !busy, !profile.isGuest else { return }
-        guard CatalogModel.shared.downloading.isEmpty else {
+        guard CatalogModel.shared.downloads.isEmpty else {
             message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
         }
         busy = true; message = nil; defer { busy = false }
         let deleted = profile.id, provider = profile.provider
+        weak var container = session?.container
         do {
             #if DEBUG
             if !AccountUIFixture.enabled { try await cloud.deleteAccount() }
@@ -204,16 +237,20 @@ final class AccountModel {
             #endif
         } catch {
             Self.logger.error("Account deletion failed: \(String(reflecting: error), privacy: .public)")
-            message = error.localizedDescription
+            message = error.interfaceText
             return
         }
+        // Whatever happens from here on, the next launch opens the guest and deletes the files. The cloud session has already ended.
+        filesToDelete.insert(deleted)
         await switchProfile(to: .guest, moveGuest: false)
-        guard profile.isGuest else { return }
         do {
-            try ProfileStorage.delete(deleted)
-            let drafts = CloudAlignmentFiles.drafts(profile: deleted)
-            if FileManager.default.fileExists(atPath: drafts.path) { try FileManager.default.removeItem(at: drafts) }
-        } catch { message = error.localizedDescription }
+            guard profile.isGuest, container == nil else { throw ProfileStorageError.storeInUse }
+            try Self.deleteFiles(of: deleted)
+            filesToDelete.remove(deleted)
+        } catch {
+            Self.logger.error("Files of a deleted account stay: \(String(reflecting: error), privacy: .public)")
+            message = AppLanguage.text("The account is deleted. Its data on this device will be removed the next time the app starts.")
+        }
         // Cognito keeps no Apple token that could revoke the link, so Apple's TN3194 asks to direct the person to do it.
         if provider == .apple, message == nil {
             message = AppLanguage.text("The account is deleted. To also stop using your Apple Account with this app, open iOS Settings → your name → Sign in with Apple, choose this app and tap Stop Using.")
@@ -223,32 +260,63 @@ final class AccountModel {
     private func switchProfile(to target: AccountProfile, moveGuest: Bool) async {
         CatalogModel.shared.suspendAutomaticDownloads()
         let previous = profile
-        // Tear down the UI and release the old store before touching its files.
-        session = nil
-        await Task.yield(); try? await Task.sleep(for: .milliseconds(300))
-        await ActivityStatisticsCache.shared.reset()
+        let released = await closeSession()
+        var captured = false
         do {
             if moveGuest {
+                guard released else { throw ProfileStorageError.storeInUse }
                 // Standard defaults already hold the guest's values; they become the account's, except the consent.
                 try ProfileStorage.moveGuest(to: target.id)
                 ContextAnalysisSettings.forgetGuestConsent(in: defaults)
                 defaults.set(true, forKey: Self.guestTransferredKey)
             } else {
                 try ProfileDefaults.capture(from: defaults, to: ProfileStorage.url(.defaults, profile: previous.id))
+                captured = true
                 try ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: target.id))
             }
-            profile = target
-            save(target)
+            activate(target)
         } catch {
             // Stay on the previous profile with its own values.
-            if !moveGuest { try? ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: previous.id)) }
-            message = error.localizedDescription
+            if captured { try? ProfileDefaults.restore(into: defaults, from: ProfileStorage.url(.defaults, profile: previous.id)) }
+            message = error.interfaceText
         }
         ProfileStorage.currentID = profile.id
         open()
+        // The target did not open, so a cloud session begun for it must not serve the profile on screen.
+        if profile.id != target.id { try? await cloud.signOut() }
+    }
+
+    /// Takes the profile's screens away, ends its background reads and waits until nothing keeps its store open.
+    /// Returns false when something still does after `releaseTimeout`: the store's files must not be moved or deleted then.
+    private func closeSession() async -> Bool {
+        weak var container = session?.container
+        let vocabulary = session?.readingVocabulary.index
+        session = nil
+        await vocabulary?.close()
+        let clock = ContinuousClock(), deadline = clock.now + releaseTimeout
+        while true {
+            await ActivityStatisticsCache.shared.reset()
+            await ProfileStoreReads.cancelAll()
+            if container == nil { return true }
+            guard clock.now < deadline else {
+                Self.logger.error("The store of the closed profile stays open")
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// Makes `target` the profile of this and the next launch. Its saved values go only now that the standard defaults hold them for
+    /// good: an app closed any earlier reads them again.
+    private func activate(_ target: AccountProfile) {
+        profile = target
+        save(target)
+        try? FileManager.default.removeItem(at: ProfileStorage.url(.defaults, profile: target.id))
     }
 
     private func save(_ value: AccountProfile) {
+        // Whoever signs in to a deleted account again keeps what is there.
+        filesToDelete.remove(value.id)
         if value.isGuest { defaults.removeObject(forKey: Self.activeKey) }
         else { defaults.set(try? JSONEncoder().encode(value), forKey: Self.activeKey) }
     }

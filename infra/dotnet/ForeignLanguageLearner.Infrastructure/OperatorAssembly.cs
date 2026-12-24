@@ -43,7 +43,7 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
         {
             TrialRequests = Number(context, "trialRequests", 100), TrialDailyLimit = Number(context, "trialDailyLimit", 1000),
             PremiumRequests = Number(context, "premiumRequests", 1000), PremiumDailyLimit = Number(context, "premiumDailyLimit", 5000),
-            TrialModel = context.Optional("trialModel") ?? "gpt-5-nano", QuestionDailyLimit = Number(context, "questionDailyLimit", 30),
+            TrialModel = context.Optional("trialModel") ?? "gpt-6-luna", QuestionDailyLimit = Number(context, "questionDailyLimit", 30),
             FreeCatalogBooks = Number(context, "freeCatalogBooks", 3), FreePersonalBooks = Number(context, "freePersonalBooks", 3),
             PremiumAlignmentHours = Number(context, "premiumAlignmentHours", 20), AlignmentDailyLimit = Number(context, "alignmentDailyLimit", 10),
             BookWorkerLimit = Number(context, "bookWorkerLimit", 1),

@@ -18,6 +18,12 @@ private actor ActivityCacheProbe {
     }
 }
 
+private actor ActivityReadProbe {
+    var started = false, ended = false
+    func start() { started = true }
+    func end() { ended = true }
+}
+
 final class ActivityStatisticsCacheTests: XCTestCase {
     @MainActor private func container() throws -> ModelContainer {
         try ModelContainer(for: LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self,
@@ -109,6 +115,26 @@ final class ActivityStatisticsCacheTests: XCTestCase {
         _ = try await [initial, explicit]
         let reads = await probe.reads
         XCTAssertEqual(reads, 2)
+    }
+
+    /// The read keeps the store of the profile open, so a reset that returned earlier would let the store move under it.
+    @MainActor func testResetReturnsAfterTheRunningReadHasEnded() async throws {
+        let db = try container(), probe = ActivityReadProbe()
+        let cache = ActivityStatisticsCache(loader: { _ in
+            await probe.start()
+            while !Task.isCancelled { await Task.yield() }
+            // A fetch in progress does not notice the cancellation.
+            usleep(200_000)
+            await probe.end()
+            throw CancellationError()
+        })
+        let selection = request
+        let report = Task { try await cache.report(container: db, request: selection) }
+        while await !probe.started { await Task.yield() }
+        await cache.reset()
+        let ended = await probe.ended
+        XCTAssertTrue(ended)
+        do { _ = try await report.value; XCTFail("Expected cancellation") } catch { XCTAssertTrue(error is CancellationError) }
     }
 
     @MainActor func testPreparedReportHasBoundedPhrasesAndCorrectCounts() async throws {

@@ -85,6 +85,15 @@ fun AccountContent(state: AccountUiState, actions: AccountActions, modifier: Mod
             }
             else -> Unit
         }
+        state.notice?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 16.dp).testTag("account.notice"),
+            )
+        }
         AccountControls(state, actions, compact = false)
         Spacer(Modifier.height(16.dp))
         Text(

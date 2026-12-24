@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.account
 
+import androidx.annotation.StringRes
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 
 /** What the account rows and the account screen show (`AccountModel` on iOS, as one immutable value). */
@@ -14,6 +15,8 @@ data class AccountUiState(
     val isOperator: Boolean = false,
     /** The English message of the last failure; the screen localizes it. Cleared by the next action. */
     val message: String? = null,
+    /** What the last action left for later; unlike [message] there is nothing to retry. Cleared by the next action. */
+    @StringRes val notice: Int? = null,
     /** A new account waiting for the learner's decision about the guest's data. */
     val transferOffer: AccountProfile? = null,
 ) {

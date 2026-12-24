@@ -184,6 +184,8 @@ actor BuiltinLibraryService {
         return (try await anonymous("v1/library/free-books", as: Catalog.self).books, false)
     }
     func download(_ book: LibraryBook) async throws -> URL {
+        if LaunchArguments.contains("--endless-download-fixture") { try await Task.sleep(for: .seconds(600)) }
+        if LaunchArguments.contains("--offline-download-fixture") { throw URLError(.notConnectedToInternet) }
         let info = try await isOperator()
             ? request("v1/library/books/\(book.id)/download", as: BookDownload.self)
             : anonymous("v1/library/free-books/\(book.id)/download", as: BookDownload.self)

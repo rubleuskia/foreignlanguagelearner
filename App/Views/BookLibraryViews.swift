@@ -145,6 +145,36 @@ private struct BookLibraryShelfContent: View {
         return sortByTitle ? values.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : values
     }
 
+    /// Each capsule is as wide as its title: in equal thirds "Wszystkie książki" took two lines beside the short "W toku".
+    /// Where the titles do not fit side by side, and always at accessibility sizes, the capsules are stacked.
+    @ViewBuilder private var filters: some View {
+        let stack = VStack(spacing: 8) { ForEach(0..<3) { filterButton($0).frame(maxWidth: .infinity) } }
+        if stacks { stack } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(0..<3) { index in
+                        // On an iPad the free width would send the last capsule to the far edge.
+                        if index > 0 { Spacer(minLength: 4).frame(maxWidth: 48) }
+                        filterButton(index).fixedSize()
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                stack
+            }
+        }
+    }
+
+    private func filterButton(_ index: Int) -> some View {
+        Button { filter = index } label: {
+            Text(AppLanguage.text(["All books", "In progress", "Read"][index])).font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity).padding(.vertical, 11).padding(.horizontal, 16)
+                .contentShape(Capsule())
+        }
+        .foregroundStyle(filter == index ? Theme.textPrimary : Theme.textSecondary)
+        .background(filter == index ? Theme.surface : Color.clear, in: Capsule())
+        .overlay(Capsule().stroke(filter == index ? Theme.divider : Color.clear))
+        .buttonStyle(.plain).accessibilityAddTraits(filter == index ? .isSelected : [])
+    }
+
     private var shelfHeading: some View {
         // The sort menu keeps its width, so beside it the heading broke by letters ("Все / кни / ги").
         let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
@@ -177,19 +207,7 @@ private struct BookLibraryShelfContent: View {
                 .padding(12)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.divider))
-                // Side by side, the three capsules break words at accessibility sizes ("All book / s"); stacked, each keeps its line.
-                let filterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-                filterLayout {
-                    ForEach(Array(["All books", "In progress", "Read"].enumerated()), id: \.offset) { index, title in
-                        Button { filter = index } label: {
-                            Text(AppLanguage.text(title)).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity).padding(.vertical, 11)
-                        }
-                        .foregroundStyle(filter == index ? Theme.textPrimary : Theme.textSecondary)
-                        .background(filter == index ? Theme.surface : Color.clear, in: Capsule())
-                        .overlay(Capsule().stroke(filter == index ? Theme.divider : Color.clear))
-                        .buttonStyle(.plain).accessibilityAddTraits(filter == index ? .isSelected : [])
-                    }
-                }.accessibilityIdentifier("library.filter")
+                filters.accessibilityElement(children: .contain).accessibilityIdentifier("library.filter")
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
 
             if SearchQuery(search).isEmpty, filter != 2, let recent {
@@ -228,8 +246,11 @@ private struct BookLibraryShelfContent: View {
                                 .buttonStyle(.borderless)
                         }
                     }
-                }.onDelete { offsets in
-                    pendingDeletion = offsets.map { filtered[$0] }
+                    // The button of `onDelete` keeps the language the app was opened in. Not `.destructive`: the list would
+                    // take the row away before the learner has answered.
+                    .swipeActions {
+                        Button(AppLanguage.text("Delete"), systemImage: "trash") { pendingDeletion = [item] }.tint(.red)
+                    }
                 }
                 if filtered.isEmpty { Text("No matching books").foregroundStyle(Theme.textSecondary) }
             } header: {
@@ -246,7 +267,9 @@ private struct BookLibraryShelfContent: View {
         .background(BookLibraryDesign.background)
         .navigationDestination(item: $selectedBook) { BookDetailView(item: $0) }
         // The wizards keep their state only when the list, not a row, presents them (see BookResourceMenu.present).
-        .sheet(item: $resourceUpdate) { BookImportView(item: $0.item, action: $0.action) }
+        .sheet(item: $resourceUpdate) {
+            BookImportView(item: $0.item, action: $0.action).environment(\.openImportedBook) { resourceUpdate = nil; resume($0) }
+        }
         // An alert keeps an explicit Cancel button next to the destructive action on iPhone.
         .alert(deletionTitle, isPresented: Binding(
             get: { !pendingDeletion.isEmpty },
@@ -486,7 +509,7 @@ struct BookDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if item.isYouTube { YouTubeResourceMenu(item: item) }
-                else { BookResourceMenu(item: item) }
+                else { BookResourceMenu(item: item, openReader: { reading = true }) }
             }
         }
         .navigationDestination(isPresented: $reading) {
@@ -545,7 +568,7 @@ struct BookDetailView: View {
             item.lastPosition = min(max(part.start, part.lastPosition), max(part.start, part.end - 0.001))
         }
         do { try context.save(); reading = true }
-        catch { item.lastTrackID = previousTrack; item.lastPosition = previousPosition; item.readingPlace = previousPlace; self.error = error.localizedDescription }
+        catch { item.lastTrackID = previousTrack; item.lastPosition = previousPosition; item.readingPlace = previousPlace; self.error = error.interfaceText }
     }
 }
 

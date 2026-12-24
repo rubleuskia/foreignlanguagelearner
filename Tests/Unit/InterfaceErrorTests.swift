@@ -1,0 +1,66 @@
+import StoreKit
+import XCTest
+@testable import ForeignLanguageLearner
+
+/// R4-IOS1-04: the text of a system error is in the language of the phone, not of the interface.
+final class InterfaceErrorTests: XCTestCase {
+    func testSystemErrorsAreExplainedInTheInterfaceLanguage() {
+        let network = "No network connection. Check the connection and try again."
+        let space = "The file could not be saved. Check the free space on the device and try again."
+        let expected: [(any Error, String)] = [
+            (URLError(.notConnectedToInternet), network), (URLError(.networkConnectionLost), network),
+            (URLError(.cannotFindHost), network), (URLError(.secureConnectionFailed), network),
+            (URLError(.timedOut), "The request timed out. Try again."),
+            (URLError(.cannotMoveFile), space), (CocoaError(.fileWriteOutOfSpace), space), (POSIXError(.ENOSPC), space),
+            (CocoaError(.fileReadNoSuchFile), "The file could not be read. Choose it again."),
+            (StoreKitError.networkError(URLError(.notConnectedToInternet)), network),
+            (StoreKitError.unknown, "The App Store is unavailable now. Try again later."),
+            (ContextAnalysisError.busy, ContextAnalysisError.busy.userMessage),
+        ]
+        for language in ["ru", "pl", "en"] {
+            useInterfaceLanguage(language)
+            for (error, key) in expected {
+                XCTAssertEqual(error.interfaceText, AppLanguage.text(key, language: language), "\(error)")
+                XCTAssertEqual(error.interfaceText == key, language == "en", "\(key) has no \(language) translation")
+            }
+        }
+    }
+
+    func testAnUnknownSystemErrorKeepsItsCodeForSupport() {
+        useInterfaceLanguage("ru")
+        XCTAssertEqual(NSError(domain: "SwiftDataTest", code: 7, userInfo: [NSLocalizedDescriptionKey: "System text"]).interfaceText,
+                       "Что-то пошло не так. Попробуйте ещё раз. (SwiftDataTest 7)")
+        XCTAssertThrowsError(try JSONDecoder().decode([Int].self, from: Data("{".utf8))) {
+            XCTAssertTrue($0.interfaceText.hasPrefix("Что-то пошло не так."), $0.interfaceText)
+        }
+    }
+
+    func testTheErrorsOfTheAppKeepTheirText() {
+        useInterfaceLanguage("ru")
+        XCTAssertEqual(BookDownloadError.damagedFile.interfaceText, "Файл повреждён. Скачайте книгу ещё раз.")
+        XCTAssertEqual(CloudAlignmentFiles.invalid("Invalid EPUB file.").interfaceText, AppLanguage.text("Invalid EPUB file.", language: "ru"))
+        // Some errors carry the key, and the screen translated it.
+        XCTAssertEqual(LibraryBackupError.invalid("Cannot read the backup.").interfaceText, "Не удалось прочитать резервную копию.")
+    }
+
+    func testADamagedManifestNamesItsField() throws {
+        useInterfaceLanguage("ru")
+        XCTAssertThrowsError(try BookManifestValidator.decode(Data(#"{"format": "x", "schemaVersion": "one"}"#.utf8))) {
+            XCTAssertEqual($0.interfaceText, "Манифест не соответствует схеме v1: schemaVersion")
+        }
+    }
+
+    /// The library, the import, the catalog and the settings show no text of the system.
+    func testScreensDoNotShowTheTextOfSystemErrors() throws {
+        let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "App")
+        let sources = ["ContentView", "Views/LibraryBackupMenu", "Views/BuiltinLibraryView", "Views/BookLibraryViews", "Views/ImportItemView",
+            "Views/SyncReportSheet", "Views/BookImportWizard", "Views/CloudAlignmentView", "Views/CatalogView", "Views/ActivityDashboardView",
+            "Views/ExportLogsButton", "Services/ActivityTimeRecorder", "Services/AccountModel", "Services/CloudAlignmentModel",
+            "Services/CatalogService", "Services/PremiumModel", "Services/FeedbackModel", "Services/ReadingVocabularyStore", "Services/BookManifest"]
+        for source in sources {
+            let text = try String(contentsOf: app.appending(path: "\(source).swift"), encoding: .utf8)
+            XCTAssertNil(text.range(of: #"\b(error|failure)\.localizedDescription"#, options: .regularExpression), source)
+        }
+    }
+}

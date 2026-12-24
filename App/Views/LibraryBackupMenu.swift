@@ -98,7 +98,7 @@ struct LibraryBackupMenu: View {
             do {
                 exportFile = try await LibraryBackupService.exportInBackground(context: context)
                 exporting = true
-            } catch { message = error.localizedDescription }
+            } catch { message = error.interfaceText }
         }
     }
 
@@ -119,7 +119,7 @@ struct LibraryBackupMenu: View {
                     existingVocabulary: try ReadingKnowledge.words(context: context))
             }
         } catch CocoaError.userCancelled { }
-        catch { message = error.localizedDescription }
+        catch { message = error.interfaceText }
     }
 
     #if DEBUG
@@ -134,7 +134,7 @@ struct LibraryBackupMenu: View {
                     : try await LibraryBackupService.exportInBackground(context: context)
                 try backup.data.write(to: url)
                 readImport(.success(url))
-            } catch { message = error.localizedDescription }
+            } catch { message = error.interfaceText }
         }
     }
     #endif
@@ -226,6 +226,6 @@ private struct LibraryBackupPreviewView: View {
             pending.forEach { coordinator.enqueue($0, context: context) }
             onRestored()
             dismiss()
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = error.interfaceText }
     }
 }

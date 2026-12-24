@@ -3,7 +3,6 @@ package com.rubleuskia.foreignlanguagelearner.ui.account
 import android.app.Application
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
-import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
@@ -71,6 +70,7 @@ class ProfileCloseTest {
     fun tearDown() {
         proceed.countDown()
         screen.cancel()
+        manager.close()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
     }
 
@@ -140,7 +140,6 @@ class ProfileCloseTest {
         runBlocking { progress.saveReadingOffset(book.id, 42) }
 
         assertFalse(file.exists())
-        manager.open(AccountProfile.guest)
     }
 
     private companion object {
