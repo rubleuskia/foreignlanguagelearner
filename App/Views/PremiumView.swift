@@ -3,8 +3,6 @@ import SwiftUI
 
 /// Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription.
 struct PremiumView: View {
-    /// `AppLanguage.text` reads UserDefaults, which SwiftUI does not track: observing the key re-renders on a language change.
-    @AppStorage(AppLanguage.key) private var interfaceLanguage = AppLanguage.deviceDefault
     /// Set when the learner was stopped while adding a book.
     var limit: LibraryLimit? = nil
     @State private var account = AccountModel.shared

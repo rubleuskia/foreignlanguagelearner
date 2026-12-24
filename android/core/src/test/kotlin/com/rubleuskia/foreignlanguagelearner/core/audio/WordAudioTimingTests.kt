@@ -242,6 +242,35 @@ class WordAudioTimingTests {
         assertEquals(1.0..8.0, PhraseAudioTiming.range(selection, aligned(2.0), duration = 8.0))
     }
 
+    /** The last word and the last cue can end a hair past the end of the same file as this device measures it. */
+    @Test
+    fun testTimesMeasuredOnAnotherDecoderAreClampedToTheFileHere() {
+        val duration = 4.999_6
+        val raw = TranscriptDocument(segments = listOf(TranscriptSegment(start = 0.0, end = 5.0, text = "one two")))
+        fun aligned(end: Double) = WordAudioTimingFile(
+            schemaVersion = 1,
+            trackID = "a",
+            audioSHA256 = audioHash,
+            textSHA256 = BookTextNormalization.sha256("one two"),
+            words = listOf(WordAudioTimingFile.Word("one", 0.0, 1.0), WordAudioTimingFile.Word("two", 1.0, end)),
+        ).applying(raw, trackID = "a", duration = duration)
+        val selection = Utf16Range(0, raw.text.length)
+        assertEquals(0.0..duration, PhraseAudioTiming.range(selection, aligned(5.0), duration))
+        assertEquals(0.0..duration, PhraseAudioTiming.range(selection, raw, duration))
+        assertThrows(BookManifestException::class.java) { aligned(5.2) }
+        assertNull(PhraseAudioTiming.range(selection, raw, duration = 4.8))
+
+        val item = legacyItem(mediaFilename = "a.m4a", duration = duration)
+        val saved = entry("word", item, audioStart = 3.0, audioEnd = 4.0)
+            .copy(phraseAudioStart = 2.0, phraseAudioEnd = 5.0, manualAudioStart = 3.0, manualAudioEnd = 5.0)
+        for ((mode, start) in listOf(PhraseAudioMode.SELECTION to 3.0, PhraseAudioMode.SENTENCE to 1.5)) {
+            val source = PhraseAudioSourceResolver.resolve(saved, listOf(item), TestAudioEnvironment(), mode = mode)
+            assertEquals(start..duration, source?.identity?.range)
+        }
+        val foreign = saved.copy(manualAudioEnd = 5.2)
+        assertNull(PhraseAudioSourceResolver.resolve(foreign, listOf(item), TestAudioEnvironment()))
+    }
+
     @TestFactory
     fun testRejectsWrongTrackTextInvalidTimesAndMissingTokens(): List<DynamicTest> {
         val raw = TranscriptDocument(segments = listOf(TranscriptSegment(start = 0.0, end = 4.0, text = "one two")))

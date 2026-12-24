@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,16 +44,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentState
-import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
+import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
-import java.util.Locale
 
 private const val PROGRESS_TOTAL = 100f
 private const val BYTES_PER_MB = 1_000_000.0
@@ -130,7 +131,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
 
 /** Section 1: the title, the source language and the two files. Disabled once a request exists. */
 @Composable
-private fun FilesSection(
+internal fun FilesSection(
     alignment: CloudAlignmentState,
     languages: List<String>,
     onTitle: (String) -> Unit,
@@ -142,22 +143,23 @@ private fun FilesSection(
     val draft = alignment.draft
     val enabled = !alignment.locked && !alignment.working
     SectionTitle(stringResource(R.string.n_1_choose_files))
+    val titleField = rememberFieldText(draft.title, onTitle)
     OutlinedTextField(
-        value = draft.title,
-        onValueChange = onTitle,
+        value = titleField.text,
+        onValueChange = titleField::edit,
         label = { Text(Localize.text(context, "Book title")) },
         enabled = enabled,
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("alignment.title"),
     )
     Text(stringResource(R.string.source_language), style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         for (code in languages) {
             FilterChip(
                 selected = draft.language == code,
                 onClick = { onLanguage(code) },
                 enabled = enabled,
-                label = { Text(SourceLanguage.name(code, Locale.getDefault().language)) },
+                label = { Text(languageName(code)) },
                 modifier = Modifier.testTag("alignment.language.$code"),
             )
         }

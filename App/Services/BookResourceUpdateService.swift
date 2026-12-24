@@ -38,7 +38,7 @@ actor BookSynchronizationValidator {
         for (incoming, old) in zip(prepared.tracks, existing) {
             guard try WordAudioTimingFile.audioHash(prepared.stagedBookDirectory.appending(path: incoming.mediaFilename))
                 == WordAudioTimingFile.audioHash(directory.appending(path: old.mediaFilename)) else {
-                throw BookManifestError.invalid("Audio differs for \(old.title). Choose a package made from the current recordings in the displayed order.")
+                throw BookManifestError.invalid(AppLanguage.format("Audio differs for %@. Choose a package made from the current recordings in the displayed order.", old.title))
             }
             if let name = incoming.wordTimingsFilename {
                 let url = prepared.stagedBookDirectory.appending(path: name)
@@ -61,6 +61,8 @@ actor BookSynchronizationValidator {
     static func apply(_ prepared: BookImportService.Prepared, to item: LearningItem,
                       action: BookResourceAction, expectedRevision: String,
                       context: ModelContext, save: (() throws -> Void)? = nil) throws {
+        // Its words follow the video through the captured cues, and nothing can capture them again.
+        if item.isYouTube { throw BookManifestError.invalid("The text and audio of a YouTube video cannot be replaced.") }
         guard item.modelContext != nil, item.resourceRevision == expectedRevision else { throw ReadingVocabularyError.changed }
         if action == .text, prepared.transcriptFilename.isEmpty { throw BookManifestError.invalid("Choose a TXT file.") }
         if action != .text, prepared.tracks.isEmpty { throw BookManifestError.invalid("Choose audio or an audiobook ZIP.") }
@@ -95,6 +97,7 @@ actor BookSynchronizationValidator {
                     var result = track
                     result.subtitleFilename = nil; result.wordTimingsFilename = nil
                     result.alignmentStatus = .untimed; result.isCompleted = false
+                    result.readingCharacterOffset = nil
                     return result
                 }
             } else if action == .audio {
@@ -124,6 +127,8 @@ actor BookSynchronizationValidator {
                     track.subtitleFilename = incoming.subtitleFilename.map(path)
                     track.wordTimingsFilename = incoming.wordTimingsFilename.map(path)
                     track.alignmentStatus = incoming.alignmentStatus
+                    // A place in the previous transcript means nothing in the new one.
+                    track.readingCharacterOffset = nil
                     return track
                 }
                 if wasLegacy {

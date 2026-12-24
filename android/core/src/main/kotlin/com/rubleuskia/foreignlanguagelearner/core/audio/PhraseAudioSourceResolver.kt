@@ -257,11 +257,12 @@ object PhraseAudioSourceResolver {
             sourceDescription = "${item.title} · ${track.title}"
         }
         if (!duration.isFinite() || duration <= 0 || audioRange == null || !audioRange.start.isFinite() ||
-            !audioRange.endInclusive.isFinite() || audioRange.start < 0 || audioRange.endInclusive <= audioRange.start ||
-            audioRange.endInclusive > duration
+            !audioRange.endInclusive.isFinite() || audioRange.start < 0
         ) {
             return null
         }
+        val end = DecodedDuration.clamped(audioRange.endInclusive, duration) ?: return null
+        if (end <= audioRange.start) return null
         val path = environment.mediaPath(item.id, mediaFilename)
         if (!environment.fileExists(path)) return null
         return PhraseAudioSource(
@@ -269,7 +270,7 @@ object PhraseAudioSourceResolver {
                 itemID = item.id,
                 trackID = sourceTrackID,
                 path = path,
-                range = audioRange,
+                range = audioRange.start..end,
             ),
             itemTitle = sourceDescription,
         )

@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionDock
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
@@ -27,6 +28,8 @@ internal fun SelectionDock(
     state: ReaderUiState,
     viewModel: ReaderViewModel,
     modifier: Modifier,
+    /** On a phone on its side: tighter, and scrollable when it is still taller than the window. */
+    compact: Boolean = false,
 ) {
     val clipboard = LocalClipboardManager.current
     ReaderSelectionDock(
@@ -44,13 +47,14 @@ internal fun SelectionDock(
         onClose = viewModel.selection::clear,
         modifier = modifier,
         onAsk = viewModel::askAboutSentence,
+        compact = compact,
     )
 }
 
 /**
  * The player bar, or the dock in its place while a selection exists. The slot keeps the player's height so the
  * text is not re-paginated under the selection; a taller dock grows upwards over the page footer, as the iOS
- * overlay does.
+ * overlay does, and [onCoversText] says by how much, so the text can keep the selected line above it.
  */
 @Composable
 internal fun PlayerSlot(
@@ -58,7 +62,9 @@ internal fun PlayerSlot(
     viewModel: ReaderViewModel,
     requestPlayback: () -> Unit,
     selection: ReaderTextSelection?,
+    onCoversText: (Dp) -> Unit,
 ) {
+    val density = LocalDensity.current
     var playerHeight by remember { mutableIntStateOf(0) }
     if (selection == null || playerHeight == 0) {
         PlayerBar(
@@ -69,7 +75,7 @@ internal fun PlayerSlot(
             Modifier.onSizeChanged { playerHeight = it.height },
         )
     } else {
-        Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { playerHeight.toDp() })) {
+        Box(Modifier.fillMaxWidth().height(with(density) { playerHeight.toDp() })) {
             SelectionDock(
                 selection,
                 state,
@@ -77,6 +83,10 @@ internal fun PlayerSlot(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                    .onSizeChanged { dock ->
+                        val above = (dock.height - playerHeight).coerceAtLeast(0)
+                        onCoversText(with(density) { above.toDp() })
+                    }
                     .padding(12.dp),
             )
         }

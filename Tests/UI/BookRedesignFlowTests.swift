@@ -59,6 +59,26 @@ final class BookRedesignFlowTests: XCTestCase {
         capture(app, "Redesign — Imported cover")
     }
 
+    /// Audio with subtitles ends on "Book added" like every other import, not on the choice of a source.
+    @MainActor func testImportOfAudioWithSubtitlesShowsTheAddedBook() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--subtitle-import-fixture"]
+        app.launch()
+        app.buttons["library.upload"].tap()
+        app.buttons["Audio or video with SRT / VTT subtitles"].tap()
+        let commit = app.buttons["Import"]
+        XCTAssertTrue(commit.waitForExistence(timeout: 5))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: commit)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed)
+        commit.tap()
+        XCTAssertTrue(app.staticTexts["Book added"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Synchronized"].exists)
+        XCTAssertTrue(app.buttons["import.open-book"].exists)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["subtitle-import-example"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// IOS1-11: "Replace text" confirmed with "Replace and save" must update the book, not reset the wizard.
     @MainActor func testReplaceTextFromTheShelfAppliesAfterConfirmation() {
         continueAfterFailure = false

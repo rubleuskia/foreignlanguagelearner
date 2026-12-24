@@ -22,9 +22,9 @@ import java.util.UUID
 /**
  * How the reader shows a chapter, the values behind the "Aa" menu. The `reader.font-scale`, `reader.text-layout`,
  * `reader.highlight-new-words` and `reader.parallel-text.*` keys are the iOS `@AppStorage` names, device-wide on
- * iOS too (`ProfileStorage.prefixes` leaves `reader.*` out); the rest exist only on Android: iOS reads
- * "differentiate without colour" from the system accessibility settings and always starts a chapter following
- * the audio. The parallel text mode itself is per book: [DeviceSettings.parallelTextMode].
+ * iOS too (`ProfileStorage.prefixes` leaves `reader.*` out); "differentiate without colour" exists only on
+ * Android: iOS reads it from the system accessibility settings. The parallel text mode itself is per book:
+ * [DeviceSettings.parallelTextMode].
  */
 data class ReaderSettings(
     val fontScale: Double = DEFAULT_FONT_SCALE,
@@ -32,7 +32,6 @@ data class ReaderSettings(
     val textLayout: String = LAYOUT_PAGES,
     val showsNewWords: Boolean = true,
     val differentiateWithoutColor: Boolean = false,
-    val followAudio: Boolean = true,
     /** "Only sentences with new words" (`reader.parallel-text.only-new-words`, `docs/PARALLEL_TEXT.md` §1). */
     val parallelTextOnlyNewWords: Boolean = true,
     /** "Audio first" (`reader.parallel-text.audio-first`). */
@@ -63,7 +62,6 @@ class DeviceSettings(
             textLayout = preferences[READER_TEXT_LAYOUT] ?: ReaderSettings.LAYOUT_PAGES,
             showsNewWords = preferences[READER_HIGHLIGHT_NEW_WORDS] ?: true,
             differentiateWithoutColor = preferences[READER_DIFFERENTIATE_WITHOUT_COLOR] ?: false,
-            followAudio = preferences[READER_FOLLOW_AUDIO] ?: true,
             parallelTextOnlyNewWords = preferences[READER_PARALLEL_TEXT_ONLY_NEW_WORDS] ?: true,
             parallelTextAudioFirst = preferences[READER_PARALLEL_TEXT_AUDIO_FIRST] ?: true,
             parallelTextPrefetch = preferences[READER_PARALLEL_TEXT_PREFETCH] ?: false,
@@ -94,8 +92,6 @@ class DeviceSettings(
 
     suspend fun setReaderDifferentiateWithoutColor(value: Boolean) =
         store.edit { it[READER_DIFFERENTIATE_WITHOUT_COLOR] = value }
-
-    suspend fun setReaderFollowAudio(value: Boolean) = store.edit { it[READER_FOLLOW_AUDIO] = value }
 
     val interfaceLanguage: Flow<String> = store.data.map {
         InterfaceLanguage.resolved(it[INTERFACE_LANGUAGE], deviceLanguages())
@@ -187,7 +183,6 @@ class DeviceSettings(
         val READER_TEXT_LAYOUT = stringPreferencesKey("reader.text-layout")
         val READER_HIGHLIGHT_NEW_WORDS = booleanPreferencesKey("reader.highlight-new-words")
         val READER_DIFFERENTIATE_WITHOUT_COLOR = booleanPreferencesKey("reader.differentiate-without-color")
-        val READER_FOLLOW_AUDIO = booleanPreferencesKey("reader.follow-audio")
         val READER_PARALLEL_TEXT_ONLY_NEW_WORDS = booleanPreferencesKey("reader.parallel-text.only-new-words")
         val READER_PARALLEL_TEXT_AUDIO_FIRST = booleanPreferencesKey("reader.parallel-text.audio-first")
         val READER_PARALLEL_TEXT_PREFETCH = booleanPreferencesKey("reader.parallel-text.prefetch")

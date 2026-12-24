@@ -4,9 +4,6 @@
     <string name="android_merge_dictionary">Scal słownik</string>
     <string name="android_restore_backup">Przywróć kopię zapasową</string>
     <string name="android_update_translations_only">Aktualizuj tylko tłumaczenia</string>
-    <string name="android_move_up">W górę</string>
-    <string name="android_move_down">W dół</string>
-    <string name="android_check_the_track_order_use_the_arrows">Sprawdź kolejność ścieżek. Strzałki „W górę” i „W dół” ją zmieniają.</string>
     <string name="android_cancel_download">Anuluj pobieranie</string>
     <string name="android_sort">Sortowanie</string>
     <string name="android_more">Więcej</string>
@@ -40,4 +37,5 @@
     <string name="android_ordinary_translation_uses_ml_kit_language_packs">Zwykłe tłumaczenie na rosyjski korzysta z pakietów językowych Google ML Kit. Pierwsze żądanie może wymagać ich pobrania. Analiza kontekstu w chmurze jest opcjonalna, wymaga zalogowania na konto i przesyła zaznaczoną frazę z ograniczonym kontekstem przez nasz serwer do OpenAI.</string>
     <string name="android_language_pack">2. Pakiet językowy</string>
     <string name="android_language_pack_hint">Zwykłe tłumaczenie słów na rosyjski wykonuje ML Kit bez internetu. Aplikacja zaproponuje pobranie pakietu językowego przy pierwszej potrzebie; można go też pobrać na stronie frazy w słowniku.</string>
+    <string name="android_tour_mark_as_read">Przycisk ⋮ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
 </resources>

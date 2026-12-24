@@ -243,14 +243,14 @@ final class LibraryBackupTests: XCTestCase {
         try target.mainContext.save()
     }
 
-    /// iPhone → Android → iPhone: Android keeps dates as epoch milliseconds, so the event comes back truncated
-    /// below the millisecond and must still be the same event.
+    /// iPhone → Android → iPhone: the event comes back on a whole millisecond, the nearest one, and must still be the
+    /// same event.
     @MainActor func testActivityIdentityIgnoresSubMillisecondDateDifferences() throws {
         let source = try container(), target = try container()
         let original = try book(), replacement = try book()
         defer { cleanup(original, replacement) }
         let fine = Date(timeIntervalSince1970: 1_700_000_000.000_999_5)
-        let truncated = Date(timeIntervalSince1970: 1_700_000_000)
+        let rounded = Date(timeIntervalSince1970: 1_700_000_000.001)
         let id = UUID(), entryID = UUID()
         let record = ActivityRecord(id: id, language: "pl", date: fine, kind: "level", entryID: entryID,
                                     phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")
@@ -258,7 +258,7 @@ final class LibraryBackupTests: XCTestCase {
         source.mainContext.insert(UserActivityEvent(record))
         try source.mainContext.save()
         var document = try LibraryBackupService.decode(LibraryBackupService.export(context: source.mainContext, cacheURL: nil).data)
-        document.activity = [ActivityRecord(id: id, language: "pl", date: truncated, kind: "level", entryID: entryID,
+        document.activity = [ActivityRecord(id: id, language: "pl", date: rounded, kind: "level", entryID: entryID,
                                             phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")]
         target.mainContext.insert(replacement)
         var local = record; local.date = fine
@@ -267,10 +267,181 @@ final class LibraryBackupTests: XCTestCase {
         let preview = try LibraryBackupService.preview(document, context: target.mainContext)
         XCTAssertNoThrow(try LibraryBackupService.restore(preview, context: target.mainContext, cacheURL: nil))
         var changed = document
-        changed.activity = [ActivityRecord(id: id, language: "pl", date: truncated.addingTimeInterval(0.001), kind: "level",
+        changed.activity = [ActivityRecord(id: id, language: "pl", date: rounded.addingTimeInterval(0.001), kind: "level",
                                            entryID: entryID, phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")]
         let conflicting = try LibraryBackupService.preview(changed, context: target.mainContext)
         XCTAssertThrowsError(try LibraryBackupService.restore(conflicting, context: target.mainContext, cacheURL: nil))
+    }
+
+    /// The file rounds every date to a millisecond. Restoring one's own backup must bring nothing new, and the next
+    /// export must carry the same dates; a level event must stay on the date of its phrase, which is how undo finds it.
+    @MainActor func testOwnBackupRestoresWithoutNewWordsAndWithoutMovingADate() throws {
+        let suite = "OwnBackup.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try container(), clean = try container()
+        defer { withExtendedLifetime((store, clean)) { } }
+        let context = store.mainContext
+        let item = try book(), twin = try book(); defer { cleanup(item, twin) }
+        var random = SystemRandomNumberGenerator()
+        func date() -> Date { Date(timeIntervalSinceReferenceDate: .random(in: 500_000_000...900_000_000, using: &random)) }
+        item.createdAt = date(); item.lastPlayedAt = date()
+        context.insert(item); clean.mainContext.insert(twin)
+        for index in 0..<200 {
+            let phrase = entry(item, text: "zamek\(index)")
+            phrase.createdAt = date(); phrase.levelChangedAt = date(); phrase.translationUpdatedAt = date()
+            context.insert(phrase)
+            context.insert(UserActivityEvent(.init(language: "pl", date: phrase.levelChangedAt!, kind: "level",
+                entryID: phrase.id, phrase: phrase.text, fromLevel: 1, toLevel: 3, origin: "practice")))
+            ReadingKnowledge.insert(try ReadingKnowledge.encode(["słowo" + String(repeating: "a", count: index + 1)]),
+                                    language: "pl", date: date(), context: context)
+        }
+        try context.save()
+        func backup(_ context: ModelContext) throws -> LibraryBackupDocument {
+            try LibraryBackupService.decode(LibraryBackupService.export(context: context, defaults: defaults, cacheURL: nil).data)
+        }
+        func restore(_ document: LibraryBackupDocument, _ context: ModelContext) throws {
+            _ = try LibraryBackupService.restore(LibraryBackupService.preview(document, context: context),
+                                                 context: context, defaults: defaults, cacheURL: nil)
+        }
+        func history(_ document: LibraryBackupDocument) throws -> [String: Date?] {
+            let dictionary = try DictionaryTransferService.decode(document.dictionary)
+            var dates: [String: Date?] = ["book": document.books[0].createdAt, "played": document.books[0].lastPlayedAt]
+            for event in document.activity ?? [] { dates["event \(event.id)"] = event.date }
+            for entry in dictionary.entries {
+                dates["created \(entry.id)"] = entry.createdAt
+                dates["level \(entry.id)"] = entry.levelChangedAt
+                dates["translated \(entry.id)"] = entry.translation.updatedAt
+            }
+            for word in dictionary.readingVocabulary?.words ?? [] { dates["word \(word.normalizedForm)"] = word.firstLearnedAt }
+            return dates
+        }
+
+        let first = try backup(context)
+        try restore(first, context)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ReadVocabularyBatch>()), 200)
+        XCTAssertEqual(try history(backup(context)), try history(first))
+        for _ in 0..<2 { try restore(first, clean.mainContext) }
+        XCTAssertEqual(try clean.mainContext.fetchCount(FetchDescriptor<ReadVocabularyBatch>()), 200)
+        XCTAssertEqual(try history(backup(clean.mainContext)), try history(first))
+        for context in [context, clean.mainContext] {
+            let events = try context.fetch(FetchDescriptor<UserActivityEvent>())
+            let phrases = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<DictionaryEntry>()).map { ($0.id, $0) })
+            XCTAssertEqual(events.count, 200)
+            XCTAssertEqual(events.filter { phrases[$0.entryID!]?.levelChangedAt != $0.date }.count, 0)
+        }
+    }
+
+    /// Android measures the same file up to half a millisecond longer (a frame for some MP3 files), so the position of
+    /// a finished chapter can lie past the end here. It is the end of the chapter; a position further out is another file's.
+    @MainActor func testFinishedChapterFromAPhoneThatMeasuresLongerFilesStaysFinished() throws {
+        let suite = "Durations.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for (longer, accepted) in [(0.000_49, true), (0.072, true), (-0.000_49, true), (1.0, false)] {
+            let source = try container(), target = try container()
+            defer { withExtendedLifetime((source, target)) { } }
+            let original = try book(), local = try book(); defer { cleanup(original, local) }
+            original.tracks[0].duration += longer; original.tracks[1].duration += longer; original.duration += 2 * longer
+            for index in 0..<2 {
+                original.tracks[index].isCompleted = true
+                original.tracks[index].lastPosition = original.tracks[index].duration
+            }
+            original.lastTrackID = "two"; original.lastPosition = original.duration; original.isBookCompleted = true
+            source.mainContext.insert(original); target.mainContext.insert(local)
+            try target.mainContext.save()
+            let document = try LibraryBackupService.decode(
+                LibraryBackupService.export(context: source.mainContext, defaults: defaults, cacheURL: nil).data)
+            let preview = try LibraryBackupService.preview(document, context: target.mainContext)
+            XCTAssertEqual(preview.canRestore, accepted, "longer by \(longer)")
+            guard accepted, preview.canRestore else { continue }
+            _ = try LibraryBackupService.restore(preview, context: target.mainContext, defaults: defaults, cacheURL: nil)
+            XCTAssertEqual(local.tracks.map(\.lastPosition), [40, 60], "longer by \(longer)")
+            XCTAssertEqual(local.lastPosition, 100, "longer by \(longer)")
+            XCTAssertTrue(local.isBookCompleted && local.tracks.allSatisfy(\.isCompleted))
+        }
+    }
+
+    @MainActor func testUnfinishedPositionsAreKeptAndForeignPositionsAreRejected() throws {
+        let local = try book(); defer { cleanup(local) }
+        let saved = LibraryBackupDocument.Book(id: UUID(), fingerprint: "", title: "Book", createdAt: .now, sourceLanguage: "pl",
+            lastPosition: 52, lastTrackID: "two", isCompleted: false, migrationVersion: 0, parts: [],
+            tracks: [.init(id: "one", lastPosition: 39.95, isCompleted: false), .init(id: "two", lastPosition: 12, isCompleted: true)])
+        let kept = try XCTUnwrap(LibraryBackupService.aligned(saved, to: local))
+        XCTAssertEqual(kept.tracks.map(\.lastPosition), [39.95, 12])
+        XCTAssertEqual(kept.lastPosition, 52)
+        var past = saved; past.tracks[0].lastPosition = 40.000_4
+        XCTAssertEqual(LibraryBackupService.aligned(past, to: local)?.tracks[0].lastPosition, 40)
+        var foreignTrack = saved; foreignTrack.tracks[0].lastPosition = 41
+        var foreignBook = saved; foreignBook.lastPosition = 101
+        var otherOrder = saved; otherOrder.tracks.reverse()
+        var foreignPart = saved; foreignPart.parts = [.init(start: 0, end: 100.2)]
+        for (index, foreign) in [foreignTrack, foreignBook, otherOrder, foreignPart].enumerated() {
+            XCTAssertNil(LibraryBackupService.aligned(foreign, to: local), "case \(index)")
+        }
+    }
+
+    @MainActor func testTheLastPartOfABookWithoutTracksEndsWhereTheFileEndsHere() throws {
+        let local = LearningItem(id: UUID(), title: "Legacy", mediaKind: "audio", mediaFilename: "media.m4a",
+            transcriptFilename: "transcript.srt", duration: 100, segments: [])
+        let first = LearningPart(start: 0, end: 50, isCompleted: true, lastPosition: 50)
+        let last = LearningPart(start: 50, end: 100.000_4, isCompleted: true, lastPosition: 100.000_4)
+        let saved = LibraryBackupDocument.Book(id: UUID(), fingerprint: "", title: "Legacy", createdAt: .now, sourceLanguage: "pl",
+            lastPosition: 100.000_4, lastTrackID: nil, isCompleted: true, migrationVersion: 0, parts: [first, last], tracks: [])
+        let restored = try XCTUnwrap(LibraryBackupService.aligned(saved, to: local))
+        XCTAssertEqual(restored.parts, [first, .init(id: last.id, start: 50, end: 100, isCompleted: true, lastPosition: 100)])
+        XCTAssertEqual(restored.lastPosition, 100)
+    }
+
+    func testPreviewDateFollowsTheInterfaceLanguage() throws {
+        let date = Date(timeIntervalSince1970: 1_798_070_400), utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        XCTAssertTrue(LibraryBackupMenu.previewDate(date, language: "ru", timeZone: utc).contains("дек"))
+        XCTAssertTrue(LibraryBackupMenu.previewDate(date, language: "pl", timeZone: utc).contains("gru"))
+        XCTAssertTrue(LibraryBackupMenu.previewDate(date, language: "en", timeZone: utc).contains("Dec"))
+    }
+
+    /// Every message a backup or a dictionary import can fail with is shown in the interface language.
+    @MainActor func testBackupErrorsAreShownInTheInterfaceLanguage() throws {
+        let stored = UserDefaults.standard.string(forKey: AppLanguage.key)
+        UserDefaults.standard.set("ru", forKey: AppLanguage.key)
+        defer { UserDefaults.standard.set(stored, forKey: AppLanguage.key) }
+        func shown(_ body: () throws -> Void) -> String {
+            do { try body(); return "no error" } catch { return AppLanguage.text(error.localizedDescription) }
+        }
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json")
+        XCTAssertEqual(shown { _ = try LibraryBackupMenu.read(file) }, "Не удалось прочитать резервную копию.")
+        XCTAssertEqual(shown { _ = try LibraryBackupMenu.header(Data("garbage".utf8)) },
+                       "Неподдерживаемый формат или версия резервной копии библиотеки.")
+        XCTAssertEqual(shown { _ = try LibraryBackupService.decode(Data("{}".utf8)) },
+                       "Файл не удалось разобрать как резервную копию библиотеки.")
+        XCTAssertEqual(shown { _ = try DictionaryTransferService.decode(Data("{}".utf8)) }, "Не удалось прочитать файл словаря.")
+
+        let store = try container(), empty = try container()
+        defer { withExtendedLifetime((store, empty)) { } }
+        let item = try book("Lalka"); defer { cleanup(item) }
+        item.tracks[0].lastPosition = 39
+        store.mainContext.insert(item)
+        let phrase = entry(item)
+        store.mainContext.insert(phrase)
+        let event = UserActivityEvent(.init(language: "pl", date: .now, kind: "time", seconds: 5))
+        store.mainContext.insert(event)
+        let document = try LibraryBackupService.decode(LibraryBackupService.export(context: store.mainContext, cacheURL: nil).data)
+        event.language = "en"
+        XCTAssertEqual(shown {
+            _ = try LibraryBackupService.restore(LibraryBackupService.preview(document, context: store.mainContext),
+                                                 context: store.mainContext, cacheURL: nil)
+        }, "История занятий в копии противоречит истории на этом устройстве.")
+        phrase.text = "inny"
+        item.tracks[0].duration = 30
+        XCTAssertEqual(try LibraryBackupService.preview(document, context: store.mainContext).issues, [
+            "Lalka: сохранённые позиции не подходят к этому изданию",
+            "Другая запись словаря с тем же идентификатором: zamek"
+        ])
+        XCTAssertEqual(try LibraryBackupService.preview(document, context: empty.mainContext).issues,
+                       ["Lalka: сначала импортируйте эту книгу"])
+        phrase.learningLevel = 9
+        XCTAssertEqual(shown { _ = try DictionaryTransferService.export(entries: [phrase], includeContext: false) },
+                       "Некорректная запись словаря \(phrase.id.uuidString): неверный уровень изучения")
     }
 
     @MainActor func testLegacyPartsAndEmptyLibraryRoundTrip() throws {

@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.catalog
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
@@ -164,7 +165,7 @@ class CatalogModelTest {
         )
         val model = model(browser)
         model.reload()
-        assertEquals("Invalid catalog cursor.", model.state.value.error)
+        assertEquals(LocalizableMessage("Invalid catalog cursor."), model.state.value.error)
         assertEquals(2, browser.cursors.size)
     }
 

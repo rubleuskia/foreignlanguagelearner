@@ -18,6 +18,22 @@
 			<string>%d chapters</string>
 		</dict>
 	</dict>
+	<key>%d unique words</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d unique word</string>
+			<key>other</key>
+			<string>%d unique words</string>
+		</dict>
+	</dict>
 	<key>Repeat %d phrases</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

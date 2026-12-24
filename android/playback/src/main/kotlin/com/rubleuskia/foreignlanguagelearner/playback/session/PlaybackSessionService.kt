@@ -2,11 +2,17 @@ package com.rubleuskia.foreignlanguagelearner.playback.session
 
 import android.app.PendingIntent
 import android.content.Intent
-import androidx.media3.common.Player
+import android.os.Bundle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSession.ConnectionResult
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,18 +35,8 @@ class PlaybackSessionService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val builder = MediaSession.Builder(this, NowPlayingPlayer(scope))
-            .setMediaButtonPreferences(
-                listOf(
-                    CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
-                        .setDisplayName(SKIP_BACK_NAME)
-                        .setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                        .build(),
-                    CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
-                        .setDisplayName(SKIP_FORWARD_NAME)
-                        .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                        .build(),
-                ),
-            )
+            .setCallback(SkipCommands)
+            .setMediaButtonPreferences(SkipCommands.buttons)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             builder.setSessionActivity(
                 PendingIntent.getActivity(
@@ -70,9 +66,49 @@ class PlaybackSessionService : MediaSessionService() {
         scope.cancel()
         super.onDestroy()
     }
+}
 
-    private companion object {
-        const val SKIP_BACK_NAME = "−10 s"
-        const val SKIP_FORWARD_NAME = "+10 s"
+/**
+ * ±10 s of the shade and the lock screen. Since Android 13 the system draws those controls from the session's own
+ * custom actions, and Media3 makes such an action only of a button with a session command; a button that names a
+ * player command (`COMMAND_SEEK_BACK`) is dropped.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal object SkipCommands : MediaSession.Callback {
+    private val back = SessionCommand("com.rubleuskia.foreignlanguagelearner.SKIP_BACK", Bundle.EMPTY)
+    private val forward = SessionCommand("com.rubleuskia.foreignlanguagelearner.SKIP_FORWARD", Bundle.EMPTY)
+
+    val buttons: List<CommandButton> = listOf(
+        CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+            .setDisplayName("−10 s")
+            .setSessionCommand(back)
+            .setSlots(CommandButton.SLOT_BACK)
+            .build(),
+        CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
+            .setDisplayName("+10 s")
+            .setSessionCommand(forward)
+            .setSlots(CommandButton.SLOT_FORWARD)
+            .build(),
+    )
+
+    override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult =
+        ConnectionResult.AcceptedResultBuilder(session)
+            .setAvailableSessionCommands(
+                ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(back).add(forward).build(),
+            )
+            .build()
+
+    override fun onCustomCommand(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        customCommand: SessionCommand,
+        args: Bundle,
+    ): ListenableFuture<SessionResult> {
+        when (customCommand) {
+            back -> session.player.seekBack()
+            forward -> session.player.seekForward()
+            else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+        }
+        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
 }

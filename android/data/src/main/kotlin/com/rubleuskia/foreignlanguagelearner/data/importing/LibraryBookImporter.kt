@@ -13,8 +13,9 @@ import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -29,7 +30,6 @@ data class ImportDecision(
     val language: String,
     val orderedTracks: List<BookImportService.PreviewTrack>,
     val transcriptPath: String?,
-    val externalTranscript: ImportSource?,
     /** "custom" with [coverData], "archive", or a bundled cover name. */
     val coverSelection: String,
     val coverData: ByteArray?,
@@ -51,7 +51,7 @@ class LibraryBookImporter(
 ) {
     private val bookDirectory: (java.util.UUID) -> File = paths::bookDirectory
 
-    /** Adds a new book. Rolls the staged files back when the record cannot be saved. */
+    /** Adds a new book. The staged files stay when it fails: the caller tries again or cancels the preview. */
     @Suppress("ReturnCount", "LongMethod")
     @Throws(BookImportException::class, ReadingVocabularyException::class)
     suspend fun commitNew(decision: ImportDecision, hasText: Boolean): ImportOutcome {
@@ -73,15 +73,12 @@ class LibraryBookImporter(
             sourceLanguage = decision.language,
             orderedTracks = decision.orderedTracks,
             transcriptPath = decision.transcriptPath,
-            externalTranscript = decision.externalTranscript,
+            externalTranscript = null,
             coverData = if (decision.coverSelection == "custom") decision.coverData else null,
             useArchiveCover = decision.coverSelection == "archive",
         )
         val staged = service.vocabularyPreview(prepared)
-        if (staged.fingerprint != reviewed.fingerprint) {
-            service.rollback(prepared)
-            throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
-        }
+        if (staged.fingerprint != reviewed.fingerprint) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         val segments = if (prepared.tracks.isEmpty()) {
             TranscriptParser.parse(
                 File(prepared.stagedBookDirectory, prepared.transcriptFilename).readText(Charsets.UTF_8),
@@ -118,7 +115,7 @@ class LibraryBookImporter(
             service.complete(prepared)
             return ImportOutcome(added, alreadyImported = false)
         } finally {
-            if (!done) service.rollback(prepared)
+            if (!done) withContext(NonCancellable) { service.returnToStaging(prepared) }
         }
     }
 
@@ -147,7 +144,6 @@ class LibraryBookImporter(
                 language = language,
                 orderedTracks = preview.tracks,
                 transcriptPath = preview.selectedTranscript,
-                externalTranscript = null,
                 coverSelection = if (preview.coverFilename != null) "archive" else coverName ?: "cover-books",
                 coverData = null,
                 reviewedFingerprint = words.fingerprint,
@@ -161,7 +157,10 @@ class LibraryBookImporter(
         }
     }
 
-    /** Replaces the text, audio or synchronization of an existing book. */
+    /**
+     * Replaces the text, audio or synchronization of an existing book. The staged files stay when it fails: the caller
+     * tries again or cancels the preview.
+     */
     @Throws(BookImportException::class, ReadingVocabularyException::class)
     suspend fun commitUpdate(
         decision: ImportDecision,
@@ -181,27 +180,17 @@ class LibraryBookImporter(
             sourceLanguage = decision.language,
             orderedTracks = decision.orderedTracks,
             transcriptPath = decision.transcriptPath,
-            externalTranscript = decision.externalTranscript,
+            externalTranscript = null,
             coverData = null,
             useArchiveCover = true,
         )
-        var done = false
-        try {
-            val staged = service.vocabularyPreview(prepared)
-            if (staged.fingerprint != reviewed.fingerprint) {
-                throw ReadingVocabularyException(
-                    ReadingVocabularyError.CHANGED,
-                )
-            }
-            val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
-            if (action == BookResourceAction.SYNCHRONIZATION) updates.validateSynchronization(prepared, item)
-            val result = updates.apply(prepared, itemID, action, expectedRevision)
-            done = true
-            service.cancel(decision.preview)
-            return result
-        } finally {
-            if (!done) service.rollback(prepared)
-        }
+        val staged = service.vocabularyPreview(prepared)
+        if (staged.fingerprint != reviewed.fingerprint) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        if (action == BookResourceAction.SYNCHRONIZATION) updates.validateSynchronization(prepared, item)
+        val result = updates.apply(prepared, itemID, action, expectedRevision)
+        service.cancel(decision.preview)
+        return result
     }
 
     /** Audio or video with an SRT, VTT or TXT transcript, optionally split into parts (`ImportItemView`). */
@@ -213,7 +202,7 @@ class LibraryBookImporter(
         language: String,
         reviewedFingerprint: String?,
         partMinutes: Int?,
-    ): LearningItemEntity = withContext(Dispatchers.IO) {
+    ): LearningItemEntity = withImportFiles {
         val languageCode = VocabularyTokenizer.language(language)
         val latest = transcriptPreview(transcript)
         if (latest.fingerprint != reviewedFingerprint) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
@@ -259,25 +248,17 @@ class LibraryBookImporter(
     /** The words the wizard shows for a preview; the same call the commit repeats to detect a changed file. */
     @Throws(BookImportException::class)
     suspend fun reviewedPreview(decision: ImportDecision): VocabularyImportPreview =
-        wizardPreview(decision.preview, decision.transcriptPath, decision.externalTranscript)
+        wizardPreview(decision.preview, decision.transcriptPath)
 
     @Throws(BookImportException::class)
     suspend fun wizardPreview(
         preview: BookImportService.Preview,
         transcriptPath: String?,
-        externalTranscript: ImportSource?,
-    ): VocabularyImportPreview = withContext(Dispatchers.IO) {
-        val copy = externalTranscript?.let { tempCopy(it) }
-        try {
-            service.vocabularyPreview(preview, transcriptPath, copy)
-        } finally {
-            copy?.delete()
-        }
-    }
+    ): VocabularyImportPreview = service.vocabularyPreview(preview, transcriptPath, null)
 
     /** The words of a transcript about to be imported through the legacy path. */
     @Throws(BookImportException::class)
-    suspend fun transcriptPreview(transcript: ImportSource): VocabularyImportPreview = withContext(Dispatchers.IO) {
+    suspend fun transcriptPreview(transcript: ImportSource): VocabularyImportPreview = withImportFiles {
         val copy = tempCopy(transcript)
         try {
             VocabularyImportPreview.of(TranscriptParser.parse(readUtf8(copy), transcript.extension).text)
@@ -296,9 +277,8 @@ class LibraryBookImporter(
 
     /** A document opened through the Storage Access Framework is copied once so the preview can be hashed as a file. */
     private fun tempCopy(source: ImportSource): File {
-        val staging = paths.importStaging
-        staging.mkdirs()
-        val file = File.createTempFile("external-", ".${source.extension.ifEmpty { "txt" }}", staging)
+        val file = paths.openStagedCopy(source.extension.ifEmpty { "txt" })
+        LibraryFileTransactionService.createDirectory(paths.importStaging)
         source.open().use { input -> file.outputStream().use { input.copyTo(it, BUFFER_SIZE) } }
         return file
     }

@@ -23,16 +23,28 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 
-/** The ⋮ menu of a book: add or replace text, audio, synchronization; Book files (`BookResourceMenu`). */
+/**
+ * The ⋮ menu of a library item. A YouTube video keeps the subtitles its words are timed by, and it has no menu;
+ * the files of any other book can be added or replaced.
+ */
 @Composable
-fun BookResourceMenu(
+fun LibraryItemMenu(
     item: LearningItemEntity,
     onUpdate: (BookResourceAction) -> Unit,
     onFiles: () -> Unit,
-    modifier: Modifier = Modifier,
+) {
+    if (item.youtubeVideoID == null) BookResourceMenu(item, onUpdate, onFiles)
+}
+
+/** The ⋮ menu of a book: add or replace text, audio, synchronization; Book files (`BookResourceMenu`). */
+@Composable
+private fun BookResourceMenu(
+    item: LearningItemEntity,
+    onUpdate: (BookResourceAction) -> Unit,
+    onFiles: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }, modifier = modifier.testTag("book.resources")) {
+    IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("book.resources")) {
         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.book_actions))
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

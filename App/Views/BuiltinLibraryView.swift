@@ -73,7 +73,7 @@ struct BuiltinLibraryView: View {
             if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
             else { BookReaderView(item: item).id(item.resourceRevision) }
         }
-        .navigationTitle("Built-in library")
+        .interfaceTitle("Built-in library")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await reload() } }.disabled(loading || selected != nil) }
         .task { await reload() }

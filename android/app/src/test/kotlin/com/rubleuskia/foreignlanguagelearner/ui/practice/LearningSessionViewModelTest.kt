@@ -158,6 +158,61 @@ class LearningSessionViewModelTest {
         assertEquals(3, services.history.all().count { !it.reverted })
     }
 
+    /** R2-AND2-02: a swiped card has its answer from the moment it leaves; a button pressed meanwhile adds nothing. */
+    @Test
+    fun theFirstAnswerIsFinalWhileTheSwipedCardFliesAway() = runBlocking {
+        services.insert(services.phrase("jeden", "один"), services.phrase("dwa", "два"))
+        val viewModel = viewModel()
+        viewModel.await { (it.phase as? LearningPhase.Start)?.summary != null }
+        viewModel.start()
+        val shown = viewModel.await { it.phase is LearningPhase.Round }
+        assertFalse("A hidden card takes no answer", viewModel.commitAnswer(true))
+        viewModel.reveal()
+        viewModel.await { it.revealed }
+
+        assertTrue(viewModel.commitAnswer(true))
+        viewModel.answer(false)
+        assertFalse(viewModel.commitAnswer(false))
+        viewModel.toggleRevealed()
+        assertTrue("The leaving card is not turned over", viewModel.await { true }.revealed)
+        assertNull(viewModel.await { true }.pendingUndo)
+        viewModel.recordAnswer()
+        viewModel.recordAnswer()
+        viewModel.answer(false)
+        val answered = viewModel.await { it.pendingUndo != null }
+        assertTrue(answered.pendingUndo!!.right)
+        assertEquals(1, services.history.all().size)
+        assertEquals(1, answered.round!!.rightAttemptCount)
+        assertFalse(answered.current!!.id == shown.current!!.id)
+
+        viewModel.undo()
+        val restored = viewModel.await { it.pendingUndo == null }
+        assertEquals(shown.current!!.id, restored.current!!.id)
+        viewModel.answer(false)
+        assertFalse(viewModel.await { it.pendingUndo != null }.pendingUndo!!.right)
+    }
+
+    @Test
+    fun undoWhileTheNextCardFliesAwayKeepsThatCardInTheRound() = runBlocking {
+        services.insert(services.phrase("jeden", "один"), services.phrase("dwa", "два"))
+        val viewModel = viewModel()
+        viewModel.await { (it.phase as? LearningPhase.Start)?.summary != null }
+        viewModel.start()
+        val first = viewModel.await { it.phase is LearningPhase.Round }.current!!
+        viewModel.reveal()
+        viewModel.await { it.revealed }
+        viewModel.answer(true)
+        viewModel.await { it.pendingUndo != null && it.current?.id != first.id }
+        viewModel.reveal()
+        viewModel.await { it.revealed }
+        assertTrue(viewModel.commitAnswer(false))
+        viewModel.undo()
+        viewModel.recordAnswer()
+        val restored = viewModel.await { it.pendingUndo == null && it.current?.id == first.id }
+        assertEquals(2, restored.round!!.pendingIDs.size)
+        assertEquals(0, services.history.all().count { !it.reverted })
+    }
+
     @Test
     fun resumeContinuesTheCheckpointAndTheUndoWindowCloses() = runBlocking {
         services.insert(services.phrase("jeden", "один"), services.phrase("dwa", "два"))

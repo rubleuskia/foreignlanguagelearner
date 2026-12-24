@@ -15,6 +15,21 @@ class AndroidWordingTest {
     private val resources = File("src/main/res")
 
     @Test fun noScreenShowsAppleWordingOutsideThePremiumTexts() {
+        val offending = usedTexts().filter { (name, text) -> name !in PREMIUM && text.contains("Apple") }
+        assertEquals(emptyList<Pair<String, String>>(), offending)
+    }
+
+    /**
+     * The iOS toolbar has a ✓ button where Android has the ⋮ menu (R2-AND2-10), and the days of activity are marked
+     * with the accent, which is not green (R2-AND2-11).
+     */
+    @Test fun noScreenNamesAButtonOrAColourItDoesNotShow() {
+        val words = listOf("✓", "green", "зелён", "zielon")
+        val offending = usedTexts().filter { (_, text) -> words.any { text.contains(it, ignoreCase = true) } }
+        assertEquals(emptyList<Pair<String, String>>(), offending)
+    }
+
+    private fun usedTexts(): List<Pair<String, String>> {
         val used = sources.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .flatMap { file -> USAGE.findAll(file.readText()).map { it.groupValues[1] } }
@@ -27,9 +42,7 @@ class AndroidWordingTest {
         val files: List<File> = folders.flatMap { folder: File ->
             folder.listFiles { file: File -> file.extension == "xml" && file.name.startsWith("strings") }.orEmpty().toList()
         }
-        val texts: List<Pair<String, String>> = files.flatMap { file: File -> strings(file) }
-        val offending = texts.filter { (name, text) -> name in used && name !in PREMIUM && text.contains("Apple") }
-        assertEquals(emptyList<Pair<String, String>>(), offending)
+        return files.flatMap { file: File -> strings(file) }.filter { (name, _) -> name in used }
     }
 
     private fun strings(file: File): List<Pair<String, String>> {

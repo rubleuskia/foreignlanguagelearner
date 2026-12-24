@@ -62,6 +62,10 @@ extension Error {
         let ids = Set(books.map(\.id))
         return books.filter { book in book.parentID.map { !ids.contains($0) } ?? true }
     }
+    /// An empty list after a failure says nothing about the search: the failure shown above it explains it.
+    func foundNothing(in filtered: [CatalogBook]) -> Bool {
+        !loading && error == nil && filtered.isEmpty && (legacyError == nil || !books.isEmpty)
+    }
     var pending: [String: Pending] = [:]
     var loading = false
     var downloading: Set<String> = []

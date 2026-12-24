@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +51,7 @@ class YouTubeReaderViewModel @Inject constructor(
     val itemID: UUID = UUID.fromString(route.itemID)
     private val repository: LibraryRepository get() = services.entry.libraryRepository()
     private var playback: YouTubePlayback? = null
+    private var shownRevision: String? = null
     private val mutableMessage = MutableStateFlow<ReaderMessage?>(null)
 
     /** A rejected dock action ("The transcript changed…"), shown in an alert. */
@@ -68,6 +70,15 @@ class YouTubeReaderViewModel @Inject constructor(
 
     val content: StateFlow<YouTubeReaderContent?> = repository.observeItem(itemID)
         .distinctUntilChanged { old, new -> old?.resourceRevision == new?.resourceRevision }
+        .onEach { item ->
+            val revision = item?.resourceRevision
+            if (shownRevision != null && shownRevision != revision) {
+                // New subtitles: the selection and the place belonged to the old text.
+                selection.clear()
+                readingOffset = null
+            }
+            shownRevision = revision
+        }
         .map { item ->
             item?.let {
                 val document = TranscriptDocument(it.segments)
@@ -101,7 +112,14 @@ class YouTubeReaderViewModel @Inject constructor(
         viewModelScope.launch { savePosition(current.state.value, force = true) }
     }
 
-    fun saveReadingOffset(offset: Int) {
+    /** The place on the screen in this visit, for a screen built again (a rotation); `null` until the text moved. */
+    var readingOffset: Int? = null
+        private set
+
+    /** The text moved; only a place the reader went to on their own is saved, the audio's place is the position. */
+    fun onReadingOffsetChanged(offset: Int, following: Boolean) {
+        readingOffset = offset
+        if (following) return
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 val item = repository.item(itemID) ?: return@withContext

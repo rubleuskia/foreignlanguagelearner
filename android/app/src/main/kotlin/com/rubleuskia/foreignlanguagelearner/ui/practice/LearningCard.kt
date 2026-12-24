@@ -70,8 +70,10 @@ fun LearningQuestionCard(state: LearningSessionUiState, entry: DictionaryEntryEn
                     .fillMaxWidth()
                     .learningSwipe(
                         enabled = preview == null && state.revealed && round != null,
-                        { swipe = it },
-                    ) { actions.answer(it) }
+                        onProgress = { swipe = it },
+                        onCommit = actions.commitAnswer,
+                        onLeft = actions.recordAnswer,
+                    )
                     .background(
                         if (swipe.isDragging) {
                             (if (swipe.isRight) AnswerColors.positive else AnswerColors.negative).copy(

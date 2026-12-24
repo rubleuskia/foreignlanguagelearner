@@ -23,6 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.ReadingProgress
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
 import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import com.rubleuskia.foreignlanguagelearner.core.util.InMemoryPreferenceStore
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -35,7 +36,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /** The decoded duration of every test book, and the bytes of the audio files the test books are said to have. */
@@ -506,14 +506,14 @@ class LibraryBackupTests {
         assertEquals(3, dictionary.schemaVersion)
     }
 
-    /** Room keeps dates as epoch milliseconds; a stored copy of a level event must still count as the same event. */
+    /** The file and Room keep whole milliseconds; the event the backup came from must still count as the same event. */
     @Test
     fun activityIdentityIsComparedAtMillisecondPrecision() {
         val item = book()
         val saved = entry(item)
         val level = ActivityRecord(
             language = "pl",
-            date = Instant.ofEpochSecond(1_700_000_000, 123_456_789),
+            date = Instant.ofEpochSecond(1_700_000_000, 123_567_890),
             kind = ActivityRecord.KIND_LEVEL,
             entryID = saved.id,
             phrase = saved.text,
@@ -537,7 +537,13 @@ class LibraryBackupTests {
         val first = LibraryBackupService.restore(preview, LibraryState(listOf(item.local()), emptyList()))
         assertEquals(listOf(level.id), first.activityInsertions.map { it.id })
 
-        val stored = first.activityInsertions.map { it.copy(date = it.date.truncatedTo(ChronoUnit.MILLIS)) }
+        val stored = first.activityInsertions
+        assertEquals(listOf(Instant.ofEpochSecond(1_700_000_000, 124_000_000)), stored.map { it.date })
+        val source = LibraryBackupService.restore(
+            preview,
+            LibraryState(listOf(item.local()), first.dictionary.inserted, activity = listOf(level)),
+        )
+        assertTrue(source.activityInsertions.isEmpty())
         val second = LibraryBackupService.restore(
             preview,
             LibraryState(listOf(item.local()), first.dictionary.inserted, activity = stored),
@@ -552,5 +558,85 @@ class LibraryBackupTests {
                 LibraryState(listOf(item.local()), first.dictionary.inserted, activity = changed),
             )
         }
+    }
+
+    private fun finished(durations: List<Double>): TestBook = book().also { item ->
+        val tracks = item.progress.tracks.zip(durations) { track, duration ->
+            track.copy(duration = duration, lastPosition = duration, isCompleted = true)
+        }
+        item.progress = item.progress.copy(
+            tracks = tracks,
+            isBookCompleted = true,
+            lastTrackID = "two",
+            lastPosition = durations.sum(),
+        )
+    }
+
+    private fun LibraryBackupDocument.Book.on(local: LocalBook) =
+        checkNotNull(LibraryBackupService.aligned(this, local))
+
+    /** AVFoundation measures some files longer and `MediaMetadataRetriever` others; the chapter is finished on both. */
+    @Test
+    fun finishedChaptersStayFinishedWhereTheFileMeasuresShorterOrLonger() {
+        val here = book().local()
+        for (longer in listOf(0.000_49, -0.000_49, 0.072, -0.072)) {
+            val saved = finished(listOf(40.0 + longer, 60.0 + longer))
+            val document = LibraryBackupService.decode(export(books = listOf(saved)))
+            val preview = LibraryBackupService.preview(document, listOf(here), emptyList())
+            assertTrue(preview.canRestore, "$longer: ${preview.issues}")
+            val restored = LibraryBackupService.restore(preview, LibraryState(listOf(here), emptyList()))
+                .books.getValue(here.id)
+            assertEquals(listOf(40.0, 60.0), restored.tracks.map { it.lastPosition }, "$longer")
+            assertEquals(100.0, restored.lastPosition, "$longer")
+            assertTrue(restored.isCompleted && restored.tracks.all { it.isCompleted })
+            // Back on the phone it came from, the positions are the ones that were exported.
+            val there = here.copy(
+                duration = 100.0 + 2 * longer,
+                tracks = here.tracks.map { it.copy(duration = it.duration + longer) },
+            )
+            assertEquals(document.books.single(), restored.on(there), "$longer")
+        }
+    }
+
+    @Test
+    fun unfinishedPositionsAreKeptAndForeignPositionsAreRejected() {
+        val here = book().local()
+        val item = book()
+        item.progress = item.progress.copy(
+            tracks = listOf(
+                item.progress.tracks[0].copy(lastPosition = 39.95),
+                item.progress.tracks[1].copy(lastPosition = 12.0, isCompleted = true),
+            ),
+            lastTrackID = "two",
+            lastPosition = 52.0,
+        )
+        val saved = item.exported()
+        assertEquals(saved, saved.on(here))
+        val past = saved.tracks[0].copy(lastPosition = 40.000_4)
+        assertEquals(40.0, saved.copy(tracks = listOf(past, saved.tracks[1])).on(here).tracks[0].lastPosition)
+        val foreign = listOf(
+            saved.copy(tracks = listOf(saved.tracks[0].copy(lastPosition = 41.0), saved.tracks[1])),
+            saved.copy(lastPosition = 101.0),
+            saved.copy(tracks = saved.tracks.reversed()),
+            saved.copy(parts = listOf(LearningPart(start = 0.0, end = 100.2))),
+        )
+        for ((index, book) in foreign.withIndex()) assertNull(LibraryBackupService.aligned(book, here), "case $index")
+        val document = LibraryBackupService.decode(export(books = listOf(item)))
+        val preview = LibraryBackupService.preview(document.copy(books = foreign.take(1)), listOf(here), emptyList())
+        assertEquals(
+            listOf(LocalizableMessage("%@: saved positions do not match this edition", item.title)),
+            preview.issues,
+        )
+    }
+
+    @Test
+    fun theLastPartOfABookWithoutTracksEndsWhereTheFileEndsHere() {
+        val here = TestBook("Legacy", text = "", tracks = emptyList(), legacy = true, segments = listOf("Tekst"))
+        here.progress = here.progress.copy(lastPosition = 100.000_4, isBookCompleted = true)
+        val first = LearningPart(start = 0.0, end = 50.0, isCompleted = true, lastPosition = 50.0)
+        val last = LearningPart(start = 50.0, end = 100.000_4, isCompleted = true, lastPosition = 100.000_4)
+        val restored = here.exported().copy(parts = listOf(first, last)).on(here.local())
+        assertEquals(listOf(first, last.copy(end = 100.0, lastPosition = 100.0)), restored.parts)
+        assertEquals(100.0, restored.lastPosition)
     }
 }

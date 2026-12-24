@@ -141,7 +141,7 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                         totalStudied = 0,
                         language = state.language,
                         ready = state.statistics != null,
-                        error = state.vocabularyError,
+                        error = localizedMessage(state.vocabularyError),
                         showsBars = true,
                     )
                 }

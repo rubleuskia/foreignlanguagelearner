@@ -1,6 +1,7 @@
 import AVFoundation
 import CryptoKit
 import Foundation
+import os
 import ZIPFoundation
 
 actor BookImportService {
@@ -44,7 +45,7 @@ actor BookImportService {
         case invalid(String)
         var errorDescription: String? {
             guard case .invalid(let value) = self else { return nil }
-            return value
+            return AppLanguage.text(value)
         }
     }
 
@@ -66,10 +67,11 @@ actor BookImportService {
     func previewFiles(audio: URL?, text: URL?) async throws -> Preview {
         guard audio != nil || text != nil else { throw invalid("Choose text or audio to start.") }
         let id = UUID()
+        ImportsInProgress.begin(id)
         let root = Self.stagingRoot.appending(path: id.uuidString)
         let book = root.appending(path: "book")
-        try fileManager.createDirectory(at: book, withIntermediateDirectories: true)
         do {
+            try fileManager.createDirectory(at: book, withIntermediateDirectories: true)
             var tracks: [PreviewTrack] = []
             if let audio {
                 let access = audio.startAccessingSecurityScopedResource()
@@ -95,7 +97,11 @@ actor BookImportService {
             return .init(id: id, itemID: UUID(), title: (text ?? audio!).deletingPathExtension().lastPathComponent,
                 sourceLanguage: "pl", tracks: tracks, transcriptCandidates: candidates,
                 selectedTranscript: candidates.first, isManifestPackage: false, ignoredFileCount: 0)
-        } catch { try? fileManager.removeItem(at: root); throw error }
+        } catch {
+            try? fileManager.removeItem(at: root)
+            ImportsInProgress.end(id)
+            throw error
+        }
     }
 
     func previewArchive(_ sourceURL: URL) async throws -> Preview {
@@ -105,14 +111,15 @@ actor BookImportService {
         guard size > 0, UInt64(size) <= limits.maximumArchiveBytes else { throw invalid("ZIP must be nonempty and no larger than 4 GiB.") }
 
         let transactionID = UUID()
+        ImportsInProgress.begin(transactionID)
         let root = Self.stagingRoot.appending(path: transactionID.uuidString, directoryHint: .isDirectory)
         let archiveURL = root.appending(path: "source.zip")
-        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
-        var resourceValues = URLResourceValues()
-        resourceValues.isExcludedFromBackup = true
-        var mutableRoot = root
-        try? mutableRoot.setResourceValues(resourceValues)
         do {
+            try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+            var resourceValues = URLResourceValues()
+            resourceValues.isExcludedFromBackup = true
+            var mutableRoot = root
+            try? mutableRoot.setResourceValues(resourceValues)
             try copyStreamed(from: sourceURL, to: archiveURL, maximumBytes: limits.maximumArchiveBytes)
             let archive = try Archive(url: archiveURL, accessMode: .read)
             let entries = Array(archive)
@@ -128,6 +135,7 @@ actor BookImportService {
                                         suggestedTitle: sourceURL.deletingPathExtension().lastPathComponent)
         } catch {
             try? fileManager.removeItem(at: root)
+            ImportsInProgress.end(transactionID)
             throw error
         }
     }
@@ -177,7 +185,7 @@ actor BookImportService {
 
     private func supportedManifestLanguage(_ language: String) throws -> String {
         guard SourceLanguage.isSupported(language) else {
-            throw invalid("This new package uses an unsupported source language (\(language)). Supported: en, fr, es, de, it, pl.")
+            throw invalid(AppLanguage.format("This new package uses an unsupported source language (%@). Supported: en, fr, es, de, it, pl.", language))
         }
         return SourceLanguage.canonical(language)
     }
@@ -272,13 +280,14 @@ actor BookImportService {
         let final = MediaImportService.directory(for: prepared.itemID)
         guard !fileManager.fileExists(atPath: final.path) else { throw invalid("Import destination already exists.") }
         let journal = ImportJournal(transactionID: prepared.transactionID, itemID: prepared.itemID, state: .prepared)
-        try writeJournal(journal)
+        try journal.write(fileManager: fileManager)
         try fileManager.createDirectory(at: final.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fileManager.moveItem(at: prepared.stagedBookDirectory, to: final)
     }
 
     func complete(_ prepared: Prepared) {
-        try? writeJournal(.init(transactionID: prepared.transactionID, itemID: prepared.itemID, state: .committed))
+        try? ImportJournal(transactionID: prepared.transactionID, itemID: prepared.itemID, state: .committed)
+            .write(fileManager: fileManager)
         cleanup(transactionID: prepared.transactionID, removeFinal: false, itemID: prepared.itemID)
         manifests[prepared.transactionID] = nil
         vocabularyCache.removeAll()
@@ -304,11 +313,12 @@ actor BookImportService {
         let allowed = Set(["manifest.json", manifest.transcript] + manifest.tracks.flatMap { [$0.audio, $0.subtitle, $0.wordTimings].compactMap { $0 } }
             + BookPackageSupplement.allCases.map(\.rawValue))
         let unknown = entries.filter { $0.type == .file && !allowed.contains($0.path) && !BookCoverService.isCoverPath($0.path) && !isSystemMetadata($0.path) }
-        guard unknown.isEmpty else { throw invalid("Strict package contains unreferenced file: \(unknown[0].path)") }
+        guard unknown.isEmpty else { throw invalid(AppLanguage.format("Strict package contains unreferenced file: %@", unknown[0].path)) }
         for supplement in BookPackageSupplement.allCases {
             if let entry = byPath[supplement.rawValue] {
                 guard entry.type == .file, entry.uncompressedSize <= supplement.maximumBytes else {
-                    throw invalid("Package resource \(supplement.rawValue) exceeds its \(supplement.maximumBytes)-byte limit or is not a file.")
+                    throw invalid(AppLanguage.format("Package resource %@ exceeds its %@-byte limit or is not a file.",
+                                                     supplement.rawValue, String(supplement.maximumBytes)))
                 }
             }
         }
@@ -326,8 +336,8 @@ actor BookImportService {
         var previewTracks: [PreviewTrack] = []
         for track in manifest.tracks {
             try Task.checkCancellation()
-            guard let audioEntry = byPath[track.audio], audioEntry.type == .file else { throw invalid("Missing audio for track \(track.id).") }
-            guard audioEntry.uncompressedSize <= limits.maximumAudioBytes else { throw invalid("Track \(track.id) exceeds the 2 GiB audio limit.") }
+            guard let audioEntry = byPath[track.audio], audioEntry.type == .file else { throw invalid(AppLanguage.format("Missing audio for track %@.", track.id)) }
+            guard audioEntry.uncompressedSize <= limits.maximumAudioBytes else { throw invalid(AppLanguage.format("Track %@ exceeds the 2 GiB audio limit.", track.id)) }
             let audioExtension = URL(fileURLWithPath: track.audio).pathExtension.lowercased()
             let mediaFilename = "audio/\(track.id).\(audioExtension)"
             let audioDestination = book.appending(path: mediaFilename)
@@ -335,8 +345,8 @@ actor BookImportService {
             let duration = try await probeAudio(audioDestination)
             var subtitleFilename: String?
             if let subtitle = track.subtitle {
-                guard let subtitleEntry = byPath[subtitle], subtitleEntry.type == .file else { throw invalid("Missing subtitles for track \(track.id).") }
-                guard subtitleEntry.uncompressedSize < limits.maximumSubtitleBytes else { throw invalid("Track \(track.id) subtitles reach the 10 MB limit.") }
+                guard let subtitleEntry = byPath[subtitle], subtitleEntry.type == .file else { throw invalid(AppLanguage.format("Missing subtitles for track %@.", track.id)) }
+                guard subtitleEntry.uncompressedSize < limits.maximumSubtitleBytes else { throw invalid(AppLanguage.format("Track %@ subtitles reach the 10 MB limit.", track.id)) }
                 subtitleTotal += Int(subtitleEntry.uncompressedSize)
                 guard subtitleTotal <= limits.maximumCombinedSubtitleBytes else { throw invalid("Combined subtitles exceed 50 MB.") }
                 let subtitleExtension = URL(fileURLWithPath: subtitle).pathExtension.lowercased()
@@ -349,7 +359,7 @@ actor BookImportService {
             if let path = track.wordTimings {
                 guard let entry = byPath[path], entry.type == .file,
                       entry.uncompressedSize <= WordAudioTimingFile.maximumBytes,
-                      let subtitleFilename else { throw invalid("Missing or oversized word timings for track \(track.id).") }
+                      let subtitleFilename else { throw invalid(AppLanguage.format("Missing or oversized word timings for track %@.", track.id)) }
                 wordTimingTotal += Int(entry.uncompressedSize)
                 guard wordTimingTotal <= WordAudioTimingFile.maximumCombinedBytes else { throw invalid("Combined word timings exceed 50 MB.") }
                 wordTimingsFilename = "word-timings/\(track.id).json"
@@ -360,7 +370,7 @@ actor BookImportService {
                 let document = try TranscriptParser.parse(String(contentsOf: subtitleURL, encoding: .utf8), extension: subtitleURL.pathExtension)
                 _ = try timings.applying(to: document, trackID: track.id, duration: duration)
                 guard try timings.audioSHA256 == WordAudioTimingFile.audioHash(audioDestination) else {
-                    throw invalid("Word timings do not match the audio for track \(track.id).")
+                    throw invalid(AppLanguage.format("Word timings do not match the audio for track %@.", track.id))
                 }
             }
             previewTracks.append(.init(id: track.id, title: track.title, sourcePath: track.audio,
@@ -401,7 +411,7 @@ actor BookImportService {
         var tracks: [PreviewTrack] = []
         for entry in audio {
             try Task.checkCancellation()
-            guard entry.uncompressedSize <= limits.maximumAudioBytes else { throw invalid("Audio file exceeds 2 GiB: \(entry.path)") }
+            guard entry.uncompressedSize <= limits.maximumAudioBytes else { throw invalid(AppLanguage.format("Audio file exceeds 2 GiB: %@", entry.path)) }
             let id = UUID().uuidString
             let ext = URL(fileURLWithPath: entry.path).pathExtension.lowercased()
             let mediaFilename = "audio/\(id).\(ext)"
@@ -481,16 +491,16 @@ actor BookImportService {
         var data = Data()
         let checksum = try archive.extract(entry, bufferSize: 64 * 1_024, skipCRC32: false) { chunk in
             try Task.checkCancellation()
-            guard data.count + chunk.count <= maximumBytes else { throw self.invalid("Archive entry exceeds its size limit: \(entry.path)") }
+            guard data.count + chunk.count <= maximumBytes else { throw self.invalid(AppLanguage.format("Archive entry exceeds its size limit: %@", entry.path)) }
             data.append(chunk)
         }
-        guard checksum == entry.checksum else { throw invalid("CRC mismatch for \(entry.path).") }
+        guard checksum == entry.checksum else { throw invalid(AppLanguage.format("CRC mismatch for %@.", entry.path)) }
         return data
     }
 
     private func extractFile(_ entry: Entry, from archive: Archive, to destination: URL,
                              maximumBytes: UInt64) throws {
-        guard entry.type == .file, entry.uncompressedSize <= maximumBytes else { throw invalid("Archive entry exceeds its size limit: \(entry.path)") }
+        guard entry.type == .file, entry.uncompressedSize <= maximumBytes else { throw invalid(AppLanguage.format("Archive entry exceeds its size limit: %@", entry.path)) }
         try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard !fileManager.fileExists(atPath: destination.path) else { throw invalid("Refusing to overwrite an extracted file.") }
         fileManager.createFile(atPath: destination.path, contents: nil)
@@ -500,11 +510,11 @@ actor BookImportService {
             let checksum = try archive.extract(entry, bufferSize: 64 * 1_024, skipCRC32: false) { chunk in
                 try Task.checkCancellation()
                 count += UInt64(chunk.count)
-                guard count <= maximumBytes else { throw self.invalid("Decoded entry exceeds its size limit: \(entry.path)") }
+                guard count <= maximumBytes else { throw self.invalid(AppLanguage.format("Decoded entry exceeds its size limit: %@", entry.path)) }
                 try handle.write(contentsOf: chunk)
             }
             try handle.close()
-            guard checksum == entry.checksum, count == entry.uncompressedSize else { throw invalid("CRC or decoded size mismatch for \(entry.path).") }
+            guard checksum == entry.checksum, count == entry.uncompressedSize else { throw invalid(AppLanguage.format("CRC or decoded size mismatch for %@.", entry.path)) }
         } catch {
             try? handle.close()
             try? fileManager.removeItem(at: destination)
@@ -514,10 +524,10 @@ actor BookImportService {
 
     private func probeAudio(_ url: URL) async throws -> Double {
         let asset = AVURLAsset(url: url)
-        guard try await asset.load(.isPlayable) else { throw invalid("Audio cannot be played: \(url.lastPathComponent)") }
+        guard try await asset.load(.isPlayable) else { throw invalid(AppLanguage.format("Audio cannot be played: %@", url.lastPathComponent)) }
         let duration = try await asset.load(.duration).seconds
-        guard duration.isFinite, duration > 0 else { throw invalid("Audio has invalid duration: \(url.lastPathComponent)") }
-        guard try await asset.loadTracks(withMediaType: .audio).isEmpty == false else { throw invalid("File has no audio track: \(url.lastPathComponent)") }
+        guard duration.isFinite, duration > 0 else { throw invalid(AppLanguage.format("Audio has invalid duration: %@", url.lastPathComponent)) }
+        guard try await asset.loadTracks(withMediaType: .audio).isEmpty == false else { throw invalid(AppLanguage.format("File has no audio track: %@", url.lastPathComponent)) }
         return duration
     }
 
@@ -527,7 +537,7 @@ actor BookImportService {
         let document = try TranscriptParser.parse(text, extension: url.pathExtension)
         for cue in document.segments {
             guard let start = cue.start, let end = cue.end, start.isFinite, end.isFinite,
-                  start >= 0, start < end, end <= duration + 0.100 else { throw invalid("Subtitle cue exceeds track duration in \(url.lastPathComponent).") }
+                  start >= 0, start < end, end <= duration + 0.100 else { throw invalid(AppLanguage.format("Subtitle cue exceeds track duration in %@.", url.lastPathComponent)) }
         }
     }
 
@@ -583,12 +593,7 @@ actor BookImportService {
         if removeFinal { try? fileManager.removeItem(at: MediaImportService.directory(for: itemID)) }
         try? fileManager.removeItem(at: Self.stagingRoot.appending(path: transactionID.uuidString))
         try? fileManager.removeItem(at: ImportJournal.url(for: transactionID))
-    }
-
-    private func writeJournal(_ journal: ImportJournal) throws {
-        try fileManager.createDirectory(at: ImportJournal.root, withIntermediateDirectories: true)
-        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(journal).write(to: ImportJournal.url(for: journal.transactionID), options: [.atomic, .completeFileProtection])
+        ImportsInProgress.end(transactionID)
     }
 
     private func invalid(_ message: String) -> ImportError { .invalid(message) }
@@ -602,4 +607,19 @@ struct ImportJournal: Codable, Sendable {
 
     static var root: URL { ProfileStorage.url(.importJournals) }
     static func url(for id: UUID) -> URL { root.appending(path: "\(id.uuidString).json") }
+
+    func write(fileManager: FileManager = .default) throws {
+        try fileManager.createDirectory(at: Self.root, withIntermediateDirectories: true)
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(self).write(to: Self.url(for: transactionID), options: [.atomic, .completeFileProtection])
+    }
+}
+
+/// The transactions of imports running in this process. Files of any other import belong to a process that was killed,
+/// so `LibraryRecoveryService` removes them; it also runs while imports go on, when a profile or a window opens.
+enum ImportsInProgress {
+    private static let ids = OSAllocatedUnfairLock(initialState: Set<UUID>())
+    static func begin(_ id: UUID) { ids.withLock { _ = $0.insert(id) } }
+    static func end(_ id: UUID) { ids.withLock { _ = $0.remove(id) } }
+    static func contains(_ id: UUID) -> Bool { ids.withLock { $0.contains(id) } }
 }

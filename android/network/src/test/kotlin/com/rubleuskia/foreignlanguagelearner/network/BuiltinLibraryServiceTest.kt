@@ -1,5 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.network
 
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentialStore
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -71,6 +76,23 @@ class BuiltinLibraryServiceTest {
     }
 
     /** No reply at all: the network text the UI localizes, never the socket's own message. */
+    @Test fun anUnreadableSessionReadsTheFreeBooksAsAGuest() = runTest {
+        val broken = object : AccountCredentialStore {
+            override fun load(): AccountCredentials? = throw AccountSessionException(AccountSessionError.STORAGE)
+
+            override fun save(value: AccountCredentials?) = Unit
+        }
+        val guest = BuiltinLibraryService(
+            BookDownloadService(BookDownloadService.defaultClient(), folder.root) { it.host == server.hostName },
+            BuiltinLibraryService.defaultClient(),
+            server.url("/").toString(),
+            AccountTestSupport.session(server, broken),
+        )
+        server.enqueue(MockResponse().setBody("""{"books":[]}"""))
+        assertEquals(false, guest.listing().full)
+        assertEquals("/v1/library/free-books", server.takeRequest().path)
+    }
+
     @Test fun aDroppedConnectionIsReportedAsANetworkFailure() = runTest {
         server.enqueue(
             MockResponse().setBody("""{"books":[]}""").setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY),

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasText
@@ -62,17 +63,7 @@ class LibraryShelfTest {
         compose.setContent {
             ForeignLanguageLearnerTheme(darkTheme = false) {
                 error = MaterialTheme.colorScheme.error
-                BookRow(
-                    item = item,
-                    directory = File("missing"),
-                    phraseCount = 0,
-                    vocabulary = ReadingVocabularyState(),
-                    onOpen = {},
-                    onDelete = {},
-                    onRebuildVocabulary = {},
-                    onUpdate = {},
-                    onFiles = {},
-                )
+                Row(item)
             }
         }
         // Robolectric cannot capture the window (`captureToImage` waits for a draw that never comes), so the
@@ -93,6 +84,45 @@ class LibraryShelfTest {
         assertTrue("the row was drawn", opaque > 0)
         assertEquals("pixels in the delete colour", 0, tinted)
     }
+
+    @Test
+    fun aVideoHasNoMenuToReplaceItsFiles() {
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { Row(book("Wideo", youtube = "abc")) }
+        }
+        compose.onNodeWithTag("book.resources").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "pl-rPL-w320dp-h640dp")
+    fun aFailedWordCountLeavesThePhraseCountOnOneLine() {
+        val item = book("Lalka")
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                Row(item, ReadingVocabularyState(bookErrors = mapOf(item.id to "disk")))
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        val phrases = compose.onNodeWithText("Frazy: 0", useUnmergedTree = true).fetchSemanticsNode()
+        checkNotNull(phrases.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
+        assertEquals(1, layouts.single().lineCount)
+    }
+
+    @Composable
+    private fun Row(
+        item: LearningItemEntity,
+        vocabulary: ReadingVocabularyState = ReadingVocabularyState(),
+    ) = BookRow(
+        item = item,
+        directory = File("missing"),
+        phraseCount = 0,
+        vocabulary = vocabulary,
+        onOpen = {},
+        onDelete = {},
+        onRebuildVocabulary = {},
+        onUpdate = {},
+        onFiles = {},
+    )
 
     @Test
     fun aCapturedVideoCarriesTheYouTubeLabelAndATextBookDoesNot() {

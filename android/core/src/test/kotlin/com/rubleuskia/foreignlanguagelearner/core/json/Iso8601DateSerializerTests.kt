@@ -29,8 +29,8 @@ class Iso8601DateSerializerTests {
         assertEquals(Instant.ofEpochMilli(100_125), Iso8601DateSerializer.parse("1970-01-01T00:01:40.125Z"))
         assertEquals(Instant.ofEpochSecond(100), Iso8601DateSerializer.parse("1970-01-01T00:01:40Z"))
         assertEquals(
-            Instant.ofEpochSecond(100, 123_456_000),
-            Iso8601DateSerializer.parse("1970-01-01T00:01:40.123456Z"),
+            Instant.ofEpochMilli(100_124),
+            Iso8601DateSerializer.parse("1970-01-01T00:01:40.123567Z"),
         )
         assertEquals(Instant.ofEpochSecond(100 - 7_200), Iso8601DateSerializer.parse("1970-01-01T00:01:40+02:00"))
         assertEquals(

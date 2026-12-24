@@ -94,6 +94,7 @@ final class ProgressiveBookTests: XCTestCase {
     }
 
     func testEmptyTextRejectedBeforePublishingFiles() async throws {
+        useInterfaceLanguage("en")
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let text = directory.appending(path: "empty.txt")
@@ -137,6 +138,23 @@ final class ProgressiveBookTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: MediaImportService.directory(for: item.id).appending(path: item.transcriptFilename).path))
     }
 
+    /// A place is an offset in one text: after a replacement it would open an unrelated passage.
+    @MainActor func testTextReplacementForgetsThePlacesInChapters() throws {
+        let db = try database(), context = db.mainContext, item = try book(context)
+        defer { try? FileManager.default.removeItem(at: MediaImportService.directory(for: item.id)) }
+        item.mediaKind = "audio"; item.duration = 2
+        item.tracks = ["one", "two"].enumerated().map { index, id in
+            var track = LearningTrack(id: id, title: id, mediaFilename: "\(id).wav", duration: 1, lastPosition: 0.4)
+            track.readingCharacterOffset = 300 + index
+            return track
+        }
+        try context.save()
+        let value = try prepared(in: try temporaryDirectory())
+        try BookResourceUpdateService.apply(value, to: item, action: .text, expectedRevision: "", context: context)
+        XCTAssertEqual(item.tracks.map(\.readingCharacterOffset), [nil, nil])
+        XCTAssertEqual(item.tracks.map(\.lastPosition), [0.4, 0.4], "The recordings are the same, so the audio stays where it was")
+    }
+
     @MainActor func testFailedSaveRestoresBookAndDictionaryAndAllowsRetry() throws {
         let db = try database(), context = db.mainContext, item = try book(context)
         defer { try? FileManager.default.removeItem(at: MediaImportService.directory(for: item.id)) }
@@ -165,6 +183,28 @@ final class ProgressiveBookTests: XCTestCase {
         XCTAssertThrowsError(try BookResourceUpdateService.apply(try prepared(in: stage), to: item,
             action: .text, expectedRevision: "", context: context))
         XCTAssertEqual(item.transcriptFilename, "original.txt")
+    }
+
+    /// The words of a video follow it through the captured cues, so no action of the book wizard may replace them.
+    @MainActor func testFilesOfAYouTubeVideoCannotBeReplaced() throws {
+        useInterfaceLanguage("en")
+        let db = try database(), context = db.mainContext, item = try book(context)
+        defer { try? FileManager.default.removeItem(at: MediaImportService.directory(for: item.id)) }
+        item.youtubeVideoID = "jNQXAC9IVRw"; try context.save()
+        let track = LearningTrack(id: "new", title: "New", mediaFilename: "chapter.wav", duration: 1)
+        for action in [BookResourceAction.text, .audio, .synchronization] {
+            let stage = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: stage) }
+            _ = try audio(in: stage)
+            XCTAssertThrowsError(try BookResourceUpdateService.apply(try prepared(in: stage, tracks: [track]), to: item,
+                action: action, expectedRevision: "", context: context), "\(action)") {
+                XCTAssertEqual($0.localizedDescription, "The text and audio of a YouTube video cannot be replaced.")
+            }
+            XCTAssertEqual(item.transcriptFilename, "original.txt")
+            XCTAssertEqual(item.segments.map(\.text), ["Old text"])
+            XCTAssertTrue(item.tracks.isEmpty)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: stage.appending(path: "text.txt").path))
+        }
     }
 
     @MainActor func testAudioReplacementPreservesTextAndCannotReuseOldPhraseSource() throws {
@@ -202,6 +242,7 @@ final class ProgressiveBookTests: XCTestCase {
     }
 
     func testSynchronizationRejectsChangedAudioAndText() async throws {
+        useInterfaceLanguage("en")
         let incoming = try temporaryDirectory(), current = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: incoming); try? FileManager.default.removeItem(at: current) }
         let track = LearningTrack(id: "incoming", title: "Chapter", mediaFilename: "chapter.wav", subtitleFilename: "text.vtt", duration: 1, alignmentStatus: .aligned)
@@ -241,6 +282,7 @@ final class ProgressiveBookTests: XCTestCase {
         let audioURL = try audio(in: directory)
         item.mediaKind = "audio"; item.duration = 1
         item.tracks = [.init(id: "stable", title: "Chapter", mediaFilename: "chapter.wav", duration: 1, lastPosition: 0.4)]
+        item.tracks[0].readingCharacterOffset = 7
         item.segments = []
         let entry = DictionaryEntry(text: "Old", item: item, segmentIndex: 0, audioStart: 0, audioEnd: 0.3, sourceTrackID: "stable")
         entry.manualAudioStart = 0.1; entry.manualAudioEnd = 0.25
@@ -261,6 +303,7 @@ final class ProgressiveBookTests: XCTestCase {
         XCTAssertEqual(track.id, "stable")
         XCTAssertEqual(track.mediaFilename, "chapter.wav")
         XCTAssertEqual(track.lastPosition, 0.4)
+        XCTAssertNil(track.readingCharacterOffset, "A place in the previous transcript means nothing in the new one")
         XCTAssertEqual(entry.manualAudioStart, 0.1)
         XCTAssertEqual(entry.manualAudioEnd, 0.25)
         XCTAssertNil(entry.segmentIndex)
@@ -324,7 +367,7 @@ final class ProgressiveBookTests: XCTestCase {
         let text = String(repeating: "A small story with a new word.\n\n", count: 150)
         let document = TranscriptDocument(segments: [.init(start: nil, end: nil, text: text)])
         let parent = TranscriptTextView(document: document, activeSegment: nil, following: .constant(false),
-            followGeneration: 0, onSelectionBegan: {}, initialReadingOffset: 1_200)
+            followGeneration: 0, onSelectionBegan: {}, readingPlace: 1_200)
         let coordinator = parent.makeCoordinator()
         let view = TranscriptTextView.makeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         coordinator.apply(to: view)
@@ -342,6 +385,7 @@ final class ProgressiveBookTests: XCTestCase {
 
 extension ProgressiveBookTests {
     func testAllSixNewBookLanguagesPrepareExplicitlyAndUnsupportedSourceFails() async throws {
+        useInterfaceLanguage("en")
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "book.txt")

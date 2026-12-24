@@ -43,6 +43,10 @@ chapter counts and content fingerprints directly from the source packages. Unkno
 downloadable with a generic cover and their available metadata. Add verified author information to
 the metadata file when publishing new books; the app does not scrape web pages at runtime.
 
+`credits` in the bundled metadata file names the source page, translator, narrator, director, the text licence (absent: public domain) and
+every recording licence of a book; both apps show them on the catalog, free-library and book pages. Licences come from the source page and the
+MP3 tags of every track, because one recording can mix licences. The API does not return this field, so add it with every new title.
+
 ## Free books without sign-in
 
 `GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download` have no JWT authorizer. They serve

@@ -15,6 +15,7 @@ struct ChapterPickerSnapshot: Identifiable {
 
 struct ChapterPickerView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let snapshot: ChapterPickerSnapshot
     let select: (String) -> Void
 
@@ -25,23 +26,31 @@ struct ChapterPickerView: View {
                     select(chapter.id)
                     dismiss()
                 } label: {
-                    HStack {
+                    // Side by side, the duration and the marks leave the title a few letters per line at accessibility sizes.
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+                    layout {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(chapter.title).font(.headline).foregroundStyle(.primary)
-                            Text(AppLanguage.text(chapter.id == snapshot.selectedID ? "Current chapter" : chapter.completed ? "Read" : "Not read yet"))
+                            WholeWords(chapter.title).font(.headline).foregroundStyle(.primary)
+                            WholeWords(AppLanguage.text(chapter.id == snapshot.selectedID ? "Current chapter" : chapter.completed ? "Read" : "Not read yet"))
                                 .font(.caption).foregroundStyle(Theme.textSecondary)
                         }
-                        Spacer()
-                        Text(Self.formattedDuration(chapter.duration))
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(Theme.textSecondary)
-                            .accessibilityLabel(AppLanguage.format("Audio duration %@", Self.formattedDuration(chapter.duration)))
-                        if chapter.completed { Image(systemName: "checkmark.circle") }
-                        if chapter.id == snapshot.selectedID { Image(systemName: "speaker.wave.2.fill") }
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        HStack {
+                            Text(Self.formattedDuration(chapter.duration))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(Theme.textSecondary)
+                                .lineLimit(1).fixedSize()
+                            if chapter.completed { Image(systemName: "checkmark.circle") }
+                            if chapter.id == snapshot.selectedID { Image(systemName: "speaker.wave.2.fill") }
+                        }
+                        // A checkmark symbol makes the whole row "selected" for VoiceOver; the row's label says everything.
+                        .accessibilityHidden(true)
                     }
                     .frame(minHeight: 44)
                 }
                 .accessibilityLabel(Self.accessibilityLabel(chapter, selectedID: snapshot.selectedID))
+                .accessibilityAddTraits(chapter.id == snapshot.selectedID ? .isSelected : [])
                 .accessibilityIdentifier("reader.chapter.\(chapter.id)")
             }
             .accessibilityIdentifier("reader.chapters-list")
