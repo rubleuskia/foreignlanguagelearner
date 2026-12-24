@@ -115,6 +115,29 @@ class TranscriptPlaceTest {
         assertPhraseDisplayed(MIDDLE)
     }
 
+    /** R3-AND2-06: the same in the scrolling text, where a cleared selection leaves the audio's phrase on the screen. */
+    @Test
+    fun followAudioIsOfferedInTheScrollingTextOnlyWhenTheAudiosPhraseIsOffTheScreen() {
+        vertical = true
+        open()
+        following = false
+        settle()
+        assertPhraseVisibleInTheScroller(MIDDLE)
+        compose.onNodeWithTag("reader.follow-audio").assertIsNotEnabled()
+        audioCue = LAST
+        settle()
+        compose.onNodeWithTag("reader.follow-audio").assertIsEnabled()
+        audioCue = MIDDLE
+        settle()
+        compose.onNodeWithTag("reader.follow-audio").assertIsNotEnabled()
+        compose.onNodeWithTag("reader.scroll").performTouchInput { repeat(2) { swipe(topCenter, bottomCenter) } }
+        settle()
+        compose.onNodeWithTag("reader.follow-audio").assertIsEnabled()
+        compose.onNodeWithTag("reader.follow-audio").performClick()
+        settle()
+        assertPhraseVisibleInTheScroller(MIDDLE)
+    }
+
     @Test
     fun theVerticalLayoutOpensAtThePlaceTheReaderLeftUnlessItFollowsTheAudio() {
         vertical = true
@@ -343,14 +366,14 @@ class TranscriptPlaceTest {
         compose.onRoot().performTouchInput { click(target) }
         settle()
     }
-
-    private fun sampleDocument() = TranscriptDocument(
-        (0..LAST).map {
-            val words = "a word in context ".repeat(WORDS_PER_CUE)
-            TranscriptSegment(it.toDouble(), it + 1.0, "Phrase $it: alpha$it beta$it ${words}gamma$it")
-        },
-    )
 }
+
+private fun sampleDocument() = TranscriptDocument(
+    (0..LAST).map {
+        val words = "a word in context ".repeat(WORDS_PER_CUE)
+        TranscriptSegment(it.toDouble(), it + 1.0, "Phrase $it: alpha$it beta$it ${words}gamma$it")
+    },
+)
 
 private const val LAST = 17
 private const val MIDDLE = 8

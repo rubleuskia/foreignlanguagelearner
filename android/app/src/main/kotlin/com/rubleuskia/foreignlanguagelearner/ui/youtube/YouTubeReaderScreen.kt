@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.youtube
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -57,7 +59,6 @@ import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
-import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionExplanationSheet
 
 /**
@@ -69,10 +70,10 @@ import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionExplanationSheet
 @Composable
 fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderViewModel = hiltViewModel()) {
     val content by viewModel.content.collectAsStateWithLifecycle()
-    val playback by produceState<YouTubePlayback?>(null, viewModel) { value = viewModel.playback() }
+    val shownPlayer by produceState<YouTubePlayer?>(null, viewModel) { value = viewModel.player() }
     val selection = viewModel.selection.model
     val current = content
-    val player = playback
+    val player = shownPlayer
     val openTranslationHelp = { navController.navigate(Route.TranslationHelp) }
     Column(Modifier.fillMaxSize().testTag("youtube.reader")) {
         TopAppBar(
@@ -107,18 +108,17 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
 @Composable
 private fun ReaderBody(
     content: YouTubeReaderContent,
-    playback: YouTubePlayback,
+    player: YouTubePlayer,
     selection: ReaderSelectionModel,
     viewModel: YouTubeReaderViewModel,
     openTranslationHelp: () -> Unit,
 ) {
+    val playback = player.playback
     val state by playback.state.collectAsStateWithLifecycle()
-    val item = content.item
-    val videoID = item.youtubeVideoID ?: return
     YouTubeReaderLayout(
-        video = { YouTubePlayerView(videoID, item.lastPosition, playback) },
+        video = { YouTubePlayerView(player) },
         controls = {
-            PlaybackHints(state)
+            PlaybackHints(state, onRetry = playback::retry)
             PlaybackBar(state.isPlaying, playback)
         },
         text = { ReaderText(content, playback, selection, viewModel, openTranslationHelp) },
@@ -126,14 +126,30 @@ private fun ReaderBody(
 }
 
 @Composable
-private fun PlaybackHints(state: YouTubePlayback.State) {
-    localizedMessage(state.error)?.let { message ->
+internal fun PlaybackHints(state: YouTubePlayback.State, onRetry: () -> Unit) {
+    state.errorCode?.let { code ->
         Text(
-            message,
+            stringResource(R.string.youtube_cannot_play_this_video_here_d_it_may_be_unavailable, code),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("youtube.player-error"),
         )
+    }
+    if (state.loadFailed) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.the_video_needs_an_internet_connection_the_subtitles_can_be),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("youtube.unreachable"),
+            )
+            TextButton(onClick = onRetry, modifier = Modifier.testTag("youtube.retry")) {
+                Text(stringResource(R.string.retry))
+            }
+        }
     }
     if (state.autoplayBlocked) {
         Text(
@@ -166,6 +182,7 @@ private fun ReaderText(
             text = content.text,
             vocabulary = ReaderVocabulary(language = item.sourceLanguageCode),
             activeCue = content.document.activeSegment(state.position),
+            audioOffset = content.document.startedSegment(state.position)?.let { content.document.ranges[it].location },
             following = following,
             followGeneration = followGeneration,
             onFollowingChanged = { following = it },
@@ -249,22 +266,20 @@ private fun PlaybackBar(isPlaying: Boolean, playback: YouTubePlayback) {
 @Composable
 private fun ReaderLifecycle(viewModel: YouTubeReaderViewModel) {
     val owner = LocalLifecycleOwner.current
+    val activity = LocalActivity.current
     DisposableEffect(owner, viewModel) {
+        val stop = { viewModel.stopReading(returns = activity?.isChangingConfigurations == true) }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> viewModel.startReading()
-                Lifecycle.Event.ON_STOP -> {
-                    viewModel.leave()
-                    viewModel.stopReading()
-                }
+                Lifecycle.Event.ON_STOP -> stop()
                 else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
         onDispose {
             owner.lifecycle.removeObserver(observer)
-            viewModel.leave()
-            viewModel.stopReading()
+            stop()
         }
     }
 }

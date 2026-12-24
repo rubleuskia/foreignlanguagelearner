@@ -58,6 +58,8 @@ fun LearningQuestionCard(state: LearningSessionUiState, entry: DictionaryEntryEn
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                // Revealing moves the card's rows, so a second tap could land on another one and hide the answer again.
+                .ignoringTheSecondTap(state.shownHalf)
                 // A tap gesture rather than `clickable`: the latter merges the card's semantics and hides its tags.
                 .pointerInput(round != null && !state.revealed) {
                     if (round != null && !state.revealed) detectTapGestures { actions.reveal() }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,6 +55,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityPeriod
+import com.rubleuskia.foreignlanguagelearner.reader.WholeWordsText
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import java.time.Instant
 
@@ -173,12 +175,13 @@ private fun Controls(
             }
         }
         if (state.preparedRequest != null) {
-            Row(Modifier.fillMaxWidth()) {
+            // Each text keeps its words whole: with a large font they stand one under the other.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     stringResource(R.string.updated, updatedFormatter.format(state.report.updatedAt)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.testTag("activity.updated"),
                 )
                 Text(
                     stringResource(R.string.pull_down_to_refresh),
@@ -374,10 +377,9 @@ private fun MetricCard(
                 modifier = Modifier.testTag("activity.metric.$id"),
             )
         }
-        Text(
+        WholeWordsText(
             stringResource(title),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             modifier = if (compact) Modifier.heightIn(min = 40.dp) else Modifier,
         )
         if (!compact && subtitle != null) {

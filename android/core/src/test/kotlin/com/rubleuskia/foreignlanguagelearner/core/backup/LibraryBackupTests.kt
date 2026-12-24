@@ -25,8 +25,11 @@ import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettin
 import com.rubleuskia.foreignlanguagelearner.core.util.InMemoryPreferenceStore
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -105,7 +108,9 @@ class LibraryBackupTests {
             isCompleted = progress.isBookCompleted,
             migrationVersion = progress.readingVocabularyMigrationVersion,
             parts = progress.parts,
-            tracks = progress.tracks.map { LibraryBackupDocument.Track(it.id, it.lastPosition, it.isCompleted) },
+            tracks = progress.tracks.map {
+                LibraryBackupDocument.Track(it.id, it.lastPosition, it.isCompleted, it.readingCharacterOffset)
+            },
             readingCharacterOffset = progress.readingCharacterOffset,
             sourceLanguageLockedByHistory = progress.sourceLanguageLockedByHistory,
             lastPlayedAt = progress.lastPlayedAt,
@@ -397,6 +402,119 @@ class LibraryBackupTests {
         val value = WordExplanation("Meaning", "Here", listOf(WordExplanation.Example("Sentence", "Перевод")))
         WordExplanationRecords.restoreRecords(listOf(WordExplanationRecord(key, value)), file)
         assertEquals(value, WordExplanationRecords.backupRecords(file).first { it.key == key }.value)
+    }
+
+    /** R3-PAR-02: the text of a chapter stands where it stood in the backup, like its audio. */
+    @Test
+    fun testRestoreReturnsEveryChapterToItsSavedPlace() {
+        val item = book()
+        val (first, second) = item.progress.tracks
+        item.progress = item.progress.copy(
+            tracks = listOf(first.copy(readingCharacterOffset = 120), second.copy(lastPosition = 12.0)),
+        )
+        val data = export(books = listOf(item))
+        val tracks = JsonMutation.parse(
+            data,
+        ).getValue("books").jsonArray.single().jsonObject.getValue("tracks").jsonArray
+        assertEquals(JsonPrimitive(120), tracks[0].jsonObject["readingCharacterOffset"])
+        assertFalse("readingCharacterOffset" in tracks[1].jsonObject, "The text followed the audio, so there is no key")
+        val saved = LibraryBackupService.decode(data).books.single()
+
+        fun restored(progress: BookProgress) = LibraryBackupService.applied(saved, progress).tracks
+        assertEquals(
+            item.progress.tracks,
+            restored(item.progress),
+            "Nothing changed since the backup, so nothing is lost",
+        )
+        // The person leafs through both chapters without playing; a chapter the file does not know keeps its place.
+        val added = second.copy(id = "three", lastPosition = 3.0, readingCharacterOffset = 50)
+        val leafed = item.progress.tracks.zip(
+            listOf(700, 900),
+        ) { track, place -> track.copy(readingCharacterOffset = place) }
+        val result = restored(item.progress.copy(tracks = leafed + added))
+        assertEquals(listOf(120, null, 50), result.map { it.readingCharacterOffset })
+        assertEquals(listOf(0.0, 12.0, 3.0), result.map { it.lastPosition })
+    }
+
+    @Test
+    fun testANegativePlaceInAChapterMakesTheBackupInvalid() {
+        val item = book()
+        val (first, second) = item.progress.tracks
+        fun saved(place: Int) = item.also {
+            it.progress = it.progress.copy(tracks = listOf(first.copy(readingCharacterOffset = place), second))
+        }
+        export(books = listOf(saved(0)))
+        assertThrows(LibraryBackupException::class.java) { export(books = listOf(saved(-1))) }
+    }
+
+    /** The book as `JSONEncoder` of the iOS app writes it: sorted keys, whole numbers without a fraction. */
+    @Test
+    fun testAChaptersPlaceIsReadFromAnIosBackup() {
+        val item = book()
+        val written = """
+            {
+              "bundledCoverName" : "cover-yellow",
+              "createdAt" : 819764645.154754,
+              "fingerprint" : "${item.fingerprint()}",
+              "id" : "DED2D76F-30EF-47B3-932D-33FFEEAD9F97",
+              "isCompleted" : false,
+              "lastPlayedAt" : 819802859.734833,
+              "lastPosition" : 52,
+              "lastTrackID" : "two",
+              "migrationVersion" : 1,
+              "parts" : [
+
+              ],
+              "readingCharacterOffset" : 0,
+              "sourceLanguage" : "pl",
+              "sourceLanguageLockedByHistory" : false,
+              "title" : "Mały Książę",
+              "tracks" : [
+                {
+                  "id" : "one",
+                  "isCompleted" : true,
+                  "lastPosition" : 0,
+                  "readingCharacterOffset" : 120
+                },
+                {
+                  "id" : "two",
+                  "isCompleted" : false,
+                  "lastPosition" : 12.029282952109021
+                }
+              ]
+            }
+        """
+        val file = JsonMutation.parse(export()).with("books", JsonArray(listOf(Json.parseToJsonElement(written))))
+        val document = LibraryBackupService.decode(JsonMutation.bytes(file))
+        assertEquals(1, document.schemaVersion)
+        val current = item.progress.copy(tracks = item.progress.tracks.map { it.copy(readingCharacterOffset = 700) })
+        val tracks = LibraryBackupService.applied(document.books.single(), current).tracks
+        assertEquals(listOf(120, null), tracks.map { it.readingCharacterOffset })
+        assertEquals(listOf(0.0, 12.029282952109021), tracks.map { it.lastPosition })
+        assertEquals(listOf(true, false), tracks.map { it.isCompleted })
+    }
+
+    /** R3-AND2-05: a round whose only answered phrase was deleted goes on here, but there is nothing in it to carry. */
+    @Test
+    fun testARoundLeftWithoutAnswersIsNotExported() {
+        val item = book()
+        val entries = listOf("raz", "dwa", "trzy").map { entry(item, it) }
+        val preferences = InMemoryPreferenceStore()
+        val started = LearningRoundState.start(
+            LearningRoundSelection.FIVE,
+            entries.map { it.id },
+            sourceLanguage = "pl",
+        )
+        val round = checkNotNull(started.recordAnswer(entries[0].id, started.currentPresentationID, right = true))
+        LearningRoundCheckpoint.save(round, preferences = preferences)
+
+        fun rounds(kept: List<DictionaryEntryRecord>) =
+            LibraryBackupService.decode(export(listOf(item), kept, preferences = preferences)).rounds.orEmpty()
+        assertEquals(
+            listOf(entries[0].id, entries[2].id),
+            rounds(listOf(entries[0], entries[2])).getValue("pl").selectedIDs,
+        )
+        assertTrue(rounds(entries.drop(1)).isEmpty())
     }
 
     @Test

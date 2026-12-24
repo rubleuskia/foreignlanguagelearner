@@ -29,6 +29,13 @@ class AndroidWordingTest {
         assertEquals(emptyList<Pair<String, String>>(), offending)
     }
 
+    /** R3-AND2-12: a key written in Russian has no English text unless the English file gives it one. */
+    @Test fun theEnglishInterfaceHasNoRussianTexts() {
+        val english = File(resources, "values-en").listFiles().orEmpty().flatMap(::strings)
+        val offending = english.filter { (_, text) -> CYRILLIC.containsMatchIn(text) && text != "Русский" }
+        assertEquals(emptyList<Pair<String, String>>(), offending)
+    }
+
     private fun usedTexts(): List<Pair<String, String>> {
         val used = sources.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
@@ -55,6 +62,7 @@ class AndroidWordingTest {
     }
 
     private companion object {
+        val CYRILLIC = Regex("[а-яё]", RegexOption.IGNORE_CASE)
         val USAGE = Regex("""R\.string\.(\w+)""")
 
         /** Premium is sold through the stores; its texts name the App Store on iOS and Google Play here. */

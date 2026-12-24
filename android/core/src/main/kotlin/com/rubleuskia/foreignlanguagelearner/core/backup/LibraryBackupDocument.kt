@@ -54,7 +54,13 @@ data class LibraryBackupDocument(
     )
 
     @Serializable
-    data class Track(val id: String, val lastPosition: Double, val isCompleted: Boolean)
+    data class Track(
+        val id: String,
+        val lastPosition: Double,
+        val isCompleted: Boolean,
+        /** The place in the chapter's text left away from the audio; absent while the text followed the audio. */
+        val readingCharacterOffset: Int? = null,
+    )
 
     @Serializable
     data class Settings(
