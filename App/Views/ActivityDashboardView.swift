@@ -76,7 +76,7 @@ struct ActivityDashboardView: View {
             .refreshable { await refresh() }
         }
         .tint(green)
-        .navigationTitle("Activity")
+        .interfaceTitle("Activity")
         .task(id: request) { await loadCached(request) }
         .onChange(of: period) { _, _ in selectedDate = nil }
         .onChange(of: anchor) { _, _ in selectedDate = nil }

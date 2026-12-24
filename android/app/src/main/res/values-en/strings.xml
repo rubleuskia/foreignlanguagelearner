@@ -109,6 +109,7 @@
     <string name="book_text">Book text</string>
     <string name="book_text_audio_subtitles_and_alignments_are_not_included">Book text, audio, subtitles and alignments are not included. Sign in to your account again on a new phone.</string>
     <string name="book_text_must_be_between_1_byte_and_10_mb">Book text must be between 1 byte and 10 MB.</string>
+    <string name="book_title">Book title</string>
     <string name="book_updated">Book updated</string>
     <string name="books">Books</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Books, dictionary, progress and statistics created without an account can move to %1$s once. After moving, the guest starts empty. If you keep them, they stay with the guest.</string>
@@ -303,6 +304,7 @@
     <string name="download_and_import_book">Download and import book</string>
     <string name="download_the_language_in_settings_translate_or_enter_your">Download the language in Settings → Translate, or enter your own translation.</string>
     <string name="downloading_and_verifying">Downloading and verifying…</string>
+    <string name="downloading_book">Downloading book…</string>
     <string name="drag_the_slider_to_any_moment_of_the_current_chapter">Drag the slider to any moment of the current chapter.</string>
     <string name="drama">Drama</string>
     <string name="each_account_keeps_its_own_books_dictionary_progress_and">Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again.</string>
@@ -459,6 +461,7 @@
     <string name="matched_books">Matched books</string>
     <string name="meaning_in_context">Meaning in context</string>
     <string name="media">Media</string>
+    <string name="merge_dictionary">Merge dictionary</string>
     <string name="mode">Mode</string>
     <string name="month">Month</string>
     <string name="more">More</string>
@@ -693,6 +696,7 @@
     <string name="reset_to_automatic_boundaries">Reset to automatic boundaries</string>
     <string name="resolve_before_restoring">Resolve before restoring</string>
     <string name="restore">Restore</string>
+    <string name="restore_backup">Restore backup</string>
     <string name="restore_failed">Restore failed</string>
     <string name="restore_library">Restore library</string>
     <string name="restore_purchases">Restore purchases</string>
@@ -773,6 +777,7 @@
     <string name="sign_out_dc1649a1">Sign out</string>
     <string name="skip">Skip</string>
     <string name="skip_tutorial">Skip tutorial</string>
+    <string name="skipped">Skipped</string>
     <string name="skipped_d">Skipped: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Slow the narration down while you learn, or speed it up later.</string>
     <string name="smaller_text">Smaller text</string>
@@ -948,6 +953,7 @@
     <string name="two_columns">Two columns</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT or EPUB · MP3, M4A, WAV or audio ZIP · 100 MB maximum prepared ZIP</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Type the translation yourself on the phrase page. The phrase then joins practice at once.</string>
+    <string name="unchanged">Unchanged</string>
     <string name="under_the_sentence">Under the sentence</string>
     <string name="undo">Undo</string>
     <string name="unfinished_round">Unfinished round</string>
@@ -962,6 +968,7 @@
     <string name="update_phrase_audio">Update phrase audio</string>
     <string name="update_subtitles">Update subtitles</string>
     <string name="update_synchronization">Update synchronization</string>
+    <string name="update_translations_only">Update translations only</string>
     <string name="updated">Updated: %1$s</string>
     <string name="updating">· Updating…</string>
     <string name="updating_reading_vocabulary">Updating reading vocabulary…</string>

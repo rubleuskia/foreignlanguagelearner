@@ -132,6 +132,30 @@ final class LibraryFlowTests: XCTestCase {
     }
 
     @MainActor
+    /// At the largest accessibility size the empty library shows its first action without scrolling, and the shelf
+    /// filters stack instead of breaking words ("All book / s").
+    func testAccessibilityTextSizeKeepsEmptyLibraryActionsAndFiltersReadable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["--uitesting"] + size
+        app.launch()
+        let open = app.buttons["library.start-tutorial"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        XCTAssertTrue(open.isHittable, "The first action must be on screen without scrolling")
+        app.terminate()
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture"] + size
+        app.launch()
+        let all = app.buttons["All books"].firstMatch, inProgress = app.buttons["In progress"].firstMatch
+        let read = app.buttons["Read"].firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 10))
+        // Stacked and centred: one under the other, not three in a row.
+        XCTAssertEqual(all.frame.midX, inProgress.frame.midX, accuracy: 2)
+        XCTAssertEqual(all.frame.midX, read.frame.midX, accuracy: 2)
+        XCTAssertLessThanOrEqual(all.frame.maxY, inProgress.frame.minY + 1)
+        XCTAssertLessThanOrEqual(inProgress.frame.maxY, read.frame.minY + 1)
+    }
+
     func testEmptyLibraryImportAndDictionary() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -109,6 +109,7 @@
     <string name="book_text">Текст книги</string>
     <string name="book_text_audio_subtitles_and_alignments_are_not_included">Текст книг, аудио, субтитры и синхронизация не включены. На новом устройстве снова войдите в аккаунт.</string>
     <string name="book_text_must_be_between_1_byte_and_10_mb">Текст книги должен быть непустым и не превышать 10 МБ.</string>
+    <string name="book_title">Название книги</string>
     <string name="book_updated">Книга обновлена</string>
     <string name="books">Книги</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Книги, словарь, прогресс и статистику, созданные без входа, можно один раз перенести в %1$s. После переноса гость начнёт с нуля. Если оставить, данные останутся у гостя.</string>
@@ -303,6 +304,7 @@
     <string name="download_and_import_book">Скачать и импортировать книгу</string>
     <string name="download_the_language_in_settings_translate_or_enter_your">Скачайте язык в Настройки → Перевод или введите свой перевод.</string>
     <string name="downloading_and_verifying">Скачивание и проверка…</string>
+    <string name="downloading_book">Загрузка книги…</string>
     <string name="drag_the_slider_to_any_moment_of_the_current_chapter">Перетащите ползунок к любому месту текущей главы.</string>
     <string name="drama">Драматургия</string>
     <string name="each_account_keeps_its_own_books_dictionary_progress_and">У каждого аккаунта на этом устройстве свои книги, словарь, прогресс и статистика. После выхода показываются гостевые данные, а данные аккаунта остаются на устройстве до следующего входа.</string>
@@ -459,6 +461,7 @@
     <string name="matched_books">Сопоставленные книги</string>
     <string name="meaning_in_context">Значение в контексте</string>
     <string name="media">Медиафайл</string>
+    <string name="merge_dictionary">Объединить словарь</string>
     <string name="mode">Режим</string>
     <string name="month">Месяц</string>
     <string name="more">Ещё</string>
@@ -693,6 +696,7 @@
     <string name="reset_to_automatic_boundaries">Вернуть автоматические границы</string>
     <string name="resolve_before_restoring">Устраните проблемы перед восстановлением</string>
     <string name="restore">Восстановить</string>
+    <string name="restore_backup">Восстановить из копии</string>
     <string name="restore_failed">Не удалось восстановить</string>
     <string name="restore_library">Восстановить библиотеку</string>
     <string name="restore_purchases">Восстановить покупки</string>
@@ -773,6 +777,7 @@
     <string name="sign_out_dc1649a1">Выйти</string>
     <string name="skip">Пропустить</string>
     <string name="skip_tutorial">Пропустить обучение</string>
+    <string name="skipped">Пропущено</string>
     <string name="skipped_d">Пропущено: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Замедлите озвучку, пока учитесь, или ускорьте её потом.</string>
     <string name="smaller_text">Уменьшить шрифт</string>
@@ -948,6 +953,7 @@
     <string name="two_columns">Две колонки</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · готовый ZIP до 100 МБ</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.</string>
+    <string name="unchanged">Без изменений</string>
     <string name="under_the_sentence">Под предложением</string>
     <string name="undo">Отменить</string>
     <string name="unfinished_round">Незаконченный раунд</string>
@@ -962,6 +968,7 @@
     <string name="update_phrase_audio">Обновить аудио фразы</string>
     <string name="update_subtitles">Обновить субтитры</string>
     <string name="update_synchronization">Обновить синхронизацию</string>
+    <string name="update_translations_only">Только обновить переводы</string>
     <string name="updated">Обновлено: %1$s</string>
     <string name="updating">· Обновление…</string>
     <string name="updating_reading_vocabulary">Обновление слов из чтения…</string>

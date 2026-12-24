@@ -6,6 +6,11 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--test-russian-ui", "--reset-interface-language", "--learning-ux-fixture"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Библиотека"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Библиотека"].exists)
+        // A second tab built in Russian: its title must follow the language too, not only tabs opened later.
+        app.tabBars.buttons["Словарь"].tap()
+        XCTAssertTrue(app.navigationBars["Словарь"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Библиотека"].tap()
         app.buttons["library.settings"].tap()
         let picker = app.buttons["settings.interface-language"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
@@ -23,12 +28,16 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         picker.tap()
         app.buttons["English"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
+        let back = app.navigationBars["Settings"].buttons.firstMatch
+        XCTAssertTrue(back.wait(for: \.label, toEqual: "Library", timeout: 5), "Back button: \(back.label)")
+        back.tap()
         XCTAssertTrue(app.tabBars.buttons["Library"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Catalog"].tap()
         XCTAssertTrue(app.navigationBars["Catalog"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.tabBars.buttons["Practice"].exists)
         app.tabBars.buttons["Dictionary"].tap()
+        XCTAssertTrue(app.navigationBars["Dictionary"].waitForExistence(timeout: 5))
         app.buttons["dictionary.repeat"].tap()
         XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
     }

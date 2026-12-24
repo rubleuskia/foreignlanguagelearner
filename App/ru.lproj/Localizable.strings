@@ -1070,3 +1070,11 @@
 "Alignment requests" = "Задачи синхронизации";
 "New alignment" = "Новая синхронизация";
 "Start a new alignment?" = "Начать новую синхронизацию?";
+
+"Book title" = "Название книги";
+"Downloading book…" = "Загрузка книги…";
+"Merge dictionary" = "Объединить словарь";
+"Restore backup" = "Восстановить из копии";
+"Update translations only" = "Только обновить переводы";
+"Unchanged" = "Без изменений";
+"Skipped" = "Пропущено";

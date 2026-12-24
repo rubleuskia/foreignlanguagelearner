@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import Foundation
 import ZIPFoundation
 
@@ -567,8 +568,10 @@ actor BookImportService {
         return comparison == .orderedAscending
     }
 
+    /// A staging name of fixed length for a transcript candidate. The source path itself can approach the 255 bytes a
+    /// file name may have, and base64 of it exceeds them: the copy then failed with a raw "File name too long".
     private func candidateName(for path: String) -> String {
-        Data(path.utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_") + ".txt"
+        SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined() + ".txt"
     }
 
     private func isSystemMetadata(_ path: String) -> Bool {

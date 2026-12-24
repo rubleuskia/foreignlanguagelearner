@@ -105,7 +105,7 @@ struct DictionaryView: View {
         }
         .scrollContentBackground(.hidden)
         .background(NativeDesign.page)
-        .navigationTitle("Dictionary")
+        .interfaceTitle("Dictionary")
         .searchable(text: $search, prompt: Text(AppLanguage.text("Phrase or translation")))
         .navigationDestination(for: DictionaryEntry.self) { DictionaryEntryPage(entry: $0) }
         .task { activeLanguage = SourceLanguage.resolvedActive(activeLanguage, available: languages) }

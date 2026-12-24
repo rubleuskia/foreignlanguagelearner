@@ -1094,3 +1094,11 @@
 "Alignment requests" = "Zadania synchronizacji";
 "New alignment" = "Nowa synchronizacja";
 "Start a new alignment?" = "Rozpocząć nową synchronizację?";
+
+"Book title" = "Tytuł książki";
+"Downloading book…" = "Pobieranie książki…";
+"Merge dictionary" = "Scal słownik";
+"Restore backup" = "Przywróć kopię";
+"Update translations only" = "Tylko aktualizuj tłumaczenia";
+"Unchanged" = "Bez zmian";
+"Skipped" = "Pominięte";

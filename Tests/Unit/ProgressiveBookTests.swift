@@ -75,6 +75,24 @@ final class ProgressiveBookTests: XCTestCase {
         await service.cancel(preview)
     }
 
+    /// The staging copy of a transcript gets a name of its own: the source name, 199 characters here, is within the file
+    /// system's limit, but base64 of it was not and the import failed with a raw "File name too long".
+    func testTextWithAVeryLongFileNameIsStillImported() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let name = String(repeating: "Very long title ", count: 12) + "end.txt"
+        XCTAssertEqual(name.count, 199)
+        let text = directory.appending(path: name)
+        try Data("A small story.".utf8).write(to: text)
+        let service = BookImportService()
+        let preview = try await service.previewFiles(audio: nil, text: text)
+        XCTAssertEqual(preview.transcriptCandidates, [name])
+        let prepared = try await service.prepare(preview, title: "Story", orderedTracks: preview.tracks,
+            transcriptPath: preview.selectedTranscript, externalTranscript: nil)
+        XCTAssertFalse(prepared.transcriptFilename.isEmpty)
+        await service.cancel(preview)
+    }
+
     func testEmptyTextRejectedBeforePublishingFiles() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

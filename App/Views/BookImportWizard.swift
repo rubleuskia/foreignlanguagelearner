@@ -164,7 +164,7 @@ struct BookImportView: View {
                                 ForEach(value.transcriptCandidates, id: \.self) { Text($0).tag($0) }
                             }
                         }
-                        LabeledContent("Text", value: textURL?.lastPathComponent ?? selectedTranscript ?? "Add later")
+                        LabeledContent("Text", value: textURL?.lastPathComponent ?? selectedTranscript ?? AppLanguage.text("Add later"))
                         LabeledContent("Audio tracks", value: "\(value.tracks.count)")
                         Text(AppLanguage.text(value.tracks.contains { $0.alignmentStatus.hasTimedTranscript }
                             ? "Synchronization included. Tracks marked for review may need timing corrections."

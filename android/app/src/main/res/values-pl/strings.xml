@@ -109,6 +109,7 @@
     <string name="book_text">Tekst książki</string>
     <string name="book_text_audio_subtitles_and_alignments_are_not_included">Tekst książek, audio, napisy i synchronizacje nie są uwzględnione. Na nowym telefonie zaloguj się ponownie na konto.</string>
     <string name="book_text_must_be_between_1_byte_and_10_mb">Tekst książki nie może być pusty ani przekraczać 10 MB.</string>
+    <string name="book_title">Tytuł książki</string>
     <string name="book_updated">Zaktualizowano książkę</string>
     <string name="books">Książki</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Książki, słownik, postęp i statystyki utworzone bez logowania można jednorazowo przenieść do %1$s. Po przeniesieniu gość zaczyna od zera. Jeśli je zostawisz, pozostaną u gościa.</string>
@@ -303,6 +304,7 @@
     <string name="download_and_import_book">Pobierz i zaimportuj książkę</string>
     <string name="download_the_language_in_settings_translate_or_enter_your">Pobierz język w Ustawienia → Tłumacz lub wpisz własne tłumaczenie.</string>
     <string name="downloading_and_verifying">Pobieranie i weryfikacja…</string>
+    <string name="downloading_book">Pobieranie książki…</string>
     <string name="drag_the_slider_to_any_moment_of_the_current_chapter">Przeciągnij suwak do dowolnego miejsca bieżącego rozdziału.</string>
     <string name="drama">Dramat</string>
     <string name="each_account_keeps_its_own_books_dictionary_progress_and">Każde konto ma na tym urządzeniu własne książki, słownik, postęp i statystyki. Po wylogowaniu widać dane gościa, a dane konta zostają na urządzeniu do następnego logowania.</string>
@@ -459,6 +461,7 @@
     <string name="matched_books">Dopasowane książki</string>
     <string name="meaning_in_context">Znaczenie w kontekście</string>
     <string name="media">Plik multimedialny</string>
+    <string name="merge_dictionary">Scal słownik</string>
     <string name="mode">Tryb</string>
     <string name="month">Miesiąc</string>
     <string name="more">Więcej</string>
@@ -693,6 +696,7 @@
     <string name="reset_to_automatic_boundaries">Przywróć automatyczne granice</string>
     <string name="resolve_before_restoring">Rozwiąż problemy przed przywróceniem</string>
     <string name="restore">Przywróć</string>
+    <string name="restore_backup">Przywróć kopię</string>
     <string name="restore_failed">Nie udało się przywrócić</string>
     <string name="restore_library">Przywróć bibliotekę</string>
     <string name="restore_purchases">Przywróć zakupy</string>
@@ -773,6 +777,7 @@
     <string name="sign_out_dc1649a1">Wyloguj się</string>
     <string name="skip">Pomiń</string>
     <string name="skip_tutorial">Pomiń samouczek</string>
+    <string name="skipped">Pominięte</string>
     <string name="skipped_d">Pominięte: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Zwolnij nagranie, gdy się uczysz, lub przyspiesz je później.</string>
     <string name="smaller_text">Mniejszy tekst</string>
@@ -948,6 +953,7 @@
     <string name="two_columns">Dwie kolumny</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio · gotowy ZIP do 100 MB</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Wpisz tłumaczenie samodzielnie na stronie frazy. Fraza od razu trafi do ćwiczeń.</string>
+    <string name="unchanged">Bez zmian</string>
     <string name="under_the_sentence">Pod zdaniem</string>
     <string name="undo">Cofnij</string>
     <string name="unfinished_round">Niedokończona runda</string>
@@ -962,6 +968,7 @@
     <string name="update_phrase_audio">Zaktualizuj audio frazy</string>
     <string name="update_subtitles">Zaktualizuj napisy</string>
     <string name="update_synchronization">Zaktualizuj synchronizację</string>
+    <string name="update_translations_only">Tylko aktualizuj tłumaczenia</string>
     <string name="updated">Zaktualizowano: %1$s</string>
     <string name="updating">· Aktualizowanie…</string>
     <string name="updating_reading_vocabulary">Aktualizowanie słów z czytania…</string>

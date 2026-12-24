@@ -152,7 +152,9 @@ private struct BookLibraryShelfContent: View {
                 .padding(12)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.divider))
-                HStack(spacing: 8) {
+                // Side by side, the three capsules break words at accessibility sizes ("All book / s"); stacked, each keeps its line.
+                let filterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                filterLayout {
                     ForEach(Array(["All books", "In progress", "Read"].enumerated()), id: \.offset) { index, title in
                         Button { filter = index } label: {
                             Text(AppLanguage.text(title)).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity).padding(.vertical, 11)
@@ -201,7 +203,7 @@ private struct BookLibraryShelfContent: View {
                     Menu {
                         Button("Recent") { sortByTitle = false }
                         Button("Title") { sortByTitle = true }
-                    } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption) }
+                    } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption).fixedSize() }
                 }.textCase(nil)
             }.listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
         }

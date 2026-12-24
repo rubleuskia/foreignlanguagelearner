@@ -10,6 +10,23 @@ final class InterfaceLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguage.resolved(nil), "ru")
     }
 
+    func testEffectiveLanguageFollowsTheStoredPreferenceOutsideUITests() {
+        XCTAssertEqual(AppLanguage.effective("pl"), "pl")
+        XCTAssertEqual(AppLanguage.effective(nil), "ru")
+        XCTAssertEqual(AppLanguage.text("Settings", language: "pl"), "Ustawienia")
+        XCTAssertEqual(AppLanguage.text("Settings", language: "ru"), "Настройки")
+        XCTAssertEqual(AppLanguage.text("Settings", language: "en"), "Settings")
+    }
+
+    /// A string is translated only when its key is in the table. These were shown in English on Russian and Polish
+    /// screens (dictionary import modes and preview, the import wizard, cloud alignment).
+    func testImportAndBackupScreensAreTranslated() throws {
+        let russian = try strings("ru")
+        let keys = DictionaryImportMode.allCases.map(\.rawValue)
+            + ["Unchanged", "Skipped", "Add later", "Book title", "Downloading book…"]
+        XCTAssertEqual(keys.filter { russian[$0] == nil }, [])
+    }
+
     /// Every string translated into Russian must also be in Polish, with the same format arguments.
     func testPolishCoversEveryRussianStringWithMatchingFormatArguments() throws {
         let russian = try strings("ru")
