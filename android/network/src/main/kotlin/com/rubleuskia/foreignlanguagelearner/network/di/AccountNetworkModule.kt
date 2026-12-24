@@ -10,6 +10,7 @@ import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.SecretsAccountCredentialStore
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.diagnostics.DiagnosticLog
+import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackService
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import com.rubleuskia.foreignlanguagelearner.network.http.MessageFormatter
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
@@ -93,6 +94,14 @@ object AccountNetworkModule {
         @AccountHttp client: okhttp3.OkHttpClient,
         formatter: MessageFormatter,
     ): SyncReportService = SyncReportService(session, client = client, formatter = formatter)
+
+    @Provides
+    @Singleton
+    fun feedback(
+        session: AccountSession,
+        @AccountHttp client: okhttp3.OkHttpClient,
+        formatter: MessageFormatter,
+    ): FeedbackService = FeedbackService(session, client = client, formatter = formatter)
 
     @Provides
     @Singleton

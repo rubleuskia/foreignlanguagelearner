@@ -87,6 +87,16 @@ internal static class OperatorStorage
         BillingMode = BillingMode.PAY_PER_REQUEST, Encryption = TableEncryption.AWS_MANAGED, TimeToLiveAttribute = "delete_after",
         RemovalPolicy = RemovalPolicy.RETAIN, PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = false },
     });
+
+    /// <summary>Retained feedback from the app settings with the answers written by Cloud Control. The messages have no TTL and the table is
+    /// their only copy, hence the point-in-time recovery.</summary>
+    public static Table Feedback(Stack scope) => new(scope, "Feedback", new TableProps
+    {
+        PartitionKey = new Amazon.CDK.AWS.DynamoDB.Attribute { Name = "owner", Type = AttributeType.STRING },
+        SortKey = new Amazon.CDK.AWS.DynamoDB.Attribute { Name = "id", Type = AttributeType.STRING },
+        BillingMode = BillingMode.PAY_PER_REQUEST, Encryption = TableEncryption.AWS_MANAGED,
+        RemovalPolicy = RemovalPolicy.RETAIN, PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = true },
+    });
 }
 
 internal static class OperatorEnvironment
@@ -122,6 +132,7 @@ internal sealed class OperatorHttpApi
         (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
         (HttpMethod.POST, "/v1/listening-choices"), (HttpMethod.POST, "/v1/sentence-questions"), (HttpMethod.GET, "/v1/requests/{id}"),
         (HttpMethod.GET, "/v1/requests/by-key/{key}"), (HttpMethod.POST, "/v1/sync-reports"),
+        (HttpMethod.GET, "/v1/feedback"), (HttpMethod.POST, "/v1/feedback"),
     ];
 
     /// <summary>Exam assessment routes served by the operator handler next to the exam routes of <see cref="ExamWebStack.Routes"/>.</summary>
@@ -170,6 +181,7 @@ internal sealed record OperatorHandlerProps
     public required IReadOnlyDictionary<string, string> Environment { get; init; }
     public required Table Table { get; init; }
     public required Table SyncReports { get; init; }
+    public required Table Feedback { get; init; }
     public required OperatorOptions Options { get; init; }
 }
 
@@ -198,6 +210,9 @@ internal sealed class OperatorHandler
         Function.AddEnvironment("SYNC_REPORTS_TABLE", props.SyncReports.TableName);
         props.SyncReports.GrantReadWriteData(Function);
         new CfnOutput(scope, "SyncReportsTable", new CfnOutputProps { Value = props.SyncReports.TableName });
+        Function.AddEnvironment("FEEDBACK_TABLE", props.Feedback.TableName);
+        props.Feedback.GrantReadWriteData(Function);
+        new CfnOutput(scope, "FeedbackTable", new CfnOutputProps { Value = props.Feedback.TableName });
         new ExamStorage(scope, "Exams").Bind(Function);
         Function.AddEnvironment("OPENAI_SECRET_ARN", props.Options.OpenAiSecretArn);
         Secret.FromSecretCompleteArn(scope, "OpenAIKey", props.Options.OpenAiSecretArn).GrantRead(Function);

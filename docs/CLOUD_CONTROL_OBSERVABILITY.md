@@ -35,6 +35,11 @@ existing local server; startup never deploys AWS or submits inference. Configure
   live only in the private `.cloud-control/sync-reports.json`; the panel never writes to AWS here.
   Scans stop after 50 pages/5,000 reports; partial coverage is marked. Before the backend with the
   table is deployed, the view says the table is missing.
+- **Feedback** («Отзывы») lists the messages sent from the apps' Settings (`POST /v1/feedback`, operator table
+  `Feedback`, no expiry): the unanswered ones first, the longest waiting on top, with app version, device, OS, locale
+  and account id. Their number is shown in the menu. «Ответить» writes the answer (up to 4000 characters) to
+  AWS: the message becomes answered, the author sees the answer in the app and may send one more message. An answer
+  cannot be changed or sent twice from the panel. Scans stop after 50 pages; partial coverage is marked.
 - **AWS costs** shows current-month UnblendedCost by service/day and the independent AWS plan,
   remaining credits and expiration. Dates come from the runtime clock; CE's end date is exclusive.
   Costs are scoped to the selected project, include credits/refunds, may be estimated/delayed,
@@ -69,6 +74,7 @@ selected project's resources; the panel does not grant them or alter IAM:
 | S3 | `s3:ListBucket` on discovered buckets |
 | Alignment records | `dynamodb:Scan` on discovered alignment request/job tables |
 | Sync reports | `dynamodb:Scan` on the operator `SyncReports` table |
+| Feedback | `dynamodb:Scan` and, to answer, `dynamodb:UpdateItem` on the operator `Feedback` table |
 | API route descriptions | `apigateway:GET` for the selected HTTP API routes |
 | Metrics/logs | `cloudwatch:GetMetricStatistics`, `logs:FilterLogEvents` on discovered log groups |
 | Costs/plan | `ce:GetCostAndUsage`, `freetier:GetAccountPlanState` |

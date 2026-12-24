@@ -28,6 +28,10 @@ struct ContextualTranslationSettingsView: View {
                     .font(.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("settings.provider-description")
             }
+            Section {
+                NavigationLink { FeedbackView() } label: { Label(AppLanguage.text("Send feedback"), systemImage: "bubble.left.and.text.bubble.right") }
+                    .accessibilityIdentifier("settings.feedback")
+            }
             Section { DisclosureGroup("Diagnostics") { ExportLogsButton() } }
         }.themeRows() }
         .nativeForm()

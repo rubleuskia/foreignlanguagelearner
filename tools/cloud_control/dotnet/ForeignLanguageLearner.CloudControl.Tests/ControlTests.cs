@@ -329,4 +329,30 @@ public sealed class ControlTests
         }
         finally { Directory.Delete(directory, true); }
     }
+
+    [Fact]
+    public void FeedbackIsReadFromStoredItemsAndAnsweredInOneTransaction()
+    {
+        const string id = "0b6f6a1e-3f4c-4f7e-9b2a-6c1d2e3f4a5b";
+        var item = new Dictionary<string, DynamoValue>
+        {
+            ["owner"] = new() { S = "anna" }, ["id"] = new() { S = id }, ["text"] = new() { S = "Текст" }, ["status"] = new() { S = "pending" },
+            ["created_at"] = DynamoValue.Number(1000), ["client"] = new() { M = new() { ["os"] = new() { S = "iOS 26.1" } } },
+        };
+        var row = Assert.IsType<FeedbackRow>(ControlFeedback.Normalize(item));
+        Assert.Equal((true, "Текст", 1000L, "iOS 26.1", null), (row.Pending, row.Text, row.CreatedAt, row.Os, row.Answer));
+        Assert.Null(ControlFeedback.Normalize(new Dictionary<string, DynamoValue> { ["owner"] = new() { S = "anna" }, ["id"] = new() { S = "pending" } }));
+
+        var transaction = JsonSerializer.SerializeToNode(ControlFeedback.AnswerTransaction("table", "anna", id, "Ответ", 1500))!.AsArray();
+        Assert.Equal("#s = :pending", transaction[0]!["Update"]!["ConditionExpression"]!.ToString());
+        Assert.Equal("1500", transaction[0]!["Update"]!["ExpressionAttributeValues"]![":now"]!["N"]!.ToString());
+        Assert.Equal("pending", transaction[1]!["Update"]!["Key"]!["id"]!["S"]!.ToString());
+        Assert.Equal(id, transaction[1]!["Update"]!["ExpressionAttributeValues"]![":ids"]!["SS"]![0]!.ToString());
+
+        FeedbackAnswer Answer(string text, string message = id) => new() { Owner = "anna", Id = message, Answer = text };
+        Assert.Equal("Ответ", Answer("  Ответ\n").Checked());
+        Assert.Throws<ControlError>(() => Answer(" ").Checked());
+        Assert.Throws<ControlError>(() => Answer(new string('a', 4001)).Checked());
+        Assert.Throws<ControlError>(() => Answer("Ответ", "pending").Checked());
+    }
 }
