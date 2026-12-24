@@ -20,13 +20,7 @@ enum ReadingKnowledge {
     @MainActor static func loadForms(context: ModelContext) async throws -> [String: Set<String>] {
         // Flush the sole writer before opening a background read-only context.
         try context.save()
-        let container = context.container
-        let task = Task.detached {
-            let reader = ModelContext(container)
-            reader.autosaveEnabled = false
-            return try forms(context: reader)
-        }
-        return try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+        return try await ProfileStoreReads.run(context.container) { try forms(context: $0) }
     }
 
     static func forms(context: ModelContext) throws -> [String: Set<String>] {

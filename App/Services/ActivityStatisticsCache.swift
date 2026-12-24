@@ -136,9 +136,13 @@ actor ActivityStatisticsCache {
         return report
     }
 
-    /// Forgets the previous profile's statistics; a late in-flight result is ignored.
-    func reset() {
-        flight?.task.cancel(); flight = nil; stored = nil; reports.removeAll()
+    /// Forgets the previous profile's statistics. Returns when the running read has ended: until then it keeps the
+    /// profile's store open and can still write its cache file.
+    func reset() async {
+        let task = flight?.task
+        flight = nil; stored = nil; reports.removeAll()
+        task?.cancel()
+        _ = await task?.result
     }
 
     private func resolvedLanguage(_ requested: String, snapshot: ActivitySnapshot) -> String {
