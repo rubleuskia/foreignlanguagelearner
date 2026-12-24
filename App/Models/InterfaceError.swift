@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import StoreKit
 
@@ -20,6 +21,10 @@ extension Error {
              (NSCocoaErrorDomain, CocoaError.Code.fileWriteUnknown.rawValue...CocoaError.Code.fileWriteVolumeReadOnly.rawValue),
              (NSPOSIXErrorDomain, Int(ENOSPC)):
             return AppLanguage.text("The file could not be saved. Check the free space on the device and try again.")
+        // What the player says about a recording that is missing or damaged.
+        case (AVFoundationErrorDomain, AVError.fileFormatNotRecognized.rawValue), (AVFoundationErrorDomain, AVError.fileFailedToParse.rawValue),
+             (AVFoundationErrorDomain, AVError.decodeFailed.rawValue), (NSURLErrorDomain, NSURLErrorFileDoesNotExist):
+            return AppLanguage.text("The recording could not be played. Add its file again or download the book again.")
         case (NSURLErrorDomain, _): return AppLanguage.text("No network connection. Check the connection and try again.")
         case (NSCocoaErrorDomain, CocoaError.Code.fileNoSuchFile.rawValue),
              (NSCocoaErrorDomain, CocoaError.Code.fileReadUnknown.rawValue...CocoaError.Code.fileReadUnknownStringEncoding.rawValue):

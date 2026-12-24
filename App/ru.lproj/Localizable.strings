@@ -1174,6 +1174,7 @@
 "The request was cancelled." = "Запрос отменён.";
 "The file could not be saved. Check the free space on the device and try again." = "Не удалось сохранить файл. Проверьте свободное место на устройстве и попробуйте снова.";
 "The file could not be read. Choose it again." = "Не удалось прочитать файл. Выберите его ещё раз.";
+"The recording could not be played. Add its file again or download the book again." = "Не удалось воспроизвести запись. Добавьте её файл ещё раз или скачайте книгу заново.";
 "Something went wrong. Please try again. (%@)" = "Что-то пошло не так. Попробуйте ещё раз. (%@)";
 "Library unavailable. Please try again." = "Библиотека недоступна. Повторите попытку.";
 "Could not access the account session in the device's secure storage." = "Не удалось получить доступ к сессии аккаунта в защищённом хранилище устройства.";

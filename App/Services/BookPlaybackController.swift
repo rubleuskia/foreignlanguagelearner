@@ -33,7 +33,7 @@ import Observation
             openTrack(track.id, position: track.lastPosition, shouldPlay: false)
             observePosition()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.interfaceText
         }
     }
 

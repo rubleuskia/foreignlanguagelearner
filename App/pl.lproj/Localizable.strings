@@ -1198,6 +1198,7 @@
 "The request was cancelled." = "Żądanie zostało anulowane.";
 "The file could not be saved. Check the free space on the device and try again." = "Nie udało się zapisać pliku. Sprawdź wolne miejsce na urządzeniu i spróbuj ponownie.";
 "The file could not be read. Choose it again." = "Nie udało się odczytać pliku. Wybierz go ponownie.";
+"The recording could not be played. Add its file again or download the book again." = "Nie udało się odtworzyć nagrania. Dodaj jego plik ponownie albo pobierz książkę jeszcze raz.";
 "Something went wrong. Please try again. (%@)" = "Coś poszło nie tak. Spróbuj ponownie. (%@)";
 "Library unavailable. Please try again." = "Biblioteka niedostępna. Spróbuj ponownie.";
 "Could not access the account session in the device's secure storage." = "Nie udało się uzyskać dostępu do sesji konta w bezpiecznym magazynie urządzenia.";

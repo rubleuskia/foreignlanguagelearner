@@ -206,7 +206,7 @@ private struct LocalReaderView: View {
                 let previous = item.lastPlayedAt
                 item.lastPlayedAt = .now
                 do { try context.save() }
-                catch { item.lastPlayedAt = previous; message = error.localizedDescription }
+                catch { item.lastPlayedAt = previous; message = error.interfaceText }
             }
             if playback.isPlaying { followAudio() }
         }, forward: {
@@ -346,7 +346,7 @@ private struct LocalReaderView: View {
             context.rollback()
             item.sourceLanguageCode = oldLanguage
             for (entry, snapshot) in snapshots { snapshot.restore(entry) }
-            message = error.localizedDescription
+            message = error.interfaceText
         }
     }
 }

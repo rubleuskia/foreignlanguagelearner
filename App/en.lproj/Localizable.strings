@@ -562,4 +562,5 @@
 "Already in the book" = "Already in the book";
 "The file could not be saved. Check the free space on the device and try again." = "The file could not be saved. Check the free space on the device and try again.";
 "The file could not be read. Choose it again." = "The file could not be read. Choose it again.";
+"The recording could not be played. Add its file again or download the book again." = "The recording could not be played. Add its file again or download the book again.";
 "Something went wrong. Please try again. (%@)" = "Something went wrong. Please try again. (%@)";

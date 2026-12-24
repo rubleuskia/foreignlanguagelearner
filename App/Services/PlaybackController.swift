@@ -121,7 +121,7 @@ actor SystemPlaybackAudioSession: PlaybackAudioSession {
                 self.position = self.clamped(seconds)
                 self.updateNowPlaying(force: false)
                 if let error = self.player.currentItem?.error {
-                    self.errorMessage = error.localizedDescription
+                    self.errorMessage = error.interfaceText
                 }
                 if let end = self.playbackRange?.upperBound,
                    self.wantsToPlay, self.position >= end - 0.03 {
@@ -182,7 +182,7 @@ actor SystemPlaybackAudioSession: PlaybackAudioSession {
                 self.activationTask = nil
                 self.wantsToPlay = false
                 self.isPlaying = false
-                self.errorMessage = error.localizedDescription
+                self.errorMessage = error.interfaceText
                 self.updateNowPlaying()
             }
         }

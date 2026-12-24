@@ -245,7 +245,7 @@ struct DictionaryView: View {
                 context.delete(entry)
             }
             try context.save()
-        } catch { context.rollback(); errorMessage = error.localizedDescription }
+        } catch { context.rollback(); errorMessage = error.interfaceText }
     }
 }
 
@@ -585,7 +585,7 @@ struct DictionaryImportPreviewView: View {
             pending.forEach { coordinator.enqueue($0, context: context) }
             onImported()
             dismiss()
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = error.interfaceText }
     }
 }
 

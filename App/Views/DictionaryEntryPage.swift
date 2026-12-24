@@ -546,12 +546,12 @@ struct DictionaryEntryPage: View {
         entry.translationOrigin = .manual
         entry.translationUpdatedAt = .now
         entry.translationStatus = .ready
-        do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
+        do { try context.save() } catch { context.rollback(); errorMessage = error.interfaceText }
     }
 
     private func forceTranslation() {
         do { try coordinator.force(entry, context: context) }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = error.interfaceText }
     }
 
     private func saveLevel(_ level: Int) {
@@ -566,7 +566,7 @@ struct DictionaryEntryPage: View {
             if let activity { context.delete(activity) }
             entry.learningLevel = previousLevel
             entry.levelChangedAt = previousDate
-            errorMessage = error.localizedDescription
+            errorMessage = error.interfaceText
         }
     }
 
@@ -576,7 +576,7 @@ struct DictionaryEntryPage: View {
         guard entry.modelContext != nil, sense != entry.selectedSenseText || note != entry.userNote else { return }
         entry.selectedSenseText = sense
         entry.userNote = note
-        do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
+        do { try context.save() } catch { context.rollback(); errorMessage = error.interfaceText }
     }
 
     private func delete() {

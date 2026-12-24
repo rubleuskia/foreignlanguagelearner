@@ -126,7 +126,7 @@ struct LearningSessionView: View {
             recoveryMessage = UserDefaults.standard.string(forKey: LearningRoundCheckpoint.recoveryKey)
             UserDefaults.standard.removeObject(forKey: LearningRoundCheckpoint.recoveryKey)
             do { try LearningCooldown.backfill(allEntries, save: { try context.save() }) }
-            catch { errorMessage = error.localizedDescription }
+            catch { errorMessage = error.interfaceText }
             didLaunch = true
             startedAt = .now
             if launch == .resume, let saved {
@@ -525,7 +525,7 @@ struct LearningSessionView: View {
                     if candidate != entry.translationText {
                         Button {
                             do { try saveTranslation(entry, value: candidate) }
-                            catch { errorMessage = error.localizedDescription }
+                            catch { errorMessage = error.interfaceText }
                         } label: { WholeWords(AppLanguage.text("Use this as translation")) }
                         .nativeSecondaryAction()
                         .accessibilityIdentifier("learn.use-context-translation")
@@ -767,7 +767,7 @@ struct LearningSessionView: View {
                 presentationID: preview.currentPresentationID, action: action,
                 save: { try context.save() }) else { return }
             updatePreview(updated)
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = error.interfaceText }
     }
 
     private func skipPreview(id: UUID, presentationID: UUID) {
@@ -818,7 +818,7 @@ struct LearningSessionView: View {
             LearningRoundCheckpoint.save(updatedRound)
             revealed = false
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.interfaceText
         }
     }
 
@@ -847,7 +847,7 @@ struct LearningSessionView: View {
             LearningRoundCheckpoint.save(restored)
             revealed = true
             pendingUndo = nil
-        } catch { errorMessage = error.localizedDescription }
+        } catch { errorMessage = error.interfaceText }
     }
 
     private func skipCurrent(id: UUID, presentationID: UUID) {
@@ -983,7 +983,7 @@ private struct LearningTranslationEditor: View {
                         do {
                             try save(draft)
                             dismiss()
-                        } catch { errorMessage = error.localizedDescription }
+                        } catch { errorMessage = error.interfaceText }
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

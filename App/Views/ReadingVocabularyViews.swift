@@ -47,7 +47,7 @@ struct ReadingActionsMenu: View {
                 Task {
                     defer { working = false }
                     do { try await vocabulary.complete(value, context: context) }
-                    catch { self.error = error.localizedDescription }
+                    catch { self.error = error.interfaceText }
                 }
             }
             .accessibilityIdentifier("reader.confirm-completion")
@@ -71,7 +71,7 @@ struct ReadingActionsMenu: View {
             Task {
                 defer { working = false }
                 do { proposal = try await vocabulary.prepare(item: item, scope: scope) }
-                catch { self.error = error.localizedDescription }
+                catch { self.error = error.interfaceText }
             }
         }
         .disabled(completed || !available)
@@ -209,7 +209,7 @@ struct VocabularyTranscriptView: View {
                 try Task.checkCancellation()
                 textIndex = result; indexedText = text
             } catch is CancellationError { }
-            catch { self.error = AppLanguage.format("Could not count words: %@", AppLanguage.text(error.localizedDescription)) }
+            catch { self.error = AppLanguage.format("Could not count words: %@", error.interfaceText) }
         }
     }
 }
