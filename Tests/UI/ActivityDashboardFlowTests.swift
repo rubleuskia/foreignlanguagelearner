@@ -62,8 +62,16 @@ final class ActivityDashboardFlowTests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["activity.period"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].waitForExistence(timeout: 10))
         capture(app, "Activity — Russian large text")
-        app.swipeUp()
-        capture(app, "Activity — Russian large text scrolled")
+        // R3-IOS2-05: beside its count a title was broken by letters ("Урове / нь 3", "Сери / я").
+        for (title, value) in [(app.staticTexts["activity.level.4.title"], app.staticTexts["activity.level.4.count"]),
+                               (app.staticTexts["activity.streak.title"], app.staticTexts["activity.streak"])] {
+            for _ in 0..<12 where !(value.exists && value.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+            capture(app, "Activity — Russian large text, \(value.identifier)")
+            XCTAssertLessThanOrEqual(title.frame.maxY, value.frame.minY + 1, "\(title.frame), \(value.frame)")
+        }
+        let calendar = app.descendants(matching: .any)["activity.calendar"].firstMatch
+        for _ in 0..<12 where !(calendar.exists && calendar.frame.maxY < app.frame.height * 0.85) { app.swipeUp(velocity: .slow) }
+        capture(app, "Activity — Russian large text, calendar")
     }
 
     @MainActor func testRussianDashboard() {

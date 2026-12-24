@@ -31,6 +31,25 @@ struct ActivityDashboardView: View {
     private var now: Date { report.updatedAt }
 
     private var dateLocale: Locale { Locale(identifier: AppLanguage.current) }
+    /// Side by side, a title and its count break each other's words at accessibility sizes.
+    private var stacks: Bool { typeSize.isAccessibilitySize }
+    private var rowLayout: AnyLayout {
+        stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+    }
+    /// The calendar and the chart divide the width into seven; their figures grow no further than the seventh allows.
+    private static let largestInGrid = DynamicTypeSize.accessibility2
+
+    /// A `Label`; at accessibility sizes the symbol stands over the words, which need the whole width.
+    @ViewBuilder private func label(_ title: String, systemImage: String) -> some View {
+        if stacks {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: systemImage).accessibilityHidden(true)
+                WholeWords(title)
+            }
+        } else {
+            Label(title, systemImage: systemImage)
+        }
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -64,9 +83,9 @@ struct ActivityDashboardView: View {
                             phraseList
                         }
                     }
-                    Text("Reading words and phrase learning are counted separately. Phrase and time history starts with this update. Backups preserve recorded history.")
+                    WholeWords(AppLanguage.text("Reading words and phrase learning are counted separately. Phrase and time history starts with this update. Backups preserve recorded history."))
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
-                    Text("Time includes an open reader in the foreground and actual audio playback in the background. Reading and listening together count once.")
+                    WholeWords(AppLanguage.text("Time includes an open reader in the foreground and actual audio playback in the background. Reading and listening together count once."))
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
                 .padding(20).frame(maxWidth: 1200).frame(maxWidth: .infinity)
@@ -89,21 +108,22 @@ struct ActivityDashboardView: View {
                 ForEach(ActivityPeriod.allCases) { Text(AppLanguage.text($0.rawValue)).tag($0) }
             }.pickerStyle(.segmented).accessibilityIdentifier("activity.period")
             if preparedRequest != nil {
-                HStack {
-                    Text(AppLanguage.format("Updated: %@", report.updatedAt.formatted(.dateTime.day().month().hour().minute().locale(dateLocale))))
-                    Spacer()
-                    Text("Pull down to refresh")
+                rowLayout {
+                    WholeWords(AppLanguage.format("Updated: %@", report.updatedAt.formatted(.dateTime.day().month().hour().minute().locale(dateLocale))))
+                    if !stacks { Spacer() }
+                    WholeWords(AppLanguage.text("Pull down to refresh"))
                 }.font(.caption2).foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
                 Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
                     .accessibilityLabel("Previous period").accessibilityIdentifier("activity.previous")
                 Spacer(minLength: 4)
                 VStack(spacing: 4) {
-                    Text(periodTitle).font(.headline).multilineTextAlignment(.center)
+                    WholeWords(periodTitle).font(.headline).multilineTextAlignment(.center)
                         .accessibilityIdentifier("activity.dates")
                     if interval.contains(.now) {
-                        Text("Current period").font(.caption).foregroundStyle(Theme.textSecondary)
+                        WholeWords(AppLanguage.text("Current period")).font(.caption).foregroundStyle(Theme.textSecondary)
                     } else {
                         Button("Today") { anchor = .now }.font(.caption)
                     }
@@ -130,10 +150,10 @@ struct ActivityDashboardView: View {
                 metric("Phrases advanced", value: "\(report.phraseCount)", icon: "bubble.left.and.bubble.right", color: Theme.Answer.positiveText, subtitle: "Different phrases in this period", id: "advanced", compact: true)
                 metric("Phrases learned", value: "\(report.learned)", icon: "graduationcap", color: Theme.textPrimary, subtitle: "Reached level 4", id: "learned", compact: true)
             }
-            HStack {
-                Label("Time with books", systemImage: "clock").font(.subheadline)
-                Spacer()
-                Text(duration(report.seconds)).font(.title3.weight(.semibold)).monospacedDigit()
+            rowLayout {
+                label(AppLanguage.text("Time with books"), systemImage: "clock").font(.subheadline)
+                if !stacks { Spacer() }
+                WholeWords(duration(report.seconds)).font(.title3.weight(.semibold)).monospacedDigit()
             }.activityCard(surface).accessibilityElement(children: .combine).accessibilityIdentifier("activity.card.time")
         }
     }
@@ -154,9 +174,9 @@ struct ActivityDashboardView: View {
                     .monospacedDigit().minimumScaleFactor(0.7).lineLimit(1)
                     .accessibilityIdentifier("activity.metric.\(id)")
             }
-            Text(AppLanguage.text(title)).font(.subheadline.weight(.medium))
+            WholeWords(AppLanguage.text(title)).font(.subheadline.weight(.medium))
                 .frame(minHeight: compact ? 40 : 0, alignment: .topLeading)
-            if !compact { Text(AppLanguage.text(subtitle)).font(.caption).foregroundStyle(Theme.textSecondary) }
+            if !compact { WholeWords(AppLanguage.text(subtitle)).font(.caption).foregroundStyle(Theme.textSecondary) }
         }.frame(maxWidth: .infinity, alignment: .topLeading)
             .activityCard(surface).accessibilityElement(children: .combine)
             .accessibilityIdentifier("activity.card.\(id)")
@@ -164,8 +184,8 @@ struct ActivityDashboardView: View {
 
     private var wordChart: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(period == .day ? "Daily rhythm" : "New words by day").font(.headline)
-            Label("Reading words", systemImage: "circle.fill").font(.caption).foregroundStyle(accent)
+            WholeWords(AppLanguage.text(period == .day ? "Daily rhythm" : "New words by day")).font(.headline)
+            label(AppLanguage.text("Reading words"), systemImage: "circle.fill").font(.caption).foregroundStyle(accent)
             Chart(report.buckets) { bucket in
                 BarMark(x: .value(AppLanguage.text("Date"), bucket.start, unit: period == .day ? .hour : .day),
                         y: .value(AppLanguage.text("Words"), bucket.value))
@@ -188,16 +208,18 @@ struct ActivityDashboardView: View {
                     AxisValueLabel {
                         if let date = value.as(Date.self) {
                             Text(date, format: period == .day ? .dateTime.hour(.defaultDigits(amPM: .omitted)).locale(dateLocale)
-                                 : period == .week ? .dateTime.weekday(.abbreviated).locale(dateLocale)
+                                 : period == .week ? .dateTime.weekday(stacks ? .narrow : .abbreviated).locale(dateLocale)
                                  : .dateTime.day().locale(dateLocale))
                         }
                     }
                 }
             }
             .chartXSelection(value: $selectedDate)
+            // Seven days share the width of the screen, whatever the text size.
+            .dynamicTypeSize(...Self.largestInGrid)
             .frame(height: 210).accessibilityIdentifier("activity.chart")
             if report.words == 0 {
-                Text("No new reading words in this period. Complete a chapter to add its new words.")
+                WholeWords(AppLanguage.text("No new reading words in this period. Complete a chapter to add its new words."))
                     .font(.caption).foregroundStyle(Theme.textSecondary)
             }
         }.activityCard(surface)
@@ -205,16 +227,18 @@ struct ActivityDashboardView: View {
 
     private var phraseProgress: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Phrase progress").font(.headline)
+            WholeWords(AppLanguage.text("Phrase progress")).font(.headline)
             ForEach(2...4, id: \.self) { target in
                 let count = report.levelCounts[target, default: 0]
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(AppLanguage.format("Level %d", target)).font(.subheadline.bold()).foregroundStyle(levelColor(target))
-                        Spacer()
-                        Text(AppLanguage.format("Phrases: %d", count)).font(.subheadline).monospacedDigit()
+                    rowLayout {
+                        WholeWords(AppLanguage.format("Level %d", target)).font(.subheadline.bold()).foregroundStyle(levelColor(target))
+                            .accessibilityIdentifier("activity.level.\(target).title")
+                        if !stacks { Spacer() }
+                        WholeWords(AppLanguage.format("Phrases: %d", count)).font(.subheadline).monospacedDigit()
+                            .accessibilityIdentifier("activity.level.\(target).count")
                     }
-                    Text(AppLanguage.text(LearningLevel.title(target))).font(.caption).foregroundStyle(Theme.textSecondary)
+                    WholeWords(AppLanguage.text(LearningLevel.title(target))).font(.caption).foregroundStyle(Theme.textSecondary)
                     GeometryReader { proxy in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Theme.divider)
@@ -223,9 +247,9 @@ struct ActivityDashboardView: View {
                     }.frame(height: 6)
                 }
             }
-            Text(AppLanguage.format("Different phrases: %d · promotions: %d", report.phraseCount, report.promotions))
+            WholeWords(AppLanguage.format("Different phrases: %d · promotions: %d", report.phraseCount, report.promotions))
                 .font(.caption).foregroundStyle(Theme.textSecondary)
-            Text("Each phrase appears once, at its highest reached level. Manual changes are included.")
+            WholeWords(AppLanguage.text("Each phrase appears once, at its highest reached level. Manual changes are included."))
                 .font(.caption).foregroundStyle(Theme.textSecondary)
         }.activityCard(surface)
     }
@@ -236,13 +260,16 @@ struct ActivityDashboardView: View {
         let offset = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
         let active = report.activeDays
         return VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Consistency").font(.headline)
-                Spacer()
-                Label(AppLanguage.format("%d day streak", report.streak), systemImage: "flame.fill")
+            let heading = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            heading {
+                WholeWords(AppLanguage.text("Consistency")).font(.headline)
+                    .accessibilityIdentifier("activity.streak.title")
+                if !stacks { Spacer() }
+                label(AppLanguage.format("%d day streak", report.streak), systemImage: "flame.fill")
                     .font(.caption).foregroundStyle(.orange)
+                    .accessibilityIdentifier("activity.streak")
             }
-            Text(anchor, format: .dateTime.month(.wide).year().locale(dateLocale)).font(.subheadline).foregroundStyle(Theme.textSecondary)
+            WholeWords(anchor.formatted(.dateTime.month(.wide).year().locale(dateLocale))).font(.subheadline).foregroundStyle(Theme.textSecondary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 6) {
                 ForEach(0..<7) { index in
                     let weekday = calendar.date(byAdding: .day, value: index, to: calendar.dateInterval(of: .weekOfYear, for: month.start)!.start)!
@@ -254,7 +281,7 @@ struct ActivityDashboardView: View {
                     else {
                         let date = calendar.date(byAdding: .day, value: index - offset, to: month.start)!
                         let hasActivity = active.contains(date)
-                        Text("\(index - offset + 1)").font(.caption.monospacedDigit())
+                        Text("\(index - offset + 1)").font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.5)
                             .frame(maxWidth: .infinity).frame(height: 32)
                             .background(hasActivity ? accent.opacity(0.65) : Theme.textPrimary.opacity(date > now ? 0.03 : 0.08), in: RoundedRectangle(cornerRadius: 7))
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(calendar.isDateInToday(date) ? Theme.textPrimary : .clear, lineWidth: 1))
@@ -263,33 +290,37 @@ struct ActivityDashboardView: View {
                             .accessibilityValue(AppLanguage.text(date > now ? "Future day" : hasActivity ? "Active day" : "No activity"))
                     }
                 }
-            }.accessibilityIdentifier("activity.calendar")
-            Text("The marked days had reading, listening or phrase practice.").font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+            // Seven columns: larger digits do not fit a column and were replaced with "…".
+            .dynamicTypeSize(...Self.largestInGrid)
+            .accessibilityIdentifier("activity.calendar")
+            WholeWords(AppLanguage.text("The marked days had reading, listening or phrase practice.")).font(.caption).foregroundStyle(Theme.textSecondary)
         }.activityCard(surface)
     }
 
     private var phraseList: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("What moved forward").font(.headline)
+            WholeWords(AppLanguage.text("What moved forward")).font(.headline)
             if report.phraseCount == 0 {
-                Label("Practice phrases to see their progress here.", systemImage: "rectangle.on.rectangle")
+                label(AppLanguage.text("Practice phrases to see their progress here."), systemImage: "rectangle.on.rectangle")
                     .font(.subheadline).foregroundStyle(Theme.textSecondary).padding(.vertical, 20)
             }
             ForEach(Array(report.recentPhrases)) { record in
-                HStack(alignment: .top, spacing: 12) {
+                let row = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                row {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(record.phrase).font(.subheadline.weight(.medium))
-                        Text(record.translation).font(.caption).foregroundStyle(Theme.textSecondary)
+                        WholeWords(record.phrase).font(.subheadline.weight(.medium))
+                        WholeWords(record.translation).font(.caption).foregroundStyle(Theme.textSecondary)
                         if record.origin == "manual" { Text("Manual change").font(.caption2).foregroundStyle(Theme.textSecondary) }
                     }
-                    Spacer(minLength: 0)
+                    if !stacks { Spacer(minLength: 0) }
                     Text("\(record.fromLevel) → \(record.toLevel)").font(.caption.bold()).monospacedDigit()
                         .foregroundStyle(levelColor(record.toLevel)).padding(7)
                         .background(levelColor(record.toLevel).opacity(0.12), in: Capsule())
                 }
                 if record.id != report.recentPhrases.last?.id { Divider() }
             }
-            if report.phraseCount > 10 { Text("Showing the 10 most recent phrases").font(.caption).foregroundStyle(Theme.textSecondary) }
+            if report.phraseCount > 10 { WholeWords(AppLanguage.text("Showing the 10 most recent phrases")).font(.caption).foregroundStyle(Theme.textSecondary) }
         }.activityCard(surface)
     }
 
