@@ -7,18 +7,18 @@ deadline alone would not produce a successful release.
 
 UI tests run **only on `pull_request` events whose base branch is `main` and whose diff touches iOS inputs**.
 Simulator unit tests run when a PR or main push changes iOS inputs, Swift unit tests or
-`IosCi.cs` in the .NET release tool. Documentation/backend/tooling-only diffs skip simulator jobs entirely,
-while backend contracts and device Release compilation remain required. Explicit manual/reusable
+`IosCi.cs` in the .NET release tool. Documentation/backend/tooling-only diffs skip every macOS job,
+including device Release compilation, while backend contracts remain required. Explicit manual/reusable
 runs retain unit coverage. Missing or invalid diff data fails selection instead of disabling tests.
 
-| Event | Unit tests | UI tests | Device Release / backend |
-| --- | --- | --- | --- |
-| PR into `main`, iOS inputs changed | All | All eight shards | Required |
-| PR, docs/backend/tooling only | Not scheduled | Not scheduled | Required |
-| PR, Swift unit tests or iOS runner only | All | Not scheduled | Required |
-| Push/merge into `main`, iOS inputs changed | All | Not scheduled | Required |
-| Push/merge into `main`, docs/backend/tooling only | Not scheduled | Not scheduled | Required |
-| Manual or reusable run | All | Not scheduled | Required |
+| Event | Unit tests | UI tests | Device Release | Backend |
+| --- | --- | --- | --- | --- |
+| PR into `main`, iOS inputs changed | All | All eight shards | Required | Required |
+| PR, docs/backend/tooling only | Not scheduled | Not scheduled | Not scheduled | Required |
+| PR, Swift unit tests or iOS runner only | All | Not scheduled | Required | Required |
+| Push/merge into `main`, iOS inputs changed | All | Not scheduled | Required | Required |
+| Push/merge into `main`, docs/backend/tooling only | Not scheduled | Not scheduled | Not scheduled | Required |
+| Manual or reusable run | All | Not scheduled | Required | Required |
 
 `Select UI coverage` reads the PR event's base/head commit SHAs and compares head against their
 Git merge base. iOS inputs are `App/`, `Tests/UI/`, `.swiftpm/`, the app's Xcode project/workspace,
@@ -42,13 +42,14 @@ The `CI` workflow has independent jobs:
   architecture-bound artifact and execute the exhaustive matrix on separate macOS runners, with
   a fresh simulator for each shard and the existing 25-minute budget. The unit matrix entry still
   runs all unit cases; UI cases retain eight balanced groups.
-- **Compile iOS device Release** runs independently, with a 25-minute budget.
-- **Build and test** keeps the required-check name. Selection and Release must succeed.
-  The producer must succeed when selected and be intentionally skipped otherwise.
+- **Compile iOS device Release** runs in parallel with the test build whenever simulator unit tests are selected, with a
+  25-minute budget. Otherwise it is skipped, so a shortage of macOS runners cannot block a backend release tag.
+- **Build and test** keeps the required-check name. Selection must succeed.
+  Release and the producer must succeed when selected and be intentionally skipped otherwise.
   With UI selected, every matrix job must also succeed. With unit-only coverage selected, the
   matrix must be intentionally skipped and the producer must pass combined unit execution.
   Missing selection, a failed/skipped required producer, failed Release or failed/cancelled
-  required matrix jobs fail. A server-only diff requires both simulator jobs to be skipped.
+  required matrix jobs fail. A server-only diff requires both simulator jobs and Release to be skipped.
 - Backend checks remain independent and required for overall workflow success.
 - **Android build and tests** runs only when the diff touches `android/`, `Tests/Fixtures/` or `tools/android-strings/`
   (`run_android` from the same selection step): JUnit tests of `core` and `data`, detekt, Android lint and an unsigned
@@ -62,8 +63,9 @@ that duplicate lifecycle and artifact handoff, while overlapping boot with compi
 validation executed all 273 unit tests successfully on the reused device with zero skipped tests;
 hosted before/after wall time still needs measurement. UI-changing PRs retain the matrix path.
 
-Tagging still requires complete successful **main push CI**, including backend, selected unit tests
-and device Release compilation. UI is checked on iOS-changing PRs into main and is not repeated
+Tagging still requires complete successful **main push CI**, including backend and, when iOS
+is selected, unit tests and device Release compilation. If a selected job was cancelled for lack of a macOS runner,
+rerun the failed jobs: the tag is created after the rerun succeeds. UI is checked on iOS-changing PRs into main and is not repeated
 after merge. There is no manual tag bypass. Total wall time also depends on available runners;
 this change does not promise a tag within ten minutes. Historical successful monolithic runs were
 already around 23–25 minutes before the latest tests were added.

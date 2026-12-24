@@ -57,6 +57,29 @@ class AccountSessionTest {
         assertEquals(1, server.requestCount)
     }
 
+    @Test fun deletingTheAccountRefreshesARejectedTokenAndEndsTheSession() = runTest {
+        val fresh = credentials(server).copy(expiresAt = System.currentTimeMillis() + 900_000)
+        val store = MemoryAccountCredentialStore(fresh)
+        server.enqueue(json("{}").setResponseCode(401))
+        server.enqueue(tokens())
+        server.enqueue(json("""{"deleted":true}"""))
+        session(server, store, client).deleteAccount()
+        assertNull(store.value)
+        val requests = List(3) { server.takeRequest() }
+        assertEquals(listOf("/v1/me", "/oauth2/token", "/v1/me"), requests.map { it.path })
+        assertEquals("DELETE", requests[2].method)
+        assertEquals("Bearer new-access", requests[2].getHeader("Authorization"))
+    }
+
+    @Test fun aFailedDeletionKeepsTheSession() = runTest {
+        val fresh = credentials(server).copy(expiresAt = System.currentTimeMillis() + 900_000)
+        val store = MemoryAccountCredentialStore(fresh)
+        server.enqueue(json("{}").setResponseCode(500))
+        val error = runCatching { session(server, store, client).deleteAccount() }.exceptionOrNull()
+        assertEquals(AccountSessionError.NOT_DELETED, (error as AccountSessionException).error)
+        assertNotNull(store.value)
+    }
+
     @Test fun anyGoogleAccountSignsInWithItsGoogleSubjectAndGroups() = runTest {
         for (groups in listOf(listOf("operator"), emptyList())) {
             val store = MemoryAccountCredentialStore()

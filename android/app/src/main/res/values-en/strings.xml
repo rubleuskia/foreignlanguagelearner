@@ -344,6 +344,8 @@
     <string name="decoded_entry_exceeds_its_size_limit">Decoded entry exceeds its size limit: %1$s</string>
     <string name="default_text_size">Default text size</string>
     <string name="delete_3d7bb080">Delete “%1$s”?</string>
+    <string name="delete_account_1753c206">Delete account</string>
+    <string name="delete_account_f5842316">Delete account?</string>
     <string name="delete_d_books">Delete %1$d books?</string>
     <string name="delete_f6fdbe48">Delete</string>
     <string name="delete_from_dictionary">Delete from dictionary</string>
@@ -974,6 +976,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">The Aa button at the top: make the text larger or smaller, change the layout and turn on automatic translation.</string>
     <string name="the_account_changed_refresh_and_try_again">The account changed. Refresh and try again.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">The account changed. Refresh the exam catalog.</string>
+    <string name="the_account_was_not_deleted_please_try_again">The account was not deleted. Please try again.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">The analysis could not be saved. Your previous result is unchanged.</string>
     <string name="the_app_store_did_not_confirm_this_purchase">The App Store did not confirm this purchase.</string>
     <string name="the_app_store_is_unavailable_now_try_again_later">The App Store is unavailable now. Try again later.</string>
@@ -1190,6 +1193,7 @@
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">You have used all synchronization hours for this month. New hours start on the 1st.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">You have used today\'s questions. More tomorrow.</string>
+    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew.</string>
     <string name="your_answer">your answer</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Your answers and word levels are saved. You can continue this round later.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.</string>

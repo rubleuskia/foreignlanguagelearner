@@ -89,7 +89,7 @@ internal static partial class CiCoverage
     private static partial Regex FullRef();
 }
 
-/// <summary>Which optional CI jobs a change selects; backend contracts and the iOS device Release always run.</summary>
+/// <summary>Which optional CI jobs a change selects; backend contracts always run. The iOS device Release follows <c>RunIosTests</c>.</summary>
 internal sealed record CiSelection(bool RunUi, bool RunIosTests, bool RunAndroid);
 
 /// <summary>The parts of a GitHub Actions event payload (<c>GITHUB_EVENT_PATH</c>) that select CI coverage.</summary>

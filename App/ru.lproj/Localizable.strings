@@ -956,6 +956,10 @@
 "Sign out?" = "Выйти из аккаунта?";
 "Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again." = "У каждого аккаунта на этом устройстве свои книги, словарь, прогресс и статистика. После выхода показываются гостевые данные, а данные аккаунта остаются на устройстве до следующего входа.";
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "Данные этого аккаунта останутся на устройстве и вернутся при следующем входе. Приложение покажет гостевые данные.";
+"Delete account" = "Удалить аккаунт";
+"Delete account?" = "Удалить аккаунт?";
+"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Сам аккаунт Google останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.";
+"The account was not deleted. Please try again." = "Аккаунт не удалён. Попробуйте ещё раз.";
 "Move guest data to this account?" = "Перенести гостевые данные в этот аккаунт?";
 "Move to account" = "Перенести в аккаунт";
 "Keep with guest" = "Оставить гостю";

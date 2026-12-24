@@ -82,8 +82,34 @@ The app needs no Google client ID of its own. The pool's Google identity provide
 client described in [the operator guide](OPERATOR_CLOUD.md#google-oauth-client-for-the-operator-pool); while its
 consent screen is in Testing, every Google account that signs in must be a test user.
 
+## Deleting an account
+
+Settings → Account → **Delete account** in both apps, after a confirmation that names the consequences. The app calls `DELETE /v1/me`
+and changes nothing on the device until the server has answered; after a failure the account stays and the deletion can be repeated.
+Then it ends the session, opens the guest and removes the account's local profile (iOS also its alignment drafts).
+
+`AccountDeletion` in `ForeignLanguageLearner.PrivateCloud` deletes, in this order:
+
+1. the person's alignment jobs (`owner` = `user-{trial key}`); a worker still aligning one loses its lease and stops;
+2. every version of the files under `books/user-{trial key}/`;
+3. the person's feedback with the answers;
+4. the Cognito user, with the person's own access token. It goes last, so a failed deletion can be repeated.
+
+What stays, and why:
+
+- the used free requests and book places and the Premium limits, under the trial key (a hash of the Google identity): otherwise deleting and
+  recreating the account would give a new free trial;
+- the Premium periods and the owner of each subscription, under the same key: the store goes on charging, and signing in again returns
+  Premium. The app cannot cancel a store subscription, and the confirmation says so;
+- translation and other model requests, for at most a day (table TTL); point-in-time backups of `Feedback`, for at most 35 days;
+- files a worker or an upload finishes writing during the deletion: the bucket's lifecycle removes them in at most 60 days.
+
+Deleting the jobs also resets the count of alignment hours used this month. That is accepted: an attempt costs the person all their books.
+Members of the `operator` group do not see the button and get `409 OPERATOR_ACCOUNT`: they own the shared library's jobs. Remove the
+account from the group first. The route belongs to the `OperatorAlignment` stack, whose Lambda reaches the files.
+
 ## Not done yet
 
 - Sign in with Apple (needs a paid Apple Developer team) and the App Store rule that requires it next to Google.
 - Server-side accounts and sync: data stays on the device; a profile is not backed up or synced anywhere.
-- Deleting an account's local data from the device (besides deleting the app).
+- Deleting only the local data of an account on iOS, keeping the account (Android has it).

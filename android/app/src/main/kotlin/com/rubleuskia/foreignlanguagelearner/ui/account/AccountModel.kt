@@ -43,6 +43,7 @@ fun interface CatalogActivity {
  * the UI to rebuild itself on the new profile's services. Every action that changes the account is refused with a
  * message while the catalog is busy ([CatalogActivity]).
  */
+@Suppress("TooManyFunctions")
 class AccountModel(
     private val gateway: AccountGateway,
     private val profiles: ProfileScopes,
@@ -227,6 +228,29 @@ class AccountModel(
             val previous = profile
             endCloudSession()
             switchProfile(AccountProfile.guest, moveGuest = false, deleteProfile = previous.id)
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
+    }
+
+    fun deleteAccount() {
+        scope.launch { deleteAccountNow() }
+    }
+
+    /**
+     * Deletes the account on the server, then everything it kept on this device, and opens the guest. Nothing changes on
+     * this device until the server has confirmed.
+     */
+    suspend fun deleteAccountNow() {
+        if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
+        _state.update { it.copy(busy = true, message = null) }
+        try {
+            val deleted = profile
+            gateway.deleteAccount()
+            switchProfile(AccountProfile.guest, moveGuest = false, deleteProfile = deleted.id)
+        } catch (error: AccountSessionException) {
+            Log.e(TAG, "Account deletion failed: ${error.error}")
+            setMessage(error)
         } finally {
             _state.update { it.copy(busy = false) }
         }

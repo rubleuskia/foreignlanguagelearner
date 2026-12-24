@@ -182,6 +182,23 @@ internal sealed class FeedbackRepository(IAmazonDynamoDB client, string table)
         return new FeedbackList { Items = records.OrderByDescending(record => record.CreatedAt).Select(record => record.View()).ToArray() };
     }
 
+    /// <summary>Deletes every message of a person with its answer, and the record of the waiting ones.</summary>
+    public async Task DeleteAll(string owner, CancellationToken cancellation)
+    {
+        DynamoItem? cursor = null;
+        do
+        {
+            var page = await client.QueryAsync(new QueryRequest
+            {
+                TableName = table, ConsistentRead = true, KeyConditionExpression = "#owner = :owner", ProjectionExpression = "id", ExclusiveStartKey = cursor,
+                ExpressionAttributeNames = new() { ["#owner"] = "owner" }, ExpressionAttributeValues = new() { [":owner"] = S(owner) },
+            }, cancellation);
+            foreach (var item in page.Items ?? [])
+                await client.DeleteItemAsync(new DeleteItemRequest { TableName = table, Key = Key(owner, item["id"].S) }, cancellation);
+            cursor = page.LastEvaluatedKey;
+        } while (cursor is { Count: > 0 });
+    }
+
     private async Task<FeedbackRecord?> Get(string owner, string id, CancellationToken cancellation)
     {
         var result = await client.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = Key(owner, id) }, cancellation);

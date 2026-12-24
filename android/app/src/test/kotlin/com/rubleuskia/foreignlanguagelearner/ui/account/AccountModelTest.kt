@@ -386,6 +386,30 @@ class AccountModelTest {
     }
 
     @Test
+    fun deletingTheAccountRemovesItsLocalDataAfterTheServerConfirmed() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        gateway.deletionFailure = AccountSessionException(AccountSessionError.NOT_DELETED)
+
+        model.deleteAccountNow()
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertTrue(storage.filesRoot(account.id).exists())
+        assertEquals(AccountSessionError.NOT_DELETED.userMessage, model.state.value.message)
+
+        gateway.deletionFailure = null
+        model.deleteAccountNow()
+        advanceUntilIdle()
+        assertEquals(AccountProfile.guest, model.profile)
+        assertFalse(storage.filesRoot(account.id).exists())
+        assertNull(settings.activeProfile.first())
+        assertNull(model.state.value.message)
+    }
+
+    @Test
     fun displayNameAndInitialsFallBackToTheEmail() {
         assertEquals("Anna B", account.displayName)
         assertEquals("AB", account.initials)
@@ -400,6 +424,7 @@ class AccountModelTest {
         var identity: GoogleIdentity? = null
         var failure: Exception? = null
         var signOutFailure: Exception? = null
+        var deletionFailure: Exception? = null
         var stored: AccountCredentials? = null
         var hold: CompletableDeferred<Unit>? = null
         var signInStarted = false
@@ -411,6 +436,11 @@ class AccountModelTest {
             hold?.await()
             failure?.let { throw it }
             return checkNotNull(identity) { "No identity scripted" }
+        }
+
+        override suspend fun deleteAccount() {
+            deletionFailure?.let { throw it }
+            stored = null
         }
 
         override suspend fun signOut() {

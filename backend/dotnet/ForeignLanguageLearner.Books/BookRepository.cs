@@ -25,6 +25,12 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     /// <summary>The partition of one person's own alignments.</summary>
     public static string OwnerOf(string person) => PersonPrefix + person;
     public static bool IsOwner(string? owner) => owner == Owner || owner?.StartsWith(PersonPrefix, StringComparison.Ordinal) == true;
+    /// <summary>
+    /// Whether a queue pointer needs no worker: its job ended, or a person's job is gone because the account was deleted. A missing
+    /// shared job stays an error.
+    /// </summary>
+    public static bool IsSettled(string owner, BookJob? job) =>
+        job?.Status.IsTerminal() ?? owner.StartsWith(PersonPrefix, StringComparison.Ordinal);
     /// <summary>Largest uploaded input ZIP: the size the API signs for a client upload.</summary>
     public const long ArchiveLimit = 100_000_000;
 
@@ -110,6 +116,27 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
             request.ExclusiveStartKey = page.LastEvaluatedKey;
         } while (request.ExclusiveStartKey is { Count: > 0 });
         return new AlignmentUsage(created, seconds, running);
+    }
+
+    /// <summary>
+    /// Deletes every job of one person. A worker still aligning one of them loses its lease at the next heartbeat or status change
+    /// and stops.
+    /// </summary>
+    public async Task DeleteAll(string owner, CancellationToken cancellation)
+    {
+        if (!owner.StartsWith(PersonPrefix, StringComparison.Ordinal)) throw new ArgumentException("Only a person's jobs can be deleted", nameof(owner));
+        var request = new QueryRequest
+        {
+            TableName = table, ConsistentRead = true, KeyConditionExpression = "#owner=:owner", ProjectionExpression = "#owner, job_id",
+            ExpressionAttributeNames = new() { ["#owner"] = "owner" }, ExpressionAttributeValues = new() { [":owner"] = S(owner) },
+        };
+        do
+        {
+            var page = await dynamo.QueryAsync(request, cancellation);
+            foreach (var item in page.Items ?? [])
+                await dynamo.DeleteItemAsync(new DeleteItemRequest { TableName = table, Key = Key(owner, item["job_id"].S) }, cancellation);
+            request.ExclusiveStartKey = page.LastEvaluatedKey;
+        } while (request.ExclusiveStartKey is { Count: > 0 });
     }
 
     public async Task<BookJobRows> Page(string owner, string? cursor, CancellationToken cancellation)
@@ -424,6 +451,8 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     }
 
     public static bool IsHash(string id) => Hash().IsMatch(id);
+    /// <summary>The prefix of every upload and result of one owner in the artifact bucket.</summary>
+    public static string FilesPrefix(string owner) => $"books/{owner}/";
     public static string InputKey(string owner, string jobId) => $"books/{owner}/{jobId}/input.zip";
     public static string InputKey(BookJob job) => InputKey(job.Owner, job.JobId);
 
