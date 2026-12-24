@@ -204,4 +204,25 @@ class BookImportServiceTest {
             names.sortedWith { l, r -> BookImportService.naturalCompare(l, r) },
         )
     }
+
+    /** R3-AND1-09: the staged copy is named by its identifier, which the user has never seen. */
+    @Test fun aDamagedRecordingIsNamedAsTheUserKnowsIt() = runTest {
+        val damaged = "not-media".toByteArray()
+        suspend fun failure(action: suspend () -> Unit) = runCatching { action() }.exceptionOrNull()?.message
+        val file = File(folder.root, "badaudio.mp3").apply { writeBytes(damaged) }
+        assertEquals(
+            "Audio cannot be played: badaudio.mp3",
+            failure { service.previewFiles(ImportSource.of(file), null) },
+        )
+        assertEquals(
+            "Audio cannot be played: Chapter 1.mp3",
+            failure { service.previewArchive(archive("raw.zip", mapOf("Chapter 1.mp3" to damaged))) },
+        )
+        val media = MediaImportService(paths, FakeMediaProbe())
+        val subtitles = File(folder.root, "text.srt").apply { writeText("1\n00:00:00,000 --> 00:00:01,000\nKot.\n") }
+        assertEquals(
+            "Audio cannot be played: badaudio.mp3",
+            failure { media.importFiles(ImportSource.of(file), ImportSource.of(subtitles)) },
+        )
+    }
 }

@@ -12,11 +12,11 @@ import java.io.FileOutputStream
 
 /** One second per kilobyte of "audio"; a file that starts with `video` also carries video. */
 class FakeMediaProbe : MediaProbe {
-    override suspend fun probe(file: File): MediaInfo {
+    override suspend fun probe(file: File, name: String): MediaInfo {
         val bytes = file.readBytes()
         if (bytes.isEmpty() || bytes.decodeToString().startsWith("not-media")) {
             throw com.rubleuskia.foreignlanguagelearner.core.book.BookImportException(
-                "Audio cannot be played: ${file.name}",
+                "Audio cannot be played: $name",
             )
         }
         return MediaInfo(

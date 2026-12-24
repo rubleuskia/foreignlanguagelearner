@@ -35,7 +35,10 @@ class MemoryProfile(root: File) : ProfileComponent, ProfileEntryPoint, Generated
         AccountProfile.GUEST_ID,
     )
     private val probe = object : MediaProbe {
-        override suspend fun probe(file: File): MediaInfo = MediaInfo(MINUTE, hasAudio = true, hasVideo = false)
+        override suspend fun probe(
+            file: File,
+            name: String,
+        ): MediaInfo = MediaInfo(MINUTE, hasAudio = true, hasVideo = false)
     }
     private val settings by lazy {
         ProfileSettings(PreferenceDataStoreFactory.create { File(root, "ProfileDefaults.preferences_pb") })
