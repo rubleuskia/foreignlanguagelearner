@@ -20,19 +20,27 @@ struct ReaderLayoutView: View {
     /// The selection dock lies over the offer to follow the audio, so the offer waits until the dock closes.
     var followCovered = false
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
+    /// Until the text is laid out there is nothing to offer.
+    @State private var audioOnScreen = true
 
     var body: some View {
         content.onChange(of: layout) { _, _ in reader.onSelectionChange?(nil) }
     }
 
+    private var scrollingText: TranscriptTextView {
+        var text = reader
+        text.onAudioOnScreenChanged = { audioOnScreen = $0 }
+        return text
+    }
+
     @ViewBuilder private var content: some View {
         if layout == ReaderTextLayout.vertical.rawValue {
             VStack(spacing: 0) {
-                reader
+                scrollingText
                 if let onFollowAudio, reader.document.segments.contains(where: { $0.start != nil }) {
                     // The hidden copy keeps the room, so the text does not move when the offer appears.
                     FollowAudioButton {}.hidden().overlay {
-                        if !reader.following, !followCovered { FollowAudioButton(action: onFollowAudio) }
+                        if !reader.following, !followCovered, !audioOnScreen { FollowAudioButton(action: onFollowAudio) }
                     }
                     .frame(minHeight: 44)
                 }
