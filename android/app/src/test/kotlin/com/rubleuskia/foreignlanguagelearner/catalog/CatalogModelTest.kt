@@ -7,7 +7,10 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -29,6 +32,7 @@ import java.time.Instant
 class CatalogModelTest {
     @get:Rule val folder = TemporaryFolder()
     private val date = Instant.ofEpochSecond(1_800_000_000)
+    private val profile = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val imported = ArrayList<Pair<String, String>>()
     private val importer = CatalogImporting { archive, book -> imported += book.id to archive.readText() }
 
@@ -41,7 +45,7 @@ class CatalogModelTest {
         cache: CatalogCache = CatalogCache(folder.root),
         access: Boolean = true,
         now: Instant = date,
-    ) = CatalogModel(browser, cache, importer, folder.root, { access }) { now }
+    ) = CatalogModel(browser, cache, importer, folder.root, profile, { access }) { now }
 
     private suspend fun CatalogModel.ids(): List<String> = state.value.books.map { it.id }
 
@@ -190,7 +194,7 @@ class CatalogModelTest {
             alignmentJob("job-lalka", "succeeded", 100),
         )
         val model = model(browser)
-        model.start(catalogBook("lalka"))
+        model.start(catalogBook("lalka")).join()
         assertEquals(listOf("lalka"), browser.started)
         assertEquals("queued", model.state.value.pending["lalka"]?.job?.status)
         val file = File(folder.root, "catalog-imports.json")
@@ -205,7 +209,7 @@ class CatalogModelTest {
         // A terminal job is not asked again, and the download does not repeat.
         model.poll()
         assertEquals(1, imported.size)
-        assertFalse(model.busy.value)
+        assertFalse(model.busy)
     }
 
     @Test fun usedUpCatalogPlacesOpenTheLimitsInsteadOfAnError() = runBlocking {
@@ -216,14 +220,14 @@ class CatalogModelTest {
             ) = throw LibraryLimitException(LibraryLimit.SIGN_IN_REQUIRED)
         }
         val model = model(full)
-        model.start(catalogBook("lalka"))
+        model.start(catalogBook("lalka")).join()
         assertEquals(LibraryLimit.CATALOG_BOOKS, model.state.value.limit)
         assertNull(model.state.value.error)
         model.dismissLimit()
         assertNull(model.state.value.limit)
         model.download(
             CatalogBook.ready(LibraryBook(id = "ready", title = "Ready", language = "pl", bytes = 1, sha256 = "a")),
-        )
+        ).join()
         assertEquals(LibraryLimit.SIGN_IN_REQUIRED, model.state.value.limit)
         assertTrue(model.state.value.downloading.isEmpty())
     }
@@ -241,18 +245,18 @@ class CatalogModelTest {
         browser.statuses["restored"] = mutableListOf(alignmentJob("job-restored", "succeeded", 100))
         browser.statuses["mine"] = mutableListOf(alignmentJob("job-mine", "queued"), alignmentJob("job-mine", "succeeded", 100))
         val first = model(browser)
-        first.start(catalogBook("restored"))
+        first.start(catalogBook("restored")).join()
         // A new process: the pending import comes back from catalog-imports.json, but not the automatic download.
         val second = model(browser)
         assertEquals(setOf("restored"), second.state.value.pending.keys)
-        second.start(catalogBook("mine"))
+        second.start(catalogBook("mine")).join()
         second.suspendAutomaticDownloads()
         second.poll()
         assertEquals("succeeded", second.state.value.pending["restored"]?.job?.status)
         assertEquals("succeeded", second.state.value.pending["mine"]?.job?.status)
         assertTrue(imported.isEmpty())
         // The explicit download still works and clears nothing else.
-        second.download(catalogBook("mine"))
+        second.download(catalogBook("mine")).join()
         assertEquals(listOf("mine" to "job-mine"), imported)
     }
 
@@ -266,14 +270,35 @@ class CatalogModelTest {
             }
         }
         val model = model(slow)
-        val job = launch(Dispatchers.IO) { model.download(CatalogBook.ready(ready)) }
+        val job = model.download(CatalogBook.ready(ready))
         gate.waitUntilEntered()
-        assertTrue(model.busy.value)
+        assertTrue(model.busy)
         assertEquals(setOf("ready"), model.state.value.downloading)
         gate.release()
         job.join()
-        assertFalse(model.busy.value)
+        assertFalse(model.busy)
         assertEquals(listOf("ready" to "ready"), imported)
+    }
+
+    /** R4-AND1-02: the poll ends with the app in the background; the book it is downloading does not. */
+    @Test fun aDownloadOutlivesThePollThatStartedIt() = runBlocking {
+        val gate = Gate()
+        val browser = FakeBrowser(directory = folder.root)
+        browser.statuses["lalka"] = mutableListOf(alignmentJob("job-lalka", "queued"), alignmentJob("job-lalka", "succeeded", 100))
+        val slow = object : CatalogBrowsing by browser {
+            override suspend fun downloadResult(jobId: String): File {
+                gate.enter()
+                return browser.downloadResult(jobId)
+            }
+        }
+        val model = model(slow)
+        model.start(catalogBook("lalka")).join()
+        val poll = launch(Dispatchers.IO) { model.poll() }
+        gate.waitUntilEntered()
+        poll.cancelAndJoin()
+        gate.release()
+        withTimeout(5_000) { model.state.first { it.downloading.isEmpty() } }
+        assertEquals(listOf("lalka" to "job-lalka"), imported)
     }
 
     @Test fun detailIsFetchedOnceAndKeptForTheSession() = runBlocking {

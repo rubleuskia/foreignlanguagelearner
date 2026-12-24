@@ -43,12 +43,13 @@ object AccountModule {
     fun accountPresence(profiles: ProfileScopeManager): AccountPresence =
         AccountPresence { profiles.active.value?.profile?.isGuest == false }
 
-    /** The active profile's `CatalogModel.busy`; no profile open means nothing is downloading. */
+    /** A book on its way into the active profile from the catalog or the built-in library; no profile, no books. */
     @Provides
     @Singleton
     fun catalogActivity(profiles: ProfileScopeManager): CatalogActivity = CatalogActivity {
         profiles.active.value
-            ?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java).catalog().busy.value }
+            ?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java) }
+            ?.let { it.catalog().busy || it.builtinDownloads().busy }
             ?: false
     }
 

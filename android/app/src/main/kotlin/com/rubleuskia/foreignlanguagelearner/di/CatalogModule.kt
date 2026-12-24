@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
+import com.rubleuskia.foreignlanguagelearner.catalog.BuiltinDownloads
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowser
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowsing
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
@@ -71,6 +72,7 @@ object CatalogProfileModule {
         browser: CatalogBrowsing,
         premium: PremiumBackend,
         importer: LibraryBookImporter,
+        scope: CoroutineScope,
     ): CatalogModel = CatalogModel(
         browser = browser,
         cache = CatalogCache(File(storage.cachesRoot(profile.id), CatalogCache.DIRECTORY_NAME)),
@@ -84,7 +86,28 @@ object CatalogProfileModule {
             )
         },
         directory = File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
+        scope = scope,
         catalogAccess = { premium.account() != null },
+    )
+
+    @Provides
+    @ProfileScoped
+    fun builtinDownloads(
+        scope: CoroutineScope,
+        library: BuiltinLibraryService,
+        importer: LibraryBookImporter,
+    ): BuiltinDownloads = BuiltinDownloads(
+        scope = scope,
+        fetch = library::download,
+        add = { archive, book ->
+            importer.importPackage(
+                archive = archive,
+                bookID = book.id,
+                title = book.title,
+                language = book.language,
+                coverName = book.metadata.coverName,
+            ).item
+        },
     )
 
     @Provides
@@ -109,6 +132,8 @@ object CatalogProfileModule {
 @InstallIn(ProfileComponent::class)
 interface CatalogEntryPoint {
     fun catalog(): CatalogModel
+
+    fun builtinDownloads(): BuiltinDownloads
 
     fun cloudAlignment(): CloudAlignmentModel
 
