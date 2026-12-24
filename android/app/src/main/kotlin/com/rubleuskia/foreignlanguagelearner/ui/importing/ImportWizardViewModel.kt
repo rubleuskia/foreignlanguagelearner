@@ -106,6 +106,9 @@ data class ImportWizardUiState(
             BookResourceAction.SYNCHRONIZATION -> update?.tracks?.any { it.subtitleFilename != null } == true
         }
 
+    /** Adding the first text or audio changes nothing else; synchronization always sets conditions for the files. */
+    val warnsAboutBook: Boolean get() = replacing || action == BookResourceAction.SYNCHRONIZATION
+
     val synchronization: BookSynchronizationState?
         get() = tracks.takeIf { it.isNotEmpty() }?.let { tracks ->
             BookSynchronizationState.resolve(

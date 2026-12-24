@@ -25,6 +25,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
@@ -172,6 +173,22 @@ class ImportWizardScreenTest {
         }
         assertEquals(null, wizard.state.value.error)
         compose.onNodeWithText("Book updated").assertExists()
+    }
+
+    /** R3-AND1-12: a book without audio has nothing to replace. */
+    @Test
+    fun addingTheFirstAudioDoesNotSpeakOfAReplacement() {
+        val book = textBook()
+        showWizard(Route.ImportWizard(itemID = book.id.toString(), action = "audio"))
+        await("import.check")
+        val warning = compose.activity.getString(R.string.this_replaces_the_entire_audio_track_set_book_text_and)
+        compose.onNodeWithText(warning).assertDoesNotExist()
+        val audio = folder.newFile("one.mp3").apply { writeBytes(ByteArray(AUDIO_BYTES) { 1 }) }
+        wizard.pickAudio(compose.activity.contentResolver, Uri.fromFile(audio))
+        compose.onNodeWithTag("import.check").performScrollTo().performClick()
+        await("import.commit")
+        compose.onNodeWithText("Replace and save").assertDoesNotExist()
+        compose.onNodeWithText("Save changes").assertExists()
     }
 
     @Test
