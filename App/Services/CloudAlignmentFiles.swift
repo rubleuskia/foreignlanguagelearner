@@ -42,11 +42,11 @@ enum CloudAlignmentFiles {
                 }
             }
             if ext == "epub" {
-                let archive = try Archive(url: target, accessMode: .read)
+                guard let archive = try? ArchiveReading.open(target) else { throw invalid("Invalid EPUB file.") }
                 guard Array(archive).count <= 5000, archive.reduce(UInt64(0), { $0 + $1.uncompressedSize }) <= 200_000_000,
                       let entry = archive["mimetype"], entry.uncompressedSize < 100 else { throw invalid("Invalid EPUB file.") }
                 var mime = Data()
-                _ = try archive.extract(entry) { mime.append($0) }
+                try ArchiveReading.extract(entry, from: archive) { mime.append($0) }
                 guard String(data: mime, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) == "application/epub+zip" else {
                     throw invalid("Invalid EPUB file.")
                 }

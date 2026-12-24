@@ -350,6 +350,7 @@
 "Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Sign in to your account in Settings to open the whole catalog: 3 books are free.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "This book is not ready yet. Refresh the catalog and choose another one.";
 "Audio and text" = "Audio and text";
+"Part length: %d min" = "Part length: %d min";
 "Choose the recording and the text of one book. We synchronize them, so the text follows the voice." = "Choose the recording and the text of one book. We synchronize them, so the text follows the voice.";
 "Only one of them" = "Only one of them";
 "Manifest track order cannot be changed because it may carry text mappings." = "Manifest track order cannot be changed because it may carry text mappings.";

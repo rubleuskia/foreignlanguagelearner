@@ -11,7 +11,9 @@ import SwiftData
             OnboardingPreferences.reset()
             UserDefaults.standard.set(true, forKey: OnboardingPreferences.enabledKey)
         }
-        for kind in ["Text", "Audio", "Combined"] {
+        // Enough books for the heading of the shelf to be pinned over them.
+        let more = ProcessInfo.processInfo.arguments.contains("--long-shelf-fixture") ? Array(repeating: "Text", count: 5) : []
+        for kind in more + ["Text", "Audio", "Combined"] {
             let id = UUID(), directory = MediaImportService.directory(for: id)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let text = "A new day begins. " + String(repeating: "Anna reads a short story and saves a new word.\n\n", count: 80)
@@ -24,7 +26,9 @@ import SwiftData
                 do { let audio = try AVAudioFile(forWriting: directory.appending(path: "audio.wav"), settings: format.settings); try audio.write(from: buffer) }
                 tracks = [.init(id: "fixture", title: "Chapter", mediaFilename: "audio.wav", duration: 2)]
             }
-            let item = LearningItem(id: id, title: "\(kind) example", mediaKind: kind == "Text" ? "text" : "audio", mediaFilename: "",
+            let polish = ProcessInfo.processInfo.arguments.contains("--polish-titles-fixture")
+            let title = polish ? ["Text": "Łąka o świcie", "Audio": "Lalka", "Combined": "Żaba i księżyc"][kind]! : "\(kind) example"
+            let item = LearningItem(id: id, title: title, mediaKind: kind == "Text" ? "text" : "audio", mediaFilename: "",
                 transcriptFilename: kind == "Audio" ? "" : "text.txt", duration: kind == "Text" ? 0 : 2,
                 segments: kind == "Text" ? [.init(start: nil, end: nil, text: text)] : [], sourceLanguageCode: "en", tracks: tracks)
             item.readingVocabularyMigrationVersion = 1

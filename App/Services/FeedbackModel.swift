@@ -29,6 +29,8 @@ final class FeedbackModel {
     private let client: SyncReport.Client
     /// The last draft that may have reached the server: the same text goes out again under the same identifier.
     private var draft: FeedbackDraft?
+    /// Messages the server took from this screen, to recognise a list that was made before the last of them.
+    private var sentCount = 0
 
     init(backend: FeedbackBackend = .live, client: SyncReport.Client = SyncReport.currentClient()) {
         self.backend = backend; self.client = client
@@ -42,7 +44,14 @@ final class FeedbackModel {
     func load() async {
         guard signedIn else { list = nil; return }
         loading = true; message = nil; defer { loading = false }
-        do { list = try await backend.list() }
+        do {
+            var answer: FeedbackList, known: Int
+            repeat {
+                known = sentCount
+                answer = try await backend.list()
+            } while known != sentCount
+            list = answer
+        }
         catch where error.isCancellation { }
         catch { message = AppLanguage.text(error.localizedDescription) }
     }
@@ -56,7 +65,7 @@ final class FeedbackModel {
         sending = true; message = nil; defer { sending = false }
         do {
             let sent = try await backend.send(draft)
-            self.draft = nil; text = ""
+            self.draft = nil; text = ""; sentCount += 1
             if list != nil { list?.items.removeAll { $0.id == sent.id }; list?.items.insert(sent, at: 0) }
             else { await load() }
         } catch FeedbackError.limitReached {

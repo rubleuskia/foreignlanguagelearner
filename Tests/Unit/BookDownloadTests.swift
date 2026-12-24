@@ -194,3 +194,17 @@ final class BookDownloadTests: XCTestCase {
         func finish() { release?.resume(); release = nil }
     }
 }
+
+/// R3-IOS1-04: a book of 46 MB stayed in the temporary directory after the app was closed during its import.
+final class AbandonedDownloadTests: XCTestCase {
+    func testOnlyDownloadsAreRemoved() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for name in ["book-download-\(UUID()).zip", "CFNetworkDownload_nUloCh.tmp", "notes.zip", "backup-import-example.json"] {
+            try Data("x".utf8).write(to: directory.appending(path: name))
+        }
+        BookDownloadService.removeAbandonedDownloads(in: directory)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted(), ["backup-import-example.json", "notes.zip"])
+    }
+}

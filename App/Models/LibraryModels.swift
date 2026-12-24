@@ -225,6 +225,7 @@ struct TranscriptDocument: Sendable {
     var sourceLanguageCode: String = "pl"
     var tracks: [LearningTrack] = []
     var lastTrackID: String? = nil
+    /// When the book was last opened for reading or played. Backups of both platforms carry it under this name.
     var lastPlayedAt: Date? = nil
 
     init(id: UUID, title: String, mediaKind: String, mediaFilename: String,

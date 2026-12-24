@@ -15,10 +15,10 @@ struct BookTimeline: Equatable, Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .noTracks: "A book must contain at least one track."
-            case .invalidDuration(let id): "Track \(id) has an invalid duration."
-            case .invalidTotal: "The combined book duration is invalid."
-            case .invalidTime: "Playback time must be finite."
+            case .noTracks: AppLanguage.text("A book must contain at least one track.")
+            case .invalidDuration(let id): AppLanguage.format("Track %@ has an invalid duration.", id)
+            case .invalidTotal: AppLanguage.text("The combined book duration is invalid.")
+            case .invalidTime: AppLanguage.text("Playback time must be finite.")
             }
         }
     }

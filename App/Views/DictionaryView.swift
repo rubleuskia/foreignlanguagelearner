@@ -28,13 +28,9 @@ struct DictionaryView: View {
         SourceLanguage.filterGroups(bookCodes: books.map(\.sourceLanguageCode), entryCodes: allEntries.map(\.sourceLanguageCode))
     }
     private var visibleEntries: [DictionaryEntry] {
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = SearchQuery(search)
         return entries.filter { entry in
-            guard filter.includes(entry) else { return false }
-            guard !query.isEmpty else { return true }
-            return entry.text.localizedCaseInsensitiveContains(query)
-                || (entry.translationText?.localizedCaseInsensitiveContains(query) ?? false)
-                || (entry.userNote?.localizedCaseInsensitiveContains(query) ?? false)
+            filter.includes(entry) && [entry.text, entry.translationText, entry.userNote].contains { $0.map(query.matches) ?? false }
         }
     }
     /// Books in order of their latest saved phrase.
@@ -88,7 +84,7 @@ struct DictionaryView: View {
                         .listRowBackground(Color.clear)
                     }
                     if visibleEntries.isEmpty {
-                        Text(AppLanguage.text(search.isEmpty ? filter.emptyMessage : "Nothing found"))
+                        Text(AppLanguage.text(SearchQuery(search).isEmpty ? filter.emptyMessage : "Nothing found"))
                             .foregroundStyle(Theme.textSecondary)
                             .accessibilityIdentifier("dictionary.empty-filter")
                             .listRowBackground(Color.clear)
@@ -116,6 +112,7 @@ struct DictionaryView: View {
         .background(NativeDesign.page)
         .interfaceTitle("Dictionary")
         .searchable(text: $search, prompt: Text(AppLanguage.text("Phrase or translation")))
+        .autocorrectionDisabled()
         .navigationDestination(for: DictionaryEntry.self) { DictionaryEntryPage(entry: $0) }
         .task { activeLanguage = SourceLanguage.resolvedActive(activeLanguage, available: languages) }
         .onChange(of: languages.map(\.code)) { _, _ in
@@ -522,6 +519,7 @@ struct DictionaryImportPreviewView: View {
     var body: some View {
         NavigationStack {
             Form { Group {
+                FormHeading("Import Preview")
                 Section("Mode") {
                     Text(AppLanguage.text(preview.mode.rawValue))
                     if preview.mode == .restore {
@@ -558,7 +556,6 @@ struct DictionaryImportPreviewView: View {
                 if preview.conflicts > 0 { Text("Conflicting local translations and entry identities will be kept unchanged.").foregroundStyle(Theme.textSecondary) }
             }.themeRows() }
             .nativeForm()
-            .navigationTitle("Import Preview")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Apply") { apply() } }

@@ -65,10 +65,7 @@ struct BuiltinLibraryView: View {
         .listStyle(.plain).scrollContentBackground(.hidden)
         .background(Theme.background)
         .navigationDestination(item: $openingBook) { BookDetailView(item: $0) }
-        .navigationDestination(item: $openingReader) { item in
-            if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
-            else { BookReaderView(item: item).id(item.resourceRevision) }
-        }
+        .navigationDestination(item: $openingReader) { BookReadingView(item: $0) }
         .interfaceTitle("Built-in library")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await reload() } }.disabled(loading || selected != nil) }

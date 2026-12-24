@@ -134,8 +134,9 @@ private struct BookLibraryShelfContent: View {
     private var stacks: Bool { typeSize.isAccessibilitySize }
 
     private var filtered: [LearningItem] {
+        let query = SearchQuery(search)
         let values = items.filter { item in
-            guard search.isEmpty || item.title.localizedStandardContains(search) else { return false }
+            guard query.matches(item.title) else { return false }
             let completed = item.isBookCompleted || item.readingProgress >= 1
             let started = item.hasReadingCompletion || item.lastPosition > 0 || item.readingCharacterOffset > 0
                 || item.lastPlayedAt != nil || item.tracks.contains { $0.lastPosition > 0 }
@@ -168,7 +169,10 @@ private struct BookLibraryShelfContent: View {
             Section {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.textSecondary)
-                    TextField("Search library", text: $search).accessibilityIdentifier("library.search")
+                    TextField("Search library", text: $search)
+                        // The keyboard knows the words of the phone's language, not Polish titles: "lalka " became "Llama ".
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("library.search")
                 }
                 .padding(12)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
@@ -188,7 +192,7 @@ private struct BookLibraryShelfContent: View {
                 }.accessibilityIdentifier("library.filter")
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
 
-            if search.isEmpty, filter != 2, let recent {
+            if SearchQuery(search).isEmpty, filter != 2, let recent {
                 Section { continueReading(recent) }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
@@ -228,7 +232,14 @@ private struct BookLibraryShelfContent: View {
                     pendingDeletion = offsets.map { filtered[$0] }
                 }
                 if filtered.isEmpty { Text("No matching books").foregroundStyle(Theme.textSecondary) }
-            } header: { if !stacks { shelfHeading } }
+            } header: {
+                if !stacks {
+                    // The rows scroll under the pinned heading, so it covers them from edge to edge.
+                    shelfHeading.scenePadding(.horizontal).padding(.vertical, 8)
+                        .background(BookLibraryDesign.background)
+                        .listRowInsets(EdgeInsets())
+                }
+            }
                 .listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
@@ -479,8 +490,7 @@ struct BookDetailView: View {
             }
         }
         .navigationDestination(isPresented: $reading) {
-            if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
-            else { BookReaderView(item: item).id(item.resourceRevision) }
+            BookReadingView(item: item)
         }
         .alert("Book", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }
