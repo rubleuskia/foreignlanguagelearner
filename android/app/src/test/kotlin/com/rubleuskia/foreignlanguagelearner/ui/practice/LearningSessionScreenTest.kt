@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -63,7 +64,7 @@ class LearningSessionScreenTest {
 
     private fun createTempFolder() = kotlin.io.path.createTempDirectory("practice").toFile()
 
-    private fun show(viewModel: LearningSessionViewModel) {
+    private fun show(viewModel: LearningSessionViewModel, editAudio: () -> Unit = {}) {
         val actions = LearningSessionActions(
             setSelection = viewModel::setSelection,
             setIncludeResting = viewModel::setIncludeResting,
@@ -78,6 +79,8 @@ class LearningSessionScreenTest {
             requestLeave = viewModel::requestLeave,
             cancelLeave = viewModel::cancelLeave,
             clearError = viewModel::clearError,
+            toggleAudio = viewModel::toggleAudio,
+            editAudio = editAudio,
         )
         compose.setContent {
             ForeignLanguageLearnerTheme {
@@ -144,6 +147,32 @@ class LearningSessionScreenTest {
         awaitTag("learn.completion.summary")
         compose.onNodeWithTag("learn.completion.summary").assertTextEquals("1 of 2 remembered on the first try")
         compose.onNodeWithTag("learn.finish").assertIsDisplayed()
+    }
+
+    /** `learn.edit-audio` on a revealed card opens the boundary editor after the card's clip stops (PAR-17). */
+    @Test
+    fun theRevealedCardOffersTheAudioBoundaryEditor() {
+        val audio = RecordingPracticeAudio()
+        val viewModel = LearningSessionViewModel(services, audio, null, now = { now })
+        var edits = 0
+        show(viewModel) {
+            viewModel.stopAudio()
+            edits += 1
+        }
+        awaitTag("learn.start")
+        compose.onNodeWithTag("learn.start").performClick()
+        awaitTag("learn.check")
+        compose.onAllNodesWithTagCount("learn.edit-audio").let { assertEquals(0, it) }
+        compose.onNodeWithTag("learn.check").performClick()
+        awaitTag("learn.play-audio")
+        compose.onNodeWithTag("learn.play-audio").performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { audio.played.size == 1 }
+        awaitTag("learn.edit-audio")
+        val closedBefore = audio.closed
+        compose.onNodeWithTag("learn.edit-audio").performClick()
+        compose.waitForIdle()
+        assertEquals(1, edits)
+        assertEquals(closedBefore + 1, audio.closed)
     }
 
     @Test

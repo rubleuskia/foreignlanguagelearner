@@ -50,11 +50,20 @@ internal fun AudioPanel(state: LearningSessionUiState, actions: LearningSessionA
             .testTag("learn.audio-panel"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            stringResource(R.string.audio_acdac205),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.audio_acdac205),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            // `PhraseAudioEditButton`: the boundary editor of the clip that plays, from the card itself.
+            if (source != null) {
+                TextButton(onClick = actions.editAudio, modifier = Modifier.testTag("learn.edit-audio")) {
+                    Text(stringResource(R.string.edit_audio))
+                }
+            }
+        }
         if (source == null) {
             Text(
                 stringResource(R.string.audio_unavailable_on_this_device),

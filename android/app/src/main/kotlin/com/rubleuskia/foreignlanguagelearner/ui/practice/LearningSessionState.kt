@@ -73,6 +73,10 @@ data class CardAudio(
     val source: PhraseAudioSource?
         get() = if (mode == PhraseAudioMode.SENTENCE && sentence != null) sentence else selection
     val hasSentence: Boolean get() = sentence != null
+
+    /** The clip the boundary editor opens on: the one [source] plays. */
+    val editingMode: PhraseAudioMode
+        get() = if (mode == PhraseAudioMode.SENTENCE && sentence != null) PhraseAudioMode.SENTENCE else PhraseAudioMode.SELECTION
 }
 
 /** Everything `LearningSessionView` draws; the view model computes it, the screen only renders. */
