@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import ZIPFoundation
 
 struct CloudAlignmentView: View {
     @Environment(\.dismiss) private var dismiss
@@ -50,9 +51,9 @@ struct CloudAlignmentView: View {
                     }
                 }
                 if model.working { ProgressView(AppLanguage.text(model.activity)) }
-                if let error = model.error ?? model.statusError {
+                if let error = model.statusError {
                     Section {
-                        Text(error).foregroundStyle(.red).accessibilityIdentifier("alignment.error")
+                        Text(error).foregroundStyle(.red).accessibilityIdentifier("alignment.status-error")
                         Button("Refresh status") { Task { await model.refresh() } }.disabled(model.working)
                     }
                 }
@@ -69,15 +70,26 @@ struct CloudAlignmentView: View {
                 }
                 Section {
                     Button(AppLanguage.text("Start another book")) { confirmingReset = true }.disabled(model.working)
+                        .confirmationDialog(AppLanguage.text("Start another book?"), isPresented: $confirmingReset, titleVisibility: .visible) {
+                            Button(AppLanguage.text("Start another book")) { model.reset() }
+                        } message: { Text("This clears the local draft. Submitted requests stay in the list.") }
                 } footer: { Text("You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.") }
             }
             .nativeForm()
+            .errorBanner(model.error, identifier: "alignment.error")
             .navigationTitle(AppLanguage.text("Audio and text"))
             .libraryLimitSheet($model.limit)
             .task {
                 // A book already sent holds its place, so its status stays reachable with every place used.
                 if model.draft.job == nil { model.limit = await gate.obstacle() }
             }
+            #if DEBUG
+            .task {
+                // Stands in for the file picker, which UI tests cannot drive.
+                guard LaunchArguments.contains("--broken-text-fixture"), let url = try? SubtitleImportUIFixture.brokenText() else { return }
+                await model.selectText(url)
+            }
+            #endif
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .fileImporter(isPresented: $picking, allowedContentTypes: choosingAudio
                 ? [.audio] : [.plainText, UTType(filenameExtension: "epub") ?? .data], allowsMultipleSelection: choosingAudio) { result in
@@ -88,12 +100,9 @@ struct CloudAlignmentView: View {
                             if audio { await model.selectAudio(urls) }
                             else if let url = urls.first { await model.selectText(url) }
                         }
-                    case .failure(let error): model.error = error.localizedDescription
+                    case .failure(let error): model.error = error.interfaceText
                     }
                 }
-            .confirmationDialog(AppLanguage.text("Start another book?"), isPresented: $confirmingReset, titleVisibility: .visible) {
-                Button(AppLanguage.text("Start another book")) { model.reset() }
-            } message: { Text("This clears the local draft. Submitted requests stay in the list.") }
             .onChange(of: model.draft.title) { model.saveFields() }
             .onChange(of: model.draft.language) { model.saveFields() }
             .task(id: scenePhase) {
@@ -145,7 +154,7 @@ private struct CloudAlignmentStatus: View {
                             let url = try await service.download(job.id)
                             downloadedURL = url; result = Result(url: url)
                         }
-                        catch { self.error = error.localizedDescription }
+                        catch { self.error = error.interfaceText }
                     }
                 }.buttonStyle(.borderedProminent).disabled(downloading)
                     .accessibilityIdentifier("alignment.import")
@@ -153,6 +162,7 @@ private struct CloudAlignmentStatus: View {
             if downloading { ProgressView("Downloading book…") }
             if let error { Text(error).foregroundStyle(.red) }
         }
+        .announcesError(error)
         .sheet(item: $result, onDismiss: {
             if let downloadedURL { try? FileManager.default.removeItem(at: downloadedURL) }
             downloadedURL = nil
@@ -175,22 +185,36 @@ private struct CloudAlignmentJobView: View {
                     Task {
                         defer { starting = false }
                         do { latest = try await service.start(initial.id); error = nil }
-                        catch { self.error = error.localizedDescription }
+                        catch { self.error = error.interfaceText }
                     }
                 }.disabled(starting)
             }
             Section { CloudAlignmentStatus(job: latest ?? initial, service: service) }
-            if let error { Text(error).foregroundStyle(.red) }
         }
+        .errorBanner(error, identifier: "alignment.error")
         .navigationTitle(initial.title)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             repeat {
                 do { latest = try await service.status(initial.id); error = nil }
                 catch is CancellationError { return }
-                catch { self.error = error.localizedDescription }
+                catch { self.error = error.interfaceText }
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
             } while !Task.isCancelled && latest?.terminal != true
         }
     }
 }
+
+#if DEBUG
+/// A finished book in "Your synchronized books", without an account or a server.
+enum CloudResultUIFixture {
+    static var enabled: Bool { LaunchArguments.contains("--cloud-result-fixture") }
+    static let job = CloudAlignmentJob(job_id: "fixture", title: "Synchronized example", language: "pl", status: "succeeded", progress: 100, error_code: nil)
+
+    static func archive() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(path: "cloud-result-example-\(UUID()).zip")
+        try Archive(url: url, accessMode: .create).addEntry(with: "chapter.wav", fileURL: SubtitleImportUIFixture.files().0)
+        return url
+    }
+}
+#endif
