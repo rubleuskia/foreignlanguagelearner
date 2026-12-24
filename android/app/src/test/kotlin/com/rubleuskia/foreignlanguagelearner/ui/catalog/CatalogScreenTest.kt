@@ -99,7 +99,11 @@ class CatalogScreenTest {
     }
 
     @Test fun aFailedCatalogDoesNotClaimThatNothingWasFound() {
-        render(CatalogUiState(catalog = CatalogState(error = LocalizableMessage("No connection."), hasCatalogAccess = true)))
+        render(
+            CatalogUiState(
+                catalog = CatalogState(error = LocalizableMessage("No connection."), hasCatalogAccess = true),
+            ),
+        )
         compose.onNodeWithTag("catalog.error").assertExists()
         compose.onNodeWithTag("catalog.empty").assertDoesNotExist()
     }

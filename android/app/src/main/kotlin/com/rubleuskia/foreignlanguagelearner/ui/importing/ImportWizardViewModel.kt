@@ -177,7 +177,12 @@ class ImportWizardViewModel @Inject constructor(
             val item = itemID?.let { services.entry.libraryRepository().item(it) }
             val language = item?.sourceLanguageCode ?: services.entry.settings().newBookLanguage.first()
             local.update { current ->
-                val opened = current.copy(update = item, action = action, title = item?.title.orEmpty(), language = language)
+                val opened = current.copy(
+                    update = item,
+                    action = action,
+                    title = item?.title.orEmpty(),
+                    language = language,
+                )
                 opened.copy(kind = opened.kinds.first())
             }
             if (item == null) {
@@ -227,7 +232,10 @@ class ImportWizardViewModel @Inject constructor(
     }
 
     /** An archive with a manifest; the files of any other one are dropped at once. */
-    private suspend fun synchronizationPackage(service: BookImportService, archive: ImportSource): BookImportService.Preview {
+    private suspend fun synchronizationPackage(
+        service: BookImportService,
+        archive: ImportSource,
+    ): BookImportService.Preview {
         val preview = service.previewArchive(archive)
         if (preview.isManifestPackage) return preview
         service.cancel(preview)

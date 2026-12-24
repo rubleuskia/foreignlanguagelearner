@@ -143,9 +143,15 @@ object BookManifestValidator {
         val manifest = try {
             SwiftJson.decode(BookManifest.serializer(), data, strict = true)
         } catch (error: SerializationException) {
-            throw BookManifestException(LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()), error)
+            throw BookManifestException(
+                LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()),
+                error,
+            )
         } catch (error: IllegalArgumentException) {
-            throw BookManifestException(LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()), error)
+            throw BookManifestException(
+                LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()),
+                error,
+            )
         }
         validate(manifest, transcriptData, limits)
         return manifest
@@ -154,7 +160,9 @@ object BookManifestValidator {
     fun validate(manifest: BookManifest, transcriptData: ByteArray? = null, limits: BookImportLimits = BookImportLimits.standard) {
         if (manifest.format != BookManifest.FORMAT_IDENTIFIER) throw BookManifestException("Unknown book format.")
         if (manifest.schemaVersion != BookManifest.SCHEMA_VERSION) {
-            throw BookManifestException(LocalizableMessage("Unsupported book schema version %@.", manifest.schemaVersion.toString()))
+            throw BookManifestException(
+                LocalizableMessage("Unsupported book schema version %@.", manifest.schemaVersion.toString()),
+            )
         }
         val title = SwiftText.trimWhitespaceAndNewlines(manifest.title)
         if (title.isEmpty() || SwiftText.scalarCount(title) > MAXIMUM_TITLE_SCALARS) {
@@ -189,10 +197,14 @@ object BookManifestValidator {
             }
             when (track.alignmentStatus) {
                 TrackAlignmentStatus.UNTIMED -> if (track.subtitle != null || track.wordTimings != null) {
-                    throw BookManifestException(LocalizableMessage("Untimed track %@ must not reference subtitles.", track.id))
+                    throw BookManifestException(
+                        LocalizableMessage("Untimed track %@ must not reference subtitles.", track.id),
+                    )
                 }
                 TrackAlignmentStatus.ALIGNED, TrackAlignmentStatus.REVIEW_REQUIRED -> {
-                    val subtitle = track.subtitle ?: throw BookManifestException(LocalizableMessage("Timed track %@ requires subtitles.", track.id))
+                    val subtitle = track.subtitle ?: throw BookManifestException(
+                        LocalizableMessage("Timed track %@ requires subtitles.", track.id),
+                    )
                     validatePath(subtitle, SUBTITLE_EXTENSIONS)
                     track.wordTimings?.let { validatePath(it, setOf("json")) }
                 }

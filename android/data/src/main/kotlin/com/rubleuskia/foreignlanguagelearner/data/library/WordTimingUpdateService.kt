@@ -88,7 +88,9 @@ class WordTimingUpdateService(
             for ((incoming, track) in manifest.tracks.zip(item.tracks)) {
                 val path = incoming.wordTimings ?: continue
                 val entry = byPath[path]
-                    ?: throw BookImportException(LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id))
+                    ?: throw BookImportException(
+                        LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id),
+                    )
                 val data = extractData(archive, entry, WordAudioTimingFile.MAXIMUM_BYTES.toLong())
                 total += data.size
                 if (total > WordAudioTimingFile.MAXIMUM_COMBINED_BYTES) {
@@ -109,7 +111,9 @@ class WordTimingUpdateService(
     /** The timings must match the local subtitles token for token and the local recording by hash. */
     private fun validate(data: ByteArray, track: LearningTrack, book: File) {
         val subtitle = track.subtitleFilename
-            ?: throw BookImportException(LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id))
+            ?: throw BookImportException(
+                LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id),
+            )
         val text = File(book, subtitle).readText(Charsets.UTF_8)
         val file = importChecked {
             WordAudioTimingFile.decode(data).also {

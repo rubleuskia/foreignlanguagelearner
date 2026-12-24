@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,8 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,19 +114,29 @@ fun ImportWizardScreen(
                 WizardStep.REVIEW, WizardStep.COMMITTING -> ReviewStep(state, viewModel)
                 WizardStep.DONE -> DoneStep(state, navController)
             }
-            localizedMessage(state.error)?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("import.error"))
-                if (state.step == WizardStep.REVIEW) {
-                    TextButton(onClick = viewModel::back, modifier = Modifier.testTag("import.check-again")) {
-                        Text(stringResource(R.string.check_files_again))
-                    }
-                }
+            localizedMessage(state.error)?.let { message ->
+                WizardError(message, onCheckAgain = viewModel::back.takeIf { state.step == WizardStep.REVIEW })
             }
         }
     }
 }
 
 /** The wizard's title and buttons: Back (step 2), Close, or Done's arrow; both disabled while the wizard works. */
+/** The message stands below the step's button, so it scrolls into view: otherwise the button would look dead. */
+@Composable
+private fun WizardError(message: String, onCheckAgain: (() -> Unit)?) {
+    val position = remember { BringIntoViewRequester() }
+    LaunchedEffect(message) { position.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(position)) {
+        Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("import.error"))
+        if (onCheckAgain != null) {
+            TextButton(onClick = onCheckAgain, modifier = Modifier.testTag("import.check-again")) {
+                Text(stringResource(R.string.check_files_again))
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave: () -> Unit) {
@@ -245,7 +259,11 @@ private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewM
     ) { it?.let { viewModel.pickArchive(resolver, it) } }
     when (state.kind) {
         ImportSourceKind.TEXT -> Section(stringResource(R.string.text)) {
-            FilePick(state.text?.displayName, stringResource(R.string.choose_txt), "import.pick.text") { textPicker.launch(TEXT_TYPES) }
+            FilePick(
+                state.text?.displayName,
+                stringResource(R.string.choose_txt),
+                "import.pick.text",
+            ) { textPicker.launch(TEXT_TYPES) }
         }
         ImportSourceKind.AUDIO -> Section(stringResource(R.string.audio_source)) {
             FilePick(state.audio?.displayName, stringResource(R.string.choose_audio), "import.pick.audio") {
@@ -253,7 +271,11 @@ private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewM
             }
         }
         ImportSourceKind.PACKAGE -> Section(stringResource(R.string.complete_book_zip)) {
-            FilePick(state.archive?.displayName, stringResource(R.string.choose_zip), "import.pick.zip") { zipPicker.launch(ZIP_TYPES) }
+            FilePick(
+                state.archive?.displayName,
+                stringResource(R.string.choose_zip),
+                "import.pick.zip",
+            ) { zipPicker.launch(ZIP_TYPES) }
         }
     }
     Caption(
@@ -339,7 +361,10 @@ private fun ReviewStep(state: ImportWizardUiState, viewModel: ImportWizardViewMo
                 showsBars = true,
             )
             if (state.vocabularyError != null) {
-                TextButton(onClick = viewModel::refreshVocabulary, modifier = Modifier.testTag("import.retry-word-count")) {
+                TextButton(
+                    onClick = viewModel::refreshVocabulary,
+                    modifier = Modifier.testTag("import.retry-word-count"),
+                ) {
                     Text(stringResource(R.string.retry_word_count))
                 }
             }

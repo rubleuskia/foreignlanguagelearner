@@ -32,7 +32,9 @@ data class WordAudioTimingFile(
             textSHA256 != BookTextNormalization.sha256(normalized) || words.isEmpty() || words.size != tokens.size ||
             !duration.isFinite() || duration <= 0
         ) {
-            throw BookManifestException(LocalizableMessage("Word timings do not match track %@ and its subtitles.", trackID))
+            throw BookManifestException(
+                LocalizableMessage("Word timings do not match track %@ and its subtitles.", trackID),
+            )
         }
         var previousEnd = 0.0
         val timings = words.zip(tokens).map { (word, token) ->
@@ -72,9 +74,15 @@ data class WordAudioTimingFile(
             return try {
                 SwiftJson.decode(serializer(), data)
             } catch (error: SerializationException) {
-                throw BookManifestException(LocalizableMessage("Word timings are not valid JSON: %@", error.message.orEmpty()), error)
+                throw BookManifestException(
+                    LocalizableMessage("Word timings are not valid JSON: %@", error.message.orEmpty()),
+                    error,
+                )
             } catch (error: IllegalArgumentException) {
-                throw BookManifestException(LocalizableMessage("Word timings are not valid JSON: %@", error.message.orEmpty()), error)
+                throw BookManifestException(
+                    LocalizableMessage("Word timings are not valid JSON: %@", error.message.orEmpty()),
+                    error,
+                )
             }
         }
     }

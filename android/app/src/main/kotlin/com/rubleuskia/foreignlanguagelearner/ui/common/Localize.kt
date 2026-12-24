@@ -29,6 +29,7 @@ object Localize {
     }
 
     /** A message whose English form is the iOS key with `%@` placeholders; a key without a resource stays English. */
+    @Suppress("SpreadOperator") // `getString` takes its arguments only as varargs
     fun message(context: Context, message: LocalizableMessage): String {
         val id = names(context)[message.key]?.let { identifier(context, it) } ?: 0
         return if (id == 0) message.toString() else context.getString(id, *message.arguments.toTypedArray())

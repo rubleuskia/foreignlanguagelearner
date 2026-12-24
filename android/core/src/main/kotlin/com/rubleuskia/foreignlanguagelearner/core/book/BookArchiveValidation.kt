@@ -102,7 +102,13 @@ object BookArchiveValidation {
         for (supplement in BookPackageSupplement.entries) {
             val entry = byPath[supplement.rawValue] ?: continue
             if (entry.type != BookArchiveEntry.Type.FILE || entry.uncompressedSize > supplement.maximumBytes) {
-                throw BookImportException(LocalizableMessage("Package resource %@ exceeds its %@-byte limit or is not a file.", supplement.rawValue, supplement.maximumBytes.toString()))
+                throw BookImportException(
+                    LocalizableMessage(
+                        "Package resource %@ exceeds its %@-byte limit or is not a file.",
+                        supplement.rawValue,
+                        supplement.maximumBytes.toString(),
+                    ),
+                )
             }
         }
     }

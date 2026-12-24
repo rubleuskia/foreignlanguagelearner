@@ -31,7 +31,6 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
-import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
@@ -185,6 +184,8 @@ class ImportWizardScreenTest {
         database.execSQL("CREATE TRIGGER refuse BEFORE INSERT ON learning_items BEGIN SELECT RAISE(ABORT, 'disk'); END")
         compose.onNodeWithTag("import.commit").performScrollTo().performClick()
         await("import.error")
+        // The button stands above the message: without scrolling to it the failure looks like a dead button.
+        compose.onNodeWithTag("import.check-again").assertIsDisplayed()
         compose.onNodeWithTag("import.commit").assertIsEnabled()
         database.execSQL("DROP TRIGGER refuse")
         compose.onNodeWithTag("import.commit").performScrollTo().performClick()
@@ -275,7 +276,9 @@ class ImportWizardScreenTest {
         wizard.pickArchive(compose.activity.contentResolver, Uri.fromFile(archive))
         compose.onNodeWithTag("import.check").performScrollTo().performClick()
         await("import.error")
-        compose.onNodeWithText("Synchronization requires a complete package with a manifest, text and audio.").assertExists()
+        compose.onNodeWithText(
+            "Synchronization requires a complete package with a manifest, text and audio.",
+        ).assertExists()
         assertEquals(WizardStep.CHOOSE, wizard.state.value.step)
         assertEquals(emptyList<File>(), profile.paths.importStaging.listFiles().orEmpty().toList())
     }
