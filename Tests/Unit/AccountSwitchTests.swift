@@ -117,15 +117,20 @@ import XCTest
         XCTAssertEqual(try phrases(in: next), 2)
     }
 
-    func testVocabularyIndexOfTheClosedProfileIsNotUsedAgain() async throws {
-        let model = launch(), index = try XCTUnwrap(model.session?.readingVocabulary.index)
-        _ = try await index.reconcile(["pl": ["dom"]])
-        XCTAssertTrue(FileManager.default.fileExists(atPath: ProfileStorage.url(.vocabularyIndex, profile: "guest").path))
-
+    func testVocabularyIndexIsClosedBeforeItsFileIsDeleted() async throws {
+        let model = launch(), folder = ProfileStorage.Roots.system.applicationSupport(for: account.id)
+        let guest = try XCTUnwrap(model.session?.readingVocabulary.index)
+        _ = try await guest.reconcile(["pl": ["dom"]])
         await model.resolveTransfer(account, move: true)
+        do { _ = try await guest.summaries(); XCTFail("The guest's index is still in use") }
+        catch { XCTAssertEqual(error as? ReadingVocabularyError, .notReady) }
 
-        do { _ = try await index.summaries(); XCTFail("The guest's index is still open") } catch { }
-        XCTAssertFalse(FileManager.default.fileExists(atPath: ProfileStorage.url(.vocabularyIndex, profile: "guest").path))
+        // Late work of a deleted account must not bring its folder back.
+        let deleted = try XCTUnwrap(model.session?.readingVocabulary.index)
+        try credentials.save(savedSession)
+        await model.deleteAccount()
+        _ = try? await deleted.summaries()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 
     func testCancellingReadsWaitsUntilTheyHaveEnded() async throws {
