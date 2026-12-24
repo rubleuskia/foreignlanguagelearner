@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LearningSessionView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var sourceLanguage: String
     let launch: LearningLaunch
     init(sourceLanguage: String = UserDefaults.standard.string(forKey: SourceLanguage.activeKey) ?? "pl",
@@ -160,11 +161,20 @@ struct LearningSessionView: View {
         }
     }
 
+    /// On a phone on its side the actions under the card would cover the phrase, so they stand beside it.
+    private var actionsBeside: Bool { verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize }
+
+    /// At accessibility sizes the card needs the whole width: the actions of a new phrase are a part of it, and on a phone on
+    /// its side all of them, because no room is left under it.
+    private func actionsInCard(preview: LearningPreviewState?) -> Bool {
+        dynamicTypeSize.isAccessibilitySize && (preview != nil || verticalSizeClass == .compact)
+    }
+
     /// What the last answer did, with its undo. It stands above the bottom actions, which stay where the thumb is:
     /// below them it pushed them up and came up under the finger that had just answered (R2-IOS2-05).
     @ViewBuilder private var undoBar: some View {
         if let pendingUndo {
-            let layout = dynamicTypeSize.isAccessibilitySize
+            let layout = dynamicTypeSize.isAccessibilitySize || actionsBeside
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 WholeWords(answerStatus(pendingUndo))
@@ -352,9 +362,7 @@ struct LearningSessionView: View {
                     .background(Theme.accentWash, in: RoundedRectangle(cornerRadius: 16))
                     .accessibilityHidden(true)
                 }
-                if let preview, dynamicTypeSize.isAccessibilitySize {
-                    previewActions(entry, preview: preview)
-                }
+                if actionsInCard(preview: preview) { cardActions(entry, round: round, preview: preview) }
             }
             .frame(maxWidth: 620)
             .padding(24)
@@ -375,22 +383,36 @@ struct LearningSessionView: View {
             return input.beginDeparture(presentationID: round.currentPresentationID, right: right)
         }, finish: finishDeparture))
         .id(preview?.currentPresentationID ?? round?.currentPresentationID)
-        .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !actionsBeside { undoBar } }
         .safeAreaInset(edge: .bottom) {
-            if let preview {
-                if !dynamicTypeSize.isAccessibilitySize { previewActions(entry, preview: preview) }
-            } else if !revealed {
-                Button { onTap { revealed = true } } label: {
-                    actionLabel("Check", systemImage: "eye")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 64)
+            if !actionsBeside, !actionsInCard(preview: preview) { cardActions(entry, round: round, preview: preview) }
+        }
+        .safeAreaInset(edge: .trailing, spacing: 0) {
+            if actionsBeside {
+                VStack(spacing: 4) {
+                    Spacer(minLength: 0)
+                    undoBar
+                    cardActions(entry, round: round, preview: preview)
                 }
-                .nativePrimaryAction()
-                .accessibilityIdentifier("learn.check")
-                .bottomActionBar()
-            } else if let round {
-                answerActions(entry, round: round)
+                .frame(width: 280)
             }
+        }
+    }
+
+    @ViewBuilder private func cardActions(_ entry: DictionaryEntry, round: LearningRoundState?, preview: LearningPreviewState?) -> some View {
+        if let preview {
+            previewActions(entry, preview: preview)
+        } else if !revealed {
+            Button { onTap { revealed = true } } label: {
+                actionLabel("Check", systemImage: "eye")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+            }
+            .nativePrimaryAction()
+            .accessibilityIdentifier("learn.check")
+            .bottomActionBar()
+        } else if let round {
+            answerActions(entry, round: round)
         }
     }
 
@@ -404,15 +426,19 @@ struct LearningSessionView: View {
         dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
+    /// The two actions of a card: in the narrow column beside it, one under the other.
+    private var cardActionLayout: AnyLayout { actionsBeside ? AnyLayout(VStackLayout(spacing: 12)) : actionLayout }
+
     /// A row whose trailing part goes under the text at accessibility sizes instead of breaking its words.
     private var rowLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
-    /// Equal-weight answers whose sides match the swipe directions: left is Wrong, right is Right.
+    /// Equal-weight answers whose sides match the swipe directions: left is Wrong, right is Right. One under the other,
+    /// Right is the lower one.
     private func answerActions(_ entry: DictionaryEntry, round: LearningRoundState) -> some View {
-        actionLayout {
+        cardActionLayout {
             answerButton("Wrong", systemImage: "xmark", positive: false, identifier: "learn.wrong") {
                 onTap { answer(entry, presentationID: round.currentPresentationID, right: false) }
             }
@@ -456,7 +482,7 @@ struct LearningSessionView: View {
 
     /// Two answers for a new phrase. Moving it up a level and skipping live in the "•••" menu.
     private func previewActions(_ entry: DictionaryEntry, preview: LearningPreviewState) -> some View {
-        actionLayout {
+        cardActionLayout {
             Button { onTap { previewAction(entry, preview: preview, action: .markAsKnown) } } label: {
                 WholeWords(AppLanguage.text("I know it")).frame(maxWidth: .infinity, minHeight: 44)
             }
