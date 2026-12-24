@@ -38,6 +38,31 @@ final class InterfaceLanguageTests: XCTestCase {
         }
     }
 
+    /// IOS2-03: a key that is missing from the tables is shown in English ("1 of 4"). Reads the sources next to this test.
+    func testEveryLiteralKeyInTheSourcesIsTranslated() throws {
+        let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "App")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        XCTAssertGreaterThan(files.count, 50)
+        let call = try NSRegularExpression(pattern: #"AppLanguage\.(?:text|format)\("([^"\\]*)""#)
+        var keys: Set<String> = []
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for match in call.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                keys.insert((source as NSString).substring(with: match.range(at: 1)))
+            }
+        }
+        XCTAssertGreaterThan(keys.count, 100)
+        for language in ["ru", "pl"] {
+            let table = try strings(language)
+            let plurals = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "stringsdict",
+                                                        subdirectory: nil, localization: language))
+            let pluralKeys = Set(try XCTUnwrap(NSDictionary(contentsOf: plurals)).allKeys.compactMap { $0 as? String })
+            XCTAssertEqual(keys.filter { table[$0] == nil && !pluralKeys.contains($0) }.sorted(), [], language)
+        }
+    }
+
     private func strings(_ language: String) throws -> [String: String] {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings",
                                                 subdirectory: nil, localization: language))
