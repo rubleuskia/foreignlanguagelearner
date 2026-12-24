@@ -66,7 +66,7 @@ hosted before/after wall time still needs measurement. UI-changing PRs retain th
 Tagging still requires complete successful **main push CI**, including backend and, when iOS
 is selected, unit tests and device Release compilation. If a selected job was cancelled for lack of a macOS runner,
 rerun the failed jobs: the tag is created after the rerun succeeds. UI is checked on iOS-changing PRs into main and is not repeated
-after merge. There is no manual tag bypass. Total wall time also depends on available runners;
+after merge. There is no manual tag bypass. While macOS runners stay unavailable, an iOS-changing push gets no tag, but the next main push that does not change iOS is tagged without them, and that tag contains everything merged before it, the untagged iOS push included. A commit made before the 2026-12-24 change that skips Release for non-iOS pushes always runs Release on rerun, because a rerun uses that commit's own workflow. Total wall time also depends on available runners;
 this change does not promise a tag within ten minutes. Historical successful monolithic runs were
 already around 23–25 minutes before the latest tests were added.
 
