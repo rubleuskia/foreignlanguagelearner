@@ -124,6 +124,7 @@
     <string name="backup_date">Backup date</string>
     <string name="backup_exceeds_the_size_limit_20_mib_for_v1_v2_64_mib_for_v3">Backup exceeds the size limit (20 MiB for v1/v2; 64 MiB for v3).</string>
     <string name="backup_library">Backup Library</string>
+    <string name="based_on_a_book_from_wolne_lektury_we_changed_it_the_text">Based on a book from Wolne Lektury. We changed it: the text is prepared for reading and synchronized with the recording.</string>
     <string name="book">Book</string>
     <string name="book_actions">Book actions</string>
     <string name="book_added">Book added</string>
@@ -188,7 +189,7 @@
     <string name="choose_a_valid_cover_image_under_16_mib">Choose a valid cover image under 16 MiB.</string>
     <string name="choose_a_zip_with_1_500_audio_tracks">Choose a ZIP with 1–500 audio tracks.</string>
     <string name="choose_an_srt_webvtt_or_txt_transcript">Choose an SRT, WebVTT, or TXT transcript.</string>
-    <string name="choose_at_most_500_audio_files">Choose at most 100 audio files.</string>
+    <string name="choose_at_most_500_audio_files">Choose at most 500 audio files.</string>
     <string name="choose_audio">Choose audio</string>
     <string name="choose_audio_or_an_audiobook_zip">Choose audio or an audiobook ZIP.</string>
     <string name="choose_audio_or_audio_zip">Choose audio or audio ZIP</string>
@@ -215,6 +216,7 @@
     <string name="cloud_alignment">Cloud alignment</string>
     <string name="cloud_alignment_error_please_try_again">Cloud alignment error: %1$s. Please try again.</string>
     <string name="cloud_alignment_is_temporarily_unavailable_please_try_again">Cloud alignment is temporarily unavailable. Please try again.</string>
+    <string name="collapsed">Collapsed</string>
     <string name="combined_duration_is_invalid">Combined duration is invalid.</string>
     <string name="combined_subtitles_exceed_50_mb">Combined subtitles exceed 50 MB.</string>
     <string name="combined_word_timings_exceed_50_mb">Combined word timings exceed 50 MB.</string>
@@ -361,6 +363,7 @@
     <string name="did_you_remember_it">Did you remember it?</string>
     <string name="different_phrases_d_promotions_d">Different phrases: %1$d · promotions: %2$d</string>
     <string name="different_phrases_in_this_period">Different phrases in this period</string>
+    <string name="directed_by">Directed by: %1$s</string>
     <string name="direction">Direction</string>
     <string name="done">Done</string>
     <string name="download">Download</string>
@@ -396,6 +399,7 @@
     <string name="exams">Exams</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Exams open on the website — not configured in this build.</string>
     <string name="excerpt">Excerpt</string>
+    <string name="expanded">Expanded</string>
     <string name="explain">Explain</string>
     <string name="explain_each_word_in_this_sentence">Explain each word in this sentence</string>
     <string name="explain_in_context">Explain in context</string>
@@ -407,6 +411,7 @@
     <string name="file_exceeds_the_size_limit">File exceeds the size limit.</string>
     <string name="file_has_no_audio_track">File has no audio track: %1$s</string>
     <string name="finish">Finish</string>
+    <string name="first_d_days_free_then">First %1$d days free, then %2$s</string>
     <string name="first_encounters_in_completed_chapters">First encounters in completed chapters</string>
     <string name="follow_audio">Follow audio</string>
     <string name="for_example_the_highlight_is_one_sentence_behind">For example: the highlight is one sentence behind</string>
@@ -415,7 +420,6 @@
     <string name="free">Free</string>
     <string name="free_books">Free books</string>
     <string name="free_limits_used">Free limits used</string>
-    <string name="free_trial_days_d">Free trial, days: %1$d</string>
     <string name="full_text">Full text</string>
     <string name="future_day">Future day</string>
     <string name="generate_alignment">Generate alignment</string>
@@ -525,6 +529,7 @@
     <string name="library_unavailable_d_please_try_again">Library unavailable (%1$d). Please try again.</string>
     <string name="library_unavailable_please_try_again">Library unavailable. Please try again.</string>
     <string name="license_and_attribution">License and attribution</string>
+    <string name="licenses">Licenses</string>
     <string name="lined_page">Lined page</string>
     <string name="listen">Listen</string>
     <string name="listen_and_choose_a_translation_up_to_10_random_phrases">Listen and choose a translation. Up to 10 random phrases; progress is not saved.</string>
@@ -760,6 +765,7 @@
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Read a text, listen to audio, or bring an entire audiobook. Add missing files later.</string>
     <string name="read_along_with_audio">Read along with audio</string>
     <string name="read_and_listen_independently_add_synchronization_from_the">Read and listen independently. Add synchronization from the ⋮ menu to follow the recording.</string>
+    <string name="read_by">Read by: %1$s</string>
     <string name="read_words_d">Read words: %1$d</string>
     <string name="reading_actions">Reading actions</string>
     <string name="reading_and_audio">Reading and audio</string>
@@ -780,6 +786,7 @@
     <string name="ready_to_upload">Ready to upload</string>
     <string name="recall_the_original">Recall the original</string>
     <string name="recent">Recent</string>
+    <string name="recording_license">Recording license: %1$s</string>
     <string name="refresh">Refresh</string>
     <string name="refresh_context_translation">Refresh Context Translation</string>
     <string name="refresh_status">Refresh status</string>
@@ -958,6 +965,7 @@
     <string name="text">Text</string>
     <string name="text_follows_the_recording_scrolling_or_selecting_pauses">Text follows the recording. Scrolling or selecting pauses following; tap Follow audio to return to the current passage. Selecting text also pauses playback.</string>
     <string name="text_layout">Text layout</string>
+    <string name="text_license">Text license: %1$s</string>
     <string name="text_only">Text only</string>
     <string name="text_size">Text size</string>
     <string name="text_size_and_translation">Text size and translation</string>
@@ -1018,6 +1026,7 @@
     <string name="the_source_or_target_language_code_is_invalid">The source or target language code is invalid.</string>
     <string name="the_subscription_renews_automatically_at_the_same_price">The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings.</string>
     <string name="the_text_and_audio_of_a_youtube_video_cannot_be_replaced">The text and audio of a YouTube video cannot be replaced.</string>
+    <string name="the_text_is_in_the_public_domain">The text is in the public domain.</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">The text or known words changed. Review the completion again.</string>
     <string name="the_transcript_changed_select_the_text_again">The transcript changed. Select the text again.</string>
     <string name="the_transcript_is_empty">The transcript is empty.</string>
@@ -1036,9 +1045,10 @@
     <string name="this_archive_has_different_tracks_from_the_open_book">This archive has different tracks from the open book.</string>
     <string name="this_archive_s_word_timings_belong_to_different_audio_track">This archive\'s word timings belong to different audio (track %1$s).</string>
     <string name="this_book_archive_has_no_word_timings">This book archive has no word timings.</string>
-    <string name="this_book_exceeds_the_current_limit_of_100_chapters">This book exceeds the current limit of 100 chapters.</string>
+    <string name="this_book_has_more_than_500_audio_files_which_is_the">This book has more than 500 audio files, which is the current limit.</string>
     <string name="this_book_has_no_dictionary_phrases">This book has no dictionary phrases.</string>
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">This book is not ready yet. Refresh the catalog and choose another one.</string>
+    <string name="this_book_is_too_large_to_import">This book is too large to import.</string>
     <string name="this_book_or_chapter_is_no_longer_available">This book or chapter is no longer available.</string>
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">This clears the local draft. Submitted requests stay in the list.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">This cloud result has expired. Select the text again to make a new request.</string>
@@ -1091,6 +1101,7 @@
     <string name="translate_now">Translate now</string>
     <string name="translate_the_sentence">Translate the sentence</string>
     <string name="translate_the_whole_sentence_around_your_selection">Translate the whole sentence around your selection.</string>
+    <string name="translated_by">Translated by: %1$s</string>
     <string name="translating_before_saving">Translating before saving…</string>
     <string name="translating_now_this_may_take_a_moment">Translating now — this may take a moment.</string>
     <string name="translating_page">Translating page…</string>
@@ -1190,6 +1201,7 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew.</string>
     <string name="your_answer">your answer</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Your answers and word levels are saved. You can continue this round later.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.</string>
     <string name="your_data">Your data</string>
     <string name="your_first_phrase">Your first phrase</string>

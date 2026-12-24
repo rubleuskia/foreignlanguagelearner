@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -50,7 +51,11 @@ data class ReaderSettings(
  * `interface.language.v1`, `account.*` and `reader.*` names, and every profile's own consent to cloud analysis. Stored in
  * `device.preferences_pb` next to the guest's data.
  */
-class DeviceSettings(private val store: DataStore<Preferences>) {
+class DeviceSettings(
+    private val store: DataStore<Preferences>,
+    /** The languages of the device in the learner's order; they decide the interface language until one is chosen. */
+    private val deviceLanguages: () -> List<String> = { emptyList() },
+) {
     val reader: Flow<ReaderSettings> = store.data.map { preferences ->
         ReaderSettings(
             fontScale = preferences[READER_FONT_SCALE] ?: ReaderSettings.DEFAULT_FONT_SCALE,
@@ -88,10 +93,12 @@ class DeviceSettings(private val store: DataStore<Preferences>) {
     suspend fun setReaderDifferentiateWithoutColor(value: Boolean) =
         store.edit { it[READER_DIFFERENTIATE_WITHOUT_COLOR] = value }
 
-    val interfaceLanguage: Flow<String> = store.data.map { InterfaceLanguage.resolved(it[INTERFACE_LANGUAGE]) }
+    val interfaceLanguage: Flow<String> = store.data.map {
+        InterfaceLanguage.resolved(it[INTERFACE_LANGUAGE], deviceLanguages())
+    }
 
     suspend fun setInterfaceLanguage(tag: String) {
-        store.edit { it[INTERFACE_LANGUAGE] = InterfaceLanguage.resolved(tag) }
+        store.edit { it[INTERFACE_LANGUAGE] = InterfaceLanguage.resolved(tag, deviceLanguages()) }
     }
 
     suspend fun isGuestTransferred(): Boolean = store.data.first()[GUEST_TRANSFERRED] ?: false
@@ -207,5 +214,9 @@ object InterfaceLanguage {
     const val DEFAULT = "ru"
     val supported: List<String> = listOf("ru", "en", "pl")
 
-    fun resolved(tag: String?): String = if (tag != null && tag in supported) tag else DEFAULT
+    /** The stored choice; without one, the first supported language of the device, else Russian. */
+    fun resolved(tag: String?, deviceLanguages: List<String> = emptyList()): String =
+        tag?.takeIf { it in supported }
+            ?: deviceLanguages.map { Locale.forLanguageTag(it).language }.firstOrNull { it in supported }
+            ?: DEFAULT
 }

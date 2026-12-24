@@ -826,7 +826,6 @@
 "Excerpt" = "Fragment";
 "Source and license" = "Źródło i licencja";
 "Part of: %@" = "Część zbioru: %@";
-"This book exceeds the current limit of 100 chapters." = "Książka przekracza obecny limit 100 rozdziałów.";
 "The source book changed. Refresh the catalog before trying again." = "Książka źródłowa się zmieniła. Odśwież katalog przed ponowną próbą.";
 "The source file is unavailable. Try again later." = "Plik źródłowy jest niedostępny. Spróbuj później.";
 
@@ -1123,7 +1122,6 @@
 "The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings." = "Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w ustawieniach App Store najpóźniej dzień przed końcem okresu.";
 "%@ a year" = "%@ rocznie";
 "%@ a month" = "%@ miesięcznie";
-"Free trial, days: %d" = "Bezpłatny okres próbny, dni: %d";
 "Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Zaloguj się na konto w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "Ta książka nie jest jeszcze gotowa. Odśwież katalog i wybierz inną.";
 "Audio and text" = "Nagranie i tekst";
@@ -1259,6 +1257,20 @@
 "The message is too long: %d of %d characters." = "Wiadomość jest za długa: %d z %d znaków.";
 "The message was not sent (%d). Please try again." = "Wiadomość nie została wysłana (%d). Spróbuj ponownie.";
 "Your messages could not be loaded (%d). Please try again." = "Nie udało się wczytać Twoich wiadomości (%d). Spróbuj ponownie.";
+"Expanded" = "Rozwinięte";
+"Collapsed" = "Zwinięte";
+"Licenses" = "Licencje";
+"Translated by: %@" = "Przekład: %@";
+"Read by: %@" = "Czyta: %@";
+"Directed by: %@" = "Reżyseria: %@";
+"Text license: %@" = "Licencja tekstu: %@";
+"Recording license: %@" = "Licencja nagrania: %@";
+"The text is in the public domain." = "Tekst jest w domenie publicznej.";
+"Based on a book from Wolne Lektury. We changed it: the text is prepared for reading and synchronized with the recording." = "Utwór oparty na książce pochodzącej z serwisu Wolne Lektury. Zmieniliśmy ją: tekst przygotowaliśmy do czytania i zsynchronizowaliśmy z nagraniem.";
+"Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use." = "Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam dostępne przez 30 dni i zostają całkowicie usunięte w ciągu około 60 dni lub przy usunięciu konta. Przesyłaj tylko pliki, do których masz prawo.";
+"This book is too large to import." = "Książka jest zbyt duża, aby ją zaimportować.";
+"This book has more than 500 audio files, which is the current limit." = "Książka ma ponad 500 plików audio, a to obecny limit.";
+"First %d days free, then %@" = "Pierwsze %d dni bezpłatnie, potem %@";
 "Could not mark chapter read: %@" = "Nie udało się oznaczyć rozdziału jako przeczytanego: %@";
 "Could not count words: %@" = "Nie udało się policzyć słów: %@";
 "Could not open %@." = "Nie udało się otworzyć „%@”.";

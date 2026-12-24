@@ -28,7 +28,7 @@ struct CatalogBook: Codable, Identifiable, Sendable, Hashable {
     static func ready(_ book: LibraryBook) -> Self {
         .init(id: book.id, title: book.title, language: book.language, author: book.metadata.author ?? "",
               genres: [], shelves: ["ready"], coverURL: nil, duration: "", chapterCount: book.metadata.chapterCount ?? 0,
-              parentID: nil, parentTitle: nil, sourceURL: URL(string: "https://wolnelektury.pl/")!,
+              parentID: nil, parentTitle: nil, sourceURL: book.metadata.credits?.url ?? URL(string: "https://wolnelektury.pl/")!,
               sourceVersion: book.sha256, prepared: book)
     }
 }

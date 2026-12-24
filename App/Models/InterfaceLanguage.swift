@@ -5,8 +5,15 @@ enum AppLanguage {
     static let key = "interface.language.v1"
     static let supported = ["ru", "en", "pl"]
 
-    static func resolved(_ value: String?) -> String {
-        guard let value, supported.contains(value) else { return "ru" }
+    /// The interface language until the learner chooses one: the first supported language of the device, else Russian.
+    static let deviceDefault = preferred(Locale.preferredLanguages)
+
+    static func preferred(_ deviceLanguages: [String]) -> String {
+        deviceLanguages.lazy.compactMap { Locale(identifier: $0).language.languageCode?.identifier }.first(where: supported.contains) ?? "ru"
+    }
+
+    static func resolved(_ value: String?, deviceDefault: String = AppLanguage.deviceDefault) -> String {
+        guard let value, supported.contains(value) else { return deviceDefault }
         return value
     }
 

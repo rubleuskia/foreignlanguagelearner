@@ -4,17 +4,26 @@ import ZIPFoundation
 @testable import ForeignLanguageLearner
 
 final class InterfaceLanguageTests: XCTestCase {
-    func testResolvedKeepsSupportedLanguagesAndFallsBackToRussian() {
+    func testResolvedKeepsSupportedLanguagesAndFallsBackToTheDevice() {
         XCTAssertEqual(AppLanguage.resolved("ru"), "ru")
         XCTAssertEqual(AppLanguage.resolved("en"), "en")
         XCTAssertEqual(AppLanguage.resolved("pl"), "pl")
-        XCTAssertEqual(AppLanguage.resolved("de"), "ru")
-        XCTAssertEqual(AppLanguage.resolved(nil), "ru")
+        XCTAssertEqual(AppLanguage.resolved("de", deviceDefault: "pl"), "pl")
+        XCTAssertEqual(AppLanguage.resolved(nil, deviceDefault: "en"), "en")
+    }
+
+    func testFirstLanguageComesFromTheDeviceWhenTheAppSupportsIt() {
+        XCTAssertEqual(AppLanguage.preferred(["en-US"]), "en")
+        XCTAssertEqual(AppLanguage.preferred(["pl-PL", "en-GB"]), "pl")
+        XCTAssertEqual(AppLanguage.preferred(["de-DE", "en-DE"]), "en")
+        XCTAssertEqual(AppLanguage.preferred(["ru-KZ"]), "ru")
+        XCTAssertEqual(AppLanguage.preferred(["de-DE"]), "ru")
+        XCTAssertEqual(AppLanguage.preferred([]), "ru")
     }
 
     func testEffectiveLanguageFollowsTheStoredPreferenceOutsideUITests() {
         XCTAssertEqual(AppLanguage.effective("pl"), "pl")
-        XCTAssertEqual(AppLanguage.effective(nil), "ru")
+        XCTAssertEqual(AppLanguage.effective(nil), AppLanguage.deviceDefault)
         XCTAssertEqual(AppLanguage.text("Settings", language: "pl"), "Ustawienia")
         XCTAssertEqual(AppLanguage.text("Settings", language: "ru"), "Настройки")
         XCTAssertEqual(AppLanguage.text("Settings", language: "en"), "Settings")

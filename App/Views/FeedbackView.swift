@@ -3,7 +3,7 @@ import SwiftUI
 /// "Send feedback" in Settings: the message form and the account's earlier messages with their answers.
 struct FeedbackView: View {
     /// `AppLanguage.text` reads UserDefaults, which SwiftUI does not track: observing the key re-renders on a language change.
-    @AppStorage(AppLanguage.key) private var interfaceLanguage = "ru"
+    @AppStorage(AppLanguage.key) private var interfaceLanguage = AppLanguage.deviceDefault
     @State private var account = AccountModel.shared
     @State private var model = FeedbackModel()
 

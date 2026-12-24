@@ -3,7 +3,7 @@ import SwiftData
 
 @main
 struct ForeignLanguageLearnerApp: App {
-    @AppStorage(AppLanguage.key) private var selectedLanguage = "ru"
+    @AppStorage(AppLanguage.key) private var selectedLanguage = AppLanguage.deviceDefault
     @State private var account = AccountModel.shared
     private let liveContextAnalysisService = ContextAnalysisService()
     private var contextAnalysisService: any ContextAnalysisServing {

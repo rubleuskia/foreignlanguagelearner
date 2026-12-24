@@ -56,7 +56,7 @@ Native page transitions retain neighboring pages throughout swipes. Timed audio 
 
 Both readers present book pages with horizontal page turns and text wrapped to the viewport. Timed subtitle breaks are reflowed into continuous prose; untimed text preserves paragraphs. Font and viewport changes repaginate around the current reading position, and audio following selects the active cue's page.
 
-The interface defaults to Russian and can be switched to English or Polish in Settings; open screens change at once, without changing the language of a book or dictionary entry. The chosen interface language is saved locally and included in library-state backups.
+The interface starts in the first language of the device that is Russian, English or Polish, else in Russian, and can be switched in Settings; open screens change at once, without changing the language of a book or dictionary entry. The chosen interface language is saved locally and included in library-state backups.
 
 
 - Progressive book onboarding: the import wizard offers audio with text (synchronized in the cloud), TXT only or audio only. Books can be supplemented or updated through their resource menu with journaled file publication and database rollback. Unsynchronized books open full text directly; text position is independent of audio position. Contextual tutorial popovers, a guide, an isolated tutorial reset and a locally narrated original example support first use.
@@ -264,7 +264,7 @@ Cognito client and callback `fll://operator/callback` with the same Google accou
 (generated from the iOS localizations, plural forms included, by `tools/android-strings/`, so iOS stays the single source
 of text), the six
 bundled covers (copied at build time), the free built-in book and the tour, the same
-three interface languages with Russian by default, and the same hidden Exams domain (no Exams tab).
+three interface languages, the first one taken from the device, and the same hidden Exams domain (no Exams tab).
 
 Different by design (`DECISIONS.md`, plan section 4): ML Kit on-device translation instead of Apple Translation,
 with explicit model downloads; the sign-in in a Chrome Custom Tab, which is not ephemeral, so "Switch Google account"

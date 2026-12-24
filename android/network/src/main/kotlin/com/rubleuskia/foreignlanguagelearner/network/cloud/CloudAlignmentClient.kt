@@ -281,11 +281,17 @@ class CloudAlignmentClient(
         /** The user-facing text of a backend error code (`CloudAlignmentService.message(for:)`). */
         fun message(code: String): String = messages[code] ?: UNAVAILABLE
 
+        /** For an import from the catalog: the learner chooses no files, and the limits are the worker's. */
+        fun catalogMessage(code: String): String = if (code == "INPUT_TOO_LARGE") CATALOG_TOO_LARGE else message(code)
+
+        const val CATALOG_TOO_LARGE = "This book is too large to import."
+
         const val UNAVAILABLE = "Cloud alignment is temporarily unavailable. Please try again."
 
         internal val messages = mapOf(
             "INPUT_TOO_LARGE" to "Audio and text together exceed 100 MB. Choose smaller files.",
-            "TRACK_LIMIT_EXCEEDED" to "This book exceeds the current limit of 100 chapters.",
+            "TRACK_LIMIT_EXCEEDED" to
+                "This book has more than 500 audio files, which is the current limit.",
             "ALIGNMENT_IN_PROGRESS" to "Another book is being synchronized. Start this one when it is finished.",
             "ALIGNMENT_DAILY_LIMIT" to "Too many synchronization requests today. Try again tomorrow.",
             "BOOK_NOT_PREPARED" to "This book is not ready yet. Refresh the catalog and choose another one.",

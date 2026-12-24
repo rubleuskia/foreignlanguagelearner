@@ -28,6 +28,12 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         picker.tap()
         app.buttons["English"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        let licenses = app.buttons["settings.licenses"]
+        for _ in 0..<5 where !licenses.isHittable { app.swipeUp() }
+        licenses.tap()
+        XCTAssertTrue(app.staticTexts["licenses.zipfoundation"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let back = app.navigationBars["Settings"].buttons.firstMatch
         XCTAssertTrue(back.wait(for: \.label, toEqual: "Library", timeout: 5), "Back button: \(back.label)")
         back.tap()

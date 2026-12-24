@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.data.di
 
 import android.content.Context
+import androidx.core.app.LocaleManagerCompat
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.secrets.SessionSecrets
@@ -25,7 +26,11 @@ object DataModule {
     @Provides
     @Singleton
     fun deviceSettings(@ApplicationContext context: Context): DeviceSettings =
-        DeviceSettings(DeviceDataStore.of(context))
+        DeviceSettings(DeviceDataStore.of(context)) {
+            // Not the locales of the app: those are the interface language already applied.
+            val locales = LocaleManagerCompat.getSystemLocales(context)
+            (0 until locales.size()).mapNotNull { locales[it]?.toLanguageTag() }
+        }
 
     @Provides
     @Singleton

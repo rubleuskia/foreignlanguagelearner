@@ -51,13 +51,17 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.repository.BookChapter
+import com.rubleuskia.foreignlanguagelearner.network.LibraryBookMetadata
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
+import com.rubleuskia.foreignlanguagelearner.ui.common.BookCreditsView
+import com.rubleuskia.foreignlanguagelearner.ui.common.BookLicenseNote
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookStatisticBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.common.SourceDisclosure
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.library.BookVocabularyBadge
@@ -158,7 +162,15 @@ private fun BookDetailContent(
                 BookProgressBar(item.readingProgress)
             }
             WordStatistics(state, viewModel::retryReadWords)
-            state.provenance?.let { ProvenanceSection(it) }
+            val provenance = state.provenance
+            if (provenance != null) {
+                ProvenanceSection(provenance)
+            } else {
+                // The prepared packages carry no provenance.json.
+                LibraryBookMetadata.bundled[item.builtinLibraryID]?.credits?.let {
+                    SourceDisclosure { BookCreditsView(it) }
+                }
+            }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Button(
                     onClick = { navController.navigate(Route.reader(item)) },
@@ -265,40 +277,22 @@ private fun WordStatistics(state: BookDetailUiState, onRetry: () -> Unit) {
 
 @Composable
 private fun ProvenanceSection(info: ProvenanceInfo) {
-    var expanded by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    Column {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.source_and_license),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Icon(Icons.Filled.ExpandMore, contentDescription = null)
-        }
-        if (expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Text(info.provider, style = MaterialTheme.typography.titleSmall)
-                if (info.isWolneLektury) {
-                    TextButton(
-                        onClick = { uriHandler.openUri(info.url) },
-                    ) { Text(stringResource(R.string.source_wolne_lektury)) }
-                }
-                if (info.artists.isNotEmpty()) Text(info.artists, style = MaterialTheme.typography.bodyMedium)
-                if (info.directors.isNotEmpty()) Text(info.directors, style = MaterialTheme.typography.bodyMedium)
-                info.originalNotices?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    SourceDisclosure {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Text(info.provider, style = MaterialTheme.typography.titleSmall)
+            if (info.isWolneLektury) {
                 TextButton(
-                    onClick = { uriHandler.openUri(LICENSE_URL) },
-                ) { Text(stringResource(R.string.license_and_attribution)) }
+                    onClick = { uriHandler.openUri(info.url) },
+                ) { Text(stringResource(R.string.source_wolne_lektury)) }
             }
+            if (info.artists.isNotEmpty()) Text(info.artists, style = MaterialTheme.typography.bodyMedium)
+            if (info.directors.isNotEmpty()) Text(info.directors, style = MaterialTheme.typography.bodyMedium)
+            info.originalNotices?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            BookLicenseNote()
         }
     }
 }
-
-private const val LICENSE_URL = "https://wolnelektury.pl/info/zasady-wykorzystania/"
 
 @Composable
 private fun Chapters(

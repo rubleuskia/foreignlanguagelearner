@@ -1,4 +1,5 @@
 import AuthenticationServices
+import StoreKit
 import SwiftUI
 
 /// Sign-in decides whose learning data is on screen; each account has its own isolated storage on this device.
@@ -6,6 +7,7 @@ struct AccountSection: View {
     @State private var account = AccountModel.shared
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
+    @State private var managesSubscription = false
     @State private var cloudSession = true
     @State private var isOperator = false
     @Environment(\.colorScheme) private var colorScheme
@@ -40,9 +42,12 @@ struct AccountSection: View {
                 if !isOperator {
                     Button(AppLanguage.text("Delete account"), role: .destructive) { confirmDelete = true }
                         .accessibilityIdentifier("account.delete")
+                        .manageSubscriptionsSheet(isPresented: $managesSubscription)
                         .confirmationDialog(AppLanguage.text("Delete account?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button(AppLanguage.text("Delete account"), role: .destructive) { Task { await account.deleteAccount() } }
                                 .accessibilityIdentifier("account.delete.confirm")
+                            Button(AppLanguage.text("Manage subscription")) { managesSubscription = true }
+                                .accessibilityIdentifier("account.delete.subscription")
                         } message: {
                             Text(AppLanguage.text("Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew."))
                         }

@@ -36,12 +36,10 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   release the worker image of this change; then delete a test Google account in each app and check that the Cognito user, its `Feedback` items,
   its jobs and `books/user-…/` files are gone. Why: until the deploy the button only shows an error, and an older worker image sends the queue
   message of a deleted account's job to the dead-letter queue, which raises an alarm.
-- [ ] **Register `fll://operator/callback` as a sign-out URL of the pool's app client.** The Android app's
-  "Switch Google account" opens Cognito's `/logout?client_id=…&logout_uri=fll://operator/callback` to drop the
-  hosted-UI cookies that a Chrome Custom Tab keeps (`CognitoLogin.logoutUrl`, decision of 2026-12-23). Cognito only
-  redirects to a registered sign-out URL; the client in `infra/dotnet/ForeignLanguageLearner.Infrastructure/OperatorStackParts.cs`
-  has `CallbackUrls` but no `LogoutUrls`, so until it is added and `OperatorStack` is deployed the logout page shows a
-  Cognito error and the learner closes the tab by hand, after which the sign-in starts anyway.
+- [ ] **Deploy `OperatorStack` with the sign-out URL `fll://operator/callback`** (`LogoutUrls` in `OperatorStackParts.cs`). Android's "Switch
+  Google account" opens Cognito's `/logout?client_id=…&logout_uri=fll://operator/callback` to drop the hosted-login cookies of the Chrome
+  Custom Tab. Why: Cognito redirects only to a registered sign-out URL; until the deploy the logout page shows an error, the learner closes
+  the tab by hand and the sign-in starts anyway.
 - [ ] **Check the hosted login domain.** The pool's login page is `fll-operator-<account>.auth.eu-north-1.amazoncognito.com`;
   decide whether ordinary users should see an "operator" domain or a custom domain.
 
@@ -89,8 +87,8 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   See [releasing](RELEASING.md).
 - [ ] Replace the placeholder app icon and verify on a physical device. Why: App Review rejects placeholder content (guideline 2.1).
 - [ ] **Fill the App Store privacy answers from `App/PrivacyInfo.xcprivacy`:** email, name, user ID, purchase history, other user content
-  (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback) and other diagnostic data
-  (operators' sync reports), all linked to the user, for app functionality, no tracking. Why: the answers and the manifest must agree. A new kind
+  (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback), other usage data (the
+  counters of requests and taken books) and other diagnostic data (operators' sync reports), all linked to the user, for app functionality, no tracking. Why: the answers and the manifest must agree. A new kind
   of data sent from the device changes both.
 - [ ] App Store metadata, screenshots, age rating and export compliance (`ITSAppUsesNonExemptEncryption` is `false`: the app uses only the
   system's HTTPS, Keychain and hashes). See [releasing](RELEASING.md#publish).
@@ -100,25 +98,23 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 ### Left from the App Review audit of 2026-12-24
 
 Already done in the code: account deletion, Sign in with Apple, the privacy manifest, consent to cloud analysis only by the learner's own
-switch, sync reports for operators only, no test switches in a release build, YouTube import withdrawn. Still to do:
+switch, sync reports for operators only, no test switches in a release build, YouTube import withdrawn, the notice
+before the upload of own files, sources and licences of catalog books, the licences screen on iOS, the trial price, the interface language of the
+device. Still to do:
 
 - [ ] **Choose and set a replacement for the starter book *Mały Książę*** (`saint-exupery-maly-ksiaze`). Wolne Lektury itself marks this work as under
   copyright. The owner chooses a book whose text, translation and recording are all under a confirmed free licence; then change
   `DefaultFreeLibraryBooks` in `OperatorStack.cs`, `GuidedTour.swift`, `GuidedTour.kt` and `BookLibraryMetadata.json`, move the tour to it and
   deploy. Why: guideline 5.2.1, and it is the first book everyone sees.
-- [ ] **Link the privacy policy, terms and support in Settings** of both apps, not only on the Premium screen. Why: guideline 5.1.1(i) asks for
+- [ ] **Link the privacy policy, terms and support in Settings** of both apps, not only on the Premium screen, once the pages above have
+  addresses. Why: guideline 5.1.1(i) asks for
   the policy inside the app.
-- [ ] **Say before the upload of own files that audio and text go to our server**, how long they are kept, and that the learner needs the right to
-  them. The iOS screen (`CloudAlignmentView.swift`) has only a footnote about 30 days. Why: guideline 5.1.1.
-- [ ] **Show the licence and attribution on every catalog book**, prepared books included, and ask Wolne Lektury in writing about a paid app and
-  synchronized versions. Why: guideline 5.2.1 and the [rules of use](https://wolnelektury.pl/info/zasady-wykorzystania/).
-- [ ] **Finish the Premium screen texts:** "7 days free, then <price> a year" instead of only the number of days, a retry button when the
-  products do not load, and a way to manage the subscription from the account deletion dialog. Why: guideline 3.1.2(c).
-- [ ] **Take the first interface language from the device** when it is Russian, English or Polish; now the app always starts in Russian. State in the
-  store description that translations are into Russian only. Why: the reviewer will probably not read Russian (guidelines 2.1, 2.3).
-- [ ] **Add a licences screen on iOS** with the MIT notice of ZIPFoundation (`docs/THIRD_PARTY_NOTICES.md`). Why: the licence asks for it.
-- [ ] **Check whether the counters of requests and books are usage data** for the App Store privacy answers. The manifest does not declare
-  "Product Interaction" or "Other Usage Data"; if they are, add them to both.
+- [ ] **Ask Wolne Lektury in writing** about a paid app and synchronized versions, and decide under which licence the changed versions are
+  offered: the CC BY-SA and Licencja Wolnej Sztuki books ask for the same licence, and the apps say only that the book was changed. Why:
+  guideline 5.2.1 and the [rules of use](https://wolnelektury.pl/info/zasady-wykorzystania/).
+- [ ] **Try the subscription sheet from the account deletion dialog** with a sandbox purchase. Why: tests only check that the button is there.
+- [ ] **State in the store description that translations are into Russian only.** Why: a reviewer or learner who reads another language must
+  know it before installing (guideline 2.3).
 - [ ] **Prepare the review access and Review Notes:** a demo account that signs in from an unfamiliar place, or a tested other way in; why
   Premium needs an account (limits and Premium follow the account across devices); that AI answers come from OpenAI. Have the backend
   deployed and on the paid AWS plan, and the API limits raised, before submitting. Why: guideline 2.1 requires a working backend and full access.
@@ -301,10 +297,6 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   record memory and run time of a book of tens of hours (for example *Hrabia Monte Christo*, 50.7 h) when
   the queue reaches it; peak disk needs Container Insights or a worker-side measurement. Deploy between long books: Cloud Control waits for the
   running book, which can take a day. See [catalog long books](CATALOG.md#long-books).
-- [ ] Update the iOS and Android message for `TRACK_LIMIT_EXCEEDED` ("current limit of 100 chapters"): the
-  worker now joins tracks into ≤100 chapters and rejects only more than 500 source tracks; `INPUT_TOO_LARGE`
-  for a catalog import now means more than 2 GB of source media, not a 100 MB ZIP. Localized in
-  `App/*.lproj/Localizable.strings`, `tools/android-strings/keys.json` and the Android strings.
 - [ ] Record target-region (eu-north-1) prices and measured alignment runtime. See
   [alignment architecture](AWS_ALIGNMENT_BACKEND_ARCHITECTURE.md) and [benchmarks](ALIGNMENT_BENCHMARKS.md).
 

@@ -29,6 +29,7 @@ data class LibraryBook(
                 coverName = coverName ?: fallback.coverName,
                 chapterCount = chapterCount ?: fallback.chapterCount,
                 contentFingerprint = contentFingerprint ?: fallback.contentFingerprint,
+                credits = fallback.credits,
             )
         }
 }
@@ -42,6 +43,8 @@ data class LibraryBookMetadata(
     val coverName: String? = null,
     val chapterCount: Int? = null,
     val contentFingerprint: String? = null,
+    /** Only from the bundled file: the library API does not carry it. */
+    val credits: BookCredits? = null,
 ) {
     fun biography(language: String): String? = authorInfo?.get(language) ?: authorInfo?.get("en")
 
@@ -69,4 +72,19 @@ data class LibraryBookMetadata(
                 .orEmpty()
         }
     }
+}
+
+/** Where a prepared book comes from and under which licences, as its source files state (`BookCredits` on iOS). */
+@Serializable
+data class BookCredits(
+    val url: String,
+    val translator: String? = null,
+    val narrator: String,
+    val director: String,
+    /** `null` when the text is in the public domain. */
+    val textLicense: License? = null,
+    val recordingLicenses: List<License>,
+) {
+    @Serializable
+    data class License(val name: String, val url: String)
 }

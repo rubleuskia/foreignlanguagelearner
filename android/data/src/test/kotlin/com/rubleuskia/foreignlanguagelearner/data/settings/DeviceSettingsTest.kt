@@ -44,6 +44,17 @@ class DeviceSettingsTest {
     }
 
     @Test
+    fun interfaceLanguageFollowsTheDeviceUntilOneIsChosen() = runBlocking {
+        val file = File(temporary.root, "device.preferences_pb")
+        val store = PreferenceDataStoreFactory.create(scope = scope) { file }
+        val settings = DeviceSettings(store) { listOf("de-DE", "pl-PL", "en-US") }
+        assertEquals("pl", settings.interfaceLanguage.first())
+        settings.setInterfaceLanguage("en")
+        assertEquals("en", settings.interfaceLanguage.first())
+        assertEquals("ru", InterfaceLanguage.resolved(null, listOf("de-DE")))
+    }
+
+    @Test
     fun activeProfileIsStoredAsTheIosJsonAndTheGuestClearsIt() = runBlocking {
         val store = PreferenceDataStoreFactory.create(scope = scope) { File(temporary.root, "device.preferences_pb") }
         val settings = DeviceSettings(store)

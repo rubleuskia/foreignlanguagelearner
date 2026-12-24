@@ -140,7 +140,6 @@
 "Excerpt" = "Excerpt";
 "Source and license" = "Source and license";
 "Part of: %@" = "Part of: %@";
-"This book exceeds the current limit of 100 chapters." = "This book exceeds the current limit of 100 chapters.";
 "The source book changed. Refresh the catalog before trying again." = "The source book changed. Refresh the catalog before trying again.";
 "The source file is unavailable. Try again later." = "The source file is unavailable. Try again later.";
 
@@ -346,7 +345,6 @@
 "The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings." = "The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings.";
 "%@ a year" = "%@ a year";
 "%@ a month" = "%@ a month";
-"Free trial, days: %d" = "Free trial, days: %d";
 "Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Sign in to your account in Settings to open the whole catalog: 3 books are free.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "This book is not ready yet. Refresh the catalog and choose another one.";
 "Audio and text" = "Audio and text";
@@ -372,7 +370,7 @@
 "Audio must be between 1 byte and 100 MB." = "Audio must be between 1 byte and 100 MB.";
 "Audio and text together exceed 100 MB. Choose smaller files." = "Audio and text together exceed 100 MB. Choose smaller files.";
 "The uploaded files are damaged. Choose them again." = "The uploaded files are damaged. Choose them again.";
-"Choose at most 500 audio files." = "Choose at most 100 audio files.";
+"Choose at most 500 audio files." = "Choose at most 500 audio files.";
 "Preparing files…" = "Preparing files…";
 "Uploading files…" = "Uploading files…";
 "%d audio files" = "%d audio files";
@@ -536,6 +534,20 @@
 "The message is too long: %d of %d characters." = "The message is too long: %d of %d characters.";
 "The message was not sent (%d). Please try again." = "The message was not sent (%d). Please try again.";
 "Your messages could not be loaded (%d). Please try again." = "Your messages could not be loaded (%d). Please try again.";
+"Expanded" = "Expanded";
+"Collapsed" = "Collapsed";
+"Licenses" = "Licenses";
+"Translated by: %@" = "Translated by: %@";
+"Read by: %@" = "Read by: %@";
+"Directed by: %@" = "Directed by: %@";
+"Text license: %@" = "Text license: %@";
+"Recording license: %@" = "Recording license: %@";
+"The text is in the public domain." = "The text is in the public domain.";
+"Based on a book from Wolne Lektury. We changed it: the text is prepared for reading and synchronized with the recording." = "Based on a book from Wolne Lektury. We changed it: the text is prepared for reading and synchronized with the recording.";
+"Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use." = "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.";
+"This book is too large to import." = "This book is too large to import.";
+"This book has more than 500 audio files, which is the current limit." = "This book has more than 500 audio files, which is the current limit.";
+"First %d days free, then %@" = "First %d days free, then %@";
 "Could not mark chapter read: %@" = "Could not mark chapter read: %@";
 "Could not count words: %@" = "Could not count words: %@";
 "Could not open %@." = "Could not open %@.";

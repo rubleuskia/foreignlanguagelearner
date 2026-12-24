@@ -119,4 +119,18 @@ final class BuiltinLibraryTests: XCTestCase {
         LearningItem(id: id, title: "Book", mediaKind: "text", mediaFilename: "", transcriptFilename: "book.txt", duration: 0,
                      segments: [.init(text: text)])
     }
+
+    /// Wolne Lektury asks to name the source, the narrator, the director and the licence of every book.
+    @MainActor func testEveryBundledBookNamesItsSourceAndLicences() throws {
+        XCTAssertEqual(LibraryBookMetadata.bundled.count, 9)
+        for (id, metadata) in LibraryBookMetadata.bundled {
+            let credits = try XCTUnwrap(metadata.credits, id)
+            XCTAssertEqual(credits.url.absoluteString, "https://wolnelektury.pl/katalog/lektura/\(id)/")
+            XCTAssertFalse(credits.narrator.isEmpty || credits.director.isEmpty || credits.recordingLicenses.isEmpty, id)
+            XCTAssertTrue((credits.recordingLicenses + [credits.textLicense].compactMap { $0 }).allSatisfy { $0.url.scheme == "https" }, id)
+        }
+        let book = CatalogBook.ready(LibraryBook(id: "lalka", title: "Lalka", language: "pl", bytes: 1, sha256: "a"))
+        XCTAssertEqual(book.sourceURL.absoluteString, "https://wolnelektury.pl/katalog/lektura/lalka/")
+        XCTAssertNotEqual(CloudAlignmentService.message(for: "INPUT_TOO_LARGE"), CloudAlignmentService.message(for: "INPUT_TOO_LARGE", catalog: true))
+    }
 }

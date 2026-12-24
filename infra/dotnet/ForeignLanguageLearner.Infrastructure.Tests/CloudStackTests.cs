@@ -66,6 +66,7 @@ public sealed class CloudStackTests
         Assert.Equal(["code"], client["AllowedOAuthFlows"]!.Deserialize<string[]>()!);
         Assert.Equal(["Google"], client["SupportedIdentityProviders"]!.Deserialize<string[]>()!);
         Assert.Equal(["fll://operator/callback", "http://localhost:53180/callback"], client["CallbackURLs"]!.Deserialize<string[]>()!);
+        Assert.Equal(["fll://operator/callback"], client["LogoutURLs"]!.Deserialize<string[]>()!);
         Assert.Equal(["ALLOW_REFRESH_TOKEN_AUTH"], client["ExplicitAuthFlows"]!.Deserialize<string[]>()!);
         Assert.True(client["EnableTokenRevocation"]!.GetValue<bool>());
         Assert.Equal((15, 15, 365 * 24 * 60), (client["AccessTokenValidity"]!.GetValue<int>(), client["IdTokenValidity"]!.GetValue<int>(),
