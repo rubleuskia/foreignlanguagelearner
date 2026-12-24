@@ -136,7 +136,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("library.add-menu")
                 }
             }
-            .navigationDestination(item: $featuredReader) { reader(for: $0) }
+            .navigationDestination(item: $featuredReader) { BookReadingView(item: $0) }
             .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
             .sheet(isPresented: $showingBookImport) { BookImportView() }
             .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
@@ -150,13 +150,9 @@ struct ContentView: View {
 
     private var continueReadingItem: LearningItem? {
         let unfinished = items.filter { !$0.isBookCompleted }
-        if let lastPlayed = unfinished.filter({ $0.lastPlayedAt != nil }).max(by: {
-            ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast)
-        }) {
-            return lastPlayed
-        }
-        // Existing libraries have no play timestamp until the next explicit Play tap.
-        return unfinished.first { $0.lastPosition > 0 || $0.lastTrackID != nil || $0.readingCharacterOffset > 0 }
+        return unfinished.filter { $0.lastPlayedAt != nil }
+            .max { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) }
+            ?? unfinished.first { $0.lastPosition > 0 || $0.lastTrackID != nil || $0.readingCharacterOffset > 0 }
     }
 
     private var vocabularyIndexIdentity: String {

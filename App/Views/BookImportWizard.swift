@@ -90,8 +90,7 @@ struct BookImportView: View {
                         Label(AppLanguage.text(alreadyImported ? "Already in library" : item == nil ? "Book added" : "Book updated"), systemImage: "checkmark.circle.fill")
                         Text(AppLanguage.text(result.resourceStatus))
                         NavigationLink(result.hasText ? "Start reading" : "Start listening") {
-                            if result.tracks.isEmpty { ReaderView(item: result).id(result.resourceRevision) }
-                            else { BookReaderView(item: result).id(result.resourceRevision) }
+                            BookReadingView(item: result)
                         }
                         .accessibilityIdentifier("import.open-book")
                     }

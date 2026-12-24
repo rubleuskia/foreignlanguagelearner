@@ -483,8 +483,7 @@ struct BookDetailView: View {
             }
         }
         .navigationDestination(isPresented: $reading) {
-            if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
-            else { BookReaderView(item: item).id(item.resourceRevision) }
+            BookReadingView(item: item)
         }
         .alert("Book", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }
