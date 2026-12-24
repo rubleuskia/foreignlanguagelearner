@@ -5,11 +5,13 @@ import SwiftUI
 struct LearningSwipeModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let enabled: Bool
-    let answer: (Bool) -> Void
+    /// The card starts to leave with this answer; false keeps the card in place.
+    let begin: (Bool) -> Bool
+    /// The card has left the screen.
+    let finish: () -> Void
     @State private var translation: CGFloat = 0
     @State private var width: CGFloat = 0
     @State private var committing = false
-    @State private var visible = false
 
     private var right: Bool { translation > 0 }
     private var tint: Color { right ? Theme.Answer.positiveText : Theme.Answer.negativeText }
@@ -44,18 +46,17 @@ struct LearningSwipeModifier: ViewModifier {
                     .onEnded { gesture in
                         guard enabled, !committing else { return }
                         let delta = gesture.translation
+                        let correct = delta.width > 0
                         guard abs(delta.width) >= 80,
-                              abs(delta.width) > abs(delta.height) * 1.5 else {
+                              abs(delta.width) > abs(delta.height) * 1.5, begin(correct) else {
                             withAnimation(.easeOut(duration: 0.18)) { translation = 0 }
                             return
                         }
-                        let correct = delta.width > 0
                         committing = true
                         withAnimation(.easeIn(duration: reduceMotion ? 0.12 : 0.24), completionCriteria: .removed) {
                             translation = (correct ? 1 : -1) * max(width * 1.2, abs(delta.width))
                         } completion: {
-                            guard visible else { return }
-                            answer(correct)
+                            finish()
                             // Also restore the card if saving failed; a successful answer changes its identity.
                             var transaction = Transaction()
                             transaction.disablesAnimations = true
@@ -66,7 +67,5 @@ struct LearningSwipeModifier: ViewModifier {
                         }
                     }
             )
-            .onAppear { visible = true }
-            .onDisappear { visible = false }
     }
 }

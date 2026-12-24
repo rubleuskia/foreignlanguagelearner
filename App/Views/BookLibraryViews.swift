@@ -433,7 +433,13 @@ struct BookDetailView: View {
                     BookWordStatistics(item: item)
                     CatalogSourceInfoView(item: item)
                     VStack(spacing: 10) {
-                        Button { reading = true } label: { Label("Continue", systemImage: "play.fill").lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity) }
+                        Button { reading = true } label: {
+                            Group {
+                                // The icon would take the width of half a word.
+                                if typeSize.isAccessibilitySize { WholeWords(AppLanguage.text("Continue")) }
+                                else { Label("Continue", systemImage: "play.fill").lineLimit(1).minimumScaleFactor(0.5) }
+                            }.frame(maxWidth: .infinity)
+                        }
                             .nativePrimaryAction()
                             .accessibilityIdentifier("book.continue")
                         BookResumeLabel(item: item).font(.caption).foregroundStyle(Theme.textSecondary)
@@ -502,25 +508,30 @@ struct BookDetailView: View {
             if chapter.completed || !stacks {
                 Image(systemName: chapter.completed ? "checkmark" : "chevron.right")
                     .foregroundStyle(chapter.completed ? Theme.accent : Theme.textSecondary).font(.caption)
+                    // A checkmark symbol makes the row "selected" for VoiceOver, which here means the current chapter.
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, 14).padding(.horizontal, 10)
         .background(chapter.current ? Theme.accentWash : .clear, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(chapter.current ? .isSelected : [])
     }
 
     private func open(_ chapter: BookChapterPresentation) {
-        let previousTrack = item.lastTrackID, previousPosition = item.lastPosition
+        let previousTrack = item.lastTrackID, previousPosition = item.lastPosition, previousPlace = item.readingPlace
         if item.tracks.contains(where: { $0.id == chapter.id }) {
             item.lastTrackID = chapter.id
             if let timeline = try? BookTimeline(tracks: item.tracks.map { ($0.id, $0.duration) }) {
                 item.lastPosition = (try? timeline.globalTime(trackID: chapter.id, localTime: chapter.position)) ?? previousPosition
             }
         } else if let part = item.parts.first(where: { $0.id.uuidString == chapter.id }) {
+            // The place left belongs to the part it was left in.
+            if !chapter.current { item.readingPlace = nil }
             item.lastPosition = min(max(part.start, part.lastPosition), max(part.start, part.end - 0.001))
         }
         do { try context.save(); reading = true }
-        catch { item.lastTrackID = previousTrack; item.lastPosition = previousPosition; self.error = error.localizedDescription }
+        catch { item.lastTrackID = previousTrack; item.lastPosition = previousPosition; item.readingPlace = previousPlace; self.error = error.localizedDescription }
     }
 }
 

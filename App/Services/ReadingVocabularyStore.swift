@@ -113,7 +113,11 @@ import SwiftData
             revision += 1
             ready = true
         } catch is CancellationError { errorMessage = "Updating reading vocabulary was interrupted. Retry." }
-        catch { errorMessage = "Could not update reading vocabulary\(migrationTitle.map { " for \($0)" } ?? ""): \(error.localizedDescription)" }
+        catch {
+            let reason = AppLanguage.text(error.localizedDescription)
+            errorMessage = migrationTitle.map { AppLanguage.format("Could not update reading vocabulary for %@: %@", $0, reason) }
+                ?? AppLanguage.format("Could not update reading vocabulary: %@", reason)
+        }
     }
 
     func prepare(item: LearningItem, scope: ReadingScope) async throws -> ReadingCompletionProposal {

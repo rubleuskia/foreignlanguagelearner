@@ -130,12 +130,14 @@ struct VocabularyTranscriptView: View {
     let document: TranscriptDocument
     let language: String
     let activeSegment: Int?
+    let audioSegment: Int?
     @Binding var following: Bool
     let followGeneration: Int
     let onSelectionBegan: () -> Void
     var onFollowAudio: (() -> Void)? = nil
-    var initialReadingOffset: Int? = nil
-    var onReadingOffsetChanged: ((Int) -> Void)? = nil
+    /// The place the person left away from the audio; without one a timed text opens at the audio.
+    var readingPlace: Int? = nil
+    var onReadingPlaceChanged: ((Int) -> Void)? = nil
     var item: LearningItem? = nil
     var sourceScope = "main"
     var autoTranslation: BookAutoTranslationCoordinator? = nil
@@ -148,14 +150,14 @@ struct VocabularyTranscriptView: View {
     var body: some View {
         VStack(spacing: 0) {
             ReadingVocabularyStatus()
-            ReaderLayoutView(reader: TranscriptTextView(document: document, activeSegment: activeSegment, following: $following,
+            ReaderLayoutView(reader: TranscriptTextView(document: document, activeSegment: activeSegment, audioSegment: audioSegment, following: $following,
                                followGeneration: followGeneration, onSelectionBegan: onSelectionBegan,
                                fontScale: fontScale,
                                wordStyleRevision: vocabulary.revision,
                                differentiateWithoutColor: differentiateWithoutColor,
                                vocabularyIndex: indexedText == document.text && enabled && vocabulary.ready ? textIndex : nil,
                                knownForms: vocabulary.forms(for: language), wordStyleLanguage: language,
-                               initialReadingOffset: initialReadingOffset, onReadingOffsetChanged: onReadingOffsetChanged,
+                               readingPlace: readingPlace, onReadingPlaceChanged: onReadingPlaceChanged,
                                translatedSentences: autoTranslation?.translations ?? [],
                                autoTranslation: autoTranslation,
                                onPageVisible: { range, newVisit, lookahead in
@@ -166,7 +168,8 @@ struct VocabularyTranscriptView: View {
                                    }
                                },
                                onSelectionChange: { selection.update($0.map(withSentence)) },
-                               selectionClearGeneration: selection.clearGeneration), onFollowAudio: onFollowAudio)
+                               selectionClearGeneration: selection.clearGeneration), onFollowAudio: onFollowAudio,
+                             followCovered: selection.selection != nil)
                 .id(ReaderSourceIdentity(text: document.text, scope: sourceScope, language: language))
         }
         // A selection belongs to one document: chapter, mode and layout changes drop it.
@@ -190,7 +193,7 @@ struct VocabularyTranscriptView: View {
                 try Task.checkCancellation()
                 textIndex = result; indexedText = text
             } catch is CancellationError { }
-            catch { self.error = "Could not count words: \(error.localizedDescription)" }
+            catch { self.error = AppLanguage.format("Could not count words: %@", AppLanguage.text(error.localizedDescription)) }
         }
     }
 }

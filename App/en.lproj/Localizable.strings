@@ -527,3 +527,12 @@
 "The message is too long: %d of %d characters." = "The message is too long: %d of %d characters.";
 "The message was not sent (%d). Please try again." = "The message was not sent (%d). Please try again.";
 "Your messages could not be loaded (%d). Please try again." = "Your messages could not be loaded (%d). Please try again.";
+"Could not mark chapter read: %@" = "Could not mark chapter read: %@";
+"Could not count words: %@" = "Could not count words: %@";
+"Could not open %@." = "Could not open %@.";
+"YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled.";
+"Could not update reading vocabulary for %@: %@" = "Could not update reading vocabulary for %@: %@";
+"Could not update reading vocabulary: %@" = "Could not update reading vocabulary: %@";
+"An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged.";
+"The unfinished round was unreadable. Your saved learning levels are unchanged." = "The unfinished round was unreadable. Your saved learning levels are unchanged.";
+"The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged." = "The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged.";

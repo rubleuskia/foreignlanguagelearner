@@ -97,6 +97,7 @@ actor BookSynchronizationValidator {
                     var result = track
                     result.subtitleFilename = nil; result.wordTimingsFilename = nil
                     result.alignmentStatus = .untimed; result.isCompleted = false
+                    result.readingCharacterOffset = nil
                     return result
                 }
             } else if action == .audio {
@@ -126,6 +127,8 @@ actor BookSynchronizationValidator {
                     track.subtitleFilename = incoming.subtitleFilename.map(path)
                     track.wordTimingsFilename = incoming.wordTimingsFilename.map(path)
                     track.alignmentStatus = incoming.alignmentStatus
+                    // A place in the previous transcript means nothing in the new one.
+                    track.readingCharacterOffset = nil
                     return track
                 }
                 if wasLegacy {

@@ -36,6 +36,7 @@ struct LearningSessionView: View {
     @State private var recoveryMessage: String?
     @State private var revealed = false
     @State private var pendingUndo: LearningAnswerUndo?
+    @State private var input = LearningCardInput()
     @State private var errorMessage: String?
     @State private var detailEntry: DictionaryEntry?
     @State private var playback = PlaybackController()
@@ -81,31 +82,12 @@ struct LearningSessionView: View {
                     emptyView
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let pendingUndo {
-                    HStack(spacing: 12) {
-                        Text(answerStatus(pendingUndo))
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("learn.answer-status")
-                        Button("Undo", systemImage: "arrow.uturn.backward", action: undoAnswer)
-                            .font(.subheadline.weight(.semibold))
-                            .tint(Theme.accent)
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("learn.undo")
-                    }
-                    .padding(.horizontal, 16)
-                    .nativeFloatingSurface()
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 4)
-                        .task(id: pendingUndo.id) {
-                            do {
-                                try await Task.sleep(for: .seconds(max(0, pendingUndo.expiresAt.timeIntervalSinceNow)))
-                                if self.pendingUndo?.id == pendingUndo.id { self.pendingUndo = nil }
-                            } catch { }
-                        }
-                }
+            .task(id: pendingUndo?.id) {
+                guard let undo = pendingUndo else { return }
+                do {
+                    try await Task.sleep(for: .seconds(max(0, undo.expiresAt.timeIntervalSinceNow)))
+                    if pendingUndo?.id == undo.id { pendingUndo = nil }
+                } catch { }
             }
             .background(NativeDesign.page)
             .navigationBarTitleDisplayMode(.inline)
@@ -155,6 +137,7 @@ struct LearningSessionView: View {
             }
         }
         .interactiveDismissDisabled()
+        .onTouchBegan(input.touchBegan)
         .sheet(item: $detailEntry) { entry in DictionaryEntryDetailView(entry: entry) }
         .sheet(isPresented: $showingTranslationHelp) {
             NavigationStack {
@@ -170,10 +153,43 @@ struct LearningSessionView: View {
             swipeHintShownCount += 1
         }
         .onDisappear {
+            finishDeparture()
             pendingUndo = nil
             closeAudio()
             contextual.cancelCurrentRequest()
         }
+    }
+
+    /// What the last answer did, with its undo. It stands above the bottom actions, which stay where the thumb is:
+    /// below them it pushed them up and came up under the finger that had just answered (R2-IOS2-05).
+    @ViewBuilder private var undoBar: some View {
+        if let pendingUndo {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                WholeWords(answerStatus(pendingUndo))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("learn.answer-status")
+                Button { onTap(undoAnswer) } label: { actionLabel("Undo", systemImage: "arrow.uturn.backward") }
+                    .font(.subheadline.weight(.semibold))
+                    .tint(Theme.accent)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("learn.undo")
+            }
+            .padding(.horizontal, 16)
+            .nativeFloatingSurface()
+            .padding(.horizontal, 16)
+            .padding(.bottom, 4)
+        }
+    }
+
+    /// Runs the action of a tap that counts (see `LearningCardInput`).
+    private func onTap(_ action: () -> Void) {
+        guard input.acceptsAction() else { return }
+        action()
+        input.screenDidChange()
     }
 
     private var emptyView: some View {
@@ -236,44 +252,40 @@ struct LearningSessionView: View {
         ScrollView {
             VStack(spacing: 24) {
                 if preview != nil {
-                    Text("New phrase · remember it")
+                    WholeWords(AppLanguage.text("New phrase · remember it"))
                         .themeEyebrow()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("learn.preview-label")
                 } else if !revealed {
                     // The task, said plainly: recall the original from the translation, then check.
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Recall the original").themeEyebrow()
-                        Text("How is this said in the book? Say it to yourself, then press Check.")
+                        WholeWords(AppLanguage.text("Recall the original")).themeEyebrow()
+                        WholeWords(AppLanguage.text("How is this said in the book? Say it to yourself, then press Check."))
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("learn.recall-prompt")
                 } else {
-                    Text("Did you remember it?")
+                    WholeWords(AppLanguage.text("Did you remember it?"))
                         .themeEyebrow()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if preview == nil, revealed, let round, showsSwipeHint(for: round) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            Label("Swipe left: Wrong", systemImage: "arrow.left")
-                            Spacer(minLength: 8)
-                            Label("Swipe right: Right", systemImage: "arrow.right")
-                        }
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("Swipe left: Wrong", systemImage: "arrow.left")
-                            Label("Swipe right: Right", systemImage: "arrow.right")
-                        }
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
+                    layout {
+                        actionLabel("Swipe left: Wrong", systemImage: "arrow.left").frame(maxWidth: .infinity, alignment: .leading)
+                        actionLabel("Swipe right: Right", systemImage: "arrow.right")
+                            .frame(maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
                     }
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("learn.swipe-hint")
                 }
 
-                HStack(alignment: .center, spacing: 16) {
-                    Text(entry.translationText ?? "")
+                phraseLayout {
+                    WholeWords(entry.translationText ?? "")
                         .font(Theme.phraseSerif(entry.translationText ?? "", prominent: true))
                         .foregroundStyle(Theme.textPrimary)
                         .multilineTextAlignment(.leading)
@@ -281,7 +293,7 @@ struct LearningSessionView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("learn.translation")
                         .contentShape(Rectangle())
-                        .onTapGesture { revealed.toggle() }
+                        .onTapGesture { onTap { revealed.toggle() } }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityHint(AppLanguage.text("Tap to flip the card"))
                         .accessibilityAction { revealed.toggle() }
@@ -294,8 +306,8 @@ struct LearningSessionView: View {
 
                 if revealed || preview != nil {
                     Divider().overlay(Theme.divider)
-                    HStack(alignment: .center, spacing: 16) {
-                        Text(entry.text)
+                    phraseLayout {
+                        WholeWords(entry.text)
                             .font(Theme.phraseSerif(entry.text, prominent: false))
                             .foregroundStyle(Theme.textPrimary)
                             .multilineTextAlignment(.leading)
@@ -320,7 +332,7 @@ struct LearningSessionView: View {
                                 .textSelection(.enabled)
                                 .accessibilityIdentifier("learn.source-context")
                             if !expanded {
-                                Button("Show the whole passage") { expandedContextID = presentationID }
+                                Button { expandedContextID = presentationID } label: { WholeWords(AppLanguage.text("Show the whole passage")) }
                                     .font(.subheadline)
                                     .accessibilityIdentifier("learn.context-more")
                             }
@@ -332,7 +344,7 @@ struct LearningSessionView: View {
                     // The hidden half of the card: where the original will appear, and what to do meanwhile.
                     VStack(spacing: 8) {
                         Image(systemName: "questionmark").font(.title2.weight(.semibold))
-                        Text("The original is hidden until you check.")
+                        WholeWords(AppLanguage.text("The original is hidden until you check."))
                             .font(.subheadline).multilineTextAlignment(.center)
                     }
                     .foregroundStyle(Theme.accent)
@@ -349,7 +361,7 @@ struct LearningSessionView: View {
             .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: NativeDesign.cornerRadius).stroke(Theme.divider))
             .contentShape(RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
-            .onTapGesture { if !revealed { revealed = true } }
+            .onTapGesture { if !revealed { onTap { revealed = true } } }
             .padding(20)
             .frame(maxWidth: .infinity)
         }
@@ -357,18 +369,19 @@ struct LearningSessionView: View {
         .safeAreaInset(edge: .top, spacing: 0) { progressLine }
         // A tap anywhere on the page, not only on the card, reveals the answer.
         .contentShape(Rectangle())
-        .onTapGesture { if !revealed { revealed = true } }
-        .modifier(LearningSwipeModifier(enabled: preview == nil && revealed && round != nil) { right in
-            guard let round else { return }
-            answer(entry, presentationID: round.currentPresentationID, right: right)
-        })
+        .onTapGesture { if !revealed { onTap { revealed = true } } }
+        .modifier(LearningSwipeModifier(enabled: preview == nil && revealed && round != nil, begin: { right in
+            guard let round, self.round?.currentPresentationID == round.currentPresentationID else { return false }
+            return input.beginDeparture(presentationID: round.currentPresentationID, right: right)
+        }, finish: finishDeparture))
         .id(preview?.currentPresentationID ?? round?.currentPresentationID)
+        .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
         .safeAreaInset(edge: .bottom) {
             if let preview {
                 if !dynamicTypeSize.isAccessibilitySize { previewActions(entry, preview: preview) }
             } else if !revealed {
-                Button { revealed = true } label: {
-                    Label("Check", systemImage: "eye")
+                Button { onTap { revealed = true } } label: {
+                    actionLabel("Check", systemImage: "eye")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }
@@ -381,27 +394,41 @@ struct LearningSessionView: View {
         }
     }
 
+    /// A phrase and its button; at accessibility sizes the button goes under the phrase, which needs the whole width.
+    private var phraseLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
+    }
+
+    private var actionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+    }
+
+    /// A row whose trailing part goes under the text at accessibility sizes instead of breaking its words.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    }
+
     /// Equal-weight answers whose sides match the swipe directions: left is Wrong, right is Right.
     private func answerActions(_ entry: DictionaryEntry, round: LearningRoundState) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
+        actionLayout {
             answerButton("Wrong", systemImage: "xmark", positive: false, identifier: "learn.wrong") {
-                answer(entry, presentationID: round.currentPresentationID, right: false)
+                onTap { answer(entry, presentationID: round.currentPresentationID, right: false) }
             }
             answerButton("Right", systemImage: "checkmark", positive: true, identifier: "learn.right") {
-                answer(entry, presentationID: round.currentPresentationID, right: true)
+                onTap { answer(entry, presentationID: round.currentPresentationID, right: true) }
             }
         }
         .bottomActionBar()
     }
 
     /// Muted warm fills of equal weight, so neither answer looks like the expected one.
-    private func answerButton(_ title: LocalizedStringKey, systemImage: String, positive: Bool,
+    private func answerButton(_ title: String, systemImage: String, positive: Bool,
                               identifier: String, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20)
         return Button(action: action) {
-            Label(title, systemImage: systemImage)
+            actionLabel(title, systemImage: systemImage)
                 .font(.headline)
                 .foregroundStyle(positive ? Theme.Answer.positiveText : Theme.Answer.negativeText)
                 .frame(maxWidth: .infinity, minHeight: 64)
@@ -413,6 +440,15 @@ struct LearningSessionView: View {
         .accessibilityIdentifier(identifier)
     }
 
+    /// A `Label`; at accessibility sizes only its title, with whole words: the symbol repeats it and takes its width.
+    @ViewBuilder private func actionLabel(_ title: String, systemImage: String) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            WholeWords(AppLanguage.text(title))
+        } else {
+            Label(AppLanguage.text(title), systemImage: systemImage)
+        }
+    }
+
     private func showsSwipeHint(for round: LearningRoundState) -> Bool {
         ProcessInfo.processInfo.arguments.contains("--uitesting")
             || swipeHintPresentationID == round.currentPresentationID
@@ -420,16 +456,14 @@ struct LearningSessionView: View {
 
     /// Two answers for a new phrase. Moving it up a level and skipping live in the "•••" menu.
     private func previewActions(_ entry: DictionaryEntry, preview: LearningPreviewState) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
+        actionLayout {
             Button { previewAction(entry, preview: preview, action: .markAsKnown) } label: {
-                Text("I know it").frame(maxWidth: .infinity, minHeight: 44)
+                WholeWords(AppLanguage.text("I know it")).frame(maxWidth: .infinity, minHeight: 44)
             }
             .nativeSecondaryAction()
             .accessibilityIdentifier("learn.preview-known")
             Button { previewAction(entry, preview: preview, action: .startLearning) } label: {
-                Text("Learn").frame(maxWidth: .infinity, minHeight: 44)
+                WholeWords(AppLanguage.text("Learn")).frame(maxWidth: .infinity, minHeight: 44)
             }
             .nativePrimaryAction()
             .accessibilityIdentifier("learn.preview-learn")
@@ -439,7 +473,7 @@ struct LearningSessionView: View {
 
     private func contextTranslation(for entry: DictionaryEntry) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Meaning in context").font(.headline)
+            WholeWords(AppLanguage.text("Meaning in context")).font(.headline)
             if let explanation = entry.contextTranslationText, !explanation.isEmpty {
                 Text("Word explanations").font(.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("learn.context-words")
@@ -474,23 +508,23 @@ struct LearningSessionView: View {
             HStack { ProgressView(); Text("Generating context translation…") }
             } else {
                 if contextual.needsSetup {
-                    Text("Contextual translation needs a signed-in account.")
+                    WholeWords(AppLanguage.text("Contextual translation needs a signed-in account."))
                         .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    Button("How to get translations", systemImage: "questionmark.circle") { showingTranslationHelp = true }
+                    Button { showingTranslationHelp = true } label: { actionLabel("How to get translations", systemImage: "questionmark.circle") }
                         .accessibilityIdentifier("learn.translation-help")
                 } else if case .failed(let message) = contextual.status {
                     Text(AppLanguage.text(message)).foregroundStyle(.red)
                 }
                 if !contextual.needsSetup, entry.contextTranslationText == nil || entry.contextSelectedTranslationText == nil
                     || contextual.status != .idle {
-                    Button("Generate context translation", systemImage: "character.book.closed") {
+                    Button {
                         contextual.translateContext(for: entry, context: context,
                                                     service: contextAnalysisService,
                                                     allowPhraseFallback: true)
-                    }
+                    } label: { actionLabel("Generate context translation", systemImage: "character.book.closed") }
                     .accessibilityIdentifier("learn.generate-context")
                     if ContextSentenceExtractor.sentence(for: entry) == nil {
-                        Text("No source context is saved. The analysis will use the phrase itself.")
+                        WholeWords(AppLanguage.text("No source context is saved. The analysis will use the phrase itself."))
                             .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
@@ -513,11 +547,11 @@ struct LearningSessionView: View {
         let minutes = max(1, Int((Date.now.timeIntervalSince(startedAt) / 60).rounded()))
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(AppLanguage.text(round.selectedIDs.isEmpty ? "Preview complete"
+                WholeWords(AppLanguage.text(round.selectedIDs.isEmpty ? "Preview complete"
                      : (round.skippedIDs.isEmpty ? "Round complete" : "Round finished")))
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
-                Text(round.selectedIDs.isEmpty
+                WholeWords(round.selectedIDs.isEmpty
                      ? AppLanguage.text("No phrases selected for learning. Your level changes have been saved.")
                      : AppLanguage.format("%d of %d remembered on the first try", firstTry, round.totalSelectedCount))
                     .font(Theme.serif(.largeTitle))
@@ -525,7 +559,7 @@ struct LearningSessionView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
                     .accessibilityIdentifier("learn.completion.summary")
-                Text(nextReviewText(minutes: minutes, hadAnswers: !round.selectedIDs.isEmpty))
+                WholeWords(nextReviewText(minutes: minutes, hadAnswers: !round.selectedIDs.isEmpty))
                     .font(.body)
                     .foregroundStyle(Theme.readingText)
                     .padding(.top, 10)
@@ -541,16 +575,20 @@ struct LearningSessionView: View {
             .padding(24)
             .frame(maxWidth: .infinity)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
         .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 12) {
+            // These take the place of the answers, so the taps of one series must not press them either.
+            actionLayout {
                 Button {
-                    selection = .five
-                    startRound()
-                } label: { Text("5 more phrases").frame(maxWidth: .infinity, minHeight: 44) }
+                    onTap {
+                        selection = .five
+                        startRound()
+                    }
+                } label: { WholeWords(AppLanguage.text("5 more phrases")).frame(maxWidth: .infinity, minHeight: 44) }
                 .nativeSecondaryAction()
                 .disabled(eligibleEntries.isEmpty)
                 .accessibilityIdentifier("learn.more")
-                Button { closeAndDismiss() } label: { Text("Done").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { onTap(closeAndDismiss) } label: { WholeWords(AppLanguage.text("Done")).frame(maxWidth: .infinity, minHeight: 44) }
                     .nativePrimaryAction()
                     .accessibilityIdentifier("learn.finish")
             }
@@ -560,26 +598,26 @@ struct LearningSessionView: View {
 
     private func completionSection(_ title: String, entries: [DictionaryEntry], levels: [UUID: Int]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).themeEyebrow().padding(.bottom, 6)
+            WholeWords(title).themeEyebrow().padding(.bottom, 6)
             ForEach(entries) { entry in
                 Button {
                     closeAudio()
                     detailEntry = entry
                 } label: {
-                    HStack(spacing: 12) {
+                    rowLayout {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(entry.text)
+                            WholeWords(entry.text)
                                 .font(Theme.serif(.title3))
                                 .foregroundStyle(Theme.textPrimary)
                                 .accessibilityIdentifier("learn.completion.original")
-                            Text(entry.translationText ?? "")
+                            WholeWords(entry.translationText ?? "")
                                 .font(.subheadline)
                                 .foregroundStyle(Theme.textSecondary)
                                 .accessibilityIdentifier("learn.completion.translation")
                         }
-                        Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if let previous = levels[entry.id] {
-                            VStack(alignment: .trailing, spacing: 4) {
+                            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
                                 LevelDots(level: entry.learningLevel)
                                 Text("\(previous) → \(entry.learningLevel)")
                                     .font(.caption.monospacedDigit())
@@ -613,9 +651,9 @@ struct LearningSessionView: View {
         let mode: PhraseAudioMode = entry.phraseAudioStart == nil ? .selection : audioMode
         return ResolvedPhraseAudio(request: .init(entry: entry, items: sourceItems, mode: mode)) { source in
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                rowLayout {
                     Text("Audio").font(.caption.weight(.medium)).foregroundStyle(Theme.textSecondary)
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if let source {
                         PhraseAudioEditButton(entry: entry, items: sourceItems, source: source,
                                               stopPlayback: { playback.pause() }, mode: mode)
@@ -624,7 +662,7 @@ struct LearningSessionView: View {
                             .accessibilityIdentifier("learn.edit-audio")
                     }
                 }
-                HStack(alignment: .center, spacing: 12) {
+                rowLayout {
                     if let source {
                         Button { toggleAudio(source) } label: {
                             Image(systemName: playback.isPlaying ? "pause.fill" : "play.fill")
@@ -644,7 +682,7 @@ struct LearningSessionView: View {
                             }
                         } label: {
                             HStack(spacing: 6) {
-                                Text(AppLanguage.text(audioMode.title)).multilineTextAlignment(.leading)
+                                WholeWords(AppLanguage.text(audioMode.title)).multilineTextAlignment(.leading)
                                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
                             }
                             .frame(minHeight: 44)
@@ -658,11 +696,11 @@ struct LearningSessionView: View {
                     } else if source != nil {
                         Text("Phrase audio").font(.subheadline).foregroundStyle(Theme.textSecondary)
                     }
-                    Spacer(minLength: 0)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     if source != nil { PlaybackRateMenu(playback: playback, compact: true) }
                 }
                 if source == nil {
-                    Label("Audio unavailable on this device", systemImage: "speaker.slash")
+                    actionLabel("Audio unavailable on this device", systemImage: "speaker.slash")
                         .font(.subheadline).foregroundStyle(Theme.textSecondary)
                 }
             }
@@ -692,6 +730,8 @@ struct LearningSessionView: View {
     private func previewAction(_ entry: DictionaryEntry, preview: LearningPreviewState,
                                action: LearningPreviewAction) {
         guard var updated = previewRound else { return }
+        // The last new phrase gives way to a question whose "Check" lies under the same finger.
+        defer { input.screenDidChange() }
         closeAudio()
         do {
             guard try LearningPreviewTransaction.apply(entry: entry, preview: &updated,
@@ -753,6 +793,13 @@ struct LearningSessionView: View {
         }
     }
 
+    /// Records the answer of the card that left. Also called when the round closes, so a swipe is never lost.
+    private func finishDeparture() {
+        guard let departure = input.finishDeparture(), let current,
+              round?.currentPresentationID == departure.presentationID else { return }
+        answer(current, presentationID: departure.presentationID, right: departure.right)
+    }
+
     private func undoAnswer() {
         guard let undo = pendingUndo, var restored = round,
               let entry = allEntries.first(where: { $0.id == undo.entryID }) else {
@@ -803,6 +850,7 @@ struct LearningSessionView: View {
     }
 
     private func closeAndDismiss() {
+        finishDeparture()
         closeAudio()
         dismiss()
     }

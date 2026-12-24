@@ -61,6 +61,7 @@
     <string name="already_in_library">Already in library</string>
     <string name="already_studied">Already studied</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">An imported unfinished round could not be resumed because its phrases are missing or use different source languages. Restored learning levels are preserved.</string>
+    <string name="an_older_unfinished_round_could_not_be_resumed_because_its">An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged.</string>
     <string name="another_book_is_being_synchronized_start_this_one_when_it">Another book is being synchronized. Start this one when it is finished.</string>
     <string name="another_context_analysis_is_already_queued_try_again_when">Another context analysis is already queued. Try again when it finishes.</string>
     <string name="answer">Answer</string>
@@ -271,6 +272,7 @@
     <string name="could_not_access_the_account_session_in_the_device_s_secure">Could not access the account session in the device\'s secure storage.</string>
     <string name="could_not_align_this_book_check_that_the_narration_matches">Could not align this book. Check that the narration matches the complete text.</string>
     <string name="could_not_copy_selected_file">Could not copy selected file.</string>
+    <string name="could_not_count_words">Could not count words: %1$s</string>
     <string name="could_not_count_words_retry">Could not count words · Retry</string>
     <string name="could_not_create_the_book_folder">Could not create the book folder.</string>
     <string name="could_not_decode_the_audio_use_valid_mp3_m4a_or_wav_tracks">Could not decode the audio. Use valid MP3, M4A or WAV tracks.</string>
@@ -278,7 +280,9 @@
     <string name="could_not_download_the_synchronized_book">Could not download the synchronized book.</string>
     <string name="could_not_export_logs">Could not export logs</string>
     <string name="could_not_load_subtitles_play_the_video_enable_subtitles">Could not load subtitles. Play the video, enable subtitles, then try again.</string>
+    <string name="could_not_mark_chapter_read">Could not mark chapter read: %1$s</string>
     <string name="could_not_mark_read">Could not mark read</string>
+    <string name="could_not_open">Could not open %1$s.</string>
     <string name="could_not_open_selected_file">Could not open selected file.</string>
     <string name="could_not_open_the_library">Could not open the library</string>
     <string name="could_not_prepare_cover_image">Could not prepare cover image.</string>
@@ -288,6 +292,8 @@
     <string name="could_not_save_audio_boundaries_please_try_again">Could not save audio boundaries. Please try again.</string>
     <string name="could_not_save_or_play">Could not save or play</string>
     <string name="could_not_save_progress">Could not save progress</string>
+    <string name="could_not_update_reading_vocabulary">Could not update reading vocabulary: %1$s</string>
+    <string name="could_not_update_reading_vocabulary_for">Could not update reading vocabulary for %1$s: %2$s</string>
     <string name="counting_words">Counting words…</string>
     <string name="cover">Cover</string>
     <string name="cover_found_in_zip">Cover found in ZIP</string>
@@ -1034,6 +1040,8 @@
     <string name="the_text_or_known_words_changed_review_the_completion_again">The text or known words changed. Review the completion again.</string>
     <string name="the_transcript_changed_select_the_text_again">The transcript changed. Select the text again.</string>
     <string name="the_transcript_is_empty">The transcript is empty.</string>
+    <string name="the_unfinished_round_could_not_be_resumed_because_its">The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged.</string>
+    <string name="the_unfinished_round_was_unreadable_your_saved_learning">The unfinished round was unreadable. Your saved learning levels are unchanged.</string>
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">The upload is incomplete. Upload the artifacts again.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">The uploaded file failed verification. Upload it again.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">The uploaded files are damaged. Choose them again.</string>
@@ -1218,6 +1226,7 @@
     <string name="your_synchronized_books">Your synchronized books</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">YouTube actions</string>
+    <string name="youtube_cannot_play_this_video_here_d_it_may_be_unavailable">YouTube cannot play this video here (%1$d). It may be unavailable or embedding may be disabled.</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube did not return subtitles. Enable subtitles and try again.</string>
     <string name="youtube_synchronized">YouTube · Synchronized</string>
     <string name="youtube_video">YouTube video</string>
