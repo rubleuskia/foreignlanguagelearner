@@ -3,12 +3,14 @@ package com.rubleuskia.foreignlanguagelearner
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
+import com.rubleuskia.foreignlanguagelearner.ui.tour.TourStep
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.After
@@ -101,28 +103,48 @@ class OnboardingFlowTest {
         scenario = UiTestLaunch.launch(UiTestFixtures.PROGRESSIVE_BOOKS, UiTestFixtures.ONBOARDING, UiTestFixtures.TUTORIAL_BOOK)
         compose.awaitText("Combined example").performClick()
         compose.awaitTag("book.continue").performClick()
-        compose.awaitTag("tour.next")
-        var steps = 0
-        while (steps < 12 && compose.awaitTagOrNull("tour.next", 3_000L)) {
-            compose.awaitTag("tour.next").performClick()
-            steps += 1
-        }
-        // play, position, speed, Aa, ✓, ⋮, tap a word: the fixture has one chapter, so there is no chapter button.
-        assertEquals(7, steps)
+        // The fixture has one chapter, so there is no chapter button.
+        assertEquals(
+            listOf(
+                TourStep.PLAY,
+                TourStep.POSITION,
+                TourStep.SPEED,
+                TourStep.DISPLAY,
+                TourStep.COMPLETE,
+                TourStep.RESOURCES,
+                TourStep.TEXT,
+            ),
+            walkThroughTour(),
+        )
         compose.assertNoTag("onboarding.got-it")
-        compose.assertNoTag("tour.scrim")
         // The second stage follows the first tapped word and walks through the selection dock.
         compose.tapFirstLineOfTheText()
         compose.awaitTag("reader.selection.text")
-        compose.awaitTag("tour.next")
-        var dockSteps = 0
-        while (dockSteps < 8 && compose.awaitTagOrNull("tour.next", 3_000L)) {
-            compose.awaitTag("tour.next").performClick()
-            dockSteps += 1
-        }
-        // add, explain, copy, close; listen and sentence when the selection has them.
-        assertTrue("dock steps: $dockSteps", dockSteps >= 4)
+        // "Listen" and "Sentence" come when the selection has them.
+        val dock = walkThroughTour()
+        val always = listOf(TourStep.ADD, TourStep.EXPLAIN, TourStep.COPY, TourStep.CLOSE)
+        assertTrue("dock steps: $dock", dock.containsAll(always))
     }
+
+    /**
+     * Taps Next until the stage ends and returns its steps. A stage ends when its scrim goes: a card that comes late
+     * on a busy machine is not the end.
+     */
+    private fun walkThroughTour(): List<TourStep> {
+        compose.awaitTag("tour.scrim")
+        val steps = mutableListOf<TourStep>()
+        while (true) {
+            var step: TourStep? = null
+            compose.waitUntil(TIMEOUT_MILLIS) {
+                step = TourStep.entries.firstOrNull { isShown("tour.${it.rawValue}") }
+                (step != null && step != steps.lastOrNull()) || !isShown("tour.scrim")
+            }
+            steps += step ?: return steps
+            compose.onNodeWithTag("tour.next").performClick()
+        }
+    }
+
+    private fun isShown(tag: String): Boolean = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun emptyLibraryLegacyImportShowsBothPickersAndDisabledImport() {
