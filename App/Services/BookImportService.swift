@@ -79,7 +79,7 @@ actor BookImportService {
                 let name = "audio/\(UUID().uuidString).\(audio.pathExtension.lowercased())"
                 let destination = book.appending(path: name)
                 try copyStreamed(from: audio, to: destination, maximumBytes: limits.maximumAudioBytes)
-                let duration = try await probeAudio(destination)
+                let duration = try await probeAudio(destination, name: audio.lastPathComponent)
                 tracks = [.init(id: UUID().uuidString, title: audio.deletingPathExtension().lastPathComponent,
                     sourcePath: audio.lastPathComponent, mediaFilename: name, subtitleFilename: nil,
                     duration: duration, alignmentStatus: .untimed)]
@@ -342,7 +342,7 @@ actor BookImportService {
             let mediaFilename = "audio/\(track.id).\(audioExtension)"
             let audioDestination = book.appending(path: mediaFilename)
             try extractFile(audioEntry, from: archive, to: audioDestination, maximumBytes: limits.maximumAudioBytes)
-            let duration = try await probeAudio(audioDestination)
+            let duration = try await probeAudio(audioDestination, name: track.audio)
             var subtitleFilename: String?
             if let subtitle = track.subtitle {
                 guard let subtitleEntry = byPath[subtitle], subtitleEntry.type == .file else { throw invalid(AppLanguage.format("Missing subtitles for track %@.", track.id)) }
@@ -353,7 +353,7 @@ actor BookImportService {
                 subtitleFilename = "subtitles/\(track.id).\(subtitleExtension)"
                 let destination = book.appending(path: subtitleFilename!)
                 try extractFile(subtitleEntry, from: archive, to: destination, maximumBytes: UInt64(limits.maximumSubtitleBytes - 1))
-                try validateSubtitle(destination, duration: duration)
+                try validateSubtitle(destination, name: subtitle, duration: duration)
             }
             var wordTimingsFilename: String?
             if let path = track.wordTimings {
@@ -417,7 +417,7 @@ actor BookImportService {
             let mediaFilename = "audio/\(id).\(ext)"
             let destination = book.appending(path: mediaFilename)
             try extractFile(entry, from: archive, to: destination, maximumBytes: limits.maximumAudioBytes)
-            let duration = try await probeAudio(destination)
+            let duration = try await probeAudio(destination, name: entry.path)
             let title = URL(fileURLWithPath: entry.path).deletingPathExtension().lastPathComponent
             tracks.append(.init(id: id, title: title, sourcePath: entry.path,
                                 mediaFilename: mediaFilename, subtitleFilename: nil,
@@ -521,22 +521,23 @@ actor BookImportService {
         }
     }
 
-    private func probeAudio(_ url: URL) async throws -> Double {
+    /// `name` is what the person chose: the copy at `url` has a name of its own.
+    private func probeAudio(_ url: URL, name: String) async throws -> Double {
         let asset = AVURLAsset(url: url)
-        guard try await asset.load(.isPlayable) else { throw invalid(AppLanguage.format("Audio cannot be played: %@", url.lastPathComponent)) }
+        guard try await asset.load(.isPlayable) else { throw invalid(AppLanguage.format("Audio cannot be played: %@", name)) }
         let duration = try await asset.load(.duration).seconds
-        guard duration.isFinite, duration > 0 else { throw invalid(AppLanguage.format("Audio has invalid duration: %@", url.lastPathComponent)) }
-        guard try await asset.loadTracks(withMediaType: .audio).isEmpty == false else { throw invalid(AppLanguage.format("File has no audio track: %@", url.lastPathComponent)) }
+        guard duration.isFinite, duration > 0 else { throw invalid(AppLanguage.format("Audio has invalid duration: %@", name)) }
+        guard try await asset.loadTracks(withMediaType: .audio).isEmpty == false else { throw invalid(AppLanguage.format("File has no audio track: %@", name)) }
         return duration
     }
 
-    private func validateSubtitle(_ url: URL, duration: Double) throws {
+    private func validateSubtitle(_ url: URL, name: String, duration: Double) throws {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         guard let text = String(data: data, encoding: .utf8) else { throw invalid("Subtitles must be UTF-8.") }
         let document = try TranscriptParser.parse(text, extension: url.pathExtension)
         for cue in document.segments {
             guard let start = cue.start, let end = cue.end, start.isFinite, end.isFinite,
-                  start >= 0, start < end, end <= duration + 0.100 else { throw invalid(AppLanguage.format("Subtitle cue exceeds track duration in %@.", url.lastPathComponent)) }
+                  start >= 0, start < end, end <= duration + 0.100 else { throw invalid(AppLanguage.format("Subtitle cue exceeds track duration in %@.", name)) }
         }
     }
 

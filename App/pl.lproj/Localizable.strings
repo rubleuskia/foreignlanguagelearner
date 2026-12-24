@@ -235,7 +235,7 @@
 "Automatic boundaries will be restored when you save." = "Automatyczne granice zostaną przywrócone po zapisaniu.";
 "Choose a positive number of seconds. Boundaries must stay inside the track, with start before end." = "Podaj dodatnią liczbę sekund. Granice muszą mieścić się w ścieżce, a początek musi być przed końcem.";
 "A short round from your saved expressions." = "Krótka runda z zapisanych wyrażeń.";
-"Add TXT, an audio file, audio tracks in a ZIP, or a complete book package. You can read with text alone or listen with audio alone." = "Dodaj TXT, plik audio, ścieżki audio w ZIP lub kompletny pakiet książki. Możesz czytać sam tekst albo słuchać samego audio.";
+"Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone." = "Dodaj nagranie razem z tekstem, sam TXT albo sam plik audio. Możesz czytać sam tekst albo słuchać samego audio.";
 "Choose which phrases to practise before learning starts." = "Wybierz frazy do ćwiczeń przed rozpoczęciem nauki.";
 "Content words are explained in context; common function words are omitted from the breakdown. The overall translation includes the complete phrase. Existing manual or imported translations are preserved." = "Słowa znaczące są objaśniane w kontekście; typowe słowa funkcyjne są pomijane w rozbiorze. Tłumaczenie całości obejmuje całą frazę. Istniejące ręczne lub zaimportowane tłumaczenia zostają zachowane.";
 "Edit translation" = "Edytuj tłumaczenie";

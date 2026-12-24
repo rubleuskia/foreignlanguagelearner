@@ -259,6 +259,36 @@ final class ImportErrorLanguageTests: XCTestCase {
         catch { XCTAssertEqual(error.localizedDescription, "Файл manifest.json в архиве повреждён: не совпала контрольная сумма.") }
     }
 
+    /// R3-AND1-09: the error named the copy inside the app, "E32A4B7D-….mp3", instead of the chosen file.
+    func testAnAudioErrorNamesTheChosenFile() async throws {
+        useInterfaceLanguage("ru")
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let audio = folder.appending(path: "badaudio.mp3"), subtitles = folder.appending(path: "badaudio.srt")
+        try Data("This is not a recording".utf8).write(to: audio)
+        try Data("1\n00:00:00,000 --> 00:00:01,000\nDzień dobry\n".utf8).write(to: subtitles)
+        let zip = folder.appending(path: "book.zip")
+        do {
+            let archive = try Archive(url: zip, accessMode: .create)
+            try archive.addEntry(with: "badaudio.mp3", fileURL: audio)
+        }
+        var messages: [String] = []
+        do { _ = try await BookImportService().previewFiles(audio: audio, text: nil) } catch { messages.append(error.localizedDescription) }
+        do { _ = try await BookImportService().previewArchive(zip) } catch { messages.append(error.localizedDescription) }
+        do { _ = try await MediaImportService().importFiles(media: audio, transcript: subtitles) } catch { messages.append(error.localizedDescription) }
+        XCTAssertEqual(messages, ["Аудио нельзя воспроизвести: badaudio.mp3", "Аудио нельзя воспроизвести: badaudio.mp3",
+                                  "Этот формат медиа нельзя воспроизвести на устройстве."])
+    }
+
+    /// R3-AND1-11: a new book is made of a text, a recording or both; the wizard takes no archives.
+    func testTheQuickGuideOffersOnlyWhatTheWizardTakes() throws {
+        let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "App")
+        let guide = try String(contentsOf: app.appending(path: "Views/OnboardingViews.swift"), encoding: .utf8)
+        XCTAssertFalse(guide.contains("ZIP") || guide.contains("book package"), "The guide offers an archive for a new book")
+    }
+
     /// R2-PAR-11: the reader shows these when a book has no usable length.
     func testBookTimelineErrorsAreShownInTheInterfaceLanguage() {
         let expected: [(BookTimeline.TimelineError, String, String)] = [

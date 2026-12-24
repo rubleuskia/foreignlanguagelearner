@@ -235,7 +235,7 @@
 "Automatic boundaries will be restored when you save." = "Автоматические границы восстановятся после сохранения.";
 "Choose a positive number of seconds. Boundaries must stay inside the track, with start before end." = "Укажите положительное число секунд. Границы должны оставаться внутри дорожки, а начало — раньше конца.";
 "A short round from your saved expressions." = "Короткий раунд с сохранёнными фразами.";
-"Add TXT, an audio file, audio tracks in a ZIP, or a complete book package. You can read with text alone or listen with audio alone." = "Добавьте TXT, аудиофайл, дорожки в ZIP или готовый пакет книги. Можно читать только текст или слушать только аудио.";
+"Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone." = "Добавьте запись вместе с текстом, только TXT или только аудиофайл. Можно читать только текст или слушать только аудио.";
 "Choose which phrases to practise before learning starts." = "Выберите фразы для тренировки перед началом обучения.";
 "Content words are explained in context; common function words are omitted from the breakdown. The overall translation includes the complete phrase. Existing manual or imported translations are preserved." = "Значимые слова объясняются в контексте; служебные слова пропущены в разборе. Полный перевод включает всю фразу. Ручные и импортированные переводы сохраняются.";
 "Edit translation" = "Изменить перевод";
