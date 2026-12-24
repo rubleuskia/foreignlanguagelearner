@@ -52,6 +52,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private const val PROGRESS_TOTAL = 100f
@@ -142,9 +143,10 @@ internal fun FilesSection(
     val draft = alignment.draft
     val enabled = !alignment.locked && !alignment.working
     SectionTitle(stringResource(R.string.n_1_choose_files))
+    val titleField = rememberFieldText(draft.title, onTitle)
     OutlinedTextField(
-        value = draft.title,
-        onValueChange = onTitle,
+        value = titleField.text,
+        onValueChange = titleField::edit,
         label = { Text(Localize.text(context, "Book title")) },
         enabled = enabled,
         singleLine = true,

@@ -123,7 +123,7 @@ fun PhraseProgressCard(report: ActivityDashboardReport, modifier: Modifier = Mod
     }
 }
 
-/** The month of the anchor as a grid of days, active ones green, with the streak (`regularity` on iOS). */
+/** The month of the anchor as a grid of days, active ones in the accent colour, with the streak (`regularity` on iOS). */
 @Composable
 fun RegularityCard(
     report: ActivityDashboardReport,

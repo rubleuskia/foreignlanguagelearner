@@ -95,6 +95,19 @@ class ParallelTextPaginationTest {
         assertEquals(Utf16Range(0, plan.blocks[1].range.location), pages[0])
     }
 
+    /** R2-PAR-09 in the parallel text modes: a short first sentence shares the page of the oversized one after it. */
+    @Test
+    fun aShortLeadInStaysOnThePageOfTheOversizedBlockAfterIt() {
+        fun block(start: Int, height: Int) = ParallelTextBlock(Utf16Range(start, 10), null, 0, height)
+        val pages = ParallelTextPagination.ranges(
+            textLength = 40,
+            blocks = listOf(block(0, 40), block(10, 500), block(20, 200), block(30, 500)),
+            blockSpacingPx = 10,
+            pageHeightPx = 300,
+        )
+        assertEquals(listOf(Utf16Range(0, 20), Utf16Range(20, 10), Utf16Range(30, 10)), pages)
+    }
+
     @Test
     fun emptyAndSentencelessTextsStillPaginate() {
         assertEquals(emptyList<Utf16Range>(), ParallelTextPagination.ranges(0, emptyList(), 10, 300))

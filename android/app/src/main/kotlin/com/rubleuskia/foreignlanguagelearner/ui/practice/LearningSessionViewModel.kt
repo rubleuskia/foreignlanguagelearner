@@ -52,10 +52,10 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-/** The user-driven part of the session; everything else is derived from the stored entries. */
 /** The dictionary rows the state is built from: the entries of the language and the books of the profile. */
 private data class ProfileRows(val entries: List<DictionaryEntryEntity>, val items: List<LearningItemEntity>)
 
+/** The user-driven part of the session; everything else is derived from the stored entries. */
 private data class SessionControls(
     val phase: LearningPhase = LearningPhase.Loading,
     val setup: RoundSetup? = null,
@@ -105,6 +105,12 @@ class LearningSessionViewModel(
     private var undoTimer: Job? = null
     private var resolvedFor: Pair<PhraseAudioSourceResolver.EntrySnapshot, List<LearningItemEntity>>? = null
     private val skipped = HashSet<UUID>()
+    private var committed: CommittedAnswer? = null
+
+    /** The answer the card on the screen got; [recording] once it is being written. */
+    private class CommittedAnswer(val entry: DictionaryEntryEntity, val round: LearningRoundState, val right: Boolean) {
+        var recording = false
+    }
 
     val state: StateFlow<LearningSessionUiState> = language.filter { it != null }.flatMapLatest { code ->
         combine(
@@ -289,6 +295,7 @@ class LearningSessionViewModel(
     fun toggleRevealed() = setRevealed(!controls.value.revealed)
 
     private fun setRevealed(revealed: Boolean) {
+        if (committed != null) return
         controls.update { it.copy(revealed = revealed) }
         val round = controls.value.phase as? LearningPhase.Round ?: return
         if (!revealed || controls.value.swipeHintPresentationID == round.round.currentPresentationID) return
@@ -299,20 +306,42 @@ class LearningSessionViewModel(
         }
     }
 
+    /** An answer button: decided and recorded at once. */
     fun answer(right: Boolean) {
-        val current = state.value.current ?: return
-        val round = state.value.round ?: return
-        if (!controls.value.revealed) return
+        if (commitAnswer(right)) recordAnswer()
+    }
+
+    /**
+     * The first answer to the card on the screen decides it, and `false` refuses any later one: a swiped card is
+     * still flying away when a button can be pressed. [recordAnswer] writes it once the card has left.
+     */
+    fun commitAnswer(right: Boolean): Boolean {
+        val shown = state.value
+        val current = shown.current ?: return false
+        val round = shown.round ?: return false
+        val live = (controls.value.phase as? LearningPhase.Round)?.round
+        val answerable = committed == null && controls.value.revealed &&
+            live?.currentPresentationID == round.currentPresentationID
+        if (!answerable) return false
+        committed = CommittedAnswer(current, round, right)
         closeAudio()
+        return true
+    }
+
+    fun recordAnswer() {
+        val answer = committed ?: return
+        if (answer.recording) return
+        answer.recording = true
         viewModelScope.launch {
             try {
-                val outcome = store.answer(current, round, round.currentPresentationID, right) ?: return@launch
+                val outcome = store.answer(answer.entry, answer.round, answer.round.currentPresentationID, answer.right)
+                    ?: return@launch
                 val wait = LearningCooldown.remainingTime(
                     outcome.entry.learningEntry(),
                     now(),
                     store.preferences(),
                 )?.takeIf { it > 0 }
-                val pending = PendingUndo(outcome.undo, right, wait)
+                val pending = PendingUndo(outcome.undo, answer.right, wait)
                 val answered = outcome.round
                 val phase = if (answered.isComplete) completed(answered) else LearningPhase.Round(answered)
                 // One update: observers must never see the undo of an answer next to the round before it, and the
@@ -321,6 +350,9 @@ class LearningSessionViewModel(
                 scheduleUndoExpiry(pending)
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
                 controls.update { it.copy(error = error.message ?: error.toString()) }
+            } finally {
+                // The next card is up, or the card of a failed save may be answered again.
+                committed = null
             }
         }
     }
@@ -335,6 +367,9 @@ class LearningSessionViewModel(
 
     fun undo() {
         val pending = controls.value.pendingUndo ?: return
+        if (committed?.recording == true) return
+        // A card still flying away stays in the restored round and will be asked again.
+        committed = null
         val round = when (val phase = controls.value.phase) {
             is LearningPhase.Round -> phase.round
             is LearningPhase.Complete -> phase.round

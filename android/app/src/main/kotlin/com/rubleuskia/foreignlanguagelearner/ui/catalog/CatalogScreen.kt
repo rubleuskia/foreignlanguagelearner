@@ -51,6 +51,7 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusLine
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 
 /** The Catalog tab (`CatalogView`): shelves, genres and search for every signed-in account, the free shelf for guests. */
 @Composable
@@ -87,9 +88,10 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val searchField = rememberFieldText(state.search, actions.setSearch)
                     OutlinedTextField(
-                        value = state.search,
-                        onValueChange = actions.setSearch,
+                        value = searchField.text,
+                        onValueChange = searchField::edit,
                         placeholder = { Text(stringResource(R.string.search_by_title_or_author)) },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         singleLine = true,

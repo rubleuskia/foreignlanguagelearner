@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.learning.PracticeSettings
 import com.rubleuskia.foreignlanguagelearner.di.PracticeServices
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -105,9 +106,10 @@ fun PracticeSettingsContent(
         state.drafts.forEachIndexed { index, draft ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.level_d_hours, index + 1), modifier = Modifier.weight(1f))
+                val hours = rememberFieldText(draft) { onDraft(index, it) }
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = { onDraft(index, it) },
+                    value = hours.text,
+                    onValueChange = hours::edit,
                     singleLine = true,
                     label = { Text(stringResource(R.string.hours)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

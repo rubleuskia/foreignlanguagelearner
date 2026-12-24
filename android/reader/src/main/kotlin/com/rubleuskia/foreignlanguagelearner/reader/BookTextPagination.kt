@@ -23,8 +23,8 @@ fun interface PageMeasurer {
 /**
  * Pagination of a chapter into UTF-16 ranges of its reading text (`BookTextPagination` on iOS). The
  * invariants are the ones the iOS tests check: pages cover the text without gaps, a timed cue never
- * straddles two pages, an oversized cue gets a page of its own (scrolled, not split), and text is laid
- * out in bounded chunks so an imported full-length book never sits in one measurement.
+ * straddles two pages, an oversized cue gets a page of its own (scrolled, not split) together with a short
+ * lead-in before it, and text is laid out in bounded chunks so an imported full-length book never sits in one measurement.
  */
 object BookTextPagination {
     /** Characters laid out in one measurement; a chunk grows by doubling only when it fits entirely. */
@@ -87,12 +87,14 @@ object BookTextPagination {
             val proposedEnd = offset + consumed
             phrases.firstOrNull { it.location < proposedEnd && it.end > proposedEnd }?.let { phrase ->
                 // Move a whole cue to the next page. An oversized cue gets its own scrollable page rather
-                // than losing its audio ownership.
+                // than losing its audio ownership; a short lead-in (a title, a dedication) stays on that page
+                // instead of being left alone on a nearly empty one.
                 val prefix = text.substring(offset, maxOf(offset, phrase.location))
-                consumed = if (phrase.location > offset && SwiftText.trimWhitespaceAndNewlines(prefix).isNotEmpty()) {
-                    phrase.location - offset
-                } else {
+                val leadsIn = phrase.length > consumed && prefix.length * 2 < consumed
+                consumed = if (leadsIn || SwiftText.trimWhitespaceAndNewlines(prefix).isEmpty()) {
                     phrase.end - offset
+                } else {
+                    phrase.location - offset
                 }
             }
             result.add(Utf16Range(offset, consumed))

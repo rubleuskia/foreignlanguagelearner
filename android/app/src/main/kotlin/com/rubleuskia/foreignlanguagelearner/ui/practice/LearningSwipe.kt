@@ -58,18 +58,22 @@ data class SwipeProgress(val translation: Float = 0f, val committing: Boolean = 
 /**
  * Horizontal answers stay separate from the scroll view's vertical reading gesture: the pointer events are
  * watched in the initial pass and consumed only once the travel is clearly horizontal. Swipe right means remembered
- * (Right), swipe left means not remembered (Wrong), matching the answer buttons' sides.
+ * (Right), swipe left means not remembered (Wrong), matching the answer buttons' sides. [onCommit] decides the answer
+ * the moment the finger lifts, `false` when the card has one already; [onLeft] says that the card has flown away, also
+ * when the screen is rebuilt on its way.
  */
 fun Modifier.learningSwipe(
     enabled: Boolean,
     onProgress: (SwipeProgress) -> Unit,
-    onAnswer: (Boolean) -> Unit,
+    onCommit: (Boolean) -> Boolean,
+    onLeft: () -> Unit,
 ): Modifier = composed {
     val density = LocalDensity.current
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val currentProgress by rememberUpdatedState(onProgress)
-    val currentAnswer by rememberUpdatedState(onAnswer)
+    val currentCommit by rememberUpdatedState(onCommit)
+    val currentLeft by rememberUpdatedState(onLeft)
     val controller = remember(density) {
         SwipeController(
             scope = scope,
@@ -77,7 +81,8 @@ fun Modifier.learningSwipe(
             minimumPx = with(density) { LearningSwipeRules.minimumDistance.toPx() },
             commitPx = with(density) { LearningSwipeRules.commitDistance.toPx() },
             onProgress = { currentProgress(it) },
-            onAnswer = { currentAnswer(it) },
+            onCommit = { currentCommit(it) },
+            onLeft = { currentLeft() },
         )
     }
     this
@@ -96,7 +101,8 @@ private class SwipeController(
     private val minimumPx: Float,
     private val commitPx: Float,
     private val onProgress: (SwipeProgress) -> Unit,
-    private val onAnswer: (Boolean) -> Unit,
+    private val onCommit: (Boolean) -> Boolean,
+    private val onLeft: () -> Unit,
 ) {
     var width = 0
     private var committing = false
@@ -128,23 +134,20 @@ private class SwipeController(
     }
 
     private fun finish(total: Offset, dragging: Boolean) {
-        if (dragging && LearningSwipeRules.commits(total.x, total.y, commitPx)) {
-            commit(
-                total.x > 0,
-                total.x,
-            )
-        } else {
-            restore()
-        }
+        val answers = dragging && LearningSwipeRules.commits(total.x, total.y, commitPx) && onCommit(total.x > 0)
+        if (answers) leave(total.x > 0, total.x) else restore()
     }
 
-    private fun commit(correct: Boolean, travel: Float) {
+    private fun leave(correct: Boolean, travel: Float) {
         committing = true
         report()
         scope.launch {
             val exit = maxOf(width * LearningSwipeRules.EXIT_WIDTH_FACTOR, abs(travel))
-            offset.animateTo((if (correct) 1f else -1f) * exit, tween(LearningSwipeRules.COMMIT_ANIMATION_MILLIS))
-            onAnswer(correct)
+            try {
+                offset.animateTo((if (correct) 1f else -1f) * exit, tween(LearningSwipeRules.COMMIT_ANIMATION_MILLIS))
+            } finally {
+                onLeft()
+            }
             // Also restores the card if saving failed; a successful answer changes its identity.
             offset.snapTo(0f)
             committing = false
