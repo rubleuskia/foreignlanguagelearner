@@ -22,7 +22,8 @@ import java.util.UUID
  * How the reader shows a chapter, the values behind the "Aa" menu. The `reader.font-scale`, `reader.text-layout`,
  * `reader.highlight-new-words` and `reader.parallel-text.*` keys are the iOS `@AppStorage` names, device-wide on
  * iOS too (`ProfileStorage.prefixes` leaves `reader.*` out); "differentiate without colour" exists only on
- * Android: iOS reads it from the system accessibility settings. The parallel text mode itself is per book: [DeviceSettings.parallelTextMode].
+ * Android: iOS reads it from the system accessibility settings. The parallel text mode itself is per book:
+ * [DeviceSettings.parallelTextMode].
  */
 data class ReaderSettings(
     val fontScale: Double = DEFAULT_FONT_SCALE,

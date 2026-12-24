@@ -35,7 +35,8 @@ class YouTubeShareTest {
             NavHost(navController, startDestination = Route.Library) {
                 composable<Route.Library> { Text("library") }
                 composable<Route.YouTubeImport> {
-                    Text(viewModel { Import(createSavedStateHandle().toRoute<Route.YouTubeImport>().url) }.url.orEmpty())
+                    val screen = viewModel { Import(createSavedStateHandle().toRoute<Route.YouTubeImport>().url) }
+                    Text(screen.url.orEmpty())
                 }
             }
         }

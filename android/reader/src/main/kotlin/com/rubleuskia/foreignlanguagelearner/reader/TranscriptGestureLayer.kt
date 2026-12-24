@@ -214,7 +214,11 @@ private fun selectionLift(
 }
 
 /** The top of the first selected line and the bottom of the last one, in the layer's coordinates. */
-private fun selectedLines(host: TranscriptGestureHost, box: LayoutCoordinates?, range: Utf16Range): Pair<Float, Float>? {
+private fun selectedLines(
+    host: TranscriptGestureHost,
+    box: LayoutCoordinates?,
+    range: Utf16Range,
+): Pair<Float, Float>? {
     val geometry = host.geometry() ?: return null
     val visible = host.visibleRange() ?: return null
     if (box == null || !box.isAttached || geometry.blocks.any { !it.coordinates.isAttached }) return null

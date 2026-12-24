@@ -28,13 +28,13 @@ class CompactDockTest {
     @Test
     fun everyActionIsReachableInTheHeightOfAPhoneOnItsSide() {
         val pressed = mutableListOf<String>()
-        val range = Utf16Range(0, 4)
+        val range = Utf16Range(0, WORD.length)
         val selection = ReaderTextSelection(
-            "dorośli",
+            WORD,
             range,
             0,
             null,
-            ReaderSentenceTranslation("Dorośli są dziwni.", range, 0, null, "Взрослые очень странные. ".repeat(6)),
+            ReaderSentenceTranslation("Dorośli są dziwni.", range, 0, null, LONG_TRANSLATION),
         )
         compose.setContent {
             MaterialTheme {
@@ -69,6 +69,9 @@ class CompactDockTest {
     }
 
     private companion object {
+        const val WORD = "dorośli"
+        const val LONG_TRANSLATION = "Взрослые, решил он, право же, очень и очень странные люди, и каждый из них живёт " +
+            "на своей маленькой планете."
         val WIDTH = 300.dp
         val HEIGHT = 230.dp
     }

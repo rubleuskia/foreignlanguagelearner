@@ -64,7 +64,7 @@ class TranscriptPlaceTest {
         screen += 1
         awaitText()
         assertPhraseDisplayed(MIDDLE)
-        fontScale = 1.5
+        fontScale = LARGER_FONT
         compose.waitForIdle()
         awaitText()
         assertPhraseDisplayed(MIDDLE)
@@ -271,13 +271,16 @@ class TranscriptPlaceTest {
 
     private fun sampleDocument() = TranscriptDocument(
         (0..LAST).map {
-            TranscriptSegment(it.toDouble(), it + 1.0, "Phrase $it: alpha$it beta$it " + "a word in context ".repeat(4) + "gamma$it")
+            val words = "a word in context ".repeat(WORDS_PER_CUE)
+            TranscriptSegment(it.toDouble(), it + 1.0, "Phrase $it: alpha$it beta$it ${words}gamma$it")
         },
     )
 }
 
 private const val LAST = 17
 private const val MIDDLE = 8
+private const val WORDS_PER_CUE = 4
+private const val LARGER_FONT = 1.5
 private const val LAYOUT_TIMEOUT_MILLIS = 10_000L
 private val WIDTH = 360.dp
 private val HEIGHT = 440.dp

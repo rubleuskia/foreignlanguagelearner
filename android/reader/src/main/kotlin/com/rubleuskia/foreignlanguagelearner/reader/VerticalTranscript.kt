@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.reader
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +69,8 @@ fun VerticalTranscript(
     val scrollState = remember(text.text) { ScrollState(0) }
     val registry = remember(text.text) { TranscriptGeometryRegistry() }
     val controller = remember(text.text) {
-        TranscriptSelectionController(text.text, vocabulary.language, initialSelection?.takeIf { it.isValidIn(text.text) })
+        val selected = initialSelection?.takeIf { it.isValidIn(text.text) }
+        TranscriptSelectionController(text.text, vocabulary.language, selected)
     }
     val latestSelectionChange by rememberUpdatedState(onSelectionChange)
     val latestSelectionBegan by rememberUpdatedState(onSelectionBegan)

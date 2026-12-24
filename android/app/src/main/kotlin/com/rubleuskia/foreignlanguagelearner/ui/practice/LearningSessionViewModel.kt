@@ -320,8 +320,9 @@ class LearningSessionViewModel(
         val current = shown.current ?: return false
         val round = shown.round ?: return false
         val live = (controls.value.phase as? LearningPhase.Round)?.round
-        if (committed != null || !controls.value.revealed) return false
-        if (live?.currentPresentationID != round.currentPresentationID) return false
+        val answerable = committed == null && controls.value.revealed &&
+            live?.currentPresentationID == round.currentPresentationID
+        if (!answerable) return false
         committed = CommittedAnswer(current, round, right)
         closeAudio()
         return true

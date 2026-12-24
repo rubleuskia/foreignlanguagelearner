@@ -115,7 +115,8 @@ fun BookPagedTranscript(
     val scope = rememberCoroutineScope()
     val registry = remember(text.text) { TranscriptGeometryRegistry() }
     val controller = remember(text.text) {
-        TranscriptSelectionController(text.text, vocabulary.language, initialSelection?.takeIf { it.isValidIn(text.text) })
+        val selected = initialSelection?.takeIf { it.isValidIn(text.text) }
+        TranscriptSelectionController(text.text, vocabulary.language, selected)
     }
     val state = remember(text.text) { PagedTranscriptState(controller.range?.location ?: initialReadingOffset ?: 0) }
     val latestSelectionChange by rememberUpdatedState(onSelectionChange)

@@ -83,7 +83,10 @@ internal fun PlayerSlot(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .wrapContentHeight(Alignment.Bottom, unbounded = true)
-                    .onSizeChanged { onCoversText(with(density) { (it.height - playerHeight).coerceAtLeast(0).toDp() }) }
+                    .onSizeChanged { dock ->
+                        val above = (dock.height - playerHeight).coerceAtLeast(0)
+                        onCoversText(with(density) { above.toDp() })
+                    }
                     .padding(12.dp),
             )
         }

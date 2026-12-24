@@ -26,5 +26,4 @@ class EditorialColorsTest {
             assertEquals(name, Color(0xFF000000L or rgb.toLong()), color)
         }
     }
-
 }
