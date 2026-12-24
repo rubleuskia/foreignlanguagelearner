@@ -62,6 +62,36 @@ class DictionaryTranslationCoordinatorTest {
         assertEquals(emptyList<String>(), translator.translated)
     }
 
+    @Test fun installedPackRetriesEveryEntryOfThePairWaitingForIt() = runTest {
+        database.learningItems().upsert(item)
+        val first = TestEntries.entry("kot", item)
+        val second = TestEntries.entry("pies", item)
+        val other = TestEntries.entry("Hund", TestEntries.item(language = "de"))
+        val typed = TestEntries.entry("dom", item).copy(
+            translationText = "дом",
+            translationOriginRaw = TranslationOrigin.MANUAL.rawValue,
+            translationStatusRaw = TranslationStatus.READY.rawValue,
+        )
+        database.dictionaryEntries().upsert(listOf(first, second, other, typed))
+        val coordinator = coordinator()
+        coordinator.enqueue(first)
+        coordinator.enqueue(second)
+        coordinator.enqueue(other)
+        advanceUntilIdle()
+        assertEquals(TranslationStatus.NEEDS_DOWNLOAD, database.dictionaryEntries().get(first.id)?.translationStatus)
+        assertEquals(TranslationStatus.NEEDS_DOWNLOAD, database.dictionaryEntries().get(second.id)?.translationStatus)
+
+        translator.install()
+        coordinator.languagePackInstalled("pl-PL", "ru")
+        advanceUntilIdle()
+        assertEquals(setOf("kot", "pies"), translator.translated.toSet())
+        assertEquals(TranslationStatus.READY, database.dictionaryEntries().get(first.id)?.translationStatus)
+        assertEquals(TranslationStatus.READY, database.dictionaryEntries().get(second.id)?.translationStatus)
+        assertEquals(first.translationRevision + 1, database.dictionaryEntries().get(first.id)?.translationRevision)
+        assertEquals(TranslationStatus.NEEDS_DOWNLOAD, database.dictionaryEntries().get(other.id)?.translationStatus)
+        assertEquals("дом", database.dictionaryEntries().get(typed.id)?.translationText)
+    }
+
     @Test fun failureStoresCodeAndRetryRequeues() = runTest {
         translator.install()
         database.learningItems().upsert(item)

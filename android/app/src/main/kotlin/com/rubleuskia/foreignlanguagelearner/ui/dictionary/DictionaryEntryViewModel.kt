@@ -73,6 +73,10 @@ data class DictionaryEntryUiState(
 ) {
     val hasTranslation: Boolean get() = entry?.hasTranslation == true
     val canOpenBook: Boolean get() = entry?.localSourceItemID != null && item != null
+
+    /** What "Share" sends: the phrase and its translation, as `DictionaryEntryPage.shareText`. */
+    val shareText: String
+        get() = listOfNotNull(entry?.text, entry?.translationText?.takeIf { it.isNotEmpty() }).joinToString(" — ")
     val needsDownload: Boolean
         get() = entry?.translationStatus == TranslationStatus.NEEDS_DOWNLOAD || availability == LanguageAvailability.SUPPORTED
 }
@@ -194,14 +198,16 @@ class DictionaryEntryViewModel @Inject constructor(
         viewModelScope.launch { translation.entry.dictionaryTranslation().force(entry) }
     }
 
+    /** "Download the language": once the pack is there, every entry of the pair waiting for it is translated. */
     fun downloadLanguage(allowCellular: Boolean) {
         val entry = state.value.entry ?: return
         downloads.clearFailure(entry.sourceLanguageCode, entry.targetLanguageCode)
         downloads.download(entry.sourceLanguageCode, entry.targetLanguageCode, allowCellular) {
             controls.update { it.copy(availability = LanguageAvailability.INSTALLED) }
-            store.get(entryID)?.let { current ->
-                if (!current.hasTranslation) translation.entry.dictionaryTranslation().retry(current)
-            }
+            translation.entry.dictionaryTranslation().languagePackInstalled(
+                entry.sourceLanguageCode,
+                entry.targetLanguageCode,
+            )
         }
     }
 

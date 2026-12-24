@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.dictionary
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -159,6 +162,7 @@ private fun PlayButton(
 @Composable
 private fun MoreMenu(state: DictionaryEntryUiState, viewModel: DictionaryEntryViewModel) {
     var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Box {
         IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("dictionary.more")) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
@@ -174,6 +178,14 @@ private fun MoreMenu(state: DictionaryEntryUiState, viewModel: DictionaryEntryVi
                 )
             }
             DropdownMenuItem(
+                text = { Text(stringResource(R.string.share)) },
+                onClick = {
+                    expanded = false
+                    share(context, state.shareText)
+                },
+                modifier = Modifier.testTag("dictionary.share"),
+            )
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete_from_dictionary)) },
                 onClick = {
                     expanded = false
@@ -183,6 +195,12 @@ private fun MoreMenu(state: DictionaryEntryUiState, viewModel: DictionaryEntryVi
             )
         }
     }
+}
+
+/** The system share sheet with the phrase and its translation (`ShareLink` on iOS). */
+private fun share(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null))
 }
 
 @Composable
