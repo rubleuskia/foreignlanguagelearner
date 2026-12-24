@@ -164,6 +164,19 @@ class WindowedGuidanceTests(unittest.TestCase):
         self.assertEqual([(segment["words"][0]["word"], segment["words"][0]["start"]) for segment in segments],
                          [("a b", 0.5), ("c d", 25.5)])
 
+    def test_passage_word_times_stay_inside_their_own_range(self):
+        class LateInstantWord(FakeModel):
+            def align(self, audio, text, **options):
+                start, end = audio
+                return FakeResult({"segments": [{"start": -0.1, "end": end - start + .00044, "words": [
+                    {"word": text, "start": -0.1, "end": 0.5},
+                    {"word": " last", "start": end - start + .00044, "end": end - start + .00044}]}]})
+
+        segments = align_passages(LateInstantWord(), FakeAudio(60), "a b c d", [(0, 0.0), (2, 25.0), (4, 60.0)], "pl", 100)
+        words = [word for segment in segments for word in segment["words"]]
+        self.assertEqual([(w["start"], w["end"]) for w in words], [(0.0, 0.5), (25.0, 25.0), (25.0, 25.5), (60.0, 60.0)])
+        self.assertTrue(all(segment["end"] <= cut for segment, cut in zip(segments, [25.0, 60.0])))
+
     @unittest.skipUnless(shutil.which("ffmpeg") and importlib.util.find_spec("numpy"), "needs FFmpeg and NumPy")
     def test_pcm_audio_decodes_once_and_reads_exact_sample_ranges(self):
         with tempfile.TemporaryDirectory() as directory:
