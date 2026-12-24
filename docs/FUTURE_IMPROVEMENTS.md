@@ -41,6 +41,13 @@ Acceptance: every long-running operation reaches a visible terminal/recoverable 
 
 Acceptance: supported limits follow measurements rather than file-size guesses; text rendering and progress saves avoid loading/rewriting an entire library; users receive actionable messages for limits. Changes that require streaming, chunking, caching or preloading get a separate architecture review.
 
+**Parallel passages in one alignment (deferred 2026-12-24).** One engine process does not get faster past 8 vCPU (16 vCPU
+was slower than 8 on the same book, see `CLOUD_BOOK_ALIGNMENT.md`), because `guided.py` transcribes its 20-minute windows and
+aligns its ~20-second passages one after another. Transcribing shorter overlapping windows and aligning passages in a pool of
+model processes (processes × threads = vCPU, for example 4 × 2), with `plan_chunks` kept single-threaded, is estimated at
+3.5–4× on 8 vCPU. Acceptance: the same timings as the sequential run on the benchmark book, the memory of several models
+fits the task, and `BookEstimate` is re-measured.
+
 ## Product clarity and accessibility
 
 **Before broad release:** audit terminology, empty/error/review states, progress semantics, localization, VoiceOver, Dynamic Type, contrast, reduced motion and iPad layouts. Clearly distinguish viewing from saving, local from remote processing, and an estimate from verified timing or learning progress.

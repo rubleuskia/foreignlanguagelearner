@@ -160,6 +160,18 @@ Playbook нужен, чтобы вручную (или агенту через �
 5. Activity показывает время чтения и тренировки за сегодня (4.16).
 6. Settings → Reset tips → открыть читалку → подсказка появилась снова.
 
+## Сценарий 6. Отзыв из настроек
+
+**Предусловие:** вход через Google или аргументы `--uitesting --feedback-fixture` (только iOS: два сообщения ждут ответа, одно отвечено).
+
+| # | Действие | Ожидаемый результат | ID |
+|---|---|---|---|
+| 6.1 | Library → ⚙︎ → «Send feedback» | Поле сообщения, кнопка «Send» неактивна, пока текста нет; ниже прежние сообщения со статусом и ответом | `settings.feedback`, `feedback.text`, `feedback.send`, `feedback.answer` |
+| 6.2 | Ввести текст → «Send» | Поле очищено, сообщение первым в списке со статусом «Waiting for an answer» | `feedback.send` |
+| 6.3 | Отправить, пока ответа ждут три сообщения | Вместо формы объяснение, что новое можно отправить после ответа | `feedback.limit` |
+| 6.4 | Ответить в Cloud Control («Отзывы») и открыть экран снова | Статус «Answered», виден ответ, форма снова доступна | `feedback.answer` |
+| 6.5 | Открыть экран гостем | Просьба войти через Google вместо формы | `feedback.sign-in` |
+
 ## Шаблон отчёта
 
 ```
@@ -173,4 +185,4 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 ## Связь с автотестами
 
-UI-тесты в `Tests/UI` покрывают часть шагов: `OnboardingFlowTests` (1.1–1.7), `ReadingVocabularyFlowTests`, `SelectionAudioFlowTests` и `BookRedesignFlowTests` (2.x, 3.x), `WordExplanationFlowTests` (2.5, 3.7), `ActivityDashboardFlowTests` (4.16). Новый ручной сценарий, который стабильно повторяется, стоит переносить в UI-тест с теми же идентификаторами. Запуск: `bash scripts/test.sh` (см. [IOS_CI.md](IOS_CI.md)).
+UI-тесты в `Tests/UI` покрывают часть шагов: `OnboardingFlowTests` (1.1–1.7), `ReadingVocabularyFlowTests`, `SelectionAudioFlowTests` и `BookRedesignFlowTests` (2.x, 3.x), `WordExplanationFlowTests` (2.5, 3.7), `ActivityDashboardFlowTests` (4.16), `FeedbackFlowTests` (6.1–6.3). Новый ручной сценарий, который стабильно повторяется, стоит переносить в UI-тест с теми же идентификаторами. Запуск: `bash scripts/test.sh` (см. [IOS_CI.md](IOS_CI.md)).

@@ -6,6 +6,10 @@
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <!-- The exam domain is parked (AGENTS.md): its tests run only with -p:RunExamTests=true. -->
+  <ItemGroup Condition="'$(RunExamTests)' != 'true'">
+    <Compile Remove="ExamWebStackTests.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -72,7 +74,12 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
             onOpenAccount = { navController.navigate(Route.Account) { launchSingleTop = true } },
         )
         SectionDivider()
-        PremiumRow(onOpen = { navController.navigate(Route.Premium) { launchSingleTop = true } })
+        LinkRow(
+            label = stringResource(R.string.premium_and_free_books),
+            icon = Icons.Filled.Star,
+            tag = "settings.premium",
+            onOpen = { navController.navigate(Route.Premium) { launchSingleTop = true } },
+        )
         SectionDivider()
         InterfaceLanguageSection(selected, onSelect = viewModel::selectInterfaceLanguage)
         SectionDivider()
@@ -89,6 +96,13 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         ContextualTranslationSection(cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
         SectionDivider()
         PracticeSettingsSection()
+        SectionDivider()
+        LinkRow(
+            label = stringResource(R.string.send_feedback),
+            icon = Icons.AutoMirrored.Filled.Send,
+            tag = "settings.feedback",
+            onOpen = { navController.navigate(Route.Feedback) { launchSingleTop = true } },
+        )
         SectionDivider()
         val context = LocalContext.current
         val exportLogs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(LOGS_MIME)) { uri ->
@@ -124,16 +138,16 @@ fun DiagnosticsSection(onExport: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** "Premium and free books": the used free limits and the subscription. */
+/** A row that opens a page of its own: "Premium and free books", "Send feedback". */
 @Composable
-private fun PremiumRow(onOpen: () -> Unit) {
+private fun LinkRow(label: String, icon: ImageVector, tag: String, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 12.dp).testTag("settings.premium"),
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 12.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(
-            stringResource(R.string.premium_and_free_books),
+            label,
             Modifier.padding(start = 12.dp),
             style = MaterialTheme.typography.bodyLarge,
         )

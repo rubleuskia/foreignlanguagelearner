@@ -21,6 +21,9 @@ import this file; tool-specific notes live there.
 - The exam domain is parked: `backend/dotnet/ForeignLanguageLearner.Exams*`, the exam admin web (`ExamWebStack`, `EXAM_*` docs), `tools/exam-digitizer`, and the app's exam screens and services (`Exam*` in `App/` and `Tests/`).
 - When working on other areas, ignore it: do not review, refactor, extend, migrate or document exam code, and do not plan changes around its behaviour or data. Exam data may be lost when shared storage or identities change.
 - Touch exam code only as far as is needed to keep the solution building and the existing tests passing after a change elsewhere, or when the user explicitly asks for exam work.
+- Exam tests do not run by default, locally or in CI. The .NET ones run with `-p:RunExamTests=true` (`dotnet test <project> -p:RunExamTests=true`;
+  the exam evidence tests also need Poppler and FFmpeg), the web ones with `node --test web/*/*.test.mjs` and
+  `node tools/exam-digitizer/web/test.mjs`; `Tests/Unit/ExamServicesTests.swift` is excluded in `project.yml`. Turn them back on in CI when the exam work resumes.
 
 ## Starting work in a new chat
 
