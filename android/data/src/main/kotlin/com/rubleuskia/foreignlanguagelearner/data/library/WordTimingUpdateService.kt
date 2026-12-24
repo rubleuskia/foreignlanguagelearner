@@ -43,7 +43,7 @@ class WordTimingUpdateService(
 
     suspend fun update(itemID: UUID, source: ImportSource): Result = withContext(Dispatchers.IO) {
         val item = database.learningItems().get(itemID) ?: throw BookImportException("The book is no longer in the library.")
-        val staging = paths.staging(UUID.randomUUID())
+        val staging = paths.openStaging(UUID.randomUUID())
         try {
             val archive = File(staging, "update.zip")
             copyStreamed(source, archive, limits.maximumArchiveBytes)

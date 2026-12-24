@@ -5,6 +5,9 @@ import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
+import com.rubleuskia.foreignlanguagelearner.data.importing.FakeMediaProbe
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -158,6 +161,17 @@ class LibraryRecoveryServiceTest {
         assertFalse(stagedJournal.directory(paths).exists())
         assertFalse(paths.staging(stagedJournal.stagingID!!).exists())
         assertFalse(paths.resourceJournal(staged).exists())
+    }
+
+    @Test fun stagingLeftByAnInterruptedImportIsRemovedWhileARunningImportKeepsItsFiles() = runTest {
+        File(paths.staging(UUID.randomUUID()), "source.zip").apply { parentFile!!.mkdirs() }.writeText("zip")
+        File(paths.importStaging, "external-1.txt").writeText("copy")
+        val running = BookImportService(paths, FakeMediaProbe())
+            .previewFiles(null, ImportSource.of(folder.newFile("story.txt").apply { writeText("Raz dwa") }))
+
+        recovery.recover()
+
+        assertEquals(listOf(paths.staging(running.id)), paths.importStaging.listFiles().orEmpty().toList())
     }
 
     @Test fun journalsAreUppercaseUuidJsonFiles() {

@@ -116,6 +116,10 @@ class BookResourceUpdateService(
         expectedRevision: String,
     ): LearningItemEntity = withContext(Dispatchers.IO) {
         val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        // Its words follow the video through the captured cues; `YouTubeTranscriptUpdateService` is the only way to replace them.
+        if (item.youtubeVideoID != null) {
+            throw BookImportException("A YouTube video has its own subtitles. Use “Update subtitles” in its menu.")
+        }
         if (item.resourceRevision != expectedRevision) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         if (action == BookResourceAction.TEXT && prepared.transcriptFilename.isEmpty()) {
             throw BookImportException("Choose a TXT file.")

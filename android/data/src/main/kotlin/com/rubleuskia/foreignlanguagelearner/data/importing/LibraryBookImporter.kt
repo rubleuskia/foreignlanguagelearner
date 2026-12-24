@@ -13,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
+import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -51,7 +52,7 @@ class LibraryBookImporter(
 ) {
     private val bookDirectory: (java.util.UUID) -> File = paths::bookDirectory
 
-    /** Adds a new book. Rolls the staged files back when the record cannot be saved. */
+    /** Adds a new book. The staged files stay when it fails: the caller tries again or cancels the preview. */
     @Suppress("ReturnCount", "LongMethod")
     @Throws(BookImportException::class, ReadingVocabularyException::class)
     suspend fun commitNew(decision: ImportDecision, hasText: Boolean): ImportOutcome {
@@ -78,10 +79,7 @@ class LibraryBookImporter(
             useArchiveCover = decision.coverSelection == "archive",
         )
         val staged = service.vocabularyPreview(prepared)
-        if (staged.fingerprint != reviewed.fingerprint) {
-            service.rollback(prepared)
-            throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
-        }
+        if (staged.fingerprint != reviewed.fingerprint) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
         val segments = if (prepared.tracks.isEmpty()) {
             TranscriptParser.parse(
                 File(prepared.stagedBookDirectory, prepared.transcriptFilename).readText(Charsets.UTF_8),
@@ -118,7 +116,7 @@ class LibraryBookImporter(
             service.complete(prepared)
             return ImportOutcome(added, alreadyImported = false)
         } finally {
-            if (!done) service.rollback(prepared)
+            if (!done) service.returnToStaging(prepared)
         }
     }
 
@@ -161,7 +159,10 @@ class LibraryBookImporter(
         }
     }
 
-    /** Replaces the text, audio or synchronization of an existing book. */
+    /**
+     * Replaces the text, audio or synchronization of an existing book. The staged files stay when it fails: the caller
+     * tries again or cancels the preview.
+     */
     @Throws(BookImportException::class, ReadingVocabularyException::class)
     suspend fun commitUpdate(
         decision: ImportDecision,
@@ -185,23 +186,13 @@ class LibraryBookImporter(
             coverData = null,
             useArchiveCover = true,
         )
-        var done = false
-        try {
-            val staged = service.vocabularyPreview(prepared)
-            if (staged.fingerprint != reviewed.fingerprint) {
-                throw ReadingVocabularyException(
-                    ReadingVocabularyError.CHANGED,
-                )
-            }
-            val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
-            if (action == BookResourceAction.SYNCHRONIZATION) updates.validateSynchronization(prepared, item)
-            val result = updates.apply(prepared, itemID, action, expectedRevision)
-            done = true
-            service.cancel(decision.preview)
-            return result
-        } finally {
-            if (!done) service.rollback(prepared)
-        }
+        val staged = service.vocabularyPreview(prepared)
+        if (staged.fingerprint != reviewed.fingerprint) throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        val item = database.learningItems().get(itemID) ?: throw ReadingVocabularyException(ReadingVocabularyError.CHANGED)
+        if (action == BookResourceAction.SYNCHRONIZATION) updates.validateSynchronization(prepared, item)
+        val result = updates.apply(prepared, itemID, action, expectedRevision)
+        service.cancel(decision.preview)
+        return result
     }
 
     /** Audio or video with an SRT, VTT or TXT transcript, optionally split into parts (`ImportItemView`). */
@@ -296,9 +287,8 @@ class LibraryBookImporter(
 
     /** A document opened through the Storage Access Framework is copied once so the preview can be hashed as a file. */
     private fun tempCopy(source: ImportSource): File {
-        val staging = paths.importStaging
-        staging.mkdirs()
-        val file = File.createTempFile("external-", ".${source.extension.ifEmpty { "txt" }}", staging)
+        val file = paths.openStagedCopy(source.extension.ifEmpty { "txt" })
+        LibraryFileTransactionService.createDirectory(paths.importStaging)
         source.open().use { input -> file.outputStream().use { input.copyTo(it, BUFFER_SIZE) } }
         return file
     }

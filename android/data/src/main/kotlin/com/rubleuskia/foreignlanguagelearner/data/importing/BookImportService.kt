@@ -94,7 +94,7 @@ class BookImportService(
         withContext(Dispatchers.IO) {
             if (audio == null && text == null) throw BookImportException("Choose text or audio to start.")
             val id = UUID.randomUUID()
-            val root = paths.staging(id)
+            val root = paths.openStaging(id)
             val book = File(root, BOOK_DIRECTORY)
             LibraryFileTransactionService.createDirectory(book)
             var done = false
@@ -156,7 +156,7 @@ class BookImportService(
                 throw BookImportException("ZIP must be nonempty and no larger than 4 GiB.")
             }
             val transactionID = UUID.randomUUID()
-            val root = paths.staging(transactionID)
+            val root = paths.openStaging(transactionID)
             val archiveFile = File(root, ARCHIVE_NAME)
             LibraryFileTransactionService.createDirectory(root)
             var done = false
@@ -405,6 +405,18 @@ class BookImportService(
                 )
             }
             cleanup(prepared.transactionID, removeFinal = false, itemID = prepared.itemID)
+        }
+    }
+
+    /**
+     * Undoes [movePreparedToLibrary] when the record could not be saved: the files go back to staging, so the same
+     * checked files can be added again.
+     */
+    suspend fun returnToStaging(prepared: Prepared) = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val final = paths.bookDirectory(prepared.itemID)
+            if (final.exists()) LibraryFileTransactionService.move(final, prepared.stagedBookDirectory)
+            paths.importJournal(prepared.transactionID).delete()
         }
     }
 

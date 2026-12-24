@@ -1,6 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.book
 
-import java.util.Base64
+import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 
 /** One ZIP entry as the archive lists it, independent of the ZIP library used to read it. */
 data class BookArchiveEntry(val path: String, val type: Type, val uncompressedSize: Long) {
@@ -103,7 +103,9 @@ object BookArchiveValidation {
         }
     }
 
-    /** The staging name of a transcript candidate: URL-safe base64 of the archive path plus `.txt`. */
-    fun candidateName(path: String): String =
-        Base64.getEncoder().encodeToString(path.toByteArray(Charsets.UTF_8)).replace("/", "_") + ".txt"
+    /**
+     * The staging name of a transcript candidate: SHA-256 of the source path plus `.txt`. The path itself can approach
+     * the 255 bytes a file name may have, so a name derived from it must have a fixed length.
+     */
+    fun candidateName(path: String): String = Sha256.hex(path) + ".txt"
 }
