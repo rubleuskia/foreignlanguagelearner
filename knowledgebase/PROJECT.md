@@ -49,7 +49,8 @@ Whole sentences support up to 1400 UTF-16 units (2800 for results); the
 Both apps save the reading place per chapter (`LearningTrack.readingCharacterOffset`), apart from the audio position. A chapter
 reopens at the place the reader turned or scrolled to; without one it follows the audio. Choosing a chapter in the list, the
 current one included, starts it from the beginning. Replacing the text or the synchronization forgets the places in the
-chapters, and a library backup does not carry them.
+chapters. A library backup carries them: a restore returns every chapter to its saved place, and a chapter saved without one
+opens at its audio.
 
 Native page transitions retain neighboring pages throughout swipes. Timed audio phrases stay whole on one page; an oversized phrase has its own vertically scrollable page. Follow audio is available in the fixed bottom reader footer.
 
