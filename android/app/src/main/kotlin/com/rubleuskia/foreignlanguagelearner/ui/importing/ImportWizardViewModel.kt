@@ -16,6 +16,7 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyStatistics
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
@@ -91,6 +92,21 @@ data class ImportWizardUiState(
 
     val hasText: Boolean get() = transcriptPath != null || externalTranscript != null
 
+    /**
+     * Whether the review step offers the Move up / Move down arrows: a manifest package carries text mappings in
+     * its track order, so it is shown as it is (`.moveDisabled(value.isManifestPackage)` on iOS).
+     */
+    val canReorderTracks: Boolean get() = preview?.isManifestPackage == false && orderedTracks.size > 1
+
+    /** Whether saving replaces files the book already has, which the wizard confirms first (`replacing` on iOS). */
+    val replacing: Boolean
+        get() = when (action) {
+            null -> false
+            BookResourceAction.TEXT -> update?.hasText == true
+            BookResourceAction.AUDIO -> update?.hasAudio == true
+            BookResourceAction.SYNCHRONIZATION -> update?.tracks?.any { it.subtitleFilename != null } == true
+        }
+
     val synchronization: BookSynchronizationState?
         get() = preview?.tracks?.takeIf { it.isNotEmpty() }?.let { tracks ->
             BookSynchronizationState.resolve(
@@ -110,6 +126,18 @@ data class ImportWizardUiState(
     val canCommit: Boolean
         get() = preview != null && title.isNotBlank() && error == null &&
             (!hasText || reviewedFingerprint != null) && (orderedTracks.isNotEmpty() || hasText)
+
+    /**
+     * The state after moving the track at [index] by [offset] rows. A manifest package and an impossible move leave
+     * the state as it is; a changed order clears an earlier commit error, so the book can be saved again.
+     */
+    fun movingTrack(index: Int, offset: Int): ImportWizardUiState {
+        val target = index + offset
+        if (!canReorderTracks || index !in orderedTracks.indices || target !in orderedTracks.indices) return this
+        val tracks = orderedTracks.toMutableList()
+        tracks.add(target, tracks.removeAt(index))
+        return copy(orderedTracks = tracks, error = null)
+    }
 }
 
 /** The two-step book wizard (`BookImportView`): choose files, review, commit through [LibraryBookImporter]. */
@@ -141,6 +169,10 @@ class ImportWizardViewModel @Inject constructor(
                 val obstacle = gate.obstacle()
                 local.update { it.copy(limit = obstacle) }
             }
+            UiTestFixtures.coverImportExample()?.takeIf { ImportSourceKind.TEXT in local.value.kinds }?.let { example ->
+                local.update { it.copy(kind = ImportSourceKind.TEXT, text = example) }
+                check()
+            }
         }
     }
 
@@ -162,14 +194,15 @@ class ImportWizardViewModel @Inject constructor(
         )
     }
 
-    /** "Check files": stages the chosen files and opens the review step. */
+    /** "Check files": stages the chosen files and opens the review step; a preview left by "Back" is dropped first. */
     fun check() {
         val current = local.value
         if (!current.canCheck || current.step == WizardStep.CHECKING) return
         val service = services.entry.bookImport()
         viewModelScope.launch {
-            local.update { it.copy(step = WizardStep.CHECKING, error = null) }
+            local.update { it.copy(step = WizardStep.CHECKING, error = null, preview = null) }
             try {
+                current.preview?.let { service.cancel(it) }
                 val preview = when (current.kind) {
                     ImportSourceKind.TEXT -> service.previewFiles(null, current.text)
                     ImportSourceKind.AUDIO -> if (current.audioZip) {
@@ -210,6 +243,13 @@ class ImportWizardViewModel @Inject constructor(
         refreshVocabulary()
     }
 
+    /** "Back" on the review step: returns to the chosen files; the staged preview is replaced by the next check. */
+    fun back() {
+        if (local.value.step != WizardStep.REVIEW) return
+        vocabularyJob?.cancel()
+        local.update { it.copy(step = WizardStep.CHOOSE, error = null) }
+    }
+
     fun setTitle(value: String) = local.update { it.copy(title = value) }
 
     fun setLanguage(code: String) {
@@ -227,13 +267,7 @@ class ImportWizardViewModel @Inject constructor(
         refreshVocabulary()
     }
 
-    fun moveTrack(index: Int, offset: Int) = local.update { current ->
-        val target = index + offset
-        if (index !in current.orderedTracks.indices || target !in current.orderedTracks.indices) return@update current
-        val tracks = current.orderedTracks.toMutableList()
-        tracks.add(target, tracks.removeAt(index))
-        current.copy(orderedTracks = tracks)
-    }
+    fun moveTrack(index: Int, offset: Int) = local.update { it.movingTrack(index, offset) }
 
     fun setCover(choice: CoverChoice) = local.update { it.copy(cover = choice) }
 

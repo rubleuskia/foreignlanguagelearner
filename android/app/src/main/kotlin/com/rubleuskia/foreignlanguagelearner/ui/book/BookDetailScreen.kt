@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,7 +41,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,11 +61,19 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.library.BookVocabularyBadge
+import com.rubleuskia.foreignlanguagelearner.ui.library.YouTubeBadge
 import com.rubleuskia.foreignlanguagelearner.ui.library.coverFile
 import com.rubleuskia.foreignlanguagelearner.ui.library.resumeLabel
 import java.util.UUID
 
 private val COVER_HEIGHT = 260.dp
+private const val COVER_HEIGHT_FRACTION = 0.45f
+
+/**
+ * The height of the blurred-cover header: 260 dp as on iOS, but never more than [COVER_HEIGHT_FRACTION] of the
+ * page, so a phone on its side still shows the metadata and the Continue button under it.
+ */
+fun bookCoverHeight(availableHeight: Dp): Dp = minOf(COVER_HEIGHT, availableHeight * COVER_HEIGHT_FRACTION)
 
 /**
  * "About book": cover, metadata, progress, word statistics, provenance, Continue, chapters (`BookDetailView`).
@@ -85,8 +96,25 @@ fun BookDetailScreen(
         return
     }
     val directory = viewModel.bookDirectory()
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("book.detail")) {
-        Box(Modifier.fillMaxWidth().height(COVER_HEIGHT)) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val coverHeight = bookCoverHeight(maxHeight)
+        BookDetailContent(navController, state, item, directory, coverHeight, viewModel)
+    }
+    MessageAlert(stringResource(R.string.book), localizedMessage(state.error), onDismiss = viewModel::clearError)
+}
+
+@Composable
+@Suppress("LongParameterList")
+private fun BookDetailContent(
+    navController: NavController,
+    state: BookDetailUiState,
+    item: LearningItemEntity,
+    directory: java.io.File,
+    coverHeight: Dp,
+    viewModel: BookDetailViewModel,
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("book.detail")) {
+        Box(Modifier.fillMaxWidth().height(coverHeight)) {
             BookCoverImage(
                 Modifier.fillMaxSize(),
                 file = coverFile(item, directory),
@@ -153,7 +181,6 @@ fun BookDetailScreen(
             }
         }
     }
-    MessageAlert(stringResource(R.string.book), localizedMessage(state.error), onDismiss = viewModel::clearError)
 }
 
 @Composable
@@ -161,10 +188,11 @@ private fun Metadata(item: LearningItemEntity) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val style = MaterialTheme.typography.bodySmall
         val color = MaterialTheme.colorScheme.onSurfaceVariant
+        if (item.youtubeVideoID != null) YouTubeBadge()
         Text(languageName(item.sourceLanguageCode), style = style, color = color)
         if (item.tracks.isNotEmpty()) {
             Text(
-                stringResource(R.string.d_chapters, item.tracks.size),
+                pluralStringResource(R.plurals.d_chapters, item.tracks.size, item.tracks.size),
                 style = style,
                 color = color,
             )

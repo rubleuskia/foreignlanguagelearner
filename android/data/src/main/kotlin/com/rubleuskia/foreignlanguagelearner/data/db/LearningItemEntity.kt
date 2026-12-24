@@ -54,8 +54,8 @@ data class LearningItemEntity(
             tracks.isEmpty() -> if (segments.any { it.start != null }) "Synchronized" else "Without synchronization"
             else -> when (BookSynchronizationState.resolve(tracks)) {
                 BookSynchronizationState.Synced -> "Synchronized"
-                BookSynchronizationState.ReviewRequired -> "Synchronization needs review"
-                BookSynchronizationState.PartlySynced(hasReview = true) -> "Partly synchronized · needs review"
+                // Review flags from alignment stay in Book files (⋮ menu); the learner reports a sync issue from the player.
+                BookSynchronizationState.ReviewRequired -> "Synchronized"
                 is BookSynchronizationState.PartlySynced -> "Partly synchronized"
                 BookSynchronizationState.Untimed -> "Without synchronization"
             }

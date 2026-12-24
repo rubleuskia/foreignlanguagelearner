@@ -4,6 +4,14 @@ import XCTest
 @testable import ForeignLanguageLearner
 
 final class LibraryBackupTests: XCTestCase {
+    func testExportFilenameUsesTheLearnersCalendarDay() throws {
+        let lateEvening = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-23T23:33:00Z"))
+        XCTAssertEqual(LibraryBackupMenu.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "Europe/Warsaw"))),
+                       "library-backup-2026-12-24.json")
+        XCTAssertEqual(LibraryBackupMenu.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "UTC"))),
+                       "library-backup-2026-12-23.json")
+    }
+
     @MainActor private func container(url: URL? = nil) throws -> ModelContainer {
         let schema = Schema([LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self, ReadVocabularyBatch.self, UserActivityEvent.self])
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0) }
@@ -21,7 +29,21 @@ final class LibraryBackupTests: XCTestCase {
         let root = MediaImportService.directory(for: item.id)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try text.write(to: root.appending(path: "book.txt"), atomically: true, encoding: .utf8)
+        try Data(repeating: 1, count: 40).write(to: root.appending(path: "one.m4a"))
+        try Data(repeating: 2, count: 60).write(to: root.appending(path: "two.m4a"))
         return item
+    }
+
+    /// The identity of a book is its text and the bytes of its audio: the duration a decoder reports for the same MP3
+    /// differs between platforms, so it must not take part.
+    @MainActor func testFingerprintFollowsAudioFileSizesNotDecodedDurations() throws {
+        let item = try book(), twin = try book(); defer { cleanup(item, twin) }
+        twin.tracks[0].duration = 40.026
+        XCTAssertEqual(try LibraryBackupService.fingerprint(item), try LibraryBackupService.fingerprint(twin))
+        try Data(repeating: 1, count: 41).write(to: MediaImportService.directory(for: twin.id).appending(path: "one.m4a"))
+        XCTAssertNotEqual(try LibraryBackupService.fingerprint(item), try LibraryBackupService.fingerprint(twin))
+        try FileManager.default.removeItem(at: MediaImportService.directory(for: twin.id).appending(path: "one.m4a"))
+        XCTAssertThrowsError(try LibraryBackupService.fingerprint(twin))
     }
 
     @MainActor private func cleanup(_ items: LearningItem...) {
@@ -221,6 +243,36 @@ final class LibraryBackupTests: XCTestCase {
         try target.mainContext.save()
     }
 
+    /// iPhone → Android → iPhone: Android keeps dates as epoch milliseconds, so the event comes back truncated
+    /// below the millisecond and must still be the same event.
+    @MainActor func testActivityIdentityIgnoresSubMillisecondDateDifferences() throws {
+        let source = try container(), target = try container()
+        let original = try book(), replacement = try book()
+        defer { cleanup(original, replacement) }
+        let fine = Date(timeIntervalSince1970: 1_700_000_000.000_999_5)
+        let truncated = Date(timeIntervalSince1970: 1_700_000_000)
+        let id = UUID(), entryID = UUID()
+        let record = ActivityRecord(id: id, language: "pl", date: fine, kind: "level", entryID: entryID,
+                                    phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")
+        source.mainContext.insert(original)
+        source.mainContext.insert(UserActivityEvent(record))
+        try source.mainContext.save()
+        var document = try LibraryBackupService.decode(LibraryBackupService.export(context: source.mainContext, cacheURL: nil).data)
+        document.activity = [ActivityRecord(id: id, language: "pl", date: truncated, kind: "level", entryID: entryID,
+                                            phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")]
+        target.mainContext.insert(replacement)
+        var local = record; local.date = fine
+        target.mainContext.insert(UserActivityEvent(local))
+        try target.mainContext.save()
+        let preview = try LibraryBackupService.preview(document, context: target.mainContext)
+        XCTAssertNoThrow(try LibraryBackupService.restore(preview, context: target.mainContext, cacheURL: nil))
+        var changed = document
+        changed.activity = [ActivityRecord(id: id, language: "pl", date: truncated.addingTimeInterval(0.001), kind: "level",
+                                           entryID: entryID, phrase: "zamek", translation: "замок", fromLevel: 1, toLevel: 2, origin: "round")]
+        let conflicting = try LibraryBackupService.preview(changed, context: target.mainContext)
+        XCTAssertThrowsError(try LibraryBackupService.restore(conflicting, context: target.mainContext, cacheURL: nil))
+    }
+
     @MainActor func testLegacyPartsAndEmptyLibraryRoundTrip() throws {
         let source = try container(), target = try container()
         let original = LearningItem(id: UUID(), title: "Legacy", mediaKind: "audio", mediaFilename: "media.m4a",
@@ -229,6 +281,12 @@ final class LibraryBackupTests: XCTestCase {
             parts: [.init(start: 0, end: 50, isCompleted: true, lastPosition: 50), .init(start: 50, end: 100, lastPosition: 75)])
         let replacement = LearningItem(id: UUID(), title: "Renamed", mediaKind: "audio", mediaFilename: "media.m4a",
             transcriptFilename: "transcript.srt", duration: 100, segments: original.segments)
+        defer { cleanup(original, replacement) }
+        for item in [original, replacement] {
+            let root = MediaImportService.directory(for: item.id)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try Data(repeating: 3, count: 100).write(to: root.appending(path: "media.m4a"))
+        }
         original.lastPosition = 75; source.mainContext.insert(original); target.mainContext.insert(replacement)
         let document = try LibraryBackupService.decode(LibraryBackupService.export(context: source.mainContext, cacheURL: nil).data)
         let preview = try LibraryBackupService.preview(document, context: target.mainContext)

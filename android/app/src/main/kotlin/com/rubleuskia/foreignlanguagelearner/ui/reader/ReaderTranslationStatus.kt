@@ -15,17 +15,24 @@ import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
-/** `ReaderTranslationStatus`: how many sentences of the page are still translating, or the first failure with "Retry". */
+/**
+ * `ReaderTranslationStatus`: how many sentences of the page are still translating, or the first failure with
+ * "Retry". While the reading vocabulary is not ready the mode cannot queue a sentence; the strip says so instead
+ * of staying silent, with the vocabulary's own error when loading it failed.
+ */
 @Composable
 internal fun AutoTranslationStatus(state: AutoTranslationUiState, onRetry: () -> Unit) {
-    if (!state.enabled || (state.pendingCount == 0 && state.errorMessage == null)) return
+    val idle = state.pendingCount == 0 && state.errorMessage == null && !state.waitingForVocabulary
+    if (!state.enabled || idle) return
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("reader.auto-translation"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val error = localizedMessage(state.errorMessage)
         Text(
-            error ?: stringResource(R.string.translating_page),
+            error ?: stringResource(
+                if (state.waitingForVocabulary) R.string.preparing_translation else R.string.translating_page,
+            ),
             style = MaterialTheme.typography.labelMedium,
             color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),

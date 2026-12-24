@@ -131,6 +131,50 @@ final class LibraryFlowTests: XCTestCase {
         }
     }
 
+    /// At the largest accessibility size the empty library shows its first action without scrolling, and the shelf
+    /// filters stack instead of breaking words ("All book / s").
+    @MainActor
+    func testAccessibilityTextSizeKeepsEmptyLibraryActionsAndFiltersReadable() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["--uitesting"] + size
+        app.launch()
+        let open = app.buttons["library.start-tutorial"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        XCTAssertTrue(open.isHittable, "The first action must be on screen without scrolling")
+        app.terminate()
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture"] + size
+        app.launch()
+        let all = app.buttons["All books"].firstMatch, inProgress = app.buttons["In progress"].firstMatch
+        let read = app.buttons["Read"].firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 10))
+        // Stacked and centred: one under the other, not three in a row.
+        XCTAssertEqual(all.frame.midX, inProgress.frame.midX, accuracy: 2)
+        XCTAssertEqual(all.frame.midX, read.frame.midX, accuracy: 2)
+        XCTAssertLessThanOrEqual(all.frame.maxY, inProgress.frame.minY + 1)
+        XCTAssertLessThanOrEqual(inProgress.frame.maxY, read.frame.minY + 1)
+        // IOS2-06: the About book metadata stacks, so the duration is not broken into digits.
+        let combined = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Combined example'")).firstMatch
+        XCTAssertTrue(combined.waitForExistence(timeout: 5))
+        combined.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        XCTAssertTrue(app.buttons["book.continue"].waitForExistence(timeout: 5))
+        let language = app.staticTexts["English"].firstMatch
+        XCTAssertTrue(language.waitForExistence(timeout: 5))
+        let duration = app.staticTexts["0:02"].firstMatch
+        XCTAssertTrue(duration.exists)
+        XCTAssertLessThanOrEqual(language.frame.maxY, duration.frame.minY + 1)
+        XCTAssertLessThan(duration.frame.height, language.frame.height * 1.5, "The duration stays on one line")
+        // IOS2-06: the dictionary count and language stack instead of sharing a line.
+        app.buttons["Dictionary"].tap()
+        let count = app.staticTexts["dictionary.count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        let current = app.staticTexts["source-language.current"]
+        XCTAssertTrue(current.exists)
+        XCTAssertEqual(count.frame.minX, current.frame.minX, accuracy: 2)
+        XCTAssertLessThanOrEqual(count.frame.maxY, current.frame.minY + 1)
+    }
+
     @MainActor
     func testEmptyLibraryImportAndDictionary() {
         continueAfterFailure = false

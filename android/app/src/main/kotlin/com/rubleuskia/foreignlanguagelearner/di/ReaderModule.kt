@@ -1,8 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
-import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
@@ -49,14 +50,16 @@ abstract class ReaderModule {
             translation: TranslationServices,
             progress: ReadingProgressStore,
             questions: SentenceQuestionGateway,
+            settings: DeviceSettings,
         ): ReaderEnvironment =
             object : ReaderEnvironment {
                 override val repository: LibraryRepository get() = profile.entry.libraryRepository()
                 override val vocabulary: ReadingVocabularyStore get() = profile.entry.vocabulary()
-                override val settings: ProfileSettings get() = profile.entry.settings()
+                override val settings: DeviceSettings get() = settings
                 override val readingProgress: ReadingProgressStore get() = progress
                 override val autoTranslation: BookAutoTranslationCoordinator get() = translation.entry.bookAutoTranslation()
                 override val questions: SentenceQuestionGateway get() = questions
+                override val wordTimings: WordTimingUpdateService get() = profile.entry.wordTimingUpdates()
                 override val io: CoroutineDispatcher get() = Dispatchers.IO
                 override val computation: CoroutineDispatcher get() = Dispatchers.Default
 

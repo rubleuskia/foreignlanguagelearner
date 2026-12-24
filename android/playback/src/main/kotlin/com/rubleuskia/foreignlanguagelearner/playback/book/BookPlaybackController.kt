@@ -234,6 +234,9 @@ class BookPlaybackController(
         didFinishTrack?.invoke(trackID)
         if (index + 1 < tracks.size && wantsToPlay) {
             openTrack(tracks[index + 1].id, position = 0.0, shouldPlay = true)
+            // "Continue" must open the chapter now playing, not the one just finished, even if the app dies before
+            // the next autosave (`BookPlaybackController.snapshot(into:)` runs as soon as the item changes on iOS).
+            save()
         } else {
             mutableState.update { it.copy(wantsToPlay = false) }
             refreshPosition()

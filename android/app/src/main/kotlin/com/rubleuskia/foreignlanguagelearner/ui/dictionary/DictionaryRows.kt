@@ -15,15 +15,16 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -78,12 +79,16 @@ internal fun dueText(due: DueLabel): String? = when (due) {
 
 @Composable
 internal fun DictionaryRow(entry: DictionaryEntryEntity, due: DueLabel, onOpen: () -> Unit, onDelete: () -> Unit) {
-    val dismissState = rememberSwipeToDismissBoxState()
+    // Plain `remember`, not `rememberSwipeToDismissBoxState`: that one is saveable, and the lazy list keeps the
+    // saved state of a row that left it. A row swiped away is removed while still at `EndToStart`; brought back by
+    // Undo it would be restored dismissed and delete itself again. A returning row must start settled.
+    val density = LocalDensity.current
+    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val dismissState = remember(entry.id, density) {
+        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, density, positionalThreshold = positionalThreshold)
+    }
     LaunchedEffect(dismissState.currentValue) {
-        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            onDelete()
-            dismissState.reset()
-        }
+        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) onDelete()
     }
     SwipeToDismissBox(
         state = dismissState,

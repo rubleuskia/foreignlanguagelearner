@@ -3,11 +3,13 @@ package com.rubleuskia.foreignlanguagelearner
 import android.content.Intent
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
@@ -50,3 +52,12 @@ fun ComposeTestRule.awaitText(text: String, substring: Boolean = false): Semanti
 fun ComposeTestRule.assertNoTag(tag: String) {
     assert(onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isEmpty()) { "Unexpected node $tag" }
 }
+
+/** Taps a word of the page's first line: the centre of the page may be the blank line between two paragraphs. */
+internal fun ComposeTestRule.tapFirstLineOfTheText() {
+    onAllNodes(hasTestTag("reader.transcript"), useUnmergedTree = true)[0]
+        .performTouchInput { click(percentOffset(FIRST_LINE_X, FIRST_LINE_Y)) }
+}
+
+private const val FIRST_LINE_X = 0.15f
+private const val FIRST_LINE_Y = 0.05f

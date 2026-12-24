@@ -8,7 +8,13 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyEx
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.ReadVocabularyWordEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -87,5 +93,40 @@ class ReadingVocabularyStoreTest {
             store.prepare(large.copy(segments = listOf(TranscriptSegment(text = "nowe słowo"))), ReadingScope.Book)
         }
         assertEquals(ReadingVocabularyError.CHANGED, (stale.exceptionOrNull() as? ReadingVocabularyException)?.error)
+    }
+
+    /**
+     * A dictionary merge inserts words behind the store's back and reloads it: the counts of unchanged books must
+     * be recounted, so "Updating…" ends. Fails when a knowledge change alone does not refresh the library.
+     */
+    @Test fun followRecountsUnchangedBooksAfterTheKnowledgeIsReloaded() = runBlocking {
+        val item = LearningItemEntity(
+            id = UUID.randomUUID(),
+            title = "Story",
+            mediaKind = "text",
+            mediaFilename = "",
+            transcriptFilename = "text.txt",
+            duration = 0.0,
+            segments = listOf(TranscriptSegment(text = "Kot śpi")),
+            readingVocabularyMigrationVersion = 1,
+        )
+        database.learningItems().upsert(item)
+        store.start()
+        val following = launch(Dispatchers.IO) { store.follow(database.learningItems().observeAll()) }
+        await("first count") { it.bookSummaries[item.id] == BookVocabularySummary(2, 2) && !it.summariesUpdating }
+        database.readingVocabulary().insertWords(
+            listOf(ReadVocabularyWordEntity("pl", "kot", Instant.ofEpochSecond(10))),
+        )
+        store.reload()
+        await("recount") { it.bookSummaries[item.id] == BookVocabularySummary(2, 1) && !it.summariesUpdating }
+        following.cancelAndJoin()
+    }
+
+    private suspend fun await(what: String, condition: (ReadingVocabularyState) -> Boolean) {
+        try {
+            withTimeout(10_000) { while (!condition(store.state.value)) delay(20) }
+        } catch (error: kotlinx.coroutines.TimeoutCancellationException) {
+            throw AssertionError("$what did not happen: ${store.state.value}", error)
+        }
     }
 }

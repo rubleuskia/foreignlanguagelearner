@@ -1,8 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.data.di
 
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.data.backup.BackupClient
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
 import com.rubleuskia.foreignlanguagelearner.data.backup.ProfileLibraryBackupService
+import com.rubleuskia.foreignlanguagelearner.data.backup.WordExplanationCacheFile
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
@@ -13,6 +15,7 @@ import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceUpdateServ
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
@@ -80,6 +83,11 @@ object ProfileLibraryModule {
 
     @Provides
     @ProfileScoped
+    fun wordTimingUpdates(database: ProfileDatabase, paths: LibraryPaths): WordTimingUpdateService =
+        WordTimingUpdateService(database, paths)
+
+    @Provides
+    @ProfileScoped
     fun importer(
         database: ProfileDatabase,
         paths: LibraryPaths,
@@ -98,10 +106,13 @@ object ProfileLibraryModule {
 
     @Provides
     @ProfileScoped
+    @Suppress("LongParameterList") // A provider lists what the service is built from.
     fun backup(
         database: ProfileDatabase,
         paths: LibraryPaths,
         settings: ProfileSettings,
         device: DeviceSettings,
-    ): LibraryBackupService = ProfileLibraryBackupService(database, paths, settings, device)
+        @WordExplanationCacheFile explanations: File,
+        client: BackupClient,
+    ): LibraryBackupService = ProfileLibraryBackupService(database, paths, settings, device, explanations, client)
 }

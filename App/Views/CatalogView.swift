@@ -99,14 +99,15 @@ struct CatalogView: View {
                         }
                     }
                 }
-                if !model.loading && filtered.isEmpty {
+                // A failed load is explained by its error above; the search hint would blame the query.
+                if !model.loading && filtered.isEmpty && model.error == nil {
                     ContentUnavailableView("No books found", systemImage: "books.vertical",
                         description: Text("Try another search."))
                 }
             }.padding()
         }
         .background(Theme.background)
-        .navigationTitle("Catalog")
+        .interfaceTitle("Catalog")
         .searchable(text: $search, prompt: "Search by title or author")
         .sheet(isPresented: $addingOwnBook) { BookImportView() }
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } }.disabled(model.loading) }

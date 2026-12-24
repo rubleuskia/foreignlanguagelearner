@@ -98,7 +98,14 @@ class PracticeRoundTest {
             sourceLanguageCode = "pl",
             resourceRevision = "r1",
         )
-        val learning = LearningSessionStore(database, dictionary, settings, history, now = { now }, random = Random(1))
+        val learning = LearningSessionStore(
+            database,
+            dictionary,
+            settings,
+            history,
+            clock = { now },
+            random = Random(1),
+        )
         val listening = ListeningSessionStore(
             database,
             settings,

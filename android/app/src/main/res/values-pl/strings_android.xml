@@ -6,6 +6,7 @@
     <string name="android_update_translations_only">Aktualizuj tylko tłumaczenia</string>
     <string name="android_move_up">W górę</string>
     <string name="android_move_down">W dół</string>
+    <string name="android_check_the_track_order_use_the_arrows">Sprawdź kolejność ścieżek. Strzałki „W górę” i „W dół” ją zmieniają.</string>
     <string name="android_cancel_download">Anuluj pobieranie</string>
     <string name="android_sort">Sortowanie</string>
     <string name="android_more">Więcej</string>
@@ -17,7 +18,6 @@
     <string name="android_delete_local_account_data_message">Książki, słownik, postępy i statystyki tego konta zostaną usunięte z tego urządzenia; samo konto Google pozostanie. Aplikacja pokaże dane gościa.</string>
     <string name="android_open_account">Otwórz konto</string>
     <string name="android_listen_to_phrases">Słuchaj fraz</string>
-    <string name="android_group_by_book">Według książek</string>
     <string name="android_in_simple_words">Prostymi słowami</string>
     <string name="android_here">Tutaj</string>
     <string name="android_download_the_language">Pobierz język</string>
@@ -39,4 +39,7 @@
     <string name="android_no_active_premium">Nie znaleziono aktywnej subskrypcji Premium dla konta Google Play na tym urządzeniu.</string>
     <string name="android_google_play_did_not_confirm">Google Play nie potwierdził tego zakupu.</string>
     <string name="android_subscription_renewal">Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w każdej chwili w Google Play: Premium działa do końca opłaconego okresu.</string>
+    <string name="android_ordinary_translation_uses_ml_kit_language_packs">Zwykłe tłumaczenie na rosyjski korzysta z pakietów językowych Google ML Kit. Pierwsze żądanie może wymagać ich pobrania. Analiza kontekstu w chmurze jest opcjonalna, wymaga zalogowania na konto i przesyła zaznaczoną frazę z ograniczonym kontekstem przez nasz serwer do OpenAI.</string>
+    <string name="android_language_pack">2. Pakiet językowy</string>
+    <string name="android_language_pack_hint">Zwykłe tłumaczenie słów na rosyjski wykonuje ML Kit bez internetu. Aplikacja zaproponuje pobranie pakietu językowego przy pierwszej potrzebie; można go też pobrać na stronie frazy w słowniku.</string>
 </resources>

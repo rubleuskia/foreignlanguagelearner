@@ -174,7 +174,7 @@ class CloudAlignmentModel(
         if (!current.canUpload) return
         val audio = current.draft.audio ?: return
         val text = current.draft.text ?: return
-        step("Preparing upload ZIP…") {
+        step("Preparing files…") {
             val draft = _state.value.draft
             val prepared = if (draft.packageBytes != null && draft.packageSHA256 != null) {
                 CloudAlignmentFiles.Package(draft.packageBytes, draft.packageSHA256)
@@ -189,7 +189,7 @@ class CloudAlignmentModel(
                 built
             }
             if (_state.value.draft.job == null) {
-                _state.update { it.copy(activity = "Creating alignment request…") }
+                _state.update { it.copy(activity = "Adding book to queue…") }
                 val created = remote.create(draft.title, draft.language, prepared.bytes, prepared.sha256, draft.key)
                 _state.update { it.copy(draft = it.draft.copy(job = created)) }
                 withContext(Dispatchers.IO) { save() }
@@ -199,7 +199,7 @@ class CloudAlignmentModel(
             _state.update { it.copy(draft = it.draft.copy(job = latest)) }
             withContext(Dispatchers.IO) { save() }
             if (latest.state == CloudAlignmentStatus.AWAITING_UPLOAD) {
-                _state.update { it.copy(activity = "Uploading artifacts…") }
+                _state.update { it.copy(activity = "Uploading files…") }
                 latest = remote.upload(latest.id, File(directory, CloudAlignmentFiles.PACKAGE_NAME))
                 _state.update { it.copy(draft = it.draft.copy(job = latest)) }
                 withContext(Dispatchers.IO) { save() }

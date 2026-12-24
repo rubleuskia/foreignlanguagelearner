@@ -130,6 +130,8 @@ private struct BookLibraryShelfContent: View {
     @State private var filter = 0
     @State private var sortByTitle = false
     @State private var selectedBook: LearningItem?
+    @State private var resourceUpdate: BookResourceRequest?
+    @State private var subtitleUpdate: LearningItem?
 
     private var filtered: [LearningItem] {
         let values = items.filter { item in
@@ -152,7 +154,9 @@ private struct BookLibraryShelfContent: View {
                 .padding(12)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.divider))
-                HStack(spacing: 8) {
+                // Side by side, the three capsules break words at accessibility sizes ("All book / s"); stacked, each keeps its line.
+                let filterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                filterLayout {
                     ForEach(Array(["All books", "In progress", "Read"].enumerated()), id: \.offset) { index, title in
                         Button { filter = index } label: {
                             Text(AppLanguage.text(title)).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity).padding(.vertical, 11)
@@ -187,8 +191,12 @@ private struct BookLibraryShelfContent: View {
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }.padding(.vertical, 8)
                         }.accessibilityIdentifier("library.book.\(item.id)")
-                        if item.isYouTube { YouTubeResourceMenu(item: item).buttonStyle(.borderless) }
-                        else { BookResourceMenu(item: item).buttonStyle(.borderless) }
+                        if item.isYouTube {
+                            YouTubeResourceMenu(item: item, present: { subtitleUpdate = item }).buttonStyle(.borderless)
+                        } else {
+                            BookResourceMenu(item: item, present: { resourceUpdate = BookResourceRequest(item: item, action: $0) })
+                                .buttonStyle(.borderless)
+                        }
                     }
                 }.onDelete { offsets in
                     pendingDeletion = offsets.map { filtered[$0] }
@@ -201,13 +209,16 @@ private struct BookLibraryShelfContent: View {
                     Menu {
                         Button("Recent") { sortByTitle = false }
                         Button("Title") { sortByTitle = true }
-                    } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption) }
+                    } label: { Label(AppLanguage.text(sortByTitle ? "Title" : "Recent"), systemImage: "chevron.down").font(.caption).fixedSize() }
                 }.textCase(nil)
             }.listRowBackground(Color.clear).listRowSeparatorTint(Theme.divider)
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
         .background(BookLibraryDesign.background)
         .navigationDestination(item: $selectedBook) { BookDetailView(item: $0) }
+        // The wizards keep their state only when the list, not a row, presents them (see BookResourceMenu.present).
+        .sheet(item: $resourceUpdate) { BookImportView(item: $0.item, action: $0.action) }
+        .sheet(item: $subtitleUpdate) { YouTubeImportView(replacing: $0) }
         // An alert keeps an explicit Cancel button next to the destructive action on iPhone.
         .alert(deletionTitle, isPresented: Binding(
             get: { !pendingDeletion.isEmpty },
@@ -367,6 +378,7 @@ struct BookWordStatistics: View {
 struct BookDetailView: View {
     let item: LearningItem
     @Environment(\.modelContext) private var context
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reading = false
     @State private var unreadFirst = false
     @State private var error: String?
@@ -381,12 +393,15 @@ struct BookDetailView: View {
                     Text(item.title).font(Theme.serif(.largeTitle)).foregroundStyle(Theme.textPrimary).padding(20)
                 }.frame(height: 260)
                 VStack(alignment: .leading, spacing: 24) {
-                    HStack {
+                    // Language, chapters and duration share a line until accessibility sizes, where each gets its own.
+                    let metadataLayout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
+                    metadataLayout {
                         if item.isYouTube { Label("YouTube", systemImage: "play.rectangle.fill").foregroundStyle(.red) }
                         Text(SourceLanguage.name(for: item.sourceLanguageCode))
                         if !item.tracks.isEmpty { Text(AppLanguage.format("%d chapters", item.tracks.count)) }
-                        if item.hasAudio { Label(BookLibraryDesign.time(item.duration), systemImage: "headphones") }
-                        else if item.isYouTube { Label(BookLibraryDesign.time(item.duration), systemImage: "play.rectangle") }
+                        if item.hasAudio { Label(BookLibraryDesign.time(item.duration), systemImage: "headphones").fixedSize() }
+                        else if item.isYouTube { Label(BookLibraryDesign.time(item.duration), systemImage: "play.rectangle").fixedSize() }
                     }.font(.caption).foregroundStyle(Theme.textSecondary)
                     VStack(spacing: 8) {
                         HStack { Text("Reading progress"); Spacer(); Text(item.readingProgress, format: .percent.precision(.fractionLength(0))) }.font(.subheadline)

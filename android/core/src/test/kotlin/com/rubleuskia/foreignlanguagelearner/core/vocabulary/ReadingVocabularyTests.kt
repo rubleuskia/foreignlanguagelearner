@@ -105,7 +105,7 @@ class ReadingVocabularyTests {
             bookCodes = listOf("pl", "zz", "en-GB", "aa", "pl"),
             entryCodes = listOf("fr"),
         )
-        assertEquals(listOf("en", "pl", "aa", "zz"), groups.map { it.code })
+        assertEquals(listOf("en", "fr", "pl", "aa", "zz"), groups.map { it.code })
         assertEquals(
             listOf(
                 "fr",

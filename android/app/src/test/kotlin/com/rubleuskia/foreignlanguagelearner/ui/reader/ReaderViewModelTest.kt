@@ -16,12 +16,14 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.playback.RoomPlaybackPositionStore
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
-import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
+import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableSentenceQuestionGateway
@@ -72,6 +74,8 @@ class ReaderViewModelTest {
     private lateinit var paths: LibraryPaths
     private lateinit var vocabulary: ReadingVocabularyStore
     private lateinit var environment: ReaderEnvironment
+    private lateinit var autoTranslation: BookAutoTranslationCoordinator
+    private var profileOpen = true
     private val player = ReaderFakePlayer()
     private val listening = mutableListOf<String>()
     private val itemID = UUID.randomUUID()
@@ -85,9 +89,9 @@ class ReaderViewModelTest {
         vocabulary = ReadingVocabularyStore(database, paths::bookDirectory, VocabularyIndex(null))
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val store = PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("settings.preferences_pb") }
-        val settings = ProfileSettings(store)
+        val settings = DeviceSettings(store)
         val repository = LibraryRepository(database, paths)
-        val autoTranslation = BookAutoTranslationCoordinator(
+        autoTranslation = BookAutoTranslationCoordinator(
             database,
             vocabulary,
             { throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION) },
@@ -98,10 +102,12 @@ class ReaderViewModelTest {
         environment = object : ReaderEnvironment {
             override val repository: LibraryRepository = repository
             override val vocabulary: ReadingVocabularyStore get() = this@ReaderViewModelTest.vocabulary
-            override val settings: ProfileSettings = settings
+            override val settings: DeviceSettings = settings
             override val readingProgress = ReadingProgressStore { database }
-            override val autoTranslation: BookAutoTranslationCoordinator = autoTranslation
+            override val autoTranslation: BookAutoTranslationCoordinator
+                get() = if (profileOpen) this@ReaderViewModelTest.autoTranslation else error("No profile is open")
             override val questions: SentenceQuestionGateway = UnavailableSentenceQuestionGateway
+            override val wordTimings = WordTimingUpdateService(database, paths)
             override val io: CoroutineDispatcher = dispatcher
             override val computation: CoroutineDispatcher = dispatcher
 
@@ -218,6 +224,65 @@ class ReaderViewModelTest {
         return model
     }
 
+    /** PAR-09: a refused archive leaves the chapter on the screen and says why. */
+    @Test
+    fun aRefusedPhraseAudioUpdateReportsTheReasonAndKeepsTheChapter() {
+        seedBook()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val text = model.state.value.text
+        val file = folder.newFile("not-a-book.zip").apply { writeText("plain text") }
+        model.updateWordTimings(ImportSource.of(file))
+        assertTrue(model.state.value.updatingWordTimings || model.state.value.message == null)
+        awaitUntil(dispatcher) { model.state.value.message != null }
+        assertEquals("The file is not a ZIP archive.", model.state.value.message?.text)
+        assertFalse(model.state.value.updatingWordTimings)
+        assertEquals(text, model.state.value.text)
+    }
+
+    @Test
+    fun parallelTextSaysWhyItWaitsWhenTheReadingVocabularyCouldNotLoad() {
+        // A completed chapter whose subtitles are gone: loading the vocabulary fails and the store never gets ready.
+        val directory = paths.bookDirectory(itemID).apply { mkdirs() }
+        File(directory, "text.txt").writeText("Pierwszy rozdział.")
+        File(directory, "01.mp3").writeBytes(ByteArray(1))
+        runBlocking {
+            database.learningItems().upsert(
+                LearningItemEntity(
+                    id = itemID,
+                    title = "Book",
+                    mediaKind = "audio",
+                    mediaFilename = "",
+                    transcriptFilename = "text.txt",
+                    duration = 10.0,
+                    sourceLanguageCode = "pl",
+                    tracks = listOf(
+                        LearningTrack(
+                            id = "t1",
+                            title = "One",
+                            mediaFilename = "01.mp3",
+                            subtitleFilename = "missing.srt",
+                            duration = 10.0,
+                            isCompleted = true,
+                        ),
+                    ),
+                ),
+            )
+            vocabulary.start()
+        }
+        assertFalse(vocabulary.ready)
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.setParallelTextMode(ParallelTextMode.TAP)
+        awaitUntil(dispatcher) { model.state.value.autoTranslation.enabled }
+        val auto = model.state.value.autoTranslation
+        assertTrue(auto.waitingForVocabulary)
+        assertTrue(
+            auto.errorMessage.orEmpty(),
+            auto.errorMessage.orEmpty().startsWith("Could not update reading vocabulary"),
+        )
+    }
+
     @Test
     fun openingRestoresTheLastTrackAndItsPositionAndLoadsTheText() {
         seedBook(lastTrackID = "t2", lastPosition = 15.0, secondTrackPosition = 5.0)
@@ -256,6 +321,11 @@ class ReaderViewModelTest {
         awaitUntil(dispatcher) { model.state.value.playback.activeTrackID == "t2" }
         assertTrue(model.state.value.playback.wantsToPlay)
         awaitUntil(dispatcher) { vocabulary.forms("pl").isNotEmpty() }
+        // "Continue" opens the chapter now playing: the completion must not overwrite the position saved meanwhile.
+        awaitUntil(dispatcher) {
+            val saved = runBlocking { database.learningItems().get(itemID) }
+            saved?.lastTrackID == "t2" && saved.tracks.first { it.id == "t1" }.isCompleted
+        }
         assertEquals(setOf("pierwszy", "rozdział"), vocabulary.forms("pl"))
         assertTrue(listening.contains("listening"))
     }
@@ -312,6 +382,20 @@ class ReaderViewModelTest {
             saved?.readingCharacterOffset == 42 && saved.lastTrackID == "t2" && saved.lastPosition > 0
         }
         assertEquals("stop", listening.last())
+    }
+
+    /** Signing out with a book open closes the profile first; the reader still closes the coordinator it opened. */
+    @Test
+    fun closingAfterTheProfileIsGoneClosesTheCoordinatorOfTheOpenedBook() {
+        seedTextOnly()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.setParallelTextMode(ParallelTextMode.UNDER)
+        awaitUntil(dispatcher) { autoTranslation.state.value.mode == ParallelTextMode.UNDER }
+        profileOpen = false
+        model.onCleared()
+        settle(dispatcher)
+        assertEquals(ParallelTextMode.OFF, autoTranslation.state.value.mode)
     }
 
     @Test

@@ -79,7 +79,7 @@ class CatalogModel(
     private val directory: File,
     private val catalogAccess: suspend () -> Boolean,
     private val now: () -> Instant = { Instant.now() },
-) {
+) : CatalogPolling {
     private val _state = MutableStateFlow(CatalogState())
     val state: StateFlow<CatalogState> = _state.asStateFlow()
 
@@ -180,7 +180,10 @@ class CatalogModel(
             onPage(collected.toList())
             cursor = page.cursor
             if (cursor != null && !seen.add(cursor)) {
-                throw CloudAlignmentException(CloudAlignmentClient.INVALID_CURSOR, "Invalid catalog cursor.")
+                throw CloudAlignmentException(
+                    CloudAlignmentClient.INVALID_CURSOR,
+                    CloudAlignmentClient.INVALID_CURSOR_MESSAGE,
+                )
             }
         } while (cursor != null)
         return collected
@@ -241,12 +244,12 @@ class CatalogModel(
     }
 
     /** Finished imports now wait for the user: the app left the foreground or the account is changing. */
-    fun suspendAutomaticDownloads() {
+    override fun suspendAutomaticDownloads() {
         automatic.value = emptySet()
     }
 
     /** Refreshes every unfinished import and downloads the ones of this session that succeeded; one poll at a time. */
-    suspend fun poll() {
+    override suspend fun poll() {
         if (!polling.tryLock()) return
         try {
             for (id in _state.value.pending.keys.toList()) {

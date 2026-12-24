@@ -46,6 +46,8 @@ Whole sentences support up to 1400 UTF-16 units (2800 for results); the
 [parallel text specification](../docs/PARALLEL_TEXT.md) is authoritative, the earlier
 [automatic translation specification](../docs/AUTO_TRANSLATION_REQUIREMENTS.md) describes the original behaviour.
 
+A synchronized chapter reopens on the page left: iOS saves the page per chapter (`LearningTrack.readingCharacterOffset`), Android derives it from the saved audio position.
+
 Native page transitions retain neighboring pages throughout swipes. Timed audio phrases stay whole on one page; an oversized phrase has its own vertically scrollable page. Follow audio is available in the fixed bottom reader footer.
 
 Both readers present book pages with horizontal page turns and text wrapped to the viewport. Timed subtitle breaks are reflowed into continuous prose; untimed text preserves paragraphs. Font and viewport changes repaginate around the current reading position, and audio following selects the active cue's page.
@@ -258,7 +260,8 @@ pagination, vertical transcript, selection) and `app` (the Compose screens, view
 Shared with iOS, byte for byte: the data model and the portable formats (book package, dictionary JSON v3, library
 backup, the `index-v1.sqlite` schema), the profile folder layout, the backend routes and the request bodies, the
 Cognito client and callback `fll://operator/callback` with the same Google account, the user-visible strings
-(generated from the iOS localizations by `tools/android-strings/`, so iOS stays the single source of text), the six
+(generated from the iOS localizations, plural forms included, by `tools/android-strings/`, so iOS stays the single source
+of text), the six
 bundled covers and `Shared/YouTubeCapture.js` (copied at build time), the free built-in book and the tour, the same
 three interface languages with Russian by default, and the same hidden Exams domain (no Exams tab).
 
@@ -275,7 +278,9 @@ production is a manual promotion in Play Console ([releasing](../docs/RELEASING.
 Google Play; the owner actions (app record, upload key and secrets, service account, listing, Data safety, content
 rating, account deletion link) are in [the production checklist](../docs/PRODUCTION_CHECKLIST.md#google-play-android-app).
 
-## Standalone listening practice (hidden from the interface since 2026-12-22)
+## Standalone listening practice (hidden from the interface on both platforms since 2026-12-24)
+
+The exercise is withdrawn from the interface until it is redesigned: iOS has had no entry point since 2026-12-22, and the Android dictionary hides its "Listen to phrases" button since 2026-12-24, so neither app adds to `learning.listening-misses.v1`. The screens, stores and tests stay in both code bases. What it does when shown:
 
 Practice also includes an independent listening exercise: up to ten random audio-backed dictionary phrases in the active language, audio plus five target-language translations, and immediate feedback. Existing cloud configuration generates four distractors from the phrase, language pair and authoritative saved dictionary translation. For two independently meaningful elements the prompt requests a 2×2 combination of two incorrect replacements per element; single-meaning entries use four replacements. The app supplies the correct answer verbatim from the dictionary; entries without a saved translation are excluded. This exercise does not track progress or affect vocabulary levels and regular training sessions.
 

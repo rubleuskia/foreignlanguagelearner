@@ -8,6 +8,7 @@
     <string name="android_update_translations_only">Обновить только переводы</string>
     <string name="android_move_up">Выше</string>
     <string name="android_move_down">Ниже</string>
+    <string name="android_check_the_track_order_use_the_arrows">Проверьте порядок дорожек. Стрелки «Выше» и «Ниже» меняют его.</string>
     <string name="android_cancel_download">Отменить загрузку</string>
     <string name="android_sort">Сортировка</string>
     <string name="android_more">Ещё</string>
@@ -19,7 +20,6 @@
     <string name="android_delete_local_account_data_message">Книги, словарь, прогресс и статистика этого аккаунта будут удалены с устройства, а сам аккаунт Google останется. Приложение покажет гостевые данные.</string>
     <string name="android_open_account">Открыть аккаунт</string>
     <string name="android_listen_to_phrases">Слушать фразы</string>
-    <string name="android_group_by_book">По книгам</string>
     <string name="android_in_simple_words">Простыми словами</string>
     <string name="android_here">Здесь</string>
     <string name="android_download_the_language">Скачать язык</string>
@@ -41,4 +41,7 @@
     <string name="android_no_active_premium">Для аккаунта Google в Google Play на этом устройстве не найдена активная подписка Premium.</string>
     <string name="android_google_play_did_not_confirm">Google Play не подтвердил эту покупку.</string>
     <string name="android_subscription_renewal">Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в любой момент в Google Play: Premium останется до конца оплаченного периода.</string>
+    <string name="android_ordinary_translation_uses_ml_kit_language_packs">Обычный перевод на русский использует языковые пакеты Google ML Kit. При первом запросе может потребоваться их загрузка. Облачный анализ контекста включается отдельно, требует входа в аккаунт и отправляет выбранную фразу с коротким контекстом через наш сервер в OpenAI.</string>
+    <string name="android_language_pack">2. Языковой пакет</string>
+    <string name="android_language_pack_hint">Обычный перевод слов на русский делает ML Kit без интернета. Языковой пакет приложение предложит скачать при первой необходимости; скачать его можно и на странице фразы в словаре.</string>
 </resources>

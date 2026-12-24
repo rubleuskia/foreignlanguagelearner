@@ -10,6 +10,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileEntryPoint
+import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -42,6 +43,13 @@ object UiTestFixtures {
 
     /** `--test-russian-ui`: the interface starts in Russian instead of the English the other UI tests run in. */
     const val RUSSIAN_UI = "russian-ui"
+
+    /**
+     * `--cover-import-fixture`: the book wizard opens on a prepared example text and checks it at once, so a test
+     * starts on the review step without the system file picker. A text replacement opens on the same example.
+     */
+    const val COVER_IMPORT = "cover-import"
+    const val COVER_IMPORT_FILE = "cover-import-example.txt"
     const val TUTORIAL_BOOK_ID = "saint-exupery-maly-ksiaze"
 
     /** The built-in library fixture: three catalog entries, none of them downloadable. */
@@ -66,6 +74,14 @@ object UiTestFixtures {
 
     /** Tips and the tour show in a UI test only with the [ONBOARDING] fixture, as `--onboarding-fixture` on iOS. */
     val allowsOnboarding: Boolean get() = !isUiTesting || ONBOARDING in active
+
+    /** The example text of the [COVER_IMPORT] fixture, written to the cache when the fixture is active. */
+    fun coverImportExample(): ImportSource? {
+        if (!isUiTesting || COVER_IMPORT !in active) return null
+        val file = File(System.getProperty("java.io.tmpdir"), COVER_IMPORT_FILE)
+        file.writeText("A small story about reading books.")
+        return ImportSource.of(file)
+    }
 
     /** The interface language a UI-test launch starts in. */
     fun interfaceLanguage(intent: Intent?): String =

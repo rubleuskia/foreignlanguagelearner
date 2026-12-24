@@ -3,7 +3,7 @@
 The earlier paid cloud backend plan and its unreleased subscription code were removed; a paid service is to be designed anew on the shared account backend.
 
 **Status:** General project backlog, not an implementation order or a list of shipped features.  
-**Updated:** 2026-09-22.
+**Updated:** 2026-12-24.
 
 This document records work deliberately deferred while testing and developing the application. It covers the product as a whole rather than one feature. Detailed contracts remain in their individual implementation plans. Do not implement a backlog item merely because it is listed here; select its scope and acceptance criteria first.
 
@@ -52,6 +52,37 @@ Acceptance: users can explain what an action stores/sends, recover from a failur
 **Before expanding supported formats, languages or automatic processing:** create a compatibility matrix and quality evaluation set. Track upstream dependency versions, licenses, security fixes and platform availability. Separate structural validity from content correctness: parsable subtitles and successful translation calls do not prove timing or meaning is accurate.
 
 Acceptance: new algorithms/formats have representative success and failure fixtures; upgrades preserve established behavior; uncertain generated output is labeled for review; dependency updates have a rollback path. Automated chapter matching, source replacement, richer exports and other expanded workflows require their own concrete proposal.
+
+## Android UI-test parity with the iOS user journeys (deferred 2026-12-24)
+
+The parity check of the QA session of 2026-12-23 (`docs/QA_REPORT_2026-12-23.md`, PAR-18) counted
+51 of the 74 iOS UI scenarios in `Tests/UI` without an Android counterpart in `android/app/src/androidTest`, and 24 of
+the 29 iOS UI fixtures (`App/Services/*UIFixture.swift`) without an Android fixture (`fixtures/UiTestFixtures.kt`).
+The instrumented tests also do not run in CI (`.github/workflows/ci.yml` runs the JVM tests only; the decision
+`2026-12-22-android-phase-2…` keeps them on an emulator).
+
+Scenarios without an Android test that matter most: automatic translation feeding the dictionary, switching the
+layout while keeping the place, swiping while paused, the chapter list during playback, ▶ in the Explain sheet, the
+boundary editor (three scenarios), editing a translation in the round, card → chapter, the cover at import, the book
+limit, Premium, both pickers and the contextual translation in the round and the word breakdown. Port them with the same fixtures and test tags as iOS, and decide whether the Gradle managed device
+(`:app:pixel7Api35DebugAndroidTest`) is stable enough for CI.
+
+Acceptance: every iOS UI scenario has an Android test or a written reason why it does not apply; the fixtures are
+listed side by side in `android/README.md`; the instrumented suite runs on every pull request or on a schedule.
+
+## Left after the QA session of 2026-12-23 (deferred 2026-12-24)
+
+`docs/QA_REPORT_2026-12-23.md` lists what that session found; these items were set aside when its defects were fixed.
+
+- **Android cloud alignment wizard (PAR-08).** Android still uploads one file or an audio ZIP, then generates in a separate step, offers no
+  "Try again" after a failure, lets a guest reach the form, and imports the result straight into the library; iOS takes up to 500 audio
+  files, starts on one button, retries with a new key, sends a guest to sign in and imports through the review screen with the
+  `personal_book_id`. Bringing Android to the iOS flow is a rewrite of `ui/cloud/*` and `CloudAlignmentModel.kt`, not a fix.
+- **Android: the reader's manual page in a synchronized chapter.** iOS saves the page the reader turned to in each chapter
+  (`LearningTrack.readingCharacterOffset`) and restores it; Android restores the page of the saved audio position only
+  (`ReaderViewModel.onReadingOffsetChanged` ignores track mode). Same model, same restore rule on both platforms.
+- **Legacy import (`ImportItemView`) ends without "Book added".** An SRT/VTT import closes the sheet silently; the wizard says "Book added"
+  with "Start reading". Either give the legacy screen the same result step or fold its remaining use into the wizard.
 
 ## Delivery discipline
 

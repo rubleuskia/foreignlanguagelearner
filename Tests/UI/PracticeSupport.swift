@@ -13,6 +13,20 @@ extension XCUIApplication {
         }
         if !start.isHittable { swipeUp() }
         start.tap()
+        waitForSettledCard()
+    }
+
+    /// The round slides up over the dictionary; a tap on a button that is still moving is lost.
+    @MainActor private func waitForSettledCard() {
+        let action = buttons.matching(NSPredicate(format: "identifier IN {'learn.preview-learn', 'learn.check'}")).firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        var previous = CGRect.null
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = action.frame
+            defer { previous = frame }
+            return frame == previous
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed, "The round's first card stops moving")
     }
 
     /// Preview actions that live in the "•••" menu of a new phrase.

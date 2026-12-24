@@ -142,7 +142,7 @@ final class FixtureExportTests: XCTestCase {
         try write(data, to: "backup/library-backup-v1.json")
         try write(Data(Self.bookText.utf8), to: "backup/book.txt")
         let fingerprint = try LibraryBackupService.fingerprint(book)
-        try write(try serialize(["fingerprint": fingerprint, "durations": [40, 60.0004], "trackIDs": ["one", "two"]]),
+        try write(try serialize(["fingerprint": fingerprint, "audioBytes": [40, 60], "trackIDs": ["one", "two"]]),
                   to: "backup/fingerprint.json")
 
         var root = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -310,6 +310,8 @@ final class FixtureExportTests: XCTestCase {
         let root = MediaImportService.directory(for: item.id)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try Self.bookText.write(to: root.appending(path: "book.txt"), atomically: true, encoding: .utf8)
+        try Data(repeating: 1, count: 40).write(to: root.appending(path: "one.m4a"))
+        try Data(repeating: 2, count: 60).write(to: root.appending(path: "two.m4a"))
         return item
     }
 

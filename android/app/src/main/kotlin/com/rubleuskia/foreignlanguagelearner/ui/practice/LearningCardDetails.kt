@@ -37,6 +37,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationStatus
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 
 /** The play button, the fragment choice when the entry has a whole-phrase clip, or the "unavailable" note. */
 @Composable
@@ -50,11 +51,20 @@ internal fun AudioPanel(state: LearningSessionUiState, actions: LearningSessionA
             .testTag("learn.audio-panel"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            stringResource(R.string.audio_acdac205),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.audio_acdac205),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            // `PhraseAudioEditButton`: the boundary editor of the clip that plays, from the card itself.
+            if (source != null) {
+                TextButton(onClick = actions.editAudio, modifier = Modifier.testTag("learn.edit-audio")) {
+                    Text(stringResource(R.string.edit_audio))
+                }
+            }
+        }
         if (source == null) {
             Text(
                 stringResource(R.string.audio_unavailable_on_this_device),
@@ -183,15 +193,26 @@ internal fun ContextTranslation(
             ContextualTranslationStatus.TranslatingContext -> InlineProgress(
                 stringResource(R.string.generating_context_translation),
             )
-            is ContextualTranslationStatus.Failed -> Text(
-                localizedMessage(status.message) ?: status.message,
-                color = AnswerColors.negative,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            is ContextualTranslationStatus.Failed -> if (status.needsSetup) {
+                Text(
+                    stringResource(R.string.contextual_translation_needs_a_signed_in_account),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TranslationHelpButton("learn.translation-help", actions.openTranslationHelp)
+            } else {
+                Text(
+                    localizedMessage(status.message) ?: status.message,
+                    color = AnswerColors.negative,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             ContextualTranslationStatus.Idle -> Unit
         }
         val incomplete = entry.contextTranslationText == null || entry.contextSelectedTranslationText == null
-        if (status != ContextualTranslationStatus.TranslatingContext && (incomplete || status != ContextualTranslationStatus.Idle)) {
+        val failure = status as? ContextualTranslationStatus.Failed
+        val canGenerate = status != ContextualTranslationStatus.TranslatingContext && failure?.needsSetup != true
+        if (canGenerate && (incomplete || failure != null)) {
             OutlinedButton(onClick = actions.translateContext, modifier = Modifier.testTag("learn.generate-context")) {
                 Text(stringResource(R.string.generate_context_translation))
             }

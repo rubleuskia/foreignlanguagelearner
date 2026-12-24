@@ -7,6 +7,7 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
+import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
@@ -64,6 +65,8 @@ interface ProfileEntryPoint {
     fun bookImport(): BookImportService
 
     fun importer(): LibraryBookImporter
+
+    fun wordTimingUpdates(): WordTimingUpdateService
 
     fun backup(): LibraryBackupService
 }

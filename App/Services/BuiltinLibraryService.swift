@@ -155,20 +155,22 @@ actor BuiltinLibraryService {
         return try JSONDecoder().decode(T.self, from: data)
     }
     /// Only an operator account gets the whole catalog; everyone else, signed in or not, gets the free books anonymously.
-    private func isOperator() async throws -> Bool { try await authentication.isOperator() }
+    /// A saved session that cannot be read (a Keychain the build has no entitlement for, an undecodable record) makes
+    /// the app read as a guest: the free books need no account, and the store has already logged the cause.
+    private func isOperator() async -> Bool { (try? await authentication.isOperator()) ?? false }
     private func anonymous<T: Decodable>(_ path: String, as: T.Type) async throws -> T {
         let (data, response) = try await client.data(for: URLRequest(url: Self.baseURL.appending(path: path)))
         guard response.statusCode == 200 else { throw failure(AppLanguage.format("Library unavailable (%d). Please try again.", response.statusCode)) }
         return try JSONDecoder().decode(T.self, from: data)
     }
     func books() async throws -> (books: [LibraryBook], full: Bool) {
-        if try await isOperator() { return (try await request("v1/library/books", as: Catalog.self).books, true) }
+        if await isOperator() { return (try await request("v1/library/books", as: Catalog.self).books, true) }
         return (try await anonymous("v1/library/free-books", as: Catalog.self).books, false)
     }
     func download(_ book: LibraryBook) async throws -> URL {
         let info = try await isOperator()
-            ? try await request("v1/library/books/\(book.id)/download", as: BookDownload.self)
-            : try await anonymous("v1/library/free-books/\(book.id)/download", as: BookDownload.self)
+            ? request("v1/library/books/\(book.id)/download", as: BookDownload.self)
+            : anonymous("v1/library/free-books/\(book.id)/download", as: BookDownload.self)
         guard info.bytes == book.bytes, info.sha256.lowercased() == book.sha256.lowercased() else {
             throw failure("The catalog changed. Refresh the book list.")
         }

@@ -213,6 +213,11 @@ learningLevel == 4
 
 Не использовать `isLearningEligible`: оно исключает level 4. Сортировать createdAt descending, затем UUID string для стабильного tie-break. Старые level-4 записи включать. Right, поднявший 1→2, в список не включать. После save 3→4 новая запись появляется. Если список пуст — «No phrases at level 4 yet». Показывать original + translation, Copy и открытие существующего detail; detail сохраняет обычные editing semantics. В долгом списке использовать List/LazyVStack и прокрутку, а не непрокручиваемый VStack.
 
+Чекпоинт раунда (`LearningRoundCheckpoint` на iOS, `LearningSessionStore.saveCheckpoint` на Android) пишется
+при первом ответе, undo и skip, а не при старте: «Начать» только очищает чекпоинт языка. Раунд, закрытый или
+убитый до первого ответа, не предлагает «Продолжить раунд» — терять нечего, он начинается заново из листа старта.
+Фаза предпросмотра новых фраз чекпоинтом не описывается. Так на обеих платформах (QA 2026-12-23, IOS2-02).
+
 ## 7. Порядок карточек, Copy и доступность
 
 Dictionary detail: **Russian translation → Original → Audio → Source context → Progress**, затем существующие Meaning in context, Word-by-word help, Your interpretation, Source, Automatic translation. Сохранить edit/replace-confirmation/error/lookup callbacks и accessibility IDs. Перестановка секций не должна автоматически вызывать contextual translation или definition lookup.

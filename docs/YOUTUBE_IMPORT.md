@@ -41,6 +41,12 @@ live videos and failed downloads report recoverable errors; no audio is download
 
 The reader uses the YouTube IFrame Player API in WKWebView and existing native transcript,
 translation and dictionary views. Synchronization reads the media clock every 200 ms.
+The player page injects a script into every frame that makes `MediaSource.isTypeSupported`
+and `canPlayType` refuse AV1, VP9, VP8 and Opus, so YouTube serves H.264 with AAC: on the
+Simulator WebKit claims to decode AV1 and Opus, the stream then ends with
+`MediaSource::streamEndedWithError` and the player spins forever (QA 2026-12-23, IOS2-05).
+Devices decode the H.264 streams too; the only cost is no AV1 at the highest resolutions,
+which the reader's small player does not use.
 Internet is required for video. Cue timing is preserved; no word timing or offline phrase
 audio is invented. Library backups retain their metadata-only contract: reimport source
 material before restoring its saved state.

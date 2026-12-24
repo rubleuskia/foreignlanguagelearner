@@ -4,6 +4,30 @@ import XCTest
 @testable import ForeignLanguageLearner
 
 final class BuiltinLibraryTests: XCTestCase {
+    /// The Keychain of a build without entitlements answers -34018 (errSecMissingEntitlement) to every read.
+    private struct UnreadableStore: AccountCredentialStoring {
+        func load() throws -> AccountCredentials? { throw AccountKeychainError(operation: "read", status: -34018) }
+        func save(_ value: AccountCredentials?) throws {}
+    }
+    private actor EmptyCatalogClient: ContextAnalysisHTTPClient {
+        private(set) var paths: [String] = []
+        func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            paths.append(request.url!.path)
+            return (Data(#"{"books":[]}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+
+    func testUnreadableKeychainReadsTheFreeBooksAsAGuest() async throws {
+        let client = EmptyCatalogClient()
+        let session = AccountSession(clientID: "client", store: UnreadableStore(), client: client)
+        let service = BuiltinLibraryService(authentication: session, client: client)
+        let result = try await service.books()
+        XCTAssertFalse(result.full)
+        XCTAssertTrue(result.books.isEmpty)
+        let paths = await client.paths
+        XCTAssertEqual(paths, ["/v1/library/free-books"])
+    }
+
     func testOldCatalogUsesBundledAuthorMetadataAndUnknownBooksStayUsable() throws {
         let data = Data(#"{"id":"lalka","title":"Lalka","language":"pl","bytes":42,"sha256":"abc"}"#.utf8)
         let book = try JSONDecoder().decode(LibraryBook.self, from: data)

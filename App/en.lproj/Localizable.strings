@@ -344,6 +344,9 @@
 "Audio and text" = "Audio and text";
 "Choose the recording and the text of one book. We synchronize them, so the text follows the voice." = "Choose the recording and the text of one book. We synchronize them, so the text follows the voice.";
 "Only one of them" = "Only one of them";
+"Manifest track order cannot be changed because it may carry text mappings." = "Manifest track order cannot be changed because it may carry text mappings.";
+"The file is not a ZIP archive." = "The file is not a ZIP archive.";
+"YouTube" = "YouTube";
 "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file." = "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file.";
 "You have used all synchronization hours for this month. New hours start on the 1st." = "You have used all synchronization hours for this month. New hours start on the 1st.";
 "Own books with audio and text are synchronized for you." = "Own books with audio and text are synchronized for you.";
@@ -372,3 +375,4 @@
 "Your synchronized books" = "Your synchronized books";
 "Start another book" = "Start another book";
 "Start another book?" = "Start another book?";
+"Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context." = "Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context.";

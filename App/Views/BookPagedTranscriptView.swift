@@ -71,10 +71,13 @@ enum BookTextPagination {
                 $0.location < proposedEnd && NSMaxRange($0) > proposedEnd
             }) {
                 // Move a whole cue to the next page. An oversized cue gets its
-                // own scrollable page rather than losing its audio ownership.
-                let prefix = source.substring(with: NSRange(location: offset,
-                    length: max(0, phrase.location - offset)))
-                consumed = phrase.location > offset && !prefix.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                // own scrollable page rather than losing its audio ownership; a
+                // short lead-in (a title, a dedication) stays on that page instead
+                // of being left alone on a nearly empty one.
+                let prefixLength = max(0, phrase.location - offset)
+                let prefix = source.substring(with: NSRange(location: offset, length: prefixLength))
+                let oversized = phrase.length > consumed && prefixLength * 2 < consumed
+                consumed = phrase.location > offset && !oversized && !prefix.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? phrase.location - offset : NSMaxRange(phrase) - offset
             }
             result.append(NSRange(location: offset, length: consumed))
@@ -187,7 +190,7 @@ struct BookPagedTranscriptView: View {
                             .accessibilityIdentifier("reader.page-number")
                         if showsFollow, verticalSizeClass == .compact {
                             Spacer()
-                            followButton
+                            followSlot
                         }
                         Spacer()
                         Button { move(to: page + 1) } label: { Image(systemName: "chevron.right") }
@@ -197,7 +200,7 @@ struct BookPagedTranscriptView: View {
                     .font(.caption).foregroundStyle(Theme.textSecondary)
                     .padding(.horizontal, 24).frame(height: 24)
                     if showsFollow, verticalSizeClass != .compact {
-                        followButton.frame(height: 44)
+                        followSlot.frame(height: 44)
                     }
                 }
             }
@@ -227,7 +230,8 @@ struct BookPagedTranscriptView: View {
                     let result = try await withTaskCancellationHandler(operation: { try await work.value },
                                                                        onCancel: { work.cancel() })
                     try Task.checkCancellation()
-                    if sourceText != key.text {
+                    let opened = sourceText != key.text
+                    if opened {
                         readingOffset = reader.initialReadingOffset ?? 0
                         revealedEnd = nil
                     }
@@ -236,6 +240,10 @@ struct BookPagedTranscriptView: View {
                     sourceText = key.text
                     pages = result.ranges
                     page = BookTextPagination.page(containing: readingOffset, ranges: result.ranges)
+                    // A saved page away from the audio comes back as it was left: the text does not follow until asked.
+                    if opened, isTimed, reader.initialReadingOffset != nil, let audio = audioPage, audio != page {
+                        reader.following = false
+                    }
                     updateReveal()
                     followAudio()
                     layoutRevision += 1
@@ -248,12 +256,17 @@ struct BookPagedTranscriptView: View {
         }
     }
 
-    private var followButton: some View {
-        Button("Follow audio", systemImage: "arrow.down.to.line") { onFollowAudio?() }
-            .nativeSecondaryAction()
-            .opacity(reader.following ? 0 : 1)
-            .allowsHitTesting(!reader.following)
-            .accessibilityHidden(reader.following)
+    /// Offered while the text is not following the audio and is not on the audio's page anyway.
+    private var followOffered: Bool { !reader.following && page != audioPage }
+
+    /// Keeps the button's room so the page controls do not jump when the offer appears.
+    private var followSlot: some View {
+        ZStack {
+            if followOffered {
+                Button("Follow audio", systemImage: "arrow.down.to.line") { onFollowAudio?() }
+                    .nativeSecondaryAction()
+            }
+        }
     }
 
     /// The narrator reveals translations as the audio advances; without audio, or with the option off,
@@ -295,6 +308,12 @@ struct BookPagedTranscriptView: View {
                                               text: sentence.text, translation: sentence.translation)
             },
             parallel: plan.map { ParallelTextPage(plan: $0, base: range.location, revealedEnd: revealedEnd) })
+    }
+
+    /// The page of the phrase now playing; nil between phrases or without timed text.
+    private var audioPage: Int? {
+        guard let segment = reader.activeSegment, reader.document.ranges.indices.contains(segment), !pages.isEmpty else { return nil }
+        return BookTextPagination.page(containing: reader.document.ranges[segment].location, ranges: pages)
     }
 
     private func move(to destination: Int) {

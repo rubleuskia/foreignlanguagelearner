@@ -121,7 +121,7 @@ class GoldenFixtureTests {
             fingerprint.fingerprint,
             LibraryBackupService.fingerprint(
                 Fixtures.text("backup/book.txt"),
-                fingerprint.durations,
+                fingerprint.audioBytes,
                 fingerprint.trackIDs,
             ),
         )
@@ -274,7 +274,7 @@ class GoldenFixtureTests {
     @Serializable
     private data class FingerprintFixture(
         val fingerprint: String,
-        val durations: List<Double>,
+        val audioBytes: List<Long>,
         val trackIDs: List<String>,
     )
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -66,5 +67,26 @@ class SettingsSectionsTest {
         compose.onNodeWithTag("settings.differentiate-without-colour").performClick()
         assertEquals(true, value)
         compose.onNodeWithTag("settings.differentiate-without-colour").assertIsOn()
+    }
+
+    /** iOS keeps the toggle enabled for the guest; the caption asks to sign in. */
+    @Test
+    fun cloudAnalysisSwitchIsEnabledForTheGuest() {
+        var value by mutableStateOf(false)
+        compose.setContent {
+            ForeignLanguageLearnerTheme { ContextualTranslationSection(enabled = value, onToggle = { value = it }) }
+        }
+        compose.onNodeWithTag("settings.cloud-analysis").assertIsEnabled().assertIsOff().performClick()
+        compose.onNodeWithTag("settings.cloud-analysis").assertIsOn()
+        compose.onNodeWithTag("settings.provider-description").assertIsDisplayed()
+    }
+
+    @Test
+    fun diagnosticsSectionOffersTheLogExport() {
+        var exports = 0
+        compose.setContent { ForeignLanguageLearnerTheme { DiagnosticsSection(onExport = { exports += 1 }) } }
+        compose.onNodeWithText("Diagnostics").assertIsDisplayed()
+        compose.onNodeWithTag("diagnostics.export-logs").assertIsDisplayed().performClick()
+        assertEquals(1, exports)
     }
 }

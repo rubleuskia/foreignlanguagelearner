@@ -1,8 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.network
 
+import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,5 +68,34 @@ class BuiltinLibraryServiceTest {
             "Library unavailable (503). Please try again.",
             runCatching { service.books() }.exceptionOrNull()?.message,
         )
+    }
+
+    /** No reply at all: the network text the UI localizes, never the socket's own message. */
+    @Test fun aDroppedConnectionIsReportedAsANetworkFailure() = runTest {
+        server.enqueue(
+            MockResponse().setBody("""{"books":[]}""").setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY),
+        )
+        val error = runCatching { service.books() }.exceptionOrNull()
+        assertTrue(error is BuiltinLibraryException)
+        assertEquals(HttpFailure.NETWORK.userMessage, error!!.message)
+    }
+
+    /** The status is substituted by the formatter, which is the localized template in the app. */
+    @Test fun theStatusGoesThroughTheMessageFormatter() = runTest {
+        val formatted = mutableListOf<String>()
+        val downloads =
+            BookDownloadService(BookDownloadService.defaultClient(), folder.root) { it.host == server.hostName }
+        val localized = BuiltinLibraryService(
+            downloads,
+            BuiltinLibraryService.defaultClient(),
+            server.url("/").toString(),
+            formatter = { key, arguments ->
+                formatted.add(key)
+                "Библиотека недоступна (${arguments[0]})."
+            },
+        )
+        server.enqueue(MockResponse().setResponseCode(502))
+        assertEquals("Библиотека недоступна (502).", runCatching { localized.books() }.exceptionOrNull()?.message)
+        assertEquals(listOf(BuiltinLibraryService.UNAVAILABLE_WITH_STATUS), formatted)
     }
 }

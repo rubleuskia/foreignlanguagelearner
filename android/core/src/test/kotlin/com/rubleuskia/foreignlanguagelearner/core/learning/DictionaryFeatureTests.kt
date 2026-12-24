@@ -114,18 +114,22 @@ class DictionaryFeatureTests {
     }
 
     @Test
-    fun testFilterLanguagesFollowBooksAndSingleLanguageResolvesSelection() {
-        val polishOnly = SourceLanguage.filterGroups(bookCodes = listOf("pl", "PL-pl"), entryCodes = listOf("en", "it"))
+    fun testFilterLanguagesUnionBooksAndEntriesAndSingleLanguageResolvesSelection() {
+        val polishOnly = SourceLanguage.filterGroups(bookCodes = listOf("pl", "PL-pl"), entryCodes = listOf("pl"))
         assertEquals(listOf("pl"), polishOnly.map { it.code })
         assertEquals("🇵🇱", polishOnly[0].flag)
         assertEquals("pl", SourceLanguage.resolvedActive("en", polishOnly))
-        val books = SourceLanguage.filterGroups(bookCodes = listOf("fr-CA", "pl"), entryCodes = listOf("it"))
+        val books = SourceLanguage.filterGroups(bookCodes = listOf("fr-CA", "pl"), entryCodes = emptyList())
         assertEquals(listOf("fr", "pl"), books.map { it.code })
         assertEquals("pl", SourceLanguage.resolvedActive("pl", books))
         assertEquals(
             listOf("en"),
             SourceLanguage.filterGroups(bookCodes = emptyList(), entryCodes = listOf("en")).map { it.code },
         )
+        // IOS1-12: a dictionary imported for a language without a book is still offered in the filter.
+        val imported = SourceLanguage.filterGroups(bookCodes = listOf("en", "en"), entryCodes = listOf("pl", "it"))
+        assertEquals(listOf("en", "it", "pl"), imported.map { it.code })
+        assertEquals("pl", SourceLanguage.resolvedActive("pl", imported))
     }
 
     @TestFactory

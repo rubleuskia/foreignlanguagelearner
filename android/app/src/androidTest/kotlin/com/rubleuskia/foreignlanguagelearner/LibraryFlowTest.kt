@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ActivityScenario
@@ -89,5 +90,56 @@ class LibraryFlowTest {
             compose.onAllNodes(androidx.compose.ui.test.hasText("UI test story")).fetchSemanticsNodes().isEmpty()
         }
         compose.awaitText("Your library is empty")
+    }
+
+    @Test
+    fun addMenuOffersAudioAndTextAddBookAndYouTubeAndTheWizardLeadsToTheLegacyImport() {
+        scenario = UiTestLaunch.launch()
+        compose.awaitText("Your library is empty")
+        compose.awaitTag("library.add-menu").performClick()
+        compose.awaitTag("library.cloud-alignment").assertExists()
+        compose.awaitTag("library.youtube").assertExists()
+        compose.assertNoTag("library.add-material")
+        compose.awaitTag("library.add-book").performClick()
+        compose.awaitTag("import.source.aligned").assertExists()
+        compose.awaitText("Only one of them")
+        compose.awaitTag("import.legacy").performScrollTo().performClick()
+        compose.awaitTag("import.media").assertExists()
+    }
+
+    @Test
+    fun backOnTheReviewStepReturnsToTheChosenFiles() {
+        scenario = UiTestLaunch.launch(UiTestFixtures.COVER_IMPORT)
+        compose.awaitText("Your library is empty")
+        compose.awaitTag("library.add-menu").performClick()
+        compose.awaitTag("library.add-book").performClick()
+        compose.awaitTag("import.commit")
+        compose.awaitTag("import.back").performClick()
+        compose.awaitTag("import.check").assertIsEnabled()
+        compose.awaitText(UiTestFixtures.COVER_IMPORT_FILE)
+        compose.awaitTag("import.check").performScrollTo().performClick()
+        compose.awaitTag("import.commit")
+        scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.awaitTag("import.check").assertIsEnabled()
+        compose.awaitText(UiTestFixtures.COVER_IMPORT_FILE)
+    }
+
+    @Test
+    fun replacingTheTextAsksForConfirmationFirst() {
+        scenario = UiTestLaunch.launch(UiTestFixtures.PROGRESSIVE_BOOKS, UiTestFixtures.COVER_IMPORT)
+        compose.awaitText("Text example").performClick()
+        compose.awaitTag("book.detail")
+        compose.onAllNodes(hasTestTag("book.resources"))[0].performClick()
+        compose.awaitText("Replace text").performClick()
+        val commit = compose.awaitTag("import.commit")
+        compose.waitUntil(15_000) { runCatching { commit.assertIsEnabled() }.isSuccess }
+        commit.performScrollTo().performClick()
+        compose.awaitTag("import.replace")
+        compose.awaitText("Replace existing files?")
+        compose.awaitTag("import.replace.cancel").performClick()
+        compose.assertNoTag("import.replace")
+        compose.awaitTag("import.commit").performScrollTo().performClick()
+        compose.awaitTag("import.replace.confirm").performClick()
+        compose.awaitText("Book updated")
     }
 }

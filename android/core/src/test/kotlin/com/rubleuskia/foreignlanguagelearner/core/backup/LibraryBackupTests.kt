@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.backup
 
+import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecord
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecords
@@ -34,7 +35,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
+
+/** The decoded duration of every test book, and the bytes of the audio files the test books are said to have. */
+private const val DURATION = 100.0
+private val AUDIO_BYTES = mapOf("one.m4a" to 40L, "two.m4a" to 60L, "media.m4a" to 100L)
 
 /** The portable half of the iOS `LibraryBackupTests`; the SwiftData transaction, rollback and background export live in the data layer. */
 class LibraryBackupTests {
@@ -47,11 +53,10 @@ class LibraryBackupTests {
         segments: List<String> = emptyList(),
     ) {
         val id: UUID = UUID.randomUUID()
-        val identity = BookIdentity(
+        var identity = BookIdentity(
             title = title,
             hasText = true,
             mediaFilename = if (legacy) "media.m4a" else "",
-            duration = 100.0,
             segmentTexts = segments,
             tracks = tracks,
         )
@@ -73,6 +78,7 @@ class LibraryBackupTests {
         )
         var files: BookFiles = object : BookFiles {
             override fun audioHash(filename: String): String = error("no audio")
+            override fun audioBytes(filename: String): Long = AUDIO_BYTES.getValue(filename)
             override fun transcriptText(): String = text
         }
 
@@ -84,7 +90,7 @@ class LibraryBackupTests {
                 fingerprint()
             }.getOrNull(),
             progress.sourceLanguageCode,
-            identity.duration,
+            DURATION,
             progress.tracks,
         )
 
@@ -427,31 +433,37 @@ class LibraryBackupTests {
     }
 
     @Test
-    fun testFingerprintIgnoresTitlesAndIdsButNotTextOrAudioLayout() {
-        val base = LibraryBackupService.fingerprint("Tekst  książki", listOf(40.0004, 60.0), listOf("one", "two"))
-        assertEquals(base, LibraryBackupService.fingerprint("Tekst książki", listOf(40.0, 60.0), listOf("one", "two")))
+    fun testFingerprintIgnoresTitlesIdsAndDurationsButNotTextOrAudioLayout() {
+        val base = LibraryBackupService.fingerprint("Tekst  książki", listOf(40L, 60L), listOf("one", "two"))
+        assertEquals(base, LibraryBackupService.fingerprint("Tekst książki", listOf(40L, 60L), listOf("one", "two")))
         assertTrue(
-            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40.001, 60.0), listOf("one", "two")),
+            base != LibraryBackupService.fingerprint("Tekst książki", listOf(41L, 60L), listOf("one", "two")),
         )
         assertTrue(
-            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40.0, 60.0), listOf("one", "three")),
+            base != LibraryBackupService.fingerprint("Tekst książki", listOf(40L, 60L), listOf("one", "three")),
         )
-        assertTrue(base != LibraryBackupService.fingerprint("Inny tekst", listOf(40.0, 60.0), listOf("one", "two")))
+        assertTrue(base != LibraryBackupService.fingerprint("Inny tekst", listOf(40L, 60L), listOf("one", "two")))
         assertTrue(Regex("[0-9a-f]{64}").matches(base))
         val item = book()
         assertEquals(item.fingerprint(), item.exported().fingerprint)
+        // The duration a decoder reports differs between platforms for the same file; only the bytes count.
+        val slower = book().also { slow ->
+            slow.identity = slow.identity.copy(tracks = slow.identity.tracks.map { it.copy(duration = it.duration + 0.026) })
+        }
+        assertEquals(item.fingerprint(), slower.fingerprint())
         val legacy = TestBook("Legacy", text = "", tracks = emptyList(), legacy = true, segments = listOf("A", "B"))
-        assertEquals(LibraryBackupService.fingerprint("A B", listOf(100.0), emptyList()), legacy.fingerprint())
+        assertEquals(LibraryBackupService.fingerprint("A B", listOf(100L), emptyList()), legacy.fingerprint())
         val audioOnly = book().also {
             it.files = object : BookFiles {
                 override fun audioHash(filename: String): String = filename.hashCode().toString()
+                override fun audioBytes(filename: String): Long = AUDIO_BYTES.getValue(filename)
                 override fun transcriptText(): String = error("unused")
             }
         }
         val audioIdentity = audioOnly.identity.copy(hasText = false)
         val expected = LibraryBackupService.fingerprint(
             "audio-only:" + "one.m4a".hashCode() + ":" + "two.m4a".hashCode(),
-            listOf(40.0, 60.0),
+            listOf(40L, 60L),
             listOf("one", "two"),
         )
         assertEquals(expected, LibraryBackupService.fingerprint(audioIdentity, audioOnly.files))
@@ -491,5 +503,53 @@ class LibraryBackupTests {
         assertEquals(base, LibraryBackupService.decode(LibraryBackupService.encode(base)))
         val dictionary = DictionaryTransferService.decode(base.dictionary)
         assertEquals(3, dictionary.schemaVersion)
+    }
+
+    /** Room keeps dates as epoch milliseconds; a stored copy of a level event must still count as the same event. */
+    @Test
+    fun activityIdentityIsComparedAtMillisecondPrecision() {
+        val item = book()
+        val saved = entry(item)
+        val level = ActivityRecord(
+            language = "pl",
+            date = Instant.ofEpochSecond(1_700_000_000, 123_456_789),
+            kind = ActivityRecord.KIND_LEVEL,
+            entryID = saved.id,
+            phrase = saved.text,
+            translation = "замок",
+            fromLevel = 1,
+            toLevel = 2,
+            origin = "round",
+        )
+        val data = LibraryBackupService.export(
+            LibraryExport(
+                listOf(item.exported()),
+                listOf(saved),
+                emptyList(),
+                listOf(level),
+                emptyList(),
+                InMemoryPreferenceStore(),
+            ),
+        )
+        val document = LibraryBackupService.decode(data)
+        val preview = LibraryBackupService.preview(document, listOf(item.local()), emptyList())
+        val first = LibraryBackupService.restore(preview, LibraryState(listOf(item.local()), emptyList()))
+        assertEquals(listOf(level.id), first.activityInsertions.map { it.id })
+
+        val stored = first.activityInsertions.map { it.copy(date = it.date.truncatedTo(ChronoUnit.MILLIS)) }
+        val second = LibraryBackupService.restore(
+            preview,
+            LibraryState(listOf(item.local()), first.dictionary.inserted, activity = stored),
+        )
+        assertTrue(second.activityInsertions.isEmpty())
+        assertTrue(second.activityUpdates.isEmpty())
+
+        val changed = stored.map { it.copy(toLevel = 3) }
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.restore(
+                preview,
+                LibraryState(listOf(item.local()), first.dictionary.inserted, activity = changed),
+            )
+        }
     }
 }

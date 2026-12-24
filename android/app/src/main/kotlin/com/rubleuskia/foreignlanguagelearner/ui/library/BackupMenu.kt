@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
+import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPreview
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupImportPreview
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupSummary
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
@@ -163,13 +165,7 @@ private fun BackupPreviewDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 when (preview) {
                     is BackupImportPreview.Library -> LibraryPreviewRows(preview.preview)
-                    is BackupImportPreview.Dictionary -> {
-                        PreviewRow(stringResource(R.string.dictionary_entries), preview.preview.entries.toString())
-                        PreviewRow(
-                            stringResource(R.string.studied_reading_words),
-                            preview.preview.studiedWords.toString(),
-                        )
-                    }
+                    is BackupImportPreview.Dictionary -> DictionaryPreviewRows(preview.plan)
                 }
                 if (issues.isNotEmpty()) {
                     Text(
@@ -230,6 +226,63 @@ private fun LibraryPreviewRows(preview: LibraryBackupSummary) {
         stringResource(R.string.book_text_audio_subtitles_and_alignments_are_not_included),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** `DictionaryImportPreviewView`: the mode with its notes, the counted changes, the words from read texts. */
+@Composable
+internal fun DictionaryPreviewRows(plan: DictionaryImportPreview) {
+    Text(stringResource(R.string.mode), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(modeTitle(plan.mode)), modifier = Modifier.testTag("dictionary.preview.mode"))
+    if (plan.mode == DictionaryImportMode.RESTORE) {
+        Note(R.string.restores_saved_details_and_learning_progress_for_matching)
+    }
+    Note(R.string.audio_files_are_not_included_saved_audio_links_work_only)
+    if (plan.document.schemaVersion == 1) Note(R.string.this_older_backup_does_not_contain_word_explanations)
+    Text(
+        stringResource(R.string.changes),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 16.dp),
+    )
+    PreviewRow(stringResource(R.string.new_entries), plan.additions.toString())
+    PreviewRow(stringResource(R.string.translation_updates), plan.translationChanges.toString())
+    if (plan.mode == DictionaryImportMode.RESTORE) {
+        PreviewRow(stringResource(R.string.entries_to_restore), plan.restorations.toString())
+    }
+    PreviewRow(stringResource(R.string.conflicts_kept_local), plan.conflicts.toString())
+    PreviewRow(stringResource(R.string.unchanged), plan.unchanged.toString())
+    PreviewRow(stringResource(R.string.skipped), plan.skipped.toString())
+    val words = plan.document.readingVocabulary?.words
+    if (words != null) {
+        Text(
+            stringResource(R.string.words_from_read_texts),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        if (plan.mode == DictionaryImportMode.TRANSLATIONS) {
+            Text(stringResource(R.string.d_reading_words_will_be_skipped_this_mode_updates, words.size))
+        } else {
+            PreviewRow(stringResource(R.string.new_studied_words), plan.vocabularyAdditions.toString())
+            PreviewRow(stringResource(R.string.already_studied), plan.vocabularyDuplicates.toString())
+            Note(R.string.reading_vocabulary_is_merged_no_local_studied_words_are)
+        }
+    }
+    if (plan.conflicts > 0) {
+        Text(
+            stringResource(R.string.conflicting_local_translations_and_entry_identities_will_be),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun Note(@StringRes text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
     )
 }
 

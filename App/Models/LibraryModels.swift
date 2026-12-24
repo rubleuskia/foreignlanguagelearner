@@ -41,6 +41,8 @@ struct LearningTrack: Codable, Equatable, Sendable, Identifiable {
     var alignmentStatus: TrackAlignmentStatus
     var lastPosition: Double
     var isCompleted: Bool
+    /// Where the reader was in this chapter's transcript when it last left (page mode); nil before any visit.
+    var readingCharacterOffset: Int?
 
     init(id: String, title: String, mediaFilename: String, subtitleFilename: String? = nil,
          duration: Double, alignmentStatus: TrackAlignmentStatus = .untimed,

@@ -80,9 +80,11 @@ device, which downloads the `aosp-atd` API 35 image on first use, or on a booted
 They are not part of CI. Debug builds read two intent extras, the counterpart of the iOS launch arguments: a boolean
 `com.rubleuskia.foreignlanguagelearner.uitesting` wipes the guest profile, and the string array
 `com.rubleuskia.foreignlanguagelearner.fixtures` names the fixtures to seed (`progressive-books`, `tutorial-book`,
-`builtin-library`, `learning-ux`, `onboarding`, `russian-ui`, `book-limit`, `premium`; see `UiTestFixtures`). Tips and the first-run tour show in a
+`builtin-library`, `learning-ux`, `onboarding`, `russian-ui`, `book-limit`, `premium`, `cover-import`; see `UiTestFixtures`). Tips and the first-run tour show in a
 UI test only with the `onboarding` fixture, as with `--onboarding-fixture` on iOS. `book-limit` is an account with every free own book used,
-`premium` the same account with a stand-in Google Play that sells Premium ([purchases](../docs/PURCHASES.md#testing-without-the-stores)). To start the app in that state by hand:
+`premium` the same account with a stand-in Google Play that sells Premium ([purchases](../docs/PURCHASES.md#testing-without-the-stores)),
+`cover-import` opens the book wizard (a new book or a text replacement) on a prepared example text and checks it at once, as
+`--cover-import-fixture` on iOS. To start the app in that state by hand:
 
 ```bash
 adb shell am start -n com.rubleuskia.foreignlanguagelearner/.MainActivity --ez com.rubleuskia.foreignlanguagelearner.uitesting true --esa com.rubleuskia.foreignlanguagelearner.fixtures progressive-books
@@ -95,7 +97,9 @@ configuration cache (`gradle.properties`).
 
 Every user-visible string comes from the iOS localizations. `tools/android-strings/convert_strings.py` converts
 `App/{ru,en,pl}.lproj/Localizable.strings` into `app/src/main/res/values{,-en,-pl}/strings.xml` and records the
-mapping iOS key → Android resource name in `tools/android-strings/keys.json`. Do not edit `strings.xml` by hand: change
+mapping iOS key → Android resource name in `tools/android-strings/keys.json`. Plural forms come from
+`Localizable.stringsdict` as `<plurals>`; the `reader` module gets its own files with the keys listed in
+`tools/android-strings/reader_keys.json`. Do not edit `strings.xml` by hand: change
 the iOS strings, run the script and commit all of it. CI runs the script with `--check`. Android-only strings go to
 `app/src/main/res/values{,-en,-pl}/strings_android.xml`. The six bundled covers (`App/Resources/Covers`) and
 `tools/android-strings/keys.json` are copied into the build by `app/build.gradle.kts`; `BookLibraryMetadata.json` by

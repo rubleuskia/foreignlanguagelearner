@@ -35,11 +35,17 @@ data class DockState(
 )
 
 /** A message for the reader's alert: a string resource, raw text from an exception, or both ("title: detail"). */
-data class ReaderMessage(@StringRes val resource: Int? = null, val text: String? = null) {
+data class ReaderMessage(
+    @StringRes val resource: Int? = null,
+    val text: String? = null,
+    /** Values of a [resource] with placeholders. */
+    val arguments: List<Any> = emptyList(),
+) {
     @Composable
+    @Suppress("SpreadOperator") // A handful of format values.
     fun resolve(): String = when {
         resource != null && text != null -> "${stringResource(resource)}: $text"
-        resource != null -> stringResource(resource)
+        resource != null -> stringResource(resource, *arguments.toTypedArray())
         else -> text.orEmpty()
     }
 }
@@ -51,8 +57,13 @@ data class AutoTranslationUiState(
     val enabled: Boolean = false,
     val translations: List<TranslatedSentence> = emptyList(),
     val pendingCount: Int = 0,
-    /** The English message of the first failed sentence on the page, or the storage error; the screen localizes it. */
+    /**
+     * The English message of the first failed sentence on the page, the storage error, or why the reading
+     * vocabulary could not load while the mode waits for it; the screen localizes it.
+     */
     val errorMessage: String? = null,
+    /** The mode is on but no sentence can be queued until the reading vocabulary is ready. */
+    val waitingForVocabulary: Boolean = false,
     /** A manual page turn was refused while translations of the page are pending ("Translations in progress"). */
     val showBlockedPopup: Boolean = false,
     /** Bumped when the visible page's translations are complete: the pager re-breaks pages once per page. */
@@ -108,6 +119,8 @@ data class ReaderUiState(
     val chapterPicker: ChapterPickerSnapshot? = null,
     val completion: CompletionPrompt? = null,
     val completing: Boolean = false,
+    /** "Update phrase audio" is reading the picked ZIP. */
+    val updatingWordTimings: Boolean = false,
     /** The sync report sheet is open for this moment. */
     val syncReport: SyncReportMoment? = null,
     val dock: DockState = DockState(),

@@ -4,6 +4,7 @@ import Translation
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @Environment(\.modelContext) private var context
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
@@ -70,22 +71,47 @@ struct ContentView: View {
         .alert("Library", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) { Button("OK") { errorMessage = nil } } message: { Text(AppLanguage.text(errorMessage ?? "")) }
     }
 
+    /// At accessibility text sizes the actions follow the heading, so the first one is on screen without scrolling,
+    /// and the description comes after them; `ContentUnavailableView` put it first and pushed both buttons off screen.
+    @ViewBuilder private var emptyLibrary: some View {
+        if typeSize.isAccessibilitySize {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Label("Your library is empty", systemImage: "books.vertical").font(.title2.bold())
+                    emptyLibraryActions
+                    emptyLibraryDescription.foregroundStyle(Theme.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(20)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("Your library is empty", systemImage: "books.vertical")
+            } description: {
+                emptyLibraryDescription
+            } actions: {
+                emptyLibraryActions
+            }
+        }
+    }
+
+    private var emptyLibraryDescription: Text {
+        Text("Start with The Little Prince: open the library, download Mały Książę and we will show you every button while you read.")
+    }
+
+    @ViewBuilder private var emptyLibraryActions: some View {
+        Button("Open the library", systemImage: "books.vertical.fill") { showingFreeLibrary = true }
+            .nativePrimaryAction()
+            .accessibilityIdentifier("library.start-tutorial")
+        Button("Add your own book", systemImage: "plus") { showingBookImport = true }
+            .nativeSecondaryAction()
+            .accessibilityIdentifier("library.upload")
+    }
+
     private var library: some View {
         NavigationStack {
             Group {
                 if items.isEmpty {
-                    ContentUnavailableView {
-                        Label("Your library is empty", systemImage: "books.vertical")
-                    } description: {
-                        Text("Start with The Little Prince: open the library, download Mały Książę and we will show you every button while you read.")
-                    } actions: {
-                        Button("Open the library", systemImage: "books.vertical.fill") { showingFreeLibrary = true }
-                            .nativePrimaryAction()
-                            .accessibilityIdentifier("library.start-tutorial")
-                        Button("Add your own book", systemImage: "plus") { showingBookImport = true }
-                            .nativeSecondaryAction()
-                            .accessibilityIdentifier("library.upload")
-                    }
+                    emptyLibrary
                 } else {
                     BookLibraryShelf(items: items, recent: continueReadingItem,
                                      resume: { featuredReader = $0 }, delete: deleteItems)
@@ -93,7 +119,7 @@ struct ContentView: View {
             }
             .background(Theme.background)
             .safeAreaInset(edge: .top) { ReadingVocabularyStatus() }
-            .navigationTitle("Library")
+            .interfaceTitle("Library")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink { BuiltinLibraryView() } label: {

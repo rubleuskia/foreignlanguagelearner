@@ -6,6 +6,7 @@
     <string name="android_update_translations_only">Update translations only</string>
     <string name="android_move_up">Move up</string>
     <string name="android_move_down">Move down</string>
+    <string name="android_check_the_track_order_use_the_arrows">Check the track order. The Move up and Move down arrows change it.</string>
     <string name="android_cancel_download">Cancel download</string>
     <string name="android_sort">Sort</string>
     <string name="android_more">More</string>
@@ -17,7 +18,6 @@
     <string name="android_delete_local_account_data_message">This account\'s books, dictionary, progress and statistics are removed from this device; the Google account itself stays. The app will show guest data.</string>
     <string name="android_open_account">Open account</string>
     <string name="android_listen_to_phrases">Listen to phrases</string>
-    <string name="android_group_by_book">By book</string>
     <string name="android_in_simple_words">In simple words</string>
     <string name="android_here">Here</string>
     <string name="android_download_the_language">Download the language</string>
@@ -39,4 +39,7 @@
     <string name="android_no_active_premium">No active Premium subscription was found for the Google Play account on this device.</string>
     <string name="android_google_play_did_not_confirm">Google Play did not confirm this purchase.</string>
     <string name="android_subscription_renewal">The subscription renews automatically at the same price until you cancel it. You can cancel at any time in Google Play: Premium stays until the paid period ends.</string>
+    <string name="android_ordinary_translation_uses_ml_kit_language_packs">Ordinary translation into Russian uses Google ML Kit language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI.</string>
+    <string name="android_language_pack">2. Language pack</string>
+    <string name="android_language_pack_hint">Ordinary word translation into Russian works offline with ML Kit. The app offers to download the language pack the first time it is needed; it can also be downloaded on the phrase page in the Dictionary.</string>
 </resources>

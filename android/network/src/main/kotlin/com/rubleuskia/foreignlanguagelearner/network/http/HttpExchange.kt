@@ -22,7 +22,14 @@ class HttpReply(val code: Int, val body: ByteArray, val headers: Headers) {
 }
 
 /** Why an exchange produced no reply: the three `URLError` cases the iOS clients distinguish. */
-enum class HttpFailure { TIMEOUT, CANCELLED, NETWORK }
+enum class HttpFailure(
+    /** The English key the UI localizes; iOS shows the system text of the `URLError` instead. */
+    val userMessage: String,
+) {
+    TIMEOUT("The request timed out. Try again."),
+    CANCELLED("The request was cancelled."),
+    NETWORK("No network connection. Check the connection and try again."),
+}
 
 object HttpExchange {
     private const val TIMEOUT_MESSAGE = "timeout"
@@ -58,17 +65,27 @@ object HttpExchange {
         else -> HttpFailure.NETWORK
     }
 
-    /**
-     * The ephemeral session of the iOS clients: no cookies, no cache, one call timeout for the whole exchange. OkHttp's
-     * own retry stays on: it covers a stale pooled connection and the IPv6 → IPv4 fallback, never a request the server
-     * may have read (a lost response is retried once by the callers, with the same idempotency key).
-     */
-    fun client(callTimeoutSeconds: Long): OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(callTimeoutSeconds, TimeUnit.SECONDS)
-        .build()
+    /** Establishing the connection gets its own, shorter limit, as `URLSession` does before the request timeout. */
+    const val CONNECT_TIMEOUT_SECONDS = 15L
 
-    fun OkHttpClient.withCallTimeout(seconds: Long): OkHttpClient =
-        newBuilder().callTimeout(seconds, TimeUnit.SECONDS).build()
+    /**
+     * The ephemeral session of the iOS clients: no cookies, no cache, one call timeout for the whole exchange. The
+     * socket read and write timeouts match it, because a model answer or an alignment reply may take longer than
+     * OkHttp's default ten seconds of silence. OkHttp's own retry stays on: it covers a stale pooled connection and
+     * the IPv6 → IPv4 fallback, never a request the server may have read (a lost response is retried once by the
+     * callers, with the same idempotency key).
+     */
+    fun client(
+        callTimeoutSeconds: Long,
+    ): OkHttpClient = OkHttpClient.Builder().withCallTimeout(callTimeoutSeconds).build()
+
+    fun OkHttpClient.withCallTimeout(seconds: Long): OkHttpClient = newBuilder().withCallTimeout(seconds).build()
+
+    private fun OkHttpClient.Builder.withCallTimeout(seconds: Long): OkHttpClient.Builder = this
+        .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(seconds, TimeUnit.SECONDS)
+        .writeTimeout(seconds, TimeUnit.SECONDS)
+        .callTimeout(seconds, TimeUnit.SECONDS)
 
     /**
      * A body OkHttp sends once: like `URLSession`, a request the server may have read is never re-sent silently (no

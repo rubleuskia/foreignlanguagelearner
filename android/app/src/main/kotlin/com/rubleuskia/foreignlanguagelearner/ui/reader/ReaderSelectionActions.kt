@@ -10,6 +10,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
+import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
@@ -18,11 +19,17 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,9 +48,11 @@ data class SelectionSource(
 /**
  * The dock's actions on the current selection (`readerSelectionDock` and `preview(for:)` on iOS): the preview
  * with its audio range, "Add to Dictionary" with undo through [ReaderDictionaryActions], "Listen" on the phrase
- * player, "Explain" and "Sentence" as the contextual sheet in [explanation]. The transcript changing under a
- * selection rejects the action instead of saving a misaligned phrase.
+ * player, "Explain" and "Sentence" as the contextual sheet in [explanation], which plays the same audio at the
+ * phrase player's speed. The transcript changing under a selection rejects the action instead of saving a
+ * misaligned phrase.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReaderSelectionActions(
     private val scope: CoroutineScope,
     private val dictionary: ReaderDictionaryActions,
@@ -62,10 +71,22 @@ class ReaderSelectionActions(
     /** The open "Explain" or "Sentence" sheet; `null` when none is shown. */
     val explanation: StateFlow<SelectionExplanation?> = mutableExplanation
 
+    /** Whether the audio of what the sheet shows plays; `null` while the sheet is closed or the phrase has no audio. */
+    val explanationAudio: Flow<DockAudioState?> =
+        combine(explanation, dock) { sheet, _ -> sheet != null }.flatMapLatest { open ->
+            if (open) audioState(audioSource(sheetUsesSentence)) else flowOf(null)
+        }
+
+    /** The speed of the phrase player (`PlaybackRateMenu` on the iOS sheet), shared with "Listen" on the dock. */
+    val phraseRate: Flow<PlaybackRate> = flow { emitAll(activePlayer().state.map { it.rate }) }
+
     private var lookupJob: Job? = null
     private var audioSource: PhraseAudioSource? = null
     private var sentenceSource: PhraseAudioSource? = null
     private var player: PhraseAudioPlayer? = null
+
+    /** Whether the open sheet shows the sentence around the selection rather than the selection itself. */
+    private var sheetUsesSentence = false
 
     private val audioEnvironment = object : PhraseAudioEnvironment {
         override fun mediaPath(itemID: UUID, filename: String): String = File(bookDirectory(itemID), filename).path
@@ -133,6 +154,7 @@ class ReaderSelectionActions(
     fun explain() {
         val selection = model.selection ?: return
         val context = source() ?: return
+        sheetUsesSentence = false
         open(preview(selection, context) ?: return)
     }
 
@@ -141,6 +163,7 @@ class ReaderSelectionActions(
         val sentence = model.selection?.sentence ?: return
         val context = source() ?: return
         val preview = preview(sentence.selection, context) ?: return
+        sheetUsesSentence = true
         open(preview.copy(cachedTranslation = sentence.translation))
     }
 
@@ -163,14 +186,18 @@ class ReaderSelectionActions(
 
     /** Play the selection's audio, or the whole sentence around it ("Listen" and "Sentence" on the dock). */
     fun listen(sentence: Boolean = false) {
-        val audio = (if (sentence) sentenceSource ?: audioSource else audioSource) ?: return
-        val active = player ?: phrasePlayer().also { player = it }
-        active.play(audio)
+        val audio = audioSource(sentence) ?: return
+        activePlayer().play(audio)
     }
 
     fun pause() {
         player?.pause()
     }
+
+    /** "▶" on the sheet: the audio of what the sheet shows, the selection or its sentence. */
+    fun listenExplanation() = listen(sentence = sheetUsesSentence)
+
+    fun setPhraseRate(rate: PlaybackRate) = activePlayer().playback.setRate(rate)
 
     /** The preview of the sentence around the selection, for the "Ask about the sentence" sheet. */
     internal fun sentencePreview(sentence: ReaderSentenceTranslation): SelectionTranslationPreview? {
@@ -201,12 +228,17 @@ class ReaderSelectionActions(
         }
     }
 
-    private fun audioState(resolved: PhraseAudioSource?) = kotlinx.coroutines.flow.flow {
+    private fun activePlayer(): PhraseAudioPlayer = player ?: phrasePlayer().also { player = it }
+
+    private fun audioSource(sentence: Boolean): PhraseAudioSource? =
+        if (sentence) sentenceSource ?: audioSource else audioSource
+
+    private fun audioState(resolved: PhraseAudioSource?) = flow {
         if (resolved == null) {
             emit(null)
             return@flow
         }
-        val active = player ?: phrasePlayer().also { player = it }
+        val active = activePlayer()
         combine(active.state, active.openedIdentity) { state, opened ->
             DockAudioState(isPlaying = opened == resolved.identity && state.wantsToPlay)
         }.collect { emit(it) }

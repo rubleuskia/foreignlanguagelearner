@@ -29,6 +29,7 @@ import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.random.Random
 
@@ -108,16 +109,23 @@ sealed interface NextReview {
  * answer transaction are the `core` objects; this class gives them the stored entries, the `ProfileDefaults` keys
  * (so a restored backup resumes its round) and the activity history, and writes every answer as one Room
  * transaction: the level row and its activity event commit together or not at all.
+ *
+ * Every instant the store stamps is truncated to milliseconds, the precision Room keeps (`Converters`): the undo
+ * compares the level date and looks the activity event up by the date it remembers, and both must equal what is
+ * read back from the database.
  */
 class LearningSessionStore(
     private val database: ProfileDatabase,
     private val dictionary: DictionaryStore,
     private val settings: ProfileSettings,
     private val history: ActivityHistoryRepository,
-    private val now: () -> Instant = Instant::now,
+    private val clock: () -> Instant = Instant::now,
     private val random: Random = Random.Default,
 ) {
     private val entries get() = database.dictionaryEntries()
+
+    /** [clock] at the persisted precision. */
+    private fun now(): Instant = clock().truncatedTo(ChronoUnit.MILLIS)
 
     fun observeEntries(language: String): Flow<List<DictionaryEntryEntity>> =
         dictionary.observeAll().map { DictionaryListing.inLanguage(it, language) }

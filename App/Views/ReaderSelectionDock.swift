@@ -395,38 +395,46 @@ private struct ReaderDictionaryToast: View {
 
     private var needsSetup: Bool { toast.coordinator?.failureCode == .missingConfiguration }
 
+    /// Two buttons beside a two-line message leave the text a narrow column; with the setup
+    /// hint the buttons go under the text instead.
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: toast.coordinator == nil ? "exclamationmark.triangle" : "checkmark.circle.fill")
-                .foregroundStyle(toast.coordinator == nil ? Theme.Answer.negativeText : Theme.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(AppLanguage.text(toast.message ?? "Added to Dictionary"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
+        let layout = needsSetup ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            HStack(spacing: 10) {
+                Image(systemName: toast.coordinator == nil ? "exclamationmark.triangle" : "checkmark.circle.fill")
+                    .foregroundStyle(toast.coordinator == nil ? Theme.Answer.negativeText : Theme.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppLanguage.text(toast.message ?? "Added to Dictionary"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .accessibilityIdentifier("reader.toast.title")
+                    if needsSetup {
+                        Text("Contextual translation is not set up.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 10) {
                 if needsSetup {
-                    Text("Contextual translation is not set up.")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
+                    Button("Learn how") {
+                        model.toast = nil
+                        model.showsTranslationSettings = true
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("reader.toast.settings")
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if needsSetup {
-                Button("Learn how") {
-                    model.toast = nil
-                    model.showsTranslationSettings = true
+                if let coordinator = toast.coordinator {
+                    Button("Undo") {
+                        coordinator.undoSave()
+                        model.toast = nil
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("reader.toast.undo")
                 }
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("reader.toast.settings")
-            }
-            if let coordinator = toast.coordinator {
-                Button("Undo") {
-                    coordinator.undoSave()
-                    model.toast = nil
-                }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("reader.toast.undo")
             }
         }
         .padding(.horizontal, 14)

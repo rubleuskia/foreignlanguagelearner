@@ -4,22 +4,32 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
@@ -27,12 +37,15 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.ModelDownloadState
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
+import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun TranslationSection(
     entry: DictionaryEntryEntity,
     state: DictionaryEntryUiState,
     viewModel: DictionaryEntryViewModel,
+    onOpenTranslationHelp: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(R.string.translation))
@@ -60,17 +73,51 @@ internal fun TranslationSection(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.testTag("dictionary.detail-translation"),
             )
-            TextButton(
-                onClick = viewModel::editTranslation,
-                modifier = Modifier.testTag("dictionary.edit-translation"),
-            ) {
-                Text(stringResource(R.string.edit_translation))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = viewModel::editTranslation,
+                    modifier = Modifier.testTag("dictionary.edit-translation"),
+                ) {
+                    Text(stringResource(R.string.edit_translation))
+                }
+                CopyTranslationButton(entry.translationText.orEmpty())
             }
         } else {
             TranslationStatusBlock(entry, state, viewModel)
+            TranslationHelpButton("dictionary.translation-help", onOpenTranslationHelp)
         }
     }
 }
+
+/** `CopyButton` of the phrase page: copies the translation and shows a tick for a moment, "Copied" to a screen reader. */
+@Composable
+private fun CopyTranslationButton(value: String) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    val copiedText = stringResource(R.string.copied)
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(COPIED_MILLIS)
+            copied = false
+        }
+    }
+    IconButton(
+        onClick = {
+            clipboard.setText(AnnotatedString(value))
+            copied = true
+        },
+        modifier = Modifier
+            .testTag("dictionary.copy-translation")
+            .semantics { stateDescription = if (copied) copiedText else "" },
+    ) {
+        Icon(
+            if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+            contentDescription = stringResource(R.string.copy_translation),
+        )
+    }
+}
+
+private const val COPIED_MILLIS = 1_500L
 
 /** The waiting, download, failed and unsupported states with their actions. */
 @Composable
@@ -92,7 +139,7 @@ private fun TranslationStatusBlock(
     )
     if (state.needsDownload) DownloadBlock(state, viewModel)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!state.needsDownload && entry.translationStatus != TranslationStatus.TRANSLATING) {
+        if (offersTranslateNow(entry, state)) {
             OutlinedButton(onClick = viewModel::translateNow, modifier = Modifier.testTag("dictionary.translate-now")) {
                 Text(
                     stringResource(
@@ -109,6 +156,12 @@ private fun TranslationStatusBlock(
         }
     }
 }
+
+/** Retrying an unsupported pair cannot help: "How to get translations" and "Enter my own" are left. */
+internal fun offersTranslateNow(entry: DictionaryEntryEntity, state: DictionaryEntryUiState): Boolean =
+    !state.needsDownload &&
+        entry.translationStatus != TranslationStatus.TRANSLATING &&
+        entry.translationStatus != TranslationStatus.UNSUPPORTED
 
 @Composable
 internal fun statusExplanation(entry: DictionaryEntryEntity, state: DictionaryEntryUiState): String = when {

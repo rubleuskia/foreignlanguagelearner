@@ -11,6 +11,8 @@ import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryExport
 import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryState
 import com.rubleuskia.foreignlanguagelearner.core.backup.LocalBook
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestException
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecord
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecords
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportMode
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPlan
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryImportPreview
@@ -20,6 +22,7 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryTransferS
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundCheckpoint
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
+import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
@@ -37,6 +40,7 @@ import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.util.UUID
 import com.rubleuskia.foreignlanguagelearner.core.backup.LibraryBackupService as CoreBackup
 
 /** What the import sheet shows before restoring a library backup (`LibraryBackupPreview` on iOS). */
@@ -80,8 +84,9 @@ interface LibraryBackupService {
     @Throws(LibraryBackupException::class)
     suspend fun preview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview
 
+    /** Applies the reviewed file and returns the ids of the restored entries whose translation is still pending. */
     @Throws(LibraryBackupException::class)
-    suspend fun restore(preview: BackupImportPreview)
+    suspend fun restore(preview: BackupImportPreview): List<UUID>
 
     companion object {
         const val FORMAT = LibraryBackupDocument.FORMAT
@@ -92,13 +97,17 @@ interface LibraryBackupService {
 /**
  * The data-layer half of `LibraryBackupService.swift`: reads the records, files and preferences the `core` service
  * fingerprints, matches and plans with, and applies a restore plan in one Room transaction followed by the
- * preference writes. The interface language travels with the backup but lives in the device settings.
+ * preference writes. The interface language and "Enable cloud analysis" travel with the backup but live in the
+ * device settings; the word explanations are the records of the cache file (`WordExplanationCache.defaultFile`),
+ * which the restore replaces as a whole.
  */
 class ProfileLibraryBackupService(
     private val database: ProfileDatabase,
     private val paths: LibraryPaths,
     private val settings: ProfileSettings,
     private val device: DeviceSettings,
+    private val explanationCache: File?,
+    private val client: BackupClient = BackupClient.UNKNOWN,
 ) : LibraryBackupService {
     /** Only `format` decides between the two file kinds; the full decoding belongs to `core`. */
     @Serializable
@@ -111,10 +120,21 @@ class ProfileLibraryBackupService(
             entries = database.dictionaryEntries().all().map { it.toRecord() },
             readingWords = readingWords(),
             activity = database.userActivityEvents().all().map { it.toRecord() },
-            wordExplanations = emptyList(),
+            wordExplanations = explanationRecords(),
             preferences = preferences,
+            appVersion = client.appVersion,
+            operatingSystem = client.operatingSystem,
         )
         CoreBackup.export(export)
+    }
+
+    /** `WordExplanationCache.backupRecords`: an unreadable cache file fails the export, as on iOS. */
+    private fun explanationRecords(): List<WordExplanationRecord> = try {
+        WordExplanationRecords.backupRecords(explanationCache)
+    } catch (error: IOException) {
+        throw LibraryBackupException("Cannot read the word explanation cache: ${error.message}", error)
+    } catch (error: IllegalArgumentException) {
+        throw LibraryBackupException("Cannot read the word explanation cache: ${error.message}", error)
     }
 
     override suspend fun preview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview =
@@ -164,14 +184,14 @@ class ProfileLibraryBackupService(
         return BackupImportPreview.Dictionary(summary, plan)
     }
 
-    override suspend fun restore(preview: BackupImportPreview) = withContext(Dispatchers.IO) {
+    override suspend fun restore(preview: BackupImportPreview): List<UUID> = withContext(Dispatchers.IO) {
         when (preview) {
             is BackupImportPreview.Library -> restoreLibrary(preview.plan)
             is BackupImportPreview.Dictionary -> restoreDictionary(preview.plan)
         }
     }
 
-    private suspend fun restoreLibrary(preview: LibraryBackupPreview) {
+    private suspend fun restoreLibrary(preview: LibraryBackupPreview): List<UUID> {
         val preferences = snapshot()
         val state = LibraryState(
             books = localBooks(),
@@ -182,6 +202,11 @@ class ProfileLibraryBackupService(
             rounds = LearningRoundCheckpoint.all(preferences),
         )
         val plan = CoreBackup.restore(preview, state)
+        try {
+            WordExplanationRecords.restoreRecords(plan.wordExplanations, explanationCache)
+        } catch (error: IOException) {
+            throw LibraryBackupException("Cannot write the word explanation cache: ${error.message}", error)
+        }
         database.withTransaction {
             applyDictionary(plan.dictionary)
             val items = database.learningItems()
@@ -193,9 +218,10 @@ class ProfileLibraryBackupService(
         }
         plan.applyPreferences(preferences)
         commit(preferences)
+        return plan.pendingIDs
     }
 
-    private suspend fun restoreDictionary(preview: DictionaryImportPreview) {
+    private suspend fun restoreDictionary(preview: DictionaryImportPreview): List<UUID> {
         val plan = DictionaryTransferService.plan(
             preview,
             database.dictionaryEntries().all().map { it.toRecord() },
@@ -203,6 +229,7 @@ class ProfileLibraryBackupService(
             database.readingVocabulary().words().mapTo(HashSet()) { it.key },
         )
         database.withTransaction { applyDictionary(plan) }
+        return plan.pendingIDs
     }
 
     private suspend fun applyDictionary(plan: DictionaryImportPlan) {
@@ -217,16 +244,22 @@ class ProfileLibraryBackupService(
         }
     }
 
-    /** The profile preferences plus the device's interface language, which the backup carries too. */
+    /** The profile preferences plus the two device settings the backup carries: interface language, cloud analysis. */
     private suspend fun snapshot(): PreferenceSnapshot {
         val preferences = PreferenceSnapshot.of(settings.store)
         preferences.set(AppLanguage.KEY, device.interfaceLanguage.first())
+        preferences.set(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY, device.isCloudAnalysisEnabled.first())
         return preferences
     }
 
+    /** The device settings go back to the device store; the profile store never holds them. */
     private suspend fun commit(preferences: PreferenceSnapshot) {
         preferences.string(AppLanguage.KEY)?.let { device.setInterfaceLanguage(it) }
         preferences.remove(AppLanguage.KEY)
+        preferences.boolean(
+            ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY,
+        )?.let { device.setCloudAnalysisEnabled(it) }
+        preferences.remove(ContextAnalysisSettings.CLOUD_ANALYSIS_ENABLED_KEY)
         preferences.commit(settings.store)
     }
 
@@ -273,7 +306,6 @@ class ProfileLibraryBackupService(
             title = item.title,
             hasText = item.hasText,
             mediaFilename = item.mediaFilename,
-            duration = item.duration,
             segmentTexts = item.segments.map { it.text },
             tracks = item.tracks,
         )
@@ -291,6 +323,12 @@ class ProfileLibraryBackupService(
             directory,
             filename,
         ).inputStream().use { Sha256.hex(it) }
+
+        override fun audioBytes(filename: String): Long {
+            val file = File(directory, filename)
+            if (!file.isFile) throw IOException("Missing audio file $filename")
+            return file.length()
+        }
 
         override fun transcriptText(): String = File(directory, transcriptFilename).readText(Charsets.UTF_8)
     }

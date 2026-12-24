@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%d chapters</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d главы</string>
+			<key>many</key>
+			<string>%d глав</string>
+			<key>one</key>
+			<string>%d глава</string>
+			<key>other</key>
+			<string>%d главы</string>
+		</dict>
+	</dict>
+	<key>Repeat %d phrases</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>Повторить %d фразы</string>
+			<key>many</key>
+			<string>Повторить %d фраз</string>
+			<key>one</key>
+			<string>Повторить %d фразу</string>
+			<key>other</key>
+			<string>Повторить %d фразы</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

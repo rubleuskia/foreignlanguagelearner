@@ -87,8 +87,8 @@ enum LibraryBackupError: LocalizedError {
     nonisolated static let format = "foreign-language-learner.library"
     nonisolated static let maximumBytes = 128 * 1_024 * 1_024
 
-    /// Titles and UUIDs can change on reimport. Match normalized source text and the ordered
-    /// audio layout; no source text, subtitle, audio or word-timing file is exported here.
+    /// Titles and UUIDs can change on reimport. Match normalized source text and the ordered audio layout (track ids
+    /// and the size of each audio file); no source text, subtitle, audio or word-timing file is exported here.
     nonisolated static func fingerprint(_ item: LearningItem) throws -> String {
         let text: String
         if !item.hasText {
@@ -110,14 +110,28 @@ enum LibraryBackupError: LocalizedError {
         }
         struct Identity: Encodable {
             let text: String
-            let durations: [Double]
+            let audioBytes: [Int]
             let trackIDs: [String]
         }
         let identity = Identity(text: try BookTextNormalization.normalize(text),
-            durations: (item.tracks.isEmpty ? [item.duration] : item.tracks.map(\.duration))
-                .map { ($0 * 1_000).rounded() / 1_000 }, trackIDs: item.tracks.map(\.id))
+            audioBytes: try audioBytes(item), trackIDs: item.tracks.map(\.id))
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         return SHA256.hash(data: try encoder.encode(identity)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The size of each audio file, in track order. Decoded durations are no identity: AVFoundation counts the frames
+    /// of an MP3 without a Xing header while Android estimates from the bitrate, and the two differ by a frame or more
+    /// for the same file. A byte count is the same on every platform and costs one stat.
+    nonisolated private static func audioBytes(_ item: LearningItem) throws -> [Int] {
+        let root = MediaImportService.directory(for: item.id)
+        let files = item.tracks.isEmpty ? (item.mediaFilename.isEmpty ? [] : [item.mediaFilename]) : item.tracks.map(\.mediaFilename)
+        return try files.map { name in
+            try BookManifestValidator.validatePath(name)
+            guard let size = try? FileManager.default.attributesOfItem(atPath: root.appending(path: name).path)[.size] as? Int else {
+                throw LibraryBackupError.invalid("Missing audio file \(name) for \(item.title).")
+            }
+            return size
+        }
     }
 
     /// Hashes book text and audio and encodes the whole library, so callers run it off the main actor
@@ -232,6 +246,17 @@ enum LibraryBackupError: LocalizedError {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
+    /// What makes an activity event the same event: everything but `reverted` and, for time events, the seconds.
+    /// Dates count at millisecond precision on both platforms (floor, as `Instant.toEpochMilli` on Android), because
+    /// Android stores them as epoch milliseconds: a backup restored there and exported again carries the truncated date.
+    nonisolated static func activityIdentity(_ record: ActivityRecord) -> ActivityRecord {
+        var identity = record
+        identity.reverted = false
+        identity.date = Date(timeIntervalSince1970: (record.date.timeIntervalSince1970 * 1_000).rounded(.down) / 1_000)
+        if identity.kind == "time" { identity.seconds = 0 }
+        return identity
+    }
+
     static func preview(_ document: LibraryBackupDocument, context: ModelContext) throws -> LibraryBackupPreview {
         let items = try context.fetch(FetchDescriptor<LearningItem>())
         var indexed: [String: [LearningItem]] = [:]
@@ -281,11 +306,10 @@ enum LibraryBackupError: LocalizedError {
         try context.save()
         let existingActivity = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<UserActivityEvent>()).map { ($0.id, $0.record) })
         for incoming in document.activity ?? [] {
-            if var existing = existingActivity[incoming.id] {
-                var normalized = incoming
-                existing.reverted = false; normalized.reverted = false
-                if existing.kind == "time" { existing.seconds = 0; normalized.seconds = 0 }
-                guard existing == normalized else { throw LibraryBackupError.invalid("Conflicting activity identity.") }
+            if let existing = existingActivity[incoming.id] {
+                guard activityIdentity(existing) == activityIdentity(incoming) else {
+                    throw LibraryBackupError.invalid("Conflicting activity identity.")
+                }
             }
         }
         let items = try context.fetch(FetchDescriptor<LearningItem>())

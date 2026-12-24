@@ -1,12 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner
 
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
@@ -113,8 +112,7 @@ class OnboardingFlowTest {
         compose.assertNoTag("onboarding.got-it")
         compose.assertNoTag("tour.scrim")
         // The second stage follows the first tapped word and walks through the selection dock.
-        compose.onAllNodes(hasTestTag("reader.transcript"), useUnmergedTree = true)[0]
-            .performTouchInput { click(center) }
+        compose.tapFirstLineOfTheText()
         compose.awaitTag("reader.selection.text")
         compose.awaitTag("tour.next")
         var dockSteps = 0
@@ -131,7 +129,8 @@ class OnboardingFlowTest {
         scenario = UiTestLaunch.launch()
         compose.awaitText("Your library is empty")
         compose.awaitTag("library.add-menu").performClick()
-        compose.awaitTag("library.add-material").performClick()
+        compose.awaitTag("library.add-book").performClick()
+        compose.awaitTag("import.legacy").performScrollTo().performClick()
         compose.awaitTag("import.media").assertExists()
         compose.awaitTag("import.transcript").assertExists()
         compose.awaitTag("import.language").assertExists()

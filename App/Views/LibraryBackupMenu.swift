@@ -14,10 +14,16 @@ struct LibraryBackupMenu: View {
     @State private var errorMessage: String?
     @State private var preparing = false
 
+    /// `library-backup-<date>.json`, dated by the learner's calendar day rather than UTC's.
+    static func exportFilename(on date: Date, in timeZone: TimeZone) -> String {
+        let day = date.formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day().dateSeparator(.dash))
+        return "library-backup-\(day).json"
+    }
+
     var body: some View {
         menu
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json,
-                      defaultFilename: "library-backup-\(Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash))).json") { result in
+                      defaultFilename: Self.exportFilename(on: .now, in: .current)) { result in
             if case .failure(let error) = result { errorMessage = error.localizedDescription }
             exportFile = nil
         }

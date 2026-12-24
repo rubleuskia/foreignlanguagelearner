@@ -98,7 +98,9 @@ class AndroidPlaybackAudioSession(context: Context) : PlaybackAudioSession {
     }
 
     private fun startSessionService() {
-        // A play tap happens in the foreground; if the app is not, the service is already running from before.
+        // A play tap happens in the foreground; if the app is not, the service is already running from before. The
+        // service promotes itself to the foreground (Media3 pairs `startForegroundService` with `startForeground`
+        // once its controller sees the owner playing), so a plain start never owes the system a notification.
         runCatching { context.startService(Intent(context, PlaybackSessionService::class.java)) }
     }
 }

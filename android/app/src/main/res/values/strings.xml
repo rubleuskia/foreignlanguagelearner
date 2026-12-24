@@ -82,11 +82,16 @@
     <string name="audio_must_be_between_1_byte_and_100_mb">Аудиофайл должен быть непустым и не больше 100 МБ.</string>
     <string name="audio_only">Только аудио</string>
     <string name="audio_or_video_with_srt_vtt_subtitles">Аудио или видео с субтитрами SRT / VTT</string>
+    <string name="audio_or_zip_must_be_between_1_byte_and_100_mb">Аудиофайл или ZIP должен быть непустым и не больше 100 МБ.</string>
     <string name="audio_source">Источник аудио</string>
     <string name="audio_start">Начало аудио</string>
     <string name="audio_tracks">Аудиодорожки</string>
     <string name="audio_unavailable_on_this_device">Аудио недоступно на этом устройстве</string>
     <string name="audio_zip">ZIP с аудиофайлами</string>
+    <string name="audio_zip_contains_too_many_files_or_expands_beyond_1_gb">В ZIP с аудио слишком много файлов, или после распаковки он больше 1 ГБ.</string>
+    <string name="audio_zip_contains_unsafe_or_duplicate_paths">В ZIP с аудио есть небезопасные или повторяющиеся пути.</string>
+    <string name="audio_zip_is_damaged">ZIP с аудио повреждён.</string>
+    <string name="audio_zip_must_contain_only_mp3_m4a_or_wav_tracks">ZIP с аудио должен содержать только дорожки MP3, M4A или WAV.</string>
     <string name="audio_zip_separate_text">ZIP с аудио и отдельный текст</string>
     <string name="auto_translate">Автоперевод</string>
     <string name="automatic_boundaries_will_be_restored_when_you_save">Автоматические границы восстановятся после сохранения.</string>
@@ -109,6 +114,7 @@
     <string name="book_text">Текст книги</string>
     <string name="book_text_audio_subtitles_and_alignments_are_not_included">Текст книг, аудио, субтитры и синхронизация не включены. На новом устройстве снова войдите в аккаунт.</string>
     <string name="book_text_must_be_between_1_byte_and_10_mb">Текст книги должен быть непустым и не превышать 10 МБ.</string>
+    <string name="book_title">Название книги</string>
     <string name="book_updated">Книга обновлена</string>
     <string name="books">Книги</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Книги, словарь, прогресс и статистику, созданные без входа, можно один раз перенести в %1$s. После переноса гость начнёт с нуля. Если оставить, данные останутся у гостя.</string>
@@ -149,6 +155,7 @@
     <string name="choose_a_txt_file">Выберите файл TXT.</string>
     <string name="choose_a_utf_8_transcript_under_10_mb">Выберите текст записи UTF-8 размером до 10 МБ.</string>
     <string name="choose_a_valid_cover_image_under_16_mib">Выберите изображение обложки размером до 16 МиБ.</string>
+    <string name="choose_a_zip_with_1_500_audio_tracks">Выберите ZIP с 1–500 аудиодорожками.</string>
     <string name="choose_an_srt_webvtt_or_txt_transcript">Выберите текст записи в формате SRT, WebVTT или TXT.</string>
     <string name="choose_at_most_500_audio_files">Выберите не больше 500 аудиофайлов.</string>
     <string name="choose_audio">Выбрать аудио</string>
@@ -159,6 +166,7 @@
     <string name="choose_different_subtitles_to_change_their_language">Выберите другие субтитры, чтобы изменить их язык.</string>
     <string name="choose_english_french_spanish_german_italian_or_polish_as">Выберите английский, французский, испанский, немецкий, итальянский или польский язык книги.</string>
     <string name="choose_mp3_m4a_or_wav_files">Выберите файлы MP3, M4A или WAV.</string>
+    <string name="choose_mp3_m4a_wav_or_an_audio_zip">Выберите файл MP3, M4A, WAV или ZIP с аудио.</string>
     <string name="choose_speakers_d_d">Выберите говорящих: %1$d / %2$d</string>
     <string name="choose_text">Выбрать текст</string>
     <string name="choose_text_or_audio_to_start">Для начала выберите текст или аудио.</string>
@@ -224,6 +232,7 @@
     <string name="correct">Верно</string>
     <string name="correct_answer">Правильный ответ</string>
     <string name="could_not_access_the_account_session_in_keychain">Не удалось получить доступ к сессии аккаунта в Связке ключей.</string>
+    <string name="could_not_access_the_account_session_in_the_device_s_secure">Не удалось получить доступ к сессии аккаунта в защищённом хранилище устройства.</string>
     <string name="could_not_align_this_book_check_that_the_narration_matches">Не удалось синхронизировать книгу. Проверьте, что аудио полностью соответствует тексту.</string>
     <string name="could_not_count_words_retry">Не удалось подсчитать слова · Повторить</string>
     <string name="could_not_decode_the_audio_use_valid_mp3_m4a_or_wav_tracks">Не удалось прочитать аудио. Выберите корректные дорожки MP3, M4A или WAV.</string>
@@ -249,7 +258,12 @@
     <string name="current_period">Текущий период</string>
     <string name="d">%1$s: %2$d</string>
     <string name="d_audio_files">Аудиофайлов: %1$d</string>
-    <string name="d_chapters">%1$d глав</string>
+    <plurals name="d_chapters">
+        <item quantity="one">%1$d глава</item>
+        <item quantity="few">%1$d главы</item>
+        <item quantity="many">%1$d глав</item>
+        <item quantity="other">%1$d главы</item>
+    </plurals>
     <string name="d_d">%1$d дн</string>
     <string name="d_day_streak">Серия дней: %1$d</string>
     <string name="d_exams">Экзаменов: %1$d</string>
@@ -271,6 +285,7 @@
     <string name="d_reading_words_will_be_skipped_this_mode_updates">Слова из чтения (%1$d) будут пропущены. Этот режим обновляет только переводы.</string>
     <string name="d_ready_d_new">Готовы %1$d · новых %2$d · %3$s</string>
     <string name="d_ready_to_repeat">Готово к повторению: %1$d</string>
+    <string name="d_subtitle_segments">Фрагментов субтитров: %1$d</string>
     <string name="d_tracks_d_min">Дорожек: %1$d · %2$d мин · %3$s</string>
     <string name="d_unique_words">%1$d уникальных слов</string>
     <string name="d_unrelated_files_will_be_ignored">Посторонних файлов будет пропущено: %1$d.</string>
@@ -303,6 +318,7 @@
     <string name="download_and_import_book">Скачать и импортировать книгу</string>
     <string name="download_the_language_in_settings_translate_or_enter_your">Скачайте язык в Настройки → Перевод или введите свой перевод.</string>
     <string name="downloading_and_verifying">Скачивание и проверка…</string>
+    <string name="downloading_book">Загрузка книги…</string>
     <string name="drag_the_slider_to_any_moment_of_the_current_chapter">Перетащите ползунок к любому месту текущей главы.</string>
     <string name="drama">Драматургия</string>
     <string name="each_account_keeps_its_own_books_dictionary_progress_and">У каждого аккаунта на этом устройстве свои книги, словарь, прогресс и статистика. После выхода показываются гостевые данные, а данные аккаунта остаются на устройстве до следующего входа.</string>
@@ -394,6 +410,7 @@
     <string name="interface_language">Язык интерфейса</string>
     <string name="invalid_active_source_language_preference">В резервной копии неверный выбранный язык книги.</string>
     <string name="invalid_artifact_address">Некорректный адрес файла.</string>
+    <string name="invalid_catalog_cursor">Недопустимый курсор каталога.</string>
     <string name="invalid_epub_file">Некорректный файл EPUB.</string>
     <string name="invalid_interface_language_preference">В резервной копии неверный язык интерфейса.</string>
     <string name="invalid_library_backup_settings_or_identities">В резервной копии неверные настройки или идентификаторы.</string>
@@ -430,6 +447,7 @@
     <string name="library_backup_exceeds_128_mib">Резервная копия библиотеки превышает 128 МиБ.</string>
     <string name="library_changed_review_the_updated_matches_before_restoring">Библиотека изменилась. Проверьте соответствия перед восстановлением.</string>
     <string name="library_unavailable_d_please_try_again">Библиотека недоступна (%1$d). Повторите попытку.</string>
+    <string name="library_unavailable_please_try_again">Библиотека недоступна. Повторите попытку.</string>
     <string name="license_and_attribution">Лицензия и авторство</string>
     <string name="lined_page">Страница в линейку</string>
     <string name="listen">Слушать</string>
@@ -447,6 +465,7 @@
     <string name="loading_exams">Загрузка экзаменов…</string>
     <string name="loading_transcript">Загрузка текста записи…</string>
     <string name="manage_subscription">Управлять подпиской</string>
+    <string name="manifest_track_order_cannot_be_changed_because_it_may_carry">Порядок дорожек пакета с манифестом нельзя менять: он может содержать привязки текста.</string>
     <string name="manual_change">Ручное изменение</string>
     <string name="mark_as_known">Отметить как знакомое</string>
     <string name="mark_as_learnt">Отметить как выученную</string>
@@ -459,6 +478,7 @@
     <string name="matched_books">Сопоставленные книги</string>
     <string name="meaning_in_context">Значение в контексте</string>
     <string name="media">Медиафайл</string>
+    <string name="merge_dictionary">Объединить словарь</string>
     <string name="mode">Режим</string>
     <string name="month">Месяц</string>
     <string name="more">Ещё</string>
@@ -508,6 +528,7 @@
     <string name="no_exams_available">Экзамены пока недоступны</string>
     <string name="no_learnt_phrases_yet">Выученных фраз пока нет</string>
     <string name="no_matching_books">Книги не найдены</string>
+    <string name="no_network_connection_check_the_connection_and_try_again">Нет подключения к сети. Проверьте соединение и попробуйте снова.</string>
     <string name="no_new_reading_words_in_this_period_complete_a_chapter_to">За этот период нет новых слов из чтения. Завершите главу, чтобы добавить её новые слова.</string>
     <string name="no_phrases_are_due_right_now">Сейчас повторять нечего</string>
     <string name="no_phrases_are_ready_wait_for_cooldown_enable_ignore_words">Сейчас нет доступных фраз. Подождите окончания паузы, отключите её для раунда или добавьте переведённые записи.</string>
@@ -581,6 +602,7 @@
     <string name="personal_note">Личная заметка</string>
     <string name="phrase">Фраза</string>
     <string name="phrase_audio">Аудио фразы</string>
+    <string name="phrase_audio_updated_chapters_d_saved_phrases_d_words">Аудио фраз обновлено. Глав: %1$d, сохранённых фраз: %2$d. Слова без точных таймингов по-прежнему звучат с контекстом.</string>
     <string name="phrase_boundaries">Границы фразы</string>
     <string name="phrase_cooldown">Пауза между повторениями</string>
     <string name="phrase_d_of_d">Фраза %1$d из %2$d</string>
@@ -674,7 +696,12 @@
     <string name="refresh_context_translation">Обновить перевод с контекстом</string>
     <string name="refresh_status">Обновить статус</string>
     <string name="repeat">Повторить</string>
-    <string name="repeat_d_phrases">Повторить %1$d фраз</string>
+    <plurals name="repeat_d_phrases">
+        <item quantity="one">Повторить %1$d фразу</item>
+        <item quantity="few">Повторить %1$d фразы</item>
+        <item quantity="many">Повторить %1$d фраз</item>
+        <item quantity="other">Повторить %1$d фразы</item>
+    </plurals>
     <string name="repeat_in_7851a22f">повтор через %1$s</string>
     <string name="repeat_in_a00a0586">Повторить через %1$s</string>
     <string name="repeat_intervals">Интервалы повторения</string>
@@ -693,6 +720,7 @@
     <string name="reset_to_automatic_boundaries">Вернуть автоматические границы</string>
     <string name="resolve_before_restoring">Устраните проблемы перед восстановлением</string>
     <string name="restore">Восстановить</string>
+    <string name="restore_backup">Восстановить из копии</string>
     <string name="restore_failed">Не удалось восстановить</string>
     <string name="restore_library">Восстановить библиотеку</string>
     <string name="restore_purchases">Восстановить покупки</string>
@@ -734,7 +762,8 @@
     <string name="search_by_title_or_author">Поиск по названию или автору</string>
     <string name="search_exams">Поиск экзаменов</string>
     <string name="search_library">Поиск по библиотеке</string>
-    <string name="seconds">Секунды</string>
+    <string name="seconds_4b2069b4">%1$s с</string>
+    <string name="seconds_5fb1db52">Секунды</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Выберите более короткую фразу или уменьшите контекст.</string>
     <string name="selected">Выделено: %1$s</string>
     <string name="selected_size">Выбранный размер</string>
@@ -773,6 +802,7 @@
     <string name="sign_out_dc1649a1">Выйти</string>
     <string name="skip">Пропустить</string>
     <string name="skip_tutorial">Пропустить обучение</string>
+    <string name="skipped">Пропущено</string>
     <string name="skipped_d">Пропущено: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Замедлите озвучку, пока учитесь, или ускорьте её потом.</string>
     <string name="smaller_text">Уменьшить шрифт</string>
@@ -851,6 +881,7 @@
     <string name="the_downloaded_book_is_damaged_try_again">Скачанная книга повреждена. Повторите попытку.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">Каталог экзаменов в неподдерживаемом формате.</string>
     <string name="the_file_is_damaged_download_the_book_again">Файл повреждён. Скачайте книгу ещё раз.</string>
+    <string name="the_file_is_not_a_zip_archive">Файл не является ZIP-архивом.</string>
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Сессия Google закончилась. Войдите снова, чтобы вернуть полную библиотеку.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">После отметки текста прочитанным язык книги менять нельзя.</string>
     <string name="the_media_has_no_valid_duration">У медиафайла неверная длительность.</string>
@@ -859,6 +890,7 @@
     <string name="the_phrase_comes_back_at_the_start_of_your_next_repeat">Фраза вернётся в начале следующего повтора.</string>
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">Фраза сохранена. Она попадёт в повторение, когда появится перевод.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">Фраза сохранена. Перевод появится позже.</string>
+    <string name="the_prepared_zip_exceeds_100_mb_choose_smaller_files">Подготовленный ZIP больше 100 МБ. Выберите файлы поменьше.</string>
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">Возможно, провайдер уже обработал запрос. Автоматического повтора не будет. Запрос не списан из вашего лимита.</string>
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Покупка оплачена, но ещё не подтверждена. Повторно деньги не спишутся: проверьте ещё раз через минуту.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Покупка ждёт одобрения. Premium включится, когда её одобрят.</string>
@@ -866,6 +898,8 @@
     <string name="the_report_includes_the_book_and_track_this_position_the">В отчёт попадут книга и глава, эта позиция, соседние реплики и тайминги слов, скорость воспроизведения, версии приложения и устройства.</string>
     <string name="the_report_was_not_sent_d_please_try_again">Отчёт не отправлен (%1$d). Попробуйте ещё раз.</string>
     <string name="the_request_changed_refresh_its_status">Задача изменилась. Обновите её статус.</string>
+    <string name="the_request_timed_out_try_again">Время ожидания ответа истекло. Попробуйте снова.</string>
+    <string name="the_request_was_cancelled">Запрос отменён.</string>
     <string name="the_result_has_expired_create_a_new_alignment">Срок хранения результата истёк. Создайте новую синхронизацию.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">Сохранённый контекст отсутствует или больше не соответствует фразе.</string>
     <string name="the_service_returned_an_unusable_response">Сервис вернул ответ, который нельзя использовать.</string>
@@ -948,6 +982,7 @@
     <string name="two_columns">Две колонки</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · готовый ZIP до 100 МБ</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.</string>
+    <string name="unchanged">Без изменений</string>
     <string name="under_the_sentence">Под предложением</string>
     <string name="undo">Отменить</string>
     <string name="unfinished_round">Незаконченный раунд</string>
@@ -962,6 +997,7 @@
     <string name="update_phrase_audio">Обновить аудио фразы</string>
     <string name="update_subtitles">Обновить субтитры</string>
     <string name="update_synchronization">Обновить синхронизацию</string>
+    <string name="update_translations_only">Только обновить переводы</string>
     <string name="updated">Обновлено: %1$s</string>
     <string name="updating">· Обновление…</string>
     <string name="updating_reading_vocabulary">Обновление слов из чтения…</string>
@@ -1019,6 +1055,7 @@
     <string name="your_personal_dictionary">Ваш личный словарь</string>
     <string name="your_question_about_this_sentence">Свой вопрос об этом предложении</string>
     <string name="your_synchronized_books">Ваши синхронные книги</string>
+    <string name="youtube">YouTube</string>
     <string name="youtube_actions">Действия с YouTube</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube не вернул субтитры. Включите их и повторите попытку.</string>
     <string name="youtube_synchronized">YouTube · Синхронизировано</string>

@@ -61,12 +61,11 @@ data class SourceLanguage(val code: String) {
         }
 
         /**
-         * Filter choices come from books, including books without dictionary entries.
-         * Orphan entries remain accessible when the library has no books at all.
+         * Filter choices come from books, including books without dictionary entries, and from
+         * entries, so phrases imported for a language without a book stay reachable.
          */
         fun filterGroups(bookCodes: List<String>, entryCodes: List<String>): List<SourceLanguage> {
-            val codes = if (bookCodes.isEmpty()) entryCodes else bookCodes
-            val present = codes.map { canonical(it) }.filter { it.isNotEmpty() }.toSet()
+            val present = (bookCodes + entryCodes).map { canonical(it) }.filter { it.isNotEmpty() }.toSet()
             return present.map { SourceLanguage(it) }.sortedWith(
                 compareBy<SourceLanguage> { supportedCodes.indexOf(it.code).takeIf { index -> index >= 0 } ?: supportedCodes.size }
                     .thenBy { it.code },

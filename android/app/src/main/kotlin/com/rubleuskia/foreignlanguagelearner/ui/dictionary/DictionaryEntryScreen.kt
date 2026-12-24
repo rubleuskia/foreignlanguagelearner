@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.dictionary
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +19,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,9 +33,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -51,11 +57,16 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslat
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
+import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpScreen
 
 /** The phrase page (`DictionaryEntryPage.swift`). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DictionaryEntryScreen(navController: NavController, viewModel: DictionaryEntryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showsTranslationHelp by rememberSaveable { mutableStateOf(false) }
+    val openTranslationHelp = { showsTranslationHelp = true }
     LaunchedEffect(state.deleted) { if (state.deleted) navController.popBackStack() }
     val entry = state.entry
     if (entry == null) {
@@ -67,12 +78,23 @@ fun DictionaryEntryScreen(navController: NavController, viewModel: DictionaryEnt
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         PhraseHeader(entry, state, viewModel)
-        TranslationSection(entry, state, viewModel)
-        ContextSection(entry, state, viewModel, navController)
+        TranslationSection(entry, state, viewModel, openTranslationHelp)
+        ContextSection(entry, state, viewModel, navController, openTranslationHelp)
         BreakdownSection(state, viewModel)
         InterpretationSection(entry, state, viewModel)
         LevelSection(entry, viewModel)
         AudioEditingSection(entry, state, navController)
+    }
+    if (showsTranslationHelp) {
+        ModalBottomSheet(onDismissRequest = { showsTranslationHelp = false }) {
+            TranslationHelpScreen(
+                navController,
+                onEnterManually = {
+                    showsTranslationHelp = false
+                    viewModel.editTranslation()
+                },
+            )
+        }
     }
     if (state.confirmDelete) {
         AlertDialog(
@@ -159,6 +181,7 @@ private fun PlayButton(
 @Composable
 private fun MoreMenu(state: DictionaryEntryUiState, viewModel: DictionaryEntryViewModel) {
     var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Box {
         IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("dictionary.more")) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
@@ -174,6 +197,14 @@ private fun MoreMenu(state: DictionaryEntryUiState, viewModel: DictionaryEntryVi
                 )
             }
             DropdownMenuItem(
+                text = { Text(stringResource(R.string.share)) },
+                onClick = {
+                    expanded = false
+                    share(context, state.shareText)
+                },
+                modifier = Modifier.testTag("dictionary.share"),
+            )
+            DropdownMenuItem(
                 text = { Text(stringResource(R.string.delete_from_dictionary)) },
                 onClick = {
                     expanded = false
@@ -185,12 +216,19 @@ private fun MoreMenu(state: DictionaryEntryUiState, viewModel: DictionaryEntryVi
     }
 }
 
+/** The system share sheet with the phrase and its translation (`ShareLink` on iOS). */
+private fun share(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, null))
+}
+
 @Composable
 private fun ContextSection(
     entry: DictionaryEntryEntity,
     state: DictionaryEntryUiState,
     viewModel: DictionaryEntryViewModel,
     navController: NavController,
+    onOpenTranslationHelp: () -> Unit,
 ) {
     val context = entry.contextText ?: return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -237,14 +275,17 @@ private fun ContextSection(
             ContextualTranslationStatus.TranslatingContext -> InlineProgress(
                 stringResource(R.string.translating_selection_and_sentence),
             )
-            is ContextualTranslationStatus.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${stringResource(R.string.context_translation_failed)}: ${localized(status.message)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f).testTag("dictionary.context-error"),
-                )
-                TextButton(onClick = viewModel::clearContextError) { Text(stringResource(R.string.ok)) }
+            is ContextualTranslationStatus.Failed -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${stringResource(R.string.context_translation_failed)}: ${localized(status.message)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f).testTag("dictionary.context-error"),
+                    )
+                    TextButton(onClick = viewModel::clearContextError) { Text(stringResource(R.string.ok)) }
+                }
+                if (status.needsSetup) TranslationHelpButton("dictionary.context-help", onOpenTranslationHelp)
             }
             ContextualTranslationStatus.Idle -> Unit
         }

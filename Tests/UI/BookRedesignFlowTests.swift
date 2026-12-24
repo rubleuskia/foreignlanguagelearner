@@ -59,6 +59,43 @@ final class BookRedesignFlowTests: XCTestCase {
         capture(app, "Redesign — Imported cover")
     }
 
+    /// IOS1-11: "Replace text" confirmed with "Replace and save" must update the book, not reset the wizard.
+    @MainActor func testReplaceTextFromTheShelfAppliesAfterConfirmation() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture", "--replace-text-fixture"]
+        app.launch()
+        let row = app.cells.containing(.staticText, identifier: "Text example").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.buttons["book.resources"].tap()
+        app.buttons["Replace text"].tap()
+        let check = app.buttons["import.check"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        XCTAssertTrue(check.isEnabled, "The fixture stands in for the chosen TXT")
+        check.tap()
+        let commit = app.buttons["import.commit"]
+        XCTAssertTrue(commit.waitForExistence(timeout: 10))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: commit)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        // The review step ends below the fold; a tap on the button's centre must land on it.
+        for _ in 0..<6 where commit.frame.maxY > app.frame.maxY - 8 { app.swipeUp() }
+        commit.tap()
+        let confirm = app.buttons["Replace and save"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Book updated"].waitForExistence(timeout: 15),
+                      "The wizard confirms the update instead of returning to step 1")
+        app.buttons["Done"].tap()
+        let badge = row.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'library.vocabulary.'")).firstMatch
+        let recounted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'New unique word forms: 7'"), object: badge)
+        XCTAssertEqual(XCTWaiter.wait(for: [recounted], timeout: 10), .completed,
+                       "The shelf counts the seven words of the replacement text, not the eleven of the old one")
+        row.buttons["book.resources"].tap()
+        app.buttons["Book files"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'transcript.txt'")).firstMatch.waitForExistence(timeout: 5),
+                      "The book now has the replacement text, stored under the service's name")
+    }
+
     @MainActor func testUsedUpOwnBooksExplainTheLimitBeforeFilesAreChosen() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--book-limit-fixture"]
