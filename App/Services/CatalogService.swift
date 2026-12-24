@@ -68,7 +68,12 @@ extension Error {
     }
     var pending: [String: Pending] = [:]
     var loading = false
-    var downloading: Set<String> = []
+    enum DownloadStage { case downloading, importing }
+    /// The books on their way to the library, by ID, whichever screen asked for them. The model owns a download, not the
+    /// screen: another tab or a closed screen does not stop it.
+    private(set) var downloads: [String: DownloadStage] = [:]
+    /// Why the last download of a book failed, by its ID.
+    private(set) var downloadErrors: [String: String] = [:]
     var error: String?
     var legacyError: String?
     /// Set when the account has no free catalog place left; the view shows the limits screen.
@@ -76,10 +81,12 @@ extension Error {
     /// False for guests: they see the free shelf only, and the catalog is not requested.
     /// Starts false so a guest never sees the catalog shelves flash before the first reload.
     private(set) var hasCatalogAccess = false
+    private var transfers: [String: Task<PersistentIdentifier?, any Error>] = [:]
     private var automatic: Set<String> = []
     private var polling = false
     private let service = CloudAlignmentService()
     private let legacy = BuiltinLibraryService()
+    private let fetchPrepared: @Sendable (LibraryBook) async throws -> URL
     private let browser: any CatalogBrowsing
     private let cache: CatalogCache
     private let directory: URL
@@ -91,7 +98,9 @@ extension Error {
 
     init(browser: (any CatalogBrowsing)? = nil, cache: CatalogCache = CatalogCache(),
          directory: URL = CloudAlignmentFiles.root, now: @escaping @Sendable () -> Date = { Date() },
+         fetchPrepared: (@Sendable (LibraryBook) async throws -> URL)? = nil,
          catalogAccess: @escaping @MainActor @Sendable () async -> Bool = { await AccountModel.shared.hasCatalogAccess() }) {
+        self.fetchPrepared = fetchPrepared ?? { [legacy] in try await legacy.download($0) }
         self.browser = browser ?? CatalogBrowser(service: service, library: legacy)
         self.cache = cache; self.directory = directory; self.now = now
         #if DEBUG
@@ -154,7 +163,7 @@ extension Error {
             display()
             return true
         } catch where error.isCancellation { return false }
-        catch { if !Task.isCancelled { self.error = error.localizedDescription }; return false }
+        catch { if !Task.isCancelled { self.error = error.interfaceText }; return false }
     }
     private func refreshReady(force: Bool, at date: Date) async -> Bool {
         guard force || !CatalogSnapshot.isFresh(snapshot.readyDate, at: date) else { return false }
@@ -166,10 +175,10 @@ extension Error {
             books = ready.map(CatalogBook.ready) + (hasCatalogAccess ? books.filter { $0.prepared == nil } : [])
             return true
         } catch where error.isCancellation { return false }
-        catch { if !Task.isCancelled { legacyError = error.localizedDescription }; return false }
+        catch { if !Task.isCancelled { legacyError = error.interfaceText }; return false }
     }
     func start(_ book: CatalogBook) async {
-        guard !downloading.contains(book.id) else { return }
+        guard downloads[book.id] == nil else { return }
         error = nil
         do {
             let job = try await service.importCatalogBook(book.id)
@@ -178,7 +187,7 @@ extension Error {
             automatic.insert(book.id)
         } catch where error.isCancellation {
         } catch let limit as LibraryLimit { self.limit = limit
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.interfaceText }
     }
     func suspendAutomaticDownloads() { automatic.removeAll() }
     func poll(context: ModelContext) async {
@@ -197,25 +206,45 @@ extension Error {
                 if !value.job.terminal { value.job = try await service.status(value.job.id); pending[id] = value; try save() }
                 if value.job.succeeded, automatic.contains(id) { await download(value.book, context: context) }
             } catch where error.isCancellation { return }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = error.interfaceText }
         }
     }
-    func download(_ book: CatalogBook, context: ModelContext) async {
-        guard !downloading.contains(book.id) else { return }
-        downloading.insert(book.id); error = nil
-        defer { downloading.remove(book.id); automatic.remove(book.id) }
+    /// Brings the book into the library; returns it, or `nil` when the download failed, was cancelled or already goes on.
+    @discardableResult func download(_ book: CatalogBook, context: ModelContext) async -> LearningItem? {
+        let id = book.id
+        guard downloads[id] == nil else { return nil }
+        downloads[id] = .downloading; downloadErrors[id] = nil; error = nil
+        let transfer = Task { try await self.transfer(book, context: context) }
+        transfers[id] = transfer
+        defer { downloads[id] = nil; transfers[id] = nil; automatic.remove(id) }
         do {
-            let url: URL
-            if let prepared = book.prepared { url = try await legacy.download(prepared) }
-            else {
-                guard let job = pending[book.id]?.job, job.succeeded else { return }
-                url = try await service.download(job.id)
-            }
-            defer { try? FileManager.default.removeItem(at: url) }
-            _ = try await CatalogImporter.commit(url, book: book, context: context)
-        } catch where error.isCancellation { }
-        catch let limit as LibraryLimit { self.limit = limit }
-        catch { self.error = error.localizedDescription }
+            // An automatic download stops with the poll that started it, when the app leaves the foreground.
+            let item = try await withTaskCancellationHandler { try await transfer.value } onCancel: { transfer.cancel() }
+            return item.flatMap { context.model(for: $0) as? LearningItem }
+        } catch where error.isCancellation { return nil }
+        catch let limit as LibraryLimit { self.limit = limit; return nil }
+        catch {
+            downloadErrors[id] = error.interfaceText
+            // Nobody has the page of this book open.
+            if automatic.contains(id) { self.error = error.interfaceText }
+            return nil
+        }
+    }
+    /// Stops a download; a book that is already being added to the library gets there.
+    func cancelDownload(_ id: String) {
+        if downloads[id] == .downloading { transfers[id]?.cancel() }
+    }
+    private func transfer(_ book: CatalogBook, context: ModelContext) async throws -> PersistentIdentifier? {
+        let url: URL
+        if let prepared = book.prepared { url = try await fetchPrepared(prepared) }
+        else {
+            guard let job = pending[book.id]?.job, job.succeeded else { return nil }
+            url = try await service.download(job.id)
+        }
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Task.checkCancellation()
+        downloads[book.id] = .importing
+        return try await CatalogImporter.commit(url, book: book, context: context).persistentModelID
     }
 }
 

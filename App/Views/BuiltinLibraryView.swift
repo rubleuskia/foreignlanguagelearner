@@ -2,13 +2,13 @@ import SwiftUI
 import SwiftData
 
 struct BuiltinLibraryView: View {
-    private enum Activity: Equatable { case downloading, importing }
     @Environment(\.modelContext) private var context
     @Query private var items: [LearningItem]
     @State private var service = BuiltinLibraryService()
     @State private var books: [LibraryBook] = []
-    @State private var selected: LibraryBook?
-    @State private var activity: Activity = .downloading
+    /// Shared with the catalog, so a download goes on in another tab and both screens show it.
+    @State private var model = CatalogModel.shared
+    @State private var onScreen = false
     @State private var loading = false
     @State private var error: String?
     @State private var openingBook: LearningItem?
@@ -18,6 +18,8 @@ struct BuiltinLibraryView: View {
     private var ordered: [LibraryBook] {
         books.filter { $0.id == featuredBookID } + books.filter { $0.id != featuredBookID }
     }
+    /// One book at a time, as the finished one opens its reader.
+    private var downloading: Bool { books.contains { model.downloads[$0.id] != nil } }
     var body: some View {
         List {
             if loading { ProgressView("Loading catalog…").frame(maxWidth: .infinity) }
@@ -50,15 +52,19 @@ struct BuiltinLibraryView: View {
                             Button("Open book") { openingBook = existing }
                                 .buttonStyle(.borderless)
                                 .accessibilityIdentifier("builtin.open.\(book.id)")
-                        } else if selected?.id == book.id {
-                            ProgressView(AppLanguage.text(activity == .downloading ? "Downloading and verifying…" : "Adding to library…"))
-                            if activity == .downloading {
-                                Button("Cancel", role: .cancel) { selected = nil }.buttonStyle(.borderless)
+                        } else if let stage = model.downloads[book.id] {
+                            ProgressView(AppLanguage.text(stage == .downloading ? "Downloading and verifying…" : "Adding to library…"))
+                            if stage == .downloading {
+                                Button("Cancel", role: .cancel) { model.cancelDownload(book.id) }.buttonStyle(.borderless)
                             }
                         } else {
-                            Button("Download", systemImage: "arrow.down.circle") { selected = book }
+                            // Beside the button that was pressed: the top of the list may be out of sight.
+                            if let error = model.downloadErrors[book.id] {
+                                Text(error).font(.caption).foregroundStyle(.red).accessibilityIdentifier("builtin.error.\(book.id)")
+                            }
+                            Button("Download", systemImage: "arrow.down.circle") { download(book) }
                                 .buttonStyle(.borderless)
-                                .disabled(selected != nil)
+                                .disabled(downloading)
                                 .accessibilityIdentifier("builtin.download.\(book.id)")
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -71,26 +77,18 @@ struct BuiltinLibraryView: View {
         .navigationDestination(item: $openingReader) { BookReadingView(item: $0) }
         .interfaceTitle("Built-in library")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await reload() } }.disabled(loading || selected != nil) }
+        .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await reload() } }.disabled(loading || downloading) }
         .task { await reload() }
-        .task(id: selected?.id) {
-            guard let book = selected else { return }
-            error = nil; activity = .downloading
-            do {
-                let url = try await service.download(book)
-                defer { try? FileManager.default.removeItem(at: url) }
-                guard !Task.isCancelled else { return }
-                // The free book goes straight into the library, as the catalog does: the wizard is for the learner's own files.
-                activity = .importing
-                let item = try await CatalogImporter.commit(url, book: .ready(book), context: context)
-                selected = nil
-                openingReader = item
-            } catch is CancellationError { }
-            catch {
-                if !Task.isCancelled { self.error = error.localizedDescription; selected = nil }
-            }
+        .announcesError(books.lazy.compactMap { model.downloadErrors[$0.id] }.first)
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
+    }
+    /// The free book goes straight into the library, as the catalog does: the wizard is for the learner's own files. The
+    /// reader opens only over this screen; elsewhere the learner is busy with something else.
+    private func download(_ book: LibraryBook) {
+        Task {
+            if let item = await model.download(.ready(book), context: context), onScreen { openingReader = item }
         }
-        .onDisappear { if activity == .downloading { selected = nil } }
     }
     private func reload() async {
         loading = true; error = nil
@@ -99,7 +97,7 @@ struct BuiltinLibraryView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--uitesting"),
                ProcessInfo.processInfo.arguments.contains("--builtin-library-fixture") {
-                items.first?.builtinLibraryID = "lalka"
+                if !items.contains(where: { $0.builtinLibraryID == "lalka" }) { items.first?.builtinLibraryID = "lalka" }
                 books = [.init(id: "lalka", title: "Lalka", language: "pl", bytes: 600_000_000, sha256: "fixture"),
                          .init(id: "carroll-alicja-w-krainie-czarow", title: "Alicja w Krainie Czarów", language: "pl", bytes: 90_000_000, sha256: "fixture"),
                          .init(id: GuidedTour.bookID, title: "Mały Książę", language: "pl", bytes: 60_000_000, sha256: "fixture")]
@@ -109,7 +107,7 @@ struct BuiltinLibraryView: View {
             books = try await service.books().books
             try await BuiltinLibraryIdentity.reconcile(books: books, items: items, context: context)
         }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = error.interfaceText }
     }
     private func metadata(_ book: LibraryBook) -> String {
         var values = [SourceLanguage.name(for: book.language)]
