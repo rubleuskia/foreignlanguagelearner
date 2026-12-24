@@ -116,9 +116,9 @@ interface LibraryBackupService {
 /**
  * The data-layer half of `LibraryBackupService.swift`: reads the records, files and preferences the `core` service
  * fingerprints, matches and plans with, and applies a restore plan in one Room transaction followed by the
- * preference writes. The interface language and "Enable cloud analysis" travel with the backup but live in the
- * device settings; the word explanations are the records of the cache file (`WordExplanationCache.defaultFile`),
- * which the restore replaces as a whole.
+ * preference writes. The interface language travels with the backup but lives in the device settings; the consent to
+ * cloud analysis does not travel. The word explanations are the records of the cache file
+ * (`WordExplanationCache.defaultFile`), which the restore replaces as a whole.
  */
 class ProfileLibraryBackupService(
     private val database: ProfileDatabase,

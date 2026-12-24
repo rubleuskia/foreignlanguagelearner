@@ -21,7 +21,7 @@
 | 6 Раунды повторения и аудирование | готово 2026-12-23: `data/learning` (`LearningSessionStore` поверх `core`: пул, чекпоинт под ключами iOS, ответ и событие активности в одной транзакции Room, Undo 3 с; `ListeningSessionStore`, `PracticeSettings`), экраны `RoundStartSheet`, `LearningSessionScreen` (свайпы 30/80 dp и 1,5×, подсказка на первых трёх, перехват «Назад»), `ListeningPracticeScreen`, секция интервалов в настройках; `ListeningChoicesGateway` подключён к `AccountTranslationClient.listeningChoices` через `AccountListeningChoicesGateway` с той же гейт-логикой, что у шлюзов словаря, 2026-12-23 | см. записи в CHANGELOG за 2026-12-23 |
 | 11 Онбординг и планшеты | готово 2026-12-23: четыре подсказки и тур с ключами iOS (`ui/onboarding`, `ui/tour`, реестр якорей по `testTag`), «Быстрое руководство», «Показывать подсказки», «Сбросить подсказки» в настройках; двухколоночная библиотека и плеер сбоку в ридере от 800 dp; переключатель «Различать без цвета»; подсказка практики показана наверху `RoundStartSheet` (как в iOS, когда у языка есть фразы) 2026-12-23 | см. записи в CHANGELOG за 2026-12-23 |
 | 12 Релиз | механика готова 2026-12-23: `publish-android.yml` (ручной запуск: версия, versionCode, трек, статус релиза; CI → `bundleRelease` с upload-ключом из окружения `google-play` → internal testing через `r0adkll/upload-google-play` с `mapping.txt` → артефакт на 30 дней), signing config с fallback на debug-ключ, бандл без языковых сплитов, `docs/RELEASING.md` (Android), чеклист «Google Play», `knowledgebase/PROJECT.md`, `docs/THIRD_PARTY_NOTICES.md` (AppAuth и Vico не используются). Остались действия владельца: приложение в Play Console, Play App Signing и upload-ключ, секреты в GitHub, сервисный аккаунт, первый черновой релиз, листинг, Data safety, рейтинг, ссылка на удаление аккаунта, targetSdk 36 | см. запись в CHANGELOG за 2026-12-23 |
-| 10 YouTube | готово 2026-12-23: `data/youtube` (модель и проверка, allowlist, миниатюры, добавление и замена субтитров), экраны импорта и ридера с `WebView` + `addJavascriptInterface`, share-intent, copy-task для `Shared/YouTubeCapture.js`, Node-тест страницы плеера; пункт меню «Видео YouTube» в библиотеке и диспетчеризация `Route.reader(item)` → `Route.YouTubeReader` / `Route.Reader` добавлены 2026-12-23, док YouTube-ридера работает через общий `ReaderDictionaryActions` | см. записи в CHANGELOG за 2026-12-23 |
+| 10 YouTube | импорт убран 2026-12-24 (PR 204), остался ридер сохранённых видео; было готово 2026-12-23: `data/youtube` (модель и проверка, allowlist, миниатюры, добавление и замена субтитров), экраны импорта и ридера с `WebView` + `addJavascriptInterface`, share-intent, copy-task для `Shared/YouTubeCapture.js`, Node-тест страницы плеера; пункт меню «Видео YouTube» в библиотеке и диспетчеризация `Route.reader(item)` → `Route.YouTubeReader` / `Route.Reader` добавлены 2026-12-23, док YouTube-ридера работает через общий `ReaderDictionaryActions` | см. записи в CHANGELOG за 2026-12-23 |
 
 ## 1. Цель и критерий «полной копии»
 
@@ -240,6 +240,8 @@ ML Kit тянет Google Play Services; на устройствах без ни�
 
 ### 4.2 YouTube: share-intent вместо Share Extension
 
+> **Импорт YouTube убран 2026-12-24** (PR 204, [решение](../knowledgebase/decisions/2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md)): остался только ридер сохранённых видео. Ниже исторический план.
+
 Android не умеет запускать JS в странице Chrome из расширения. Через «Поделиться» из любого браузера приложение
 получает только URL, поэтому share-intent ведёт в тот же встроенный браузер захвата, что и вставка ссылки. Это ровно
 путь «Personal Team Debug» на iOS (`docs/YOUTUBE_IMPORT.md`). Папка-инбокс App Group не нужна. Сам захват
@@ -375,6 +377,8 @@ Material 3 вместо стекла iOS 26 и capsule-кнопок; sheet-ы �
 - Отчёт о рассинхроне: снимок момента (±3 реплики, 40 слов), sheet, `POST /v1/sync-reports` — `SyncReportTests`.
 
 ### Фаза 10 — YouTube (1,5 недели)
+
+> **Импорт YouTube убран 2026-12-24** (PR 204, [решение](../knowledgebase/decisions/2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md)): остался только ридер сохранённых видео. Ниже исторический план.
 
 - Импорт: `WebView` на `m.youtube.com` с allowlist `youtube.com`, `*.youtube.com`, `consent.google.com`, инъекция `Shared/YouTubeCapture.js` (общий файл через Gradle copy-task), «Получить субтитры», проверка полезной нагрузки (`YouTubeImport.validated`), миниатюра с `i.ytimg.com`, замена субтитров — `YouTubeImportTests` и порт `Tests/YouTubePlayback.test.cjs` через Node в CI.
 - Ридер: iframe API в `WebView` с `addJavascriptInterface` вместо `webkit.messageHandlers`, позиция каждые 200 мс, автоплей со сохранённой позиции, подсказка о блокировке автоплея.

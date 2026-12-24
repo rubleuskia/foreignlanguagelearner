@@ -93,7 +93,7 @@ trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHA
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
 gives 1000 model requests a month.
 Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
-paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
+paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
 removed before release without ever being deployed.
 In-app alignment UI and real release acceptance remain future work.
@@ -106,7 +106,7 @@ Learners can use the app as a guest or sign in with Google or, on iOS, Apple (Se
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
 Signing out shows guest data; account data stays on the device. Guest data can move into a new account once per
 device after confirmation. The identity is verified on the device only; there is no server account or sync
-for these profiles yet, and Sign in with Apple is future work. "Delete account" removes the sign-in, the
+for these profiles yet. "Delete account" removes the sign-in, the
 person's server data (`DELETE /v1/me`) and the local profile. See [accounts](../docs/ACCOUNTS.md).
 
 ## Supported source-language workflow
@@ -191,7 +191,7 @@ The private audio pilot is Polish-only with a 300-second limit. Three native Far
 and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
 and the immutable worker image remain available. The app's Google and Apple sign-in goes through the operator Cognito pool; an account in the `operator`
 group sees the whole built-in library, with automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
-alignment workflow above requires its next operator release. Sign in with Apple and broader public alignment deployments remain pending.
+alignment workflow above requires its next operator release. Broader public alignment deployments remain pending, and Sign in with Apple works once the provider is configured in the pool.
 See [the operator guide](../docs/OPERATOR_CLOUD.md). Everything still needed for the first App Store
 publication is tracked in [the production checklist](../docs/PRODUCTION_CHECKLIST.md).
 
