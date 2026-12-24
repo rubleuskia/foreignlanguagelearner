@@ -6,10 +6,12 @@ struct YouTubeReaderView: View {
     let videoID: String
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var playback = YouTubePlayback()
     @State private var following = true
     @State private var followGeneration = 0
     @State private var selection = ReaderSelectionModel()
+    @State private var videoWidth: CGFloat = 0
 
     init(item: LearningItem, videoID: String) {
         self.item = item
@@ -20,15 +22,23 @@ struct YouTubeReaderView: View {
 
     var body: some View {
         let document = TranscriptDocument(segments: item.segments)
-        VStack(spacing: 0) {
-            YouTubePlayerView(videoID: videoID, start: item.lastPosition, playback: playback)
-                .frame(height: 220)
-                .accessibilityIdentifier("youtube.player")
-            if let error = playback.error { Text(AppLanguage.text(error)).font(.caption).foregroundStyle(.red).padding() }
-            if playback.autoplayBlocked {
-                Text("Tap Play in the video to continue from your saved position.")
-                    .font(.caption).foregroundStyle(.secondary).padding()
+        // On a phone on its side the video above the text would leave the text two lines and the selection dock none.
+        // The same views change places, so a rotation does not restart the video.
+        let beside = verticalSizeClass == .compact
+        let layout = beside ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        layout {
+            VStack(spacing: 0) {
+                YouTubePlayerView(videoID: videoID, start: item.lastPosition, playback: playback)
+                    .frame(height: beside ? videoWidth * 9 / 16 : 220)
+                    .accessibilityIdentifier("youtube.player")
+                if let error = playback.error { Text(AppLanguage.text(error)).font(.caption).foregroundStyle(.red).padding() }
+                if playback.autoplayBlocked {
+                    Text("Tap Play in the video to continue from your saved position.")
+                        .font(.caption).foregroundStyle(.secondary).padding()
+                }
             }
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { videoWidth = $0 }
             VocabularyTranscriptView(document: document, language: item.sourceLanguageCode,
                 activeSegment: document.activeSegment(at: playback.position),
                 audioSegment: document.audioSegment(at: playback.position), following: $following,
@@ -38,6 +48,10 @@ struct YouTubeReaderView: View {
                 readingPlace: item.readingPlace,
                 onReadingPlaceChanged: { item.readingPlace = $0 }, selection: selection)
                 .id(item.resourceRevision)
+                .frame(maxWidth: .infinity)
+                .safeAreaInset(edge: .bottom) {
+                    Color.clear.frame(height: 0).readerSelectionDock(selection, makePreview: preview(for:))
+                }
         }
         .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -47,9 +61,6 @@ struct YouTubeReaderView: View {
             YouTubeResourceMenu(item: item, beforeUpdate: { save(); playback.pause() })
         }
         .readingActivity(language: item.sourceLanguageCode, isPlaying: { playback.isPlaying })
-        .safeAreaInset(edge: .bottom) {
-            Color.clear.frame(height: 0).readerSelectionDock(selection, makePreview: preview(for:))
-        }
         .onChange(of: playback.isPlaying) { _, playing in
             if playing { item.lastPlayedAt = .now; try? context.save() }
         }

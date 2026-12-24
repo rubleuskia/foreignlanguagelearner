@@ -69,6 +69,16 @@ import SwiftData
             item.segments = [.init(start: 0, end: 20, text: "Kot i kot.")]
             item.parts = [.init(start: 0, end: 20)]
         }
+        if ProcessInfo.processInfo.arguments.contains("--youtube-fixture") {
+            item.tracks = []
+            item.lastTrackID = nil
+            item.mediaKind = "youtube"
+            item.youtubeVideoID = "jNQXAC9IVRw"
+            item.duration = 20
+            item.segments = (0..<10).map {
+                .init(start: Double($0) * 2, end: Double($0 + 1) * 2, text: "Kot i pies czytają książkę przy oknie.")
+            }
+        }
         item.readingVocabularyMigrationVersion = 1
         context.insert(item)
         if ProcessInfo.processInfo.arguments.contains("--audio-boundary-fixture") {
