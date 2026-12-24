@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.learning.NextReview
+import com.rubleuskia.foreignlanguagelearner.reader.WholeWordsText
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.shortDuration
 
 /** The result in one sentence, when to come back, then what to return to and what moved up (`completionView`). */
@@ -82,9 +83,9 @@ fun LearningCompletionActions(summary: CompletionSummary, actions: LearningSessi
             onClick = actions.startMore,
             enabled = summary.canStartMore,
             modifier = Modifier.weight(1f).testTag("learn.more"),
-        ) { Text(stringResource(R.string.n_5_more_phrases)) }
+        ) { WholeWordsText(stringResource(R.string.n_5_more_phrases)) }
         Button(onClick = actions.close, modifier = Modifier.weight(1f).testTag("learn.finish")) {
-            Text(stringResource(R.string.done))
+            WholeWordsText(stringResource(R.string.done))
         }
     }
 }

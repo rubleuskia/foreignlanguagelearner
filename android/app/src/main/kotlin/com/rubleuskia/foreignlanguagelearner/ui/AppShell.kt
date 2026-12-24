@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -289,7 +288,9 @@ fun AppShell() {
                 // The wizard draws its own bar: Cancel, Back and Done belong to its steps.
                 if (!inWizard) {
                     TopAppBar(
-                        title = { Text(stringResource(chrome.title), style = MaterialTheme.typography.titleLarge) },
+                        title = {
+                            FittingText(stringResource(chrome.title), style = MaterialTheme.typography.titleLarge)
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.background,
                         ),

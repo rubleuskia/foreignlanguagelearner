@@ -10,16 +10,18 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewAction
+import com.rubleuskia.foreignlanguagelearner.reader.WholeWordsText
 
 /**
  * Equal-weight answers whose sides match the swipe directions: left is Wrong, right is Right. The screen keeps
@@ -36,17 +38,17 @@ fun LearningBottomActions(state: LearningSessionUiState, actions: LearningSessio
                 OutlinedButton(
                     onClick = { actions.previewAction(LearningPreviewAction.MARK_AS_KNOWN) },
                     modifier = Modifier.weight(1f).testTag("learn.preview-known"),
-                ) { Text(stringResource(R.string.i_know_it)) }
+                ) { WholeWordsText(stringResource(R.string.i_know_it)) }
                 Button(
                     onClick = { actions.previewAction(LearningPreviewAction.START_LEARNING) },
                     modifier = Modifier.weight(1f).testTag("learn.preview-learn"),
-                ) { Text(stringResource(R.string.learn)) }
+                ) { WholeWordsText(stringResource(R.string.learn)) }
             }
             !state.revealed -> Button(
                 onClick = actions.reveal,
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("learn.check"),
             ) {
-                Text(stringResource(R.string.check), fontWeight = FontWeight.SemiBold)
+                WholeWordsText(stringResource(R.string.check), style = semiBold())
             }
             else -> {
                 AnswerButton(
@@ -71,6 +73,9 @@ private fun AnswerButton(title: String, positive: Boolean, tag: String, modifier
     val tint = if (positive) AnswerColors.positive else AnswerColors.negative
     OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 56.dp).testTag(tag)) {
         Icon(if (positive) Icons.Filled.Check else Icons.Filled.Close, contentDescription = null, tint = tint)
-        Text(title, color = tint, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+        WholeWordsText(title, Modifier.padding(start = 6.dp), style = semiBold(), color = tint)
     }
 }
+
+@Composable
+private fun semiBold(): TextStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold)

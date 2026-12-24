@@ -14,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityReportRequest
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivitySnapshot
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityWord
+import com.rubleuskia.foreignlanguagelearner.ui.assertNoBrokenWords
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Rule
 import org.junit.Test
@@ -129,5 +130,21 @@ class ActivityScreenTest {
         compose.onNodeWithText("Reading and audio").assertExists()
         compose.onNodeWithText("Reached level 4").assertExists()
         compose.onNodeWithTag("activity.metric.time", useUnmergedTree = true).assertTextEquals("1 h 32 min")
+    }
+
+    /** R3-AND2-07, R3-AND2-11: the date of the update is no column of letters, and no title loses its last one. */
+    @Test
+    @Config(qualifiers = "ru-w411dp-h891dp", fontScale = 2f)
+    fun noWordIsBrokenAtTheLargestFont() {
+        render(sample())
+        compose.onNodeWithTag("activity.updated").assertExists()
+        compose.assertNoBrokenWords()
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w411dp-h891dp", fontScale = 1.8f)
+    fun noWordIsBrokenAtALargeFont() {
+        render(sample())
+        compose.assertNoBrokenWords()
     }
 }
