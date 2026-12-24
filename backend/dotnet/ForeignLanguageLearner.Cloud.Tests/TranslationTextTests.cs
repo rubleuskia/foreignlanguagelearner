@@ -14,8 +14,8 @@ public sealed class TranslationTextTests
         var payload = Request();
         var input = JsonSerializer.SerializeToElement(payload);
         TranslationText.ValidateInput("context", input);
-        var provider = TranslationText.ProviderBody("context", input, "gpt-5-mini", 2048, "minimal");
-        Assert.Equal("gpt-5-mini", provider.Model);
+        var provider = TranslationText.ProviderBody("context", input, "gpt-6.1-terra", 2048, "none");
+        Assert.Equal("gpt-6.1-terra", provider.Model);
         Assert.Equal(TranslationPrompts.Context, provider.Instructions);
         Assert.Equal("kot kot pies", JsonSerializer.Deserialize<TranslationInput>(provider.Input)!.SelectedText);
         Assert.False(provider.Store);
@@ -43,7 +43,7 @@ public sealed class TranslationTextTests
             schema_version = 1, phrase = "Mały Książę", dictionary_translation = "Маленький принц", source_language = "pl", target_language = "ru",
         });
         TranslationText.ValidateInput("listening", input);
-        var provider = TranslationText.ProviderBody("listening", input, "gpt-5-mini", 2048, "minimal");
+        var provider = TranslationText.ProviderBody("listening", input, "gpt-6.1-terra", 2048, "none");
         Assert.Equal(TranslationPrompts.Listening, provider.Instructions);
         Assert.Equal("listening_choices", provider.Text.Format.Name);
         TranslationText.ValidateOutput("listening", Choices("Большой принц", "Маленький король", "Большой король", "Маленький герцог"), input);
@@ -63,7 +63,7 @@ public sealed class TranslationTextTests
     {
         var input = JsonSerializer.SerializeToElement(Question());
         TranslationText.ValidateInput("question", input);
-        var provider = TranslationText.ProviderBody("question", input, "gpt-5-nano", 2048, "minimal");
+        var provider = TranslationText.ProviderBody("question", input, "gpt-6-luna", 2048, "none");
         Assert.Equal(TranslationPrompts.Question, provider.Instructions);
         Assert.Equal("sentence_question", provider.Text.Format.Name);
         Assert.Equal("""{"answer":{"type":"string"}}""", JsonSerializer.Serialize(provider.Text.Format.Schema.Properties));
