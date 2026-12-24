@@ -44,11 +44,13 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryFilter
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DueLabel
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.NextReady
+import com.rubleuskia.foreignlanguagelearner.reader.FittingText
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
 import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingTip
 
@@ -216,7 +218,7 @@ private fun LevelSummary(counts: Map<Int, Int>) {
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(
+                FittingText(
                     levelTitle(level),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -242,9 +244,10 @@ private fun DictionaryControlsRow(
     onSearch: (String) -> Unit,
 ) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val search = rememberFieldText(state.search, onSearch)
         OutlinedTextField(
-            value = state.search,
-            onValueChange = onSearch,
+            value = search.text,
+            onValueChange = search::edit,
             singleLine = true,
             placeholder = { Text(stringResource(R.string.phrase_or_translation)) },
             modifier = Modifier.fillMaxWidth().testTag("dictionary.search"),

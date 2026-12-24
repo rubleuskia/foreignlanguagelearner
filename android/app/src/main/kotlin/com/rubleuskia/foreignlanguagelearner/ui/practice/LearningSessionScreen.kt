@@ -38,6 +38,7 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.shortDuration
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingController
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingViewModel
@@ -217,9 +218,10 @@ private fun TranslationEditor(draft: String, state: LearningSessionUiState, acti
             Column {
                 Text(stringResource(R.string.original), style = MaterialTheme.typography.labelMedium)
                 Text(state.current?.text.orEmpty(), modifier = Modifier.padding(bottom = 12.dp))
+                val translation = rememberFieldText(draft, actions.setTranslationDraft)
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = actions.setTranslationDraft,
+                    value = translation.text,
+                    onValueChange = translation::edit,
                     label = { Text(stringResource(R.string.russian_translation)) },
                     modifier = Modifier.fillMaxWidth().testTag("learn.translation-editor"),
                 )

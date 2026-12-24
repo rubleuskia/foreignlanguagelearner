@@ -57,6 +57,7 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslat
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpScreen
 
@@ -299,16 +300,18 @@ private fun InterpretationSection(
     viewModel: DictionaryEntryViewModel,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val sense = rememberFieldText(state.senseDraft ?: entry.selectedSenseText.orEmpty(), viewModel::setSenseDraft)
         OutlinedTextField(
-            value = state.senseDraft ?: entry.selectedSenseText.orEmpty(),
-            onValueChange = viewModel::setSenseDraft,
+            value = sense.text,
+            onValueChange = sense::edit,
             label = { Text(stringResource(R.string.preferred_meaning)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("dictionary.meaning-editor"),
         )
+        val note = rememberFieldText(state.noteDraft ?: entry.userNote.orEmpty(), viewModel::setNoteDraft)
         OutlinedTextField(
-            value = state.noteDraft ?: entry.userNote.orEmpty(),
-            onValueChange = viewModel::setNoteDraft,
+            value = note.text,
+            onValueChange = note::edit,
             label = { Text(stringResource(R.string.add_a_note)) },
             modifier = Modifier.fillMaxWidth().testTag("dictionary.note-editor"),
         )

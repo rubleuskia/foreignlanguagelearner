@@ -520,6 +520,6 @@ internal fun FollowAudioButton(visible: Boolean, onClick: () -> Unit, modifier: 
     ) {
         Icon(Icons.Filled.VerticalAlignBottom, contentDescription = null)
         Spacer(Modifier.padding(horizontal = 4.dp))
-        Text(stringResource(R.string.reader_follow_audio), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FittingText(stringResource(R.string.reader_follow_audio))
     }
 }

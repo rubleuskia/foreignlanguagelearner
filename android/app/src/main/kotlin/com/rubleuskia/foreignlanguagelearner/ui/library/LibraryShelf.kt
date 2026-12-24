@@ -58,6 +58,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.book.BookResourceMenu
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import java.io.File
 
 /** The shelf of `BookLibraryShelfContent`: search, filter, "Continue reading", the list with swipe to delete. */
@@ -77,9 +78,10 @@ fun LibraryShelf(
     ) {
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
+                val search = rememberFieldText(state.search, viewModel::setSearch)
                 OutlinedTextField(
-                    value = state.search,
-                    onValueChange = viewModel::setSearch,
+                    value = search.text,
+                    onValueChange = search::edit,
                     placeholder = { Text(stringResource(R.string.search_library)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     singleLine = true,

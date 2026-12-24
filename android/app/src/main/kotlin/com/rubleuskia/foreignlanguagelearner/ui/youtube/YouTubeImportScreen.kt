@@ -44,6 +44,7 @@ import com.rubleuskia.foreignlanguagelearner.data.youtube.YouTubeBrowserPolicy
 import com.rubleuskia.foreignlanguagelearner.data.youtube.YouTubeImport
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 
 /** `YouTubeImportView`: the link form, the capture browser with "Get subtitles", the review and the save. */
 @Composable
@@ -75,9 +76,10 @@ private fun LinkSection(state: YouTubeImportUiState, viewModel: YouTubeImportVie
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.youtube_video), style = MaterialTheme.typography.titleMedium)
+        val link = rememberFieldText(state.link, viewModel::setLink)
         OutlinedTextField(
-            value = state.link,
-            onValueChange = viewModel::setLink,
+            value = link.text,
+            onValueChange = link::edit,
             label = { Text(stringResource(R.string.paste_youtube_link)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),

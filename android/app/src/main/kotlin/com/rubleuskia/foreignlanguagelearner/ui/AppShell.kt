@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -42,6 +43,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
+import com.rubleuskia.foreignlanguagelearner.reader.FittingText
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountHost
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountScreen
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
@@ -231,6 +233,10 @@ private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenCh
     else -> ScreenChrome(screenTitles.entries.firstOrNull { destination.hasRoute(it.key) }?.value ?: R.string.book)
 }
 
+/** A shared video takes the place of the one an open import shows: that screen reads its link only once. */
+internal fun NavController.openYouTubeImport(url: String) =
+    navigate(Route.YouTubeImport(url = url)) { popUpTo<Route.YouTubeImport> { inclusive = true } }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell() {
@@ -261,7 +267,7 @@ fun AppShell() {
     LaunchedEffect(incomingLink) {
         val url = incomingLink ?: return@LaunchedEffect
         incomingLinks.clear()
-        navController.navigate(Route.YouTubeImport(url = url)) { launchSingleTop = true }
+        navController.openYouTubeImport(url)
     }
 
     NavigationSuiteScaffold(
@@ -282,7 +288,7 @@ fun AppShell() {
                         }
                     },
                     icon = { Icon(tab.icon, contentDescription = null) },
-                    label = { Text(stringResource(tab.title)) },
+                    label = { FittingText(stringResource(tab.title)) },
                     modifier = Modifier.testTag("tab.${tab.name.lowercase()}"),
                 )
             }
