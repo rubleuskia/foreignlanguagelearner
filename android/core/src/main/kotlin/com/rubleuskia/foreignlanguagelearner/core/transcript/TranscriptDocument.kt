@@ -44,6 +44,13 @@ class TranscriptDocument(
 
     /** Last-started segment wins for overlapping subtitles; gaps have no highlight. */
     fun activeSegment(time: Double): Int? {
+        val index = startedSegment(time) ?: return null
+        val end = segments[index].end ?: return null
+        return if (time < end) index else null
+    }
+
+    /** The segment that started last by [time], also in the pause after it; `null` before the first one and for untimed text. */
+    fun startedSegment(time: Double): Int? {
         var low = 0
         var high = segments.size
         while (low < high) {
@@ -51,9 +58,7 @@ class TranscriptDocument(
             val start = segments[middle].start ?: return null
             if (start <= time) low = middle + 1 else high = middle
         }
-        if (low == 0) return null
-        val end = segments[low - 1].end ?: return null
-        return if (time < end) low - 1 else null
+        return if (low == 0) null else low - 1
     }
 
     private companion object {

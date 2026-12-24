@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.reader
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -14,11 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -36,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -75,7 +80,9 @@ class TranscriptGestureHost(
  * Taps, long presses and the two selection handles over a transcript (the overlay part of
  * `BookSelectionController`). A tap selects a word; a tap on a neighbouring word extends the phrase;
  * a long press of 0.45 s starts a selection; handles drag to word edges, and holding one at the left
- * or right edge for 0.55 s turns the page. Margins, line ends and blank lines select nothing.
+ * or right edge for 0.55 s turns the page. Margins, line ends and blank lines select nothing. While the host's
+ * dock covers the last [coveredBottom] of the layer, the text moves up just enough to keep the selected lines and
+ * the end handle above it.
  */
 @Composable
 internal fun TranscriptGestureLayer(
@@ -83,6 +90,7 @@ internal fun TranscriptGestureLayer(
     host: TranscriptGestureHost,
     colors: ReaderColors,
     modifier: Modifier = Modifier,
+    coveredBottom: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -149,10 +157,13 @@ internal fun TranscriptGestureLayer(
     val configuration = LocalViewConfiguration.current
     val readerConfiguration = remember(configuration) { ReaderViewConfiguration(configuration) }
     val gate = host.allowManualTurn
+    val lift = selectionLift(controller, host, boxCoordinates, boxSize, coveredBottom)
     CompositionLocalProvider(LocalViewConfiguration provides readerConfiguration) {
         Box(
             modifier
                 .fillMaxSize()
+                .clipToBounds()
+                .offset { IntOffset(0, -lift.value.roundToInt()) }
                 .onGloballyPositioned {
                     boxCoordinates = it
                     boxSize = it.size.toSize()
@@ -175,6 +186,56 @@ internal fun TranscriptGestureLayer(
         }
     }
 }
+
+/** How far the text moves up so that a dock over the last [coveredBottom] leaves the selected lines visible. */
+@Composable
+private fun selectionLift(
+    controller: TranscriptSelectionController,
+    host: TranscriptGestureHost,
+    box: LayoutCoordinates?,
+    size: Size,
+    coveredBottom: Dp,
+): State<Float> {
+    val density = LocalDensity.current
+    val covered = with(density) { coveredBottom.toPx() }.coerceAtLeast(0f)
+    val handleRoom = with(density) { HANDLE_ROOM.toPx() }
+    val range = controller.range
+    val geometry = host.geometry()
+    var target by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(range, geometry, size, covered, controller.isDragging) {
+        // The text does not move under a finger that is dragging a handle.
+        if (controller.isDragging) return@LaunchedEffect
+        val lines = if (range == null || covered == 0f) null else selectedLines(host, box, range)
+        target = lines?.let { (top, bottom) ->
+            (bottom + handleRoom - (size.height - covered)).coerceIn(0f, top.coerceIn(0f, covered))
+        } ?: 0f
+    }
+    return animateFloatAsState(target, label = "selection lift")
+}
+
+/** The top of the first selected line and the bottom of the last one, in the layer's coordinates. */
+private fun selectedLines(host: TranscriptGestureHost, box: LayoutCoordinates?, range: Utf16Range): Pair<Float, Float>? {
+    val geometry = host.geometry() ?: return null
+    val visible = host.visibleRange() ?: return null
+    if (box == null || !box.isAttached || geometry.blocks.any { !it.coordinates.isAttached }) return null
+    fun caret(value: Int): Pair<Float, Float> {
+        val block = geometry.blockFor(value.coerceIn(visible.location, visible.end))
+        val rect = block.layout.getCursorRect((value - block.base).coerceIn(0, block.length))
+        val top = box.localPositionOf(block.coordinates, Offset(rect.left, rect.top)).y
+        return top to top + rect.height
+    }
+    return caret(range.location).first to caret(range.end).second
+}
+
+/** Drops the selection when the host raises its clear generation, not when the transcript is merely built again. */
+@Composable
+internal fun ClearSelectionEffect(controller: TranscriptSelectionController, generation: Int) {
+    val opened = remember(controller) { generation }
+    LaunchedEffect(controller, generation) { if (generation != opened) controller.clear(report = false) }
+}
+
+/** The knob of the end handle hangs this far below the selected line. */
+private val HANDLE_ROOM = 20.dp
 
 /** The current handle origins, read by the gate outside composition. */
 private class HandleOrigins {

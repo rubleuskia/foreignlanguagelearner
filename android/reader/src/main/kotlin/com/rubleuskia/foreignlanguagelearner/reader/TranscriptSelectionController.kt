@@ -16,10 +16,11 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
  * The selection of one chapter across its pages (`BookSelectionController` on iOS). Selecting is
  * separate from acting: a tap selects a word, taps on neighbouring words or the handles shape a
  * phrase, and the reader's dock offers the actions. The controller owns the rules and the reported
- * range; the gesture layer feeds it words and offsets resolved from the laid-out text.
+ * range; the gesture layer feeds it words and offsets resolved from the laid-out text. A screen that is built
+ * again (a rotation) hands back the selection its dock still shows as [initialSelection].
  */
 @Stable
-class TranscriptSelectionController(text: String, language: String) {
+class TranscriptSelectionController(text: String, language: String, initialSelection: Utf16Range? = null) {
     var text: String = text
     var language: String = language
     var onSelectionChange: (Utf16Range?) -> Unit = {}
@@ -28,11 +29,11 @@ class TranscriptSelectionController(text: String, language: String) {
     /** Called when the reader starts selecting: following the audio stops, as on a manual page turn. */
     var onManualStart: () -> Unit = {}
 
-    private var selection: CrossPageSelection? = null
-    private var reported: Utf16Range? = null
+    private var selection: CrossPageSelection? = initialSelection?.let(::CrossPageSelection)
+    private var reported: Utf16Range? = initialSelection
 
     /** The selected range in chapter offsets, or `null`. */
-    var range: Utf16Range? by mutableStateOf(null)
+    var range: Utf16Range? by mutableStateOf(initialSelection)
         private set
 
     var isDragging: Boolean by mutableStateOf(false)
