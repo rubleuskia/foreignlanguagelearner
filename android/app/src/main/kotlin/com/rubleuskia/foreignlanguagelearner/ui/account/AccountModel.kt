@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.ui.account
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.StringRes
+import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
@@ -47,6 +49,7 @@ fun interface CatalogActivity {
 class AccountModel(
     private val gateway: AccountGateway,
     private val profiles: ProfileScopes,
+    private val screens: ProfileScreens,
     private val transfer: GuestTransfer,
     private val storage: ProfileStorage,
     private val settings: DeviceSettings,
@@ -64,18 +67,26 @@ class AccountModel(
     @Volatile
     private var switchAccountPending = false
 
+    /** The profile is closed for a switch, which opens the next one itself. */
+    @Volatile
+    private var changingProfile = false
+
     val profile: AccountProfile get() = _state.value.profile
 
     /**
      * Opens the stored profile when none is open (process start, first activity): the saved account, else the
-     * account of a kept cloud session, else the guest. Cheap when a profile is already open.
+     * account of a kept cloud session, else the guest. Cheap when a profile is already open. An activity created in the
+     * middle of a switch holds the main thread here and the switch needs that thread to finish, so it does not wait.
      */
     suspend fun restore() {
+        if (changingProfile) return
         switching.withLock {
             if (profiles.activeProfile == null) {
                 val stored = settings.activeProfile.first()
                 val profile = stored ?: credentialsProfile() ?: AccountProfile.guest
                 if (stored == null && !profile.isGuest) settings.setActiveProfile(profile)
+                // No store of a removed account can be open before the first profile.
+                withContext(io) { settings.profilesWithFilesToDelete().forEach { deleteFiles(it) } }
                 profiles.open(profile)
                 _state.update { it.copy(profile = profile) }
             }
@@ -101,7 +112,7 @@ class AccountModel(
     /** Opens the hosted sign-in; returns once the account is open, the transfer question is up or the attempt ended. */
     suspend fun signInNow(context: Context) {
         if (_state.value.busy || refusedWhileCatalogBusy()) return
-        _state.update { it.copy(busy = true, message = null) }
+        _state.update { it.copy(busy = true, message = null, notice = null) }
         try {
             open(gateway.signIn(context))
         } catch (@Suppress("SwallowedException") error: CancellationException) {
@@ -127,7 +138,7 @@ class AccountModel(
             signIn(context)
             return
         }
-        _state.update { it.copy(message = null) }
+        _state.update { it.copy(message = null, notice = null) }
         switchAccountPending = true
         try {
             gateway.signOutOfBrowser(context)
@@ -188,7 +199,7 @@ class AccountModel(
      */
     suspend fun resolveTransferNow(target: AccountProfile, move: Boolean) {
         if (_state.value.busy || target.isGuest || !profile.isGuest) return
-        _state.update { it.copy(transferOffer = null, busy = true, message = null) }
+        _state.update { it.copy(transferOffer = null, busy = true, message = null, notice = null) }
         try {
             switchProfile(target, moveGuest = move)
         } finally {
@@ -217,7 +228,7 @@ class AccountModel(
     /** The session is cleared even when revocation fails, so the profile switches to the guest either way. */
     suspend fun signOutNow() {
         if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
-        _state.update { it.copy(busy = true, message = null) }
+        _state.update { it.copy(busy = true, message = null, notice = null) }
         try {
             endCloudSession()
             switchProfile(AccountProfile.guest, moveGuest = false)
@@ -233,11 +244,11 @@ class AccountModel(
     /** Signs out and removes everything the account kept on this device; the cloud account itself stays. */
     suspend fun deleteLocalDataNow() {
         if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
-        _state.update { it.copy(busy = true, message = null) }
+        _state.update { it.copy(busy = true, message = null, notice = null) }
         try {
-            val previous = profile
+            val removal = Removal(profile.id, R.string.android_local_account_data_removed_at_next_launch)
             endCloudSession()
-            switchProfile(AccountProfile.guest, moveGuest = false, deleteProfile = previous.id)
+            switchProfile(AccountProfile.guest, moveGuest = false, removal = removal)
         } finally {
             _state.update { it.copy(busy = false) }
         }
@@ -253,14 +264,21 @@ class AccountModel(
      */
     suspend fun deleteAccountNow() {
         if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
-        _state.update { it.copy(busy = true, message = null) }
+        _state.update { it.copy(busy = true, message = null, notice = null) }
         try {
-            val deleted = profile
+            val removal = Removal(profile.id, R.string.the_account_is_deleted_its_data_on_this_device_will_be)
             gateway.deleteAccount()
-            switchProfile(AccountProfile.guest, moveGuest = false, deleteProfile = deleted.id)
+            // Before the screens close: an app that ends meanwhile opens the guest and deletes the files at its next launch.
+            settings.removeActiveProfile(removal.profileId)
+            switchProfile(AccountProfile.guest, moveGuest = false, removal = removal)
         } catch (error: AccountSessionException) {
             Log.e(TAG, "Account deletion failed: ${error.error}")
             setMessage(error)
+        } catch (error: IOException) {
+            // The deleted account stays open, without its cloud session.
+            Log.e(TAG, "Removal of a deleted account is not recorded: $error")
+            setMessage(error)
+            refreshCloudSession()
         } finally {
             _state.update { it.copy(busy = false) }
         }
@@ -276,21 +294,39 @@ class AccountModel(
     }
 
     /**
-     * Releases the active profile, moves the guest's data when asked, records the new profile and opens it.
-     * On a failure the previous profile stays active with the error shown; a failed deletion leaves the guest active.
+     * Takes the screens away, releases the active profile, moves the guest's data when asked, records the new profile,
+     * opens it and shows the screens again.
+     * On a failure the previous profile stays active with the error shown; when only the files of [removal] could not be
+     * deleted, the guest is active and the notice says so.
      */
-    private suspend fun switchProfile(target: AccountProfile, moveGuest: Boolean, deleteProfile: String? = null) {
+    private suspend fun switchProfile(target: AccountProfile, moveGuest: Boolean, removal: Removal? = null) {
+        changingProfile = true
+        try {
+            // The screens go first: one of them asking for its profile while none is open would end the app.
+            screens.close()
+            replaceProfile(target, moveGuest, removal)
+        } finally {
+            changingProfile = false
+            screens.open()
+        }
+        refreshCloudSession()
+    }
+
+    private suspend fun replaceProfile(target: AccountProfile, moveGuest: Boolean, removal: Removal?) {
         switching.withLock {
             withContext(io) {
                 // The previous store is released before its files are touched, as iOS drops the ProfileSession first.
                 profiles.close()
                 try {
                     if (moveGuest) transfer.transfer(target)
-                    settings.setActiveProfile(target)
+                    if (removal == null) {
+                        settings.setActiveProfile(target)
+                    } else {
+                        settings.removeActiveProfile(removal.profileId)
+                    }
                     _state.update { it.copy(profile = target) }
-                    if (deleteProfile != null) {
-                        settings.forgetProfile(deleteProfile)
-                        storage.deleteProfile(deleteProfile)
+                    if (removal != null && !deleteFiles(removal.profileId)) {
+                        _state.update { it.copy(notice = removal.postponed) }
                     }
                 } catch (error: IOException) {
                     setMessage(error)
@@ -299,9 +335,17 @@ class AccountModel(
                 }
                 profiles.open(profile)
             }
-            _state.update { it.copy(profileGeneration = it.profileGeneration + 1) }
         }
-        refreshCloudSession()
+    }
+
+    /** False when files of the removed profile stay on the device: the next launch tries again. */
+    private suspend fun deleteFiles(profileId: String): Boolean = try {
+        storage.deleteProfile(profileId)
+        settings.markFilesDeleted(profileId)
+        true
+    } catch (error: IOException) {
+        Log.e(TAG, "Files of a removed profile stay: $error")
+        false
     }
 
     private suspend fun refreshCloudSession() {
@@ -322,6 +366,9 @@ class AccountModel(
         _state.update { it.copy(message = CATALOG_BUSY_MESSAGE) }
         return true
     }
+
+    /** The account that leaves this device, and what to say when its files could not be deleted at once. */
+    private data class Removal(val profileId: String, @StringRes val postponed: Int)
 
     companion object {
         private const val TAG = "Login"

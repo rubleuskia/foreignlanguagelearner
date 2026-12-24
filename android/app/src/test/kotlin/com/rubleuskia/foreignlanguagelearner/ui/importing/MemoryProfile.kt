@@ -23,6 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import dagger.hilt.internal.GeneratedComponent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import javax.inject.Provider
 
@@ -64,6 +65,7 @@ class MemoryProfile(
         books,
         modules.mediaImportService(paths, probe),
         modules.resourceUpdates(database, paths),
+        CoroutineScope(SupervisorJob()),
     )
     override fun backup(): LibraryBackupService = error("unused")
 

@@ -15,6 +15,9 @@ struct BookResourceMenu: View {
     /// which resets the wizard's state, so the shelf presents the wizard from the list itself.
     var present: ((BookResourceAction) -> Void)? = nil
 
+    /// Opens the reader of the updated book. A reader has nothing to do: closing the wizard shows it, with the new files.
+    var openReader: () -> Void = {}
+
     private struct Shown: Equatable {
         let hasText: Bool
         let hasAudio: Bool
@@ -59,7 +62,9 @@ struct BookResourceMenu: View {
         }
         .accessibilityLabel("Book actions")
         .accessibilityIdentifier("book.resources")
-        .sheet(item: $action) { BookImportView(item: item, action: $0) }
+        .sheet(item: $action) {
+            BookImportView(item: item, action: $0).environment(\.openImportedBook) { _ in action = nil; openReader() }
+        }
         .sheet(isPresented: $showingFiles) { BookFilesView(item: item) }
     }
 

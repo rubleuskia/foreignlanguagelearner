@@ -16,6 +16,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.toEntity
+import com.rubleuskia.foreignlanguagelearner.data.di.launchToTheEnd
 import com.rubleuskia.foreignlanguagelearner.data.settings.PreferenceSnapshot
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import kotlinx.coroutines.CoroutineScope
@@ -150,9 +151,9 @@ class DictionaryStore(
     /** Deletes the pending entries now (the screen leaves, the profile closes). */
     suspend fun commitPendingDeletion() = deletionLock.withLock { deletion.value?.let { commit(it) } }
 
-    /** [commitPendingDeletion] from a scope that is closing, such as a view model's `onCleared`. */
+    /** [commitPendingDeletion] from a scope that is closing, such as a view model's `onCleared`; a closing profile waits. */
     fun commitPendingDeletionLater() {
-        if (deletion.value != null) scope.launch { commitPendingDeletion() }
+        if (deletion.value != null) scope.launchToTheEnd { commitPendingDeletion() }
     }
 
     private suspend fun commit(pending: PendingDeletion) {

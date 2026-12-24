@@ -136,21 +136,13 @@ final class ScreenTitleFlowTests: XCTestCase {
             .compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
     }
 
-    /// R3-IOS1-05: the sidebar of the iPad wrote "Библ-иотека", "Катал-ог". Runs on an iPad only.
+    /// R3-IOS1-05: the sidebar of the iPad wrote "Библ-иотека", "Катал-ог", so the tabs stay in the bar. Runs on an iPad only.
     @MainActor func testTabsOfTheIPadAreWholeWords() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The iPhone has no sidebar")
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The tabs of the iPhone are at the bottom")
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = launch(size: Self.largest, "--progressive-books-fixture")
-        let names = ["Библиотека", "Каталог", "Словарь", "Активность"]
-        for name in names { try assertWhole(name, in: app, "tabs of the iPad") }
-        // The sidebar may start open or closed: where there is one, the other state is checked too.
-        let sidebar = app.buttons.matching(NSPredicate(format: "identifier ==[c] 'ToggleSidebar'")).firstMatch
-        if sidebar.exists {
-            sidebar.tap()
-            sidebar.waitUntilStill()
-            for name in names { try assertWhole(name, in: app, "tabs of the iPad, the sidebar toggled") }
-        }
+        for name in ["Библиотека", "Каталог", "Словарь", "Активность"] { try assertWhole(name, in: app, "tabs of the iPad") }
         app.buttons["Каталог"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Каталог"].waitForExistence(timeout: 5))
     }

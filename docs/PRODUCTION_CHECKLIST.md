@@ -47,9 +47,9 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   requests a free user gets `TRIAL_EXHAUSTED` and has nothing to buy until then.
 - [ ] **Restore or replace the OpenAI key.** Why: the secret `open-ai-key` that the operator Lambda reads was scheduled for deletion on
   2026-12-20 with a 7-day recovery window, so after about 2026-12-27 it can no longer be restored. Every model request since then fails with
-  `credential_unavailable` (7 on 2026-12-22 and 2026-12-23). On 2026-12-24 the secret was restored with a new primary and a fallback key; tick
-  this when `live-test backend` passes ([live testing](LIVE_TESTING.md)), which first needs a deployment of `OperatorStack` with the admin
-  password flow.
+  `credential_unavailable` (7 on 2026-12-22 and 2026-12-23). On 2026-12-24 the secret was restored with a new primary and a fallback key; the
+  first `live-test backend` ([live testing](LIVE_TESTING.md)) showed that OpenAI accepts both keys but had retired the models. Tick this when it
+  passes after a deployment with `gpt-6-luna`.
 - [ ] **After the key works again, test the model features live on iOS and Android.** Why: translation in context, word explanations and
   sentence questions have only been tested with stubs; no successful request to the real model is recorded. These tests spend OpenAI credits.
   `live-test ios` and `live-test android` open the app signed in ([live testing](LIVE_TESTING.md)); the Google sign-in and switching cloud

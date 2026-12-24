@@ -15,6 +15,7 @@
     <string name="android_delete_local_account_data">Удалить данные аккаунта с устройства</string>
     <string name="android_delete_local_account_data_question">Удалить данные аккаунта с устройства?</string>
     <string name="android_delete_local_account_data_message">Книги, словарь, прогресс и статистика этого аккаунта будут удалены с устройства, а сам аккаунт Google останется. Приложение покажет гостевые данные.</string>
+    <string name="android_local_account_data_removed_at_next_launch">Не все данные этого аккаунта удалось удалить с устройства. Оставшиеся удалятся при следующем запуске приложения.</string>
     <string name="android_open_account">Открыть аккаунт</string>
     <string name="android_listen_to_phrases">Слушать фразы</string>
     <string name="android_download_the_language">Скачать язык</string>

@@ -94,8 +94,28 @@ class DeviceSettingsTest {
         settings.setActiveProfile(anna)
         assertTrue("a returning learner is not asked again", settings.isCloudAnalysisEnabled.first())
 
-        settings.forgetProfile(anna.id)
+        settings.removeActiveProfile(anna.id)
+        settings.setActiveProfile(anna)
         assertFalse(settings.isCloudAnalysisEnabled.first())
+    }
+
+    @Test
+    fun filesOfARemovedProfileAreDueUntilTheyAreDeletedOrTheProfileReturns() = runBlocking {
+        val store = PreferenceDataStoreFactory.create(scope = scope) { File(temporary.root, "device.preferences_pb") }
+        val settings = DeviceSettings(store)
+        val anna = AccountProfile.google(subject = "1", email = null, name = null)
+        val boris = AccountProfile.google(subject = "2", email = null, name = null)
+        settings.setActiveProfile(anna)
+        settings.removeActiveProfile(anna.id)
+        assertNull(settings.activeProfile.first())
+        settings.setActiveProfile(boris)
+        settings.removeActiveProfile(boris.id)
+        assertEquals(setOf(anna.id, boris.id), settings.profilesWithFilesToDelete())
+
+        settings.markFilesDeleted(boris.id)
+        assertEquals(setOf(anna.id), settings.profilesWithFilesToDelete())
+        settings.setActiveProfile(anna)
+        assertEquals(emptySet<String>(), settings.profilesWithFilesToDelete())
     }
 
     @Test

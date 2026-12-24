@@ -49,6 +49,7 @@ struct BookImportView: View {
     @State private var claimID = UUID()
     @State private var limit: LibraryLimit?
     private let gate = PersonalBookGate.live
+    @Environment(\.openImportedBook) private var openImportedBook
     private var addsPersonalBook: Bool { item == nil && libraryBook == nil }
     @State private var result: LearningItem?
     @State private var alreadyImported = false
@@ -89,9 +90,7 @@ struct BookImportView: View {
                     Section {
                         Label(AppLanguage.text(alreadyImported ? "Already in library" : item == nil ? "Book added" : "Book updated"), systemImage: "checkmark.circle.fill")
                         Text(AppLanguage.text(result.resourceStatus))
-                        NavigationLink(result.hasText ? "Start reading" : "Start listening") {
-                            BookReadingView(item: result)
-                        }
+                        Button(AppLanguage.text(result.hasText ? "Start reading" : "Start listening")) { openImportedBook(result) }
                         .accessibilityIdentifier("import.open-book")
                     }
                 } else if step == 0 {
@@ -163,8 +162,10 @@ struct BookImportView: View {
                                 ForEach(value.transcriptCandidates, id: \.self) { Text($0).tag($0) }
                             }
                         }
-                        LabeledContent("Text", value: textURL?.lastPathComponent ?? selectedTranscript ?? AppLanguage.text("Add later"))
-                        LabeledContent("Audio tracks", value: "\(value.tracks.count)")
+                        LabeledContent("Text", value: textURL?.lastPathComponent ?? selectedTranscript
+                            ?? AppLanguage.text(item?.hasText == true ? "Already in the book" : "Add later"))
+                        LabeledContent("Audio tracks", value: value.tracks.isEmpty && item?.hasAudio == true
+                            ? AppLanguage.text("Already in the book") : "\(value.tracks.count)")
                         Text(AppLanguage.text(value.tracks.contains { $0.alignmentStatus.hasTimedTranscript }
                             ? "Synchronization included. Tracks marked for review may need timing corrections."
                             : "No synchronization. You can read and listen independently, and add synchronization later."))
@@ -203,22 +204,24 @@ struct BookImportView: View {
                               || (action == .text && selectedTranscript == nil && textURL == nil)
                               || (hasPreviewText && action != .audio && (wordPreview == nil || wordPreviewKey != previewKey || !vocabulary.ready)))
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("import.commit")
+                    // The bubble points at the view the dialog belongs to.
+                    .confirmationDialog("Replace existing files?", isPresented: $confirming, titleVisibility: .visible) {
+                        Button("Replace and save", role: .destructive) { commit() }
+                        Button("Cancel", role: .cancel) { }
+                    } message: { Text(action.map { AppLanguage.text(consequences($0)) } ?? "") }
+                    .listRowBackground(Color.clear)
                 }
                 if working { ProgressView("Checking and preparing files…") }
-                if let error {
-                    Section {
-                        Text(AppLanguage.text(error)).foregroundStyle(.red).accessibilityIdentifier("import.error")
-                        if step == 2 { Button("Check files again") { step = 1; self.error = nil } }
-                    }
-                }
             }
             .scrollContentBackground(.hidden)
             .background(BookLibraryDesign.background)
             .tint(Theme.accent)
             .environment(\.editMode, .constant(step == 2 && result == nil ? .active : .inactive))
             .disabled(working)
+            .errorBanner(error.map(AppLanguage.text), identifier: "import.error") {
+                if step == 2 { Button("Check files again") { step = 1; error = nil } }
+            }
             .navigationTitle(AppLanguage.text(item == nil ? "Add book" : "Update book"))
             // A large title stays on one line and was cut at the largest text sizes ("Добавить…").
             .navigationBarTitleDisplayMode(.inline)
@@ -249,17 +252,13 @@ struct BookImportView: View {
                                 try Task.checkCancellation()
                                 coverData = data; coverSelection = "custom"
                             } catch is CancellationError { }
-                            catch { self.error = error.localizedDescription }
+                            catch { self.error = error.interfaceText }
                         }
                     }
                     error = nil
-                case .failure(let failure): error = failure.localizedDescription
+                case .failure(let failure): error = failure.interfaceText
                 }
             }
-            .confirmationDialog("Replace existing files?", isPresented: $confirming, titleVisibility: .visible) {
-                Button("Replace and save", role: .destructive) { commit() }
-                Button("Cancel", role: .cancel) { }
-            } message: { Text(action.map { AppLanguage.text(consequences($0)) } ?? "") }
             .sheet(isPresented: $legacyImport) { ImportItemView { result = $0 } }
             .sheet(isPresented: $aligning) { CloudAlignmentView() }
             .libraryLimitSheet($limit)
@@ -278,7 +277,7 @@ struct BookImportView: View {
                         try Data("A small story about reading books.".utf8).write(to: url)
                         source = .text; textURL = url; title.text = "Cover import example"; language = "en"
                         checkFiles()
-                    } catch { self.error = error.localizedDescription }
+                    } catch { self.error = error.interfaceText }
                 }
                 #endif
                 if let item, let action, step == 0 {
@@ -288,12 +287,14 @@ struct BookImportView: View {
                     #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("--uitesting"),
                        ProcessInfo.processInfo.arguments.contains("--book-files-fixture"), action != .synchronization {
+                        // Another screen has changed the book since the wizard was opened, so it refuses to save.
+                        if LaunchArguments.contains("--changed-book-fixture") { expectedRevision = "another" }
                         // Stands in for the file picker, which UI tests cannot drive.
                         let url = FileManager.default.temporaryDirectory.appending(path: "replace-text-example.txt")
                         do {
                             if action == .audio { audioURL = try SubtitleImportUIFixture.files().0 }
                             else { try Data("A replaced story. Anna reads a brave cat story.".utf8).write(to: url); textURL = url }
-                        } catch { self.error = error.localizedDescription }
+                        } catch { self.error = error.interfaceText }
                     }
                     #endif
                 }
@@ -338,7 +339,7 @@ struct BookImportView: View {
                 if item == nil { title.suggest(value.title); if value.isManifestPackage { language = SourceLanguage.canonical(value.sourceLanguage) } }
                 if action == .synchronization && !value.isManifestPackage { throw BookManifestError.invalid("Synchronization requires a complete package with a manifest, text and audio.") }
                 step = 2
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.interfaceText }
         }
     }
 
@@ -410,7 +411,7 @@ struct BookImportView: View {
             } catch {
                 if let pending { await service.rollback(pending) }
                 limit = error as? LibraryLimit
-                self.error = error.localizedDescription
+                self.error = error.interfaceText
             }
         }
     }
@@ -425,7 +426,7 @@ struct BookImportView: View {
             guard key == previewKey else { return }
             wordPreview = value; wordPreviewKey = key
         } catch is CancellationError { }
-        catch { if key == previewKey { wordPreview = nil; wordError = error.localizedDescription } }
+        catch { if key == previewKey { wordPreview = nil; wordError = error.interfaceText } }
     }
 
     private func close() {

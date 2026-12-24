@@ -82,7 +82,8 @@ class ProfileStorage internal constructor(
         for (item in Item.entries) {
             if (item.isDerived) file(item, AccountProfile.GUEST_ID).deleteRecursively()
         }
-        removeCaches(AccountProfile.GUEST_ID)
+        // The data has moved: a cache that stays behind must not report the transfer as failed.
+        runCatching { removeCaches(AccountProfile.GUEST_ID) }
     }
 
     /** The non-derived entries that exist for the profile, in the order they are moved. */

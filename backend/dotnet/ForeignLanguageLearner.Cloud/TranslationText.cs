@@ -12,7 +12,7 @@ public static class TranslationText
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     /// <summary>The model every translation, word explanation and listening request runs on unless the deployment names another (the trial model).</summary>
-    public const string DefaultModel = "gpt-5-mini";
+    public const string DefaultModel = "gpt-6.1-terra";
 
     /// <summary>The model and reasoning effort requested by a raw exam assessment body; absent fields take the defaults. Translation
     /// kinds never carry inference settings: the server chooses them (<see cref="DefaultModel"/>, <see cref="TranslationProtocol.DefaultEffort"/>).</summary>
@@ -21,7 +21,7 @@ public static class TranslationText
         var model = value.Child("model").ValueKind != JsonValueKind.Undefined ? value.Text("model") : defaultModel;
         if (model is null || !TranslationProtocol.ModelReasoning.TryGetValue(model, out var efforts)) throw new CloudException("INVALID_MODEL");
         var effort = value.Child("reasoning_effort").ValueKind != JsonValueKind.Undefined ? value.Text("reasoning_effort")
-            : model switch { "gpt-5-mini" or "gpt-5-nano" => "minimal", "gpt-6-luna" => "none", _ => "medium" };
+            : model switch { "gpt-6-luna" or "gpt-6.1-terra" => "none", _ => "medium" };
         if (effort is null || !efforts.Contains(effort, StringComparer.Ordinal)) throw new CloudException("INVALID_REASONING");
         return (model, effort);
     }

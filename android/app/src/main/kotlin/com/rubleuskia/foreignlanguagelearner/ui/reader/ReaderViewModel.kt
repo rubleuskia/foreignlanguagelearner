@@ -39,6 +39,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -756,7 +757,8 @@ class ReaderViewModel @Inject constructor(
         pendingPlace = null
         offsetJob?.cancel()
         val previous = placeJob
-        placeJob = persistScope.launch {
+        // Undispatched: the write reaches the profile now, so a profile that closes next waits for it.
+        placeJob = persistScope.launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(NonCancellable) {
                 // In the order the places were left: a late older write must not win.
                 previous?.join()

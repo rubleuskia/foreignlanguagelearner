@@ -51,7 +51,7 @@ import SwiftUI
             for (_, event, oldSeconds) in staged {
                 if let oldSeconds { event.seconds = oldSeconds } else { context.delete(event) }
             }
-            self.error = error.localizedDescription
+            self.error = error.interfaceText
         }
     }
 

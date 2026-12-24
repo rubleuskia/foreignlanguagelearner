@@ -11,6 +11,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.CatalogActivity
 import com.rubleuskia.foreignlanguagelearner.ui.account.CognitoAccountGateway
 import com.rubleuskia.foreignlanguagelearner.ui.account.HiltProfileScopes
 import com.rubleuskia.foreignlanguagelearner.ui.account.ProfileScopes
+import com.rubleuskia.foreignlanguagelearner.ui.account.ProfileScreens
+import com.rubleuskia.foreignlanguagelearner.ui.account.ShownProfileScreens
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -56,6 +58,7 @@ object AccountModule {
     fun accountModel(
         gateway: AccountGateway,
         profiles: ProfileScopes,
+        screens: ProfileScreens,
         transfer: GuestTransfer,
         storage: ProfileStorage,
         settings: DeviceSettings,
@@ -63,6 +66,7 @@ object AccountModule {
     ): AccountModel = AccountModel(
         gateway,
         profiles,
+        screens,
         transfer,
         storage,
         settings,
@@ -91,4 +95,7 @@ abstract class AccountBindings {
 
     @Binds
     abstract fun profileScopes(scopes: HiltProfileScopes): ProfileScopes
+
+    @Binds
+    abstract fun profileScreens(screens: ShownProfileScreens): ProfileScreens
 }

@@ -13,6 +13,7 @@
     <string name="android_delete_local_account_data">Usuń dane konta z tego urządzenia</string>
     <string name="android_delete_local_account_data_question">Usunąć dane konta z tego urządzenia?</string>
     <string name="android_delete_local_account_data_message">Książki, słownik, postępy i statystyki tego konta zostaną usunięte z tego urządzenia; samo konto Google pozostanie. Aplikacja pokaże dane gościa.</string>
+    <string name="android_local_account_data_removed_at_next_launch">Nie udało się usunąć z tego urządzenia wszystkich danych tego konta. Pozostałe zostaną usunięte przy następnym uruchomieniu aplikacji.</string>
     <string name="android_open_account">Otwórz konto</string>
     <string name="android_listen_to_phrases">Słuchaj fraz</string>
     <string name="android_download_the_language">Pobierz język</string>

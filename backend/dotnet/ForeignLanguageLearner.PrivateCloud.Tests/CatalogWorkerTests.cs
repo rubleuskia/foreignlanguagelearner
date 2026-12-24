@@ -65,6 +65,26 @@ public sealed class CatalogWorkerTests
         Assert.Equal(["crime", "novels"], book.Shelves);
     }
 
+    [Theory]
+    [InlineData("kandyd", "kandyd_001.mp3 kandyd_001.mp3 kandyd_002.mp3", "kandyd_001.mp3 kandyd_002.mp3")]
+    [InlineData("wells-wehikul-czasu", "wells-wehikul-czasu_001_epilog.mp3 wells-wehikul-czasu_002_rozdzial-i.mp3 wells-wehikul-czasu_013_rozdzial-xii.mp3",
+        "wells-wehikul-czasu_002_rozdzial-i.mp3 wells-wehikul-czasu_013_rozdzial-xii.mp3 wells-wehikul-czasu_001_epilog.mp3")]
+    [InlineData("podroze-guliwera", "a.mp3 podroze-guliwera_013_czesc-druga-rozdzial-piaty.mp3 podroze-guliwera_014_czesc-druga-rozdzial-czwarty.mp3 b.mp3",
+        "a.mp3 podroze-guliwera_014_czesc-druga-rozdzial-czwarty.mp3 podroze-guliwera_013_czesc-druga-rozdzial-piaty.mp3 b.mp3")]
+    [InlineData("ksiega-dzungli", "a.mp3 ksiega-dzungli_005_sziwa-i-konik-polny.mp3 05-rudyard-kipling-ksiega-dzungli-tumai-przyjaciel-sloni.mp3",
+        "a.mp3 05-rudyard-kipling-ksiega-dzungli-tumai-przyjaciel-sloni.mp3 ksiega-dzungli_005_sziwa-i-konik-polny.mp3")]
+    [InlineData("wells-wehikul-czasu", "wells-wehikul-czasu_001_epilog.mp3 renamed.mp3", "wells-wehikul-czasu_001_epilog.mp3 renamed.mp3")]
+    [InlineData("test-book", "b.mp3 a.mp3", "b.mp3 a.mp3")]
+    public void NormalizationListsEachTrackOnceInTheOrderOfTheText(string slug, string listed, string expected)
+    {
+        const string directory = "https://wolnelektury.pl/media/book/mp3/";
+        var media = string.Join(',', listed.Split(' ').Select(file => $$"""{"type":"mp3","name":"{{file}}","url":"{{directory}}{{file}}"}"""));
+        var detail = Detail.Replace("""{"type":"mp3","name":"Chapter","url":"https://wolnelektury.pl/media/book/mp3/test-book.mp3"}""", media);
+        var book = WolneLekturySource.Normalize(slug, JsonSerializer.Deserialize<WlBookDetail>(detail)!)!;
+        Assert.Equal(expected.Split(' '), book.Source.Tracks.Select(track => track.Url[directory.Length..]));
+        Assert.Equal(expected.Split(' ').Length, book.ChapterCount);
+    }
+
     [LocalDynamoFact]
     public async Task PublishesTheGenerationOnlyWhileTheQueuedJobOwnsItsLease()
     {

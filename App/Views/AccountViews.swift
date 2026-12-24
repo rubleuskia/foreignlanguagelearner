@@ -39,6 +39,12 @@ struct AccountSection: View {
                     Button(AppLanguage.text("Sign in again")) { signIn(with: provider) }
                 }
                 Button(AppLanguage.text("Sign out"), role: .destructive) { confirmSignOut = true }
+                    // The bubble points at the view the dialog belongs to; over the section it hung at "Delete account".
+                    .confirmationDialog(AppLanguage.text("Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
+                        Button(AppLanguage.text("Sign out"), role: .destructive) { Task { await account.signOut() } }
+                    } message: {
+                        Text(AppLanguage.text("This account's data stays on this device and returns when you sign in again. The app will show guest data."))
+                    }
                 if !isOperator {
                     Button(AppLanguage.text("Delete account"), role: .destructive) { confirmDelete = true }
                         .accessibilityIdentifier("account.delete")
@@ -63,13 +69,9 @@ struct AccountSection: View {
             cloudSession = await account.hasCloudSession()
             isOperator = await account.isOperator()
         }
-        .confirmationDialog(AppLanguage.text("Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button(AppLanguage.text("Sign out"), role: .destructive) { Task { await account.signOut() } }
-        } message: {
-            Text(AppLanguage.text("This account's data stays on this device and returns when you sign in again. The app will show guest data."))
-        }
-        .confirmationDialog(AppLanguage.text("Move guest data to this account?"), isPresented: Binding(
-            get: { account.transferOffer != nil }, set: { if !$0 { account.cancelTransfer() } }), titleVisibility: .visible,
+        // An alert, not a dialog with an arrow: the question comes after the sign-in, not from a button of this screen.
+        .alert(AppLanguage.text("Move guest data to this account?"), isPresented: Binding(
+            get: { account.transferOffer != nil }, set: { if !$0 { account.cancelTransfer() } }),
             presenting: account.transferOffer) { offer in
             Button(AppLanguage.text("Move to account")) { Task { await account.resolveTransfer(offer, move: true) } }
             Button(AppLanguage.text("Keep with guest")) { Task { await account.resolveTransfer(offer, move: false) } }

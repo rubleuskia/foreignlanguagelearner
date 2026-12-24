@@ -240,8 +240,5 @@ interface TranslationEntryPoint {
 @Singleton
 class TranslationServices @Inject constructor(private val manager: ProfileScopeManager) {
     val entry: TranslationEntryPoint
-        get() {
-            val active = checkNotNull(manager.active.value) { "No profile is open" }
-            return EntryPoints.get(active.component, TranslationEntryPoint::class.java)
-        }
+        get() = EntryPoints.get(manager.requireActive().component, TranslationEntryPoint::class.java)
 }

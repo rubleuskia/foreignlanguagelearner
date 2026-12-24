@@ -130,7 +130,8 @@ class FakeModel:
     def __init__(self):
         self.calls = []
 
-    def transcribe(self, audio, language, fp16):
+    def transcribe(self, audio, language, fp16, condition_on_previous_text):
+        assert condition_on_previous_text is False, "the model repeats itself when it sees its own previous text"
         self.calls.append(("transcribe", audio))
         start, end = audio
         return FakeResult({"segments": [{"start": 0, "end": end - start, "text": " w", "tokens": [1], "words": [

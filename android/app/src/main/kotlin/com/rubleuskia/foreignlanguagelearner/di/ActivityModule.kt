@@ -103,7 +103,7 @@ interface ActivityServices {
 class ProfileActivityServices @Inject constructor(private val manager: ProfileScopeManager) : ActivityServices {
     override val entry: ActivityEntryPoint
         get() = EntryPoints.get(
-            checkNotNull(manager.active.value) { "No profile is open" }.component,
+            manager.requireActive().component,
             ActivityEntryPoint::class.java,
         )
 }

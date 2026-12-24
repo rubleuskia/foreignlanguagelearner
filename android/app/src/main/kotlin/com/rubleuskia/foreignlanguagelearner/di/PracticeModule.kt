@@ -127,7 +127,7 @@ interface PracticeServices {
 class ProfilePracticeServices @Inject constructor(private val manager: ProfileScopeManager) : PracticeServices {
     override val entry: PracticeEntryPoint
         get() = EntryPoints.get(
-            checkNotNull(manager.active.value) { "No profile is open" }.component,
+            manager.requireActive().component,
             PracticeEntryPoint::class.java,
         )
 }

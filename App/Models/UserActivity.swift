@@ -76,9 +76,7 @@ struct ActivitySnapshot: Codable, Sendable {
     var languageCodes: [String] = []
 
     static func load(container: ModelContainer) async throws -> Self {
-        let task = Task.detached {
-            let reader = ModelContext(container)
-            reader.autosaveEnabled = false
+        try await ProfileStoreReads.run(container) { reader in
             // Portable imports can overlap; use each language/form's earliest known date once.
             struct WordIdentity: Hashable { let language: String; let form: String }
             var first: [WordIdentity: ActivityWord] = [:]
@@ -118,7 +116,6 @@ struct ActivitySnapshot: Codable, Sendable {
                 + words.map(\.language) + events.map(\.language))
             return Self(words: words, events: events, languageCodes: languages.filter { !$0.isEmpty }.sorted())
         }
-        return try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
     }
 
     func wordCount(language: String, interval: DateInterval, now: Date) -> Int {

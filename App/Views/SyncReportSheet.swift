@@ -65,7 +65,7 @@ struct SyncReportSheet: View {
             onSent()
             dismiss()
         } catch {
-            self.error = AppLanguage.text(error.localizedDescription)
+            self.error = error.interfaceText
         }
     }
 

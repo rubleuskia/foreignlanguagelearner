@@ -114,7 +114,7 @@ import SwiftData
             ready = true
         } catch is CancellationError { errorMessage = "Updating reading vocabulary was interrupted. Retry." }
         catch {
-            let reason = AppLanguage.text(error.localizedDescription)
+            let reason = error.interfaceText
             errorMessage = migrationTitle.map { AppLanguage.format("Could not update reading vocabulary for %@: %@", $0, reason) }
                 ?? AppLanguage.format("Could not update reading vocabulary: %@", reason)
         }
@@ -241,7 +241,7 @@ import SwiftData
                 } catch is CancellationError { throw CancellationError() }
                 catch {
                     guard generation == refreshGeneration else { return }
-                    bookErrors[id] = error.localizedDescription; bookSummaries[id] = nil
+                    bookErrors[id] = error.interfaceText; bookSummaries[id] = nil
                 }
             }
             guard revision == expectedRevision, generation == refreshGeneration else { return }
@@ -251,7 +251,7 @@ import SwiftData
         } catch is CancellationError { }
         catch {
             guard generation == refreshGeneration else { return }
-            for item in items { bookErrors[item.id] = error.localizedDescription }
+            for item in items { bookErrors[item.id] = error.interfaceText }
         }
     }
 
@@ -266,7 +266,7 @@ import SwiftData
             bookSummaries = [:]
             bookErrors = [:]
             await refreshLibrary(items)
-        } catch { for item in items { bookErrors[item.id] = error.localizedDescription } }
+        } catch { for item in items { bookErrors[item.id] = error.interfaceText } }
     }
 
     static func completed(_ item: LearningItem, scope: ReadingScope) -> Bool {
