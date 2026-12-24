@@ -48,7 +48,7 @@ UI-тестов 71. Ниже — то, что должно появиться н
 
 | Элемент | iOS | Что переносим |
 | --- | --- | --- |
-| Вкладки | `ContentView.swift`: Library, Catalog, Dictionary, Activity; на iPad sidebar | Bottom navigation на телефоне, NavigationRail на планшете |
+| Вкладки | `ContentView.swift`: Library, Catalog, Dictionary, Activity; на iPad в верхней строке | Bottom navigation на телефоне, NavigationRail на планшете |
 | Запуск | `ForeignLanguageLearnerApp.swift`: выбор профиля, контейнер данных на профиль, пересоздание дерева при смене аккаунта | То же: `ProfileScope` со своей базой Room, координатором переводов и индексом словаря |
 | Фоновые задачи при старте | backfill кулдаунов, `recover` переводов, восстановление файловых транзакций, старт индекса словаря, опрос каталога каждые 5 с в foreground, проверка входящих YouTube | Те же задачи в `Application`/`MainActivity` и `WorkManager` там, где нужно пережить смерть процесса |
 | Онбординг | `OnboardingViews.swift`: 4 подсказки-popover, ключи `onboarding.*`; `GuidedTour.swift`: тур по кнопкам ридера на «Маленьком принце» в два этапа | Те же подсказки и тур; якоря шагов через `Modifier.onGloballyPositioned`; те же ключи и порядок пропуска отсутствующих шагов |
