@@ -340,12 +340,14 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         foreach (var pair in results) Console.WriteLine($"{pair.Key} {pair.Value?.Result}");
         string? Result(string job) => results.GetValueOrDefault(job)?.Result;
         string? Output(string name) => results.GetValueOrDefault("changes")?.Outputs?.GetValueOrDefault(name);
-        if (Result("changes") != "success" || Result("alignment-backend") != "success" || Result("ios-release") != "success")
-            throw new InvalidDataException("Required change detection, backend tests or device release did not pass");
+        if (Result("changes") != "success" || Result("alignment-backend") != "success")
+            throw new InvalidDataException("Required change detection or backend tests did not pass");
         var build = Output("run_ios_tests");
         var ui = Output("run_ui");
         if (build is not ("true" or "false") || ui is not ("true" or "false") || ui == "true" && build != "true")
             throw new InvalidDataException("Invalid iOS test selection");
+        if (Result("ios-release") != (build == "true" ? "success" : "skipped"))
+            throw new InvalidDataException("Required iOS device release did not pass");
         if (Result("ios-build") != (build == "true" ? "success" : "skipped") ||
             Result("ios-tests") != (ui == "true" ? "success" : "skipped"))
             throw new InvalidDataException("Required iOS test build or shards did not pass");

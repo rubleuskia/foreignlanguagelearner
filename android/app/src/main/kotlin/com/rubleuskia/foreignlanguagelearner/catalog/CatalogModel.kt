@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.catalog
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentException
@@ -41,9 +43,9 @@ data class CatalogState(
     val loading: Boolean = false,
     val downloading: Set<String> = emptySet(),
     /** The English message of the last catalog or import failure; the screen localizes it. */
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
     /** The English message of the last ready-shelf failure. */
-    val legacyError: String? = null,
+    val legacyError: LocalizableMessage? = null,
     /**
      * False for guests: they see the free shelf only, and the catalog is not requested.
      * Starts false so a guest never sees the catalog shelves flash before the first reload.
@@ -164,7 +166,7 @@ class CatalogModel(
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(error = error.message ?: error.toString()) }
+            _state.update { it.copy(error = error.localizableMessage) }
             false
         }
     }
@@ -206,7 +208,7 @@ class CatalogModel(
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(legacyError = error.message ?: error.toString()) }
+            _state.update { it.copy(legacyError = error.localizableMessage) }
             false
         }
     }
@@ -304,7 +306,7 @@ class CatalogModel(
         if (error is LibraryLimitException) {
             it.copy(limit = error.limit)
         } else {
-            it.copy(error = error.message ?: error.toString())
+            it.copy(error = error.localizableMessage)
         }
     }
 

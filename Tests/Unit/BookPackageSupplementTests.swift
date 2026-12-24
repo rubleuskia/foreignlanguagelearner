@@ -56,7 +56,6 @@ final class BookPackageSupplementTests: XCTestCase {
     func testOversizedSupplementsAreRejectedBeforeAudioProcessing() async throws {
         useInterfaceLanguage("en")
         for (path, maximum) in [("provenance.json", 2_000_000), ("source.epub", 10_000_000)] {
-            let limit = maximum.formatted(.number.locale(Locale(identifier: "en")))
             let fixture = try Fixture(resources: [path: Data(repeating: 1, count: maximum + 1)])
             defer { fixture.remove() }
             do {
@@ -65,7 +64,7 @@ final class BookPackageSupplementTests: XCTestCase {
                 await importer.cancel(preview)
                 XCTFail("Oversized resource accepted")
             } catch {
-                XCTAssertTrue(error.localizedDescription.contains("Package resource \(path) exceeds its \(limit)-byte limit"), error.localizedDescription)
+                XCTAssertTrue(error.localizedDescription.contains("Package resource \(path) exceeds its \(maximum)-byte limit"), error.localizedDescription)
             }
         }
     }

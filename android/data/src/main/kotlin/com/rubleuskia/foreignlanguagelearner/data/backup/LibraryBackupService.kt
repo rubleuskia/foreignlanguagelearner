@@ -23,7 +23,9 @@ import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundCheckpoint
 import com.rubleuskia.foreignlanguagelearner.core.settings.AppLanguage
 import com.rubleuskia.foreignlanguagelearner.core.settings.ContextAnalysisSettings
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.toEntity
@@ -52,7 +54,7 @@ data class LibraryBackupSummary(
     val studiedWords: Int,
     val wordExplanations: Int,
     val hasRound: Boolean,
-    val issues: List<String>,
+    val issues: List<LocalizableMessage>,
 ) {
     val canRestore: Boolean get() = issues.isEmpty()
 }
@@ -62,16 +64,30 @@ data class DictionaryImportSummary(
     val mode: DictionaryImportMode,
     val entries: Int,
     val studiedWords: Int,
-    val issues: List<String>,
+    val issues: List<LocalizableMessage>,
 )
 
 /** A reviewed file: the summary the sheet shows and the `core` preview the restore is planned from. */
 sealed class BackupImportPreview {
-    data class Library(val preview: LibraryBackupSummary, val plan: LibraryBackupPreview) : BackupImportPreview()
+    /** Why the reviewed plan no longer holds, given the [current] preview of the same file; null when it still does. */
+    abstract fun change(current: BackupImportPreview): LocalizableMessage?
+
+    data class Library(val preview: LibraryBackupSummary, val plan: LibraryBackupPreview) : BackupImportPreview() {
+        override fun change(current: BackupImportPreview): LocalizableMessage? =
+            LocalizableMessage("Library changed. Review the updated matches before restoring.").takeUnless {
+                current is Library && current.plan.canRestore && current.plan.matches == plan.matches
+            }
+    }
+
     data class Dictionary(
         val preview: DictionaryImportSummary,
         val plan: DictionaryImportPreview,
-    ) : BackupImportPreview()
+    ) : BackupImportPreview() {
+        override fun change(current: BackupImportPreview): LocalizableMessage? =
+            LocalizableMessage(ReadingVocabularyError.CHANGED.message).takeUnless {
+                current is Dictionary && current.plan.vocabularySnapshot == plan.vocabularySnapshot
+            }
+    }
 }
 
 /** Library backup export and import; the interface is what the Library screen needs. */
@@ -83,6 +99,10 @@ interface LibraryBackupService {
     /** Reads either a library backup or an older dictionary JSON and describes what a restore would do. */
     @Throws(LibraryBackupException::class)
     suspend fun preview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview
+
+    /** The reviewed file against the library as it is now. */
+    @Throws(LibraryBackupException::class)
+    suspend fun refresh(preview: BackupImportPreview): BackupImportPreview
 
     /** Applies the reviewed file and returns the ids of the restored entries whose translation is still pending. */
     @Throws(LibraryBackupException::class)
@@ -125,16 +145,16 @@ class ProfileLibraryBackupService(
             appVersion = client.appVersion,
             operatingSystem = client.operatingSystem,
         )
-        CoreBackup.export(export)
+        asBackupErrors { CoreBackup.export(export) }
     }
 
     /** `WordExplanationCache.backupRecords`: an unreadable cache file fails the export, as on iOS. */
     private fun explanationRecords(): List<WordExplanationRecord> = try {
         WordExplanationRecords.backupRecords(explanationCache)
     } catch (error: IOException) {
-        throw LibraryBackupException("Cannot read the word explanation cache: ${error.message}", error)
+        throw LibraryBackupException("Cannot read the word explanation cache.", error)
     } catch (error: IllegalArgumentException) {
-        throw LibraryBackupException("Cannot read the word explanation cache: ${error.message}", error)
+        throw LibraryBackupException("Cannot read the word explanation cache.", error)
     }
 
     override suspend fun preview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview =
@@ -144,11 +164,32 @@ class ProfileLibraryBackupService(
             }
             val header = runCatching { SwiftJson.decode(Header.serializer(), bytes) }.getOrNull()
                 ?: throw LibraryBackupException("Unsupported library backup format or version.")
-            if (header.format == LibraryBackupDocument.FORMAT) libraryPreview(bytes) else dictionaryPreview(bytes, mode)
+            asBackupErrors {
+                if (header.format == LibraryBackupDocument.FORMAT) {
+                    libraryPreview(CoreBackup.decode(bytes))
+                } else {
+                    dictionaryPreview(DictionaryTransferService.decode(bytes), mode)
+                }
+            }
         }
 
-    private suspend fun libraryPreview(bytes: ByteArray): BackupImportPreview.Library {
-        val document = CoreBackup.decode(bytes)
+    /** The library backup contains a dictionary file; its errors reach the screen the same way. */
+    private inline fun <T> asBackupErrors(body: () -> T): T = try {
+        body()
+    } catch (error: DictionaryTransferException) {
+        throw LibraryBackupException(error.error.message, error)
+    }
+
+    override suspend fun refresh(preview: BackupImportPreview): BackupImportPreview = withContext(Dispatchers.IO) {
+        asBackupErrors {
+            when (preview) {
+                is BackupImportPreview.Library -> libraryPreview(preview.plan.document)
+                is BackupImportPreview.Dictionary -> dictionaryPreview(preview.plan.document, preview.plan.mode)
+            }
+        }
+    }
+
+    private suspend fun libraryPreview(document: LibraryBackupDocument): BackupImportPreview.Library {
         val plan = CoreBackup.preview(document, localBooks(), database.dictionaryEntries().all().map { it.toRecord() })
         val summary = LibraryBackupSummary(
             exportedAt = document.exportedAt,
@@ -163,12 +204,10 @@ class ProfileLibraryBackupService(
         return BackupImportPreview.Library(summary, plan)
     }
 
-    private suspend fun dictionaryPreview(bytes: ByteArray, mode: DictionaryImportMode): BackupImportPreview.Dictionary {
-        val document = try {
-            DictionaryTransferService.decode(bytes)
-        } catch (error: DictionaryTransferException) {
-            throw LibraryBackupException(error.message ?: "Unsupported dictionary file.", error)
-        }
+    private suspend fun dictionaryPreview(
+        document: DictionaryTransferDocument,
+        mode: DictionaryImportMode,
+    ): BackupImportPreview.Dictionary {
         val plan = DictionaryTransferService.preview(
             document,
             mode,
@@ -205,7 +244,7 @@ class ProfileLibraryBackupService(
         try {
             WordExplanationRecords.restoreRecords(plan.wordExplanations, explanationCache)
         } catch (error: IOException) {
-            throw LibraryBackupException("Cannot write the word explanation cache: ${error.message}", error)
+            throw LibraryBackupException("Cannot write the word explanation cache.", error)
         }
         database.withTransaction {
             applyDictionary(plan.dictionary)
@@ -312,11 +351,14 @@ class ProfileLibraryBackupService(
         return try {
             CoreBackup.fingerprint(identity, ItemFiles(paths.bookDirectory(item.id), item.transcriptFilename))
         } catch (error: BookManifestException) {
-            throw LibraryBackupException("Cannot fingerprint ${item.title}: ${error.message}", error)
+            throw unreadableFiles(item, error)
         } catch (error: IOException) {
-            throw LibraryBackupException("Cannot read the files of ${item.title}: ${error.message}", error)
+            throw unreadableFiles(item, error)
         }
     }
+
+    private fun unreadableFiles(item: LearningItemEntity, cause: Exception) =
+        LibraryBackupException(LocalizableMessage("Cannot read the files of %@.", item.title), cause)
 
     private class ItemFiles(private val directory: File, private val transcriptFilename: String) : BookFiles {
         override fun audioHash(filename: String): String = File(

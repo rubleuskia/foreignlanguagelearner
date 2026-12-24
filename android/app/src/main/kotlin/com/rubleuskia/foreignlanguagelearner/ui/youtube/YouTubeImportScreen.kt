@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -138,7 +139,7 @@ private fun ReviewSection(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(payload.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("youtube.title"))
-        Text(stringResource(R.string.android_subtitle_segments, payload.cues.count()))
+        Text(pluralStringResource(R.plurals.d_subtitle_segments, payload.cues.count(), payload.cues.count()))
         Text(
             stringResource(R.string.captured_subtitles, languageName(payload.language)),
             style = MaterialTheme.typography.bodySmall,

@@ -4,7 +4,9 @@ import SwiftUI
 struct AccountSection: View {
     @State private var account = AccountModel.shared
     @State private var confirmSignOut = false
+    @State private var confirmDelete = false
     @State private var cloudSession = true
+    @State private var isOperator = false
 
     var body: some View {
         Section {
@@ -24,6 +26,16 @@ struct AccountSection: View {
                     Task { await account.signIn(); cloudSession = await account.hasCloudSession() }
                 }
                 Button(AppLanguage.text("Sign out"), role: .destructive) { confirmSignOut = true }
+                if !isOperator {
+                    Button(AppLanguage.text("Delete account"), role: .destructive) { confirmDelete = true }
+                        .accessibilityIdentifier("account.delete")
+                        .confirmationDialog(AppLanguage.text("Delete account?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button(AppLanguage.text("Delete account"), role: .destructive) { Task { await account.deleteAccount() } }
+                                .accessibilityIdentifier("account.delete.confirm")
+                        } message: {
+                            Text(AppLanguage.text("Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. Your Google account stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew."))
+                        }
+                }
             }
             Text(AppLanguage.text("Each account keeps its own books, dictionary, progress and statistics on this device. Signing out shows guest data; account data stays on the device until you sign in again."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -31,7 +43,10 @@ struct AccountSection: View {
             if account.busy { ProgressView() }
         } header: { Text(AppLanguage.text("Account")) }
         .disabled(account.busy)
-        .task(id: account.profile.id) { cloudSession = await account.hasCloudSession() }
+        .task(id: account.profile.id) {
+            cloudSession = await account.hasCloudSession()
+            isOperator = await account.isOperator()
+        }
         .confirmationDialog(AppLanguage.text("Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button(AppLanguage.text("Sign out"), role: .destructive) { Task { await account.signOut() } }
         } message: {

@@ -26,7 +26,6 @@ class CloudAlignmentImporter(
                 language = preview.sourceLanguage.ifEmpty { language },
                 orderedTracks = preview.tracks,
                 transcriptPath = preview.selectedTranscript,
-                externalTranscript = null,
                 coverSelection = if (preview.coverFilename != null) "archive" else "cover-books",
                 coverData = null,
                 reviewedFingerprint = words.fingerprint,

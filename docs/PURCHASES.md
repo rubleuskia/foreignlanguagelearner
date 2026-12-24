@@ -15,7 +15,7 @@ the App Store, Android through Google Play. Premium belongs to the app account, 
 
 App Store products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
 listed in `PremiumProduct` (app) and `AppleOptions.Products` (CDK). Prices come from the App Store; the local StoreKit file
-uses the proposed $5.99 and $39.99 with a 7-day trial on the yearly plan.
+uses $5.99 a month and $39.99 a year, approved by the owner on 2026-12-24, with a proposed 7-day trial on the yearly plan.
 
 Google Play: one subscription `premium` with a monthly and a yearly base plan. The id is listed in `GooglePlayOptions` (CDK); the app
 gets it from the backend and recognizes the plans by their billing period (`P1M`, `P1Y`), so base plan ids and offers can be changed in Play

@@ -46,6 +46,14 @@ data class CatalogUiState(
     val search: String = "",
     val genre: String? = null,
 ) {
+    /** Loading shows one sign: a line in the empty list, or the pull indicator over the books already there. */
+    val firstLoad: Boolean get() = catalog.loading && catalog.books.isEmpty()
+
+    /** An empty list after a failure says nothing about the search: the failure above explains it. */
+    val foundNothing: Boolean
+        get() = !catalog.loading && catalog.error == null && filtered.isEmpty() &&
+            (catalog.legacyError == null || catalog.books.isNotEmpty())
+
     /** Books matching the search and the genre; parts of an offered collection show only while searching. */
     val filtered: List<CatalogBook>
         get() {

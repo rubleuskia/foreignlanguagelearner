@@ -104,6 +104,15 @@ enum ProfileStorage {
         try? removeCaches(of: AccountProfile.guest.id, roots: roots)
     }
 
+    /// Removes everything an account kept on this device. Its SwiftData container must already be released.
+    static func delete(_ profile: String, roots: Roots = .system) throws {
+        precondition(profile != AccountProfile.guest.id)
+        for root in [roots.applicationSupport(for: profile), roots.caches(for: profile)]
+        where FileManager.default.fileExists(atPath: root.path) {
+            try FileManager.default.removeItem(at: root)
+        }
+    }
+
     static func removeCaches(of profile: String, roots: Roots = .system) throws {
         for item in CacheItem.allCases {
             let cache = url(item, profile: profile, roots: roots)

@@ -109,8 +109,9 @@ class BookPackageSupplementTests {
         assertTrue(BookArchiveValidation.isCoverPath("images/cover.webp"))
         assertFalse(BookArchiveValidation.isCoverPath("cover.txt"))
         assertFalse(BookArchiveValidation.isCoverPath("covers.jpg"))
-        assertEquals("dHJhbnNjcmlwdC50eHQ=.txt", BookArchiveValidation.candidateName("transcript.txt"))
-        assertEquals("YS9iLnR4dA==.txt", BookArchiveValidation.candidateName("a/b.txt"))
+        val names = listOf("a/b.txt", "b.txt", "ż".repeat(125) + ".txt").map(BookArchiveValidation::candidateName)
+        assertEquals(3, names.toSet().size)
+        assertEquals(setOf(68), names.map { it.length }.toSet())
     }
 }
 

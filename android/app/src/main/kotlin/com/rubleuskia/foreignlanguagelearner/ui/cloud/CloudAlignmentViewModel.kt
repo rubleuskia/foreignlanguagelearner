@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentState
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
@@ -35,7 +37,7 @@ import javax.inject.Inject
 /** The download and import of a finished alignment (`CloudAlignmentStatus` on iOS). */
 data class ResultImport(
     val downloading: Boolean = false,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
     /** The book that just went into the library: the screen opens it once. */
     val imported: LearningItemEntity? = null,
     /** The place the book takes; kept so that a retry does not use another one. */
@@ -164,7 +166,7 @@ internal suspend fun importAlignment(
     } catch (error: LibraryLimitException) {
         result.update { it.copy(downloading = false, limit = error.limit) }
     } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-        result.update { it.copy(downloading = false, error = error.message ?: error.toString()) }
+        result.update { it.copy(downloading = false, error = error.localizableMessage) }
     } finally {
         file?.delete()
     }
@@ -173,7 +175,7 @@ internal suspend fun importAlignment(
 /** One request of the list (`CloudAlignmentJobView`): its latest status, "Generate alignment" and the import. */
 data class CloudAlignmentJobUiState(
     val job: CloudAlignmentJob? = null,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
     val starting: Boolean = false,
     val result: ResultImport = ResultImport(),
 )
@@ -212,7 +214,7 @@ class CloudAlignmentJobViewModel @Inject constructor(
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            local.update { it.copy(error = error.message ?: error.toString()) }
+            local.update { it.copy(error = error.localizableMessage) }
         }
     }
 
@@ -233,7 +235,7 @@ class CloudAlignmentJobViewModel @Inject constructor(
             } catch (error: LibraryLimitException) {
                 result.update { it.copy(limit = error.limit) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(error = error.message ?: error.toString()) }
+                local.update { it.copy(error = error.localizableMessage) }
             } finally {
                 local.update { it.copy(starting = false) }
             }

@@ -10,7 +10,7 @@ import java.util.Locale
 internal inline fun <T> importChecked(block: () -> T): T = try {
     block()
 } catch (error: BookManifestException) {
-    throw BookImportException(error.message ?: "Invalid book package.", error)
+    throw BookImportException(error.text, error)
 }
 
 /** `BookManifestValidator.validatePath` as a predicate, for files a journal lists. */

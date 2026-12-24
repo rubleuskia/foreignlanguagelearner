@@ -4,6 +4,8 @@ import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
 import com.rubleuskia.foreignlanguagelearner.core.json.UuidSerializer
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
@@ -47,17 +49,22 @@ data class DictionaryImportPlan(
     val wordAdditions: Map<ReadingWordGroup, Set<String>>,
 )
 
-sealed class DictionaryTransferError(val message: String) {
+sealed class DictionaryTransferError(val message: LocalizableMessage) {
+    constructor(key: String) : this(LocalizableMessage(key))
+
     object TooLarge : DictionaryTransferError("Backup exceeds the size limit (20 MiB for v1/v2; 64 MiB for v3).")
     object InvalidFormat : DictionaryTransferError("This is not a Foreign Language Learner dictionary file.")
     object UnsupportedVersion : DictionaryTransferError("This dictionary file version is not supported.")
     object TooManyEntries : DictionaryTransferError("Dictionary file contains more than 50,000 entries.")
     object DuplicateID : DictionaryTransferError("Dictionary file contains duplicate entry IDs.")
-    class InvalidEntry(detail: String) : DictionaryTransferError("Invalid dictionary entry: $detail")
+    class InvalidEntry(message: LocalizableMessage) : DictionaryTransferError(message)
 }
 
 class DictionaryTransferException(val error: DictionaryTransferError, cause: Throwable? = null) :
-    Exception(error.message, cause)
+    Exception(error.message.toString(), cause),
+    LocalizableFailure {
+    override val text: LocalizableMessage get() = error.message
+}
 
 object DictionaryTransferService {
     const val MAXIMUM_BYTES_V3 = 64 * 1_024 * 1_024
@@ -162,15 +169,9 @@ object DictionaryTransferService {
         val document = try {
             SwiftJson.decode(DictionaryTransferDocument.serializer(), data)
         } catch (error: SerializationException) {
-            throw DictionaryTransferException(
-                DictionaryTransferError.InvalidEntry("unreadable JSON: ${error.message}"),
-                error,
-            )
+            throw unreadable(error)
         } catch (error: IllegalArgumentException) {
-            throw DictionaryTransferException(
-                DictionaryTransferError.InvalidEntry("unreadable JSON: ${error.message}"),
-                error,
-            )
+            throw unreadable(error)
         }
         if (document.format != DictionaryTransferDocument.FORMAT) {
             throw DictionaryTransferException(
@@ -201,7 +202,8 @@ object DictionaryTransferService {
         for (entry in document.entries) {
             if (document.schemaVersion >= 2 && entry.details == null) {
                 throw invalidEntry(
-                    "${entry.id}: missing backup details",
+                    "Invalid dictionary entry %@: missing backup details",
+                    UuidSerializer.format(entry.id),
                 )
             }
             validate(entry)
@@ -466,39 +468,36 @@ object DictionaryTransferService {
     private fun validate(entry: DictionaryTransferDocument.Entry) {
         val id = UuidSerializer.format(entry.id)
         if (SwiftText.trimWhitespaceAndNewlines(entry.text).isEmpty() || utf8Count(entry.text) > MAXIMUM_TEXT_BYTES) {
-            throw invalidEntry("$id: invalid original text")
+            throw invalidEntry("Invalid dictionary entry %@: invalid original text", id)
         }
-        if (entry.learningLevel !in LEVELS) throw invalidEntry("$id: invalid level")
+        if (entry.learningLevel !in LEVELS) throw invalidEntry("Invalid dictionary entry %@: invalid level", id)
         if (entry.sourceLanguage.isEmpty() || SwiftText.scalarCount(entry.sourceLanguage) > MAXIMUM_LANGUAGE_LENGTH ||
             entry.targetLanguage.isEmpty() || SwiftText.scalarCount(entry.targetLanguage) > MAXIMUM_LANGUAGE_LENGTH
         ) {
-            throw invalidEntry("$id: invalid language")
+            throw invalidEntry("Invalid dictionary entry %@: invalid language", id)
         }
         if (SwiftText.scalarCount(entry.source.title) > MAXIMUM_TITLE_LENGTH) {
-            throw invalidEntry(
-                "$id: source title too long",
-            )
+            throw invalidEntry("Invalid dictionary entry %@: source title too long", id)
         }
-        entry.translation.text?.let { if (isBlankOrTooLong(it)) throw invalidEntry("$id: invalid translation") }
+        entry.translation.text?.let {
+            if (isBlankOrTooLong(it)) {
+                throw invalidEntry("Invalid dictionary entry %@: invalid translation", id)
+            }
+        }
         entry.translation.baseText?.let {
-            if (isBlankOrTooLong(
-                    it,
-                )
-            ) {
-                throw invalidEntry("$id: invalid base translation")
+            if (isBlankOrTooLong(it)) {
+                throw invalidEntry("Invalid dictionary entry %@: invalid base translation", id)
             }
         }
         entry.translation.origin?.let {
             if (TranslationOrigin.fromRawValue(it) == null) {
-                throw invalidEntry(
-                    "$id: invalid translation origin",
-                )
+                throw invalidEntry("Invalid dictionary entry %@: invalid translation origin", id)
             }
         }
         if (entry.translation.text == null &&
             (entry.translation.baseText != null || entry.translation.origin != null || entry.translation.updatedAt != null)
         ) {
-            throw invalidEntry("$id: untranslated entry has translation metadata")
+            throw invalidEntry("Invalid dictionary entry %@: untranslated entry has translation metadata", id)
         }
         entry.details?.let { validate(it, id) }
         entry.source.context?.let { context ->
@@ -507,7 +506,7 @@ object DictionaryTransferService {
             val valid = count <= MAXIMUM_CONTEXT_LENGTH && range.location >= 0 && range.location <= count &&
                 range.length > 0 && range.length <= count - range.location && range.isValidIn(context.text) &&
                 DictionaryText.normalized(range.substring(context.text)) == DictionaryText.normalized(entry.text)
-            if (!valid) throw invalidEntry("$id: invalid context selection")
+            if (!valid) throw invalidEntry("Invalid dictionary entry %@: invalid context selection", id)
         }
     }
 
@@ -527,20 +526,18 @@ object DictionaryTransferService {
             } &&
             (details.segmentIndex?.let { it >= 0 } ?: true) &&
             (details.sourceTrackID?.let { it.isNotEmpty() && utf8Count(it) <= MAXIMUM_TRACK_ID_BYTES } ?: true)
-        if (!valid) throw invalidEntry("$id: invalid backup details")
+        if (!valid) throw invalidEntry("Invalid dictionary entry %@: invalid backup details", id)
         if (!validRange(details.phraseAudioStart, details.phraseAudioEnd) ||
             !validRange(details.manualPhraseAudioStart, details.manualPhraseAudioEnd)
         ) {
-            throw invalidEntry("$id: invalid phrase audio range")
+            throw invalidEntry("Invalid dictionary entry %@: invalid phrase audio range", id)
         }
-        if (!validRange(
-                details.manualAudioStart,
-                details.manualAudioEnd,
-            )
-        ) {
-            throw invalidEntry("$id: invalid manual audio range")
+        if (!validRange(details.manualAudioStart, details.manualAudioEnd)) {
+            throw invalidEntry("Invalid dictionary entry %@: invalid manual audio range", id)
         }
-        if (!validRange(details.audioStart, details.audioEnd)) throw invalidEntry("$id: invalid audio range")
+        if (!validRange(details.audioStart, details.audioEnd)) {
+            throw invalidEntry("Invalid dictionary entry %@: invalid audio range", id)
+        }
     }
 
     private fun validRange(start: Double?, end: Double?): Boolean = when {
@@ -554,7 +551,13 @@ object DictionaryTransferService {
 
     private fun utf8Count(value: String): Int = value.toByteArray(Charsets.UTF_8).size
 
-    private fun invalidEntry(detail: String) = DictionaryTransferException(DictionaryTransferError.InvalidEntry(detail))
+    private fun invalidEntry(key: String, vararg arguments: String) =
+        DictionaryTransferException(DictionaryTransferError.InvalidEntry(LocalizableMessage(key, *arguments)))
+
+    private fun unreadable(cause: Exception) = DictionaryTransferException(
+        DictionaryTransferError.InvalidEntry(LocalizableMessage("The dictionary file could not be read.")),
+        cause,
+    )
 
     fun clean(value: String?): String? {
         if (value == null) return null

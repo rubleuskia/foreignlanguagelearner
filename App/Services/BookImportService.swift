@@ -317,8 +317,8 @@ actor BookImportService {
         for supplement in BookPackageSupplement.allCases {
             if let entry = byPath[supplement.rawValue] {
                 guard entry.type == .file, entry.uncompressedSize <= supplement.maximumBytes else {
-                    throw invalid(AppLanguage.format("Package resource %@ exceeds its %d-byte limit or is not a file.",
-                                                     supplement.rawValue, Int(supplement.maximumBytes)))
+                    throw invalid(AppLanguage.format("Package resource %@ exceeds its %@-byte limit or is not a file.",
+                                                     supplement.rawValue, String(supplement.maximumBytes)))
                 }
             }
         }

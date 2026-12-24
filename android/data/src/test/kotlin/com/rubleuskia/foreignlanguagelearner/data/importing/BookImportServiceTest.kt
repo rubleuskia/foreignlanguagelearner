@@ -91,6 +91,14 @@ class BookImportServiceTest {
         assertFalse(paths.importJournal(prepared.transactionID).exists())
     }
 
+    @Test fun aTextWithTheLongestFileNameIsImported() = runTest {
+        val name = "ż".repeat(125) + ".txt"
+        assertEquals(254, name.toByteArray().size)
+        val preview = service.previewFiles(null, ImportSource.of(folder.newFile(name).apply { writeText("Raz dwa") }))
+        val prepared = service.prepare(preview, "Raz", null, emptyList(), preview.selectedTranscript, null)
+        assertEquals("Raz dwa", File(prepared.stagedBookDirectory, prepared.transcriptFilename).readText())
+    }
+
     @Test fun audioOnlyFilesImportWithoutATranscript() = runTest {
         val media = folder.newFile("lecture.m4a").apply { writeBytes(audio) }
         val preview = service.previewFiles(ImportSource.of(media), null)

@@ -6,9 +6,6 @@
     <string name="android_merge_dictionary">Объединить словарь</string>
     <string name="android_restore_backup">Восстановить резервную копию</string>
     <string name="android_update_translations_only">Обновить только переводы</string>
-    <string name="android_move_up">Выше</string>
-    <string name="android_move_down">Ниже</string>
-    <string name="android_check_the_track_order_use_the_arrows">Проверьте порядок дорожек. Стрелки «Выше» и «Ниже» меняют его.</string>
     <string name="android_cancel_download">Отменить загрузку</string>
     <string name="android_sort">Сортировка</string>
     <string name="android_more">Ещё</string>
@@ -28,7 +25,6 @@
     <string name="android_language_downloaded">Язык скачан</string>
     <string name="android_wifi_only">Только по Wi-Fi</string>
     <string name="android_no_pack_for_this_language_pair">Для этой языковой пары нет пакета перевода на устройстве. Введите свой перевод.</string>
-    <string name="android_subtitle_segments">%1$d сегментов субтитров</string>
     <string name="android_youtube_share_hint">Можно также открыть видео в браузере, включить субтитры и поделиться ссылкой с Language Learner.</string>
     <string name="android_leave_the_round">Прервать раунд?</string>
     <string name="android_leave_the_round_message">Ответы сохранены. Продолжить раунд можно из словаря.</string>

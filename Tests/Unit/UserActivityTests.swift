@@ -128,7 +128,8 @@ final class UserActivityTests: XCTestCase {
 
     @MainActor func testBackupMergesHistoryIdempotentlyAndPreservesLocalUndo() throws {
         let source = try container(), destination = try container()
-        let record = ActivityRecord(language: "pl", date: .now, kind: "level", entryID: UUID(), fromLevel: 1, toLevel: 2)
+        // A file keeps whole milliseconds.
+        let record = ActivityRecord(language: "pl", date: Date.now.roundedToMilliseconds, kind: "level", entryID: UUID(), fromLevel: 1, toLevel: 2)
         source.mainContext.insert(UserActivityEvent(record)); try source.mainContext.save()
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         let file = try LibraryBackupService.export(context: source.mainContext, defaults: defaults, cacheURL: nil)

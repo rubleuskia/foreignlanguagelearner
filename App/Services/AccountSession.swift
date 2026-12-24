@@ -71,7 +71,7 @@ struct KeychainAccountCredentialStore: AccountCredentialStoring {
 }
 
 enum AccountSessionError: Error, LocalizedError {
-    case signInRequired, denied, unavailable, storage, changed
+    case signInRequired, denied, unavailable, storage, changed, notDeleted
     var errorDescription: String? {
         let message = switch self {
         case .signInRequired: "Sign in with Google in Settings."
@@ -79,6 +79,7 @@ enum AccountSessionError: Error, LocalizedError {
         case .unavailable: "Google sign-in is temporarily unavailable. Please try again."
         case .storage: "Could not access the account session in Keychain."
         case .changed: "The account changed. Refresh and try again."
+        case .notDeleted: "The account was not deleted. Please try again."
         }
         return AppLanguage.text(message)
     }
@@ -146,6 +147,27 @@ actor AccountSession {
         let previous = try saved()
         try clear() // A late refresh cannot restore the signed-out session, even if revocation fails.
         if let previous { try await revoke(previous.refreshToken) }
+    }
+    /// Deletes the account on the server (`DELETE /v1/me`) and then the session on this device. After a failure both stay, and
+    /// the deletion can be repeated.
+    func deleteAccount() async throws {
+        func perform(_ token: String) async throws -> Int {
+            var request = URLRequest(url: apiURL.appending(path: "v1/me"))
+            request.httpMethod = "DELETE"; request.timeoutInterval = 40
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            return try await client.data(for: request).1.statusCode
+        }
+        var lease = try await lease()
+        var status = try await perform(lease.token)
+        try validate(lease)
+        if status == 401 {
+            lease = try await self.lease(rejected: lease)
+            status = try await perform(lease.token)
+            try validate(lease)
+        }
+        if status == 401 { throw AccountSessionError.signInRequired }
+        guard status == 200 else { throw AccountSessionError.notDeleted }
+        try clear() // The refresh token ended with the account, so there is nothing to revoke.
     }
     private func revoke(_ token: String) async throws {
         let (_, response) = try await client.data(for: Self.form(loginURL.appending(path: "oauth2/revoke"),

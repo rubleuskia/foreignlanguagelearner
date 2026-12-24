@@ -4,8 +4,11 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyStatistics
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
@@ -16,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -24,14 +28,14 @@ import javax.inject.Inject
 data class LegacyImportUiState(
     val media: ImportSource? = null,
     val transcript: ImportSource? = null,
-    val language: String = "pl",
+    val language: String = ProfileSettings.DEFAULT_NEW_BOOK_LANGUAGE,
     val split: Boolean = false,
     val partMinutes: Int = DEFAULT_PART_MINUTES,
     val statistics: VocabularyStatistics? = null,
     val reviewedFingerprint: String? = null,
-    val vocabularyError: String? = null,
+    val vocabularyError: LocalizableMessage? = null,
     val importing: Boolean = false,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
     val result: LearningItemEntity? = null,
     /** Set when the account has no place for a new own book; the screen shows the limits. */
     val limit: LibraryLimit? = null,
@@ -57,6 +61,13 @@ class LegacyImportViewModel @Inject constructor(
 
     /** Names this new book to the account backend; a retry on the same screen does not use another free place. */
     private val claimId = UUID.randomUUID()
+
+    init {
+        viewModelScope.launch {
+            val language = services.entry.settings().newBookLanguage.first()
+            local.update { it.copy(language = language) }
+        }
+    }
 
     fun pickMedia(resolver: ContentResolver, uri: Uri) = local.update {
         it.copy(
@@ -104,7 +115,7 @@ class LegacyImportViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(statistics = null, reviewedFingerprint = null, vocabularyError = error.message) }
+                local.update { it.copy(statistics = null, reviewedFingerprint = null, vocabularyError = error.localizableMessage) }
             }
         }
     }
@@ -117,6 +128,7 @@ class LegacyImportViewModel @Inject constructor(
         viewModelScope.launch {
             local.update { it.copy(importing = true, error = null) }
             try {
+                services.entry.settings().setNewBookLanguage(current.language)
                 gate.claim(claimId)
                 val item = services.entry.importer().importMedia(
                     mediaSource = media,
@@ -131,7 +143,7 @@ class LegacyImportViewModel @Inject constructor(
             } catch (error: LibraryLimitException) {
                 local.update { it.copy(importing = false, limit = error.limit) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(importing = false, error = error.message ?: error.toString()) }
+                local.update { it.copy(importing = false, error = error.localizableMessage) }
             }
         }
     }

@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -51,7 +52,6 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
-import java.util.Locale
 
 /** "Built-in library": the free catalog with download, progress and "Open book" (`BuiltinLibraryView`). */
 @Composable
@@ -198,8 +198,8 @@ private fun BookRow(
 }
 
 @Composable
-private fun AuthorInfo(book: LibraryBook) {
-    val biography = book.metadata.biography(Locale.getDefault().language) ?: return
+internal fun AuthorInfo(book: LibraryBook) {
+    val biography = book.metadata.biography(LocalConfiguration.current.locales[0].language) ?: return
     var expanded by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     Column {

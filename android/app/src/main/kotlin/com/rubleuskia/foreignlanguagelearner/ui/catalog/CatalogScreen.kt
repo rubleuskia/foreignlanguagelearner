@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -77,7 +76,7 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
     val catalog = state.catalog
     val filtered = state.filtered
     PullToRefreshBox(
-        isRefreshing = catalog.loading,
+        isRefreshing = catalog.loading && !state.firstLoad,
         onRefresh = actions.reload,
         modifier = Modifier.fillMaxSize().testTag("catalog.screen"),
     ) {
@@ -105,17 +104,8 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
                     }
                 }
             }
-            if (catalog.loading) {
-                item {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(Modifier.padding(end = 12.dp))
-                        Text(stringResource(R.string.loading_catalog))
-                    }
-                }
+            if (state.firstLoad) {
+                item { CatalogFirstLoad() }
             }
             catalog.error?.let { error ->
                 item {
@@ -165,20 +155,8 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
                     ShelfRow(shelf, state.shelf(shelf), actions)
                 }
             }
-            if (!catalog.loading && filtered.isEmpty()) {
-                item {
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("catalog.empty"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(stringResource(R.string.no_books_found), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.try_another_search),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+            if (state.foundNothing) {
+                item { CatalogNothingFound() }
             }
         }
     }

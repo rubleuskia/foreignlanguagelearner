@@ -345,6 +345,7 @@ class AccountTranslationClient(
             AccountSessionError.UNAVAILABLE -> ContextAnalysisError.SERVER_ERROR
             AccountSessionError.STORAGE -> ContextAnalysisError.PERSISTENCE
             AccountSessionError.CHANGED -> ContextAnalysisError.CANCELLED
+            AccountSessionError.NOT_DELETED -> ContextAnalysisError.SERVER_ERROR
         }
     }
 }

@@ -136,7 +136,7 @@ enum BookManifestValidator {
     static func validate(_ manifest: BookManifest, transcriptData: Data? = nil,
                          limits: BookImportLimits = .standard) throws {
         guard manifest.format == BookManifest.formatIdentifier else { throw invalid("Unknown book format.") }
-        guard manifest.schemaVersion == BookManifest.schemaVersion else { throw invalid(AppLanguage.format("Unsupported book schema version %d.", manifest.schemaVersion)) }
+        guard manifest.schemaVersion == BookManifest.schemaVersion else { throw invalid(AppLanguage.format("Unsupported book schema version %@.", String(manifest.schemaVersion))) }
         let title = manifest.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, title.unicodeScalars.count <= 500 else { throw invalid("Book title must contain 1–500 Unicode scalars.") }
         guard manifest.sourceLanguage.utf8.count <= 64,

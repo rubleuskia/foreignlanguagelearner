@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
@@ -39,7 +41,7 @@ data class BuiltinLibraryUiState(
     val selected: String? = null,
     val activity: BookActivity = BookActivity.DOWNLOADING,
     val progress: DownloadProgress? = null,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
     /** The book that just went into the library: the screen opens its reader once. */
     val imported: LearningItemEntity? = null,
 ) {
@@ -89,7 +91,7 @@ class BuiltinLibraryViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(loading = false, error = error.message ?: error.toString()) }
+                local.update { it.copy(loading = false, error = error.localizableMessage) }
             }
         }
     }
@@ -122,7 +124,7 @@ class BuiltinLibraryViewModel @Inject constructor(
                 local.update { it.copy(selected = null, progress = null) }
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(selected = null, progress = null, error = error.message ?: error.toString()) }
+                local.update { it.copy(selected = null, progress = null, error = error.localizableMessage) }
             } finally {
                 file?.delete()
             }

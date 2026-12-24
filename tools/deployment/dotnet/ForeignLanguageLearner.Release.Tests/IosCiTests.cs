@@ -150,7 +150,7 @@ public sealed class IosCiTests : IDisposable
                 ["result"] = "success",
                 ["outputs"] = new JsonObject { ["run_ios_tests"] = ios, ["run_ui"] = ui, ["run_android"] = android },
             },
-            ["ios-release"] = new JsonObject { ["result"] = "success" },
+            ["ios-release"] = new JsonObject { ["result"] = ios == "true" ? "success" : "skipped" },
             ["alignment-backend"] = new JsonObject { ["result"] = "success" },
             ["ios-build"] = new JsonObject { ["result"] = build },
             ["ios-tests"] = new JsonObject { ["result"] = shards },
@@ -162,13 +162,40 @@ public sealed class IosCiTests : IDisposable
         Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result.ToJsonString()));
     }
 
+    [Theory]
+    [InlineData("true", "success", true)]
+    [InlineData("true", "cancelled", false)]
+    [InlineData("true", "failure", false)]
+    [InlineData("true", "skipped", false)]
+    [InlineData("false", "skipped", true)]
+    [InlineData("false", "cancelled", false)]
+    [InlineData("false", "success", false)]
+    public void AggregateGateRequiresDeviceReleaseOnlyForIosChanges(string ios, string release, bool pass)
+    {
+        var result = new JsonObject
+        {
+            ["changes"] = new JsonObject
+            {
+                ["result"] = "success",
+                ["outputs"] = new JsonObject { ["run_ios_tests"] = ios, ["run_ui"] = "false", ["run_android"] = "false" },
+            },
+            ["ios-release"] = new JsonObject { ["result"] = release },
+            ["alignment-backend"] = new JsonObject { ["result"] = "success" },
+            ["ios-build"] = new JsonObject { ["result"] = ios == "true" ? "success" : "skipped" },
+            ["ios-tests"] = new JsonObject { ["result"] = "skipped" },
+            ["android"] = new JsonObject { ["result"] = "skipped" },
+        };
+        if (pass) IosCi.RequireResults(result.ToJsonString());
+        else Assert.Throws<InvalidDataException>(() => IosCi.RequireResults(result.ToJsonString()));
+    }
+
     [Fact]
     public void AggregateGateRejectsMissingAndroidSelection()
     {
         var result = new JsonObject
         {
             ["changes"] = new JsonObject { ["result"] = "success", ["outputs"] = new JsonObject { ["run_ios_tests"] = "false", ["run_ui"] = "false" } },
-            ["ios-release"] = new JsonObject { ["result"] = "success" },
+            ["ios-release"] = new JsonObject { ["result"] = "skipped" },
             ["alignment-backend"] = new JsonObject { ["result"] = "success" },
             ["ios-build"] = new JsonObject { ["result"] = "skipped" },
             ["ios-tests"] = new JsonObject { ["result"] = "skipped" },
