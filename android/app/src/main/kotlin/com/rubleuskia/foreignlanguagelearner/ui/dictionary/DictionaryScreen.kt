@@ -21,7 +21,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningLevel
+import com.rubleuskia.foreignlanguagelearner.core.text.SearchQuery
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryFilter
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DueLabel
@@ -48,9 +48,9 @@ import com.rubleuskia.foreignlanguagelearner.reader.FittingText
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
+import com.rubleuskia.foreignlanguagelearner.ui.common.SearchField
 import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
-import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingTip
 
@@ -244,13 +244,11 @@ private fun DictionaryControlsRow(
     onSearch: (String) -> Unit,
 ) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val search = rememberFieldText(state.search, onSearch)
-        OutlinedTextField(
-            value = search.text,
-            onValueChange = search::edit,
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.phrase_or_translation)) },
-            modifier = Modifier.fillMaxWidth().testTag("dictionary.search"),
+        SearchField(
+            state.search,
+            onSearch,
+            R.string.phrase_or_translation,
+            Modifier.fillMaxWidth().testTag("dictionary.search"),
         )
         Row(
             Modifier.horizontalScroll(rememberScrollState()).testTag("dictionary.filter"),
@@ -278,7 +276,7 @@ private fun filterTitle(filter: DictionaryFilter, count: Int): String = when (fi
 
 @Composable
 private fun emptyFilterText(state: DictionaryUiState): String = when {
-    state.search.isNotBlank() -> stringResource(R.string.nothing_found)
+    !SearchQuery(state.search).isEmpty -> stringResource(R.string.nothing_found)
     state.filter == DictionaryFilter.LEARNING -> stringResource(R.string.no_phrases_in_progress)
     state.filter == DictionaryFilter.READY -> stringResource(R.string.no_phrases_ready_to_repeat)
     state.filter == DictionaryFilter.LEARNT -> stringResource(R.string.no_learnt_phrases_yet)

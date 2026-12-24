@@ -74,8 +74,7 @@ struct DictionaryEntryPage: View {
             ToolbarItem(placement: .primaryAction) { moreMenu }
         }
         .navigationDestination(item: $openedBook) { item in
-            if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
-            else { BookReaderView(item: item).id(item.resourceRevision) }
+            BookReadingView(item: item)
         }
         .task {
             senseDraft = entry.selectedSenseText ?? ""

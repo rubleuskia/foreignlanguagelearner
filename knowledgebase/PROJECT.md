@@ -49,7 +49,8 @@ Whole sentences support up to 1400 UTF-16 units (2800 for results); the
 Both apps save the reading place per chapter (`LearningTrack.readingCharacterOffset`), apart from the audio position. A chapter
 reopens at the place the reader turned or scrolled to; without one it follows the audio. Choosing a chapter in the list, the
 current one included, starts it from the beginning. Replacing the text or the synchronization forgets the places in the
-chapters, and a library backup does not carry them.
+chapters. A library backup carries them: a restore returns every chapter to its saved place, and a chapter saved without one
+opens at its audio.
 
 Native page transitions retain neighboring pages throughout swipes. Timed audio phrases stay whole on one page; an oversized phrase has its own vertically scrollable page. Follow audio is available in the fixed bottom reader footer.
 
@@ -60,9 +61,9 @@ The interface starts in the first language of the device that is Russian, Englis
 
 - Progressive book onboarding: the import wizard offers audio with text (synchronized in the cloud), TXT only or audio only. Books can be supplemented or updated through their resource menu with journaled file publication and database rollback. Unsynchronized books open full text directly; text position is independent of audio position. Contextual tutorial popovers, a guide, an isolated tutorial reset and a locally narrated original example support first use.
 
-- Editorial Library (warm palette following the system light/dark appearance, serif headings, accent progress) that opens with the book being read and a Continue reading action, title search, reading filters and recent/title sorting. Opening a book shows an overview, read/new/studied word and saved-phrase statistics, and chapter/part progress before entering the reader. Continue preserves saved positions; chapter images inherit one book cover. Import accepts an uploaded image, a `cover` image in ZIP or one of six small bundled offline covers.
+- Editorial Library (warm palette following the system light/dark appearance, serif headings, accent progress) that opens with the book being read and a Continue reading action, title search, reading filters and recent/title sorting. Search in the library, the catalog and the dictionary ignores case, diacritics ("ł" is "l") and spaces around the query. Opening a book shows an overview, read/new/studied word and saved-phrase statistics, and chapter/part progress before entering the reader. Continue preserves saved positions; chapter images inherit one book cover. Import accepts an uploaded image, a `cover` image in ZIP or one of six small bundled offline covers.
 
-- Native Library / Dictionary / Practice navigation, a dedicated practice home and a featured unfinished book chosen by the most recent Play tap; shared native action hierarchy with Liquid Glass on iOS 26 and iOS 18 fallbacks. Both readers use scalable editorial serif typography and a comfortable iPad text measure, with floating playback controls and disclosed reading options.
+- Native Library / Dictionary / Practice navigation, a dedicated practice home and a featured unfinished book, the one opened in the reader or played last; shared native action hierarchy with Liquid Glass on iOS 26 and iOS 18 fallbacks. Both readers use scalable editorial serif typography and a comfortable iPad text measure, with floating playback controls and disclosed reading options.
 
 - iOS 18+; Swift 6; SwiftUI; iPhone and iPad.
 - Local media library backed by SwiftData and Application Support files. Library offers portable state backups without book assets: reimport matching books on a new phone, then restore dictionary/reading and training progress, playback positions, settings and prompts, reconnecting phrase audio to the new local books. API credentials remain device-local.
@@ -93,7 +94,7 @@ trial of 100 model requests per person for life on `gpt-5-nano` (`403 TRIAL_EXHA
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
 gives 1000 model requests a month.
 Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
-paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key and no Apple sign-in code; model requests go through the account
+paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
 removed before release without ever being deployed.
 In-app alignment UI and real release acceptance remain future work.
@@ -106,7 +107,7 @@ Learners can use the app as a guest or sign in with Google or, on iOS, Apple (Se
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
 Signing out shows guest data; account data stays on the device. Guest data can move into a new account once per
 device after confirmation. The identity is verified on the device only; there is no server account or sync
-for these profiles yet, and Sign in with Apple is future work. "Delete account" removes the sign-in, the
+for these profiles yet. "Delete account" removes the sign-in, the
 person's server data (`DELETE /v1/me`) and the local profile. See [accounts](../docs/ACCOUNTS.md).
 
 ## Supported source-language workflow
@@ -191,7 +192,7 @@ The private audio pilot is Polish-only with a 300-second limit. Three native Far
 and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
 and the immutable worker image remain available. The app's Google and Apple sign-in goes through the operator Cognito pool; an account in the `operator`
 group sees the whole built-in library, with automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
-alignment workflow above requires its next operator release. Sign in with Apple and broader public alignment deployments remain pending.
+alignment workflow above requires its next operator release. Broader public alignment deployments remain pending, and Sign in with Apple works once the provider is configured in the pool.
 See [the operator guide](../docs/OPERATOR_CLOUD.md). Everything still needed for the first App Store
 publication is tracked in [the production checklist](../docs/PRODUCTION_CHECKLIST.md).
 

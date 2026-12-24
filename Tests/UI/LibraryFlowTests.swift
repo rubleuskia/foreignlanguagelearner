@@ -193,7 +193,7 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["import.language"].exists)
         XCTAssertTrue(app.switches["import.split"].exists)
         XCTAssertFalse(app.buttons["Import"].isEnabled)
-        app.navigationBars["Add material"].buttons["Cancel"].tap()
+        app.buttons["Cancel"].firstMatch.tap()
         app.navigationBars["Add book"].buttons["Cancel"].tap()
         app.buttons["Dictionary"].tap()
         XCTAssertTrue(app.staticTexts["No saved phrases"].waitForExistence(timeout: 5))

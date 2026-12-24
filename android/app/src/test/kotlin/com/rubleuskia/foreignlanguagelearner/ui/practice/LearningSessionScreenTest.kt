@@ -1,28 +1,42 @@
 package com.rubleuskia.foreignlanguagelearner.ui.practice
 
+import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.settings.OnboardingSettings
+import com.rubleuskia.foreignlanguagelearner.ui.assertNoBrokenWords
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.FakeOnboardingController
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingStep
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -65,7 +79,12 @@ class LearningSessionScreenTest {
 
     private fun createTempFolder() = kotlin.io.path.createTempDirectory("practice").toFile()
 
-    private fun show(viewModel: LearningSessionViewModel, close: () -> Unit = {}, editAudio: () -> Unit = {}) {
+    private fun show(
+        viewModel: LearningSessionViewModel,
+        close: () -> Unit = {},
+        device: DeviceConfigurationOverride? = null,
+        editAudio: () -> Unit = {},
+    ) {
         val actions = LearningSessionActions(
             setSelection = viewModel::setSelection,
             setIncludeResting = viewModel::setIncludeResting,
@@ -87,10 +106,13 @@ class LearningSessionScreenTest {
             close = close,
         )
         compose.setContent {
-            ForeignLanguageLearnerTheme {
-                val state by viewModel.state.collectAsState()
-                LearningSessionContent(state, actions, onboarding)
+            val screen = @Composable {
+                ForeignLanguageLearnerTheme {
+                    val state by viewModel.state.collectAsState()
+                    LearningSessionContent(state, actions, onboarding)
+                }
             }
+            if (device == null) screen() else DeviceConfigurationOverride(device, screen)
         }
     }
 
@@ -184,12 +206,7 @@ class LearningSessionScreenTest {
             if (index == 1) compose.mainClock.autoAdvance = false
             compose.onNodeWithTag("learn.right").performTouchInput { click() }
         }
-        val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
-        while (compose.onAllNodesWithTagCount("learn.finish") == 0) {
-            check(System.currentTimeMillis() < deadline) { "No summary" }
-            compose.mainClock.advanceTimeByFrame()
-            Thread.sleep(FRAME_SLEEP_MILLIS)
-        }
+        advanceUntilShown("learn.finish")
         compose.onNodeWithTag("learn.finish").performTouchInput { click() }
         compose.mainClock.advanceTimeByFrame()
         assertEquals(0, closed)
@@ -198,6 +215,112 @@ class LearningSessionScreenTest {
         compose.onNodeWithTag("learn.finish").performTouchInput { click() }
         compose.waitForIdle()
         assertEquals(1, closed)
+    }
+
+    /** R3-AND2-01: the answers stand where "Check" was, and the second tap of a double tap must not press one. */
+    @Test
+    fun aDoubleTapOnCheckOpensTheCardWithoutAnswering() {
+        startRound()
+        awaitTag("learn.check")
+        listOf("learn.right", "learn.wrong").forEachIndexed { answered, tag ->
+            val center = centerOf("learn.check")
+            compose.mainClock.autoAdvance = false
+            compose.onRoot().performTouchInput { click(center) }
+            advanceUntilShown(tag)
+            compose.onNodeWithTag(tag).performTouchInput { click() }
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            awaitTag(tag)
+            assertEquals(answered, savedAnswers())
+            compose.onNodeWithTag(tag).performTouchInput { click() }
+            awaitTag("learn.check")
+            assertEquals(answered + 1, savedAnswers())
+            now = now.plusSeconds(ANSWER_GAP_SECONDS)
+        }
+    }
+
+    /** R3-PAR-09b: the first tap reveals the answer, the second one of a double tap must not hide it again. */
+    @Test
+    fun aDoubleTapOnTheTranslationLeavesTheAnswerOpen() {
+        startRound()
+        awaitTag("learn.check")
+        val above = centerOf("learn.recall-prompt")
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { click(above) }
+        advanceUntilShown("learn.original")
+        compose.onNodeWithTag("learn.translation").performTouchInput { click() }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        awaitTag("learn.original")
+        compose.onNodeWithTag("learn.translation").performTouchInput { click() }
+        awaitGone("learn.original")
+    }
+
+    /** R3-AND2-10: a round nobody has answered yet leaves nothing to continue. */
+    @Test
+    fun leavingPromisesToContinueOnlyARoundWithAnswers() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nothingToContinue = context.getString(R.string.android_leave_the_round_without_answers_message)
+        val viewModel = LearningSessionViewModel(services, RecordingPracticeAudio(), null, now = { now })
+        show(viewModel)
+        awaitTag("learn.start")
+        compose.onNodeWithTag("learn.start").performClick()
+        awaitTag("learn.check")
+        viewModel.requestLeave()
+        awaitTag("learn.stay")
+        compose.onNodeWithText(nothingToContinue).assertIsDisplayed()
+        compose.onNodeWithTag("learn.stay").performClick()
+        compose.onNodeWithTag("learn.check").performClick()
+        awaitTag("learn.right")
+        compose.onNodeWithTag("learn.right").performClick()
+        awaitTag("learn.answer-status")
+        viewModel.requestLeave()
+        awaitTag("learn.stay")
+        compose.onNodeWithText(context.getString(R.string.android_leave_the_round_message)).assertIsDisplayed()
+    }
+
+    /** R3-AND2-09: the shell has already left room for the status bar, so the screen must not leave it once more. */
+    @Test
+    fun theScreenAddsNoSpaceForTheSystemBars() {
+        val bars = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, SYSTEM_BAR, 0, SYSTEM_BAR))
+            .build()
+        show(
+            LearningSessionViewModel(services, RecordingPracticeAudio(), null, now = { now }),
+            device = DeviceConfigurationOverride.WindowInsets(bars),
+        )
+        awaitTag("learn.start")
+        compose.onNodeWithTag("learn.start").performClick()
+        awaitTag("learn.check")
+        val top = compose.onNodeWithTag("learn.completed").fetchSemanticsNode().positionInRoot.y
+        assertTrue("The progress is $top below the top", top < SYSTEM_BAR)
+    }
+
+    /** R3-AND2-11: "Неверно" and "Аудио" in one piece at the largest font. */
+    @Test
+    @Config(qualifiers = "ru-w411dp-h891dp", fontScale = 2f)
+    fun noWordOfACardIsBrokenAtTheLargestFont() {
+        startRound()
+        awaitTag("learn.check")
+        compose.onNodeWithTag("learn.check").performClick()
+        awaitTag("learn.wrong")
+        compose.assertNoBrokenWords()
+    }
+
+    private fun savedAnswers(): Int = runBlocking { services.history.all().size }
+
+    private fun centerOf(tag: String): Offset = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
+
+    /** Lets the view model and the frames run by hand, so that the time for a second tap does not pass. */
+    private fun advanceUntilShown(tag: String) {
+        val deadline = System.currentTimeMillis() + TIMEOUT_MILLIS
+        while (compose.onAllNodesWithTagCount(tag) == 0) {
+            check(System.currentTimeMillis() < deadline) { "No $tag" }
+            compose.mainClock.advanceTimeByFrame()
+            Thread.sleep(FRAME_SLEEP_MILLIS)
+        }
     }
 
     private fun startRound(close: () -> Unit = {}) {
@@ -249,6 +372,8 @@ class LearningSessionScreenTest {
     private companion object {
         const val TIMEOUT_MILLIS = 10_000L
         const val FRAME_SLEEP_MILLIS = 5L
+        const val ANSWER_GAP_SECONDS = 4L
+        const val SYSTEM_BAR = 200
 
         /** Inside the 240 ms the card needs to leave. */
         const val SWIPE_FLIGHT_MILLIS = 100L

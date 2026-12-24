@@ -386,6 +386,33 @@ class AccountModelTest {
     }
 
     @Test
+    fun consentToCloudAnalysisStaysWithItsAccountAndIsDeletedWithIt() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        settings.setCloudAnalysisEnabled(true)
+
+        model.signOutNow()
+        advanceUntilIdle()
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+
+        gateway.identity = identity
+        model.signIn(context)
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertTrue("a returning learner is not asked again", settings.isCloudAnalysisEnabled.first())
+
+        model.deleteAccountNow()
+        advanceUntilIdle()
+        model.signIn(context)
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertFalse("the consent is deleted with the account", settings.isCloudAnalysisEnabled.first())
+    }
+
+    @Test
     fun deletingTheAccountRemovesItsLocalDataAfterTheServerConfirmed() = runTest(dispatcher) {
         settings.setActiveProfile(account)
         gateway.stored = credentials()

@@ -5,9 +5,13 @@ import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
+import com.rubleuskia.foreignlanguagelearner.core.library.BookTimeline
+import com.rubleuskia.foreignlanguagelearner.core.library.BookTimelineException
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +41,37 @@ class ImportMessagesTest {
         val failure = LocalizableMessage("Could not open %@.", "Rozdział I")
         assertEquals("Не удалось открыть «Rozdział I».", Localize.message(context("ru"), failure))
         assertEquals("Nie udało się otworzyć „Rozdział I”.", Localize.message(context("pl"), failure))
+    }
+
+    /** R3-PAR-05: the reason inside the message is translated too, and the title of the book is not. */
+    @Test
+    fun theReasonOfAFailureIsTranslatedTogetherWithIt() {
+        val reason = LocalizableMessage(ReadingVocabularyError.INVALID_LANGUAGE.message)
+        val failure = LocalizableMessage("Could not update reading vocabulary for %@: %@", listOf("Settings"), reason)
+        assertEquals(
+            "Could not update reading vocabulary for Settings: Enter a valid source language tag.",
+            failure.toString(),
+        )
+        val shown = Localize.message(context("ru"), failure)
+        val translated = Localize.message(context("ru"), reason)
+        assertNotEquals(reason.toString(), translated)
+        assertEquals("Не удалось обновить словарь чтения для «Settings»: $translated", shown)
+    }
+
+    /** R2-PAR-11 */
+    @Test
+    fun theFailuresOfTheTimelineOfABookAreTranslated() {
+        val failures = listOf(
+            BookTimeline.TimelineError.NoTracks to "В книге должна быть хотя бы одна дорожка.",
+            BookTimeline.TimelineError.InvalidDuration("t1") to "У дорожки t1 неверная длительность.",
+            BookTimeline.TimelineError.InvalidTotal to "Неверная общая длительность книги.",
+            BookTimeline.TimelineError.InvalidTime to "Неверное место в аудио.",
+        )
+        for ((error, russian) in failures) {
+            val message = BookTimelineException(error).localizableMessage
+            assertEquals(russian, Localize.message(context("ru"), message))
+            assertNotEquals(message.toString(), Localize.message(context("pl"), message))
+        }
     }
 
     @Test

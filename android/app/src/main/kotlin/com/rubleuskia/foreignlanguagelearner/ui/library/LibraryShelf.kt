@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -59,7 +58,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.book.LibraryItemMenu
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
-import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
+import com.rubleuskia.foreignlanguagelearner.ui.common.SearchField
 import java.io.File
 
 /** The shelf of `BookLibraryShelfContent`: search, filter, "Continue reading", the list with swipe to delete. */
@@ -79,14 +78,11 @@ fun LibraryShelf(
     ) {
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                val search = rememberFieldText(state.search, viewModel::setSearch)
-                OutlinedTextField(
-                    value = search.text,
-                    onValueChange = search::edit,
-                    placeholder = { Text(stringResource(R.string.search_library)) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("library.search"),
+                SearchField(
+                    state.search,
+                    viewModel::setSearch,
+                    R.string.search_library,
+                    Modifier.fillMaxWidth().testTag("library.search"),
                 )
                 LibraryFilterRow(state.filter, viewModel::setFilter, Modifier.padding(top = 8.dp))
             }
@@ -194,27 +190,30 @@ private val CHIP_MAX_FONT = 14.sp
 @Composable
 private fun SortMenu(sortByTitle: Boolean, onChange: (Boolean) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    TextButton(onClick = { expanded = true }, modifier = Modifier.testTag("library.sort")) {
-        Text(
-            stringResource(if (sortByTitle) R.string.title else R.string.recent),
-            style = MaterialTheme.typography.labelMedium,
-        )
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.recent)) },
-            onClick = {
-                onChange(false)
-                expanded = false
-            },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.title)) },
-            onClick = {
-                onChange(true)
-                expanded = false
-            },
-        )
+    // A menu opens at its parent: the box makes that the button.
+    Box {
+        TextButton(onClick = { expanded = true }, modifier = Modifier.testTag("library.sort")) {
+            Text(
+                stringResource(if (sortByTitle) R.string.title else R.string.recent),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.recent)) },
+                onClick = {
+                    onChange(false)
+                    expanded = false
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.title)) },
+                onClick = {
+                    onChange(true)
+                    expanded = false
+                },
+            )
+        }
     }
 }
 

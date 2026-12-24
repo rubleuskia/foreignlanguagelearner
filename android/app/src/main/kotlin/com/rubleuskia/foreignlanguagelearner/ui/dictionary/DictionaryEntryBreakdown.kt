@@ -91,11 +91,11 @@ private fun WordRow(row: ContextWordRow, explanation: WordExplanationState?, onT
                 Modifier.padding(start = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                SectionTitle(stringResource(R.string.android_in_simple_words))
+                SectionTitle(stringResource(R.string.in_simple_words))
                 Text(explanation.explanation.definition, style = MaterialTheme.typography.bodyMedium)
-                SectionTitle(stringResource(R.string.android_here))
+                SectionTitle(stringResource(R.string.here))
                 Text(explanation.explanation.meaningInContext, style = MaterialTheme.typography.bodyMedium)
-                SectionTitle(stringResource(R.string.s_36c0b0be))
+                SectionTitle(stringResource(R.string.example_sentences))
                 explanation.explanation.examples.forEach { example ->
                     Text(example.phrase, style = MaterialTheme.typography.bodyMedium)
                     Text(

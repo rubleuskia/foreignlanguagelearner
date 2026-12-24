@@ -32,10 +32,7 @@ class YouTubePlaybackTest {
         playback.receive("""{"playing":true,"time":1.5}""")
         assertFalse(playback.state.value.autoplayBlocked)
         playback.receive("""{"error":150}""")
-        assertEquals(
-            "YouTube cannot play this video here (150). It may be unavailable or embedding may be disabled.",
-            playback.state.value.error,
-        )
+        assertEquals(150, playback.state.value.errorCode)
     }
 
     @Test fun malformedAndNegativeSamplesAreIgnored() {
@@ -49,13 +46,45 @@ class YouTubePlaybackTest {
 
     @Test fun commandsReachThePageWhileAViewIsAttached() {
         val playback = YouTubePlayback()
-        val scripts = mutableListOf<String>()
         playback.pause()
-        playback.evaluate = { scripts += it }
+        val page = RecordingPage()
+        val scripts = page.scripts
+        playback.page = page
         playback.play()
         playback.pause()
         playback.seekBy(-10)
         assertEquals(listOf("player?.playVideo()", "player?.pauseVideo()"), scripts.take(2))
         assertNotNull(scripts[2].takeIf { "(-10)" in it && "seekTo" in it })
+    }
+
+    /** R3-AND2-03: a player that did not load is loaded again by "Play", from the same place. */
+    @Test fun playLoadsAPlayerThatFailedToLoad() {
+        val playback = YouTubePlayback(initialPosition = 45.5)
+        val page = RecordingPage()
+        playback.page = page
+        playback.loadFailed()
+        assertTrue(playback.state.value.loadFailed)
+        playback.play()
+        assertFalse(playback.state.value.loadFailed)
+        assertEquals(listOf(45.5), page.loads)
+        assertTrue(page.scripts.isEmpty())
+        playback.receive("""{"playing":true,"time":46}""")
+        playback.loadFailed()
+        assertFalse("A video that plays goes on", playback.state.value.loadFailed)
+        playback.play()
+        assertEquals(1, page.loads.size)
+    }
+
+    private class RecordingPage : YouTubePlayback.Page {
+        val scripts = mutableListOf<String>()
+        val loads = mutableListOf<Double>()
+
+        override fun evaluate(script: String) {
+            scripts += script
+        }
+
+        override fun load(start: Double) {
+            loads += start
+        }
     }
 }

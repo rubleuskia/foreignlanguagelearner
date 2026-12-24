@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -24,6 +23,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -33,7 +33,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -48,6 +47,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.AccountViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.activity.ActivityScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.book.BookFilesScreen
+import com.rubleuskia.foreignlanguagelearner.ui.book.BookOpeningViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.builtin.BuiltinLibraryScreen
 import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogGenreScreen
@@ -180,6 +180,9 @@ object Route {
     @Serializable
     data object TranslationHelp
 
+    /** The argument both readers carry, for what does not depend on the kind of the book. */
+    const val READER_ITEM_ID = "itemID"
+
     /** `ReaderView.swift`: a saved video opens the YouTube reader, every other item the book reader. */
     fun reader(item: LearningItemEntity): Any =
         if (item.youtubeVideoID != null) YouTubeReader(item.id.toString()) else Reader(item.id.toString())
@@ -213,14 +216,17 @@ private val screenTitles: Map<KClass<*>, Int> = mapOf(
 )
 
 /**
- * Screens pushed over the tabs on iOS with the tab bar hidden: the reader, a practice round and listening
- * practice. The bar (or rail) would only take space from the text and the cards.
+ * Screens that cover the tabs on iOS: the reader, a practice round and listening practice, where the bar (or rail)
+ * would only take space from the text and the cards, and the import wizards, sheets that are left through their own
+ * buttons because they may be checking or saving files.
  */
 private val immersiveRoutes = listOf(
     Route.Reader::class,
     Route.YouTubeReader::class,
     Route.Practice::class,
     Route.Listening::class,
+    Route.ImportWizard::class,
+    Route.LegacyImport::class,
 )
 
 private fun chrome(currentTab: MainTab?, destination: NavDestination?): ScreenChrome = when {
@@ -246,6 +252,8 @@ fun AppShell() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val currentTab = MainTab.entries.firstOrNull { tab -> destination?.hasRoute(tab.route::class) == true }
+    // A page over a tab belongs to it; read again with every new entry on top.
+    val openTab = remember(backStackEntry) { if (backStackEntry == null) MainTab.LIBRARY else navController.openTab() }
     val chrome = chrome(currentTab, destination)
     // The wizards and the reader draw their own top bars (the reader's carries the chapter button and the "Aa" menu).
     val inWizard = destination?.hasRoute(Route.ImportWizard::class) == true ||
@@ -263,14 +271,8 @@ fun AppShell() {
         navigationSuiteItems = {
             MainTab.entries.forEach { tab ->
                 item(
-                    selected = tab == currentTab,
-                    onClick = {
-                        navController.navigate(tab.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    selected = tab == openTab,
+                    onClick = { navController.selectTab(tab) },
                     icon = { Icon(tab.icon, contentDescription = null) },
                     label = { FittingText(stringResource(tab.title)) },
                     modifier = Modifier.testTag("tab.${tab.name.lowercase()}"),
@@ -289,7 +291,9 @@ fun AppShell() {
                 // The wizard draws its own bar: Cancel, Back and Done belong to its steps.
                 if (!inWizard) {
                     TopAppBar(
-                        title = { Text(stringResource(chrome.title), style = MaterialTheme.typography.titleLarge) },
+                        title = {
+                            FittingText(stringResource(chrome.title), style = MaterialTheme.typography.titleLarge)
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.background,
                         ),
@@ -344,8 +348,14 @@ fun AppShell() {
                 composable<Route.PhraseAudioEditor> { PhraseAudioEditorScreen(navController) }
                 composable<Route.Practice> { LearningSessionScreen(navController) }
                 composable<Route.Listening> { ListeningPracticeScreen(navController) }
-                composable<Route.Reader> { ReaderScreen(navController) }
-                composable<Route.YouTubeReader> { YouTubeReaderScreen(navController) }
+                composable<Route.Reader> {
+                    hiltViewModel<BookOpeningViewModel>()
+                    ReaderScreen(navController)
+                }
+                composable<Route.YouTubeReader> {
+                    hiltViewModel<BookOpeningViewModel>()
+                    YouTubeReaderScreen(navController)
+                }
                 composable<Route.CatalogGenre> {
                     CatalogGenreScreen(
                         navController,

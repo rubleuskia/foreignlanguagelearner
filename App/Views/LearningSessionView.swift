@@ -457,12 +457,12 @@ struct LearningSessionView: View {
     /// Two answers for a new phrase. Moving it up a level and skipping live in the "•••" menu.
     private func previewActions(_ entry: DictionaryEntry, preview: LearningPreviewState) -> some View {
         actionLayout {
-            Button { previewAction(entry, preview: preview, action: .markAsKnown) } label: {
+            Button { onTap { previewAction(entry, preview: preview, action: .markAsKnown) } } label: {
                 WholeWords(AppLanguage.text("I know it")).frame(maxWidth: .infinity, minHeight: 44)
             }
             .nativeSecondaryAction()
             .accessibilityIdentifier("learn.preview-known")
-            Button { previewAction(entry, preview: preview, action: .startLearning) } label: {
+            Button { onTap { previewAction(entry, preview: preview, action: .startLearning) } } label: {
                 WholeWords(AppLanguage.text("Learn")).frame(maxWidth: .infinity, minHeight: 44)
             }
             .nativePrimaryAction()
@@ -475,7 +475,7 @@ struct LearningSessionView: View {
         VStack(alignment: .leading, spacing: 12) {
             WholeWords(AppLanguage.text("Meaning in context")).font(.headline)
             if let explanation = entry.contextTranslationText, !explanation.isEmpty {
-                Text("Word explanations").font(.caption).foregroundStyle(Theme.textSecondary)
+                WholeWords(AppLanguage.text("Word explanations")).font(.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("learn.context-words")
                 ContextWordExplanationView(explanation: explanation, selectedText: entry.text,
                     context: entry.contextText.flatMap { text in
@@ -486,19 +486,21 @@ struct LearningSessionView: View {
             }
             if let candidate = entry.contextSelectedTranslationText, !candidate.isEmpty {
                 Divider()
-                HStack(alignment: .top) {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top))
+                layout {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Overall translation").font(.caption).foregroundStyle(Theme.textSecondary)
-                        Text(candidate)
+                        WholeWords(AppLanguage.text("Overall translation")).font(.caption).foregroundStyle(Theme.textSecondary)
+                        WholeWords(candidate)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("learn.context-translation")
                     }
-                    Spacer()
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                     if candidate != entry.translationText {
-                        Button("Use this as translation") {
+                        Button {
                             do { try saveTranslation(entry, value: candidate) }
                             catch { errorMessage = error.localizedDescription }
-                        }
+                        } label: { WholeWords(AppLanguage.text("Use this as translation")) }
                         .nativeSecondaryAction()
                         .accessibilityIdentifier("learn.use-context-translation")
                     }
@@ -730,7 +732,8 @@ struct LearningSessionView: View {
     private func previewAction(_ entry: DictionaryEntry, preview: LearningPreviewState,
                                action: LearningPreviewAction) {
         guard var updated = previewRound else { return }
-        // The last new phrase gives way to a question whose "Check" lies under the same finger.
+        // The last new phrase gives way to a question whose "Check" lies under the same finger. The "•••" menu gets here
+        // without `onTap`: its two quick taps are deliberate.
         defer { input.screenDidChange() }
         closeAudio()
         do {

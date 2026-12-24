@@ -71,7 +71,13 @@ data class CloudAlignmentDraft(
     val packageBytes: Long? = null,
     val packageSHA256: String? = null,
     val job: CloudAlignmentJob? = null,
-)
+) {
+    /** The title once [fileName] is the text: one taken from the previous file follows the new one, a typed one stays. */
+    fun titleFor(fileName: String): String =
+        if (title.isEmpty() || title == textName?.let(::titleOfFile)) titleOfFile(fileName) else title
+
+    private fun titleOfFile(name: String): String = name.substringBeforeLast('.')
+}
 
 /** The wizard as the screen sees it (`CloudAlignmentModel` on iOS). */
 data class CloudAlignmentState(
@@ -159,7 +165,7 @@ class CloudAlignmentModel(
                     draft.copy(
                         text = name,
                         textName = source.displayName,
-                        title = draft.title.ifEmpty { source.displayName.substringBeforeLast('.') },
+                        title = draft.titleFor(source.displayName),
                     )
                 },
             )

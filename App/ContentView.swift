@@ -27,7 +27,7 @@ struct ContentView: View {
             NavigationStack { ActivityDashboardView() }
                 .tabItem { Label("Activity", systemImage: "chart.bar.xaxis") }
         }
-        .tabViewStyle(.sidebarAdaptable)
+        .modifier(MainTabStyle())
         .task(id: scenePhase) {
             guard scenePhase == .active else { CatalogModel.shared.suspendAutomaticDownloads(); return }
             repeat {
@@ -115,48 +115,42 @@ struct ContentView: View {
             .safeAreaInset(edge: .top) { ReadingVocabularyStatus() }
             .interfaceTitle("Library")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    NavigationLink { BuiltinLibraryView() } label: {
-                        Label("Built-in library", systemImage: "books.vertical.fill")
-                    }
-                    .accessibilityIdentifier("library.builtin")
-                    LibraryBackupMenu()
-                    NavigationLink {
-                        ContextualTranslationSettingsView()
-                    } label: {
-                        Label("Settings", systemImage: "gearshape")
-                    }
-                    .accessibilityIdentifier("library.settings")
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 0) {
+                        NavigationLink { BuiltinLibraryView() } label: {
+                            ToolbarIcon("Built-in library", systemImage: "books.vertical.fill")
+                        }
+                        .accessibilityIdentifier("library.builtin")
+                        LibraryBackupMenu()
+                        NavigationLink {
+                            ContextualTranslationSettingsView()
+                        } label: {
+                            ToolbarIcon("Settings", systemImage: "gearshape")
+                        }
+                        .accessibilityIdentifier("library.settings")
 
-                    Menu {
-                        Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
-                            .accessibilityIdentifier("library.cloud-alignment")
-                        Button("Add book", systemImage: "book") { showingBookImport = true }
-                    } label: { Label("Add material", systemImage: "plus") }
-                        .accessibilityIdentifier("library.add-menu")
+                        Menu {
+                            Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
+                                .accessibilityIdentifier("library.cloud-alignment")
+                            Button("Add book", systemImage: "book") { showingBookImport = true }
+                        } label: { ToolbarIcon("Add material", systemImage: "plus") }
+                            .accessibilityIdentifier("library.add-menu")
+                    }
                 }
             }
-            .navigationDestination(item: $featuredReader) { reader(for: $0) }
+            .navigationDestination(item: $featuredReader) { BookReadingView(item: $0) }
             .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
             .sheet(isPresented: $showingBookImport) { BookImportView() }
             .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
         }
     }
 
-    @ViewBuilder private func reader(for item: LearningItem) -> some View {
-        if item.tracks.isEmpty { ReaderView(item: item).id(item.resourceRevision) }
-        else { BookReaderView(item: item).id(item.resourceRevision) }
-    }
-
+    /// The unfinished book opened last; if none was opened yet, the newest one with a place to continue from.
     private var continueReadingItem: LearningItem? {
         let unfinished = items.filter { !$0.isBookCompleted }
-        if let lastPlayed = unfinished.filter({ $0.lastPlayedAt != nil }).max(by: {
-            ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast)
-        }) {
-            return lastPlayed
-        }
-        // Existing libraries have no play timestamp until the next explicit Play tap.
-        return unfinished.first { $0.lastPosition > 0 || $0.lastTrackID != nil || $0.readingCharacterOffset > 0 }
+        return unfinished.filter { $0.lastPlayedAt != nil }
+            .max { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) }
+            ?? unfinished.first { $0.lastPosition > 0 || $0.lastTrackID != nil || $0.readingCharacterOffset > 0 }
     }
 
     private var vocabularyIndexIdentity: String {
@@ -241,4 +235,15 @@ struct ContentView: View {
         try? context.save()
     }
     #endif
+}
+
+/// The iPad sidebar has a fixed width and broke the names of the tabs by letters at accessibility text sizes, so there the
+/// tabs stay in the bar.
+private struct MainTabStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad, typeSize.isAccessibilitySize { content.tabViewStyle(.tabBarOnly) }
+        else { content.tabViewStyle(.sidebarAdaptable) }
+    }
 }

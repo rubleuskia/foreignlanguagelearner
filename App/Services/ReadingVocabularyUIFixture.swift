@@ -79,6 +79,14 @@ import SwiftData
                 .init(start: Double($0) * 2, end: Double($0 + 1) * 2, text: "Kot i pies czytają książkę przy oknie.")
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("--many-new-words-fixture") {
+            // 3 159 different words with the two of the subtitles, as in Mały Książę: a number with a thousands separator.
+            let letters = Array("abcdefghijklmnop")
+            let words = (0..<3_157).map { number in
+                "słowo" + String([letters[number / 256], letters[number / 16 % 16], letters[number % 16]])
+            }
+            try words.joined(separator: " ").write(to: directory.appending(path: "text.txt"), atomically: true, encoding: .utf8)
+        }
         item.readingVocabularyMigrationVersion = 1
         context.insert(item)
         if ProcessInfo.processInfo.arguments.contains("--audio-boundary-fixture") {

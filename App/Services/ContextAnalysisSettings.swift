@@ -1,7 +1,8 @@
 import Foundation
 
 /// The user's consent to send selected text and bounded context to the cloud. Only the user's own switch sets it: neither signing in
-/// nor restoring a backup may give consent for them. The model and prompts are chosen by the server.
+/// nor restoring a backup may give consent for them. Each account has its own consent, off at first and deleted with the account
+/// (`ProfileDefaults`). The model and prompts are chosen by the server.
 enum ContextAnalysisSettings {
     static let cloudAnalysisEnabledKey = "contextAnalysis.cloudEnabled"
 
@@ -11,5 +12,10 @@ enum ContextAnalysisSettings {
 
     static func setCloudAnalysisEnabled(_ enabled: Bool, in defaults: UserDefaults = .standard) {
         defaults.set(enabled, forKey: cloudAnalysisEnabledKey)
+    }
+
+    /// The guest's data became an account's. The account starts without consent, like any other.
+    static func forgetGuestConsent(in defaults: UserDefaults) {
+        defaults.removeObject(forKey: cloudAnalysisEnabledKey)
     }
 }

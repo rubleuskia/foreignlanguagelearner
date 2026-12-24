@@ -18,6 +18,7 @@ struct SyncReportSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                FormHeading("Report a sync issue")
                 Section {
                     LabeledContent("Track", value: report.track.title)
                     LabeledContent("Position", value: Self.time(report.playback.position))
@@ -39,7 +40,6 @@ struct SyncReportSheet: View {
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
             }
-            .navigationTitle("Report a sync issue")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(sending) }

@@ -33,6 +33,11 @@ class DictionaryListingTest {
         val polish = DictionaryListing.inLanguage(all, "pl-PL")
         assertEquals(listOf("kot", "pies", "dom"), polish.map { it.text })
         assertEquals(listOf("kot"), DictionaryListing.visible(polish, DictionaryFilter.ALL, "FURRY").map { it.text })
+        // R3-AND1-01: the phrase, the translation and the note, with no Polish keyboard and with a space at the end.
+        val word = TestEntries.entry("łąka", book).copy(translationText = "луг", userNote = "Żółta")
+        for (query in listOf("laka ", "ЛУГ", "zolta")) {
+            assertEquals(query, listOf(word), DictionaryListing.visible(polish + word, DictionaryFilter.ALL, query))
+        }
         assertEquals(
             listOf("kot", "pies"),
             DictionaryListing.visible(polish, DictionaryFilter.LEARNING, "").map { it.text },

@@ -79,7 +79,7 @@ actor BookImportService {
                 let name = "audio/\(UUID().uuidString).\(audio.pathExtension.lowercased())"
                 let destination = book.appending(path: name)
                 try copyStreamed(from: audio, to: destination, maximumBytes: limits.maximumAudioBytes)
-                let duration = try await probeAudio(destination)
+                let duration = try await probeAudio(destination, name: audio.lastPathComponent)
                 tracks = [.init(id: UUID().uuidString, title: audio.deletingPathExtension().lastPathComponent,
                     sourcePath: audio.lastPathComponent, mediaFilename: name, subtitleFilename: nil,
                     duration: duration, alignmentStatus: .untimed)]
@@ -121,7 +121,7 @@ actor BookImportService {
             var mutableRoot = root
             try? mutableRoot.setResourceValues(resourceValues)
             try copyStreamed(from: sourceURL, to: archiveURL, maximumBytes: limits.maximumArchiveBytes)
-            let archive = try Archive(url: archiveURL, accessMode: .read)
+            let archive = try ArchiveReading.open(archiveURL)
             let entries = Array(archive)
             guard entries.count <= limits.maximumEntries else { throw invalid("ZIP contains more than 1,000 entries.") }
             try validateEntries(entries)
@@ -342,7 +342,7 @@ actor BookImportService {
             let mediaFilename = "audio/\(track.id).\(audioExtension)"
             let audioDestination = book.appending(path: mediaFilename)
             try extractFile(audioEntry, from: archive, to: audioDestination, maximumBytes: limits.maximumAudioBytes)
-            let duration = try await probeAudio(audioDestination)
+            let duration = try await probeAudio(audioDestination, name: track.audio)
             var subtitleFilename: String?
             if let subtitle = track.subtitle {
                 guard let subtitleEntry = byPath[subtitle], subtitleEntry.type == .file else { throw invalid(AppLanguage.format("Missing subtitles for track %@.", track.id)) }
@@ -353,7 +353,7 @@ actor BookImportService {
                 subtitleFilename = "subtitles/\(track.id).\(subtitleExtension)"
                 let destination = book.appending(path: subtitleFilename!)
                 try extractFile(subtitleEntry, from: archive, to: destination, maximumBytes: UInt64(limits.maximumSubtitleBytes - 1))
-                try validateSubtitle(destination, duration: duration)
+                try validateSubtitle(destination, name: subtitle, duration: duration)
             }
             var wordTimingsFilename: String?
             if let path = track.wordTimings {
@@ -417,7 +417,7 @@ actor BookImportService {
             let mediaFilename = "audio/\(id).\(ext)"
             let destination = book.appending(path: mediaFilename)
             try extractFile(entry, from: archive, to: destination, maximumBytes: limits.maximumAudioBytes)
-            let duration = try await probeAudio(destination)
+            let duration = try await probeAudio(destination, name: entry.path)
             let title = URL(fileURLWithPath: entry.path).deletingPathExtension().lastPathComponent
             tracks.append(.init(id: id, title: title, sourcePath: entry.path,
                                 mediaFilename: mediaFilename, subtitleFilename: nil,
@@ -489,12 +489,11 @@ actor BookImportService {
 
     private func extractData(_ entry: Entry, from archive: Archive, maximumBytes: Int) throws -> Data {
         var data = Data()
-        let checksum = try archive.extract(entry, bufferSize: 64 * 1_024, skipCRC32: false) { chunk in
+        try ArchiveReading.extract(entry, from: archive) { chunk in
             try Task.checkCancellation()
             guard data.count + chunk.count <= maximumBytes else { throw self.invalid(AppLanguage.format("Archive entry exceeds its size limit: %@", entry.path)) }
             data.append(chunk)
         }
-        guard checksum == entry.checksum else { throw invalid(AppLanguage.format("CRC mismatch for %@.", entry.path)) }
         return data
     }
 
@@ -507,14 +506,14 @@ actor BookImportService {
         let handle = try FileHandle(forWritingTo: destination)
         var count: UInt64 = 0
         do {
-            let checksum = try archive.extract(entry, bufferSize: 64 * 1_024, skipCRC32: false) { chunk in
+            try ArchiveReading.extract(entry, from: archive) { chunk in
                 try Task.checkCancellation()
                 count += UInt64(chunk.count)
                 guard count <= maximumBytes else { throw self.invalid(AppLanguage.format("Decoded entry exceeds its size limit: %@", entry.path)) }
                 try handle.write(contentsOf: chunk)
             }
             try handle.close()
-            guard checksum == entry.checksum, count == entry.uncompressedSize else { throw invalid(AppLanguage.format("CRC or decoded size mismatch for %@.", entry.path)) }
+            guard count == entry.uncompressedSize else { throw invalid(AppLanguage.format("CRC or decoded size mismatch for %@.", entry.path)) }
         } catch {
             try? handle.close()
             try? fileManager.removeItem(at: destination)
@@ -522,22 +521,23 @@ actor BookImportService {
         }
     }
 
-    private func probeAudio(_ url: URL) async throws -> Double {
+    /// `name` is what the person chose: the copy at `url` has a name of its own.
+    private func probeAudio(_ url: URL, name: String) async throws -> Double {
         let asset = AVURLAsset(url: url)
-        guard try await asset.load(.isPlayable) else { throw invalid(AppLanguage.format("Audio cannot be played: %@", url.lastPathComponent)) }
+        guard try await asset.load(.isPlayable) else { throw invalid(AppLanguage.format("Audio cannot be played: %@", name)) }
         let duration = try await asset.load(.duration).seconds
-        guard duration.isFinite, duration > 0 else { throw invalid(AppLanguage.format("Audio has invalid duration: %@", url.lastPathComponent)) }
-        guard try await asset.loadTracks(withMediaType: .audio).isEmpty == false else { throw invalid(AppLanguage.format("File has no audio track: %@", url.lastPathComponent)) }
+        guard duration.isFinite, duration > 0 else { throw invalid(AppLanguage.format("Audio has invalid duration: %@", name)) }
+        guard try await asset.loadTracks(withMediaType: .audio).isEmpty == false else { throw invalid(AppLanguage.format("File has no audio track: %@", name)) }
         return duration
     }
 
-    private func validateSubtitle(_ url: URL, duration: Double) throws {
+    private func validateSubtitle(_ url: URL, name: String, duration: Double) throws {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         guard let text = String(data: data, encoding: .utf8) else { throw invalid("Subtitles must be UTF-8.") }
         let document = try TranscriptParser.parse(text, extension: url.pathExtension)
         for cue in document.segments {
             guard let start = cue.start, let end = cue.end, start.isFinite, end.isFinite,
-                  start >= 0, start < end, end <= duration + 0.100 else { throw invalid(AppLanguage.format("Subtitle cue exceeds track duration in %@.", url.lastPathComponent)) }
+                  start >= 0, start < end, end <= duration + 0.100 else { throw invalid(AppLanguage.format("Subtitle cue exceeds track duration in %@.", name)) }
         }
     }
 

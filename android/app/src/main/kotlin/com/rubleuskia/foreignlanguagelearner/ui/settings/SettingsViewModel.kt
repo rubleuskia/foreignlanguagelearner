@@ -10,7 +10,6 @@ import com.rubleuskia.foreignlanguagelearner.data.settings.OnboardingSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ReaderSettings
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
-import com.rubleuskia.foreignlanguagelearner.locale.InterfaceLocale
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -54,16 +53,13 @@ class SettingsViewModel @Inject constructor(
     val reader: StateFlow<ReaderSettings> = deviceSettings.reader
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderSettings())
 
-    /** "Enable cloud analysis" (`contextAnalysis.cloudEnabled`), a device setting as on iOS. */
+    /** "Enable cloud analysis" of the profile on screen: each account has its own consent. */
     val cloudAnalysisEnabled: StateFlow<Boolean> = deviceSettings.isCloudAnalysisEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
 
-    /** Stores the choice first, then switches the process locale; activities are recreated by AppCompat. */
+    /** Stores the choice; `MainActivity` follows the stored language and applies it. */
     fun selectInterfaceLanguage(tag: String) {
-        viewModelScope.launch {
-            deviceSettings.setInterfaceLanguage(tag)
-            InterfaceLocale.apply(InterfaceLanguage.resolved(tag))
-        }
+        viewModelScope.launch { deviceSettings.setInterfaceLanguage(tag) }
     }
 
     fun setCloudAnalysisEnabled(enabled: Boolean) {

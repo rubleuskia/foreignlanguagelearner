@@ -47,7 +47,7 @@ class MediaImportService(
             val destination = File(directory, mediaName)
             media.open().use { input -> destination.outputStream().use { input.copyTo(it, BUFFER_SIZE) } }
             File(directory, transcriptName).writeBytes(bytes)
-            val info = probe.probe(destination)
+            val info = probe.probe(destination, media.displayName)
             if (!info.hasAudio && !info.hasVideo) {
                 throw BookImportException("This media format cannot be played on this device.")
             }

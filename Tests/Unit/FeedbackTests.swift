@@ -94,6 +94,53 @@ final class FeedbackTests: XCTestCase {
         XCTAssertEqual(model.list?.items.map(\.text), ["Second"])
     }
 
+    /// A server whose lists wait until the test lets them go.
+    private actor SlowServer {
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private var items: [FeedbackMessage] = [FeedbackTests.message("old")]
+        private(set) var lists = 0
+        func list() async -> FeedbackList {
+            lists += 1
+            let answer = FeedbackList(pendingLimit: 3, items: items)
+            await withCheckedContinuation { waiting.append($0) }
+            return answer
+        }
+        func send(_ draft: FeedbackDraft) -> FeedbackMessage {
+            let sent = FeedbackTests.message(draft.feedbackId, draft.text)
+            items.insert(sent, at: 0)
+            return sent
+        }
+        func waitForList(_ count: Int) async { while lists < count { await Task.yield() } }
+        func releaseLists() { waiting.forEach { $0.resume() }; waiting = [] }
+        nonisolated var backend: FeedbackBackend {
+            FeedbackBackend(signedIn: { true }, list: { await self.list() }, send: { await self.send($0) })
+        }
+    }
+
+    /// R3-PAR-08: a list asked for before the message was sent does not know it, and its late answer replaced the shown one.
+    func testALateListKeepsTheMessageSentMeanwhile() async {
+        let server = SlowServer()
+        let model = FeedbackModel(backend: server.backend, client: device)
+        let opening = Task { await model.load() }
+        await server.waitForList(1)
+        await server.releaseLists()
+        await opening.value
+        XCTAssertEqual(model.list?.items.map(\.text), ["text"])
+
+        let refresh = Task { await model.load() }
+        await server.waitForList(2)
+        model.text = "New"
+        await model.send()
+        XCTAssertEqual(model.list?.items.map(\.text), ["New", "text"])
+        await server.releaseLists()
+        // The stale answer is not shown; the list is asked for again.
+        let releasing = Task { while !Task.isCancelled { await server.releaseLists(); await Task.yield() } }
+        await refresh.value
+        releasing.cancel()
+        XCTAssertEqual(model.list?.items.map(\.text), ["New", "text"])
+        XCTAssertFalse(model.loading)
+    }
+
     func testTheFormStopsAtTheLimitAndAtTheLongestText() async {
         let model = FeedbackModel(backend: Server(waiting: 2).backend, client: device)
         await model.load()

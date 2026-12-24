@@ -5,6 +5,8 @@ import SwiftUI
 /// (automatic sentence translations). Readers without a translation coordinator get text size only.
 struct ReaderDisplayMenu: View {
     var translation: BookAutoTranslationCoordinator?
+    /// The width of the text; two columns are offered only where they fit.
+    var readerWidth: CGFloat = 0
     @AppStorage("reader.font-scale") private var scale = 1.0
     @AppStorage("reader.highlight-new-words") private var highlights = true
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
@@ -44,6 +46,7 @@ struct ReaderDisplayMenu: View {
                         ForEach(ParallelTextMode.allCases, id: \.self) { mode in
                             Label(AppLanguage.text(mode.title), systemImage: mode.systemImage)
                                 .tag(mode)
+                                .selectionDisabled(mode.effective(forWidth: readerWidth) != mode)
                                 .accessibilityIdentifier("reader.parallel-text.\(mode.rawValue)")
                         }
                     }

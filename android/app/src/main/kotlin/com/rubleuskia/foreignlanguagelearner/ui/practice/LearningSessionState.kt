@@ -25,7 +25,8 @@ sealed interface LearningPhase {
 
     data class Preview(val preview: LearningPreviewState) : LearningPhase
 
-    data class Round(val round: LearningRoundState) : LearningPhase
+    /** [continued] until the first change of a round opened from its checkpoint, which is stored whatever it holds. */
+    data class Round(val round: LearningRoundState, val continued: Boolean = false) : LearningPhase
 
     /** The round is over; [minutes] and [nextReview] were taken when it completed, the rows follow the entries. */
     data class Complete(val round: LearningRoundState, val minutes: Int, val nextReview: NextReview) : LearningPhase
@@ -99,6 +100,13 @@ data class LearningSessionUiState(
     val round: LearningRoundState? get() = (phase as? LearningPhase.Round)?.round
     val preview: LearningPreviewState? get() = (phase as? LearningPhase.Preview)?.preview
     val presentationID: UUID? get() = preview?.currentPresentationID ?: round?.currentPresentationID
+
+    /** What takes the touches: a card's question, its answer, or a screen without cards. */
+    val shownHalf: Any get() = presentationID?.let { it to revealed } ?: phase::class
+
+    /** Whether the dictionary will offer this round again: a round without answers has no checkpoint. */
+    val canContinueLater: Boolean
+        get() = (phase as? LearningPhase.Round)?.let { it.continued || it.round.hasAnswers } ?: false
 
     /** The system Back closes without a question unless a round is in progress. */
     val interceptsBack: Boolean get() = phase is LearningPhase.Round || phase is LearningPhase.Preview

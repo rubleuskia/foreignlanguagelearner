@@ -1,3 +1,5 @@
+import SwiftUI
+import Vision
 import XCTest
 @testable import ForeignLanguageLearner
 
@@ -41,5 +43,31 @@ final class SyncReportTests: XCTestCase {
         XCTAssertEqual(report.segments.map(\.index), [0, 1])
         XCTAssertTrue(report.segments.allSatisfy { !$0.active })
         XCTAssertTrue(report.words.isEmpty)
+    }
+
+    /// R3-IOS1-02: between "Отмена" and "Отправить" the bar cut the title. Only an operator can open this sheet, so it is
+    /// drawn here and read back.
+    @MainActor func testTheTitleOfTheReportIsWhole() async throws {
+        useInterfaceLanguage("ru")
+        let track = LearningTrack(id: "one", title: "Chapter", mediaFilename: "one.m4a", duration: 60)
+        let item = LearningItem(id: UUID(), title: "Book", mediaKind: "audio", mediaFilename: "", transcriptFilename: "", duration: 60,
+                                segments: [], sourceLanguageCode: "pl", tracks: [track])
+        let report = SyncReport.capture(item: item, track: track, document: TranscriptDocument(segments: []), position: 0, rate: 1,
+                                        playing: false, mode: "track", client: SyncReport.currentClient())
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: SyncReportSheet(report: report).environment(\.locale, Locale(identifier: "ru")))
+        window.isHidden = false
+        try await Task.sleep(for: .seconds(1))
+        let image = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        add(XCTAttachment(image: image))
+        let request = VNRecognizeTextRequest()
+        request.recognitionLanguages = ["ru-RU"]
+        try VNImageRequestHandler(cgImage: XCTUnwrap(image.cgImage)).perform([request])
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        XCTAssertTrue(lines.contains { $0.contains("Сообщить о рассинхроне") }, "The sheet says: \(lines)")
     }
 }

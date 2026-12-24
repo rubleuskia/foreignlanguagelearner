@@ -131,6 +131,16 @@ class DictionaryUiStateTest {
         )
         assertEquals(listOf("dzień dobry", "pies"), state.visible.map { it.text })
         assertEquals(RoundProgress(answered = 1, total = 2), state.unfinishedRound)
+        // R3-AND2-05: the deleted phrase leaves the round, which goes on with the other one.
+        val withoutAnswered = DictionaryUiState.build(
+            entries,
+            items,
+            "pl",
+            DictionaryControls(filter = DictionaryFilter.ALL),
+            preferences,
+            pendingDeletion = PendingDeletion(ids = setOf(ready.id), title = ready.text),
+        )
+        assertEquals(RoundProgress(answered = 0, total = 1), withoutAnswered.unfinishedRound)
         val empty = DictionaryUiState.build(
             listOf(pending),
             items,

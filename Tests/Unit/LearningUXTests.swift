@@ -303,6 +303,45 @@ final class LearningUXTests: XCTestCase {
         XCTAssertNil(LearningRoundCheckpoint.load(defaults: defaults))
     }
 
+    /// R3-AND2-05: deleting one phrase took the whole unfinished round away.
+    @MainActor func testUnfinishedRoundGoesOnWithoutADeletedPhrase() throws {
+        let suite = "LearningCheckpointTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let entries: [DictionaryEntry] = ["jeden", "dwa", "trzy"].map {
+            DictionaryEntry(id: UUID(), text: $0, sourceItemID: UUID(), sourceTitle: "Book", createdAt: .now, sourceLanguageCode: "pl",
+                            targetLanguageCode: "ru", translationText: "—", translationUpdatedAt: .now, learningLevel: 1, context: nil)
+        }
+        let (a, b, c) = (entries[0].id, entries[1].id, entries[2].id)
+        func load(_ kept: [DictionaryEntry]) -> LearningRoundState? {
+            let shown = LearningRoundCheckpoint.peek(language: "pl", entries: kept, defaults: defaults)
+            let resumed = LearningRoundCheckpoint.load(language: "pl", entries: kept, defaults: defaults)
+            XCTAssertEqual(shown?.pendingIDs, resumed?.pendingIDs)
+            return resumed
+        }
+        var round = LearningRoundState(selection: .five, selectedIDs: [a, b, c], sourceLanguage: "pl")
+        round.initialLevels = [a: 1, b: 1, c: 1]
+        round.recordAnswer(entryID: a, presentationID: round.currentPresentationID, right: true)
+        LearningRoundCheckpoint.save(round, language: "pl", defaults: defaults)
+
+        // A phrase still to come, the next one: the round goes on with the phrase after it.
+        let withoutNext = try XCTUnwrap(load([entries[0], entries[2]]))
+        XCTAssertEqual(withoutNext.currentID, c)
+        XCTAssertEqual(withoutNext.selectedIDs, [a, c])
+        XCTAssertEqual(withoutNext.completedIDs, [a])
+        XCTAssertEqual(withoutNext.initialLevels, [a: 1, c: 1])
+        XCTAssertTrue(withoutNext.hasValidPartition)
+        // The only phrase answered so far.
+        let withoutAnswered = try XCTUnwrap(load([entries[1], entries[2]]))
+        XCTAssertEqual(withoutAnswered.pendingIDs, [b, c])
+        XCTAssertEqual(withoutAnswered.rightAttemptCount, 0)
+        XCTAssertNil(defaults.string(forKey: LearningRoundCheckpoint.recoveryKey))
+        // "Undo" brings the phrase back into the dictionary, and with it into the round.
+        XCTAssertEqual(load(entries), round)
+        // Nothing is left to ask.
+        XCTAssertNil(load([entries[0]]))
+    }
+
     func testCheckpointIgnoresCorruptDataAndClearsWhenRemainingEntryIsSkipped() throws {
         let suite = "LearningCheckpointTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

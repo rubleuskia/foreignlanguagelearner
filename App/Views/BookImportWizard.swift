@@ -33,7 +33,7 @@ struct BookImportView: View {
     @State private var picking = false
     @State private var preview: BookImportService.Preview?
     @State private var selectedTranscript: String?
-    @State private var title = ""
+    @State private var title = SuggestedTitle()
     @State private var coverSelection = "cover-books"
     @State private var coverData: Data?
     private var archiveCoverURL: URL? {
@@ -90,8 +90,7 @@ struct BookImportView: View {
                         Label(AppLanguage.text(alreadyImported ? "Already in library" : item == nil ? "Book added" : "Book updated"), systemImage: "checkmark.circle.fill")
                         Text(AppLanguage.text(result.resourceStatus))
                         NavigationLink(result.hasText ? "Start reading" : "Start listening") {
-                            if result.tracks.isEmpty { ReaderView(item: result).id(result.resourceRevision) }
-                            else { BookReaderView(item: result).id(result.resourceRevision) }
+                            BookReadingView(item: result)
                         }
                         .accessibilityIdentifier("import.open-book")
                     }
@@ -112,7 +111,7 @@ struct BookImportView: View {
                     Section {
                         ForEach(Source.allCases) { value in
                             Button {
-                                audioURL = nil; textURL = nil; archiveURL = nil; title = ""
+                                audioURL = nil; textURL = nil; archiveURL = nil; title = SuggestedTitle()
                                 source = value; step = 1
                             } label: {
                                 Label {
@@ -154,7 +153,7 @@ struct BookImportView: View {
                         }
                     }
                     Section("Step 2 of 2 · Review book") {
-                        TextField("Title", text: $title).disabled(item != nil)
+                        TextField("Title", text: $title.text).disabled(item != nil)
                         Picker("Book language", selection: $language) {
                             ForEach(readingLanguages) { Text($0.name).tag($0.code) }
                         }.disabled(item != nil || value.isManifestPackage)
@@ -195,11 +194,12 @@ struct BookImportView: View {
                             if wordError != nil { Button("Retry word count") { Task { await countWords() } } }
                         }
                     }
-                    if let action { Section("Effect on this book") { Text(AppLanguage.text(consequences(action))) } }
+                    // The first text or audio of a book changes nothing else; synchronization always sets conditions for the files.
+                    if let action, replacing || action == .synchronization { Section("Effect on this book") { Text(AppLanguage.text(consequences(action))) } }
                     Button(AppLanguage.text(item == nil ? "Add book" : "Save changes")) {
                         if replacing { confirming = true } else { commit() }
                     }
-                    .disabled(working || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    .disabled(working || title.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || (action == .text && selectedTranscript == nil && textURL == nil)
                               || (hasPreviewText && action != .audio && (wordPreview == nil || wordPreviewKey != previewKey || !vocabulary.ready)))
                     .buttonStyle(.borderedProminent).controlSize(.large)
@@ -220,6 +220,8 @@ struct BookImportView: View {
             .environment(\.editMode, .constant(step == 2 && result == nil ? .active : .inactive))
             .disabled(working)
             .navigationTitle(AppLanguage.text(item == nil ? "Add book" : "Update book"))
+            // A large title stays on one line and was cut at the largest text sizes ("Добавить…").
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLanguage.text(result == nil ? "Cancel" : "Done")) { close() }
@@ -274,22 +276,24 @@ struct BookImportView: View {
                     let url = FileManager.default.temporaryDirectory.appending(path: "cover-import-example.txt")
                     do {
                         try Data("A small story about reading books.".utf8).write(to: url)
-                        source = .text; textURL = url; title = "Cover import example"; language = "en"
+                        source = .text; textURL = url; title.text = "Cover import example"; language = "en"
                         checkFiles()
                     } catch { self.error = error.localizedDescription }
                 }
                 #endif
                 if let item, let action, step == 0 {
-                    expectedRevision = item.resourceRevision; title = item.title; language = item.sourceLanguageCode
+                    expectedRevision = item.resourceRevision; title.text = item.title; language = item.sourceLanguageCode
                     source = action == .text ? .text : .audio
                     step = 1
                     #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-                       ProcessInfo.processInfo.arguments.contains("--replace-text-fixture"), action == .text {
+                       ProcessInfo.processInfo.arguments.contains("--book-files-fixture"), action != .synchronization {
                         // Stands in for the file picker, which UI tests cannot drive.
                         let url = FileManager.default.temporaryDirectory.appending(path: "replace-text-example.txt")
-                        do { try Data("A replaced story. Anna reads a brave cat story.".utf8).write(to: url); textURL = url }
-                        catch { self.error = error.localizedDescription }
+                        do {
+                            if action == .audio { audioURL = try SubtitleImportUIFixture.files().0 }
+                            else { try Data("A replaced story. Anna reads a brave cat story.".utf8).write(to: url); textURL = url }
+                        } catch { self.error = error.localizedDescription }
                     }
                     #endif
                 }
@@ -331,7 +335,7 @@ struct BookImportView: View {
                     let name = libraryBook?.metadata.coverName ?? "cover-books"
                     coverSelection = value.coverFilename == nil ? (BookCoverService.bundled.contains(name) ? name : "cover-books") : "archive"
                 }
-                if item == nil { if title.isEmpty { title = value.title }; if value.isManifestPackage { language = SourceLanguage.canonical(value.sourceLanguage) } }
+                if item == nil { title.suggest(value.title); if value.isManifestPackage { language = SourceLanguage.canonical(value.sourceLanguage) } }
                 if action == .synchronization && !value.isManifestPackage { throw BookManifestError.invalid("Synchronization requires a complete package with a manifest, text and audio.") }
                 step = 2
             } catch { self.error = error.localizedDescription }
@@ -358,7 +362,7 @@ struct BookImportView: View {
                     throw ReadingVocabularyError.changed
                 }
                 if item == nil { UserDefaults.standard.set(language, forKey: SourceLanguage.importKey) }
-                let prepared = try await service.prepare(preview, title: title, sourceLanguage: language,
+                let prepared = try await service.prepare(preview, title: title.text, sourceLanguage: language,
                     orderedTracks: preview.tracks, transcriptPath: selectedTranscript,
                     externalTranscript: nil,
                     coverData: item == nil && coverSelection == "custom" ? coverData : nil,

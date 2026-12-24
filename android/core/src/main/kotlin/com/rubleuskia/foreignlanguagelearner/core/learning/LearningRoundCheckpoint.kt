@@ -36,14 +36,18 @@ object LearningRoundCheckpoint {
     fun validated(round: LearningRoundState, entries: List<LearningEntry>): LearningRoundState? =
         validated(round, entries.associate { it.id to it.sourceLanguageCode })
 
+    /**
+     * The round to go on with: a phrase that is no longer in the dictionary leaves it, also with the only answer given
+     * so far. `null` when no phrase is left to ask or the phrases have different languages.
+     */
     fun validated(round: LearningRoundState, languagesByID: Map<UUID, String>): LearningRoundState? {
         if (!round.canResume) return null
-        val referenced = round.selectedIDs.mapNotNull { languagesByID[it] }
-        val languages = referenced.map(SourceLanguage::canonical).toSet()
+        val present = round.keeping(languagesByID.keys)
+        val languages = present.selectedIDs.mapNotNull(languagesByID::get).map(SourceLanguage::canonical).toSet()
         val language = languages.singleOrNull() ?: return null
-        if (referenced.size != round.selectedIDs.size) return null
+        if (present.isComplete) return null
         if (round.sourceLanguage != null && round.sourceLanguage != language) return null
-        return round.copy(sourceLanguage = language)
+        return present.copy(sourceLanguage = language)
     }
 
     /** Pure view query; migration/repair is deferred until session setup. */

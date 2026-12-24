@@ -3,6 +3,7 @@
      change the iOS strings and run the script. Locale: ru. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource">
     <string name="a_book_must_contain_1_100_tracks">В книге должно быть от 1 до 100 дорожек.</string>
+    <string name="a_book_must_contain_at_least_one_track">В книге должна быть хотя бы одна дорожка.</string>
     <string name="a_little_practice_every_day">Немного практики каждый день</string>
     <string name="a_month">%1$s в месяц</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Для перевода с контекстом нужно подключение к сети.</string>
@@ -23,6 +24,7 @@
     <string name="activity_could_not_be_loaded">Не удалось загрузить активность</string>
     <string name="activity_could_not_be_saved">Не удалось сохранить активность</string>
     <string name="add_a_note">Добавить заметку</string>
+    <string name="add_a_recording_together_with_its_text_only_a_txt_or_only">Добавьте запись вместе с текстом, только TXT или только аудиофайл. Можно читать только текст или слушать только аудио.</string>
     <string name="add_audio">Добавить аудио</string>
     <string name="add_book">Добавить книгу</string>
     <string name="add_later">Добавить позже</string>
@@ -37,7 +39,6 @@
     <string name="add_to_dictionary">Добавить в словарь</string>
     <string name="add_to_dictionary_with_audio">В словарь с аудио</string>
     <string name="add_to_library">Добавить в библиотеку</string>
-    <string name="add_txt_an_audio_file_audio_tracks_in_a_zip_or_a_complete">Добавьте TXT, аудиофайл, дорожки в ZIP или готовый пакет книги. Можно читать только текст или слушать только аудио.</string>
     <string name="add_your_own_book">Добавить свою книгу</string>
     <string name="added_to_dictionary">Добавлено в словарь</string>
     <string name="adding_book_to_queue">Добавление книги в очередь…</string>
@@ -398,6 +399,7 @@
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Все фразы отдыхают. Вернитесь позже или добавьте фразы на отдыхе при старте раунда.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Все фразы отдыхают. Включите «Добавить фразы на отдыхе», чтобы повторить их сейчас.</string>
     <string name="exam_service_unavailable">Сервис экзаменов недоступен (%1$s).</string>
+    <string name="example_sentences">Примеры предложений</string>
     <string name="exams">Экзамены</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Экзамены открываются на сайте — в этой сборке он не настроен.</string>
     <string name="excerpt">Отрывок</string>
@@ -435,6 +437,7 @@
     <string name="guest">Гость</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Послушайте именно эту фразу из записи.</string>
     <string name="help_and_tutorial">Помощь и обучение</string>
+    <string name="here">Здесь</string>
     <string name="highlight_is_stuck_or_missing">Подсветка застряла или пропала</string>
     <string name="highlight_lags_behind_the_audio">Подсветка отстаёт от звука</string>
     <string name="highlight_runs_ahead_of_the_audio">Подсветка опережает звук</string>
@@ -460,6 +463,7 @@
     <string name="in_dictionary">В словаре</string>
     <string name="in_progress">В процессе</string>
     <string name="in_progress_level_d">В процессе · Уровень %1$d</string>
+    <string name="in_simple_words">Простыми словами</string>
     <string name="includes_unfinished_training">Содержит незавершённую тренировку.</string>
     <string name="incorrect">Неверно</string>
     <string name="interface_language">Язык интерфейса</string>
@@ -680,6 +684,7 @@
     <string name="paid_until">Оплачен до</string>
     <string name="parallel_text">Параллельный текст</string>
     <string name="part_d_of_d">Часть %1$d из %2$d</string>
+    <string name="part_length_d_min">Длина части: %1$d мин</string>
     <string name="part_of">В составе: %1$s</string>
     <string name="partly_synchronized">Частично синхронизировано</string>
     <string name="parts">Части</string>
@@ -722,6 +727,7 @@
     <string name="playback_position">Позиция воспроизведения</string>
     <string name="playback_speed_6ff42b75">Скорость чтения</string>
     <string name="playback_speed_751a1ae1">Скорость воспроизведения: %1$s</string>
+    <string name="playback_time_must_be_finite">Неверное место в аудио.</string>
     <string name="poetry">Поэзия</string>
     <string name="position">Позиция</string>
     <string name="practice">Тренировка</string>
@@ -832,7 +838,6 @@
     <string name="round_size">Размер раунда</string>
     <string name="russian">Русский</string>
     <string name="russian_translation">Перевод на русский</string>
-    <string name="s_36c0b0be">Примеры предложений</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
     <string name="save">Сохранить</string>
@@ -988,6 +993,7 @@
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Кнопка ⋮ вверху: добавьте или замените текст, аудио и синхронизацию книги, обновите аудио фраз.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Кнопка ✓ вверху: закончив главу или всю книгу, отметьте её прочитанной, и новые слова из неё станут изученными.</string>
     <string name="the_catalog_changed_refresh_the_book_list">Каталог изменился. Обновите список книг.</string>
+    <string name="the_combined_book_duration_is_invalid">Неверная общая длительность книги.</string>
     <string name="the_contextual_translation_service_is_temporarily">Сервис перевода с контекстом временно недоступен.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">Текущий перевод будет заменён новым автоматическим переводом.</string>
     <string name="the_dictionary_file_could_not_be_read">Не удалось прочитать файл словаря.</string>
@@ -1035,6 +1041,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Загрузка не завершена. Загрузите файлы повторно.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">Загруженный файл не прошёл проверку. Повторите загрузку.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">Загруженные файлы повреждены. Выберите их ещё раз.</string>
+    <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">Для видео нужен интернет. Субтитры можно читать и без него.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.</string>
     <string name="thinking">Думаю…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.</string>
@@ -1077,6 +1084,7 @@
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Сегодня слишком много запросов на синхронизацию. Попробуйте завтра.</string>
     <string name="track">Глава</string>
     <string name="track_exceeds_the_2_gib_audio_limit">Аудио дорожки %1$s больше 2 ГиБ.</string>
+    <string name="track_has_an_invalid_duration">У дорожки %1$s неверная длительность.</string>
     <string name="track_has_an_invalid_title">У дорожки %1$s неверное название.</string>
     <string name="track_has_no_subtitles">У дорожки нет субтитров.</string>
     <string name="track_ids_must_be_unique_ascii_identifiers">Идентификаторы дорожек должны быть уникальными и состоять из символов ASCII.</string>

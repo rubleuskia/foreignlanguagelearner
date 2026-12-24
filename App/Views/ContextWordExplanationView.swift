@@ -37,7 +37,7 @@ struct ContextWordExplanationView: View {
                         ))
                         .id(row.input)
                     }
-                    Text("Tap a word to explore its meaning.")
+                    WholeWords(AppLanguage.text("Tap a word to explore its meaning."))
                         .font(.caption).foregroundStyle(Theme.textSecondary).padding(.top, 10)
                 }
             } else {
@@ -75,7 +75,7 @@ private struct ContextWordDisclosure: View {
                 withAnimation { isExpanded.toggle() }
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("\(row.lemma) — \(row.meaning)")
+                    WholeWords("\(row.lemma) — \(row.meaning)")
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -94,16 +94,16 @@ private struct ContextWordDisclosure: View {
             if isExpanded {
                 VStack(alignment: .leading, spacing: 12) {
                     if row.sourceWord != row.lemma {
-                        Text("\(row.sourceWord) → \(row.lemma)").font(.caption).foregroundStyle(Theme.textSecondary)
+                        WholeWords("\(row.sourceWord) → \(row.lemma)").font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                     if let result {
-                        block("Простыми словами", text: result.definition)
-                        block("Здесь", text: result.meaningInContext)
-                        Text("Примеры предложений").font(.subheadline.weight(.semibold))
+                        block("In simple words", text: result.definition)
+                        block("Here", text: result.meaningInContext)
+                        WholeWords(AppLanguage.text("Example sentences")).font(.subheadline.weight(.semibold))
                         ForEach(result.examples.indices, id: \.self) { index in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(result.examples[index].phrase)
-                                Text(result.examples[index].translation)
+                                WholeWords(result.examples[index].phrase)
+                                WholeWords(result.examples[index].translation)
                                     .font(.subheadline).foregroundStyle(Theme.textSecondary)
                             }
                             .textSelection(.enabled)
@@ -129,8 +129,8 @@ private struct ContextWordDisclosure: View {
 
     private func block(_ title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.subheadline.weight(.semibold))
-            Text(text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            WholeWords(AppLanguage.text(title)).font(.subheadline.weight(.semibold))
+            WholeWords(text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }
     }
 

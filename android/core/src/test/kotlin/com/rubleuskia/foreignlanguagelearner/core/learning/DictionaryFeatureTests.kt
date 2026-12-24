@@ -9,6 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.core.util.InMemoryPreferenceStore
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -191,6 +192,41 @@ class DictionaryFeatureTests {
         preferences.set(LearningRoundCheckpoint.KEY, "unreadable".toByteArray())
         assertNull(LearningRoundCheckpoint.load("pl", entries, preferences))
         assertNotNull(preferences.string(LearningRoundCheckpoint.RECOVERY_KEY))
+    }
+
+    /** R3-AND2-05: a phrase deleted from the dictionary leaves the unfinished round, the others stay in it. */
+    @Test
+    fun testUnfinishedRoundGoesOnWithoutADeletedPhrase() {
+        val (first, second, third) = listOf("raz", "dwa", "trzy").map {
+            FakeLearningEntry(text = it, sourceLanguageCode = "pl")
+        }
+        val entries = listOf(first, second, third)
+        val start = LearningRoundState.start(LearningRoundSelection.FIVE, entries.map { it.id }, sourceLanguage = "pl")
+            .copy(initialLevels = entries.associate { it.id to 1 })
+        val round = checkNotNull(start.recordAnswer(first.id, start.currentPresentationID, right = false))
+        val preferences = InMemoryPreferenceStore()
+        LearningRoundCheckpoint.save(round, preferences = preferences)
+
+        val withoutPending = checkNotNull(LearningRoundCheckpoint.peek("pl", listOf(first, second), preferences))
+        assertEquals(listOf(second.id, first.id), withoutPending.pendingIDs)
+        assertEquals(round.currentPresentationID, withoutPending.currentPresentationID)
+        assertEquals(setOf(first.id, second.id), withoutPending.initialLevels?.keys)
+        assertTrue(withoutPending.hasValidPartition)
+
+        val withoutCurrent = checkNotNull(LearningRoundCheckpoint.load("pl", listOf(first, third), preferences))
+        assertEquals(third.id, withoutCurrent.currentID)
+        assertNotEquals(round.currentPresentationID, withoutCurrent.currentPresentationID)
+
+        val withoutAnswered = checkNotNull(LearningRoundCheckpoint.load("pl", listOf(second, third), preferences))
+        assertEquals(listOf(second.id, third.id), withoutAnswered.selectedIDs)
+        assertEquals(0, withoutAnswered.wrongAttemptCount)
+        assertNull(preferences.string(LearningRoundCheckpoint.RECOVERY_KEY))
+        // "Undo" of the deletion: the stored round was not rewritten.
+        assertEquals(round, LearningRoundCheckpoint.peek("pl", entries, preferences))
+
+        val answered = checkNotNull(round.recordAnswer(second.id, round.currentPresentationID, right = true))
+        LearningRoundCheckpoint.save(answered, preferences = preferences)
+        assertNull(LearningRoundCheckpoint.peek("pl", listOf(second), preferences), "No phrase is left to ask")
     }
 
     @Test

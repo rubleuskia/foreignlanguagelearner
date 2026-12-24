@@ -5,7 +5,7 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.LearningCooldown
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningLevel
 import com.rubleuskia.foreignlanguagelearner.core.learning.isReadyForReview
 import com.rubleuskia.foreignlanguagelearner.core.learning.isReviewEligible
-import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
+import com.rubleuskia.foreignlanguagelearner.core.text.SearchQuery
 import com.rubleuskia.foreignlanguagelearner.core.util.PreferenceStore
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
@@ -85,7 +85,7 @@ object DictionaryListing {
         return entries.filter { SourceLanguage.canonical(it.sourceLanguageCode) == code }
     }
 
-    /** Search matches the phrase, the translation and the note, case-insensitively; blank queries match all. */
+    /** Search matches the phrase, the translation and the note by the rule of [SearchQuery]. */
     fun visible(
         entries: List<DictionaryEntryEntity>,
         filter: DictionaryFilter,
@@ -93,13 +93,10 @@ object DictionaryListing {
         now: Instant = Instant.now(),
         preferences: PreferenceStore? = null,
     ): List<DictionaryEntryEntity> {
-        val query = SwiftText.trimWhitespaceAndNewlines(search)
+        val query = SearchQuery(search)
         return entries.filter { entry ->
-            if (!filter.includes(entry, now, preferences)) return@filter false
-            if (query.isEmpty()) return@filter true
-            entry.text.contains(query, ignoreCase = true) ||
-                entry.translationText?.contains(query, ignoreCase = true) == true ||
-                entry.userNote?.contains(query, ignoreCase = true) == true
+            filter.includes(entry, now, preferences) &&
+                listOfNotNull(entry.text, entry.translationText, entry.userNote).any(query::matches)
         }
     }
 

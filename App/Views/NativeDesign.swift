@@ -25,6 +25,40 @@ extension View {
     func nativeFloatingSurface() -> some View { modifier(NativeFloatingSurface()) }
 }
 
+/// The title of a form that has an action on both sides of its navigation bar. Between "Отмена" and "Импортировать" the bar
+/// leaves room for half a word, so such a title is the first thing in the form instead.
+struct FormHeading: View {
+    private let key: String
+
+    init(_ key: String) { self.key = key }
+
+    var body: some View {
+        Section {} header: {
+            WholeWords(AppLanguage.text(key))
+                .font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary).textCase(nil)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// One of several icons in a navigation bar. The bar does not grow with the text, but the icons did and left "Библиот…" of
+/// the title beside them. The system draws the items of a bar in its own size, so the icons share one item, an `HStack`.
+/// Only the icon keeps its size: a screen opened from it has the chosen one.
+struct ToolbarIcon: View {
+    private let title: LocalizedStringKey
+    private let systemImage: String
+
+    init(_ title: LocalizedStringKey, systemImage: String) { self.title = title; self.systemImage = systemImage }
+
+    var body: some View {
+        Label(title, systemImage: systemImage).labelStyle(.iconOnly)
+            // The style of a bar button adds its own margins: the taps are 48 points apart.
+            .frame(minWidth: 35, minHeight: 44).contentShape(Rectangle())
+            .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+}
+
 private struct NativePrimaryAction: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {

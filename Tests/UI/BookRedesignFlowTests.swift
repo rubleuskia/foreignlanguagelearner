@@ -83,7 +83,7 @@ final class BookRedesignFlowTests: XCTestCase {
     @MainActor func testReplaceTextFromTheShelfAppliesAfterConfirmation() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--progressive-books-fixture", "--replace-text-fixture"]
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture", "--book-files-fixture"]
         app.launch()
         let row = app.cells.containing(.staticText, identifier: "Text example").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -114,6 +114,35 @@ final class BookRedesignFlowTests: XCTestCase {
         app.buttons["Book files"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'transcript.txt'")).firstMatch.waitForExistence(timeout: 5),
                       "The book now has the replacement text, stored under the service's name")
+    }
+
+    /// R3-AND1-12: adding the first audio or text spoke of replacing the "entire audio track set".
+    @MainActor func testTheFirstAudioOrTextOfABookIsNotCalledAReplacement() {
+        continueAfterFailure = false
+        for (book, action, replaces) in [("Text example", "Add audio", false), ("Audio example", "Add text", false),
+                                         ("Audio example", "Replace audio", true)] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--uitesting", "--progressive-books-fixture", "--book-files-fixture"]
+            app.launch()
+            app.waitForLibraryStartup()
+            let row = app.cells.containing(.staticText, identifier: book).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            row.buttons["book.resources"].tap()
+            app.buttons[action].tap()
+            let check = app.buttons["import.check"]
+            XCTAssertTrue(check.waitForExistence(timeout: 5)); check.tap()
+            let commit = app.buttons["import.commit"]
+            XCTAssertTrue(commit.waitForExistence(timeout: 10))
+            XCTAssertTrue(commit.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+            XCTAssertEqual(commit.label, "Save changes")
+            let warning = app.staticTexts["Effect on this book"]
+            for _ in 0..<6 where commit.frame.maxY > app.frame.maxY - 8 { app.swipeUp() }
+            XCTAssertEqual(warning.exists, replaces, "\(action): the warning about a replacement")
+            commit.tap()
+            if replaces { XCTAssertTrue(app.buttons["Replace and save"].waitForExistence(timeout: 5)) }
+            else { XCTAssertTrue(app.staticTexts["Book updated"].waitForExistence(timeout: 15), "\(action) needs no confirmation") }
+            app.terminate()
+        }
     }
 
     @MainActor func testUsedUpOwnBooksExplainTheLimitBeforeFilesAreChosen() {

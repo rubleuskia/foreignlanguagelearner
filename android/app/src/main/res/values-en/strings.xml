@@ -3,6 +3,7 @@
      change the iOS strings and run the script. Locale: en. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource">
     <string name="a_book_must_contain_1_100_tracks">A book must contain 1–100 tracks.</string>
+    <string name="a_book_must_contain_at_least_one_track">A book must contain at least one track.</string>
     <string name="a_little_practice_every_day">A little practice, every day</string>
     <string name="a_month">%1$s a month</string>
     <string name="a_network_connection_is_required_for_contextual_translation">A network connection is required for contextual translation.</string>
@@ -23,6 +24,7 @@
     <string name="activity_could_not_be_loaded">Activity could not be loaded</string>
     <string name="activity_could_not_be_saved">Activity could not be saved</string>
     <string name="add_a_note">Add a note</string>
+    <string name="add_a_recording_together_with_its_text_only_a_txt_or_only">Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone.</string>
     <string name="add_audio">Add audio</string>
     <string name="add_book">Add book</string>
     <string name="add_later">Add later</string>
@@ -37,7 +39,6 @@
     <string name="add_to_dictionary">Add to Dictionary</string>
     <string name="add_to_dictionary_with_audio">Add to Dictionary with audio</string>
     <string name="add_to_library">Add to library</string>
-    <string name="add_txt_an_audio_file_audio_tracks_in_a_zip_or_a_complete">Add TXT, an audio file, audio tracks in a ZIP, or a complete book package. You can read with text alone or listen with audio alone.</string>
     <string name="add_your_own_book">Add your own book</string>
     <string name="added_to_dictionary">Added to Dictionary</string>
     <string name="adding_book_to_queue">Adding book to queue…</string>
@@ -394,6 +395,7 @@
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Every phrase is resting. Come back later or add resting phrases when you start a round.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Every phrase is resting. Turn on Add resting phrases to repeat them now.</string>
     <string name="exam_service_unavailable">Exam service unavailable (%1$s).</string>
+    <string name="example_sentences">Example sentences</string>
     <string name="exams">Exams</string>
     <string name="exams_open_on_the_website_not_configured_in_this_build">Exams open on the website — not configured in this build.</string>
     <string name="excerpt">Excerpt</string>
@@ -431,6 +433,7 @@
     <string name="guest">Guest</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Hear exactly this phrase from the recording.</string>
     <string name="help_and_tutorial">Help and tutorial</string>
+    <string name="here">Here</string>
     <string name="highlight_is_stuck_or_missing">Highlight is stuck or missing</string>
     <string name="highlight_lags_behind_the_audio">Highlight lags behind the audio</string>
     <string name="highlight_runs_ahead_of_the_audio">Highlight runs ahead of the audio</string>
@@ -456,6 +459,7 @@
     <string name="in_dictionary">In Dictionary</string>
     <string name="in_progress">In progress</string>
     <string name="in_progress_level_d">In progress · Level %1$d</string>
+    <string name="in_simple_words">In simple words</string>
     <string name="includes_unfinished_training">Includes unfinished training.</string>
     <string name="incorrect">Incorrect</string>
     <string name="interface_language">Interface language</string>
@@ -676,6 +680,7 @@
     <string name="paid_until">Paid until</string>
     <string name="parallel_text">Parallel text</string>
     <string name="part_d_of_d">Part %1$d of %2$d</string>
+    <string name="part_length_d_min">Part length: %1$d min</string>
     <string name="part_of">Part of: %1$s</string>
     <string name="partly_synchronized">Partly synchronized</string>
     <string name="parts">Parts</string>
@@ -718,6 +723,7 @@
     <string name="playback_position">Playback position</string>
     <string name="playback_speed_6ff42b75">Playback speed</string>
     <string name="playback_speed_751a1ae1">Playback speed, %1$s</string>
+    <string name="playback_time_must_be_finite">Playback time must be finite.</string>
     <string name="poetry">Poetry</string>
     <string name="position">Position</string>
     <string name="practice">Practice</string>
@@ -826,7 +832,6 @@
     <string name="round_size">Round size</string>
     <string name="russian">Russian</string>
     <string name="russian_translation">Russian translation</string>
-    <string name="s_36c0b0be">Примеры предложений</string>
     <string name="s_5516fb2a">%1$s: %2$s</string>
     <string name="s_5537fc8e">Русский</string>
     <string name="save">Save</string>
@@ -982,6 +987,7 @@
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">The ⋮ button at the top: add or replace the book\'s text, audio or synchronization, and update phrase audio.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">The ✓ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied.</string>
     <string name="the_catalog_changed_refresh_the_book_list">The catalog changed. Refresh the book list.</string>
+    <string name="the_combined_book_duration_is_invalid">The combined book duration is invalid.</string>
     <string name="the_contextual_translation_service_is_temporarily">The contextual translation service is temporarily unavailable.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">The current translation will be replaced with a new automatic translation.</string>
     <string name="the_dictionary_file_could_not_be_read">The dictionary file could not be read.</string>
@@ -1029,6 +1035,7 @@
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">The upload is incomplete. Upload the artifacts again.</string>
     <string name="the_uploaded_file_failed_verification_upload_it_again">The uploaded file failed verification. Upload it again.</string>
     <string name="the_uploaded_files_are_damaged_choose_them_again">The uploaded files are damaged. Choose them again.</string>
+    <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">The video needs an internet connection. The subtitles can be read without it.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>
@@ -1071,6 +1078,7 @@
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Too many synchronization requests today. Try again tomorrow.</string>
     <string name="track">Track</string>
     <string name="track_exceeds_the_2_gib_audio_limit">Track %1$s exceeds the 2 GiB audio limit.</string>
+    <string name="track_has_an_invalid_duration">Track %1$s has an invalid duration.</string>
     <string name="track_has_an_invalid_title">Track %1$s has an invalid title.</string>
     <string name="track_has_no_subtitles">Track has no subtitles.</string>
     <string name="track_ids_must_be_unique_ascii_identifiers">Track IDs must be unique ASCII identifiers.</string>

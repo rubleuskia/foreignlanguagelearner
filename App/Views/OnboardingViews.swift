@@ -111,7 +111,7 @@ struct OnboardingGuideView: View {
     var body: some View {
         List {
             Section("Start with any book") {
-                Text("Add TXT, an audio file, audio tracks in a ZIP, or a complete book package. You can read with text alone or listen with audio alone.")
+                Text("Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone.")
                 Text("Use the book’s ⋮ menu to add missing files or replace current ones. Text and audio work independently until you add a compatible synchronization package.")
             }
             ForEach(OnboardingStep.allCases, id: \.rawValue) { step in Section(AppLanguage.text(step.title)) { Text(AppLanguage.text(step.message)) } }

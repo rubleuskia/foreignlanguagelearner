@@ -15,8 +15,6 @@
     <string name="android_delete_local_account_data_message">This account\'s books, dictionary, progress and statistics are removed from this device; the Google account itself stays. The app will show guest data.</string>
     <string name="android_open_account">Open account</string>
     <string name="android_listen_to_phrases">Listen to phrases</string>
-    <string name="android_in_simple_words">In simple words</string>
-    <string name="android_here">Here</string>
     <string name="android_download_the_language">Download the language</string>
     <string name="android_download_the_language_to_translate">Download the language pack to translate offline, or enter your own translation.</string>
     <string name="android_downloading_language">Downloading the language…</string>
@@ -25,6 +23,7 @@
     <string name="android_no_pack_for_this_language_pair">No translation pack for this language pair on this device. Enter your own translation.</string>
     <string name="android_leave_the_round">Leave the round?</string>
     <string name="android_leave_the_round_message">Your answers are saved. You can continue the round from the dictionary.</string>
+    <string name="android_leave_the_round_without_answers_message">There are no answers in this round yet, so there will be nothing to continue. You can start a new round from the dictionary.</string>
     <string name="android_leave">Leave</string>
     <string name="android_stay">Stay</string>
     <string name="android_accessibility">Accessibility</string>

@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.library
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LibraryBooks
@@ -37,27 +38,30 @@ fun LibraryTopBarActions(navController: NavController) {
     }
     BackupMenu()
     var adding by remember { mutableStateOf(false) }
-    IconButton(onClick = { adding = true }, modifier = Modifier.testTag("library.add-menu")) {
-        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_material))
-    }
-    DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.audio_and_text)) },
-            leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
-            onClick = {
-                adding = false
-                navController.navigate(Route.CloudAlignment)
-            },
-            modifier = Modifier.testTag("library.cloud-alignment"),
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.add_book)) },
-            leadingIcon = { Icon(Icons.Filled.MenuBook, contentDescription = null) },
-            onClick = {
-                adding = false
-                navController.navigate(Route.ImportWizard())
-            },
-            modifier = Modifier.testTag("library.add-book"),
-        )
+    // A menu opens at its parent: the box makes that the button.
+    Box {
+        IconButton(onClick = { adding = true }, modifier = Modifier.testTag("library.add-menu")) {
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_material))
+        }
+        DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.audio_and_text)) },
+                leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
+                onClick = {
+                    adding = false
+                    navController.navigate(Route.CloudAlignment)
+                },
+                modifier = Modifier.testTag("library.cloud-alignment"),
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.add_book)) },
+                leadingIcon = { Icon(Icons.Filled.MenuBook, contentDescription = null) },
+                onClick = {
+                    adding = false
+                    navController.navigate(Route.ImportWizard())
+                },
+                modifier = Modifier.testTag("library.add-book"),
+            )
+        }
     }
 }

@@ -18,7 +18,9 @@ struct WholeWords: View {
                         ForEach(Array(longestWords.enumerated()), id: \.offset) { _, word in
                             Text(word).lineLimit(1).fixedSize().frame(height: 0).hidden()
                         }
-                        Text(text).frame(idealWidth: 0)
+                        // A list row measures its text at the full height but may place it a fraction of a point lower,
+                        // and the last line then gives way to "…"; the fixed height keeps every line.
+                        Text(text).fixedSize(horizontal: false, vertical: true).frame(idealWidth: 0)
                     }
                     .dynamicTypeSize(size)
                 }

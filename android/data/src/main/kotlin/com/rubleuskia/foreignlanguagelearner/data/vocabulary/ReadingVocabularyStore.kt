@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.data.vocabulary
 
 import androidx.room.withTransaction
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
@@ -24,7 +26,7 @@ data class VocabularyStatistics(val total: Int, val new: Int)
 data class ReadingVocabularyState(
     val revision: Int = 0,
     val ready: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: LocalizableMessage? = null,
     val bookSummaries: Map<UUID, BookVocabularySummary> = emptyMap(),
     val bookErrors: Map<UUID, String> = emptyMap(),
     val summariesUpdating: Boolean = false,
@@ -87,11 +89,23 @@ class ReadingVocabularyStore(
             needsReconcile = true
             _state.update { it.copy(revision = it.revision + 1, ready = true) }
         } catch (error: CancellationException) {
-            _state.update { it.copy(errorMessage = "Updating reading vocabulary was interrupted. Retry.") }
+            _state.update {
+                it.copy(
+                    errorMessage = LocalizableMessage("Updating reading vocabulary was interrupted. Retry."),
+                )
+            }
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            val scope = migrationTitle?.let { " for $it" } ?: ""
-            _state.update { it.copy(errorMessage = "Could not update reading vocabulary$scope: ${error.message}") }
+            val message = LocalizableMessage(
+                key = if (migrationTitle == null) {
+                    "Could not update reading vocabulary: %@"
+                } else {
+                    "Could not update reading vocabulary for %@: %@"
+                },
+                arguments = listOfNotNull(migrationTitle),
+                reason = error.localizableMessage,
+            )
+            _state.update { it.copy(errorMessage = message) }
         } finally {
             starting = false
         }

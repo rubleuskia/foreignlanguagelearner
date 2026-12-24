@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,56 +64,59 @@ fun BackupMenu(viewModel: BackupViewModel = hiltViewModel()) {
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.readImport(resolver, uri)
     }
-    IconButton(
-        onClick = { expanded = true },
-        enabled = ready && !state.preparing,
-        modifier = Modifier.testTag("library.backup"),
-    ) {
-        if (state.preparing) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else {
-            Icon(Icons.Filled.ImportExport, contentDescription = stringResource(R.string.backup_library))
+    // A menu opens at its parent: the box makes that the button.
+    Box {
+        IconButton(
+            onClick = { expanded = true },
+            enabled = ready && !state.preparing,
+            modifier = Modifier.testTag("library.backup"),
+        ) {
+            if (state.preparing) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.ImportExport, contentDescription = stringResource(R.string.backup_library))
+            }
         }
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = {
-        expanded = false
-        modes = false
-    }) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.backup_library)) },
-            onClick = {
-                expanded = false
-                export.launch(viewModel.exportFileName())
-            },
-            modifier = Modifier.testTag("library.backup.export"),
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.import_library)) },
-            onClick = {
-                expanded = false
-                viewModel.setMode(DictionaryImportMode.RESTORE)
-                import.launch(arrayOf(JSON_MIME, "*/*"))
-            },
-            modifier = Modifier.testTag("library.backup.import"),
-        )
-        if (!modes) {
+        DropdownMenu(expanded = expanded, onDismissRequest = {
+            expanded = false
+            modes = false
+        }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.import_dictionary_json)) },
-                onClick = { modes = true },
-                modifier = Modifier.testTag("library.backup.dictionary"),
+                text = { Text(stringResource(R.string.backup_library)) },
+                onClick = {
+                    expanded = false
+                    export.launch(viewModel.exportFileName())
+                },
+                modifier = Modifier.testTag("library.backup.export"),
             )
-        } else {
-            HorizontalDivider()
-            DictionaryImportMode.entries.forEach { mode ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.import_library)) },
+                onClick = {
+                    expanded = false
+                    viewModel.setMode(DictionaryImportMode.RESTORE)
+                    import.launch(arrayOf(JSON_MIME, "*/*"))
+                },
+                modifier = Modifier.testTag("library.backup.import"),
+            )
+            if (!modes) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(modeTitle(mode))) },
-                    onClick = {
-                        expanded = false
-                        modes = false
-                        viewModel.setMode(mode)
-                        import.launch(arrayOf(JSON_MIME, "*/*"))
-                    },
+                    text = { Text(stringResource(R.string.import_dictionary_json)) },
+                    onClick = { modes = true },
+                    modifier = Modifier.testTag("library.backup.dictionary"),
                 )
+            } else {
+                HorizontalDivider()
+                DictionaryImportMode.entries.forEach { mode ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(modeTitle(mode))) },
+                        onClick = {
+                            expanded = false
+                            modes = false
+                            viewModel.setMode(mode)
+                            import.launch(arrayOf(JSON_MIME, "*/*"))
+                        },
+                    )
+                }
             }
         }
     }

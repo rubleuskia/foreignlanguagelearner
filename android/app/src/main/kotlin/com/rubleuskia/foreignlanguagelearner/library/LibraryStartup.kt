@@ -9,10 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryLearningE
 import com.rubleuskia.foreignlanguagelearner.di.TranslationEntryPoint
 import dagger.hilt.EntryPoints
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -23,11 +20,11 @@ import javax.inject.Singleton
 /**
  * What `ContentView.task` does on iOS when the library appears: give dateless dictionary entries a level date
  * (`LearningCooldown.backfill`), finish journaled file transactions, recover the translation queue, load the
- * reading vocabulary, then keep the vocabulary index in step with the library. Runs once per opened profile.
+ * reading vocabulary, then keep the vocabulary index in step with the library. Runs once per opened profile, in the
+ * profile's scope, so closing the profile ends it before the database closes.
  */
 @Singleton
 class LibraryStartup @Inject constructor(private val manager: ProfileScopeManager) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var startedFor: ProfileScopeManager.ActiveProfile? = null
     private val _error = MutableStateFlow<LocalizableMessage?>(null)
@@ -40,20 +37,13 @@ class LibraryStartup @Inject constructor(private val manager: ProfileScopeManage
         if (startedFor === active) return
         startedFor = active
         job?.cancel()
-        job = scope.launch { run(active) }
+        job = active.scope.launch { run(active) }
     }
 
     /** Forces the startup to run again for the current profile (after test fixtures replaced its data). */
     fun restart() {
         startedFor = null
         start()
-    }
-
-    /** Ends the startup of the current profile before its database and vocabulary index close (a profile switch). */
-    fun stop() {
-        job?.cancel()
-        job = null
-        startedFor = null
     }
 
     fun clearError() {

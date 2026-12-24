@@ -139,7 +139,7 @@ enum ProfileStorageError: Error, LocalizedError, Equatable {
 /// UserDefaults values that belong to a profile. The standard defaults always hold the active profile's values;
 /// inactive profiles keep theirs in `ProfileDefaults.plist` inside their own root.
 enum ProfileDefaults {
-    static let prefixes = ["source-language.", "learning.", "onboarding."]
+    static let prefixes = ["source-language.", "learning.", "onboarding.", "contextAnalysis."]
     static func isScoped(_ key: String) -> Bool { prefixes.contains { key.hasPrefix($0) } }
 
     /// Saves the active profile's scoped values to `file` and removes them from `defaults`.

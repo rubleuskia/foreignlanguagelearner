@@ -83,7 +83,7 @@ class BookPlaybackController(
             observePosition()
             scheduleAutosave()
         } catch (error: BookTimelineException) {
-            mutableState.update { it.copy(error = error.error.message?.let(::LocalizableMessage)) }
+            mutableState.update { it.copy(error = error.text) }
         }
     }
 

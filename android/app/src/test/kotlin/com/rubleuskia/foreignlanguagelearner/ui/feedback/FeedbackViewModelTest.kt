@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackList
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackMessage
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackStatus
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -25,12 +26,20 @@ import java.io.IOException
 class FeedbackViewModelTest {
     private val drafts = ArrayList<FeedbackDraft>()
     private var failure: Exception? = null
+    private var listFailure: Exception? = null
+    private var lists = 0
+    private var answer: CompletableDeferred<Unit>? = null
     private var waiting = 0
     private val backend = object : FeedbackBackend {
-        override suspend fun list() = FeedbackList(3, List(waiting) { message("$it") })
+        override suspend fun list(): FeedbackList {
+            lists += 1
+            listFailure?.let { throw it }
+            return FeedbackList(3, List(waiting) { message("$it") })
+        }
 
         override suspend fun send(draft: FeedbackDraft): FeedbackMessage {
             drafts += draft
+            answer?.await()
             failure?.let { throw it }
             return message(draft.feedbackId, draft.text)
         }
@@ -90,5 +99,34 @@ class FeedbackViewModelTest {
         assertTrue(viewModel.state.value.limitReached)
         assertEquals("Text", viewModel.state.value.text)
         assertFalse(viewModel.state.value.sending)
+    }
+
+    /** R3-PAR-07 */
+    @Test fun theMessagesCanBeRequestedAgainAfterAFailure() {
+        listFailure = IOException("offline")
+        waiting = 1
+        val viewModel = viewModel()
+        viewModel.setText("Draft")
+        assertEquals("offline", viewModel.state.value.loadError)
+        assertNull("nothing was sent", viewModel.state.value.error)
+        assertFalse(viewModel.state.value.loading)
+        listFailure = null
+        viewModel.reload()
+        val state = viewModel.state.value
+        assertNull(state.loadError)
+        assertEquals(1, state.list?.items?.size)
+        assertEquals("Draft", state.text)
+    }
+
+    @Test fun aMessageOnItsWayIsNotLostToAReload() {
+        val viewModel = viewModel()
+        answer = CompletableDeferred()
+        viewModel.setText("Text")
+        viewModel.send()
+        viewModel.reload()
+        assertEquals("only the first request", 1, lists)
+        assertTrue(viewModel.state.value.sending)
+        answer?.complete(Unit)
+        assertEquals(listOf("Text"), viewModel.state.value.list?.items?.map { it.text })
     }
 }

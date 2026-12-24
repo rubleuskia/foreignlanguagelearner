@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.playback.book
 import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.playback.FakePlayer
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackTestHarness
 import org.junit.After
@@ -195,4 +196,11 @@ class BookPlaybackControllerTest {
 
     private fun BookPlaybackItem.withTrackPosition(id: String, position: Double): BookPlaybackItem =
         copy(tracks = tracks.map { if (it.id == id) it.copy(lastPosition = position) else it })
+
+    /** R2-PAR-11: the screen translates the message by its key, so the track must stay a value apart from it. */
+    @Test
+    fun aTrackWithoutADurationIsReportedWithAKeyOfTheTranslations() {
+        openAndSettle(item.copy(tracks = item.tracks.map { it.copy(duration = 0.0) }))
+        assertEquals(LocalizableMessage("Track %@ has an invalid duration.", "t1"), book.state.value.error)
+    }
 }

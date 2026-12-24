@@ -1,10 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.ui.practice
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,17 +16,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -66,6 +57,8 @@ fun LearningSessionContent(
     // The scaffold keeps the undo snackbar above the answer bar instead of over it.
     Scaffold(
         modifier = Modifier.fillMaxSize().testTag("practice.screen"),
+        // The shell's scaffold already applies the window insets around the NavHost.
+        contentWindowInsets = WindowInsets(0),
         bottomBar = { SessionBottomBar(state, actions) },
         snackbarHost = {
             state.pendingUndo?.let { pending ->
@@ -75,7 +68,7 @@ fun LearningSessionContent(
             }
         },
     ) { padding -> PhaseContent(state, actions, onboarding, Modifier.fillMaxSize().padding(padding)) }
-    if (state.confirmLeave) LeaveDialog(actions)
+    if (state.confirmLeave) LeaveDialog(state.canContinueLater, actions)
     state.translationDraft?.let { draft -> TranslationEditor(draft, state, actions) }
     MessageAlert(stringResource(R.string.could_not_save_progress), state.error, actions.clearError)
 }
@@ -109,41 +102,15 @@ private fun PhaseContent(
 
 @Composable
 private fun SessionBottomBar(state: LearningSessionUiState, actions: LearningSessionActions) {
-    // One bar for each card and one for the summary: "Done" takes the place of "Right" of the last card.
-    Box(Modifier.ignoringTheSecondTap(state.presentationID ?: state.phase::class)) {
+    // One bar for each half of a card and one for the summary: the answers take the place of "Check", "Done" the place
+    // of "Right" of the last card.
+    Box(Modifier.ignoringTheSecondTap(state.shownHalf)) {
         when (state.phase) {
             is LearningPhase.Preview, is LearningPhase.Round -> if (state.current != null) {
                 LearningBottomActions(state, actions)
             }
             is LearningPhase.Complete -> state.completion?.let { LearningCompletionActions(it, actions) }
             else -> Unit
-        }
-    }
-}
-
-/**
- * The second tap of a double tap belongs to the button it began on, not to the one that has just taken its place:
- * after [shown] changes, touches are dropped for as long as the system waits for a second tap. Counted in frames the
- * user could see, whatever the animation scale.
- */
-@Composable
-private fun Modifier.ignoringTheSecondTap(shown: Any): Modifier {
-    val window = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var settled by remember(shown) { mutableStateOf(false) }
-    LaunchedEffect(shown) {
-        val start = withFrameMillis { it }
-        while (withFrameMillis { it } - start < window) Unit
-        settled = true
-    }
-    return pointerInput(shown) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (settled) return@awaitEachGesture
-            down.consume()
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                event.changes.forEach { it.consume() }
-            } while (event.changes.any { it.pressed })
         }
     }
 }
@@ -186,11 +153,21 @@ private fun EmptyRound(recoveryMessage: String?, actions: LearningSessionActions
 }
 
 @Composable
-private fun LeaveDialog(actions: LearningSessionActions) {
+private fun LeaveDialog(canContinueLater: Boolean, actions: LearningSessionActions) {
     AlertDialog(
         onDismissRequest = actions.cancelLeave,
         title = { Text(stringResource(R.string.android_leave_the_round)) },
-        text = { Text(stringResource(R.string.android_leave_the_round_message)) },
+        text = {
+            Text(
+                stringResource(
+                    if (canContinueLater) {
+                        R.string.android_leave_the_round_message
+                    } else {
+                        R.string.android_leave_the_round_without_answers_message
+                    },
+                ),
+            )
+        },
         confirmButton = {
             TextButton(
                 onClick = {

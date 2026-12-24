@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.book
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
@@ -44,54 +45,57 @@ private fun BookResourceMenu(
     onFiles: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("book.resources")) {
-        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.book_actions))
-    }
-    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-        DropdownMenuItem(
-            text = { Text(stringResource(if (item.hasText) R.string.replace_text else R.string.add_text)) },
-            leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
-            onClick = {
-                expanded = false
-                onUpdate(BookResourceAction.TEXT)
-            },
-            modifier = Modifier.testTag("book.resources.text"),
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(if (item.hasAudio) R.string.replace_audio else R.string.add_audio)) },
-            leadingIcon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
-            onClick = {
-                expanded = false
-                onUpdate(BookResourceAction.AUDIO)
-            },
-            modifier = Modifier.testTag("book.resources.audio"),
-        )
-        if (item.hasAudio && item.mediaKind != "video") {
-            val synchronized = item.tracks.any { it.subtitleFilename != null }
+    // A menu opens at its parent: the box makes that the button.
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("book.resources")) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.book_actions))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = {
-                    Text(
-                        stringResource(
-                            if (synchronized) R.string.update_synchronization else R.string.add_synchronization,
-                        ),
-                    )
-                },
-                leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
+                text = { Text(stringResource(if (item.hasText) R.string.replace_text else R.string.add_text)) },
+                leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
                 onClick = {
                     expanded = false
-                    onUpdate(BookResourceAction.SYNCHRONIZATION)
+                    onUpdate(BookResourceAction.TEXT)
                 },
-                modifier = Modifier.testTag("book.resources.synchronization"),
+                modifier = Modifier.testTag("book.resources.text"),
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(if (item.hasAudio) R.string.replace_audio else R.string.add_audio)) },
+                leadingIcon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onUpdate(BookResourceAction.AUDIO)
+                },
+                modifier = Modifier.testTag("book.resources.audio"),
+            )
+            if (item.hasAudio && item.mediaKind != "video") {
+                val synchronized = item.tracks.any { it.subtitleFilename != null }
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (synchronized) R.string.update_synchronization else R.string.add_synchronization,
+                            ),
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        onUpdate(BookResourceAction.SYNCHRONIZATION)
+                    },
+                    modifier = Modifier.testTag("book.resources.synchronization"),
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.book_files)) },
+                leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onFiles()
+                },
+                modifier = Modifier.testTag("book.resources.files"),
             )
         }
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.book_files)) },
-            leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) },
-            onClick = {
-                expanded = false
-                onFiles()
-            },
-            modifier = Modifier.testTag("book.resources.files"),
-        )
     }
 }

@@ -123,6 +123,15 @@ fun VerticalTranscript(
         state.appliedFontScale = fontScale
     }
 
+    // What the audio reads is on the screen: as on its page in the book layout, there is nothing to go back to.
+    val audioInSight by remember(registry, scrollState, audioOffset) {
+        derivedStateOf {
+            val current = layout ?: return@derivedStateOf true
+            val cue = audioRange(text, audioOffset) ?: return@derivedStateOf true
+            current.shows(cue, scrollState.value - textTop, scrollState.viewportSize.toFloat())
+        }
+    }
+
     ClearSelectionEffect(controller, selectionClearGeneration)
     LaunchedEffect(following) { if (following) controller.clear() }
     LaunchedEffect(scrollState) {
@@ -236,7 +245,7 @@ fun VerticalTranscript(
         }
         if (showsFollow) {
             FollowAudioButton(
-                visible = !following,
+                visible = !following && !audioInSight,
                 onClick = onFollowAudio ?: {},
                 modifier = Modifier.align(Alignment.CenterHorizontally).height(FOLLOW_ROW_HEIGHT),
             )
@@ -257,6 +266,20 @@ private class VerticalTranscriptState(initialReadingOffset: Int?) {
     var knownScroll = 0
     var followKey: FollowKey? = null
     var textTop = 0f
+}
+
+/** The cue the audio reads or has just read; a place outside the cues stands for itself. */
+private fun audioRange(text: ReaderText, audioOffset: Int?): Utf16Range? {
+    val offset = audioOffset ?: return null
+    return text.cues.firstOrNull { offset >= it.location && offset < it.end }
+        ?: Utf16Range(offset, 0).takeIf { offset <= text.text.length }
+}
+
+/** Whether a line of [range] can be read in the [height] below [top]; half a line at either edge cannot. */
+private fun TextLayoutResult.shows(range: Utf16Range, top: Float, height: Float): Boolean {
+    val first = getLineForOffset(range.location)
+    val last = getLineForOffset(maxOf(range.location, range.end - 1))
+    return (first..last).any { (getLineTop(it) + getLineBottom(it)) / 2 in top..top + height }
 }
 
 /** The scroll nearest to [place] with the lines of the selection [range] in [height], its first one above all. */

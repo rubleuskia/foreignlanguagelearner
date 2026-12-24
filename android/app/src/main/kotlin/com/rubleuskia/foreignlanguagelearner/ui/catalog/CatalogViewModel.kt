@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogState
+import com.rubleuskia.foreignlanguagelearner.core.text.SearchQuery
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
@@ -54,13 +55,14 @@ data class CatalogUiState(
         get() = !catalog.loading && catalog.error == null && filtered.isEmpty() &&
             (catalog.legacyError == null || catalog.books.isNotEmpty())
 
+    val query: SearchQuery get() = SearchQuery(search)
+
     /** Books matching the search and the genre; parts of an offered collection show only while searching. */
     val filtered: List<CatalogBook>
         get() {
-            val query = search.trim()
-            return (if (query.isEmpty()) catalog.shelfBooks else catalog.books).filter { book ->
-                val matches = query.isEmpty() || "${book.title} ${book.author}".contains(query, ignoreCase = true)
-                matches && (genre == null || genre in book.shelves)
+            val query = query
+            return (if (query.isEmpty) catalog.shelfBooks else catalog.books).filter { book ->
+                query.matches("${book.title} ${book.author}") && (genre == null || genre in book.shelves)
             }
         }
 

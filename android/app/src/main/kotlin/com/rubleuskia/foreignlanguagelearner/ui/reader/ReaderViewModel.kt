@@ -12,6 +12,7 @@ import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTextIndex
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
@@ -203,7 +204,7 @@ class ReaderViewModel @Inject constructor(
                 enabled = playing.auto.enabled,
                 translations = playing.auto.translations.map { TranslatedSentence(it.range, it.translation) },
                 pendingCount = playing.auto.pendingCount,
-                errorMessage = playing.auto.errorMessage
+                errorMessage = playing.auto.errorMessage?.let { LocalizableMessage(it) }
                     ?: vocabularyState.errorMessage?.takeIf { playing.auto.enabled && !vocabularyState.ready },
                 waitingForVocabulary = playing.auto.enabled && !vocabularyState.ready,
                 showBlockedPopup = playing.auto.showBlockedPopup,

@@ -63,6 +63,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 - [LALKA_SUBTITLE_PREPARATION.md](LALKA_SUBTITLE_PREPARATION.md) — preparing the 32-hour Lalka audiobook from EPUB and 39 tracks.
 - [QA_REPORT_2026-12-23.md](QA_REPORT_2026-12-23.md) — the device QA of iOS and Android on 2026-12-23: defects, parity gaps, what was fixed (RU); the four agent reports and the parity audit are in [qa-2026-12-23/](qa-2026-12-23/).
 - [QA_REPORT_2026-12-24.md](QA_REPORT_2026-12-24.md) — the second QA run, after the fixes of the first: what was confirmed, 45 new defects and what was fixed (RU); the agent reports are in [qa-2026-12-24/](qa-2026-12-24/).
+- [QA_REPORT_2026-12-24_RUN3.md](QA_REPORT_2026-12-24_RUN3.md) — the third QA run, after the fixes of the second: what was confirmed, the new defects and what was fixed (RU); the agent reports are in [qa-2026-12-24-run3/](qa-2026-12-24-run3/).
 
 ## Parked: the exam domain
 

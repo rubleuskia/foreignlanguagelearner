@@ -141,8 +141,10 @@ final class OnboardingFlowTests: XCTestCase {
         app.buttons["library.settings"].tap()
         app.buttons["settings.reset-tips"].tap()
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Text example"].firstMatch.exists)
-        app.staticTexts["Text example"].firstMatch.tap()
+        // The book opened before is offered first on the shelf.
+        let book = app.buttons["Text example"].firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
+        book.tap()
         app.buttons["book.continue"].tap()
         XCTAssertTrue(app.buttons["onboarding.got-it"].waitForExistence(timeout: 5))
     }

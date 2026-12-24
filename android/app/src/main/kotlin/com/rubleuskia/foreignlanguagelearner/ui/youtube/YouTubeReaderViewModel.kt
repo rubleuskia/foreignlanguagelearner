@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.youtube
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,6 +18,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderMessage
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderSelectionActions
 import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,11 +48,12 @@ class YouTubeReaderViewModel @Inject constructor(
     private val services: YouTubeServices,
     private val tracking: ActivityTracking,
     dictionary: ReaderDictionaryActions,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val route = handle.toRoute<Route.YouTubeReader>()
     val itemID: UUID = UUID.fromString(route.itemID)
     private val repository: LibraryRepository get() = services.entry.libraryRepository()
-    private var playback: YouTubePlayback? = null
+    private var player: YouTubePlayer? = null
     private var shownRevision: String? = null
     private val mutableMessage = MutableStateFlow<ReaderMessage?>(null)
 
@@ -87,13 +90,14 @@ class YouTubeReaderViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
-    /** The player state for this visit: created on the saved position once the item is known. */
-    suspend fun playback(): YouTubePlayback {
-        playback?.let { return it }
+    /** The player of this visit: created on the saved position once the item is known; `null` for another kind of item. */
+    suspend fun player(): YouTubePlayer? {
         val item = content.first { it != null }!!.item
-        return YouTubePlayback(item.lastPosition).also {
-            playback = it
-            observe(it)
+        player?.let { return it }
+        val videoID = item.youtubeVideoID ?: return null
+        return YouTubePlayer(context, videoID, item.lastPosition).also {
+            player = it
+            observe(it.playback)
         }
     }
 
@@ -101,15 +105,21 @@ class YouTubeReaderViewModel @Inject constructor(
         mutableMessage.value = null
     }
 
-    fun startReading() = tracking.startReading(itemID)
+    /** The screen is shown; after a rotation the video may still be playing. */
+    fun startReading() {
+        if (player?.playback?.state?.value?.isPlaying == true) {
+            tracking.startListening(itemID)
+        } else {
+            tracking.startReading(itemID)
+        }
+    }
 
-    fun stopReading() = tracking.stop()
-
-    /** Leaving the screen: the position is saved when the player reported one, and the video pauses. */
-    fun leave() {
-        val current = playback ?: return
-        current.pause()
-        viewModelScope.launch { savePosition(current.state.value, force = true) }
+    /** The screen is hidden, or [returns] at once in another configuration: a place the player reported is saved. */
+    fun stopReading(returns: Boolean) {
+        tracking.stop()
+        val player = player ?: return
+        player.leave(returns)
+        viewModelScope.launch { savePosition(player.playback.state.value, force = true) }
     }
 
     /** The place on the screen in this visit, for a screen built again (a rotation); `null` until the text moved. */
@@ -144,7 +154,10 @@ class YouTubeReaderViewModel @Inject constructor(
         }
     }
 
-    override fun onCleared() = selection.release()
+    override fun onCleared() {
+        selection.release()
+        player?.release()
+    }
 
     private suspend fun savePosition(state: YouTubePlayback.State, force: Boolean) {
         if (!state.hasReceivedPosition) return

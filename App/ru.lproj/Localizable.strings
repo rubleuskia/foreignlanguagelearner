@@ -184,6 +184,7 @@
 "Used to translate saved phrases into Russian." = "Используется для перевода сохранённых фраз на русский.";
 "Parts share the imported media file. Splitting requires a timed SRT or WebVTT transcript." = "Части используют один медиафайл. Для разделения нужен текст SRT или WebVTT с временными метками.";
 "Split into parts" = "Разделить на части";
+"Part length: %d min" = "Длина части: %d мин";
 "Title" = "Название";
 "Import Preview" = "Предпросмотр импорта";
 "Import failed" = "Ошибка импорта";
@@ -234,7 +235,7 @@
 "Automatic boundaries will be restored when you save." = "Автоматические границы восстановятся после сохранения.";
 "Choose a positive number of seconds. Boundaries must stay inside the track, with start before end." = "Укажите положительное число секунд. Границы должны оставаться внутри дорожки, а начало — раньше конца.";
 "A short round from your saved expressions." = "Короткий раунд с сохранёнными фразами.";
-"Add TXT, an audio file, audio tracks in a ZIP, or a complete book package. You can read with text alone or listen with audio alone." = "Добавьте TXT, аудиофайл, дорожки в ZIP или готовый пакет книги. Можно читать только текст или слушать только аудио.";
+"Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone." = "Добавьте запись вместе с текстом, только TXT или только аудиофайл. Можно читать только текст или слушать только аудио.";
 "Choose which phrases to practise before learning starts." = "Выберите фразы для тренировки перед началом обучения.";
 "Content words are explained in context; common function words are omitted from the breakdown. The overall translation includes the complete phrase. Existing manual or imported translations are preserved." = "Значимые слова объясняются в контексте; служебные слова пропущены в разборе. Полный перевод включает всю фразу. Ручные и импортированные переводы сохраняются.";
 "Edit translation" = "Изменить перевод";
@@ -252,7 +253,9 @@
 "Update phrase audio" = "Обновить аудио фразы";
 "Use the book’s ⋮ menu to add missing files or replace current ones. Text and audio work independently until you add a compatible synchronization package." = "Через меню книги ⋮ можно добавить недостающие файлы или заменить существующие. Текст и аудио работают отдельно, пока не добавлен совместимый пакет синхронизации.";
 "Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions." = "Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.";
-"Примеры предложений" = "Примеры предложений";
+"In simple words" = "Простыми словами";
+"Here" = "Здесь";
+"Example sentences" = "Примеры предложений";
 "Read: %@" = "Прочитано: %@";
 "Language: %@" = "Язык: %@";
 "Audio: %@" = "Аудио: %@";
@@ -438,6 +441,10 @@
 "File has no audio track: %@" = "В файле нет звуковой дорожки: %@";
 "Audio file exceeds 2 GiB: %@" = "Аудиофайл больше 2 ГиБ: %@";
 "Combined duration is invalid." = "Неверная общая длительность дорожек.";
+"A book must contain at least one track." = "В книге должна быть хотя бы одна дорожка.";
+"Track %@ has an invalid duration." = "У дорожки %@ неверная длительность.";
+"The combined book duration is invalid." = "Неверная общая длительность книги.";
+"Playback time must be finite." = "Неверное место в аудио.";
 "ZIP must be nonempty and no larger than 4 GiB." = "ZIP должен быть непустым и не больше 4 ГиБ.";
 "ZIP contains more than 1,000 entries." = "В ZIP больше 1000 файлов.";
 "Raw ZIP must contain 1–100 supported audio files." = "В ZIP без манифеста должно быть от 1 до 100 аудиофайлов поддерживаемых форматов.";
@@ -1244,6 +1251,7 @@
 "Could not count words: %@" = "Не удалось посчитать слова: %@";
 "Could not open %@." = "Не удалось открыть «%@».";
 "YouTube cannot play this video here (%d). It may be unavailable or embedding may be disabled." = "YouTube не может показать это видео здесь (%d). Возможно, оно недоступно или его нельзя встраивать.";
+"The video needs an internet connection. The subtitles can be read without it." = "Для видео нужен интернет. Субтитры можно читать и без него.";
 "Could not update reading vocabulary for %@: %@" = "Не удалось обновить словарь чтения для «%@»: %@";
 "Could not update reading vocabulary: %@" = "Не удалось обновить словарь чтения: %@";
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Прежнюю незавершённую тренировку нельзя продолжить: её фраз нет или они на разных языках. Сохранённые уровни изучения не изменились.";

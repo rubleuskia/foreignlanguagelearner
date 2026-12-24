@@ -278,7 +278,10 @@ class AccountModel(
                     if (moveGuest) transfer.transfer(target)
                     settings.setActiveProfile(target)
                     _state.update { it.copy(profile = target) }
-                    if (deleteProfile != null) storage.deleteProfile(deleteProfile)
+                    if (deleteProfile != null) {
+                        settings.forgetProfile(deleteProfile)
+                        storage.deleteProfile(deleteProfile)
+                    }
                 } catch (error: IOException) {
                     setMessage(error)
                 } catch (error: ProfileStorageException) {

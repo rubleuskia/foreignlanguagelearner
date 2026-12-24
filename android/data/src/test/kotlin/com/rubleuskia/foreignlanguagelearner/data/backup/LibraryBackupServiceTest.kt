@@ -167,6 +167,25 @@ class LibraryBackupServiceTest {
         assertNull(target.settings.store.data.first()[stringPreferencesKey(AppLanguage.KEY)])
     }
 
+    /** R3-PAR-02: the steps of the defect, the audio stays and only the page is turned after the backup. */
+    @Test fun restoreReturnsTheTextOfAChapterToItsSavedPlace() = runBlocking {
+        val profile = profile("source")
+        val book = profile.book("Antek", "Kot śpi na macie.", lastPosition = 7.0)
+        suspend fun turnTo(place: Int?) = profile.database.learningItems().get(book.id)!!.let { item ->
+            val tracks = item.tracks.map { it.copy(readingCharacterOffset = place) }
+            profile.database.learningItems().upsert(item.copy(tracks = tracks))
+        }
+        for (place in listOf(4, null)) {
+            turnTo(place)
+            val bytes = profile.service.export()
+            turnTo(11)
+            profile.restore(bytes)
+            val track = profile.database.learningItems().get(book.id)!!.tracks.single()
+            assertEquals(place, track.readingCharacterOffset)
+            assertEquals(7.0, track.lastPosition, 0.0)
+        }
+    }
+
     @Test fun olderDictionaryJsonIsPreviewedAndMergedAsADictionary() = runBlocking {
         val source = profile("source")
         val book = source.book("Antek", "Pies biega.", lastPosition = 1.0)

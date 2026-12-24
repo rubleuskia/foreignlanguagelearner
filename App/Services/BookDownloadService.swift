@@ -88,7 +88,21 @@ enum BookDownloadError: LocalizedError, Equatable {
 actor BookDownloadService {
     static let shared = BookDownloadService()
     static let maximumBytes: Int64 = 4 * 1024 * 1024 * 1024
+    private static let archivePrefix = "book-download-"
+    /// The name `URLSession` gives a file while it arrives.
+    private static let transferPrefix = "CFNetworkDownload_"
     private let client: any BookDownloadClient
+
+    /// Removes the books that a killed app left in the temporary directory, whole or half received: the screen that asked
+    /// for them is gone, and the system empties the directory at its own time. Only for the start of the process, before
+    /// a download of its own can exist.
+    static func removeAbandonedDownloads(in directory: URL = FileManager.default.temporaryDirectory) {
+        let manager = FileManager.default
+        for name in (try? manager.contentsOfDirectory(atPath: directory.path)) ?? []
+        where name.hasPrefix(archivePrefix) || name.hasPrefix(transferPrefix) {
+            try? manager.removeItem(at: directory.appending(path: name))
+        }
+    }
 
     init(client: any BookDownloadClient = URLSessionBookDownloadClient()) { self.client = client }
 
@@ -119,7 +133,7 @@ actor BookDownloadService {
         let checksum = hash.finalize().map { String(format: "%02x", $0) }.joined()
         guard count == book.bytes, checksum == book.sha256.lowercased() else { throw BookDownloadError.damagedFile }
         try Task.checkCancellation()
-        let destination = FileManager.default.temporaryDirectory.appending(path: "book-download-\(UUID()).zip")
+        let destination = FileManager.default.temporaryDirectory.appending(path: "\(Self.archivePrefix)\(UUID()).zip")
         try FileManager.default.moveItem(at: temporary, to: destination)
         return destination
     }

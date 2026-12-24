@@ -243,7 +243,7 @@ class LearningSessionViewModel(
         when (outcome) {
             is LaunchOutcome.Resumed -> controls.update {
                 it.copy(
-                    phase = LearningPhase.Round(outcome.round),
+                    phase = LearningPhase.Round(outcome.round, continued = true),
                     setup = null,
                 )
             }
