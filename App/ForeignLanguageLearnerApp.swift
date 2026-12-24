@@ -41,6 +41,7 @@ struct ForeignLanguageLearnerApp: App {
     private let liveSentenceQuestionService = SentenceQuestionService()
 
     init() {
+        BookDownloadService.removeAbandonedDownloads()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
