@@ -41,4 +41,22 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         app.buttons["dictionary.repeat"].tap()
         XCTAssertTrue(app.buttons["learn.start"].waitForExistence(timeout: 5))
     }
+
+    /// R3-IOS2-02: "Do powtórki…" hid the number of phrases to repeat, while "Wszystkie" beside it had room to spare.
+    @MainActor func testPolishDictionaryFilterShowsEveryTitleWhole() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--test-russian-ui", "-interface.language.v1", "pl", "--learning-ux-fixture"]
+        app.launch()
+        app.selectTab("Słownik")
+        let filter = app.segmentedControls["dictionary.filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Polish dictionary filter"; shot.lifetime = .keepAlways
+        add(shot)
+        let font = UIFont.systemFont(ofSize: 13, weight: .semibold)
+        for segment in filter.buttons.allElementsBoundByIndex {
+            let text = (segment.label as NSString).size(withAttributes: [.font: font]).width
+            XCTAssertGreaterThan(segment.frame.width, text + 10, "\(segment.label) and the margins of its segment")
+        }
+    }
 }
