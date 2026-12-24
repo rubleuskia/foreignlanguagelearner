@@ -206,7 +206,7 @@ fun RegularityCard(
                 }
             }
         }
-        Caption(stringResource(R.string.green_marks_days_with_reading_listening_or_phrase_practice))
+        Caption(stringResource(R.string.the_marked_days_had_reading_listening_or_phrase_practice))
     }
 }
 

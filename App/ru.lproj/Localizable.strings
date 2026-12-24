@@ -536,7 +536,7 @@
 "%d day streak" = "Серия дней: %d";
 "Active day" = "Активный день";
 "No activity" = "Нет активности";
-"Green marks days with reading, listening or phrase practice." = "Зелёным отмечены дни чтения, прослушивания или практики фраз.";
+"The marked days had reading, listening or phrase practice." = "Отмечены дни чтения, прослушивания или практики фраз.";
 "What moved forward" = "Что продвинулось";
 "Practice phrases to see their progress here." = "Тренируйте фразы, чтобы увидеть здесь их прогресс.";
 "Manual change" = "Ручное изменение";

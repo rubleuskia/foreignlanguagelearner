@@ -39,6 +39,17 @@ final class InterfaceLanguageTests: XCTestCase {
         }
     }
 
+    /// The activity calendar was described as "Green marks days…", but its mark has the accent colour, which is brown in
+    /// the light theme. Text that names a colour goes wrong with the next palette, so none does.
+    func testTextDoesNotNameTheColourOfAMark() throws {
+        for language in ["ru", "pl"] {
+            let named = try strings(language).filter {
+                "\($0.key) \($0.value)".range(of: #"\bgreen\b|зел[её]н|zielon"#, options: [.regularExpression, .caseInsensitive]) != nil
+            }
+            XCTAssertEqual(named.keys.sorted(), [], language)
+        }
+    }
+
     private func strings(_ language: String) throws -> [String: String] {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings",
                                                 subdirectory: nil, localization: language))

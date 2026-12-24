@@ -408,7 +408,6 @@
     <string name="google_sign_in_is_temporarily_unavailable_please_try_again">Google sign-in is temporarily unavailable. Please try again.</string>
     <string name="got_it">Got it</string>
     <string name="grammar">Grammar</string>
-    <string name="green_marks_days_with_reading_listening_or_phrase_practice">Green marks days with reading, listening or phrase practice.</string>
     <string name="guest">Guest</string>
     <string name="hear_exactly_this_phrase_from_the_recording">Hear exactly this phrase from the recording.</string>
     <string name="help_and_tutorial">Help and tutorial</string>
@@ -942,6 +941,7 @@
     <string name="the_file_is_not_a_zip_archive">The file is not a ZIP archive.</string>
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">The Google session has ended. Sign in again to restore the full library.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">The language is locked after marking a text read.</string>
+    <string name="the_marked_days_had_reading_listening_or_phrase_practice">The marked days had reading, listening or phrase practice.</string>
     <string name="the_media_has_no_valid_duration">The media has no valid duration.</string>
     <string name="the_message_is_too_long_d_of_d_characters">The message is too long: %1$d of %2$d characters.</string>
     <string name="the_message_was_not_sent_d_please_try_again">The message was not sent (%1$d). Please try again.</string>
