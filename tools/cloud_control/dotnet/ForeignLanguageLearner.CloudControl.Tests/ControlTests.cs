@@ -197,15 +197,19 @@ public sealed class ControlTests
             template["Resources"]!["Route"]!["Properties"]!["AuthorizationType"] = "NONE";
             Write(path, template);
             Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
-            foreach (var route in new[] { "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download" })
+            foreach (var route in new[] { "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download",
+                         "POST /v1/purchases/apple/notifications", "POST /v1/purchases/google/notifications" })
             {
                 template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = route;
                 Write(path, template);
                 Assert.Single(ControlDeployment.Assembly(config, area.FullName));
             }
-            template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = "GET /v1/library/free-books/{id}";
-            Write(path, template);
-            Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
+            foreach (var route in new[] { "GET /v1/library/free-books/{id}", "POST /v1/purchases/apple" })
+            {
+                template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = route;
+                Write(path, template);
+                Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
+            }
         }
         finally { area.Delete(recursive: true); }
     }
