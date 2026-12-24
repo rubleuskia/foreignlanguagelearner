@@ -24,6 +24,7 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.VocabularyTokenizer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.math.floor
 
@@ -89,6 +90,9 @@ data class LibraryExport(
     val activity: List<ActivityRecord>,
     val wordExplanations: List<WordExplanationRecord>,
     val preferences: PreferenceStore,
+    /** `DictionaryTransferDocument.diagnostics`: which build wrote the backup ("1.2 (34)", "Android 15"). */
+    val appVersion: String = "unknown",
+    val operatingSystem: String = "unknown",
     val now: Instant = Instant.now(),
 )
 
@@ -188,6 +192,8 @@ object LibraryBackupService {
             input.entries,
             includeContext = true,
             readingWords = input.readingWords,
+            appVersion = input.appVersion,
+            operatingSystem = input.operatingSystem,
             now = input.now,
         )
         val languages = input.entries.associate { it.id to it.sourceLanguageCode }
@@ -341,7 +347,11 @@ object LibraryBackupService {
         return LibraryBackupPreview(document, dictionary, matches, issues)
     }
 
-    /** Revalidates the portable data against the current library, then plans every write. */
+    /**
+     * Revalidates the portable data against the current library, then plans every write. Activity records with the
+     * same id must describe the same event: both platforms compare them at millisecond precision, the precision of
+     * the Room column, so a backup with fractional-second dates restores more than once.
+     */
     fun restore(preview: LibraryBackupPreview, state: LibraryState, now: Instant = Instant.now()): LibraryRestorePlan {
         val document = decode(encode(preview.document))
         val fresh = preview(document, state.books, state.entries)
@@ -351,8 +361,8 @@ object LibraryBackupService {
         val existingActivity = state.activity.associateBy { it.id }
         for (incoming in document.activity ?: emptyList()) {
             val existing = existingActivity[incoming.id] ?: continue
-            var left = existing.copy(reverted = false)
-            var right = incoming.copy(reverted = false)
+            var left = existing.copy(reverted = false, date = existing.date.truncatedTo(ChronoUnit.MILLIS))
+            var right = incoming.copy(reverted = false, date = incoming.date.truncatedTo(ChronoUnit.MILLIS))
             if (existing.kind == ActivityRecord.KIND_TIME) {
                 left = left.copy(seconds = 0.0)
                 right = right.copy(seconds = 0.0)

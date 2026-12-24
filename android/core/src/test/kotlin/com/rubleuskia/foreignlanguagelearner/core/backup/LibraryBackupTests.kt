@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.backup
 
+import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecord
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationRecords
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /** The portable half of the iOS `LibraryBackupTests`; the SwiftData transaction, rollback and background export live in the data layer. */
@@ -491,5 +493,53 @@ class LibraryBackupTests {
         assertEquals(base, LibraryBackupService.decode(LibraryBackupService.encode(base)))
         val dictionary = DictionaryTransferService.decode(base.dictionary)
         assertEquals(3, dictionary.schemaVersion)
+    }
+
+    /** Room keeps dates as epoch milliseconds; a stored copy of a level event must still count as the same event. */
+    @Test
+    fun activityIdentityIsComparedAtMillisecondPrecision() {
+        val item = book()
+        val saved = entry(item)
+        val level = ActivityRecord(
+            language = "pl",
+            date = Instant.ofEpochSecond(1_700_000_000, 123_456_789),
+            kind = ActivityRecord.KIND_LEVEL,
+            entryID = saved.id,
+            phrase = saved.text,
+            translation = "замок",
+            fromLevel = 1,
+            toLevel = 2,
+            origin = "round",
+        )
+        val data = LibraryBackupService.export(
+            LibraryExport(
+                listOf(item.exported()),
+                listOf(saved),
+                emptyList(),
+                listOf(level),
+                emptyList(),
+                InMemoryPreferenceStore(),
+            ),
+        )
+        val document = LibraryBackupService.decode(data)
+        val preview = LibraryBackupService.preview(document, listOf(item.local()), emptyList())
+        val first = LibraryBackupService.restore(preview, LibraryState(listOf(item.local()), emptyList()))
+        assertEquals(listOf(level.id), first.activityInsertions.map { it.id })
+
+        val stored = first.activityInsertions.map { it.copy(date = it.date.truncatedTo(ChronoUnit.MILLIS)) }
+        val second = LibraryBackupService.restore(
+            preview,
+            LibraryState(listOf(item.local()), first.dictionary.inserted, activity = stored),
+        )
+        assertTrue(second.activityInsertions.isEmpty())
+        assertTrue(second.activityUpdates.isEmpty())
+
+        val changed = stored.map { it.copy(toLevel = 3) }
+        assertThrows(LibraryBackupException::class.java) {
+            LibraryBackupService.restore(
+                preview,
+                LibraryState(listOf(item.local()), first.dictionary.inserted, activity = changed),
+            )
+        }
     }
 }
