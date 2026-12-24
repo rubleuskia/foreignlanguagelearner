@@ -34,7 +34,10 @@ class LibraryPaths(private val storage: ProfileStorage, private val profileId: S
 
     /** A new file name in [importStaging] for a single picked document. */
     fun openStagedCopy(fileExtension: String): File =
-        File(importStaging, "external-${UUID.randomUUID().iosString()}.$fileExtension").also { openStagings.add(it.name) }
+        File(
+            importStaging,
+            "external-${UUID.randomUUID().iosString()}.$fileExtension",
+        ).also { openStagings.add(it.name) }
 
     /** What imports of an earlier process left behind when it was killed before their journal was written. */
     fun abandonedStagings(): List<File> = importStaging.listFiles().orEmpty().filter { it.name !in openStagings }

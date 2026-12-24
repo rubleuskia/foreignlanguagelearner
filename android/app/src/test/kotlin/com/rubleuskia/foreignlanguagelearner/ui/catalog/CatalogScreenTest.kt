@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.ui.catalog
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +16,7 @@ import com.rubleuskia.foreignlanguagelearner.catalog.CatalogState
 import com.rubleuskia.foreignlanguagelearner.catalog.PendingImport
 import com.rubleuskia.foreignlanguagelearner.catalog.alignmentJob
 import com.rubleuskia.foreignlanguagelearner.catalog.catalogBook
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
@@ -39,6 +42,7 @@ class CatalogScreenTest {
     private val genres = ArrayList<String>()
     private val searches = ArrayList<String>()
     private var requests = 0
+    private val loadingIndicator = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
     private val actions = CatalogActions(
         reload = {},
         setSearch = { searches += it },
@@ -92,6 +96,30 @@ class CatalogScreenTest {
         compose.onNodeWithTag("catalog.shelf.ready").assertDoesNotExist()
         compose.onNodeWithTag("catalog.empty").assertExists()
         compose.onNodeWithText("Try another search.").assertExists()
+    }
+
+    @Test fun aFailedCatalogDoesNotClaimThatNothingWasFound() {
+        render(CatalogUiState(catalog = CatalogState(error = LocalizableMessage("No connection."), hasCatalogAccess = true)))
+        compose.onNodeWithTag("catalog.error").assertExists()
+        compose.onNodeWithTag("catalog.empty").assertDoesNotExist()
+    }
+
+    @Test fun freeBooksThatDidNotLoadDoNotClaimThatNothingWasFound() {
+        render(CatalogUiState(catalog = CatalogState(legacyError = LocalizableMessage("No connection."))))
+        compose.onNodeWithText("No connection.").assertExists()
+        compose.onNodeWithTag("catalog.empty").assertDoesNotExist()
+    }
+
+    @Test fun theFirstLoadHasOneSignOfLoading() {
+        render(CatalogUiState(catalog = CatalogState(loading = true)))
+        compose.onNodeWithText("Loading catalog…").assertExists()
+        compose.onNode(loadingIndicator).assertExists()
+    }
+
+    @Test fun aRefreshHasOneSignOfLoadingAndLeavesTheListInPlace() {
+        render(CatalogUiState(catalog = CatalogState(books = listOf(ready), loading = true)))
+        compose.onNodeWithText("Loading catalog…").assertDoesNotExist()
+        compose.onNode(loadingIndicator).assertExists()
     }
 
     @Test fun guestSeesTheFreeShelfOnly() {

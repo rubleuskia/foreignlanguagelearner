@@ -13,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
@@ -242,7 +243,10 @@ class BookImportService(
     private fun supportedManifestLanguage(language: String): String {
         if (!SourceLanguage.isSupported(language)) {
             throw BookImportException(
-                "This new package uses an unsupported source language ($language). Supported: en, fr, es, de, it, pl.",
+                LocalizableMessage(
+                    "This new package uses an unsupported source language (%@). Supported: en, fr, es, de, it, pl.",
+                    language,
+                ),
             )
         }
         return SourceLanguage.canonical(language)
@@ -449,7 +453,7 @@ class BookImportService(
         val byPath = entries.associateBy { it.name }
         val archiveEntries = entries.map { it.archiveEntry() }
         BookArchiveValidation.unreferencedFile(archiveEntries, manifest)?.let {
-            throw BookImportException("Strict package contains unreferenced file: $it")
+            throw BookImportException(LocalizableMessage("Strict package contains unreferenced file: %@", it))
         }
         BookArchiveValidation.validateSupplements(archiveEntries)
         val transcriptEntry = byPath[manifest.transcript]?.takeIf { it.isFile }
@@ -471,9 +475,9 @@ class BookImportService(
         for (track in manifest.tracks) {
             coroutineContext.ensureActive()
             val audioEntry = byPath[track.audio]?.takeIf { it.isFile }
-                ?: throw BookImportException("Missing audio for track ${track.id}.")
+                ?: throw BookImportException(LocalizableMessage("Missing audio for track %@.", track.id))
             if (audioEntry.size > limits.maximumAudioBytes) {
-                throw BookImportException("Track ${track.id} exceeds the 2 GiB audio limit.")
+                throw BookImportException(LocalizableMessage("Track %@ exceeds the 2 GiB audio limit.", track.id))
             }
             val mediaFilename = "audio/${track.id}.${pathExtension(track.audio)}"
             val audioDestination = File(book, mediaFilename)
@@ -482,9 +486,9 @@ class BookImportService(
             var subtitleFilename: String? = null
             track.subtitle?.let { subtitle ->
                 val subtitleEntry = byPath[subtitle]?.takeIf { it.isFile }
-                    ?: throw BookImportException("Missing subtitles for track ${track.id}.")
+                    ?: throw BookImportException(LocalizableMessage("Missing subtitles for track %@.", track.id))
                 if (subtitleEntry.size >= limits.maximumSubtitleBytes) {
-                    throw BookImportException("Track ${track.id} subtitles reach the 10 MB limit.")
+                    throw BookImportException(LocalizableMessage("Track %@ subtitles reach the 10 MB limit.", track.id))
                 }
                 subtitleTotal += subtitleEntry.size
                 if (subtitleTotal > limits.maximumCombinedSubtitleBytes) {
@@ -501,7 +505,9 @@ class BookImportService(
                 val entry = byPath[path]?.takeIf { it.isFile && it.size <= WordAudioTimingFile.MAXIMUM_BYTES }
                 val subtitles = subtitleFilename
                 if (entry == null || subtitles == null) {
-                    throw BookImportException("Missing or oversized word timings for track ${track.id}.")
+                    throw BookImportException(
+                        LocalizableMessage("Missing or oversized word timings for track %@.", track.id),
+                    )
                 }
                 wordTimingTotal += entry.size
                 if (wordTimingTotal > WordAudioTimingFile.MAXIMUM_COMBINED_BYTES) {
@@ -576,7 +582,7 @@ class BookImportService(
         for (entry in audio) {
             coroutineContext.ensureActive()
             if (entry.size > limits.maximumAudioBytes) {
-                throw BookImportException("Audio file exceeds 2 GiB: ${entry.name}")
+                throw BookImportException(LocalizableMessage("Audio file exceeds 2 GiB: %@", entry.name))
             }
             val id = UUID.randomUUID().iosString()
             val mediaFilename = "audio/$id.${pathExtension(entry.name)}"
@@ -637,7 +643,7 @@ class BookImportService(
 
     private fun extractFile(archive: ZipFile, entry: ZipArchiveEntry, destination: File, maximumBytes: Long) {
         if (!entry.isFile || entry.size > maximumBytes) {
-            throw BookImportException("Archive entry exceeds its size limit: ${entry.name}")
+            throw BookImportException(LocalizableMessage("Archive entry exceeds its size limit: %@", entry.name))
         }
         destination.parentFile?.let(LibraryFileTransactionService::createDirectory)
         if (destination.exists()) throw BookImportException("Refusing to overwrite an extracted file.")
@@ -651,7 +657,7 @@ class BookImportService(
                 }
             }
             if (checksum.value != entry.crc || count != entry.size) {
-                throw BookImportException("CRC or decoded size mismatch for ${entry.name}.")
+                throw BookImportException(LocalizableMessage("CRC or decoded size mismatch for %@.", entry.name))
             }
             done = true
         } finally {
@@ -661,7 +667,7 @@ class BookImportService(
 
     private suspend fun probeAudio(file: File): Double {
         val info = probe.probe(file)
-        if (!info.hasAudio) throw BookImportException("File has no audio track: ${file.name}")
+        if (!info.hasAudio) throw BookImportException(LocalizableMessage("File has no audio track: %@", file.name))
         return info.duration
     }
 
@@ -674,7 +680,7 @@ class BookImportService(
             if (start == null || end == null || !start.isFinite() || !end.isFinite() ||
                 start < 0 || start >= end || end > duration + SUBTITLE_TOLERANCE
             ) {
-                throw BookImportException("Subtitle cue exceeds track duration in ${file.name}.")
+                throw BookImportException(LocalizableMessage("Subtitle cue exceeds track duration in %@.", file.name))
             }
         }
     }
@@ -695,7 +701,7 @@ class BookImportService(
         importChecked { file.applying(document, trackID, duration) }
         val hash = audio.inputStream().use { Sha256.hex(it) }
         if (file.audioSHA256 != hash) {
-            throw BookImportException("Word timings do not match the audio for track $trackID.")
+            throw BookImportException(LocalizableMessage("Word timings do not match the audio for track %@.", trackID))
         }
     }
 

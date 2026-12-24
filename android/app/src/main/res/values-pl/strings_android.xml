@@ -4,9 +4,6 @@
     <string name="android_merge_dictionary">Scal słownik</string>
     <string name="android_restore_backup">Przywróć kopię zapasową</string>
     <string name="android_update_translations_only">Aktualizuj tylko tłumaczenia</string>
-    <string name="android_move_up">W górę</string>
-    <string name="android_move_down">W dół</string>
-    <string name="android_check_the_track_order_use_the_arrows">Sprawdź kolejność ścieżek. Strzałki „W górę” i „W dół” ją zmieniają.</string>
     <string name="android_cancel_download">Anuluj pobieranie</string>
     <string name="android_sort">Sortowanie</string>
     <string name="android_more">Więcej</string>
@@ -26,7 +23,6 @@
     <string name="android_language_downloaded">Język pobrany</string>
     <string name="android_wifi_only">Tylko przez Wi-Fi</string>
     <string name="android_no_pack_for_this_language_pair">Brak pakietu tłumaczeń dla tej pary języków na tym urządzeniu. Wpisz własne tłumaczenie.</string>
-    <string name="android_subtitle_segments">%1$d segmentów napisów</string>
     <string name="android_youtube_share_hint">Możesz też otworzyć film w przeglądarce, włączyć napisy i udostępnić link do Language Learner.</string>
     <string name="android_leave_the_round">Przerwać rundę?</string>
     <string name="android_leave_the_round_message">Odpowiedzi są zapisane. Rundę można kontynuować ze słownika.</string>

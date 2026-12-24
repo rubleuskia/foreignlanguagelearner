@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -47,6 +49,13 @@ class ProfileSettings(val store: DataStore<Preferences>) {
         )
     }.distinctUntilChanged()
 
+    /** The language of the last book the user added, offered for the next one (`SourceLanguage.importKey` on iOS). */
+    val newBookLanguage: Flow<String> = store.data
+        .map { SourceLanguage.canonical(it[NEW_BOOK_LANGUAGE] ?: DEFAULT_NEW_BOOK_LANGUAGE) }
+        .distinctUntilChanged()
+
+    suspend fun setNewBookLanguage(code: String) = store.edit { it[NEW_BOOK_LANGUAGE] = SourceLanguage.canonical(code) }
+
     suspend fun setOnboardingEnabled(value: Boolean) = store.edit { it[ONBOARDING_ENABLED] = value }
 
     suspend fun setOnboardingSkipped(value: Boolean) = store.edit { it[ONBOARDING_SKIPPED] = value }
@@ -65,6 +74,9 @@ class ProfileSettings(val store: DataStore<Preferences>) {
     }
 
     companion object {
+        const val DEFAULT_NEW_BOOK_LANGUAGE = "pl"
+        private val NEW_BOOK_LANGUAGE = stringPreferencesKey(SourceLanguage.IMPORT_KEY)
+
         val ONBOARDING_ENABLED = booleanPreferencesKey("onboarding.enabled")
         val ONBOARDING_SKIPPED = booleanPreferencesKey("onboarding.skipped")
         val ONBOARDING_GENERATION = intPreferencesKey("onboarding.generation")

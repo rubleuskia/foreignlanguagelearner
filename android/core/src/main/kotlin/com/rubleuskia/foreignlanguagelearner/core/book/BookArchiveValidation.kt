@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.core.book
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 
 /** One ZIP entry as the archive lists it, independent of the ZIP library used to read it. */
@@ -7,7 +9,11 @@ data class BookArchiveEntry(val path: String, val type: Type, val uncompressedSi
     enum class Type { FILE, DIRECTORY, SYMLINK }
 }
 
-class BookImportException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class BookImportException(override val text: LocalizableMessage, cause: Throwable? = null) :
+    Exception(text.toString(), cause),
+    LocalizableFailure {
+    constructor(key: String, cause: Throwable? = null) : this(LocalizableMessage(key), cause)
+}
 
 /**
  * The checks `BookImportService` runs on an archive listing before anything is extracted: safe paths,
@@ -28,7 +34,7 @@ object BookArchiveValidation {
             try {
                 BookManifestValidator.validatePath(checkedPath)
             } catch (error: BookManifestException) {
-                throw BookImportException(error.message ?: "Unsafe archive path: $checkedPath", error)
+                throw BookImportException(error.text, error)
             }
             if (entry.type == BookArchiveEntry.Type.SYMLINK) {
                 throw BookImportException(
@@ -96,9 +102,7 @@ object BookArchiveValidation {
         for (supplement in BookPackageSupplement.entries) {
             val entry = byPath[supplement.rawValue] ?: continue
             if (entry.type != BookArchiveEntry.Type.FILE || entry.uncompressedSize > supplement.maximumBytes) {
-                throw BookImportException(
-                    "Package resource ${supplement.rawValue} exceeds its ${supplement.maximumBytes}-byte limit or is not a file.",
-                )
+                throw BookImportException(LocalizableMessage("Package resource %@ exceeds its %@-byte limit or is not a file.", supplement.rawValue, supplement.maximumBytes.toString()))
             }
         }
     }

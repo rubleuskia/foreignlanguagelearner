@@ -8,6 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.settings.ReaderSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingCompletionProposal
@@ -21,6 +22,7 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
 import com.rubleuskia.foreignlanguagelearner.reader.TranslatedSentence
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /** `BookReaderView.ReadingMode`: the active track's timed transcript, or the full text of the book. */
 enum class ReadingMode { TRACK, FULL }
@@ -40,10 +42,13 @@ data class ReaderMessage(
     val text: String? = null,
     /** Values of a [resource] with placeholders. */
     val arguments: List<Any> = emptyList(),
+    /** The failure of a service, shown in the interface language. */
+    val failure: LocalizableMessage? = null,
 ) {
     @Composable
     @Suppress("SpreadOperator") // A handful of format values.
     fun resolve(): String = when {
+        failure != null -> localizedMessage(failure).orEmpty()
         resource != null && text != null -> "${stringResource(resource)}: $text"
         resource != null -> stringResource(resource, *arguments.toTypedArray())
         else -> text.orEmpty()

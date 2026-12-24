@@ -81,6 +81,7 @@ private fun Shelf(
         onUpdate = { item, action ->
             navController.navigate(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
         },
+        onUpdateSubtitles = { navController.navigate(Route.YouTubeImport(replacingItemID = it.id.toString())) },
         onFiles = { navController.navigate(Route.BookFiles(it.id.toString())) },
     )
 }

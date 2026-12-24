@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.data.library
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.importing.isSafeRelativePath
@@ -17,7 +19,9 @@ class LibraryRecoveryService(
     private val paths: LibraryPaths,
     private val transactions: LibraryFileTransactionService = LibraryFileTransactionService(paths),
 ) {
-    class LibraryRecoveryException(message: String) : IOException(message)
+    class LibraryRecoveryException(override val text: LocalizableMessage) :
+        IOException(text.toString()),
+        LocalizableFailure
 
     @Throws(LibraryRecoveryException::class)
     suspend fun recover() {
@@ -38,7 +42,10 @@ class LibraryRecoveryService(
                 // The record already points into the new generation: its files must be there.
                 if (!generation.exists()) {
                     throw LibraryRecoveryException(
-                        "A recovered library record is missing its resource update ${journal.id}.",
+                        LocalizableMessage(
+                            "A recovered library record is missing its resource update %@.",
+                            journal.id.toString(),
+                        ),
                     )
                 }
                 cleanup(journal, item)
@@ -69,7 +76,9 @@ class LibraryRecoveryService(
             if (journal.itemID in items) {
                 if (!final.exists()) {
                     throw LibraryRecoveryException(
-                        "A recovered library record is missing its book files. Keep the database for repair.",
+                        LocalizableMessage(
+                            "A recovered library record is missing its book files. Keep the database for repair.",
+                        ),
                     )
                 }
             } else {

@@ -22,17 +22,35 @@ import androidx.compose.ui.res.stringResource
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
+import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeResourceMenu
+
+/**
+ * The ⋮ menu of a library item. A YouTube video keeps the subtitles its words are timed by, so it offers only their
+ * update; the files of any other book can be added or replaced.
+ */
+@Composable
+fun LibraryItemMenu(
+    item: LearningItemEntity,
+    onUpdate: (BookResourceAction) -> Unit,
+    onUpdateSubtitles: () -> Unit,
+    onFiles: () -> Unit,
+) {
+    if (item.youtubeVideoID != null) {
+        YouTubeResourceMenu(onUpdateSubtitles)
+    } else {
+        BookResourceMenu(item, onUpdate, onFiles)
+    }
+}
 
 /** The ⋮ menu of a book: add or replace text, audio, synchronization; Book files (`BookResourceMenu`). */
 @Composable
-fun BookResourceMenu(
+private fun BookResourceMenu(
     item: LearningItemEntity,
     onUpdate: (BookResourceAction) -> Unit,
     onFiles: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }, modifier = modifier.testTag("book.resources")) {
+    IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("book.resources")) {
         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.book_actions))
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

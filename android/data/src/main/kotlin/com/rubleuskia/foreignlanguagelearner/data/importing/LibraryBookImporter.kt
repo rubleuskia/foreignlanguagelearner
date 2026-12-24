@@ -16,6 +16,7 @@ import com.rubleuskia.foreignlanguagelearner.data.library.BuiltinLibraryIdentity
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransactionService
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -30,7 +31,6 @@ data class ImportDecision(
     val language: String,
     val orderedTracks: List<BookImportService.PreviewTrack>,
     val transcriptPath: String?,
-    val externalTranscript: ImportSource?,
     /** "custom" with [coverData], "archive", or a bundled cover name. */
     val coverSelection: String,
     val coverData: ByteArray?,
@@ -74,7 +74,7 @@ class LibraryBookImporter(
             sourceLanguage = decision.language,
             orderedTracks = decision.orderedTracks,
             transcriptPath = decision.transcriptPath,
-            externalTranscript = decision.externalTranscript,
+            externalTranscript = null,
             coverData = if (decision.coverSelection == "custom") decision.coverData else null,
             useArchiveCover = decision.coverSelection == "archive",
         )
@@ -116,7 +116,7 @@ class LibraryBookImporter(
             service.complete(prepared)
             return ImportOutcome(added, alreadyImported = false)
         } finally {
-            if (!done) service.returnToStaging(prepared)
+            if (!done) withContext(NonCancellable) { service.returnToStaging(prepared) }
         }
     }
 
@@ -145,7 +145,6 @@ class LibraryBookImporter(
                 language = language,
                 orderedTracks = preview.tracks,
                 transcriptPath = preview.selectedTranscript,
-                externalTranscript = null,
                 coverSelection = if (preview.coverFilename != null) "archive" else coverName ?: "cover-books",
                 coverData = null,
                 reviewedFingerprint = words.fingerprint,
@@ -182,7 +181,7 @@ class LibraryBookImporter(
             sourceLanguage = decision.language,
             orderedTracks = decision.orderedTracks,
             transcriptPath = decision.transcriptPath,
-            externalTranscript = decision.externalTranscript,
+            externalTranscript = null,
             coverData = null,
             useArchiveCover = true,
         )
@@ -250,21 +249,13 @@ class LibraryBookImporter(
     /** The words the wizard shows for a preview; the same call the commit repeats to detect a changed file. */
     @Throws(BookImportException::class)
     suspend fun reviewedPreview(decision: ImportDecision): VocabularyImportPreview =
-        wizardPreview(decision.preview, decision.transcriptPath, decision.externalTranscript)
+        wizardPreview(decision.preview, decision.transcriptPath)
 
     @Throws(BookImportException::class)
     suspend fun wizardPreview(
         preview: BookImportService.Preview,
         transcriptPath: String?,
-        externalTranscript: ImportSource?,
-    ): VocabularyImportPreview = withContext(Dispatchers.IO) {
-        val copy = externalTranscript?.let { tempCopy(it) }
-        try {
-            service.vocabularyPreview(preview, transcriptPath, copy)
-        } finally {
-            copy?.delete()
-        }
-    }
+    ): VocabularyImportPreview = service.vocabularyPreview(preview, transcriptPath, null)
 
     /** The words of a transcript about to be imported through the legacy path. */
     @Throws(BookImportException::class)

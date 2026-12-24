@@ -8,6 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyException
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
@@ -88,7 +89,10 @@ class BookResourceUpdateService(
                 val incomingHash = audioHash(File(prepared.stagedBookDirectory, incoming.mediaFilename))
                 if (incomingHash != audioHash(File(directory, old.mediaFilename))) {
                     throw BookImportException(
-                        "Audio differs for ${old.title}. Choose a package made from the current recordings in the displayed order.",
+                        LocalizableMessage(
+                            "Audio differs for %@. Choose a package made from the current recordings in the displayed order.",
+                            old.title,
+                        ),
                     )
                 }
                 incoming.wordTimingsFilename?.let { name ->

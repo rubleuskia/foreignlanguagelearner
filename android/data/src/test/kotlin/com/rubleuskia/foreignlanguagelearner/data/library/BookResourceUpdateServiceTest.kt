@@ -61,10 +61,9 @@ class BookResourceUpdateServiceTest {
         language = "en",
         orderedTracks = preview.tracks,
         transcriptPath = preview.selectedTranscript,
-        externalTranscript = null,
         coverSelection = "cover-books",
         coverData = null,
-        reviewedFingerprint = importer.wizardPreview(preview, preview.selectedTranscript, null).fingerprint,
+        reviewedFingerprint = importer.wizardPreview(preview, preview.selectedTranscript).fingerprint,
     )
 
     @Test fun aYouTubeVideoKeepsItsSubtitlesAndNeverBecomesAnAudiobook() = runBlocking<Unit> {
@@ -103,7 +102,9 @@ class BookResourceUpdateServiceTest {
 
     @Test fun aRefusedUpdateCanBeRepeatedFromTheSameCheckedFiles() = runBlocking<Unit> {
         val book = add(
-            TestEntries.item(language = "en").copy(mediaKind = "text", mediaFilename = "", transcriptFilename = "text.txt"),
+            TestEntries.item(
+                language = "en",
+            ).copy(mediaKind = "text", mediaFilename = "", transcriptFilename = "text.txt"),
             "A new day begins.",
         )
         val decision = decision(service.previewFiles(null, source("story.txt", "Another text.")))

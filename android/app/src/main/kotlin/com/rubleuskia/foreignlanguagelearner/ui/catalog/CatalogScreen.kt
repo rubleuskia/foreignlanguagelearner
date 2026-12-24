@@ -76,8 +76,12 @@ fun CatalogScreen(navController: NavController, viewModel: CatalogViewModel = hi
 fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
     val catalog = state.catalog
     val filtered = state.filtered
+    // One sign of loading: the line in the empty list, or the pull indicator over the books already there.
+    val firstLoad = catalog.loading && catalog.books.isEmpty()
+    // Without a list the empty result says nothing about the search: the error above explains it.
+    val answered = catalog.error == null && (catalog.legacyError == null || catalog.books.isNotEmpty())
     PullToRefreshBox(
-        isRefreshing = catalog.loading,
+        isRefreshing = catalog.loading && !firstLoad,
         onRefresh = actions.reload,
         modifier = Modifier.fillMaxSize().testTag("catalog.screen"),
     ) {
@@ -105,7 +109,7 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
                     }
                 }
             }
-            if (catalog.loading) {
+            if (firstLoad) {
                 item {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -165,7 +169,7 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
                     ShelfRow(shelf, state.shelf(shelf), actions)
                 }
             }
-            if (!catalog.loading && filtered.isEmpty()) {
+            if (!catalog.loading && answered && filtered.isEmpty()) {
                 item {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("catalog.empty"),

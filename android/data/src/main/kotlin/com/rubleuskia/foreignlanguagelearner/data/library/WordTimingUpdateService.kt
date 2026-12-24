@@ -9,6 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.core.book.BookManifest
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
@@ -87,7 +88,7 @@ class WordTimingUpdateService(
             for ((incoming, track) in manifest.tracks.zip(item.tracks)) {
                 val path = incoming.wordTimings ?: continue
                 val entry = byPath[path]
-                    ?: throw BookImportException("Missing word timings or local subtitles for track ${track.id}.")
+                    ?: throw BookImportException(LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id))
                 val data = extractData(archive, entry, WordAudioTimingFile.MAXIMUM_BYTES.toLong())
                 total += data.size
                 if (total > WordAudioTimingFile.MAXIMUM_COMBINED_BYTES) {
@@ -108,7 +109,7 @@ class WordTimingUpdateService(
     /** The timings must match the local subtitles token for token and the local recording by hash. */
     private fun validate(data: ByteArray, track: LearningTrack, book: File) {
         val subtitle = track.subtitleFilename
-            ?: throw BookImportException("Missing word timings or local subtitles for track ${track.id}.")
+            ?: throw BookImportException(LocalizableMessage("Missing word timings or local subtitles for track %@.", track.id))
         val text = File(book, subtitle).readText(Charsets.UTF_8)
         val file = importChecked {
             WordAudioTimingFile.decode(data).also {
@@ -116,7 +117,9 @@ class WordTimingUpdateService(
             }
         }
         if (file.audioSHA256 != File(book, track.mediaFilename).inputStream().use { Sha256.hex(it) }) {
-            throw BookImportException("This archive's word timings belong to different audio (track ${track.id}).")
+            throw BookImportException(
+                LocalizableMessage("This archive's word timings belong to different audio (track %@).", track.id),
+            )
         }
     }
 

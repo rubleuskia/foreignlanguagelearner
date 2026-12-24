@@ -4,12 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
@@ -62,17 +64,7 @@ class LibraryShelfTest {
         compose.setContent {
             ForeignLanguageLearnerTheme(darkTheme = false) {
                 error = MaterialTheme.colorScheme.error
-                BookRow(
-                    item = item,
-                    directory = File("missing"),
-                    phraseCount = 0,
-                    vocabulary = ReadingVocabularyState(),
-                    onOpen = {},
-                    onDelete = {},
-                    onRebuildVocabulary = {},
-                    onUpdate = {},
-                    onFiles = {},
-                )
+                Row(item)
             }
         }
         // Robolectric cannot capture the window (`captureToImage` waits for a draw that never comes), so the
@@ -93,6 +85,53 @@ class LibraryShelfTest {
         assertTrue("the row was drawn", opaque > 0)
         assertEquals("pixels in the delete colour", 0, tinted)
     }
+
+    @Test
+    fun theMenuOfAVideoOffersOnlyAnUpdateOfItsSubtitles() {
+        var updates = 0
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { Row(book("Wideo", youtube = "abc")) { updates += 1 } }
+        }
+        compose.onNodeWithTag("book.resources").assertDoesNotExist()
+        compose.onNodeWithTag("youtube.actions").performClick()
+        compose.onNodeWithTag("book.resources.text").assertDoesNotExist()
+        compose.onNodeWithTag("book.resources.audio").assertDoesNotExist()
+        compose.onNodeWithTag("youtube.update-subtitles").performClick()
+        assertEquals(1, updates)
+    }
+
+    @Test
+    @Config(qualifiers = "pl-rPL-w320dp-h640dp")
+    fun aFailedWordCountLeavesThePhraseCountOnOneLine() {
+        val item = book("Lalka")
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                Row(item, ReadingVocabularyState(bookErrors = mapOf(item.id to "disk")))
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        val phrases = compose.onNodeWithText("Frazy: 0", useUnmergedTree = true).fetchSemanticsNode()
+        checkNotNull(phrases.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
+        assertEquals(1, layouts.single().lineCount)
+    }
+
+    @Composable
+    private fun Row(
+        item: LearningItemEntity,
+        vocabulary: ReadingVocabularyState = ReadingVocabularyState(),
+        onUpdateSubtitles: () -> Unit = {},
+    ) = BookRow(
+        item = item,
+        directory = File("missing"),
+        phraseCount = 0,
+        vocabulary = vocabulary,
+        onOpen = {},
+        onDelete = {},
+        onRebuildVocabulary = {},
+        onUpdate = {},
+        onUpdateSubtitles = onUpdateSubtitles,
+        onFiles = {},
+    )
 
     @Test
     fun aCapturedVideoCarriesTheYouTubeLabelAndATextBookDoesNot() {

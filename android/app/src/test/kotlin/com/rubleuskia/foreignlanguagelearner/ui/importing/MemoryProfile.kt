@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.importing
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.backup.LibraryBackupService
@@ -25,7 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import java.io.File
 import javax.inject.Provider
 
-/** A guest profile over an in-memory database, opened the way the app opens a real one; the test books have no audio. */
+/** A guest profile over an in-memory database, opened the way the app opens a real one; any audio file is a minute long. */
 class MemoryProfile(root: File) : ProfileComponent, ProfileEntryPoint, GeneratedComponent {
     private val modules = ProfileLibraryModule
     private val database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
@@ -34,14 +35,17 @@ class MemoryProfile(root: File) : ProfileComponent, ProfileEntryPoint, Generated
         AccountProfile.GUEST_ID,
     )
     private val probe = object : MediaProbe {
-        override suspend fun probe(file: File): MediaInfo = error("the test book has no audio")
+        override suspend fun probe(file: File): MediaInfo = MediaInfo(MINUTE, hasAudio = true, hasVideo = false)
+    }
+    private val settings by lazy {
+        ProfileSettings(PreferenceDataStoreFactory.create { File(root, "ProfileDefaults.preferences_pb") })
     }
     private val books = modules.bookImportService(paths, probe)
     private val words = modules.vocabularyStore(database, paths, modules.vocabularyIndex(paths))
 
     override fun profile(): AccountProfile = AccountProfile.guest
     override fun database(): ProfileDatabase = database
-    override fun settings(): ProfileSettings = error("unused")
+    override fun settings(): ProfileSettings = settings
     override fun libraryPaths(): LibraryPaths = paths
     override fun libraryRepository(): LibraryRepository =
         modules.libraryRepository(database, paths, modules.fileTransactions(paths))
@@ -69,3 +73,5 @@ class MemoryProfile(root: File) : ProfileComponent, ProfileEntryPoint, Generated
         },
     ).also { it.open(AccountProfile.guest) }
 }
+
+private const val MINUTE = 60.0
