@@ -59,6 +59,7 @@
     <string name="all_genres">Все жанры</string>
     <string name="all_materials">Все материалы</string>
     <string name="already_in_library">Уже в библиотеке</string>
+    <string name="already_in_the_book">Уже есть в книге</string>
     <string name="already_studied">Уже изучено</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">Незавершённую тренировку из копии нельзя продолжить: её фраз нет или они на разных языках. Восстановленные уровни изучения сохранены.</string>
     <string name="an_older_unfinished_round_could_not_be_resumed_because_its">Прежнюю незавершённую тренировку нельзя продолжить: её фраз нет или они на разных языках. Сохранённые уровни изучения не изменились.</string>
@@ -911,6 +912,7 @@
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Замедлите озвучку, пока учитесь, или ускорьте её потом.</string>
     <string name="smaller_text">Уменьшить шрифт</string>
     <string name="something_else">Другое</string>
+    <string name="something_went_wrong_please_try_again">Что-то пошло не так. Попробуйте ещё раз. (%1$s)</string>
     <string name="source">Источник</string>
     <string name="source_and_license">Источник и лицензия</string>
     <string name="source_context">Контекст книги</string>
@@ -1000,6 +1002,8 @@
     <string name="the_dictionary_file_could_not_be_read">Не удалось прочитать файл словаря.</string>
     <string name="the_downloaded_book_is_damaged_try_again">Скачанная книга повреждена. Повторите попытку.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">Каталог экзаменов в неподдерживаемом формате.</string>
+    <string name="the_file_could_not_be_read_choose_it_again">Не удалось прочитать файл. Выберите его ещё раз.</string>
+    <string name="the_file_could_not_be_saved_check_the_free_space_on_the">Не удалось сохранить файл. Проверьте свободное место на устройстве и попробуйте снова.</string>
     <string name="the_file_is_damaged_download_the_book_again">Файл повреждён. Скачайте книгу ещё раз.</string>
     <string name="the_file_is_not_a_zip_archive">Файл не является ZIP-архивом.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Не удалось прочитать или сохранить файлы. Проверьте свободное место на устройстве и выберите файлы ещё раз.</string>

@@ -59,6 +59,7 @@
     <string name="all_genres">All genres</string>
     <string name="all_materials">All materials</string>
     <string name="already_in_library">Already in library</string>
+    <string name="already_in_the_book">Already in the book</string>
     <string name="already_studied">Already studied</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">An imported unfinished round could not be resumed because its phrases are missing or use different source languages. Restored learning levels are preserved.</string>
     <string name="an_older_unfinished_round_could_not_be_resumed_because_its">An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged.</string>
@@ -905,6 +906,7 @@
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Slow the narration down while you learn, or speed it up later.</string>
     <string name="smaller_text">Smaller text</string>
     <string name="something_else">Something else</string>
+    <string name="something_went_wrong_please_try_again">Something went wrong. Please try again. (%1$s)</string>
     <string name="source">Source</string>
     <string name="source_and_license">Source and license</string>
     <string name="source_context">Source context</string>
@@ -994,6 +996,8 @@
     <string name="the_dictionary_file_could_not_be_read">The dictionary file could not be read.</string>
     <string name="the_downloaded_book_is_damaged_try_again">The downloaded book is damaged. Try again.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">The exam catalog uses an unsupported format.</string>
+    <string name="the_file_could_not_be_read_choose_it_again">The file could not be read. Choose it again.</string>
+    <string name="the_file_could_not_be_saved_check_the_free_space_on_the">The file could not be saved. Check the free space on the device and try again.</string>
     <string name="the_file_is_damaged_download_the_book_again">The file is damaged. Download the book again.</string>
     <string name="the_file_is_not_a_zip_archive">The file is not a ZIP archive.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">The files could not be read or saved. Check the free space on the device and choose the files again.</string>
