@@ -447,6 +447,7 @@
     <string name="loading_exams">Wczytywanie egzaminów…</string>
     <string name="loading_transcript">Wczytywanie transkrypcji…</string>
     <string name="manage_subscription">Zarządzaj subskrypcją</string>
+    <string name="manifest_track_order_cannot_be_changed_because_it_may_carry">Kolejności ścieżek pakietu z manifestem nie można zmienić, bo może zawierać powiązania z tekstem.</string>
     <string name="manual_change">Zmiana ręczna</string>
     <string name="mark_as_known">Oznacz jako znane</string>
     <string name="mark_as_learnt">Oznacz jako nauczoną</string>
@@ -851,6 +852,7 @@
     <string name="the_downloaded_book_is_damaged_try_again">Pobrana książka jest uszkodzona. Spróbuj ponownie.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">Katalog egzaminów ma nieobsługiwany format.</string>
     <string name="the_file_is_damaged_download_the_book_again">Plik jest uszkodzony. Pobierz książkę ponownie.</string>
+    <string name="the_file_is_not_a_zip_archive">Plik nie jest archiwum ZIP.</string>
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Sesja Google wygasła. Zaloguj się ponownie, aby przywrócić pełną bibliotekę.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
     <string name="the_media_has_no_valid_duration">Plik multimedialny ma nieprawidłowy czas trwania.</string>
@@ -1019,6 +1021,7 @@
     <string name="your_personal_dictionary">Twój osobisty słownik</string>
     <string name="your_question_about_this_sentence">Twoje pytanie o to zdanie</string>
     <string name="your_synchronized_books">Twoje zsynchronizowane książki</string>
+    <string name="youtube">YouTube</string>
     <string name="youtube_actions">Działania YouTube</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube nie zwrócił napisów. Włącz napisy i spróbuj ponownie.</string>
     <string name="youtube_synchronized">YouTube · Zsynchronizowano</string>

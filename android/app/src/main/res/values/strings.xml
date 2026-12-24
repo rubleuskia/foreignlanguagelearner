@@ -447,6 +447,7 @@
     <string name="loading_exams">Загрузка экзаменов…</string>
     <string name="loading_transcript">Загрузка текста записи…</string>
     <string name="manage_subscription">Управлять подпиской</string>
+    <string name="manifest_track_order_cannot_be_changed_because_it_may_carry">Порядок дорожек пакета с манифестом нельзя менять: он может содержать привязки текста.</string>
     <string name="manual_change">Ручное изменение</string>
     <string name="mark_as_known">Отметить как знакомое</string>
     <string name="mark_as_learnt">Отметить как выученную</string>
@@ -851,6 +852,7 @@
     <string name="the_downloaded_book_is_damaged_try_again">Скачанная книга повреждена. Повторите попытку.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">Каталог экзаменов в неподдерживаемом формате.</string>
     <string name="the_file_is_damaged_download_the_book_again">Файл повреждён. Скачайте книгу ещё раз.</string>
+    <string name="the_file_is_not_a_zip_archive">Файл не является ZIP-архивом.</string>
     <string name="the_google_session_has_ended_sign_in_again_to_restore_the">Сессия Google закончилась. Войдите снова, чтобы вернуть полную библиотеку.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">После отметки текста прочитанным язык книги менять нельзя.</string>
     <string name="the_media_has_no_valid_duration">У медиафайла неверная длительность.</string>
@@ -1019,6 +1021,7 @@
     <string name="your_personal_dictionary">Ваш личный словарь</string>
     <string name="your_question_about_this_sentence">Свой вопрос об этом предложении</string>
     <string name="your_synchronized_books">Ваши синхронные книги</string>
+    <string name="youtube">YouTube</string>
     <string name="youtube_actions">Действия с YouTube</string>
     <string name="youtube_did_not_return_subtitles_enable_subtitles_and_try">YouTube не вернул субтитры. Включите их и повторите попытку.</string>
     <string name="youtube_synchronized">YouTube · Синхронизировано</string>
