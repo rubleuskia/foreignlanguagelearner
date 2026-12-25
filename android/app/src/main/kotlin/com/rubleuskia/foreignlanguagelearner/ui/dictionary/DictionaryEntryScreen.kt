@@ -84,7 +84,7 @@ fun DictionaryEntryScreen(navController: NavController, viewModel: DictionaryEnt
         PhraseHeader(entry, state, viewModel)
         TranslationSection(entry, state, viewModel, openTranslationHelp)
         ContextSection(entry, state, viewModel, navController, openTranslationHelp)
-        BreakdownSection(state, viewModel)
+        BreakdownSection(state, viewModel, openTranslationHelp)
         InterpretationSection(entry, state, viewModel)
         LevelSection(entry, viewModel)
         AudioEditingSection(entry, state, navController)

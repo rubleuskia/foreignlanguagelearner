@@ -149,7 +149,6 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
                     quickTranslation = if (inDictionary) "(saved translation)" else null,
                     inDictionary = inDictionary,
                     canAdd = true,
-                    canExplain = true,
                     audio = DockAudioState(isPlaying = false),
                     onAdd = {
                         inDictionary = true

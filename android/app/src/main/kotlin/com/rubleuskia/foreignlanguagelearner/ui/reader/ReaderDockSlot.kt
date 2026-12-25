@@ -37,7 +37,6 @@ internal fun SelectionDock(
         quickTranslation = state.dock.quickTranslation,
         inDictionary = state.dock.inDictionary,
         canAdd = state.dock.canAdd,
-        canExplain = state.dock.canExplain,
         audio = state.dock.audio,
         onAdd = viewModel.selection::add,
         onExplain = viewModel.selection::explain,

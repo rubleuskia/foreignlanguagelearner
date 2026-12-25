@@ -38,6 +38,8 @@ import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationStatus
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdown
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdownActions
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 
@@ -162,9 +164,10 @@ internal fun ContextQuote(
 @Composable
 internal fun ContextTranslation(
     entry: DictionaryEntryEntity,
-    status: ContextualTranslationStatus,
+    state: LearningSessionUiState,
     actions: LearningSessionActions,
 ) {
+    val status = state.contextStatus
     Column(
         Modifier.fillMaxWidth().background(
             MaterialTheme.colorScheme.surfaceVariant,
@@ -179,7 +182,13 @@ internal fun ContextTranslation(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("learn.context-words"))
+            WordBreakdown(
+                it,
+                state.wordRows,
+                state.words,
+                WordBreakdownActions(actions.toggleWord, actions.retryWord, actions.openTranslationHelp),
+                Modifier.testTag("learn.context-words"),
+            )
         }
         entry.contextSelectedTranslationText?.takeIf { it.isNotEmpty() }?.let { candidate ->
             HorizontalDivider()

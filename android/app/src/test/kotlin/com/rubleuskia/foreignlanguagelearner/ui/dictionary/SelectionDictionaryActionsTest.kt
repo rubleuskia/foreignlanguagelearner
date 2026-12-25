@@ -17,6 +17,7 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageAvailabili
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ExplanationState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,8 +43,6 @@ class SelectionDictionaryActionsTest {
     private lateinit var database: ProfileDatabase
     private lateinit var store: DictionaryStore
     private lateinit var actions: SelectionDictionaryActions
-    private var cloudEnabled = true
-    private var signedIn = true
     private var gateway: ContextAnalysisGateway = ContextAnalysisGateway {
         ContextualPhraseResult("дом", "dom — dom — дом")
     }
@@ -85,7 +84,7 @@ class SelectionDictionaryActionsTest {
             override val store: DictionaryStore get() = this@SelectionDictionaryActionsTest.store
             override val selections: SelectionTranslationCache = selections
         }
-        actions = SelectionDictionaryActions(services, translator, { cloudEnabled }, { signedIn }, scope)
+        actions = SelectionDictionaryActions(services, translator, UnavailableWordExplanationGateway, scope)
         kotlinx.coroutines.runBlocking { database.learningItems().upsert(item) }
     }
 
@@ -170,13 +169,17 @@ class SelectionDictionaryActionsTest {
         assertEquals("дом", store.all().single().translationText)
     }
 
+    /** LIVE-10: "Explain" stays available: the sheet says how to get translations, and what it is missing. */
     @Test
-    fun explainIsOfferedOnlyWithCloudAnalysisAndAnAccount() {
-        assertTrue(actions.canExplain)
-        signedIn = false
-        assertFalse(actions.canExplain)
-        signedIn = true
-        cloudEnabled = false
-        assertFalse(actions.canExplain)
+    fun explainWithoutAnAccountOrTheSettingLeadsToTheHelp() = runTest(dispatcher) {
+        for (error in listOf(ContextAnalysisError.UNAUTHORIZED, ContextAnalysisError.MISSING_CONFIGURATION)) {
+            gateway = ContextAnalysisGateway { throw ContextAnalysisException(error) }
+            val explanation = actions.explanation(preview("kot ${error.rawValue}"))
+            explanation.start()
+            testScheduler.advanceUntilIdle()
+            val state = explanation.state.first { it.status == ExplanationState.Status.FAILED }
+            assertTrue(state.needsSetup)
+            assertEquals(error.userMessage, state.failureMessage)
+        }
     }
 }

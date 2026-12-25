@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
+import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExplanationGateway
+import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,7 +10,7 @@ import kotlinx.coroutines.flow.flowOf
 
 /** A dictionary that has nothing and saves nothing; every save fails with [failure] when there is one. */
 class NoDictionary(private val failure: Throwable? = null) : ReaderDictionaryActions {
-    override val canExplain: Boolean = false
+    override val wordExplanations: WordExplanationGateway = UnavailableWordExplanationGateway
 
     override suspend fun isInDictionary(preview: SelectionTranslationPreview): Boolean = false
 

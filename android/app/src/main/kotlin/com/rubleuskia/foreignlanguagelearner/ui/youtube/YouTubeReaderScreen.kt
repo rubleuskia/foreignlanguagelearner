@@ -223,7 +223,6 @@ private fun ReaderText(
                 quickTranslation = dock.quickTranslation,
                 inDictionary = dock.inDictionary,
                 canAdd = dock.canAdd,
-                canExplain = dock.canExplain,
                 audio = null as DockAudioState?,
                 onAdd = viewModel.selection::add,
                 onExplain = viewModel.selection::explain,

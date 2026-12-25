@@ -8,6 +8,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioMode
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewAction
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -43,6 +44,8 @@ class LearningSessionActions(
     val translateContext: () -> Unit = {},
     val useContextTranslation: () -> Unit = {},
     val expandContext: () -> Unit = {},
+    val toggleWord: (ContextWordRow) -> Unit = {},
+    val retryWord: (ContextWordRow) -> Unit = {},
     val toggleAudio: () -> Unit = {},
     val setAudioMode: (PhraseAudioMode) -> Unit = {},
     /** "Edit audio" on the card: the boundary editor of the clip that plays (`learn.edit-audio`). */
@@ -82,6 +85,8 @@ fun rememberLearningSessionActions(
             translateContext = viewModel::translateContext,
             useContextTranslation = viewModel::useContextTranslation,
             expandContext = viewModel::expandContext,
+            toggleWord = viewModel.words::toggle,
+            retryWord = viewModel.words::retry,
             toggleAudio = viewModel::toggleAudio,
             setAudioMode = viewModel::setAudioMode,
             editAudio = {

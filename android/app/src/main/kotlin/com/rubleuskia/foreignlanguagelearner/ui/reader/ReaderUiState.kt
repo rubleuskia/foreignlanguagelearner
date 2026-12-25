@@ -32,7 +32,6 @@ data class DockState(
     val inDictionary: Boolean = false,
     val quickTranslation: String? = null,
     val canAdd: Boolean = true,
-    val canExplain: Boolean = false,
     val audio: DockAudioState? = null,
 )
 

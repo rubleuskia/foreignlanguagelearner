@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,6 +46,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdown
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdownActions
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import kotlinx.coroutines.delay
 
@@ -63,6 +66,7 @@ fun SelectionExplanationSheet(selection: ReaderSelectionActions, onOpenTranslati
     val current = explanation ?: return
     val state by current.state.collectAsStateWithLifecycle()
     val audio by selection.explanationAudio.collectAsStateWithLifecycle(initialValue = null)
+    val words by selection.words.state.collectAsStateWithLifecycle()
     val rate by selection.phraseRate.collectAsStateWithLifecycle(initialValue = PlaybackRate.NORMAL)
     ModalBottomSheet(
         onDismissRequest = selection::closeExplanation,
@@ -80,7 +84,10 @@ fun SelectionExplanationSheet(selection: ReaderSelectionActions, onOpenTranslati
                 onListen = { if (audio?.isPlaying == true) selection.pause() else selection.listenExplanation() },
                 onRate = selection::setPhraseRate,
                 onOpenTranslationHelp = onOpenTranslationHelp,
+                onToggleWord = selection.words::toggle,
+                onRetryWord = selection.words::retry,
             ),
+            words = words,
         )
     }
 }
@@ -92,7 +99,10 @@ internal fun SelectionExplanationContent(
     audio: DockAudioState?,
     rate: PlaybackRate,
     callbacks: ExplanationCallbacks,
+    words: WordExplanations = WordExplanations(),
 ) {
+    val wordActions =
+        WordBreakdownActions(callbacks.onToggleWord, callbacks.onRetryWord, callbacks.onOpenTranslationHelp)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -114,14 +124,11 @@ internal fun SelectionExplanationContent(
         Section(stringResource(R.string.phrase_audio)) { AudioRow(audio, rate, callbacks) }
         state.explanation?.takeIf { it.isNotEmpty() && state.status != ExplanationState.Status.FAILED }?.let {
             Section(stringResource(R.string.context_explanation)) {
-                CopyableText(
+                CopyableRow(
                     text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    tag = "preview.explanation",
                     copyLabel = stringResource(R.string.copy_word_explanations),
                     copyTag = "preview.copy-word-explanations",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                ) { WordBreakdown(it, state.wordRows, words, wordActions, Modifier.testTag("preview.explanation")) }
             }
         }
         when {
@@ -248,16 +255,13 @@ private fun Result(state: ExplanationState) = CopyableText(
     copyTag = "preview.copy-translation",
 )
 
-/** `CopyableContentRow` on iOS: the text with a copy button beside it; the button shows a tick after a copy. */
 @Composable
-private fun CopyableText(
-    text: String,
-    style: TextStyle,
-    tag: String,
-    copyLabel: String,
-    copyTag: String,
-    color: Color = Color.Unspecified,
-) {
+private fun CopyableText(text: String, style: TextStyle, tag: String, copyLabel: String, copyTag: String) =
+    CopyableRow(text, copyLabel, copyTag) { Text(text, style = style, modifier = Modifier.testTag(tag)) }
+
+/** `CopyableContentRow` on iOS: the content with a button beside it that copies [text] and shows a tick after it. */
+@Composable
+private fun CopyableRow(text: String, copyLabel: String, copyTag: String, content: @Composable () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -267,7 +271,7 @@ private fun CopyableText(
         }
     }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text, style = style, color = color, modifier = Modifier.weight(1f).testTag(tag))
+        Box(Modifier.weight(1f)) { content() }
         IconButton(
             onClick = {
                 clipboard.setText(AnnotatedString(text))

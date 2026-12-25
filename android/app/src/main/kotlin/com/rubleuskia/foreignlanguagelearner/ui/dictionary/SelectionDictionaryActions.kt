@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.ui.dictionary
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRows
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
@@ -11,9 +13,8 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationStatus
-import com.rubleuskia.foreignlanguagelearner.di.AccountPresence
+import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.di.TranslationServices
-import com.rubleuskia.foreignlanguagelearner.network.translation.CloudAnalysisAvailability
 import com.rubleuskia.foreignlanguagelearner.ui.reader.DictionarySave
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ExplanationState
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderDictionaryActions
@@ -52,21 +53,17 @@ class HiltSelectionDictionaryServices @Inject constructor(private val translatio
 class SelectionDictionaryActions(
     private val services: SelectionDictionaryServices,
     private val translator: OnDeviceTranslator,
-    private val availability: CloudAnalysisAvailability,
-    private val presence: AccountPresence,
+    override val wordExplanations: WordExplanationGateway,
     private val scope: CoroutineScope,
 ) : ReaderDictionaryActions {
     @Inject
     constructor(
         services: HiltSelectionDictionaryServices,
         translator: OnDeviceTranslator,
-        availability: CloudAnalysisAvailability,
-        presence: AccountPresence,
-    ) : this(services, translator, availability, presence, CoroutineScope(SupervisorJob()))
+        wordExplanations: WordExplanationGateway,
+    ) : this(services, translator, wordExplanations, CoroutineScope(SupervisorJob()))
 
     private var lastSave: SelectionTranslationCoordinator? = null
-
-    override val canExplain: Boolean get() = availability.isEnabled() && presence.isSignedIn()
 
     override suspend fun isInDictionary(preview: SelectionTranslationPreview): Boolean =
         services.store.existing(preview.selectedText, preview.sourceLanguageCode) != null
@@ -85,7 +82,7 @@ class SelectionDictionaryActions(
         val settled = withTimeoutOrNull(QUICK_FAILURE_MILLIS) {
             coordinator.state.first { it.status !is SelectionTranslationStatus.Translating }
         } ?: coordinator.state.value
-        return DictionarySave(needsSetup = settled.failureCode.needsSetup)
+        return DictionarySave(needsSetup = settled.failureCode?.needsSetup == true)
     }
 
     override suspend fun undoLastAdd(): Boolean {
@@ -140,19 +137,18 @@ class SelectionDictionaryActions(
 }
 
 /** A save the dictionary store refused; [message] is an English `userMessage`. */
-class DictionaryUnavailableException(override val message: String) : IllegalStateException(
-    message,
-), LocalizableFailure {
+class DictionaryUnavailableException(override val message: String) :
+    IllegalStateException(
+        message,
+    ),
+    LocalizableFailure {
     override val text: LocalizableMessage get() = LocalizableMessage(message)
 }
-
-private val ContextAnalysisError?.needsSetup: Boolean
-    get() = this == ContextAnalysisError.MISSING_CONFIGURATION || this == ContextAnalysisError.UNAUTHORIZED
 
 /** `SelectionTranslationView` over the coordinator of one selection. */
 private class CoordinatorExplanation(
     private val coordinator: SelectionTranslationCoordinator,
-    preview: SelectionTranslationPreview,
+    private val preview: SelectionTranslationPreview,
     scope: CoroutineScope,
 ) : SelectionExplanation {
     private val base = ExplanationState(
@@ -183,11 +179,20 @@ private class CoordinatorExplanation(
         },
         translation = selectedTranslation,
         explanation = contextExplanation?.takeIf { it.isNotEmpty() },
+        wordRows = contextExplanation?.let(::wordRows).orEmpty(),
         sourceSentence = sourceSentence,
         contextUnavailable = contextUnavailable,
         saved = savedEntryID != null,
         failureMessage = (status as? SelectionTranslationStatus.Failed)?.message,
-        needsSetup = failureCode.needsSetup,
+        needsSetup = failureCode?.needsSetup == true,
         errorMessage = errorMessage,
+    )
+
+    private fun wordRows(explanation: String): List<ContextWordRow>? = ContextWordRows.build(
+        explanation = explanation,
+        selectedText = preview.selectedText,
+        context = preview.context,
+        sourceLanguage = preview.sourceLanguageCode,
+        targetLanguage = preview.targetLanguageCode,
     )
 }

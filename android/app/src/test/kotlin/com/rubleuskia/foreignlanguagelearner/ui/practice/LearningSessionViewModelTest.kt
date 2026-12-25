@@ -1,9 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.ui.practice
 
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewAction
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.data.learning.LearningLaunch
 import com.rubleuskia.foreignlanguagelearner.data.learning.NextReview
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -100,6 +102,25 @@ class LearningSessionViewModelTest {
         val error = viewModel.await { it.error != null }.error!!
         assertEquals("Something went wrong. Please try again. (%@)", error.key)
         assertEquals(listOf("SQLiteException"), error.arguments)
+    }
+
+    /** LIVE-07 */
+    @Test
+    fun aWordOfTheCardIsExplained() = runBlocking {
+        val explanation = WordExplanation("Часть суток", "Приветствие", emptyList())
+        services.close()
+        services = PracticeTestServices(folder.newFolder(), now = { now }, words = { explanation })
+        val phrase = services.phrase("dzień dobry", "добрый день")
+        services.insert(phrase.copy(contextTranslationText = "dzień — dzień — день\ndobry — dobry — добрый"))
+        val viewModel = viewModel()
+        viewModel.await { (it.phase as? LearningPhase.Start)?.summary != null }
+        viewModel.start()
+        val rows = viewModel.await { it.phase is LearningPhase.Round }.wordRows
+        assertEquals(listOf("dzień", "dobry"), rows.map { it.sourceWord })
+        viewModel.words.toggle(rows[1])
+        val words = viewModel.await { it.words.opened != null && it.words[rows[1]] is WordExplanationState.Ready }.words
+        assertTrue(words.isOpen(rows[1]))
+        assertEquals(WordExplanationState.Ready(explanation), words[rows[1]])
     }
 
     @Test

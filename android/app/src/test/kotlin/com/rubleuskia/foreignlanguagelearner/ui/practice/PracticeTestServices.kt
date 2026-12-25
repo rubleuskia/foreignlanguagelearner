@@ -23,6 +23,8 @@ import com.rubleuskia.foreignlanguagelearner.data.learning.PracticeSettings
 import com.rubleuskia.foreignlanguagelearner.data.learning.UnavailableListeningChoicesGateway
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExplanationGateway
+import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.di.PracticeEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.PracticeServices
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +44,7 @@ class PracticeTestServices(
     val now: () -> Instant,
     gateway: ListeningChoicesGateway = UnavailableListeningChoicesGateway,
     cloudAnalysis: () -> Boolean = { false },
+    private val words: WordExplanationGateway = UnavailableWordExplanationGateway,
 ) : PracticeServices {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database: ProfileDatabase = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
@@ -82,6 +85,7 @@ class PracticeTestServices(
         override fun practiceSettings() = this@PracticeTestServices.practiceSettings
         override fun phraseAudioEnvironment() = environment
         override fun contextualTranslation() = contextual
+        override fun wordExplanations() = words
     }
 
     init {

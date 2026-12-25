@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.practice
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioMode
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSource
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningAnswerUndo
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewState
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
@@ -11,6 +12,7 @@ import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.learning.NextReview
 import com.rubleuskia.foreignlanguagelearner.data.learning.RoundStartSummary
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationStatus
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
 import java.util.UUID
 
 /** Where the practice screen is: the start sheet, the preview of new phrases, the round, its summary, or nothing to do. */
@@ -92,6 +94,9 @@ data class LearningSessionUiState(
     val audio: CardAudio = CardAudio(),
     val playback: PracticePlayback = PracticePlayback(),
     val contextStatus: ContextualTranslationStatus = ContextualTranslationStatus.Idle,
+    /** The words of the card's breakdown, and their explanations. */
+    val wordRows: List<ContextWordRow> = emptyList(),
+    val words: WordExplanations = WordExplanations(),
     val translationDraft: String? = null,
     val contextExpanded: Boolean = false,
     val confirmLeave: Boolean = false,

@@ -52,8 +52,9 @@ import kotlinx.coroutines.delay
  * translation when the host has one, the sentence's saved translation as a third line, "Add to
  * Dictionary" (or "In Dictionary"), Explain, Listen or Pause, Sentence (when a saved sentence
  * translation exists), Ask (when the sentence is known and short enough for a question), Copy and
- * close. The dock holds no services: every button is a callback, and `canAdd` / `canExplain` reflect
- * whether the host has a preview to act on. The [compact] form, for a phone on its side, drops the gaps between
+ * close. The dock holds no services: every button is a callback, and `canAdd` reflects
+ * whether the host has a preview to act on. Explain needs nothing else: its sheet says how to get translations when
+ * they are not set up. The [compact] form, for a phone on its side, drops the gaps between
  * the rows and scrolls when it is still taller than the room it gets; its height must be bounded.
  */
 @Composable
@@ -62,7 +63,6 @@ fun ReaderSelectionDock(
     quickTranslation: String?,
     inDictionary: Boolean,
     canAdd: Boolean,
-    canExplain: Boolean,
     audio: DockAudioState?,
     onAdd: () -> Unit,
     onExplain: () -> Unit,
@@ -168,7 +168,7 @@ fun ReaderSelectionDock(
                 OutlinedButton(
                     onClick = onExplain,
                     contentPadding = actionPadding,
-                    enabled = canExplain,
+                    enabled = canAdd,
                     modifier = Modifier
                         .testTag("reader.selection.explain")
                         .semantics { contentDescription = explainHint }

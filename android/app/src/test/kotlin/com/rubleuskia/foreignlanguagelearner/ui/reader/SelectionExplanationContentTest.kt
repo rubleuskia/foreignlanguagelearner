@@ -8,11 +8,17 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRows
+import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanationState
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,6 +47,7 @@ class SelectionExplanationContentTest {
         onListen = { events.add("listen") },
         onRate = { events.add("rate ${it.title}") },
         onOpenTranslationHelp = { events.add("help") },
+        onToggleWord = { events.add("word ${it.sourceWord}") },
     )
     private val ready = ExplanationState(
         original = "dzień dobry",
@@ -85,6 +92,24 @@ class SelectionExplanationContentTest {
         assertTrue(top("preview.play-audio") < top("preview.explanation"))
         compose.onNodeWithTag("preview.translation").assertIsDisplayed()
         assertTrue(compose.onNodeWithTag("preview.translation").getUnclippedBoundsInRoot().bottom < 320.dp)
+    }
+
+    /** LIVE-07 */
+    @Test
+    fun aWordOfTheBreakdownOpens() {
+        val rows = checkNotNull(
+            ContextWordRows.build("dzień — dzień — день\ndobry — dobry — добрый", "dzień dobry", null, "pl", "ru"),
+        )
+        val explanation = WordExplanation("Часть суток", "Приветствие", emptyList())
+        val words = WordExplanations(rows[0].input, mapOf(rows[0].input to WordExplanationState.Ready(explanation)))
+        compose.setContent {
+            ForeignLanguageLearnerTheme {
+                SelectionExplanationContent(ready.copy(wordRows = rows), null, PlaybackRate.NORMAL, callbacks, words)
+            }
+        }
+        compose.onNodeWithTag("word-explanation.toggle.1").performScrollTo().performClick()
+        assertEquals(listOf("word dobry"), events)
+        compose.onNodeWithText("Часть суток").assertExists()
     }
 
     @Test

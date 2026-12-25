@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 
 /** What the explanation sheet can do; [onOpenTranslationHelp] leads to "How to get translations". */
@@ -10,4 +11,6 @@ data class ExplanationCallbacks(
     val onListen: () -> Unit,
     val onRate: (PlaybackRate) -> Unit,
     val onOpenTranslationHelp: () -> Unit,
+    val onToggleWord: (ContextWordRow) -> Unit = {},
+    val onRetryWord: (ContextWordRow) -> Unit = {},
 )

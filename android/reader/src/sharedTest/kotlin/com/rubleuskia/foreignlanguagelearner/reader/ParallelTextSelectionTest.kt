@@ -89,7 +89,6 @@ class ParallelTextSelectionTest {
                         quickTranslation = null,
                         inDictionary = false,
                         canAdd = true,
-                        canExplain = true,
                         audio = null,
                         onAdd = {},
                         onExplain = {},
