@@ -109,6 +109,21 @@ final class CatalogLoadingTests: XCTestCase {
         }
     }
 
+    /// The service is shared with cloud alignment, whose text a guest saw above the catalog.
+    @MainActor func testAnUnknownAnswerIsAboutTheCatalogAndNotAlignment() async throws {
+        struct Missing: ContextAnalysisHTTPClient {
+            func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+                (Data(#"{"message":"Not Found"}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!)
+            }
+        }
+        useInterfaceLanguage("ru")
+        do {
+            _ = try await CloudAlignmentService(client: Missing()).openCatalogPage(cursor: nil)
+            XCTFail("The answer was accepted")
+        } catch { XCTAssertEqual(error.interfaceText, "Каталог временно недоступен. Попробуйте позже.") }
+        XCTAssertEqual(CloudAlignmentService.message(for: "HTTP_500"), "Облачная синхронизация временно недоступна. Повторите попытку.")
+    }
+
     /// R4-IOS1-02: a download belongs to the model, so a screen can leave it, stop it and try again.
     @MainActor func testADownloadIsSharedStoppedAndRepeated() async throws {
         useInterfaceLanguage("en")

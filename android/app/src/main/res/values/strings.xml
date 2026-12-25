@@ -1023,6 +1023,7 @@
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Кнопка ⋮ вверху: добавьте или замените текст, аудио и синхронизацию книги, обновите аудио фраз.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Кнопка ✓ вверху: закончив главу или всю книгу, отметьте её прочитанной, и новые слова из неё станут изученными.</string>
     <string name="the_catalog_changed_refresh_the_book_list">Каталог изменился. Обновите список книг.</string>
+    <string name="the_catalog_is_temporarily_unavailable_please_try_again">Каталог временно недоступен. Попробуйте позже.</string>
     <string name="the_combined_book_duration_is_invalid">Неверная общая длительность книги.</string>
     <string name="the_contextual_translation_service_is_temporarily">Сервис перевода с контекстом временно недоступен.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">Текущий перевод будет заменён новым автоматическим переводом.</string>

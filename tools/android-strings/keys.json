@@ -990,6 +990,7 @@
   "The automatic translation did not work. Try again or enter your own.": "the_automatic_translation_did_not_work_try_again_or_enter",
   "The book is no longer in the library.": "the_book_is_no_longer_in_the_library",
   "The catalog changed. Refresh the book list.": "the_catalog_changed_refresh_the_book_list",
+  "The catalog is temporarily unavailable. Please try again later.": "the_catalog_is_temporarily_unavailable_please_try_again",
   "The combined book duration is invalid.": "the_combined_book_duration_is_invalid",
   "The contextual translation service is temporarily unavailable.": "the_contextual_translation_service_is_temporarily",
   "The current translation will be replaced with a new automatic translation.": "the_current_translation_will_be_replaced_with_a_new",
