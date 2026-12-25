@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.cloud
 
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.serialization.SerialName
@@ -49,6 +50,9 @@ enum class LibraryLimit(val code: String?, val userMessage: String) {
         "ALIGNMENT_HOURS_LIMIT",
         "You have used all synchronization hours for this month. New hours start on the 1st.",
     ),
+
+    /** The free model requests; the translation client reports them as [ContextAnalysisError.TRIAL_EXHAUSTED]. */
+    MODEL_REQUESTS(null, ContextAnalysisError.TRIAL_EXHAUSTED.userMessage),
     ;
 
     companion object {

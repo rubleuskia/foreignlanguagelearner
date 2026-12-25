@@ -543,8 +543,13 @@ struct LearningSessionView: View {
                         .accessibilityIdentifier("learn.translation-help")
                 } else if case .failed(let message) = contextual.status {
                     Text(AppLanguage.text(message)).foregroundStyle(.red)
+                    if contextual.needsPremium {
+                        PremiumOfferButton(identifier: "learn.premium") {
+                            contextual.translateContext(for: entry, context: context, service: contextAnalysisService, allowPhraseFallback: true)
+                        }
+                    }
                 }
-                if !contextual.needsSetup, entry.contextTranslationText == nil || entry.contextSelectedTranslationText == nil
+                if !contextual.needsSetup, !contextual.needsPremium, entry.contextTranslationText == nil || entry.contextSelectedTranslationText == nil
                     || contextual.status != .idle {
                     Button {
                         contextual.translateContext(for: entry, context: context,

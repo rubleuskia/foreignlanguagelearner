@@ -88,6 +88,7 @@ struct SentenceQuestionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .task { refreshDictionaryState() }
+            .firstPremiumOffer(when: needsPremium) { if let kind { send(kind) } }
             .onDisappear { task?.cancel(); playback.close(); openedAudio = nil }
             .alert("Could not save or play", isPresented: Binding(
                 get: { saveError != nil || playback.errorMessage != nil },
@@ -135,7 +136,9 @@ struct SentenceQuestionView: View {
             Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("ask.error")
             if code.needsSetup {
                 TranslationHelpButton(identifier: "ask.translation-help") { if let kind { send(kind) } }
-            } else if code != .questionLimitReached, let kind {
+            } else if code.needsPremium {
+                PremiumOfferButton(identifier: "ask.premium") { if let kind { send(kind) } }
+            } else if code.allowsRetry, let kind {
                 Button("Retry", systemImage: "arrow.clockwise") { send(kind) }.accessibilityIdentifier("ask.retry")
             }
         }
@@ -161,6 +164,11 @@ struct SentenceQuestionView: View {
                 .accessibilityIdentifier("ask.listen")
             }
         }
+    }
+
+    private var needsPremium: Bool {
+        if case .failed(_, let code) = status { return code.needsPremium }
+        return false
     }
 
     private var currentAnswer: String? {

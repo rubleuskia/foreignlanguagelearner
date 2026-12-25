@@ -86,6 +86,13 @@ enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
     /** Whether signing in or enabling cloud analysis fixes the failure, rather than another attempt. */
     val needsSetup: Boolean get() = this == MISSING_CONFIGURATION || this == UNAUTHORIZED
 
+    /** The free requests are used up for good: only Premium gives more, so the screens show it. */
+    val needsPremium: Boolean get() = this == TRIAL_EXHAUSTED
+
+    /** Another attempt may succeed now, which it cannot for want of an account or before a used-up limit starts anew. */
+    val allowsRetry: Boolean
+        get() = !needsSetup && !needsPremium && this != QUESTION_LIMIT_REACHED && this != MONTHLY_LIMIT_REACHED
+
     companion object {
         fun fromRawValue(rawValue: String): ContextAnalysisError? = entries.firstOrNull { it.rawValue == rawValue }
     }

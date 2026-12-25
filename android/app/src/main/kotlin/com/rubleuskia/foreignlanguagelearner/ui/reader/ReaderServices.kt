@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityTracking
 import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
@@ -83,7 +84,7 @@ data class ExplanationState(
     val saved: Boolean = false,
     /** Why the request failed, already the English `userMessage`; the sheet localizes it. */
     val failureMessage: String? = null,
-    val needsSetup: Boolean = false,
+    val failureCode: ContextAnalysisError? = null,
     /** A persistence error of the save. */
     val errorMessage: String? = null,
 ) {

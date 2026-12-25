@@ -101,7 +101,7 @@ carries `question_quota: {"limit": 30, "used": 12, "remaining": 18}`; other kind
 **Quota.** Each person (operators included) may ask `QUESTION_DAILY_LIMIT` questions per UTC day
 (CDK context `questionDailyLimit`, default 30, 1..1000; Cloud Control may set it). The counter is
 `askday:{day}:{trial key}` in the operator table (`used`, 48 h TTL). An exhausted quota answers
-`429 QUESTION_LIMIT_REACHED`; a question that fails or has an unknown outcome gives its unit back. A
+`429 QUESTION_LIMIT_REACHED`, unless the trial or the Premium month is used up too: then that is the answer; a question that fails or has an unknown outcome gives its unit back. A
 question is also a model request: it counts against the daily caps and the trial like every other kind.
 
 **Prompt** (server owned, `TranslationPrompts.Question`): answer in `target_language` in at most about

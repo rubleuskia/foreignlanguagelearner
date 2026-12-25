@@ -8,7 +8,7 @@ struct ForeignLanguageLearnerApp: App {
     private let liveContextAnalysisService = ContextAnalysisService()
     private var contextAnalysisService: any ContextAnalysisServing {
         #if DEBUG
-        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
+        if let failing = FailingAnalysisUIFixture.current { return failing }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
             return AutoTranslationUIFixture(slow: ProcessInfo.processInfo.arguments.contains("--slow-auto-translation-fixture"))
@@ -26,7 +26,7 @@ struct ForeignLanguageLearnerApp: App {
     }
     private var wordExplanationService: any WordExplanationServing {
         #if DEBUG
-        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
+        if let failing = FailingAnalysisUIFixture.current { return failing }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--word-explanation-fixture") {
             return WordExplanationUIFixture()
@@ -37,7 +37,7 @@ struct ForeignLanguageLearnerApp: App {
     private let liveWordExplanationService = WordExplanationService()
     private var sentenceQuestionService: any SentenceQuestionServing {
         #if DEBUG
-        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
+        if let failing = FailingAnalysisUIFixture.current { return failing }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--sentence-question-fixture") {
             return SentenceQuestionUIFixture()
@@ -101,12 +101,18 @@ struct ForeignLanguageLearnerApp: App {
 }
 
 #if DEBUG
-/// `--signed-out-fixture`: the cloud analysis is on, and nobody is signed in or the session has ended.
-private struct SignedOutUIFixture: ContextAnalysisServing, WordExplanationServing, SentenceQuestionServing {
-    static var enabled: Bool { LaunchArguments.contains("--uitesting") && LaunchArguments.contains("--signed-out-fixture") }
-    func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { throw ContextAnalysisError.unauthorized }
-    func explain(_ input: WordExplanationInput) async throws -> WordExplanation { throw ContextAnalysisError.unauthorized }
-    func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer { throw ContextAnalysisError.unauthorized }
+/// The cloud analysis is on and every request fails: `--signed-out-fixture`, nobody is signed in or the session has ended;
+/// `--trial-exhausted-fixture`, the free requests are used up.
+private struct FailingAnalysisUIFixture: ContextAnalysisServing, WordExplanationServing, SentenceQuestionServing {
+    let error: ContextAnalysisError
+    static var current: Self? {
+        guard LaunchArguments.contains("--uitesting") else { return nil }
+        if LaunchArguments.contains("--signed-out-fixture") { return .init(error: .unauthorized) }
+        return LaunchArguments.contains("--trial-exhausted-fixture") ? .init(error: .trialExhausted) : nil
+    }
+    func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { throw error }
+    func explain(_ input: WordExplanationInput) async throws -> WordExplanation { throw error }
+    func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer { throw error }
 }
 
 private struct AutoTranslationUIFixture: ContextAnalysisServing {

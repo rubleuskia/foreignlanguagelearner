@@ -44,9 +44,20 @@ public sealed class CloudStackTests
         Assert.All(providerAlarms, alarm => Assert.Contains(alarm["Dimensions"]!.AsArray(),
             dimension => dimension!["Name"]!.ToString() == "Service" && dimension["Value"]!.ToString() == "operator"));
         Assert.Contains(providerAlarms, alarm => alarm["MetricName"]!.ToString() == "FallbackServed");
+        var stage = Assert.Single(OfType(Resources(foundation), "AWS::ApiGatewayV2::Stage"))["DefaultRouteSettings"]!;
+        Assert.Equal((20, 40), (stage["ThrottlingRateLimit"]!.GetValue<int>(), stage["ThrottlingBurstLimit"]!.GetValue<int>()));
+        Assert.Equal(20, Assert.Single(OfType(Resources(foundation), "AWS::Lambda::Function"), function => function["Handler"]?.ToString() == "Operator")
+            ["ReservedConcurrentExecutions"]!.GetValue<int>());
+        // The alarms fire at 80% of each limit, while requests are still served.
+        foreach (var (metric, statistic, threshold) in new[] { ("Count", "Sum", 960), ("ConcurrentExecutions", "Maximum", 16) })
+            foundation.HasResourceProperties("AWS::CloudWatch::Alarm", new Dictionary<string, object>
+            {
+                ["MetricName"] = metric, ["Statistic"] = statistic, ["Threshold"] = threshold, ["Period"] = 60,
+                ["ComparisonOperator"] = "GreaterThanOrEqualToThreshold", ["AlarmActions"] = Match.AnyValue(),
+            });
         var operatorEnvironment = OfType(Resources(foundation), "AWS::Lambda::Function")
             .Select(function => function["Environment"]?["Variables"]).Single(variables => variables?["DAILY_MODEL_LIMIT"] is not null)!;
-        Assert.Equal(("100", "1000", "gpt-6-luna", "30"), (operatorEnvironment["TRIAL_REQUESTS"]!.ToString(),
+        Assert.Equal(("100", "3000", "gpt-6-luna", "30"), (operatorEnvironment["TRIAL_REQUESTS"]!.ToString(),
             operatorEnvironment["TRIAL_DAILY_LIMIT"]!.ToString(), operatorEnvironment["TRIAL_MODEL"]!.ToString(), operatorEnvironment["QUESTION_DAILY_LIMIT"]!.ToString()));
         Assert.Equal(("1000", "5000"), (operatorEnvironment["PREMIUM_REQUESTS"]!.ToString(), operatorEnvironment["PREMIUM_DAILY_LIMIT"]!.ToString()));
         Assert.All(OfType(Resources(foundation), "AWS::Lambda::Function").Concat(OfType(Resources(audio), "AWS::Lambda::Function"))

@@ -50,6 +50,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdown
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdownActions
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOfferButton
 import kotlinx.coroutines.delay
 
 /**
@@ -224,7 +225,7 @@ private fun Failure(state: ExplanationState, callbacks: ExplanationCallbacks) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (state.needsSetup) {
+        if (state.failureCode?.needsSetup == true) {
             Text(
                 stringResource(R.string.contextual_translation_is_not_set_up),
                 style = MaterialTheme.typography.bodySmall,
@@ -238,7 +239,9 @@ private fun Failure(state: ExplanationState, callbacks: ExplanationCallbacks) {
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.how_to_get_translations))
             }
-        } else {
+        } else if (state.failureCode?.needsPremium == true) {
+            PremiumOfferButton("preview.premium", callbacks.onRetry)
+        } else if (state.failureCode?.allowsRetry != false) {
             TextButton(onClick = callbacks.onRetry, modifier = Modifier.testTag("preview.retry")) {
                 Text(stringResource(R.string.retry))
             }

@@ -4,6 +4,7 @@ using Amazon.CDK.AWS.Apigatewayv2;
 using Amazon.CDK.AwsApigatewayv2Authorizers;
 using Amazon.CDK.AwsApigatewayv2Integrations;
 using Amazon.CDK.AWS.CloudWatch;
+using Amazon.CDK.AWS.CloudWatch.Actions;
 using Amazon.CDK.AWS.Cognito;
 using Amazon.CDK.AWS.DynamoDB;
 using Amazon.CDK.AWS.Events;
@@ -163,6 +164,11 @@ internal sealed class OperatorHttpApi
         (HttpMethod.POST, "/v1/purchases/apple/notifications"), (HttpMethod.POST, "/v1/purchases/google/notifications"),
     ];
 
+    /// <summary>Requests per second of all users together, and how many may arrive at once: about four times the busiest second expected
+    /// of 100 daily users (docs/OPERATOR_CLOUD.md, "Capacity").</summary>
+    internal const int Rate = 20;
+    internal const int Burst = 40;
+
     public HttpApi Api { get; }
     public HttpJwtAuthorizer Authorizer { get; }
 
@@ -171,7 +177,7 @@ internal sealed class OperatorHttpApi
         Api = new HttpApi(scope, "OperatorApi");
         Authorizer = new HttpJwtAuthorizer("OperatorJwt", signIn.Pool.UserPoolProviderUrl,
             new HttpJwtAuthorizerProps { JwtAudience = [signIn.Client.UserPoolClientId] });
-        var stage = HttpApiStage.Throttle(Api, burst: 4, rate: 2);
+        var stage = HttpApiStage.Throttle(Api, Burst, Rate);
         HttpApiStage.LogAccess(stage, new LogGroup(scope, "AccessLogs", new LogGroupProps { Retention = RetentionDays.ONE_WEEK }));
     }
 
@@ -202,6 +208,10 @@ internal sealed record OperatorHandlerProps
 /// and the model provider key.</summary>
 internal sealed class OperatorHandler
 {
+    /// <summary>Requests handled at once. A model request holds one for 1 to 3 seconds, so this and not the request rate is the first limit
+    /// that model traffic meets.</summary>
+    internal const int Concurrency = 20;
+
     public Function Function { get; }
     public LogGroup Logs { get; }
 
@@ -211,7 +221,7 @@ internal sealed class OperatorHandler
         Function = new Function(scope, "OperatorHandler", new FunctionProps
         {
             Runtime = Runtime.PROVIDED_AL2023, Code = props.Code, Handler = "Operator", MemorySize = 256,
-            Timeout = Duration.Seconds(28), ReservedConcurrentExecutions = 2,
+            Timeout = Duration.Seconds(28), ReservedConcurrentExecutions = Concurrency,
             Environment = new Dictionary<string, string>(props.Environment), LogGroup = Logs,
         });
         var library = Bucket.FromBucketName(scope, "BookLibrary", $"fll-book-library-{scope.Account}-{scope.Region}");
@@ -277,6 +287,9 @@ internal sealed class OperatorModelCheck
 /// <summary>Operator alarm topic, model and API metric filters on the handler log, and the error, throttle and latency alarms.</summary>
 internal sealed class OperatorMonitoring
 {
+    /// <summary>The share of a capacity limit at which its alarm fires, while requests are still served.</summary>
+    private const int CapacityPercent = 80;
+
     public Topic Topic { get; }
 
     public OperatorMonitoring(Stack scope, OperatorHandler handler, HttpApi api)
@@ -291,6 +304,17 @@ internal sealed class OperatorMonitoring
         for (var index = 0; index < metrics.Length; index++) CloudResources.Alarm(scope, $"Alarm{index}", metrics[index], Topic);
         CloudResources.Alarm(scope, "ModelLatencyAlarm", modelLatency.Metric(new MetricOptions { Statistic = "Maximum" }), Topic, 20000);
         CloudResources.InferenceAlarms(scope, "operator", Topic);
+        CapacityAlarm("RequestRateAlarm", api.MetricCount(new MetricOptions { Statistic = "Sum", Period = Duration.Minutes(1) }), OperatorHttpApi.Rate * 60,
+            $"The API gets over {CapacityPercent}% of the {OperatorHttpApi.Rate} requests per second it allows: raise OperatorHttpApi.Rate and Burst before users get 429.");
+        CapacityAlarm("ConcurrencyAlarm", handler.Function.Metric("ConcurrentExecutions", new MetricOptions { Statistic = "Maximum", Period = Duration.Minutes(1) }),
+            OperatorHandler.Concurrency,
+            $"The operator Lambda handles over {CapacityPercent}% of the {OperatorHandler.Concurrency} requests it may at once: raise OperatorHandler.Concurrency before users get 503.");
+
+        void CapacityAlarm(string id, IMetric metric, int limit, string description) => new Alarm(scope, id, new AlarmProps
+        {
+            Metric = metric, Threshold = limit * CapacityPercent / 100, EvaluationPeriods = 1, TreatMissingData = TreatMissingData.NOT_BREACHING,
+            ComparisonOperator = ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, AlarmDescription = description,
+        }).AddAlarmAction(new SnsAction(Topic));
 
         MetricFilter Filter(string name, string eventName, string value, Unit? unit = null) => new(scope, name, new MetricFilterProps
         {

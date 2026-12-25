@@ -44,6 +44,11 @@ final class ContextualTranslationCoordinator {
         guard case .failed = status else { return false }
         return failureCode?.needsSetup == true
     }
+    /// True when the last failure is the used-up free requests.
+    var needsPremium: Bool {
+        guard case .failed = status else { return false }
+        return failureCode?.needsPremium == true
+    }
     private var failureCode: ContextAnalysisError?
     private var request: Request?
     private var modelContext: ModelContext?

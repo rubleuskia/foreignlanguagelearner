@@ -205,7 +205,8 @@ answer choices and sentence questions, and rejects request bodies that name a mo
 or prompt editors; it sends these requests to the account backend. Server
 token/time/admission limits remain authoritative. A refused primary OpenAI key, exhausted budget, rate limit
 or unavailable model is retried once on an optional fallback key with the cheapest model; provider failures
-and fallback answers raise CloudWatch alarms (`FLL/Inference`). A daily check of the configured models and keys warns 90 and 30 days
+and fallback answers raise CloudWatch alarms (`FLL/Inference`). The API is sized for 100 daily users, with alarms at 80% of its
+request rate and concurrency ([capacity](../docs/OPERATOR_CLOUD.md#capacity)). A daily check of the configured models and keys warns 90 and 30 days
 before OpenAI shuts one down. Ordinary Apple translation is labeled
 on-device.
 

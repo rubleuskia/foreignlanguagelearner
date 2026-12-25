@@ -115,7 +115,9 @@ private struct ContextWordDisclosure: View {
                         Group {
                             if error.needsSetup {
                                 TranslationHelpButton(identifier: "word-explanation.translation-help") { retry += 1 }
-                            } else {
+                            } else if error.needsPremium {
+                                PremiumOfferButton(identifier: "word-explanation.premium") { retry += 1 }
+                            } else if error.allowsRetry {
                                 Button("Retry", systemImage: "arrow.clockwise") { retry += 1 }
                             }
                         }

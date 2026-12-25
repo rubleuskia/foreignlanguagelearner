@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOfferButton
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 
 /**
@@ -105,9 +106,11 @@ private fun Failure(row: ContextWordRow, failure: WordExplanationState.Failed, a
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
     )
-    if (failure.needsSetup) {
+    if (failure.code?.needsSetup == true) {
         TranslationHelpButton("word-explanation.help", actions.openTranslationHelp)
-    } else {
+    } else if (failure.code?.needsPremium == true) {
+        PremiumOfferButton("word-explanation.premium") { actions.retry(row) }
+    } else if (failure.code?.allowsRetry != false) {
         TextButton(onClick = { actions.retry(row) }, modifier = Modifier.testTag("word-explanation.retry")) {
             Text(stringResource(R.string.retry))
         }
