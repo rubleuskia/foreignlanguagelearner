@@ -61,6 +61,9 @@ final class BookSentencesTests: XCTestCase {
         let found = try passage("śpi. Pies", in: plain("Raz. Kot śpi. Pies biega. Dwa."))
         XCTAssertEqual(found.sentence, "Kot śpi. Pies biega.")
         XCTAssertEqual(found.passage, "Raz. Kot śpi. Pies biega. Dwa.")
+        for selection in [NSRange(location: 0, length: 0), NSRange(location: 5, length: 5), NSRange(location: NSNotFound, length: 1)] {
+            XCTAssertNil(ContextSentenceExtractor.sentence(text: "Raz. Dwa.", selection: selection))
+        }
     }
 
     func testEmojiAndAnEqualWordBeforeTheSelectionDoNotMoveIt() throws {
@@ -77,6 +80,7 @@ final class BookSentencesTests: XCTestCase {
         let document = TranscriptDocument(segments: (0..<60).map { .init(start: Double($0), end: Double($0 + 1), text: "\(line) \($0)") })
         XCTAssertEqual(BookSentenceRanges.ranges(in: document), document.ranges)
         XCTAssertEqual(try passage("sklepu na rogu 7", in: document).sentence, "\(line) 7")
+        XCTAssertEqual(PhraseAudioTiming.sentenceRange(for: (document.text as NSString).range(of: "rogu 7"), in: document, duration: 60), 7...8)
         // As long as a request takes it, it is one sentence.
         XCTAssertEqual(sentences(cues("Kot", "śpi")), ["Kot\n\nśpi"])
     }

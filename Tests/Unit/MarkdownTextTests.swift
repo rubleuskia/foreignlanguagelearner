@@ -12,6 +12,7 @@ final class MarkdownTextTests: XCTestCase {
             "**Форма *biernik* здесь**": "Форма biernik здесь",
             "Смотрите [словарь](https://example.com/a_b).": "Смотрите словарь.",
             "Один\n\n\n\nДва  ": "Один\n\nДва",
+            "---": "",
         ]
         for (marked, plain) in cases { XCTAssertEqual(MarkdownText.plain(marked), plain) }
     }
