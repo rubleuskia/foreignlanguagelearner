@@ -14,7 +14,11 @@ struct ForeignLanguageLearnerApp: App {
         }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--slow-selection-translation-fixture") {
-            return SlowSelectionTranslationUIFixture()
+            return SelectionTranslationUIFixture(delay: .seconds(15))
+        }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--selection-translation-fixture") {
+            return SelectionTranslationUIFixture(delay: .milliseconds(100))
         }
         #endif
         return liveContextAnalysisService
@@ -105,7 +109,7 @@ private struct AutoTranslationUIFixture: ContextAnalysisServing {
 private struct SentenceQuestionUIFixture: SentenceQuestionServing {
     func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
         try await Task.sleep(for: .milliseconds(100))
-        return .init(answer: "Здесь глагол стоит в прошедшем времени, потому что действие уже завершилось.",
+        return .init(answer: "Здесь глагол стоит в **прошедшем времени**, потому что действие уже завершилось:\n- `czytał` — *читал*",
                      quota: .init(limit: 30, used: 1, remaining: 29))
     }
 }
@@ -122,10 +126,12 @@ private struct WordExplanationUIFixture: WordExplanationServing {
 #endif
 
 #if DEBUG
-private struct SlowSelectionTranslationUIFixture: ContextAnalysisServing {
+private struct SelectionTranslationUIFixture: ContextAnalysisServing {
+    let delay: Duration
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
-        try await Task.sleep(for: .seconds(15))
-        return .init(directTranslation: "Кот", contextExplanation: "Kot — kot — кот")
+        try await Task.sleep(for: delay)
+        return .init(directTranslation: "Кот", contextExplanation: "Kot — kot — кот\n\nma — mieć — имеет\n\nważny — ważny — важный"
+            + "\n\npowód — powód — причина\n\nten — ten — этот\n\nduży — duży — большой")
     }
 }
 #endif
