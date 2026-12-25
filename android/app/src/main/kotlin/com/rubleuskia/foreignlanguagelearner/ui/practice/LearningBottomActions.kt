@@ -1,10 +1,16 @@
 package com.rubleuskia.foreignlanguagelearner.ui.practice
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -13,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -23,50 +30,75 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewAction
 import com.rubleuskia.foreignlanguagelearner.reader.WholeWordsText
 
+/** The one or two actions of a round: side by side below the card, or one under the other [beside] it. */
+@Composable
+internal fun ActionsBar(beside: Boolean, actions: List<@Composable (Modifier) -> Unit>) {
+    if (beside) {
+        Box(Modifier.width(SIDE_WIDTH).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { actions.forEach { it(Modifier.fillMaxWidth()) } }
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) { actions.forEach { it(Modifier.weight(1f)) } }
+    }
+}
+
 /**
  * Equal-weight answers whose sides match the swipe directions: left is Wrong, right is Right. The screen keeps
  * this bar below the undo snackbar, so the bar never hides behind it.
  */
 @Composable
-fun LearningBottomActions(state: LearningSessionUiState, actions: LearningSessionActions) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        when {
-            state.preview != null -> {
+internal fun LearningBottomActions(state: LearningSessionUiState, actions: LearningSessionActions, beside: Boolean) {
+    val buttons: List<@Composable (Modifier) -> Unit> = when {
+        state.preview != null -> listOf(
+            {
                 OutlinedButton(
                     onClick = { actions.previewAction(LearningPreviewAction.MARK_AS_KNOWN) },
-                    modifier = Modifier.weight(1f).testTag("learn.preview-known"),
+                    modifier = it.testTag("learn.preview-known"),
                 ) { WholeWordsText(stringResource(R.string.i_know_it)) }
+            },
+            {
                 Button(
                     onClick = { actions.previewAction(LearningPreviewAction.START_LEARNING) },
-                    modifier = Modifier.weight(1f).testTag("learn.preview-learn"),
+                    modifier = it.testTag("learn.preview-learn"),
                 ) { WholeWordsText(stringResource(R.string.learn)) }
-            }
-            !state.revealed -> Button(
-                onClick = actions.reveal,
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("learn.check"),
-            ) {
-                WholeWordsText(stringResource(R.string.check), style = semiBold())
-            }
-            else -> {
+            },
+        )
+        !state.revealed -> listOf(
+            {
+                Button(onClick = actions.reveal, modifier = it.heightIn(min = 56.dp).testTag("learn.check")) {
+                    WholeWordsText(stringResource(R.string.check), style = semiBold())
+                }
+            },
+        )
+        else -> listOf(
+            {
                 AnswerButton(
                     stringResource(R.string.wrong),
                     positive = false,
                     "learn.wrong",
-                    Modifier.weight(1f),
+                    it,
                 ) { actions.answer(false) }
+            },
+            {
                 AnswerButton(
                     stringResource(R.string.right),
                     positive = true,
                     "learn.right",
-                    Modifier.weight(1f),
+                    it,
                 ) { actions.answer(true) }
-            }
-        }
+            },
+        )
     }
+    ActionsBar(beside, buttons)
 }
+
+private val SIDE_WIDTH = 280.dp
 
 @Composable
 private fun AnswerButton(title: String, positive: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {

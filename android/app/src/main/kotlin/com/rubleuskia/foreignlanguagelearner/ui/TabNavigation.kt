@@ -14,6 +14,7 @@ private fun NavController.holds(tab: MainTab): Boolean = runCatching { getBackSt
 
 /** A tap on a tab: another tab opens where it was left, the open one returns to its first page, as on iOS. */
 fun NavController.selectTab(tab: MainTab) {
+    if (!showsItsPage) return
     if (tab == openTab()) {
         popBackStack(tab.route, inclusive = false)
         return

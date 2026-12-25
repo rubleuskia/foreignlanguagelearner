@@ -126,6 +126,7 @@ object UiTestFixtures {
     }
 
     private suspend fun seedProgressiveBooks(database: ProfileDatabase, paths: LibraryPaths, tutorial: Boolean) {
+        val seconds = SILENCE_SECONDS.toDouble()
         for (kind in listOf("Text", "Audio", "Combined")) {
             val id = UUID.randomUUID()
             val directory = paths.bookDirectory(id)
@@ -135,7 +136,7 @@ object UiTestFixtures {
             var tracks = emptyList<LearningTrack>()
             if (kind != "Text") {
                 File(directory, "audio.wav").writeBytes(silentWav())
-                tracks = listOf(LearningTrack(id = "fixture", title = "Chapter", mediaFilename = "audio.wav", duration = 2.0))
+                tracks = listOf(LearningTrack(id = "fixture", title = "Chapter", mediaFilename = "audio.wav", duration = seconds))
             }
             val item = LearningItemEntity(
                 id = id,
@@ -143,7 +144,7 @@ object UiTestFixtures {
                 mediaKind = if (kind == "Text") "text" else "audio",
                 mediaFilename = "",
                 transcriptFilename = if (kind == "Audio") "" else "text.txt",
-                duration = if (kind == "Text") 0.0 else 2.0,
+                duration = if (kind == "Text") 0.0 else seconds,
                 segments = if (kind == "Text") listOf(TranscriptSegment(text = text)) else emptyList(),
                 sourceLanguageCode = "en",
                 tracks = tracks,
@@ -197,7 +198,10 @@ object UiTestFixtures {
         database.dictionaryEntries().upsert(listOf(practice, learnt))
     }
 
-    /** Two seconds of 8 kHz mono 16-bit silence, so the media probe reports a duration. */
+    /**
+     * 8 kHz mono 16-bit silence, so the media probe reports a duration. It outlasts any pause of a test on a loaded
+     * machine: a recording of two seconds was over before the test looked whether it played.
+     */
     private fun silentWav(): ByteArray {
         val samples = SAMPLE_RATE * SILENCE_SECONDS
         val dataBytes = samples * 2
@@ -217,7 +221,7 @@ object UiTestFixtures {
     private const val CONTEXT_LENGTH = 11
     private const val LEARNT_LEVEL = 4
     private const val SAMPLE_RATE = 8_000
-    private const val SILENCE_SECONDS = 2
+    private const val SILENCE_SECONDS = 60
     private const val WAV_HEADER = 44
     private const val WAV_RIFF_EXTRA = 36
     private const val PCM_CHUNK_SIZE = 16

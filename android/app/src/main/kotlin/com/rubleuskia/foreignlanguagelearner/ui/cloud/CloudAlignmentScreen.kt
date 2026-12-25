@@ -53,6 +53,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private const val PROGRESS_TOTAL = 100f
@@ -110,7 +111,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
                 enabled = !alignment.working,
             ) { Text(stringResource(R.string.refresh_status)) }
         }
-        JobList(alignment.jobs) { navController.navigate(Route.CloudAlignmentJob(it)) }
+        JobList(alignment.jobs) { navController.openPage(Route.CloudAlignmentJob(it)) }
         OutlinedButton(onClick = {
             confirmingReset = true
         }, enabled = !alignment.working, modifier = Modifier.testTag("alignment.reset")) {
