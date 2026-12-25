@@ -32,6 +32,7 @@ import java.time.Instant
 class CatalogModelTest {
     @get:Rule val folder = TemporaryFolder()
     private val date = Instant.ofEpochSecond(1_800_000_000)
+    private val keeper = RecordingKeeper()
     private val profile = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val imported = ArrayList<Pair<String, String>>()
     private val importer = CatalogImporting { archive, book -> imported += book.id to archive.readText() }
@@ -45,7 +46,7 @@ class CatalogModelTest {
         cache: CatalogCache = CatalogCache(folder.root),
         access: Boolean = true,
         now: Instant = date,
-    ) = CatalogModel(browser, cache, importer, folder.root, profile, { access }) { now }
+    ) = CatalogModel(browser, cache, importer, folder.root, profile, { access }, keeper) { now }
 
     private suspend fun CatalogModel.ids(): List<String> = state.value.books.map { it.id }
 
@@ -274,9 +275,12 @@ class CatalogModelTest {
         gate.waitUntilEntered()
         assertTrue(model.busy)
         assertEquals(setOf("ready"), model.state.value.downloading)
+        assertEquals("The app is kept running with the screen off", 1, keeper.active)
         gate.release()
         job.join()
         assertFalse(model.busy)
+        assertEquals(0, keeper.active)
+        assertEquals(1, keeper.total)
         assertEquals(listOf("ready" to "ready"), imported)
     }
 

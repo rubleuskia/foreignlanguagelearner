@@ -85,7 +85,7 @@ struct ForeignLanguageLearnerApp: App {
         if let session = account.session {
             ContentView()
                 .id(session.profileID)
-                .modelContainer(session.container)
+                .modelContainer(session.screenContainer)
                 .environment(session.translationCoordinator)
                 .environment(session.readingVocabulary)
                 .environment(\.contextAnalysisService, contextAnalysisService)

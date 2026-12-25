@@ -130,6 +130,23 @@ final class BookSentencesTests: XCTestCase {
         XCTAssertEqual(input.selectedText, "na świecie")
     }
 
+    /// R5-IOS2-01: the page shows a line break as a space, and "Ask" refused such a phrase: it had two spaces, its sentence one.
+    @MainActor func testAPhraseChosenOnThePageOverACueCanBeAskedAbout() throws {
+        let document = cues("Proszę o wybaczenie.", split, "świecie. Mam też inny.")
+        let page = BookTextPagination.readingText(document)
+        let whole = "Mam ważny powód: ten dorosły to mój najlepszy przyjaciel na świecie."
+        for (shown, phrase) in [("na  świecie", "na świecie"), ("ten dorosły", "ten dorosły"), ("ważny", "ważny")] {
+            let range = (page as NSString).range(of: shown)
+            let selection = try XCTUnwrap(BookPagedTranscriptView.selection(range, on: page, of: document, language: "pl"))
+            XCTAssertEqual(selection.text, phrase)
+            XCTAssertEqual(selection.range, range)
+            XCTAssertTrue(try XCTUnwrap(selection.context).text.contains(whole))
+            XCTAssertNoThrow(try SentenceQuestionInput(sentence: whole, selectedText: selection.text, questionKind: .whyThisForm,
+                                                       question: nil, sourceLanguage: "pl").validate(), phrase)
+        }
+        XCTAssertNil(BookPagedTranscriptView.selection(NSRange(location: 0, length: 0), on: page, of: document, language: "pl"))
+    }
+
     /// What the model gets for a breakdown.
     func testTheRequestOfABreakdownHasTheWholeSentence() throws {
         let document = cues("Proszę o wybaczenie.", split, "świecie. Mam też inny.")

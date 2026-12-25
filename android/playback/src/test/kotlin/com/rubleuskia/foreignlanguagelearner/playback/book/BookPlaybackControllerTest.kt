@@ -5,7 +5,14 @@ import androidx.media3.common.util.UnstableApi
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.playback.FakePlayer
+import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackTestHarness
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 class BookPlaybackControllerTest {
@@ -97,6 +105,37 @@ class BookPlaybackControllerTest {
         assertEquals(10.0, snapshot.lastPosition, 0.0)
         // Saved at once, so "Continue" opens the next chapter even if the app dies before the autosave.
         assertEquals(snapshot, store.saved[itemID])
+    }
+
+    /**
+     * R5-AND2-01: an empty media session between two chapters lost its notification and the foreground, and Android
+     * silenced the book a minute later. The session mirrors every state of the owner, so none of them may be empty.
+     */
+    @Test
+    fun theNextTrackLeavesNoGapInWhatTheMediaSessionShows() {
+        openAndSettle(item)
+        startPlaying()
+        val seen = mutableListOf<PlaybackController.State?>()
+        val watching = CoroutineScope(Dispatchers.Unconfined).launch {
+            PlaybackController.nowPlaying.flatMapLatest { it?.state ?: flowOf(null) }.collect { seen += it }
+        }
+        player.advance(10.0)
+        player.end()
+        harness.settle()
+        player.finishSeek()
+        harness.settle()
+        harness.session.complete()
+        harness.settle()
+        watching.cancel()
+        assertEquals("t2", book.activeTrackID)
+        assertTrue(book.playback.wantsToPlay)
+        assertTrue(seen.toString(), seen.size > 1 && seen.all { it?.hasItem == true })
+        assertEquals("Chapter 2", seen.last()?.mediaTitle)
+
+        book.close()
+        harness.settle()
+        assertNull("A closed book leaves the media session", PlaybackController.nowPlaying.value)
+        assertEquals(1, harness.session.deactivations)
     }
 
     @Test

@@ -58,7 +58,8 @@ data class SelectionSource(
 class ReaderSelectionActions(
     private val scope: CoroutineScope,
     private val dictionary: ReaderDictionaryActions,
-    private val phrasePlayer: () -> PhraseAudioPlayer,
+    /** `null` in a reader without phrase audio (a video). */
+    private val phrasePlayer: (() -> PhraseAudioPlayer)?,
     private val bookDirectory: (UUID) -> File,
     private val source: () -> SelectionSource?,
     private val onMessage: (ReaderMessage) -> Unit,
@@ -83,7 +84,9 @@ class ReaderSelectionActions(
         }
 
     /** The speed of the phrase player (`PlaybackRateMenu` on the iOS sheet), shared with "Listen" on the dock. */
-    val phraseRate: Flow<PlaybackRate> = flow { emitAll(activePlayer().state.map { it.rate }) }
+    val phraseRate: Flow<PlaybackRate> = flow {
+        emitAll(activePlayer()?.state?.map { it.rate } ?: flowOf(PlaybackRate.NORMAL))
+    }
 
     private var lookupJob: Job? = null
     private var audioSource: PhraseAudioSource? = null
@@ -192,7 +195,7 @@ class ReaderSelectionActions(
     /** Play the selection's audio, or the whole sentence around it ("Listen" and "Sentence" on the dock). */
     fun listen(sentence: Boolean = false) {
         val audio = audioSource(sentence) ?: return
-        activePlayer().play(audio)
+        activePlayer()?.play(audio)
     }
 
     fun pause() {
@@ -202,7 +205,9 @@ class ReaderSelectionActions(
     /** "▶" on the sheet: the audio of what the sheet shows, the selection or its sentence. */
     fun listenExplanation() = listen(sentence = sheetUsesSentence)
 
-    fun setPhraseRate(rate: PlaybackRate) = activePlayer().playback.setRate(rate)
+    fun setPhraseRate(rate: PlaybackRate) {
+        activePlayer()?.playback?.setRate(rate)
+    }
 
     /** The preview of the sentence around the selection, for the "Ask about the sentence" sheet. */
     internal fun sentencePreview(sentence: ReaderSentenceTranslation): SelectionTranslationPreview? {
@@ -234,17 +239,17 @@ class ReaderSelectionActions(
         }
     }
 
-    private fun activePlayer(): PhraseAudioPlayer = player ?: phrasePlayer().also { player = it }
+    private fun activePlayer(): PhraseAudioPlayer? = player ?: phrasePlayer?.invoke()?.also { player = it }
 
     private fun audioSource(sentence: Boolean): PhraseAudioSource? =
         if (sentence) sentenceSource ?: audioSource else audioSource
 
     private fun audioState(resolved: PhraseAudioSource?) = flow {
-        if (resolved == null) {
+        val active = if (resolved == null) null else activePlayer()
+        if (resolved == null || active == null) {
             emit(null)
             return@flow
         }
-        val active = activePlayer()
         combine(active.state, active.openedIdentity) { state, opened ->
             DockAudioState(isPlaying = opened == resolved.identity && state.wantsToPlay)
         }.collect { emit(it) }

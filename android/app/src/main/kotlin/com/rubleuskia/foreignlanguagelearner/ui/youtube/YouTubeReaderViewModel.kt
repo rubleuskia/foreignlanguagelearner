@@ -63,7 +63,7 @@ class YouTubeReaderViewModel @Inject constructor(
     val selection = ReaderSelectionActions(
         scope = viewModelScope,
         dictionary = dictionary,
-        phrasePlayer = { error("The YouTube reader has no phrase audio") },
+        phrasePlayer = null,
         bookDirectory = { services.entry.libraryPaths().bookDirectory(it) },
         source = { content.value?.let { SelectionSource(it.item, it.document, track = null, timed = false) } },
         onMessage = { mutableMessage.value = it },

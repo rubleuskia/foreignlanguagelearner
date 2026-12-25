@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -88,6 +89,7 @@ class ReaderViewModel @Inject constructor(
     private val document = MutableStateFlow<TranscriptDocument?>(null)
     private val textIndex = MutableStateFlow<Pair<String, VocabularyTextIndex>?>(null)
     private val persistScope = CoroutineScope(SupervisorJob() + environment.io)
+    private var onScreen = false
     private var currentItem: LearningItemEntity? = null
     private var openedRevision: String? = null
     private var transcriptKey: String? = null
@@ -244,9 +246,7 @@ class ReaderViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            controller.state.map { it.isPlaying }.distinctUntilChanged().collect { playing ->
-                if (playing) activity.startListening(itemID) else activity.startReading(itemID)
-            }
+            controller.state.map { it.isPlaying }.distinctUntilChanged().drop(1).collect { countTime(playing = it) }
         }
         viewModelScope.launch {
             // Vocabulary readiness can arrive after the page was laid out (`onChange(of: vocabulary.revision)`).
@@ -537,13 +537,24 @@ class ReaderViewModel @Inject constructor(
 
     // Lifecycle.
 
-    fun onStart() = activity.startReading(itemID)
+    fun onStart() {
+        onScreen = true
+        countTime(controller.isPlaying)
+    }
 
     /** The screen left the foreground: positions and the reading offset are written now. */
     fun onStop() {
+        onScreen = false
         controller.save()
         flushReadingOffset()
-        activity.stop()
+        countTime(controller.isPlaying)
+    }
+
+    /** "Time with the book" is the open reader and the audio, which goes on with the screen off. */
+    private fun countTime(playing: Boolean) = when {
+        playing -> activity.startListening(itemID)
+        onScreen -> activity.startReading(itemID)
+        else -> activity.stop()
     }
 
     public override fun onCleared() {

@@ -94,6 +94,7 @@ struct DictionaryEntryPage: View {
             playback.close()
             openedAudioIdentity = nil
             contextual.cancelCurrentRequest()
+            coordinator.forgetFailedReplacement(entry.id)
             if !entry.hasTranslation, entry.translationStatus == .pending {
                 coordinator.enqueue(entry, context: context)
             }
@@ -208,6 +209,13 @@ struct DictionaryEntryPage: View {
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 CopyButton(value: value, label: "Copy translation", identifier: "dictionary.copy-translation")
             }
+            if let replacement = coordinator.replacements[entry.id] {
+                WholeWords(AppLanguage.text(explanation(of: replacement)))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("dictionary.replacement-status")
+            }
         } else {
             pendingTranslation.padding(.top, 10)
         }
@@ -216,7 +224,7 @@ struct DictionaryEntryPage: View {
     private var pendingTranslation: some View {
         VStack(alignment: .leading, spacing: 10) {
             TranslationStatusLabel(entry: entry)
-            WholeWords(AppLanguage.text(pendingExplanation))
+            WholeWords(AppLanguage.text(explanation(of: entry.translationStatus)))
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -257,8 +265,8 @@ struct DictionaryEntryPage: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.divider))
     }
 
-    private var pendingExplanation: String {
-        switch entry.translationStatus {
+    private func explanation(of status: TranslationStatus) -> String {
+        switch status {
         case .translating: "Translating now — this may take a moment."
         case .needsDownload: "Download the language in Settings → Translate, or enter your own translation."
         case .failed: "The automatic translation did not work. Try again or enter your own."

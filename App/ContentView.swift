@@ -54,6 +54,8 @@ struct ContentView: View {
             catch { errorMessage = error.interfaceText }
             #endif
             await translationCoordinator.recover(context: context)
+            // The account changed while the device answered: the store of this library is closed.
+            guard !Task.isCancelled else { return }
             do {
                 try LibraryRecoveryService.recover(context: context)
                 await vocabulary.start(context: context)

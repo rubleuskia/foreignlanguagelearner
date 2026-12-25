@@ -80,6 +80,96 @@ import XCTest
         }
     }
 
+    /// R5-LIVE-01: the account changes while the device still answers. A phrase of the closed store must not be read again.
+    func testAProfileClosedWhileTheDeviceAnswersIsLeftAlone() async throws {
+        let entries = (0..<3).map { add("zamek \($0)", .needsDownload) }
+        try context.save()
+        let gate = AsyncStream<Void>.makeStream(), asked = expectation(description: "asked")
+        let coordinator = DictionaryTranslationCoordinator(availability: { _, _ in
+            asked.fulfill()
+            for await _ in gate.stream { break }
+            return .installed
+        })
+        let recovery = Task { await coordinator.recover(context: context) }
+        await fulfillment(of: [asked], timeout: 5)
+        coordinator.close()
+        gate.continuation.yield()
+        await recovery.value
+        XCTAssertEqual(entries.map(\.translationStatus), Array(repeating: .needsDownload, count: 3))
+        XCTAssertNil(coordinator.currentJob)
+        coordinator.enqueue(entries[0], context: context)
+        XCTAssertNil(coordinator.currentJob, "nothing starts after the profile is closed")
+    }
+
+    /// R5-IOS1-08: every save reaches the queries of all screens, so an answer that changes nothing is not saved.
+    func testAnAnswerThatChangesNothingIsNotSaved() async throws {
+        for index in 0..<3 { add("zamek \(index)", .unsupported) }
+        try context.save()
+        let saves = Counter()
+        let observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { _ in saves.add() }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        await DictionaryTranslationCoordinator(availability: { _, _ in .unsupported }).recover(context: context)
+        XCTAssertEqual(saves.value, 0)
+        await DictionaryTranslationCoordinator(availability: { _, _ in .supported }).recover(context: context)
+        XCTAssertEqual(saves.value, 1, "all answers are written in one go")
+    }
+
+    func testOneLanguagePairIsAskedOnce() async throws {
+        for index in 0..<3 { add("zamek \(index)", .pending) }
+        add("castle", .pending, source: "en")
+        let asked = Counter()
+        await DictionaryTranslationCoordinator(availability: { _, _ in asked.add(); return .unsupported }).recover(context: context)
+        XCTAssertEqual(asked.value, 2)
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var value: Int { lock.withLock { count } }
+        func add() { lock.withLock { count += 1 } }
+    }
+
+    /// R5-IOS2-02: "Translate Again" keeps the translation, also the learner's own, until there is a new one.
+    func testTranslateAgainKeepsTheTranslationUntilThereIsANewOne() async throws {
+        for origin in [TranslationOrigin.manual, .imported, .apple] {
+            let entry = add("kot", .ready, translation: "мой кот")
+            entry.translationOrigin = origin
+            let coordinator = DictionaryTranslationCoordinator(availability: { _, _ in .unsupported })
+            try coordinator.force(entry, context: context)
+            XCTAssertEqual(coordinator.replacements[entry.id], .translating)
+            XCTAssertEqual(coordinator.currentJob?.replaces, true)
+            XCTAssertEqual(entry.translationText, "мой кот")
+            XCTAssertTrue(entry.isReviewEligible, "the phrase stays in practice")
+            coordinator.cancel(entry.id)
+            XCTAssertNil(coordinator.replacements[entry.id], "an edit ends the request")
+            context.delete(entry)
+        }
+    }
+
+    /// A phrase without a translation is asked for as before.
+    func testTranslateNowForAPhraseWithoutATranslation() throws {
+        let entry = add("kot", .pending)
+        let coordinator = DictionaryTranslationCoordinator(availability: { _, _ in .installed })
+        try coordinator.force(entry, context: context)
+        XCTAssertEqual(entry.translationStatus, .translating)
+        XCTAssertEqual(coordinator.currentJob?.replaces, false)
+        XCTAssertTrue(coordinator.replacements.isEmpty)
+    }
+
+    /// R5-IOS1-04: SwiftUI starts a translation only for a configuration unlike the last one, so each job needs its own.
+    func testEveryJobOfAPairHasAnotherConfiguration() async throws {
+        let entry = add("kot", .ready, translation: "кот")
+        let coordinator = DictionaryTranslationCoordinator(availability: { _, _ in .installed })
+        try coordinator.force(entry, context: context)
+        let first = try XCTUnwrap(coordinator.configuration)
+        try coordinator.force(entry, context: context)
+        for _ in 0..<1_000 where coordinator.currentJob?.revision != entry.translationRevision { await Task.yield() }
+        XCTAssertEqual(coordinator.currentJob?.revision, entry.translationRevision)
+        let second = try XCTUnwrap(coordinator.configuration)
+        XCTAssertEqual(second.source, first.source)
+        XCTAssertNotEqual(second, first)
+    }
+
     func testAnInstalledPackRetriesEveryPhraseOfItsPair() throws {
         let entries = all.map { add("zamek \($0.rawValue)", $0) }
         let regional = add("regional", .unsupported, source: "pl-PL"), english = add("castle", .unsupported, source: "en")

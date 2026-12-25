@@ -216,20 +216,72 @@ class DictionaryTranslationCoordinatorTest {
         }
     }
 
-    @Test fun forceDropsTranslationAndPutsEntryFirst() = runTest {
+    private fun translated(origin: TranslationOrigin) = TestEntries.entry("kot", item).copy(
+        translationText = "старый",
+        translationOriginRaw = origin.rawValue,
+        translationStatusRaw = TranslationStatus.READY.rawValue,
+    )
+
+    @Test fun forceReplacesATranslationWhenTheNewOneIsThere() = runTest {
         translator.install()
         database.learningItems().upsert(item)
-        val ready = TestEntries.entry("kot", item).copy(
-            translationText = "старый",
-            translationOriginRaw = TranslationOrigin.APPLE.rawValue,
-            translationStatusRaw = TranslationStatus.READY.rawValue,
-        )
-        database.dictionaryEntries().upsert(ready)
+        for (origin in listOf(TranslationOrigin.APPLE, TranslationOrigin.MANUAL, TranslationOrigin.IMPORTED)) {
+            val ready = translated(origin)
+            database.dictionaryEntries().upsert(ready)
+            val gate = CompletableDeferred<Unit>()
+            translator.gate = gate
+            val coordinator = coordinator()
+            coordinator.force(ready)
+            runCurrent()
+            val kept = database.dictionaryEntries().get(ready.id)!!
+            assertEquals("старый", kept.translationText)
+            assertEquals("The phrase stays in practice", TranslationStatus.READY, kept.translationStatus)
+            assertEquals(TranslationStatus.TRANSLATING, coordinator.replacements.value[ready.id])
+            gate.complete(Unit)
+            advanceUntilIdle()
+            val stored = database.dictionaryEntries().get(ready.id)!!
+            assertEquals("kot (ru)", stored.translationText)
+            assertEquals(TranslationOrigin.APPLE, stored.translationOrigin)
+            assertEquals(ready.translationRevision + 1, stored.translationRevision)
+            assertEquals(emptyMap<Any, Any>(), coordinator.replacements.value)
+        }
+    }
+
+    /** R5-IOS2-02: without a pack the old translation was gone and no new one could come. */
+    @Test fun forceKeepsTheTranslationWithoutANewOne() = runTest {
+        database.learningItems().upsert(item)
+        val entry = translated(TranslationOrigin.MANUAL)
+        database.dictionaryEntries().upsert(entry)
+        val ready = database.dictionaryEntries().get(entry.id)!!
         val coordinator = coordinator()
         coordinator.force(ready)
         advanceUntilIdle()
-        val stored = database.dictionaryEntries().get(ready.id)!!
-        assertEquals("kot (ru)", stored.translationText)
-        assertEquals(ready.translationRevision + 1, stored.translationRevision)
+        val kept = ready.copy(translationRevision = ready.translationRevision + 1)
+        assertEquals(kept, database.dictionaryEntries().get(ready.id))
+        assertEquals(TranslationStatus.NEEDS_DOWNLOAD, coordinator.replacements.value[ready.id])
+
+        // The pack arrives: the learner asked for a new translation, so this entry gets one too.
+        translator.install()
+        coordinator.languagePackInstalled("pl", "ru")
+        advanceUntilIdle()
+        assertEquals("kot (ru)", database.dictionaryEntries().get(ready.id)?.translationText)
+    }
+
+    @Test fun theReasonOfAFailedReplacementIsForgottenOnTheNextVisitAndAfterAnEdit() = runTest {
+        database.learningItems().upsert(item)
+        val ready = translated(TranslationOrigin.MANUAL)
+        database.dictionaryEntries().upsert(ready)
+        val coordinator = coordinator()
+        val ways = listOf<suspend () -> Unit>(
+            { coordinator.forgetFailedReplacement(ready.id) },
+            { coordinator.cancel(ready.id) },
+        )
+        for (forget in ways) {
+            coordinator.force(database.dictionaryEntries().get(ready.id)!!)
+            advanceUntilIdle()
+            assertEquals(setOf(ready.id), coordinator.replacements.value.keys)
+            forget()
+            assertEquals(emptyMap<Any, Any>(), coordinator.replacements.value)
+        }
     }
 }

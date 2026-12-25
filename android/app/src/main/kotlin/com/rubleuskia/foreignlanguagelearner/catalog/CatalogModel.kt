@@ -87,6 +87,7 @@ class CatalogModel(
     private val directory: File,
     private val scope: CoroutineScope,
     private val catalogAccess: suspend () -> Boolean,
+    private val keeper: DownloadKeeper,
     private val now: () -> Instant = { Instant.now() },
 ) : CatalogPolling {
     private val _state = MutableStateFlow(CatalogState())
@@ -284,6 +285,7 @@ class CatalogModel(
     /** Downloads the ready package or the aligned result and puts it into the library. */
     fun download(book: CatalogBook): Job = scope.launch {
         if (!claimDownload(book.id)) return@launch
+        keeper.begin()
         var file: File? = null
         try {
             val prepared = book.prepared
@@ -300,6 +302,7 @@ class CatalogModel(
             fail(error)
         } finally {
             file?.delete()
+            keeper.end()
             _state.update { it.copy(downloading = it.downloading - book.id) }
             automatic.update { it - book.id }
         }

@@ -42,6 +42,7 @@ class BuiltinDownloads(
     private val scope: CoroutineScope,
     private val fetch: suspend (LibraryBook, BookDownloadService.Progress) -> File,
     private val add: suspend (File, LibraryBook) -> LearningItemEntity,
+    private val keeper: DownloadKeeper,
 ) {
     private val _state = MutableStateFlow(BuiltinDownloadState())
     val state: StateFlow<BuiltinDownloadState> = _state.asStateFlow()
@@ -61,6 +62,7 @@ class BuiltinDownloads(
         if (busy) return
         _state.value = BuiltinDownloadState(selected = book.id, progress = DownloadProgress(0, book.bytes))
         job = scope.launch {
+            keeper.begin()
             var file: File? = null
             try {
                 file = fetch(book) { received, total ->
@@ -74,6 +76,7 @@ class BuiltinDownloads(
                 _state.update { it.copy(error = failure.localizableMessage) }
             } finally {
                 file?.delete()
+                keeper.end()
             }
         }.also { job ->
             // Not in the coroutine: one cancelled before its first line never gets to a `finally`.

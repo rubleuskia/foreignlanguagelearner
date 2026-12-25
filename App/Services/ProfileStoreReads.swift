@@ -11,7 +11,8 @@ enum ProfileStoreReads {
     }
     private static var running: [UUID: Work] = [:]
 
-    /// Runs `read` on a context of its own. Cancelling the caller cancels the read.
+    /// Runs `read` on a context of its own. Cancelling the caller cancels the read, and a caller cancelled when the read
+    /// had already ended gets no answer either: its screens and maybe its store are gone.
     static func run<Value: Sendable>(_ container: ModelContainer, priority: TaskPriority? = nil,
                                      _ read: @escaping @Sendable (ModelContext) throws -> Value) async throws -> Value {
         let task = Task.detached(priority: priority) {
@@ -22,7 +23,9 @@ enum ProfileStoreReads {
         let id = UUID()
         running[id] = Work(cancel: { task.cancel() }, finished: { _ = await task.result })
         defer { running[id] = nil }
-        return try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+        let value = try await withTaskCancellationHandler(operation: { try await task.value }, onCancel: { task.cancel() })
+        try Task.checkCancellation()
+        return value
     }
 
     /// Cancels every running read and returns when all of them have ended.

@@ -18,6 +18,7 @@ import com.rubleuskia.foreignlanguagelearner.catalog.BookActivity
 import com.rubleuskia.foreignlanguagelearner.catalog.BuiltinDownloads
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.Gate
+import com.rubleuskia.foreignlanguagelearner.catalog.RecordingKeeper
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
@@ -71,6 +72,7 @@ class BuiltinDownloadTest {
     private val book = LibraryBook("antek", "Antek", "pl", 100, "a")
     private val fetching = Gate()
     private val adding = Gate()
+    private val keeper = RecordingKeeper()
     private var failure: Exception? = null
     private var dispatcher: CoroutineDispatcher = Dispatchers.IO
     private val profile by lazy { MemoryProfile(folder.newFolder("profile")) }
@@ -96,6 +98,7 @@ class BuiltinDownloadTest {
                     builtinLibraryID = added.id,
                 ).also { profile.database().learningItems().upsert(it) }
             },
+            keeper = keeper,
         )
     }
 
@@ -226,8 +229,10 @@ class BuiltinDownloadTest {
         screen.download(book)
         fetching.waitUntilEntered()
         assertTrue(downloads.busy)
+        assertEquals("The app is kept running with the screen off", 1, keeper.active)
         screen.cancelDownload()
         awaitIdle()
+        assertEquals(0, keeper.active)
         assertNull(downloads.state.value.error)
         assertTrue(profile.database().learningItems().all().isEmpty())
 
@@ -236,8 +241,10 @@ class BuiltinDownloadTest {
         adding.waitUntilEntered()
         screen.cancelDownload()
         assertTrue(downloads.busy)
+        assertEquals(1, keeper.active)
         adding.release()
         awaitIdle()
+        assertEquals(0, keeper.active)
         assertEquals(1, profile.database().learningItems().all().size)
     }
 
