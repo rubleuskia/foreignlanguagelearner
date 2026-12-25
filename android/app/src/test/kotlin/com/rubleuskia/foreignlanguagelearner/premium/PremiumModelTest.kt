@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.premium
 
 import android.app.Activity
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
@@ -20,6 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.UnknownHostException
 import java.util.UUID
 
 /** Buying Premium with a stand-in Google Play and backend (`PremiumModelTests` on iOS). */
@@ -99,6 +101,45 @@ class PremiumModelTest {
         backend.unreachable = null
         backend.signedIn = false
         assertEquals(LibraryLimit.SIGN_IN_REQUIRED, gate.alignmentObstacle())
+    }
+
+    /**
+     * "Keep this book for free": a catalog book that Premium added takes a free place with the request that adds a
+     * book from the catalog. It does not need Premium to be on sale, and a failure is the message of the page.
+     */
+    @Test fun keepingACatalogBookTakesAFreePlaceAndAFailureIsTold() = check { model ->
+        backend.onSale = false
+        backend.catalogPlaces = 1
+        model.load()
+        assertTrue(model.state.value.hasFreeCatalogPlace)
+
+        backend.unreachable = UnknownHostException("offline")
+        model.keepCatalogBookNow("lalka")
+        assertEquals(emptyList<String>(), backend.kept)
+        assertEquals(
+            PremiumMessage.Failure(LocalizableMessage("No network connection. Check the connection and try again.")),
+            model.message,
+        )
+        assertFalse(model.state.value.busy)
+
+        backend.unreachable = null
+        model.keepCatalogBookNow("lalka")
+        assertEquals(listOf("lalka"), backend.kept)
+        assertNull(model.message)
+        assertEquals(listOf("lalka"), model.state.value.allowance?.freeCatalogBooks)
+        assertFalse(model.state.value.hasFreeCatalogPlace)
+
+        // The places ran out on another device meanwhile.
+        model.keepCatalogBookNow("faraon")
+        assertEquals(
+            PremiumMessage.Failure(LocalizableMessage(LibraryLimit.CATALOG_BOOKS.userMessage)),
+            model.message,
+        )
+        assertEquals(listOf("lalka"), backend.kept)
+        // With Premium there is nothing to keep.
+        backend.premium = true
+        model.load()
+        assertFalse(model.state.value.hasFreeCatalogPlace)
     }
 
     /** LIVE-06: until the backend answers, not until the prices load; a failure and a guest wait for nothing. */

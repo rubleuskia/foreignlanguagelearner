@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.BuildConfig
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationOrigin
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -40,6 +41,14 @@ object UiTestFixtures {
 
     /** `--premium-fixture`: the same account with a stand-in Google Play that sells Premium. */
     const val PREMIUM = "premium"
+
+    /**
+     * `--premium-ended-fixture`: with [BOOK_LIMIT] or [PREMIUM] and [PROGRESSIVE_BOOKS], Premium has ended and a book
+     * of the library is the catalog book [PREMIUM_ENDED_BOOK] that came with it: it holds no free place, so it stays
+     * closed until Premium is bought or the book takes a free place.
+     */
+    const val PREMIUM_ENDED = "premium-ended"
+    const val PREMIUM_ENDED_BOOK = "lalka"
 
     /** `--onboarding-fixture`: tips and the tour are allowed and start afresh. Without it UI tests see no tips. */
     const val ONBOARDING = "onboarding"
@@ -104,6 +113,7 @@ object UiTestFixtures {
             entry.settings().resetOnboarding()
             entry.settings().setOnboardingEnabled(true)
         }
+        if (PREMIUM_ENDED in active) seedEndedPremium(entry)
         if (BUILTIN_LIBRARY in active) {
             database.learningItems().all().firstOrNull()?.let {
                 database.learningItems().setBuiltinLibraryID(
@@ -154,6 +164,28 @@ object UiTestFixtures {
             )
             database.learningItems().upsert(item)
         }
+    }
+
+    /**
+     * A book with text, the last by its title ("Text example" of [PROGRESSIVE_BOOKS]), becomes the catalog book that
+     * came with Premium, as `PremiumUIFixture.seed` does on iOS. The learner was reading it, so "Continue reading"
+     * offers it. The backend last said that the account has no Premium.
+     */
+    private suspend fun seedEndedPremium(entry: ProfileEntryPoint) {
+        val items = entry.database().learningItems()
+        val book = items.all().filter { it.hasText }.maxByOrNull { it.title } ?: return
+        items.upsert(book.copy(builtinLibraryID = PREMIUM_ENDED_BOOK, lastPlayedAt = Instant.now()))
+        val now = Instant.now().epochSecond
+        val free = builtinBooks.map { it.id } - PREMIUM_ENDED_BOOK
+        entry.settings().setPremiumSnapshot(
+            PremiumSnapshot(premium = false, freeCatalogBooks = free, checkedAt = now, clock = now),
+        )
+    }
+
+    /** Ends a UI-test launch: for the JVM tests of the fixtures, which share their process with other tests. */
+    internal fun end() {
+        uiTesting = false
+        active = emptySet()
     }
 
     /** Two phrases of one book: "dzień dobry" on study, "do widzenia" learnt (`seedLearningUXFixtureIfNeeded`). */

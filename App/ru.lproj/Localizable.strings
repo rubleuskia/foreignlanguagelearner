@@ -1086,7 +1086,7 @@
 "3 catalog books and 3 own books, for all time. Books you delete still count." = "3 книги из каталога и 3 личные книги за всё время. Удалённые книги тоже считаются.";
 "The reader, dictionary, practice and on-device translation have no limits." = "Чтение, словарь, повторение и перевод на устройстве не ограничены.";
 "Free" = "Бесплатно";
-"Premium is not on sale yet. Books already in your library stay available." = "Premium пока не продаётся. Книги, которые уже есть в библиотеке, остаются доступны.";
+"Premium is not on sale yet." = "Premium пока не продаётся.";
 "Premium and free books" = "Premium и бесплатные книги";
 "This subscription was bought for another account. Sign in with that account to use it." = "Эта подписка куплена для другого аккаунта. Войдите в него, чтобы ею пользоваться.";
 "The App Store did not confirm this purchase." = "App Store не подтвердил эту покупку.";
@@ -1109,6 +1109,11 @@
 "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file." = "Текст: TXT в UTF-8 до 10 МБ. Аудио: один файл MP3, M4A или WAV.";
 "You have used all synchronization hours for this month. New hours start on the 1st." = "Часы синхронизации на этот месяц закончились. Новые появятся 1-го числа.";
 "Synchronizing your own audio and text is part of Premium." = "Синхронизация своего аудио и текста входит в Premium.";
+"This catalog book was added with Premium. Renew Premium to keep reading." = "Эта книга из каталога добавлена по Premium. Продлите Premium, чтобы читать дальше.";
+"Connect to the internet to check your Premium." = "Подключитесь к интернету, чтобы проверить Premium.";
+"Keep this book for free" = "Оставить эту книгу бесплатно";
+"Needs Premium" = "Нужен Premium";
+"Your reading progress and words are kept." = "Прогресс чтения и слова сохранены.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "Эта книга длиннее, чем осталось часов синхронизации в этом месяце. Новые появятся 1-го числа.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "Переводы с контекстом на этот месяц закончились. Новые появятся 1-го числа.";
 "5000 contextual translations, explanations and questions a month." = "5000 переводов с контекстом, объяснений и вопросов в месяц.";

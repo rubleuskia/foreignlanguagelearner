@@ -31,6 +31,7 @@ superseded_by: <file name>     # optional
 ## Index (newest first)
 
 - 2026-12-26 — [Own audio that is a catalog book is recognized by its files](decisions/2026-12-26-own-audio-that-is-a-catalog-book-is-recognized-by-its-files.md)
+- 2026-12-25 — [Catalog books added with Premium close when Premium ends, also offline](decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md)
 - 2026-12-25 — [Own files are aligned only with Premium, and downloads have a daily budget](decisions/2026-12-25-own-files-are-aligned-only-with-premium-and-downloads-have-a-daily-budget.md)
 - 2026-12-25 — [A guest gets three free books whose rights are clear: Alicja, Robinson Crusoe, Katarynka](decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md)
 - 2026-12-25 — [Settings is the fifth tab, and the bar of the library has the plus only](decisions/2026-12-25-settings-is-a-tab-and-the-library-bar-has-the-plus-only.md)

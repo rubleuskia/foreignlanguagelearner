@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.playback.book
 
 import android.net.Uri
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import java.util.UUID
 
 /** The part of a library item the book controller plays: the counterpart of `LearningItem` for `open(item:)`. */
@@ -16,6 +17,19 @@ data class BookPlaybackItem(
 /** Where a track's media file lives; the app binds it to the profile's `Library/<id>/` folder. */
 fun interface BookMediaLocator {
     fun mediaUri(itemID: UUID, filename: String): Uri
+}
+
+/**
+ * Whether the audio of a book may be loaded and started from outside its screen. The app closes catalog books that
+ * were added with Premium once it has ended; the default leaves every book open.
+ */
+fun interface BookPlaybackAccess {
+    /** Why the audio of the book stays closed, as the message the player shows; null when it may play. */
+    fun refusal(itemID: UUID): LocalizableMessage?
+
+    companion object {
+        val OPEN = BookPlaybackAccess { null }
+    }
 }
 
 /**

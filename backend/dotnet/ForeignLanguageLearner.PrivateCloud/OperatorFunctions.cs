@@ -98,6 +98,8 @@ internal static class OperatorFunctions
                 {
                     Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil,
                     CatalogBooks = await allowances.Status(access.TrialKey, BookShelf.Catalog, cancellation),
+                    FreeCatalogBooks = [.. (await allowances.Held(access.TrialKey, BookShelf.Catalog, cancellation)).Union(FreeBooks())
+                        .Order(StringComparer.Ordinal)],
                     PersonalBooks = await allowances.Status(access.TrialKey, BookShelf.Personal, cancellation),
                     ModelRequests = await repository.Status(ModelRequests(premiumUntil is not null), cancellation),
                     Purchases = PremiumSales.AppStoreOffer(access.TrialKey), GooglePurchases = PremiumSales.GooglePlayOffer(access.TrialKey),

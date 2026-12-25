@@ -38,9 +38,13 @@ enum ProfileStorage {
         case library = "Library", resourceJournals = "ResourceJournals", importStaging = "ImportStaging"
         case importJournals = "ImportJournals", libraryTrash = "LibraryTrash", deleteJournals = "DeleteJournals"
         case defaults = "ProfileDefaults.plist"
+        /// What the backend last said about the account's Premium (`PremiumSnapshot`). Written only while the account is open, so
+        /// a profile that has it has a store too; the guest has none.
+        case premium = "PremiumSnapshot.json"
         /// Disposable projection rebuilt from the store; deleted instead of moved.
         case vocabularyIndex = "VocabularyIndex"
         var isDerived: Bool { self == .vocabularyIndex }
+        var isFile: Bool { self == .defaults || self == .premium || rawValue.hasPrefix("default.store") }
     }
     /// Profile-owned derived caches under the profile's Caches root; always deleted, never moved.
     enum CacheItem: String, CaseIterable, Sendable {
@@ -71,7 +75,7 @@ enum ProfileStorage {
     }
 
     static func url(_ item: Item, profile: String = currentID, roots: Roots = .system) -> URL {
-        roots.applicationSupport(for: profile).appending(path: item.rawValue, directoryHint: item == .defaults || item.rawValue.hasPrefix("default.store") ? .notDirectory : .isDirectory)
+        roots.applicationSupport(for: profile).appending(path: item.rawValue, directoryHint: item.isFile ? .notDirectory : .isDirectory)
     }
     static func url(_ item: CacheItem, profile: String = currentID, roots: Roots = .system) -> URL {
         roots.caches(for: profile).appending(path: item.rawValue, directoryHint: .isDirectory)

@@ -8,6 +8,9 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
     let premiumExpiresAt: Int?
     let catalogBooks: Shelf
     let personalBooks: Shelf
+    /// The catalog books the person keeps without Premium: those with a free place and those free for everyone. Always in
+    /// the answer; the default only spares the stubs.
+    var freeCatalogBooks: [String] = []
     /// Contextual translations, word explanations and questions together.
     var modelRequests: Shelf? = nil
     /// Absent while Premium is not on sale.
@@ -21,13 +24,15 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
     }
     enum CodingKeys: String, CodingKey {
         case premium, premiumExpiresAt = "premium_expires_at", catalogBooks = "catalog_books", personalBooks = "personal_books",
-             modelRequests = "model_requests", purchases
+             freeCatalogBooks = "free_catalog_books", modelRequests = "model_requests", purchases
     }
 }
 
-/// Why a book cannot be added. The limits screen explains each case and offers the next step.
+/// Why a book cannot be added or opened. The limits screen explains each case and offers the next step.
 enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
     case signInRequired, catalogBooks, personalBooks, premiumRequired, alignmentHours, modelRequests
+    /// A catalog book of the library that came with Premium: Premium has ended, or the app could not ask about it for too long.
+    case premiumEnded, premiumCheckNeeded
     var id: Self { self }
     init?(code: String) {
         switch code {
@@ -46,6 +51,8 @@ enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
         case .premiumRequired: "Synchronizing your own audio and text is part of Premium."
         case .alignmentHours: "You have used all synchronization hours for this month. New hours start on the 1st."
         case .modelRequests: ContextAnalysisError.trialExhausted.userMessage
+        case .premiumEnded: "This catalog book was added with Premium. Renew Premium to keep reading."
+        case .premiumCheckNeeded: "Connect to the internet to check your Premium."
         }
         return AppLanguage.text(message)
     }
@@ -58,13 +65,17 @@ extension CloudAlignmentService {
 
     /// `nil` for operators, who have no limits.
     func libraryAllowance() async throws -> LibraryAllowance? {
+        let owner = await CatalogBookLock.shared.owner()
         let profile: Profile = try await request("v1/me")
+        await CatalogBookLock.shared.record(profile.library, for: owner)
         return profile.library
     }
     /// Reports a purchase signed by the App Store. Repeating it is harmless.
     func activatePurchase(_ signed: String) async throws -> LibraryAllowance {
+        let owner = await CatalogBookLock.shared.owner()
         let body = try JSONEncoder().encode(["signed_transaction": signed])
         let result: Activated = try await request("v1/purchases/apple", method: "POST", body: body)
+        await CatalogBookLock.shared.record(result.library, for: owner)
         return result.library
     }
     /// Takes a free place for an own book. Repeating the same `id` after a failed import costs nothing.

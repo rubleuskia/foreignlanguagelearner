@@ -232,6 +232,7 @@
     <string name="conflicting_dictionary_identity">Другая запись словаря с тем же идентификатором: %1$s</string>
     <string name="conflicting_local_translations_and_entry_identities_will_be">Конфликтующие переводы и записи останутся без изменений.</string>
     <string name="conflicts_kept_local">Локальные конфликты сохранены</string>
+    <string name="connect_to_the_internet_to_check_your_premium">Подключитесь к интернету, чтобы проверить Premium.</string>
     <string name="consistency">Регулярность</string>
     <string name="content_words_are_explained_in_context_common_function">Значимые слова объясняются в контексте; служебные слова пропущены в разборе. Полный перевод включает всю фразу. Ручные и импортированные переводы сохраняются.</string>
     <string name="context_analysis_failed_for_an_unknown_reason">Не удалось проанализировать контекст по неизвестной причине.</string>
@@ -510,6 +511,7 @@
     <string name="invalid_word_timing_in_track">Неверный тайминг слова в дорожке %1$s.</string>
     <string name="its_learning_progress_is_deleted_too">Прогресс изучения тоже удалится.</string>
     <string name="keep_learning">Продолжить обучение</string>
+    <string name="keep_this_book_for_free">Оставить эту книгу бесплатно</string>
     <string name="keep_with_guest">Оставить гостю</string>
     <string name="language_01844f8d">Язык: %1$s</string>
     <string name="language_89b86ab0">Язык</string>
@@ -607,6 +609,7 @@
     <string name="n_3_your_own_translation">3. Свой перевод</string>
     <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 переводов с контекстом, объяснений и вопросов в месяц.</string>
     <string name="n_5_more_phrases">Ещё 5 фраз</string>
+    <string name="needs_premium">Нужен Premium</string>
     <string name="new__6403f2b7">Новые</string>
     <string name="new__c2a6b03f">новая</string>
     <string name="new_alignment">Новая синхронизация</string>
@@ -753,7 +756,7 @@
     <string name="preferred_meaning">Основное значение</string>
     <string name="premium_and_free_books">Premium и бесплатные книги</string>
     <string name="premium_is_active">Premium активен</string>
-    <string name="premium_is_not_on_sale_yet_books_already_in_your_library">Premium пока не продаётся. Книги, которые уже есть в библиотеке, остаются доступны.</string>
+    <string name="premium_is_not_on_sale_yet">Premium пока не продаётся.</string>
     <string name="prepared_zip_1f_mb">Готовый ZIP: %1$.1f МБ</string>
     <string name="preparing_audio_and_text">Подготовка аудио и текста</string>
     <string name="preparing_files">Подготовка файлов…</string>
@@ -1096,6 +1099,7 @@
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">Эта книга ещё не готова. Обновите каталог и выберите другую.</string>
     <string name="this_book_is_too_large_to_import">Книга слишком большая для импорта.</string>
     <string name="this_book_or_chapter_is_no_longer_available">Эта книга или глава больше недоступна.</string>
+    <string name="this_catalog_book_was_added_with_premium_renew_premium_to">Эта книга из каталога добавлена по Premium. Продлите Premium, чтобы читать дальше.</string>
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">Локальный черновик будет очищен. Отправленные задачи останутся в списке.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">Срок хранения облачного результата истёк. Чтобы создать новый запрос, выберите текст заново.</string>
     <string name="this_device_keeps_your_books_dictionary_and_reading_history">Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию в разделе «Настройки → Резервная копия библиотеки», чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.</string>
@@ -1267,6 +1271,7 @@
     <string name="your_own_translation">Свой перевод</string>
     <string name="your_personal_dictionary">Ваш личный словарь</string>
     <string name="your_question_about_this_sentence">Свой вопрос об этом предложении</string>
+    <string name="your_reading_progress_and_words_are_kept">Прогресс чтения и слова сохранены.</string>
     <string name="your_synchronized_books">Ваши синхронные книги</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">Действия с YouTube</string>

@@ -3,12 +3,15 @@ package com.rubleuskia.foreignlanguagelearner.ui.library
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -159,9 +162,11 @@ class LibraryShelfTest {
     private fun Row(
         item: LearningItemEntity,
         vocabulary: ReadingVocabularyState = ReadingVocabularyState(),
+        locked: Boolean = false,
     ) = BookRow(
         item = item,
         directory = File("missing"),
+        locked = locked,
         phraseCount = 0,
         vocabulary = vocabulary,
         onOpen = {},
@@ -170,6 +175,26 @@ class LibraryShelfTest {
         onUpdate = {},
         onFiles = {},
     )
+
+    /** A catalog book that needs Premium again stays on the shelf, marked: it still opens its page. */
+    @Test
+    fun aBookThatNeedsPremiumCarriesALockOnItsCover() {
+        val closed = book("Lalka")
+        val open = book("Faraon")
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                Column {
+                    Row(closed, locked = true)
+                    Row(open)
+                }
+            }
+        }
+        compose.onNodeWithTag("library.locked.${closed.id}", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("library.locked.${open.id}", useUnmergedTree = true).assertDoesNotExist()
+        // Read with the row, which is one element for a screen reader.
+        compose.onNodeWithContentDescription("Wymaga Premium", substring = true).assertExists()
+        compose.onNodeWithTag("library.book.${closed.id}").assertHasClickAction()
+    }
 
     @Test
     fun aCapturedVideoCarriesTheYouTubeLabelAndATextBookDoesNot() {

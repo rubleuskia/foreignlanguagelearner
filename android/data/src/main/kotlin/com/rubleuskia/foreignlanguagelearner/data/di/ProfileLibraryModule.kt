@@ -16,6 +16,7 @@ import com.rubleuskia.foreignlanguagelearner.data.library.LibraryFileTransaction
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
 import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
+import com.rubleuskia.foreignlanguagelearner.data.premium.CatalogBookLocks
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
@@ -106,6 +107,14 @@ object ProfileLibraryModule {
         paths: LibraryPaths,
         transactions: LibraryFileTransactionService,
     ): LibraryRepository = LibraryRepository(database, paths, transactions)
+
+    @Provides
+    @ProfileScoped
+    fun catalogBookLocks(
+        repository: LibraryRepository,
+        settings: ProfileSettings,
+        scope: CoroutineScope,
+    ): CatalogBookLocks = CatalogBookLocks(repository.observeItems(), settings.premiumSnapshot, scope)
 
     @Provides
     @ProfileScoped

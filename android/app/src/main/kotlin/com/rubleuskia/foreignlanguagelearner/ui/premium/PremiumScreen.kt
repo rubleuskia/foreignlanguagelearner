@@ -47,10 +47,15 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /**
  * Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription
- * (`PremiumView` on iOS). [limit] is set when a limit stopped the learner.
+ * (`PremiumView` on iOS). [limit] is set when a limit stopped the learner; [catalogBook] is the catalog id of the book
+ * that did not open because Premium has ended.
  */
 @Composable
-fun PremiumScreen(limit: LibraryLimit? = null, viewModel: PremiumViewModel = hiltViewModel()) {
+fun PremiumScreen(
+    limit: LibraryLimit? = null,
+    catalogBook: String? = null,
+    viewModel: PremiumViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
@@ -66,6 +71,7 @@ fun PremiumScreen(limit: LibraryLimit? = null, viewModel: PremiumViewModel = hil
             restore = viewModel::restore,
             retry = viewModel::retry,
             manage = { uriHandler.openUri(manageSubscriptionUrl(it, packageName)) },
+            keepBook = catalogBook?.let { id -> { viewModel.keepCatalogBook(id) } },
         ),
         signIn = {
             if (account.profile.isGuest) {
@@ -103,6 +109,7 @@ fun PremiumContent(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("premium.limit"),
             )
+            if (limit.closesBook) ClosedBookSection(state, limit, actions)
         }
         if (!state.signedIn) signIn()
         val allowance = state.allowance
@@ -120,6 +127,21 @@ fun PremiumContent(
             Text(stringResource(R.string.n_100_contextual_translations_explanations_and_questions_for))
             Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
             Text(stringResource(R.string.the_reader_dictionary_practice_and_on_device_translation))
+        }
+    }
+}
+
+/** Under the reason a catalog book did not open: nothing is lost, and a free place keeps the book without Premium. */
+@Composable
+private fun ClosedBookSection(state: PremiumState, limit: LibraryLimit, actions: PremiumActions) {
+    Text(
+        stringResource(R.string.your_reading_progress_and_words_are_kept),
+        modifier = Modifier.testTag("premium.kept"),
+    )
+    val keep = actions.keepBook
+    if (keep != null && limit == LibraryLimit.PREMIUM_ENDED && state.hasFreeCatalogPlace) {
+        OutlinedButton(onClick = keep, enabled = !state.busy, modifier = Modifier.testTag("premium.keep")) {
+            Text(stringResource(R.string.keep_this_book_for_free))
         }
     }
 }
@@ -195,7 +217,7 @@ private fun OfferSection(state: PremiumState, actions: PremiumActions) {
         if (offered) {
             Footnote(R.string.android_subscription_renewal)
         } else if (state.allowance != null && !state.premium) {
-            Footnote(R.string.premium_is_not_on_sale_yet_books_already_in_your_library)
+            Footnote(R.string.premium_is_not_on_sale_yet)
         }
     }
 }

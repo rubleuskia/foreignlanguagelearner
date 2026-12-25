@@ -228,6 +228,8 @@ extension Error {
             pending[book.id] = .init(book: book, job: job)
             try save()
             automatic.insert(book.id)
+            // The download goes on without this page, and the library must not show the new book as closed.
+            Task { await CatalogBookLock.shared.placeTaken() }
         } catch where error.isCancellation {
         } catch let limit as LibraryLimit { self.limit = limit
         } catch { self.error = error.interfaceText }

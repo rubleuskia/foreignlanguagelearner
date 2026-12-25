@@ -5,6 +5,9 @@ import SwiftUI
 struct PremiumView: View {
     /// Set when the learner was stopped by a limit.
     var limit: LibraryLimit? = nil
+    /// The catalog id of the book that stayed closed (`LibraryLimit.premiumEnded`).
+    var book: String? = nil
+    @Environment(\.dismiss) private var dismiss
     @State private var account = AccountModel.shared
     @State private var model = PremiumModel.shared
     @State private var managesSubscription = false
@@ -12,7 +15,18 @@ struct PremiumView: View {
     var body: some View {
         Form { Group {
             if let limit, !model.premium {
-                Section { Text(limit.localizedDescription).accessibilityIdentifier("premium.limit") }
+                Section {
+                    Text(limit.localizedDescription).accessibilityIdentifier("premium.limit")
+                    if limit == .premiumEnded || limit == .premiumCheckNeeded {
+                        Text(AppLanguage.text("Your reading progress and words are kept."))
+                            .font(.footnote).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("premium.kept")
+                    }
+                    // A free place that is still there keeps the book: the page closes and the book opens.
+                    if limit == .premiumEnded, let book, (model.allowance?.catalogBooks.remaining ?? 0) > 0 {
+                        Button(AppLanguage.text("Keep this book for free")) { Task { if await model.keep(book) { dismiss() } } }
+                            .accessibilityIdentifier("premium.keep")
+                    }
+                }
             }
             if account.profile.isGuest, !model.signedIn { AccountSection() }
             if model.premium { activeSection } else if let allowance = model.allowance {
@@ -96,7 +110,7 @@ struct PremiumView: View {
         if model.onSale, !model.premium {
             Text(AppLanguage.text("The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings."))
         } else if model.allowance != nil, !model.premium {
-            Text(AppLanguage.text("Premium is not on sale yet. Books already in your library stay available."))
+            Text(AppLanguage.text("Premium is not on sale yet."))
         }
     }
 
@@ -159,11 +173,11 @@ extension View {
             .onChange(of: limit.wrappedValue) { _, value in if value == nil, PremiumModel.shared.premium { retry() } }
     }
 
-    /// Shows the limits screen when a limit stopped the learner.
-    func libraryLimitSheet(_ limit: Binding<LibraryLimit?>) -> some View {
+    /// Shows the limits screen when a limit stopped the learner. `book` is the catalog id of a book that stayed closed.
+    func libraryLimitSheet(_ limit: Binding<LibraryLimit?>, book: String? = nil) -> some View {
         sheet(item: limit) { value in
             NavigationStack {
-                PremiumView(limit: value)
+                PremiumView(limit: value, book: book)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(AppLanguage.text("Done")) { limit.wrappedValue = nil }.accessibilityIdentifier("premium.done")

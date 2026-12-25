@@ -66,6 +66,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.library.LibraryTopBarActions
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingGuideScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.ListeningPracticeScreen
+import com.rubleuskia.foreignlanguagelearner.ui.premium.BookGate
 import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumScreen
 import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
@@ -246,7 +247,8 @@ fun AppShell() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfileShell(navController: NavHostController) {
-    // Purchases the backend may have missed: at launch, after a change of account and on every return to the app.
+    // Purchases the backend may have missed and Premium that has ended since: at launch, after a change of account
+    // and on every return to the app.
     val premium: PremiumViewModel = hiltViewModel()
     LifecycleResumeEffect(premium) {
         premium.recover()
@@ -355,12 +357,16 @@ private fun ProfileShell(navController: NavHostController) {
                 composable<Route.Practice> { LearningSessionScreen(navController) }
                 composable<Route.Listening> { ListeningPracticeScreen(navController) }
                 composable<Route.Reader> {
-                    hiltViewModel<BookOpeningViewModel>()
-                    ReaderScreen(navController)
+                    BookGate(onClose = { navController.popBackStack<Route.Reader>(inclusive = true) }) {
+                        hiltViewModel<BookOpeningViewModel>()
+                        ReaderScreen(navController)
+                    }
                 }
                 composable<Route.YouTubeReader> {
-                    hiltViewModel<BookOpeningViewModel>()
-                    YouTubeReaderScreen(navController)
+                    BookGate(onClose = { navController.popBackStack<Route.YouTubeReader>(inclusive = true) }) {
+                        hiltViewModel<BookOpeningViewModel>()
+                        YouTubeReaderScreen(navController)
+                    }
                 }
                 composable<Route.CatalogGenre> {
                     CatalogGenreScreen(

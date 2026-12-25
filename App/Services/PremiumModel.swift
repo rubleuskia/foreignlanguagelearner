@@ -7,6 +7,8 @@ struct PremiumBackend: Sendable {
     var allowance: @Sendable () async throws -> LibraryAllowance?
     /// Sends a signed purchase and returns the allowance it gives.
     var activate: @Sendable (String) async throws -> LibraryAllowance
+    /// Takes a free place for a catalog book by its id. Repeating it for a book that has one costs nothing.
+    var keep: @Sendable (String) async throws -> Void = { _ in }
 
     static let live: PremiumBackend = {
         #if DEBUG
@@ -15,7 +17,9 @@ struct PremiumBackend: Sendable {
         let service = CloudAlignmentService()
         return PremiumBackend(signedIn: { await AccountModel.shared.hasCatalogAccess() },
                               allowance: { try await service.libraryAllowance() },
-                              activate: { try await service.activatePurchase($0) })
+                              activate: { try await service.activatePurchase($0) },
+                              // The same request that adds a book from the catalog; its files are already on the device.
+                              keep: { _ = try await service.importCatalogBook($0) })
     }()
 }
 
@@ -83,6 +87,19 @@ final class PremiumModel {
         signedIn = await backend.signedIn()
         allowance = signedIn ? try await backend.allowance() : nil
         return signedIn
+    }
+
+    /// "Keep this book for free": a catalog book that came with Premium takes one of the free places and stays after Premium
+    /// has ended. True when the book has its place and the places were counted again.
+    func keep(_ catalogID: String) async -> Bool {
+        guard !busy else { return false }
+        busy = true; message = nil; defer { busy = false }
+        do {
+            try await backend.keep(catalogID)
+            allowance = try await backend.allowance()
+            return true
+        } catch where error.isCancellation { return false }
+        catch { message = error.interfaceText; return false }
     }
 
     /// The places belong to the account that was open before.

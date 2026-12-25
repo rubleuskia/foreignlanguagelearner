@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import SwiftData
 
 /// Stands in for the account backend, and with `--premium-fixture` for the App Store too, so the free and the paid app
 /// can be tried without either. The gate for own books and for synchronizing own files and the Premium screen share this
@@ -9,34 +10,67 @@ import Foundation
 /// - `--premium-fixture`: the same, but Premium can be bought from a stub App Store.
 /// - `--slow-premium-fixture`: with one of the others, the backend answers after five seconds, as after a pause.
 /// - `--premium-storekit-fixture`: Apple's local StoreKit testing (scheme "Premium StoreKit") with the stub backend.
+/// - `--premium-ended-fixture`: with one of the others, Premium has ended and a book of the library (`endedBookID`) is a
+///   catalog book that came with it: it stays closed until Premium is bought or the book takes a free place. The answers of
+///   the stub backend reach `CatalogBookLock` as those of the real one do.
 final class PremiumUIFixture: @unchecked Sendable {
     static let shared = PremiumUIFixture()
     static let enabled = ["--book-limit-fixture", "--premium-fixture", "--premium-storekit-fixture"].contains(where: has)
+    static let ended = enabled && has("--premium-ended-fixture")
+    static let endedBookID = "lalka"
 
     private static func has(_ argument: String) -> Bool { ProcessInfo.processInfo.arguments.contains(argument) }
 
     private let lock = NSLock()
     private var expires: Date?
+    /// Catalog books that took a free place.
+    private var kept: [String] = []
     private let account = UUID()
 
     private var allowance: LibraryAllowance {
-        let expires = lock.withLock { self.expires }
+        let (expires, kept) = lock.withLock { (self.expires, self.kept) }
         let premium = expires.map { $0 > .now } ?? false
         return LibraryAllowance(premium: premium, premiumExpiresAt: premium ? expires.map { Int($0.timeIntervalSince1970) } : nil,
-            catalogBooks: .init(limit: 3, used: 1, remaining: 2), personalBooks: .init(limit: 3, used: 3, remaining: 0),
+            catalogBooks: .init(limit: 3, used: 1 + kept.count, remaining: 2 - kept.count),
+            personalBooks: .init(limit: 3, used: 3, remaining: 0), freeCatalogBooks: kept,
             modelRequests: premium ? .init(limit: 5000, used: 0, remaining: 5000) : .init(limit: 100, used: 40, remaining: 60),
             purchases: Self.has("--book-limit-fixture") ? nil : .init(appAccountToken: account, products: [PremiumProduct.yearly, PremiumProduct.monthly]))
+    }
+
+    /// An answer with `library`, as the service reports each of them (`CloudAlignmentService.libraryAllowance`).
+    private func answer() async -> LibraryAllowance {
+        let value = allowance
+        if Self.ended { await CatalogBookLock.shared.record(value, for: await CatalogBookLock.shared.owner()) }
+        return value
     }
 
     var backend: PremiumBackend {
         PremiumBackend(signedIn: { true }, allowance: {
             if Self.has("--slow-premium-fixture") { try await Task.sleep(for: .seconds(5)) }
-            return self.allowance
+            return await self.answer()
         }, activate: { signed in
             let expires = Self.expiry(signed) ?? .now.addingTimeInterval(30 * 86_400)
             self.lock.withLock { self.expires = expires }
-            return self.allowance
+            return await self.answer()
+        }, keep: { id in
+            try self.lock.withLock {
+                guard !self.kept.contains(id) else { return }
+                guard self.kept.count < 2 else { throw LibraryLimit.catalogBooks }
+                self.kept.append(id)
+            }
         })
+    }
+
+    /// A book with text, the last by its title ("Text example" of `--progressive-books-fixture`), becomes the catalog book
+    /// that came with Premium. The learner was reading it, so "Continue reading" offers it.
+    @MainActor static func seed(context: ModelContext) throws {
+        guard ended else { return }
+        let items = try context.fetch(FetchDescriptor<LearningItem>())
+        guard !items.contains(where: { $0.builtinLibraryID == endedBookID }),
+              let item = items.filter(\.hasText).max(by: { $0.title < $1.title }) else { return }
+        item.builtinLibraryID = endedBookID
+        item.lastPlayedAt = .now
+        try context.save()
     }
 
     var gate: PersonalBookGate {

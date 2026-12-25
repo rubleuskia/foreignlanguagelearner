@@ -52,7 +52,8 @@ unchanged on a retry). The account table keeps the book ids that took a place in
 without a TTL: the same id never costs twice, and deleting a book in the app or recreating the account gives nothing back.
 A catalog book takes a place only when its result is ready; otherwise the answer is `409 BOOK_NOT_PREPARED`. Without a place the answer is `403 CATALOG_BOOK_LIMIT` or
 `403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`) lifts both
-limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, personal_books, model_requests, purchases, google_purchases}`,
+limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, free_catalog_books, personal_books, model_requests, purchases, google_purchases}`
+(`free_catalog_books` lists the catalog ids the person keeps [when Premium ends](PURCHASES.md#when-premium-ends): those that hold a free place and the books free for everyone),
 absent for operators; `purchases` is absent until the App Store is configured, `google_purchases` until Google Play is. Purchases write the entitlement through
 `POST /v1/purchases/apple` and `/google`, and the public `/apple/notifications` and `/google/notifications` under the same path: see [purchases](PURCHASES.md). A `user` cannot refresh the catalog,
 start cloud alignment of catalog books, see unprepared ones or other people's jobs. For books imported on the device the own-book limit is

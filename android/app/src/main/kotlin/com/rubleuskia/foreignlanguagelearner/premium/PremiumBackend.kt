@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.premium
 
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -10,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Qualifier
 
 /** The account backend as the free places and Premium need it. */
 interface PremiumBackend {
@@ -24,20 +26,37 @@ interface PremiumBackend {
 
     /** Takes a free place for an own book; repeating the same id costs nothing. */
     suspend fun claimPersonalBook(id: UUID)
+
+    /**
+     * Takes a free place for a catalog book that is already in the library, so that it stays open without Premium.
+     * Nothing is downloaded: the request is the one that adds a book from the catalog.
+     */
+    suspend fun claimCatalogBook(id: String)
 }
+
+/** The backend of the build type, before its answers about Premium are kept for the open profile. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class Unrecorded
 
 class AccountPremiumBackend @Inject constructor(
     private val profiles: ProfileScopeManager,
     private val session: AccountSession,
     private val client: CloudAlignmentClient,
 ) : PremiumBackend {
+    /**
+     * During a sign-in the session is already the new account's while the profile of the previous one is still open:
+     * that is no open account, or the answers about one account would be kept in the profile of another.
+     */
     override suspend fun account(): String? {
         val profile = profiles.active.value?.profile?.takeIf { !it.isGuest } ?: return null
-        return try {
-            session.credentialsSnapshot()?.let { profile.id }
+        val credentials = try {
+            session.credentialsSnapshot()
         } catch (@Suppress("SwallowedException") error: AccountSessionException) {
             null
-        }
+        } ?: return null
+        val signedIn = AccountProfile.google(credentials.subject, credentials.email, credentials.name)
+        return profile.id.takeIf { it == signedIn.id }
     }
 
     override suspend fun allowance(): LibraryAllowance? = client.libraryAllowance()
@@ -45,6 +64,10 @@ class AccountPremiumBackend @Inject constructor(
     override suspend fun activate(purchaseToken: String): LibraryAllowance = client.activatePurchase(purchaseToken)
 
     override suspend fun claimPersonalBook(id: UUID) = client.claimPersonalBook(id)
+
+    override suspend fun claimCatalogBook(id: String) {
+        client.importCatalogBook(id)
+    }
 }
 
 /**

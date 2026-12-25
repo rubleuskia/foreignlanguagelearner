@@ -1,0 +1,108 @@
+package com.rubleuskia.foreignlanguagelearner.core.premium
+
+import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess.GRACE_SECONDS
+import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess.State
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+/** The rule that closes catalog books when Premium has ended; iOS tests the same cases. */
+class CatalogBookAccessTest {
+    private val checked = 1_800_000_000L
+    private val expires = checked + 30 * DAY
+
+    private fun snapshot(
+        premium: Boolean = true,
+        premiumExpiresAt: Long? = expires,
+        free: List<String> = listOf("free-book"),
+        clock: Long = checked,
+    ) = PremiumSnapshot(premium, premiumExpiresAt, free, checkedAt = checked, clock = clock)
+
+    private fun state(snapshot: PremiumSnapshot?, now: Long, id: String? = "lalka") =
+        CatalogBookAccess.state(id, snapshot, now)
+
+    @Test
+    fun `own books and videos are always open`() {
+        assertEquals(State.OPEN, state(snapshot(premium = false, premiumExpiresAt = null), checked, id = null))
+        assertEquals(State.OPEN, state(snapshot(), expires + 365 * DAY, id = null))
+    }
+
+    @Test
+    fun `a guest and an operator have no snapshot and nothing closes`() {
+        assertEquals(State.OPEN, state(null, checked))
+    }
+
+    @Test
+    fun `a book that holds a free place stays open without Premium`() {
+        val ended = snapshot(premium = false, premiumExpiresAt = null)
+        assertEquals(State.OPEN, state(ended, checked, id = "free-book"))
+        assertEquals(State.OPEN, state(snapshot(), expires + 365 * DAY, id = "free-book"))
+        assertEquals(State.PREMIUM_ENDED, state(ended, checked))
+    }
+
+    @Test
+    fun `active Premium keeps catalog books open`() {
+        assertEquals(State.OPEN, state(snapshot(), checked))
+        assertEquals(State.OPEN, state(snapshot(), expires))
+    }
+
+    @Test
+    fun `books stay open for seven days past the stored end`() {
+        assertEquals(7 * DAY, GRACE_SECONDS)
+        assertEquals(State.OPEN, state(snapshot(), expires + 1))
+        assertEquals(State.OPEN, state(snapshot(), expires + GRACE_SECONDS))
+    }
+
+    @Test
+    fun `past the grace the app has to ask the backend`() {
+        assertEquals(State.NEEDS_CHECK, state(snapshot(), expires + GRACE_SECONDS + 1))
+    }
+
+    @Test
+    fun `Premium the backend reported as ended closes the books at once`() {
+        val ended = snapshot(premium = false, premiumExpiresAt = null)
+        assertEquals(State.PREMIUM_ENDED, state(ended, checked))
+        // Whatever the clock says: the answer is the backend's.
+        assertEquals(State.PREMIUM_ENDED, state(ended, checked - 365 * DAY))
+        assertEquals(State.PREMIUM_ENDED, state(snapshot(premium = false), checked))
+    }
+
+    @Test
+    fun `a clock set back does not reopen books`() {
+        val seen = snapshot(clock = expires + GRACE_SECONDS + 1)
+        assertEquals(State.NEEDS_CHECK, state(seen, checked))
+        assertEquals(State.NEEDS_CHECK, state(seen, expires))
+        // The stored clock only ever helps the later time.
+        assertEquals(State.OPEN, state(snapshot(clock = checked), expires))
+    }
+
+    @Test
+    fun `without a stored end the grace counts from the answer`() {
+        val open = snapshot(premiumExpiresAt = null)
+        assertEquals(State.OPEN, state(open, checked + GRACE_SECONDS))
+        assertEquals(State.NEEDS_CHECK, state(open, checked + GRACE_SECONDS + 1))
+    }
+
+    @Test
+    fun `the clock of a snapshot only moves forward`() {
+        val stored = snapshot(clock = checked + 100)
+        assertEquals(checked + 200, stored.seenAt(checked + 200).clock)
+        assertEquals(stored, stored.seenAt(checked + 50))
+        assertEquals(stored, stored.seenAt(checked + 100))
+    }
+
+    @Test
+    fun `the snapshot is stored under the names of the backend`() {
+        val json = Json { explicitNulls = false }
+        val serializer = PremiumSnapshot.serializer()
+        assertEquals(
+            """{"premium":true,"free_catalog_books":["a"],"checked_at":$checked,"clock":$checked}""",
+            json.encodeToString(serializer, snapshot(premiumExpiresAt = null, free = listOf("a"))),
+        )
+        assertEquals(snapshot(), json.decodeFromString(serializer, json.encodeToString(serializer, snapshot())))
+    }
+
+    private companion object {
+        const val DAY = 24 * 60 * 60L
+    }
+}

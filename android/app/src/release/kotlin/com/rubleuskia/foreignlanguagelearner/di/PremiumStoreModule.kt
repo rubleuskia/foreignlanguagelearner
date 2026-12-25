@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.premium.AccountPremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PlayPurchaseStore
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PurchaseStore
+import com.rubleuskia.foreignlanguagelearner.premium.Unrecorded
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,5 +18,6 @@ abstract class PremiumStoreModule {
     abstract fun purchaseStore(store: PlayPurchaseStore): PurchaseStore
 
     @Binds
+    @Unrecorded
     abstract fun premiumBackend(backend: AccountPremiumBackend): PremiumBackend
 }

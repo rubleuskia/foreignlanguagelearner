@@ -71,6 +71,18 @@ struct BookCoverImage: View {
     }
 }
 
+/// On the cover of a catalog book that came with Premium and stays closed since Premium ended (`CatalogBookLock`).
+struct BookLockBadge: View {
+    var body: some View {
+        Image(systemName: "lock.fill").font(.caption2.weight(.semibold)).foregroundStyle(.white)
+            .padding(5).background(.black.opacity(0.6), in: Circle()).padding(4)
+            .accessibilityLabel(AppLanguage.text("Needs Premium"))
+            // The row is read as one element: the title of the book comes first. No identifier: a button around the cover
+            // would take it for its own.
+            .accessibilitySortPriority(-1)
+    }
+}
+
 struct BookProgressBar: View {
     var value: Double
     var color: Color = BookLibraryDesign.progress
@@ -131,6 +143,7 @@ private struct BookLibraryShelfContent: View {
     @State private var sortByTitle = false
     @State private var selectedBook: LearningItem?
     @State private var resourceUpdate: BookResourceRequest?
+    @State private var lock = CatalogBookLock.shared
     private var stacks: Bool { typeSize.isAccessibilitySize }
 
     private var filtered: [LearningItem] {
@@ -336,6 +349,7 @@ private struct BookLibraryShelfContent: View {
 
     private func cover(_ item: LearningItem) -> some View {
         BookCoverImage(filename: item.coverFilename, bundledName: item.bundledCoverName, itemID: item.id)
+            .overlay(alignment: .topTrailing) { if lock.state(of: item.builtinLibraryID) != .open { BookLockBadge() } }
     }
     private func metadataText(_ item: LearningItem) -> String {
         ([SourceLanguage.name(for: item.sourceLanguageCode)]

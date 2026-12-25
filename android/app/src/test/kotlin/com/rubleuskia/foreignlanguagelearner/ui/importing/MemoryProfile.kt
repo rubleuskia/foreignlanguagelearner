@@ -17,6 +17,7 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.MediaProbe
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.library.LibraryRecoveryService
 import com.rubleuskia.foreignlanguagelearner.data.library.WordTimingUpdateService
+import com.rubleuskia.foreignlanguagelearner.data.premium.CatalogBookLocks
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
@@ -49,6 +50,7 @@ class MemoryProfile(
     private val books = modules.bookImportService(paths, probe)
     private val words = modules.vocabularyStore(database, paths, modules.vocabularyIndex(paths))
     private var scope = CoroutineScope(SupervisorJob())
+    private val locks by lazy { modules.catalogBookLocks(libraryRepository(), settings, scope) }
 
     override fun profile(): AccountProfile = AccountProfile.guest
     override fun database(): ProfileDatabase = database
@@ -69,6 +71,7 @@ class MemoryProfile(
         scope,
     )
     override fun backup(): LibraryBackupService = error("unused")
+    override fun catalogBookLocks(): CatalogBookLocks = locks
 
     /**
      * A scope manager with this profile open as the guest; it opens [next] for the account after that. A [component]

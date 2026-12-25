@@ -232,6 +232,7 @@
     <string name="conflicting_dictionary_identity">Inny wpis słownika z tym samym identyfikatorem: %1$s</string>
     <string name="conflicting_local_translations_and_entry_identities_will_be">Sprzeczne lokalne tłumaczenia i identyfikatory wpisów pozostaną bez zmian.</string>
     <string name="conflicts_kept_local">Konflikty zachowane lokalnie</string>
+    <string name="connect_to_the_internet_to_check_your_premium">Połącz się z internetem, aby sprawdzić Premium.</string>
     <string name="consistency">Regularność</string>
     <string name="content_words_are_explained_in_context_common_function">Słowa znaczące są objaśniane w kontekście; typowe słowa funkcyjne są pomijane w rozbiorze. Tłumaczenie całości obejmuje całą frazę. Istniejące ręczne lub zaimportowane tłumaczenia zostają zachowane.</string>
     <string name="context_analysis_failed_for_an_unknown_reason">Analiza kontekstu nie powiodła się z nieznanego powodu.</string>
@@ -510,6 +511,7 @@
     <string name="invalid_word_timing_in_track">Nieprawidłowy czas słowa w ścieżce %1$s.</string>
     <string name="its_learning_progress_is_deleted_too">Postęp nauki również zostanie usunięty.</string>
     <string name="keep_learning">Ucz się dalej</string>
+    <string name="keep_this_book_for_free">Zachowaj tę książkę za darmo</string>
     <string name="keep_with_guest">Zostaw u gościa</string>
     <string name="language_01844f8d">Język: %1$s</string>
     <string name="language_89b86ab0">Język</string>
@@ -607,6 +609,7 @@
     <string name="n_3_your_own_translation">3. Własne tłumaczenie</string>
     <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.</string>
     <string name="n_5_more_phrases">Jeszcze 5 fraz</string>
+    <string name="needs_premium">Wymaga Premium</string>
     <string name="new__6403f2b7">Nowe</string>
     <string name="new__c2a6b03f">nowa</string>
     <string name="new_alignment">Nowa synchronizacja</string>
@@ -753,7 +756,7 @@
     <string name="preferred_meaning">Główne znaczenie</string>
     <string name="premium_and_free_books">Premium i darmowe książki</string>
     <string name="premium_is_active">Premium jest aktywne</string>
-    <string name="premium_is_not_on_sale_yet_books_already_in_your_library">Premium nie jest jeszcze w sprzedaży. Książki, które są już w bibliotece, pozostają dostępne.</string>
+    <string name="premium_is_not_on_sale_yet">Premium nie jest jeszcze w sprzedaży.</string>
     <string name="prepared_zip_1f_mb">Gotowy ZIP: %1$.1f MB</string>
     <string name="preparing_audio_and_text">Przygotowywanie audio i tekstu</string>
     <string name="preparing_files">Przygotowywanie plików…</string>
@@ -1096,6 +1099,7 @@
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">Ta książka nie jest jeszcze gotowa. Odśwież katalog i wybierz inną.</string>
     <string name="this_book_is_too_large_to_import">Książka jest zbyt duża, aby ją zaimportować.</string>
     <string name="this_book_or_chapter_is_no_longer_available">Ta książka lub ten rozdział nie jest już dostępny.</string>
+    <string name="this_catalog_book_was_added_with_premium_renew_premium_to">Ta książka z katalogu została dodana w ramach Premium. Odnów Premium, aby czytać dalej.</string>
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">Lokalna wersja robocza zostanie wyczyszczona. Wysłane zadania pozostaną na liście.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">Wynik z chmury wygasł. Zaznacz tekst ponownie, aby utworzyć nowe zapytanie.</string>
     <string name="this_device_keeps_your_books_dictionary_and_reading_history">Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Ustawienia → Kopia zapasowa biblioteki”, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.</string>
@@ -1267,6 +1271,7 @@
     <string name="your_own_translation">Własne tłumaczenie</string>
     <string name="your_personal_dictionary">Twój osobisty słownik</string>
     <string name="your_question_about_this_sentence">Twoje pytanie o to zdanie</string>
+    <string name="your_reading_progress_and_words_are_kept">Postęp czytania i słowa zostają zachowane.</string>
     <string name="your_synchronized_books">Twoje zsynchronizowane książki</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">Działania YouTube</string>

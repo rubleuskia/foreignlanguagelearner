@@ -17,7 +17,8 @@ import java.util.UUID
  * Stand-ins for Google Play and the account backend, compiled into Debug builds only (`PremiumUIFixture` on iOS).
  * They answer only while a UI test runs: `book-limit` is a free account with every own book used and Premium not on
  * sale, `premium` the same account with a store that sells it. Without Premium both are also stopped before choosing
- * files to synchronize. Other UI tests import as a guest without a backend.
+ * files to synchronize. `premium-ended` with one of them: Premium has ended, and a book of the library is a catalog
+ * book that came with it and holds no free place. Other UI tests import as a guest without a backend.
  */
 
 private const val ACCOUNT = "5f0c2f0e-7a53-4a5e-9f0e-1d2c3b4a5968"
@@ -30,6 +31,7 @@ private const val USED_REQUESTS = 12
 private const val PREMIUM_REQUESTS = 5000
 private const val TRIAL_DAYS = 7
 
+private val ended: Boolean get() = UiTestFixtures.isUiTesting && UiTestFixtures.PREMIUM_ENDED in UiTestFixtures.active
 private val onSale: Boolean get() = UiTestFixtures.isUiTesting && UiTestFixtures.PREMIUM in UiTestFixtures.active
 private val limited: Boolean get() = onSale || UiTestFixtures.isUiTesting && UiTestFixtures.BOOK_LIMIT in UiTestFixtures.active
 
@@ -57,6 +59,9 @@ class FixturePurchaseStore(private val play: PurchaseStore) : PurchaseStore {
 class FixturePremiumBackend(private val account: PremiumBackend) : PremiumBackend {
     private var premium = false
 
+    /** Catalog books that took a free place with "Keep this book for free". */
+    private val kept = LinkedHashSet<String>()
+
     override suspend fun account(): String? = if (UiTestFixtures.isUiTesting) ACCOUNT else account.account()
 
     override suspend fun allowance(): LibraryAllowance? = when {
@@ -78,10 +83,31 @@ class FixturePremiumBackend(private val account: PremiumBackend) : PremiumBacken
         }
     }
 
+    override suspend fun claimCatalogBook(id: String) {
+        when {
+            limited -> {
+                // One of the free places is taken from the start.
+                if (id !in kept && kept.size + 1 >= FREE_BOOKS) throw LibraryLimitException(LibraryLimit.CATALOG_BOOKS)
+                kept += id
+            }
+            !UiTestFixtures.isUiTesting -> account.claimCatalogBook(id)
+        }
+    }
+
+    /**
+     * The catalog books of the fixtures hold free places or are free for everyone; the book of `premium-ended` came
+     * with Premium and holds none until it is kept for free.
+     */
+    private fun freeCatalogBooks(): List<String> {
+        val books = UiTestFixtures.builtinBooks.map { it.id }
+        return (books.filter { !ended || it != UiTestFixtures.PREMIUM_ENDED_BOOK } + kept).distinct()
+    }
+
     private fun fixture() = LibraryAllowance(
         premium = premium,
         premiumExpiresAt = if (premium) PAID_UNTIL else null,
-        catalogBooks = LibraryAllowance.Shelf(FREE_BOOKS, 1, 2),
+        catalogBooks = LibraryAllowance.Shelf(FREE_BOOKS, 1 + kept.size, FREE_BOOKS - 1 - kept.size),
+        freeCatalogBooks = freeCatalogBooks(),
         personalBooks = LibraryAllowance.Shelf(FREE_BOOKS, FREE_BOOKS, 0),
         modelRequests = if (premium) {
             LibraryAllowance.Shelf(PREMIUM_REQUESTS, 0, PREMIUM_REQUESTS)

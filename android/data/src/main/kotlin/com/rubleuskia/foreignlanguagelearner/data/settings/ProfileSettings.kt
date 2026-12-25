@@ -6,10 +6,13 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /**
  * The onboarding tips and the first-run tour (`OnboardingPreferences` and `GuidedTour.Stage.key` on iOS). The
@@ -60,6 +63,42 @@ class ProfileSettings(val store: DataStore<Preferences>) {
 
     suspend fun setOnboardingSkipped(value: Boolean) = store.edit { it[ONBOARDING_SKIPPED] = value }
 
+    /**
+     * What the backend last said about Premium for this profile's account (`premium.snapshot.v1`); null for a guest, an
+     * operator and an account the backend has not answered about yet. A value that cannot be read is no value.
+     */
+    val premiumSnapshot: Flow<PremiumSnapshot?> = store.data
+        .map { preferences -> preferences[PREMIUM_SNAPSHOT]?.let(::decodeSnapshot) }
+        .distinctUntilChanged()
+
+    /** Replaces the snapshot with the backend's new answer, or removes it when the answer has no limits. */
+    suspend fun setPremiumSnapshot(snapshot: PremiumSnapshot?) {
+        store.edit { preferences ->
+            if (snapshot == null) {
+                preferences.remove(PREMIUM_SNAPSHOT)
+            } else {
+                preferences[PREMIUM_SNAPSHOT] = json.encodeToString(PremiumSnapshot.serializer(), snapshot)
+            }
+        }
+    }
+
+    /** Moves the snapshot's clock to [now] when that is later, and returns the snapshot as it is stored then. */
+    suspend fun advancePremiumClock(now: Long): PremiumSnapshot? {
+        var current: PremiumSnapshot? = null
+        store.edit { preferences ->
+            current = preferences[PREMIUM_SNAPSHOT]?.let(::decodeSnapshot)?.seenAt(now)?.also {
+                preferences[PREMIUM_SNAPSHOT] = json.encodeToString(PremiumSnapshot.serializer(), it)
+            }
+        }
+        return current
+    }
+
+    private fun decodeSnapshot(text: String): PremiumSnapshot? = try {
+        json.decodeFromString(PremiumSnapshot.serializer(), text)
+    } catch (@Suppress("SwallowedException") error: SerializationException) {
+        null
+    }
+
     /** Records a tip or a tour stage as completed; [key] is an `onboarding.v1.*` or `onboarding.tour.*` name. */
     suspend fun markOnboardingCompleted(key: String) {
         require(isOnboardingProgressKey(key)) { "Not an onboarding progress key: $key" }
@@ -76,6 +115,13 @@ class ProfileSettings(val store: DataStore<Preferences>) {
     companion object {
         const val DEFAULT_NEW_BOOK_LANGUAGE = "pl"
         private val NEW_BOOK_LANGUAGE = stringPreferencesKey(SourceLanguage.IMPORT_KEY)
+
+        /** `PremiumSnapshot` as JSON. */
+        private val PREMIUM_SNAPSHOT = stringPreferencesKey("premium.snapshot.v1")
+        private val json = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+        }
 
         val ONBOARDING_ENABLED = booleanPreferencesKey("onboarding.enabled")
         val ONBOARDING_SKIPPED = booleanPreferencesKey("onboarding.skipped")

@@ -43,6 +43,9 @@ data class PremiumState(
 
     /** Purchases are configured on the backend. */
     val onSale: Boolean get() = allowance?.purchases != null
+
+    /** Without Premium a catalog book can still take a free place. */
+    val hasFreeCatalogPlace: Boolean get() = !premium && (allowance?.catalogBooks?.remaining ?: 0) > 0
 }
 
 /**
@@ -137,6 +140,17 @@ class PremiumModel(
 
     suspend fun retryNow() = action { offer -> confirm(store.owned(), offer) }
 
+    /** "Keep this book for free": a catalog book that Premium added takes one of the free places. */
+    fun keepCatalogBook(id: String) {
+        scope.launch { keepCatalogBookNow(id) }
+    }
+
+    suspend fun keepCatalogBookNow(id: String) = busy {
+        backend.claimCatalogBook(id)
+        val allowance = backend.allowance()
+        _state.update { it.copy(allowance = allowance) }
+    }
+
     private suspend fun confirm(purchases: List<StorePurchase>, offer: LibraryAllowance.Offer) {
         _state.update { it.copy(unconfirmed = false) }
         for (purchase in purchases) {
@@ -201,13 +215,18 @@ class PremiumModel(
 
     private fun show(@StringRes id: Int) = _state.update { it.copy(message = PremiumMessage.Text(id)) }
 
-    /** One action of the learner at a time, and only while Premium is on sale. */
+    /** An action about a purchase: only while Premium is on sale. */
     private suspend fun action(block: suspend (LibraryAllowance.Offer) -> Unit) {
         val offer = _state.value.allowance?.purchases ?: return
+        busy { block(offer) }
+    }
+
+    /** One action of the learner at a time; its failure is the message of the page. */
+    private suspend fun busy(block: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null) }
         try {
-            attempt { block(offer) }
+            attempt(block)
         } finally {
             _state.update { it.copy(busy = false) }
         }

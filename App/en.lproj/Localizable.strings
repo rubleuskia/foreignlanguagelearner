@@ -332,7 +332,7 @@
 "3 catalog books and 3 own books, for all time. Books you delete still count." = "3 catalog books and 3 own books, for all time. Books you delete still count.";
 "The reader, dictionary, practice and on-device translation have no limits." = "The reader, dictionary, practice and on-device translation have no limits.";
 "Free" = "Free";
-"Premium is not on sale yet. Books already in your library stay available." = "Premium is not on sale yet. Books already in your library stay available.";
+"Premium is not on sale yet." = "Premium is not on sale yet.";
 "Premium and free books" = "Premium and free books";
 "This subscription was bought for another account. Sign in with that account to use it." = "This subscription was bought for another account. Sign in with that account to use it.";
 "The App Store did not confirm this purchase." = "The App Store did not confirm this purchase.";
@@ -359,6 +359,11 @@
 "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file." = "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file.";
 "You have used all synchronization hours for this month. New hours start on the 1st." = "You have used all synchronization hours for this month. New hours start on the 1st.";
 "Synchronizing your own audio and text is part of Premium." = "Synchronizing your own audio and text is part of Premium.";
+"This catalog book was added with Premium. Renew Premium to keep reading." = "This catalog book was added with Premium. Renew Premium to keep reading.";
+"Connect to the internet to check your Premium." = "Connect to the internet to check your Premium.";
+"Keep this book for free" = "Keep this book for free";
+"Needs Premium" = "Needs Premium";
+"Your reading progress and words are kept." = "Your reading progress and words are kept.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "This book is longer than the synchronization hours left this month. New hours start on the 1st.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "You have used all contextual translations for this month. New ones start on the 1st.";
 "5000 contextual translations, explanations and questions a month." = "5000 contextual translations, explanations and questions a month.";

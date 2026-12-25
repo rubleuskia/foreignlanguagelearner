@@ -7,6 +7,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
+import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackAccess
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.book.PlaybackPositionStore
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
@@ -26,13 +27,14 @@ import javax.inject.Singleton
 class PlaybackControllerFactory @Inject constructor(
     @ApplicationContext private val context: Context,
     private val positionStore: PlaybackPositionStore,
+    private val access: BookPlaybackAccess,
 ) {
     private val audioSession = AndroidPlaybackAudioSession(context)
 
     fun controller(): PlaybackController = PlaybackController(buildPlayer(), audioSession, mainScope())
 
     fun bookController(mediaLocator: BookMediaLocator): BookPlaybackController =
-        BookPlaybackController(controller(), mediaLocator, positionStore, mainScope())
+        BookPlaybackController(controller(), mediaLocator, positionStore, mainScope(), access)
 
     fun phrasePlayer(): PhraseAudioPlayer = PhraseAudioPlayer(controller())
 

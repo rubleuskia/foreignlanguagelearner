@@ -180,6 +180,88 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Premium"].exists)
     }
 
+    /// Premium has ended and "Text example", the book the learner was reading, is a catalog book that came with it; the other
+    /// books are the learner's own.
+    @MainActor private func launchWithPremiumEnded() -> (app: XCUIApplication, row: XCUIElement, locked: XCUIElementQuery) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture", "--premium-fixture", "--premium-ended-fixture"]
+        app.launch()
+        app.waitForLibraryStartup()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.book.' AND label BEGINSWITH 'Text example'")).firstMatch
+        XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
+        showRow(row, in: app)
+        let locked = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.book.' AND label CONTAINS 'Needs Premium'"))
+        XCTAssertTrue(locked.firstMatch.waitForExistence(timeout: 10), "The lock on the cover")
+        return (app, row, locked)
+    }
+
+    /// Under "Continue reading" the row of a book may be below the screen, where a list has no rows.
+    @MainActor private func showRow(_ row: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<5 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.isHittable, "No row of the book")
+    }
+
+    /// A catalog book added with Premium stays in the library when Premium ends, but closed: a lock on its cover, the Premium
+    /// page instead of the reader, and the reader again after a purchase.
+    @MainActor func testACatalogBookAddedWithPremiumStaysClosedUntilPremiumIsBought() {
+        let (app, row, locked) = launchWithPremiumEnded()
+        XCTAssertTrue(row.label.contains("Needs Premium"), row.label)
+        XCTAssertEqual(locked.count, 1, "Own books have no lock")
+        capture(app, "Library — A catalog book closed after Premium")
+        row.tap()
+        let open = app.buttons["book.continue"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5)); open.tap()
+        let limit = app.staticTexts["premium.limit"]
+        XCTAssertTrue(limit.waitForExistence(timeout: 10))
+        XCTAssertEqual(limit.label, "This catalog book was added with Premium. Renew Premium to keep reading.")
+        XCTAssertEqual(app.staticTexts["premium.kept"].label, "Your reading progress and words are kept.")
+        XCTAssertTrue(app.buttons["premium.keep"].exists, "Two free places are left")
+        XCTAssertFalse(app.buttons["Next page"].exists, "The reader is not behind the page")
+        capture(app, "Premium — A catalog book closed after Premium")
+
+        // Closing the page without Premium leads back to the page of the book.
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertFalse(app.buttons["Next page"].exists)
+
+        open.tap()
+        let yearly = app.buttons["premium.buy.yearly"]
+        XCTAssertTrue(yearly.waitForExistence(timeout: 10))
+        if !yearly.isHittable { app.swipeUp() }
+        yearly.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(app.buttons["Next page"].waitForExistence(timeout: 10), "The book opens after the purchase")
+        XCTAssertTrue(app.navigationBars["Text example"].exists)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 5))
+        showRow(row, in: app)
+        XCTAssertFalse(row.label.contains("Needs Premium"), "No lock with Premium")
+    }
+
+    /// "Continue reading" leads to the same Premium page, and a free place that is still there keeps the book without Premium.
+    @MainActor func testACatalogBookClosedAfterPremiumTakesAFreePlace() {
+        let (app, row, _) = launchWithPremiumEnded()
+        let resume = app.buttons["library.continue"]
+        for _ in 0..<5 where !resume.isHittable { app.swipeDown() }
+        resume.tap()
+        let keep = app.buttons["premium.keep"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 10))
+        XCTAssertEqual(keep.label, "Keep this book for free")
+        XCTAssertFalse(app.buttons["Next page"].exists, "The reader is not behind the page")
+        keep.tap()
+        XCTAssertTrue(app.buttons["Next page"].waitForExistence(timeout: 10), "The book opens with its free place")
+        XCTAssertFalse(app.navigationBars["Premium"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        showRow(row, in: app)
+        XCTAssertFalse(row.label.contains("Needs Premium"), "No lock on a book with a free place")
+    }
+
     /// LIVE-06: the page looked finished, without the limits, until the backend answered.
     @MainActor func testPremiumPageShowsThatTheLimitsAreLoading() {
         continueAfterFailure = false

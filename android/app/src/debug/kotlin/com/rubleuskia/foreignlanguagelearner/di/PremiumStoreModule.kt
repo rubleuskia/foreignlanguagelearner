@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.premium.AccountPremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PlayPurchaseStore
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PurchaseStore
+import com.rubleuskia.foreignlanguagelearner.premium.Unrecorded
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,5 +23,6 @@ object PremiumStoreModule {
 
     @Provides
     @Singleton
+    @Unrecorded
     fun premiumBackend(account: AccountPremiumBackend): PremiumBackend = FixturePremiumBackend(account)
 }
