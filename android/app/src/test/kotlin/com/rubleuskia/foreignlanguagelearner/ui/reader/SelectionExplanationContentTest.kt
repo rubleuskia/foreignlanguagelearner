@@ -3,15 +3,19 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +72,19 @@ class SelectionExplanationContentTest {
         compose.onNodeWithTag("preview.rate.150").performClick()
         assertEquals(listOf("listen", "rate 1.5×"), events)
         compose.onNodeWithTag("preview.audio-unavailable").assertDoesNotExist()
+    }
+
+    /** LIVE-03: the translation is what the sheet is opened for: right under the phrase, without a scroll. */
+    @Test
+    @Config(qualifiers = "en-w360dp-h640dp")
+    fun theTranslationIsRightUnderThePhrase() {
+        show(ready.copy(explanation = List(12) { "słowo $it — слово $it, существительное" }.joinToString("\n")))
+        fun top(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().top
+        assertTrue(top("preview.original") < top("preview.translation"))
+        assertTrue(top("preview.translation") < top("preview.play-audio"))
+        assertTrue(top("preview.play-audio") < top("preview.explanation"))
+        compose.onNodeWithTag("preview.translation").assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("preview.translation").getUnclippedBoundsInRoot().bottom < 320.dp)
     }
 
     @Test
