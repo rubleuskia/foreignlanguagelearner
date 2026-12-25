@@ -37,6 +37,14 @@ final class BookSentencesTests: XCTestCase {
         }
     }
 
+    /// The sentence of the live check, wrapped by the subtitles of the book.
+    func testTheSentenceOfTheLiveCheckIsWhole() throws {
+        let document = cues("Proszę dzieci o wybaczenie za zadedykowanie książki dorosłemu.",
+                            "Mam niebagatelne usprawiedliwienie: ten dorosły to\nmój najlepszy przyjaciel na świecie.")
+        XCTAssertEqual(try passage("usprawiedliwienie", in: document).sentence,
+                       "Mam niebagatelne usprawiedliwienie: ten dorosły to mój najlepszy przyjaciel na świecie.")
+    }
+
     func testAParagraphOfAPlainTextEndsItsSentence() throws {
         let document = plain("Rozdział pierwszy\n\nKot śpi\nna oknie. Pies\r\nbiega\r\n\r\nKoniec")
         XCTAssertEqual(sentences(document), ["Rozdział pierwszy", "Kot śpi\nna oknie.", "Pies\r\nbiega", "Koniec"])

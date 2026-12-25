@@ -271,9 +271,10 @@ import SwiftData
                     let translation: String
                     if let cached { translation = cached.translation }
                     else {
+                        let sentence = BookText.inOneLine(job.text)
                         var request = try ContextAnalysisRequestBuilder.build(.init(
-                            subject: .preview(UUID()), revision: 1, expectedSelectedText: job.text,
-                            context: .init(text: job.text, selection: NSRange(location: 0, length: job.text.utf16.count)),
+                            subject: .preview(UUID()), revision: 1, expectedSelectedText: sentence,
+                            context: .init(text: sentence, selection: NSRange(location: 0, length: sentence.utf16.count)),
                             sourceLanguage: job.environment.source.language, targetLanguage: "ru", translationOnly: true))
                         request.translationOnly = true
                         let result = try await job.environment.service.analyze(request)

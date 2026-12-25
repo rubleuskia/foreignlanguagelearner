@@ -7,17 +7,23 @@ import Foundation
 /// blank line between two cues and the line break inside one say nothing about the sentence; in a plain text a blank line
 /// is the end of a paragraph, and a paragraph (a heading, for one) ends its sentence without a full stop too.
 enum BookSentenceRanges {
-    static func ranges(in document: TranscriptDocument) -> [NSRange] { ranges(in: document.text, timed: document.isTimed) }
+    static func ranges(in document: TranscriptDocument) -> [NSRange] {
+        ranges(in: document.text, cues: document.isTimed ? document.ranges : nil)
+    }
 
-    static func ranges(in text: String, timed: Bool = false) -> [NSRange] {
+    /// `cues` are the ranges of the subtitles in a timed `text`, and `nil` for a plain one.
+    static func ranges(in text: String, cues: [NSRange]? = nil) -> [NSRange] {
         let source = Array(text.utf16)
         var result: [NSRange] = []
         func append(from start: Int, to end: Int) {
             guard let range = BookText.trimmed(start..<end, in: source) else { return }
             // Subtitles without punctuation are one endless "sentence", which no request takes: there each cue is one.
-            if timed, range.count > ContextAnalysisLimits.maximumSentenceUTF16 {
-                let cues = ranges(in: String(decoding: source[range], as: UTF16.self))
-                result += cues.map { NSRange(location: $0.location + range.lowerBound, length: $0.length) }
+            if let cues, range.count > ContextAnalysisLimits.maximumSentenceUTF16 {
+                for cue in cues {
+                    guard let part = Range(NSIntersectionRange(cue, NSRange(range))), !part.isEmpty,
+                          let line = BookText.trimmed(part, in: source) else { continue }
+                    result.append(NSRange(line))
+                }
             } else {
                 result.append(NSRange(range))
             }
@@ -30,7 +36,7 @@ enum BookSentenceRanges {
                 while end < source.count, isEnding(source[end]) || isClosing(source[end]) { end += 1 }
                 append(from: start, to: end)
                 start = end; cursor = end
-            } else if !timed, BookText.isLineBreak(source[cursor]) {
+            } else if cues == nil, BookText.isLineBreak(source[cursor]) {
                 let end = BookText.endOfWhitespace(from: cursor, in: source)
                 if BookText.endsParagraph(cursor..<end, in: source) {
                     append(from: start, to: cursor)
@@ -158,11 +164,11 @@ struct ContextSentence: Equatable, Sendable {
 
 enum ContextSentenceExtractor {
     /// The whole sentence of the selection in one line; several sentences when the selection touches them.
-    static func sentence(text: String, selection: NSRange, timed: Bool = false) -> ContextSentence? {
-        sentence(text: text, selection: selection, ranges: BookSentenceRanges.ranges(in: text, timed: timed))
+    /// `text` is a plain one, as a saved passage is: `SelectionContext.around` keeps its sentences apart.
+    static func sentence(text: String, selection: NSRange) -> ContextSentence? {
+        sentence(text: text, selection: selection, ranges: BookSentenceRanges.ranges(in: text))
     }
 
-    /// The saved passage is a plain text: `SelectionContext.around` keeps its sentences apart.
     static func sentence(for entry: DictionaryEntry) -> ContextSentence? {
         guard let text = entry.contextText,
               let location = entry.contextSelectionLocation,
