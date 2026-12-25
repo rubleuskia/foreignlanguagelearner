@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -22,7 +21,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +42,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountSection
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
+import com.rubleuskia.foreignlanguagelearner.ui.common.SwitchRow
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.practice.PracticeSettingsSection
@@ -94,7 +93,11 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         SectionDivider()
         AccessibilitySection(reader.differentiateWithoutColor, onToggle = viewModel::setDifferentiateWithoutColor)
         SectionDivider()
-        ContextualTranslationSection(cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
+        ContextualTranslationSection(
+            enabled = cloudAnalysis,
+            signedIn = !account.profile.isGuest,
+            onToggle = viewModel::setCloudAnalysisEnabled,
+        )
         SectionDivider()
         PracticeSettingsSection()
         SectionDivider()
@@ -235,32 +238,6 @@ fun AccessibilitySection(
 }
 
 @Composable
-private fun SwitchRow(
-    label: String,
-    checked: Boolean,
-    onToggle: (Boolean) -> Unit,
-    tag: String,
-    enabled: Boolean = true,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onToggle)
-            .padding(vertical = 8.dp)
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
-}
-
-@Composable
 private fun SectionDivider() {
     Spacer(Modifier.height(8.dp))
     HorizontalDivider()
@@ -302,6 +279,7 @@ private fun InterfaceLanguageSection(selected: String, onSelect: (String) -> Uni
 @Composable
 fun ContextualTranslationSection(
     enabled: Boolean,
+    signedIn: Boolean,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -318,7 +296,13 @@ fun ContextualTranslationSection(
             tag = "settings.cloud-analysis",
         )
         Text(
-            stringResource(R.string.selected_text_and_bounded_context_are_sent_through_our_7d923a64),
+            stringResource(
+                if (signedIn) {
+                    R.string.selected_text_and_bounded_context_are_sent_through_our_37da02e1
+                } else {
+                    R.string.selected_text_and_bounded_context_are_sent_through_our_7d923a64
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 4.dp).testTag("settings.provider-description"),

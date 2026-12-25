@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.core.learning
 
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -24,7 +25,7 @@ class BookSentenceRangesTests {
             "Koniec bez kropki",
         )
         val text = expected.joinToString(" \r\n ")
-        val ranges = BookSentenceRanges.ranges(text)
+        val ranges = BookSentenceRanges.ranges(text, cues = listOf(Utf16Range(0, text.length)))
         assertEquals(expected, ranges.map { it.substring(text) })
         assertTrue(ranges.all { it.isValidIn(text) })
     }

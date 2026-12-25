@@ -7,6 +7,8 @@ import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityDashboardRepo
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityInterval
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityPeriod
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityReportRequest
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActiveSourceLanguage
 import com.rubleuskia.foreignlanguagelearner.di.ActivityServices
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,7 +36,7 @@ data class ActivityUiState(
     val preparedRequest: ActivityReportRequest? = null,
     val loading: Boolean = true,
     val refreshing: Boolean = false,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
     val selectedDate: Instant? = null,
 ) {
     val request: ActivityReportRequest get() = ActivityReportRequest(language, period, anchor, calendar)
@@ -104,7 +106,7 @@ class ActivityViewModel @Inject constructor(private val services: ActivityServic
             } catch (failure: CancellationException) {
                 throw failure
             } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-                state.update { it.copy(error = failure.message ?: failure.toString(), loading = false) }
+                state.update { it.copy(error = failure.localizableMessage, loading = false) }
             } finally {
                 state.update { it.copy(refreshing = false, now = services.now()) }
             }
@@ -128,7 +130,7 @@ class ActivityViewModel @Inject constructor(private val services: ActivityServic
         } catch (failure: CancellationException) {
             throw failure
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
-            state.update { it.copy(error = failure.message ?: failure.toString(), loading = false) }
+            state.update { it.copy(error = failure.localizableMessage, loading = false) }
         }
     }
 }

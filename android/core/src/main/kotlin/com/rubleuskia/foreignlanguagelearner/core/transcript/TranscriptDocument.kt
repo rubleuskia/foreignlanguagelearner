@@ -32,6 +32,9 @@ class TranscriptDocument(
     val text: String = segments.joinToString(SEPARATOR) { it.text }
     val ranges: List<Utf16Range>
 
+    /** Subtitle cues, unlike plain text, which is one segment without times. */
+    val timed: Boolean = segments.any { it.start != null }
+
     init {
         var offset = 0
         ranges = segments.map { segment ->

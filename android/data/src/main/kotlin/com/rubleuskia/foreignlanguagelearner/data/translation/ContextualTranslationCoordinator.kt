@@ -6,6 +6,8 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisExcepti
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequestBuilder
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisSubject
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisWords
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRows
 import com.rubleuskia.foreignlanguagelearner.core.learning.ContextSentence
 import com.rubleuskia.foreignlanguagelearner.core.learning.ContextSentenceExtractor
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
@@ -51,6 +53,18 @@ fun DictionaryEntryEntity.selectionContext(): SelectionContext? {
     val location = contextSelectionLocation ?: return null
     val length = contextSelectionLength ?: return null
     return SelectionContext(text, Utf16Range(location, length))
+}
+
+/** The saved word breakdown as rows; empty when there is none or it does not divide into the words of the phrase. */
+fun DictionaryEntryEntity.wordRows(): List<ContextWordRow> {
+    val explanation = contextTranslationText ?: return emptyList()
+    return ContextWordRows.build(
+        explanation,
+        text,
+        selectionContext(),
+        sourceLanguageCode,
+        targetLanguageCode,
+    ).orEmpty()
 }
 
 /**

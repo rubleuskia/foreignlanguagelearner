@@ -1,15 +1,20 @@
 package com.rubleuskia.foreignlanguagelearner
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.graphics.Rect
 import android.os.Build
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -119,6 +124,70 @@ class ReaderFlowTest {
         compose.awaitTag("reader.selection.add").performClick()
         compose.awaitTag("reader.toast.settings").performClick()
         compose.awaitTag("translation-help").assertExists()
+    }
+
+    /** LIVE-10: a guest is told how to get translations instead of meeting a grey button. */
+    @Test
+    fun explainLeadsAGuestToHowToGetTranslations() {
+        openTheCombinedExample()
+        compose.tapFirstLineOfTheText()
+        compose.awaitTag("reader.selection.explain").performClick()
+        compose.awaitTag("preview.translation-settings").performClick()
+        compose.awaitTag("translation-help").assertExists()
+    }
+
+    /** LIVE-08: with the keyboard up the field, "Send" and the reply stay between the top of the screen and the keyboard. */
+    @Test
+    fun theQuestionSheetStaysOpenAboveTheKeyboard() {
+        expectTheWholeKeyboard()
+        openTheCombinedExample()
+        compose.tapFirstLineOfTheText()
+        compose.awaitTag("reader.selection.ask").performClick()
+        compose.awaitTag("ask.question").performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { keyboardTop() != null }
+        compose.onNodeWithTag("ask.question").performTextInput("Why?")
+        compose.awaitAboveTheKeyboard("ask.question")
+        compose.awaitAboveTheKeyboard("ask.send")
+        compose.onNodeWithTag("ask.send").performClick()
+        // A guest gets no answer, and no request leaves the device.
+        compose.awaitAboveTheKeyboard("ask.error")
+        compose.awaitAboveTheKeyboard("ask.translation-settings")
+    }
+
+    private fun openTheCombinedExample() {
+        scenario = UiTestLaunch.launch(UiTestFixtures.PROGRESSIVE_BOOKS)
+        compose.awaitText("Combined example").performClick()
+        compose.awaitTag("book.detail")
+        compose.awaitTag("book.continue").performClick()
+        compose.awaitTag("reader.transcript")
+    }
+
+    /**
+     * The keyboard is a window of another process: the automation lists it only with the flag. The touches of an
+     * emulator count as a stylus, and Gboard then shows a small floating bar instead of its keys.
+     */
+    private fun expectTheWholeKeyboard() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.executeShellCommand("settings put secure stylus_handwriting_enabled 0").close()
+        automation.serviceInfo = automation.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+    }
+
+    /** The top of the keyboard on the screen, or `null` while it is hidden. */
+    private fun keyboardTop(): Int? =
+        InstrumentationRegistry.getInstrumentation().uiAutomation.windows
+            .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+            ?.let { window -> Rect().also(window::getBoundsInScreen).top }
+
+    private fun ComposeTestRule.awaitAboveTheKeyboard(tag: String) = waitUntil(
+        "$tag above the keyboard",
+        TIMEOUT_MILLIS,
+    ) {
+        val node = onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+        val keyboard = keyboardTop()
+        node != null && keyboard != null && !node.boundsInWindow.isEmpty &&
+            node.boundsInWindow.height >= node.size.height - 1 && node.positionOnScreen.y + node.size.height <= keyboard
     }
 
     @Test

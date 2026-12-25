@@ -7,6 +7,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -48,7 +50,7 @@ class PlaybackController(
         val isPlaying: Boolean = false,
         val wantsToPlay: Boolean = false,
         val rate: PlaybackRate = PlaybackRate.NORMAL,
-        val errorMessage: String? = null,
+        val errorMessage: LocalizableMessage? = null,
         val hasItem: Boolean = false,
         val range: ClosedFloatingPointRange<Double>? = null,
         val mediaDuration: Double? = null,
@@ -86,7 +88,7 @@ class PlaybackController(
     val isPlaying: Boolean get() = state.value.isPlaying
     val wantsToPlay: Boolean get() = state.value.wantsToPlay
     val selectedRate: PlaybackRate get() = state.value.rate
-    val errorMessage: String? get() = state.value.errorMessage
+    val errorMessage: LocalizableMessage? get() = state.value.errorMessage
     val hasItem: Boolean get() = state.value.hasItem
 
     var mediaTitle: String
@@ -137,7 +139,7 @@ class PlaybackController(
         override fun onPlayerError(error: PlaybackException) {
             mutableState.update {
                 it.copy(
-                    errorMessage = error.message ?: error.errorCodeName,
+                    errorMessage = error.interfaceMessage,
                     wantsToPlay = false,
                     isPlaying = false,
                 )
@@ -230,7 +232,7 @@ class PlaybackController(
             if (activationGeneration != generation) return
             activationJob = null
             mutableState.update {
-                it.copy(wantsToPlay = false, isPlaying = false, errorMessage = error.message ?: error.toString())
+                it.copy(wantsToPlay = false, isPlaying = false, errorMessage = error.localizableMessage)
             }
             updateScreenAwake()
             return

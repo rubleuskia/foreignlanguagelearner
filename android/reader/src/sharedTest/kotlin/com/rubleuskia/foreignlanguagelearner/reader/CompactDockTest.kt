@@ -44,7 +44,6 @@ class CompactDockTest {
                         quickTranslation = "взрослые люди, взрослое население, совершеннолетние",
                         inDictionary = false,
                         canAdd = true,
-                        canExplain = true,
                         audio = DockAudioState(isPlaying = false),
                         onAdd = { pressed += "add" },
                         onExplain = { pressed += "explain" },

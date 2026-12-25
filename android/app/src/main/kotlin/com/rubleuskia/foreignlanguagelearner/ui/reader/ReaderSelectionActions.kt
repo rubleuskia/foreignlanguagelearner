@@ -8,6 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioTiming
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
@@ -16,6 +17,7 @@ import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,13 +65,16 @@ class ReaderSelectionActions(
 ) {
     val model = ReaderSelectionModel()
 
-    private val mutableDock = MutableStateFlow(DockState(canExplain = dictionary.canExplain))
+    private val mutableDock = MutableStateFlow(DockState())
     val dock: StateFlow<DockState> = mutableDock
 
     private val mutableExplanation = MutableStateFlow<SelectionExplanation?>(null)
 
     /** The open "Explain" or "Sentence" sheet; `null` when none is shown. */
     val explanation: StateFlow<SelectionExplanation?> = mutableExplanation
+
+    /** The words of the breakdown on the sheet, each with its explanation. */
+    val words = WordExplainer(scope) { dictionary.wordExplanations }
 
     /** Whether the audio of what the sheet shows plays; `null` while the sheet is closed or the phrase has no audio. */
     val explanationAudio: Flow<DockAudioState?> =
@@ -104,7 +109,7 @@ class ReaderSelectionActions(
         audioSource = null
         sentenceSource = null
         mutableDock.update {
-            it.copy(inDictionary = false, quickTranslation = null, audio = null, canExplain = dictionary.canExplain)
+            it.copy(inDictionary = false, quickTranslation = null, audio = null)
         }
         val current = selection ?: return
         val context = source() ?: return
@@ -140,7 +145,7 @@ class ReaderSelectionActions(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                model.toast = ReaderSelectionModel.Toast(message = error.message ?: error.toString(), canUndo = false)
+                model.toast = ReaderSelectionModel.Toast(failure = error.localizableMessage)
             }
         }
     }
@@ -223,6 +228,7 @@ class ReaderSelectionActions(
         scope.launch {
             val opened = dictionary.explanation(preview)
             mutableExplanation.value?.dismiss()
+            words.close()
             mutableExplanation.value = opened
             opened.start()
         }

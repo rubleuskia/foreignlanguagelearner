@@ -128,8 +128,8 @@ class FakePlayer : SimpleBasePlayer(Looper.getMainLooper()) {
         invalidateState()
     }
 
-    fun fail(message: String) {
-        error = PlaybackException(message, null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
+    fun fail(message: String, code: Int = PlaybackException.ERROR_CODE_IO_UNSPECIFIED) {
+        error = PlaybackException(message, null, code)
         fakeState = Player.STATE_IDLE
         fakePlayWhenReady = false
         invalidateState()

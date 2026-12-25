@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.reader
 
+import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 
@@ -16,7 +17,12 @@ data class ReaderText(
     val timed: Boolean = false,
     /** For filtered parts, the index of each cue in the full transcript (`TranscriptDocument.sourceIndices`). */
     val sourceIndices: List<Int> = cues.indices.toList(),
+    /** The text of the transcript itself, with its line breaks; every offset is the same. */
+    val source: String = text,
 ) {
+    /** The sentences of the chapter (`BookSentenceRanges`). */
+    val sentences: List<Utf16Range> by lazy { BookSentenceRanges.ranges(source, cues.takeIf { timed }) }
+
     /** The cue that contains `offset`, or `null` between cues and for untimed text. */
     fun cue(offset: Int): Int? = cues.indexOfFirst { offset >= it.location && offset < it.end }.takeIf { it >= 0 }
 
@@ -26,13 +32,13 @@ data class ReaderText(
     companion object {
         /** `BookTextPagination.readingText`: a timed transcript reflowed for pages, keeping every offset. */
         fun of(document: TranscriptDocument): ReaderText {
-            val timed = document.segments.any { it.start != null }
-            val text = if (timed) document.text.replace('\r', ' ').replace('\n', ' ') else document.text
+            val text = if (document.timed) document.text.replace('\r', ' ').replace('\n', ' ') else document.text
             return ReaderText(
                 text = text,
                 cues = document.ranges,
-                timed = timed,
+                timed = document.timed,
                 sourceIndices = document.sourceIndices,
+                source = document.text,
             )
         }
     }

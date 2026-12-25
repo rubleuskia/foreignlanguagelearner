@@ -100,7 +100,7 @@ fun LearningQuestionCard(state: LearningSessionUiState, entry: DictionaryEntryEn
                     OriginalRow(entry)
                     AudioPanel(state, actions)
                     entry.contextText?.let { ContextQuote(entry, it, state.contextExpanded, actions) }
-                    ContextTranslation(entry, state.contextStatus, actions)
+                    ContextTranslation(entry, state, actions)
                 }
                 if (preview == null && !state.revealed) HiddenHalf()
             }
@@ -268,7 +268,7 @@ private fun HiddenHalf() {
         Text(
             "?  " + stringResource(R.string.the_original_is_hidden_until_you_check),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

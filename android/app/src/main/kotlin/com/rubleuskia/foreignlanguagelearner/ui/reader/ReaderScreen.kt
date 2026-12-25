@@ -80,6 +80,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.allowsParallelColumns
 import com.rubleuskia.foreignlanguagelearner.ui.common.anchor
 import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
 import com.rubleuskia.foreignlanguagelearner.ui.common.isWideWindow
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.ReaderOnboardingTip
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.tour.GuidedTour
@@ -347,7 +348,7 @@ private fun ReaderBody(
         when {
             state.transcriptError != null -> Column(Modifier.align(Alignment.Center).padding(24.dp)) {
                 Text(stringResource(R.string.transcript_unavailable), style = MaterialTheme.typography.titleMedium)
-                Text(state.transcriptError, style = MaterialTheme.typography.bodyMedium)
+                Text(localizedMessage(state.transcriptError).orEmpty(), style = MaterialTheme.typography.bodyMedium)
             }
             text == null -> Column(
                 Modifier.align(Alignment.Center),
@@ -375,6 +376,7 @@ private fun ReaderBody(
         model.toast?.let { toast ->
             ReaderDictionaryToast(
                 toast = toast,
+                failure = localizedMessage(toast.failure),
                 onUndo = viewModel.selection::undo,
                 onLearnHow = {
                     viewModel.selection.dismissToast()

@@ -5,6 +5,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisExcepti
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
 import com.rubleuskia.foreignlanguagelearner.core.context.ListeningChoices
+import com.rubleuskia.foreignlanguagelearner.core.context.MarkdownText
 import com.rubleuskia.foreignlanguagelearner.core.context.QuestionQuota
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionAnswer
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
@@ -12,7 +13,6 @@ import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionReques
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
-import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -135,7 +135,8 @@ class AccountTranslationClient(
             SwiftJson.Format(sortedKeys = true, escapesSlashes = false, explicitNulls = true),
         )
         val reply = run("v1/sentence-questions", body, AnswerValue.serializer())
-        val answer = SwiftText.trimWhitespaceAndNewlines(reply.result.answer)
+        // What is on the screen is what the note of the dictionary keeps.
+        val answer = MarkdownText.plain(reply.result.answer)
         if (answer.isEmpty() || answer.length > SentenceQuestionLimits.MAXIMUM_ANSWER_UTF16) {
             throw ContextAnalysisException(ContextAnalysisError.INVALID_OUTPUT)
         }
