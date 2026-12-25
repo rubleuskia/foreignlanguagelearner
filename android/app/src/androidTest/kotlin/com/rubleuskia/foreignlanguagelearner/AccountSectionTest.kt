@@ -46,7 +46,7 @@ class AccountSectionTest {
                         actions = AccountActions.none.copy(signIn = { clicks += "signIn" }),
                         onOpenAccount = { clicks += "open" },
                     )
-                    ContextualTranslationSection(enabled = false, onToggle = {})
+                    ContextualTranslationSection(enabled = false, signedIn = false, onToggle = {})
                 }
             }
         }
@@ -76,7 +76,11 @@ class AccountSectionTest {
                         ),
                         onOpenAccount = {},
                     )
-                    ContextualTranslationSection(enabled = false, onToggle = { clicks += "toggle:$it" })
+                    ContextualTranslationSection(
+                        enabled = false,
+                        signedIn = false,
+                        onToggle = { clicks += "toggle:$it" },
+                    )
                 }
             }
         }

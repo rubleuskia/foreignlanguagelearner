@@ -40,7 +40,7 @@ class ContextTranslationHelpTest {
         ForeignLanguageLearnerTheme {
             ContextTranslation(
                 services.phrase("dzień dobry", "добрый день"),
-                ContextualTranslationStatus.Failed(error.userMessage),
+                LearningSessionUiState("pl", contextStatus = ContextualTranslationStatus.Failed(error.userMessage)),
                 LearningSessionActions(openTranslationHelp = { opened += 1 }),
             )
         }

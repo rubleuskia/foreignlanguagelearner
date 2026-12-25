@@ -11,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisLimits
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequestBuilder
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisSubject
 import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
+import com.rubleuskia.foreignlanguagelearner.core.learning.BookText
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -204,7 +205,7 @@ class BookAutoTranslationCoordinator(
         val changed = previous?.source != source
         environment = Environment(item, document.text, source)
         if (changed) {
-            sentenceRanges = BookSentenceRanges.ranges(document.text)
+            sentenceRanges = BookSentenceRanges.ranges(document)
             failures.clear()
             storageError = null
             mutable.update { it.copy(translations = emptyList()) }
@@ -456,12 +457,13 @@ class BookAutoTranslationCoordinator(
     }
 
     private suspend fun translate(job: PageJob): String {
+        val sentence = BookText.inOneLine(job.text)
         val request = ContextAnalysisRequestBuilder.build(
             ContextAnalysisRequestBuilder.Input(
                 subject = ContextAnalysisSubject.Preview(UUID.randomUUID()),
                 revision = 1,
-                expectedSelectedText = job.text,
-                context = SelectionContext(job.text, Utf16Range(0, job.text.length)),
+                expectedSelectedText = sentence,
+                context = SelectionContext(sentence, Utf16Range(0, sentence.length)),
                 sourceLanguage = job.environment.source.language,
                 targetLanguage = TARGET,
                 translationOnly = true,

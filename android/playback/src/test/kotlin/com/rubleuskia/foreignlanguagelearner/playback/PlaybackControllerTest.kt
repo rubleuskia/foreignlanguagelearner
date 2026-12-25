@@ -1,7 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.playback
 
 import android.net.Uri
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.unknownFailure
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -107,6 +110,23 @@ class PlaybackControllerTest {
         harness.settle()
         assertTrue(player.playWhenReady)
         assertEquals(0.5f, player.speed)
+    }
+
+    /** R4-IOS1-04: the text of the player is English and about its classes. */
+    @Test
+    fun aMissingOrDamagedRecordingIsNamedAsSuch() {
+        open()
+        for (code in listOf(
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+        )) {
+            player.fail("Source error", code)
+            harness.settle()
+            assertEquals(LocalizableMessage("The file could not be read. Choose it again."), playback.errorMessage)
+            playback.retry()
+            harness.settle()
+        }
     }
 
     @Test
@@ -237,7 +257,7 @@ class PlaybackControllerTest {
         harness.settle()
         player.fail("decoder failed")
         harness.settle()
-        assertEquals("decoder failed", playback.errorMessage)
+        assertEquals(unknownFailure("ERROR_CODE_IO_UNSPECIFIED"), playback.errorMessage)
         assertFalse(playback.wantsToPlay)
         assertFalse(playback.isPlaying)
 

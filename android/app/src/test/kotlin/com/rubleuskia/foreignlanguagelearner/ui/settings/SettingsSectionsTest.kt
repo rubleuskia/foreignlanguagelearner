@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -74,11 +75,33 @@ class SettingsSectionsTest {
     fun cloudAnalysisSwitchIsEnabledForTheGuest() {
         var value by mutableStateOf(false)
         compose.setContent {
-            ForeignLanguageLearnerTheme { ContextualTranslationSection(enabled = value, onToggle = { value = it }) }
+            ForeignLanguageLearnerTheme {
+                ContextualTranslationSection(enabled = value, signedIn = false, onToggle = { value = it })
+            }
         }
         compose.onNodeWithTag("settings.cloud-analysis").assertIsEnabled().assertIsOff().performClick()
         compose.onNodeWithTag("settings.cloud-analysis").assertIsOn()
         compose.onNodeWithTag("settings.provider-description").assertIsDisplayed()
+    }
+
+    /** LIVE-04: whoever is signed in is not asked to sign in. */
+    @Test
+    fun theCaptionOfCloudAnalysisDependsOnTheAccount() {
+        var signedIn by mutableStateOf(false)
+        compose.setContent {
+            ForeignLanguageLearnerTheme {
+                ContextualTranslationSection(
+                    enabled = true,
+                    signedIn = signedIn,
+                    onToggle = {},
+                )
+            }
+        }
+        val sent = "Selected text and bounded context are sent through our backend to OpenAI."
+        val caption = compose.onNodeWithTag("settings.provider-description")
+        caption.assertTextEquals("$sent Sign in at the top of Settings to use it.")
+        signedIn = true
+        caption.assertTextEquals(sent)
     }
 
     @Test

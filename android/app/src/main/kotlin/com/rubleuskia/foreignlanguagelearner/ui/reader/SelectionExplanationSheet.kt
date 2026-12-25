@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,14 +46,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdown
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdownActions
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import kotlinx.coroutines.delay
 
 /**
- * `SelectionTranslationView` on iOS, as a bottom sheet: the original, the phrase audio with its speed, the
- * contextual translation with the word breakdown (or the saved sentence translation the "Sentence" button opened),
- * the source sentence, the book, and "Add to Dictionary"; every text has its copy button. A failure for want of
- * an account or the setting links to "How to get translations" instead of "Retry". The sheet exists while
+ * `SelectionTranslationView` on iOS, as a bottom sheet: the original with its translation, which is what the sheet is
+ * opened for, the phrase audio with its speed, the word breakdown, the source sentence, the book, and "Add to
+ * Dictionary"; every text has its copy button. A failure for want of an account or the setting links to "How to get
+ * translations" instead of "Retry". The sheet opens at its full height and exists while
  * [ReaderSelectionActions.explanation] holds a request.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,9 +66,11 @@ fun SelectionExplanationSheet(selection: ReaderSelectionActions, onOpenTranslati
     val current = explanation ?: return
     val state by current.state.collectAsStateWithLifecycle()
     val audio by selection.explanationAudio.collectAsStateWithLifecycle(initialValue = null)
+    val words by selection.words.state.collectAsStateWithLifecycle()
     val rate by selection.phraseRate.collectAsStateWithLifecycle(initialValue = PlaybackRate.NORMAL)
     ModalBottomSheet(
         onDismissRequest = selection::closeExplanation,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.testTag("reader.explanation"),
     ) {
         SelectionExplanationContent(
@@ -78,7 +84,10 @@ fun SelectionExplanationSheet(selection: ReaderSelectionActions, onOpenTranslati
                 onListen = { if (audio?.isPlaying == true) selection.pause() else selection.listenExplanation() },
                 onRate = selection::setPhraseRate,
                 onOpenTranslationHelp = onOpenTranslationHelp,
+                onToggleWord = selection.words::toggle,
+                onRetryWord = selection.words::retry,
             ),
+            words = words,
         )
     }
 }
@@ -90,7 +99,10 @@ internal fun SelectionExplanationContent(
     audio: DockAudioState?,
     rate: PlaybackRate,
     callbacks: ExplanationCallbacks,
+    words: WordExplanations = WordExplanations(),
 ) {
+    val wordActions =
+        WordBreakdownActions(callbacks.onToggleWord, callbacks.onRetryWord, callbacks.onOpenTranslationHelp)
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -108,9 +120,16 @@ internal fun SelectionExplanationContent(
                 copyTag = "preview.copy-original",
             )
         }
+        Section(stringResource(R.string.translation)) { Translation(state, callbacks) }
         Section(stringResource(R.string.phrase_audio)) { AudioRow(audio, rate, callbacks) }
-        Section(stringResource(if (state.cached) R.string.translation else R.string.context_explanation)) {
-            Analysis(state, callbacks)
+        state.explanation?.takeIf { it.isNotEmpty() && state.status != ExplanationState.Status.FAILED }?.let {
+            Section(stringResource(R.string.context_explanation)) {
+                CopyableRow(
+                    text = it,
+                    copyLabel = stringResource(R.string.copy_word_explanations),
+                    copyTag = "preview.copy-word-explanations",
+                ) { WordBreakdown(it, state.wordRows, words, wordActions, Modifier.testTag("preview.explanation")) }
+            }
         }
         when {
             !state.cached && state.sourceSentence != null -> Section(stringResource(R.string.source_sentence)) {
@@ -174,7 +193,7 @@ private fun AudioRow(audio: DockAudioState?, rate: PlaybackRate, callbacks: Expl
 }
 
 @Composable
-private fun Analysis(state: ExplanationState, callbacks: ExplanationCallbacks) {
+private fun Translation(state: ExplanationState, callbacks: ExplanationCallbacks) {
     when (state.status) {
         ExplanationState.Status.IDLE, ExplanationState.Status.TRANSLATING -> if (state.translation != null) {
             Result(state)
@@ -227,47 +246,22 @@ private fun Failure(state: ExplanationState, callbacks: ExplanationCallbacks) {
     }
 }
 
-/** The word explanations, then the phrase translation under its "Overall translation" caption, as on iOS. */
 @Composable
-private fun Result(state: ExplanationState) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        state.explanation?.takeIf { it.isNotEmpty() }?.let { explanation ->
-            CopyableText(
-                text = explanation,
-                style = MaterialTheme.typography.bodyMedium,
-                tag = "preview.explanation",
-                copyLabel = stringResource(R.string.copy_word_explanations),
-                copyTag = "preview.copy-word-explanations",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (state.explanation != null) {
-            Text(
-                stringResource(R.string.overall_translation),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        CopyableText(
-            text = state.translation.orEmpty(),
-            style = MaterialTheme.typography.bodyLarge,
-            tag = "preview.translation",
-            copyLabel = stringResource(R.string.copy_phrase_translation),
-            copyTag = "preview.copy-translation",
-        )
-    }
-}
+private fun Result(state: ExplanationState) = CopyableText(
+    text = state.translation.orEmpty(),
+    style = MaterialTheme.typography.bodyLarge,
+    tag = "preview.translation",
+    copyLabel = stringResource(R.string.copy_phrase_translation),
+    copyTag = "preview.copy-translation",
+)
 
-/** `CopyableContentRow` on iOS: the text with a copy button beside it; the button shows a tick after a copy. */
 @Composable
-private fun CopyableText(
-    text: String,
-    style: TextStyle,
-    tag: String,
-    copyLabel: String,
-    copyTag: String,
-    color: Color = Color.Unspecified,
-) {
+private fun CopyableText(text: String, style: TextStyle, tag: String, copyLabel: String, copyTag: String) =
+    CopyableRow(text, copyLabel, copyTag) { Text(text, style = style, modifier = Modifier.testTag(tag)) }
+
+/** `CopyableContentRow` on iOS: the content with a button beside it that copies [text] and shows a tick after it. */
+@Composable
+private fun CopyableRow(text: String, copyLabel: String, copyTag: String, content: @Composable () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -277,7 +271,7 @@ private fun CopyableText(
         }
     }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text, style = style, color = color, modifier = Modifier.weight(1f).testTag(tag))
+        Box(Modifier.weight(1f)) { content() }
         IconButton(
             onClick = {
                 clipboard.setText(AnnotatedString(text))

@@ -185,7 +185,10 @@ class BookPlaybackControllerTest {
         startPlaying()
         player.fail("decoder failed")
         harness.settle()
-        assertEquals("Chapter 1: decoder failed", book.errorMessage)
+        assertEquals(
+            "Chapter 1: Something went wrong. Please try again. (ERROR_CODE_IO_UNSPECIFIED)",
+            book.errorMessage,
+        )
         assertFalse(book.isPlaying)
 
         book.retry()

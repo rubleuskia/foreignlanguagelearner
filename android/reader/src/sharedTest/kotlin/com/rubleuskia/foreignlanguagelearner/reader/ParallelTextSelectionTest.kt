@@ -41,7 +41,7 @@ class ParallelTextSelectionTest {
     @Test
     fun aTapInTheSecondBlockSelectsItsWordAndTranslationsSitUnderTheSentences() {
         val text = ReaderText.of(sampleDocument())
-        val sentences = ParallelTextLayout.blockRanges(text.text)
+        val sentences = ParallelTextLayout.blockRanges(text)
         val translations = sentences.take(2).map { TranslatedSentence(it, "Перевод предложения.") }
         val model = ReaderSelectionModel()
         compose.setContent { Harness(text, model, translations, revealedEnd = sentences[1].location) }
@@ -89,7 +89,6 @@ class ParallelTextSelectionTest {
                         quickTranslation = null,
                         inDictionary = false,
                         canAdd = true,
-                        canExplain = true,
                         audio = null,
                         onAdd = {},
                         onExplain = {},

@@ -6,7 +6,33 @@ import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import java.text.BreakIterator
 import java.util.Locale
 
-data class ContextSentence(val text: String, val selection: Utf16Range)
+data class ContextSentence(val text: String, val selection: Utf16Range) {
+    /**
+     * At most [limit] UTF-16 units of whole words around the selection, as much before it as after it. [ellipsis] marks a
+     * cut end. The selection itself is never cut.
+     */
+    fun around(limit: Int, ellipsis: Boolean): ContextSentence {
+        if (text.length <= limit) return this
+        val budget = maxOf(0, limit - selection.length)
+        val after = minOf(text.length - selection.end, budget - minOf(selection.location, budget / 2))
+        var start = selection.location - minOf(selection.location, budget - after)
+        var end = selection.end + after
+        while (start > 0 && start < selection.location && !SwiftText.isWhitespaceOrNewline(text[start - 1])) start += 1
+        while (end < text.length && end > selection.end && !SwiftText.isWhitespaceOrNewline(text[end])) end -= 1
+        while (start < selection.location && SwiftText.isWhitespaceOrNewline(text[start])) start += 1
+        while (end > selection.end && SwiftText.isWhitespaceOrNewline(text[end - 1])) end -= 1
+        val prefix = if (ellipsis && start > 0) ELLIPSIS else ""
+        val suffix = if (ellipsis && end < text.length) ELLIPSIS else ""
+        return ContextSentence(
+            prefix + text.substring(start, end) + suffix,
+            Utf16Range(selection.location - start + prefix.length, selection.length),
+        )
+    }
+
+    private companion object {
+        const val ELLIPSIS = "…"
+    }
+}
 
 /** Grows a partial selection to the word boundaries it touches. */
 object WordSelectionExpander {
@@ -36,30 +62,25 @@ object WordSelectionExpander {
     }
 }
 
-/** The sentence around a selection, trimmed, with the selection re-based on it. */
+/** The whole sentence of the selection in one line; several sentences when the selection touches them. */
 object ContextSentenceExtractor {
-    private const val NEWLINE = '\n'
-    private const val CARRIAGE_RETURN = '\r'
+    private const val FOLDED_LENGTH = 140
 
-    fun sentence(text: String, selection: Utf16Range): ContextSentence? {
-        if (selection.location == Utf16Range.NOT_FOUND || selection.length <= 0 || selection.end > text.length) return null
-        var start = selection.location
-        while (start > 0 && !isBoundary(text[start - 1])) start -= 1
-        var end = selection.end
-        while (end < text.length && !isBoundary(text[end])) end += 1
-        if (end < text.length && isSentencePunctuation(text[end])) end += 1
+    /** In a plain text, as a saved passage is: [SelectionPassage] keeps its sentences apart. */
+    fun sentence(text: String, selection: Utf16Range): ContextSentence? =
+        sentence(text, selection, BookSentenceRanges.ranges(text))
 
-        val raw = text.substring(start, end)
-        val leading = raw.indexOfFirst { !SwiftText.isWhitespaceOrNewline(it) }.let { if (it < 0) raw.length else it }
-        val trimmed = SwiftText.trimWhitespaceAndNewlines(raw)
-        if (trimmed.isEmpty()) return null
-        val adjusted = Utf16Range(selection.location - start - leading, selection.length)
-        if (adjusted.location < 0 || adjusted.end > trimmed.length) return null
-        return ContextSentence(trimmed, adjusted)
+    fun sentence(text: String, selection: Utf16Range, sentences: List<Utf16Range>): ContextSentence? {
+        if (selection.length <= 0 || !selection.isValidIn(text)) return null
+        val sentence = BookSentenceRanges.union(sentences, selection)?.union(selection) ?: return null
+        val range = BookText.trimmed(text, sentence)?.takeIf { it.union(selection) == it } ?: return null
+        return BookText.inOneLine(text, range, selection)
     }
 
-    private fun isBoundary(character: Char): Boolean =
-        character == NEWLINE || character == CARRIAGE_RETURN || isSentencePunctuation(character)
-
-    private fun isSentencePunctuation(character: Char): Boolean = character == '.' || character == '!' || character == '?'
+    /**
+     * What a card shows of a long passage until it is unfolded: the sentence of the phrase, and of a long sentence the
+     * words around the phrase. `null` when the passage is short enough to be shown whole.
+     */
+    fun folded(text: String, selection: Utf16Range): ContextSentence? =
+        if (text.length <= FOLDED_LENGTH) null else sentence(text, selection)?.around(FOLDED_LENGTH, ellipsis = true)
 }

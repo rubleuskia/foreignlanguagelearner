@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.playback.phrase
 
 import android.net.Uri
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSource
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +23,7 @@ class PhraseAudioPlayer(val playback: PlaybackController) {
 
     val state: StateFlow<PlaybackController.State> get() = playback.state
     val isPlaying: Boolean get() = playback.isPlaying
-    val errorMessage: String? get() = playback.errorMessage
+    val errorMessage: LocalizableMessage? get() = playback.errorMessage
 
     fun play(source: PhraseAudioSource, title: String = source.itemTitle, subtitle: String = PHRASE_AUDIO) {
         if (opened.value == source.identity && playback.hasItem) {

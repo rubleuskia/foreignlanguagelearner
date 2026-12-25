@@ -9,6 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestException
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadException
@@ -31,12 +32,14 @@ import javax.net.ssl.SSLHandshakeException
 /** R4-IOS1-04: the text of a system failure is English or in the language of the phone, not of the interface. */
 @RunWith(RobolectricTestRunner::class)
 class InterfaceErrorTest {
-    private fun shown(error: Throwable, language: String = "ru"): String {
+    private fun shown(error: Throwable, language: String = "ru"): String = shown(error.localizableMessage, language)
+
+    private fun shown(message: LocalizableMessage, language: String = "ru"): String {
         val application = ApplicationProvider.getApplicationContext<Context>()
         val configuration = Configuration(application.resources.configuration).apply {
             setLocale(Locale.forLanguageTag(language))
         }
-        return Localize.message(application.createConfigurationContext(configuration), error.localizableMessage)
+        return Localize.message(application.createConfigurationContext(configuration), message)
     }
 
     @Test
@@ -91,6 +94,30 @@ class InterfaceErrorTest {
         assertEquals("Манифест не соответствует схеме v1: manifest.json", refused("oops"))
     }
 
+    @Test
+    fun aReasonInsideAMessageIsTranslatedToo() {
+        val reason = UnknownHostException("Unable to resolve host").localizableMessage
+        val network = "Нет подключения к сети. Проверьте соединение и попробуйте снова."
+        assertEquals("Rozdział 1: $network", shown(LocalizableMessage("%@: %@", listOf("Rozdział 1"), reason)))
+        val chapter = shown(LocalizableMessage("Could not mark chapter read: %@", emptyList(), reason))
+        assertTrue(chapter, chapter.endsWith(": $network") && !chapter.startsWith("Could"))
+    }
+
+    /** The text of an exception is for the log: a screen, its view model or the player shows [localizableMessage]. */
+    @Test
+    fun noScreenShowsTheTextOfAnException() {
+        val raw = Regex("""\b(error|failure)\.(message|localizedMessage) \?:""")
+        val sources = listOf(
+            "src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui",
+            "../reader/src/main",
+            "../playback/src/main",
+        )
+        val found = sources.flatMap { directory ->
+            File(directory).walkTopDown().filter { it.extension == "kt" && raw.containsMatchIn(it.readText()) }
+        }
+        assertEquals(emptyList<File>(), found)
+    }
+
     /** Every failure class of the app that a screen may show carries its text; the others are named here. */
     @Test
     fun theFailureClassesOfTheAppAreLocalizable() {
@@ -107,7 +134,6 @@ class InterfaceErrorTest {
 
     private companion object {
         val INTERNAL = setOf(
-            "DictionaryUnavailableException",
             "ProfileClosedException",
             "ProfileStorageException",
             "PurchaseProblemException",

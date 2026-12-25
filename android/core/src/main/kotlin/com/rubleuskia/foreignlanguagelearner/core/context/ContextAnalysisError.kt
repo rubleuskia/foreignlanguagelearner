@@ -83,6 +83,9 @@ enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
     QUESTION_LIMIT_REACHED("questionLimitReached", "You have used today's questions. More tomorrow."),
     ;
 
+    /** Whether signing in or enabling cloud analysis fixes the failure, rather than another attempt. */
+    val needsSetup: Boolean get() = this == MISSING_CONFIGURATION || this == UNAUTHORIZED
+
     companion object {
         fun fromRawValue(rawValue: String): ContextAnalysisError? = entries.firstOrNull { it.rawValue == rawValue }
     }

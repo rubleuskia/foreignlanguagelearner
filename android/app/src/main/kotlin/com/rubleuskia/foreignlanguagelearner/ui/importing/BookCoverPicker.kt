@@ -8,11 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -96,7 +98,8 @@ private fun CoverOption(
         BorderStroke(1.dp, Color.Transparent)
     }
     Column(
-        Modifier.width(72.dp).clickable(onClick = onClick).testTag(tag),
+        // As wide as the longest word of the name: at a large font a fixed width broke the names inside a word.
+        Modifier.widthIn(min = 72.dp).width(IntrinsicSize.Min).clickable(onClick = onClick).testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         image(Modifier.size(64.dp, 88.dp).clip(RoundedCornerShape(6.dp)).border(border, RoundedCornerShape(6.dp)))

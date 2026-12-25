@@ -24,6 +24,7 @@ class ParallelTextPaginationTest {
     }
 
     private val text = (0 until SENTENCES).joinToString(" ") { "Zdanie numer $it ma kilka słów w środku." }
+    private val reader = ReaderText(text)
     private val metrics = ParallelTextMetrics(
         widthPx = 400,
         blockSpacingPx = 10,
@@ -33,14 +34,14 @@ class ParallelTextPaginationTest {
     private val measurer = FakeParagraphMeasurer(width = 24, lineHeight = 30)
 
     private fun translations(every: Int = 2): List<TranslatedSentence> =
-        ParallelTextLayout.blockRanges(text).filterIndexed { index, _ -> index % every == 0 }.map {
+        ParallelTextLayout.blockRanges(reader).filterIndexed { index, _ -> index % every == 0 }.map {
             TranslatedSentence(it, "Перевод предложения, который занимает заметно больше места.")
         }
 
     @Test
     fun blocksCarryTheirTranslationsAndMeasuredHeights() {
-        val plan = ParallelTextLayout.plan(ParallelTextMode.UNDER, text, translations(), metrics, measurer)
-        val ranges = ParallelTextLayout.blockRanges(text)
+        val plan = ParallelTextLayout.plan(ParallelTextMode.UNDER, reader, translations(), metrics, measurer)
+        val ranges = ParallelTextLayout.blockRanges(reader)
         assertEquals(ranges, plan.blocks.map { it.range })
         val first = plan.blocks[0]
         assertEquals("Перевод предложения, который занимает заметно больше места.", first.translation)
@@ -54,7 +55,7 @@ class ParallelTextPaginationTest {
 
     @Test
     fun columnsTakeTheTallerOfTextAndTranslation() {
-        val plan = ParallelTextLayout.plan(ParallelTextMode.COLUMNS, text, translations(), metrics, measurer)
+        val plan = ParallelTextLayout.plan(ParallelTextMode.COLUMNS, reader, translations(), metrics, measurer)
         assertEquals(220, metrics.leftWidthPx)
         assertEquals(164, metrics.rightWidthPx)
         assertEquals(maxOf(60, 72), plan.blocks[0].heightPx)
@@ -63,7 +64,7 @@ class ParallelTextPaginationTest {
 
     @Test
     fun pagesCoverTheTextFitTheirBlocksAndNeverSplitASentence() {
-        val plan = ParallelTextLayout.plan(ParallelTextMode.UNDER, text, translations(), metrics, measurer)
+        val plan = ParallelTextLayout.plan(ParallelTextMode.UNDER, reader, translations(), metrics, measurer)
         val pageHeight = 300
         val pages = ParallelTextPagination.ranges(text.length, plan.blocks, metrics.blockSpacingPx, pageHeight)
         assertTrue(pages.size > 1)
@@ -89,7 +90,7 @@ class ParallelTextPaginationTest {
 
     @Test
     fun anOversizedBlockGetsItsOwnPage() {
-        val plan = ParallelTextLayout.plan(ParallelTextMode.UNDER, text, translations(every = 1), metrics, measurer)
+        val plan = ParallelTextLayout.plan(ParallelTextMode.UNDER, reader, translations(every = 1), metrics, measurer)
         val pages = ParallelTextPagination.ranges(text.length, plan.blocks, metrics.blockSpacingPx, pageHeightPx = 50)
         assertEquals(plan.blocks.size, pages.size)
         assertEquals(Utf16Range(0, plan.blocks[1].range.location), pages[0])

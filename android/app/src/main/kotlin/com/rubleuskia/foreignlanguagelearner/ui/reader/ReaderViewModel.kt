@@ -7,6 +7,8 @@ import androidx.media3.common.Player
 import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
+import com.rubleuskia.foreignlanguagelearner.core.learning.BookText
+import com.rubleuskia.foreignlanguagelearner.core.learning.SelectionPassage
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -28,7 +30,6 @@ import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackItem
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
-import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelections
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
@@ -122,15 +123,13 @@ class ReaderViewModel @Inject constructor(
         source = ::selectionSource,
     )
 
-    private var sentenceRanges: Pair<String, List<Utf16Range>>? = null
-
     /** The Media3 player behind the book controller, for the video surface. */
     val player: Player get() = controller.playback.player
 
     private data class Local(
         val mode: ReadingMode = ReadingMode.FULL,
         val text: ReaderText? = null,
-        val transcriptError: String? = null,
+        val transcriptError: LocalizableMessage? = null,
         val chapterGeneration: Int = 0,
         val following: Boolean = true,
         val followGeneration: Int = 0,
@@ -453,7 +452,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                val message = ReaderMessage(text = error.message ?: error.toString())
+                val message = ReaderMessage(failure = error.localizableMessage)
                 local.update { it.copy(message = message, completing = false) }
             }
         }
@@ -468,7 +467,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(message = ReaderMessage(text = error.message ?: error.toString())) }
+                local.update { it.copy(message = ReaderMessage(failure = error.localizableMessage)) }
             }
             local.update { it.copy(completing = false) }
         }
@@ -639,7 +638,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(transcriptError = error.message ?: error.toString()) }
+                local.update { it.copy(transcriptError = error.localizableMessage) }
             }
         }
     }
@@ -680,19 +679,16 @@ class ReaderViewModel @Inject constructor(
     /** The sentence around the selection (`BookSentenceRanges` over the document) with its saved translation, if any. */
     private fun withSentence(value: ReaderTextSelection): ReaderTextSelection {
         val reader = local.value.text ?: return value
-        val doc = document.value ?: return value
-        val text = doc.text
-        if (reader.text.length != text.length) return value
-        val ranges = sentenceRanges?.takeIf { it.first == text }?.second
-            ?: BookSentenceRanges.ranges(text).also { sentenceRanges = text to it }
-        val range = ranges.firstOrNull { it.intersects(value.range) } ?: return value
-        if (!range.isValidIn(text)) return value
+        val text = document.value?.text ?: return value
+        if (reader.source != text) return value
+        // A phrase over two sentences is asked about with both: the server requires the phrase to be in the sentence.
+        val range = BookSentenceRanges.union(reader.sentences, value.range) ?: return value
         return value.copy(
             sentence = ReaderSentenceTranslation(
-                text = range.substring(text),
+                text = BookText.inOneLine(range.substring(text)),
                 range = range,
                 segment = reader.segment(range),
-                context = ReaderSelections.context(text, range),
+                context = SelectionPassage.around(range, text, reader.sentences),
                 translation = autoTranslation.translations.firstOrNull { it.range == range }?.translation,
             ),
         )
@@ -747,7 +743,9 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(message = ReaderMessage(R.string.could_not_mark_read, error.message ?: error.toString())) }
+                val failure =
+                    LocalizableMessage("Could not mark chapter read: %@", emptyList(), reason = error.localizableMessage)
+                local.update { it.copy(message = ReaderMessage(failure = failure)) }
             }
         }
     }
