@@ -5,6 +5,7 @@ import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,12 +60,24 @@ class BookDownloadService(
     }
 
     @Throws(BookDownloadException::class)
-    suspend fun download(book: BookDownload, progress: Progress = NO_PROGRESS): File = withContext(Dispatchers.IO) {
+    suspend fun download(book: BookDownload, progress: Progress = NO_PROGRESS): File {
+        val destination = File(temporaryDirectory, "$ARCHIVE_PREFIX${UUID.randomUUID()}.zip")
+        var delivered = false
+        try {
+            withContext(Dispatchers.IO) { download(book, destination, progress) }
+            delivered = true
+            return destination
+        } finally {
+            // Also when the caller was cancelled after the last byte: it never learns where the whole file is.
+            if (!delivered) destination.delete()
+        }
+    }
+
+    private suspend fun download(book: BookDownload, destination: File, progress: Progress) = coroutineScope {
         val url = book.url.toHttpUrlOrNull()?.takeIf(allowed) ?: throw BookDownloadException.InvalidAddress()
         if (book.bytes <= 0 || book.bytes > MAXIMUM_BYTES || !sha256Pattern.matches(book.sha256)) {
             throw BookDownloadException.InvalidMetadata()
         }
-        val destination = File(temporaryDirectory, "$ARCHIVE_PREFIX${UUID.randomUUID()}.zip")
         val call = AtomicReference<Call>()
         // OkHttp blocks its thread: a cancelled download would otherwise hold its caller until the network answers.
         val interrupter = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -74,14 +87,11 @@ class BookDownloadService(
                 call.get()?.cancel()
             }
         }
-        var done = false
         try {
             // The cache subfolder is not created by the app's installation: on a fresh install the first
             // download failed with "Could not download the book" before a single byte was requested.
             temporaryDirectory.mkdirs()
             open(url, call).use { response -> receive(response, book, destination, progress) }
-            done = true
-            destination
         } catch (error: BookDownloadException) {
             throw error
         } catch (error: IOException) {
@@ -89,7 +99,6 @@ class BookDownloadService(
             throw BookDownloadException.DownloadFailed(error)
         } finally {
             interrupter.cancel()
-            if (!done) destination.delete()
         }
     }
 

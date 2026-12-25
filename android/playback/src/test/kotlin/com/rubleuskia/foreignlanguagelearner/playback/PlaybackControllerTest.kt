@@ -123,7 +123,10 @@ class PlaybackControllerTest {
         )) {
             player.fail("Source error", code)
             harness.settle()
-            assertEquals(LocalizableMessage("The file could not be read. Choose it again."), playback.errorMessage)
+            assertEquals(
+                LocalizableMessage("The recording could not be played. Add its file again or download the book again."),
+                playback.errorMessage,
+            )
             playback.retry()
             harness.settle()
         }

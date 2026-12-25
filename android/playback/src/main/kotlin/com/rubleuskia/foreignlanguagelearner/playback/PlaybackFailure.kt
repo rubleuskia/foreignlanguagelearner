@@ -13,7 +13,7 @@ internal val PlaybackException.interfaceMessage: LocalizableMessage
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
         PlaybackException.ERROR_CODE_DECODING_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
-        -> LocalizableMessage("The file could not be read. Choose it again.")
+        -> LocalizableMessage("The recording could not be played. Add its file again or download the book again.")
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
         -> cause?.localizableMessage ?: unknownFailure(errorCodeName)

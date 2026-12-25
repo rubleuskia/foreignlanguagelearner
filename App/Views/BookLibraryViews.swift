@@ -138,9 +138,7 @@ private struct BookLibraryShelfContent: View {
         let values = items.filter { item in
             guard query.matches(item.title) else { return false }
             let completed = item.isBookCompleted || item.readingProgress >= 1
-            let started = item.hasReadingCompletion || item.lastPosition > 0 || item.readingCharacterOffset > 0
-                || item.lastPlayedAt != nil || item.tracks.contains { $0.lastPosition > 0 }
-            return filter == 0 || (filter == 1 ? started && !completed : completed)
+            return filter == 0 || (filter == 1 ? item.isInProgress : completed)
         }
         return sortByTitle ? values.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : values
     }

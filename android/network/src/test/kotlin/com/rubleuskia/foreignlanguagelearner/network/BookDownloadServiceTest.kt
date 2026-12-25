@@ -5,7 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
@@ -111,6 +113,22 @@ class BookDownloadServiceTest {
     }
 
     /** R4-AND1-02: "Cancel" and a closing profile wait for the download to stop, not for the network. */
+    /** R4-PAR-07: the caller left between the last byte and the answer, so nobody knows where the file is. */
+    @Test fun aWholeFileWhoseCallerLeftIsDeleted() = runTest {
+        server.enqueue(MockResponse().setBody(Buffer().write(payload)))
+        // The caller's dispatcher stands still while the download ends on its own thread.
+        val download = launch(StandardTestDispatcher(testScheduler)) { service.download(book()) }
+        testScheduler.runCurrent()
+        val whole = { folder.root.listFiles().orEmpty().any { it.length() == payload.size.toLong() } }
+        while (!whole()) Thread.sleep(20)
+        Thread.sleep(300)
+        assertTrue(whole())
+        download.cancel()
+        testScheduler.runCurrent()
+        assertTrue(download.isCompleted)
+        assertTrue(folder.root.listFiles().orEmpty().isEmpty())
+    }
+
     @Test fun cancellingEndsADownloadThatWaitsForTheNetwork() = runBlocking {
         val stalled = listOf(
             MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE),
