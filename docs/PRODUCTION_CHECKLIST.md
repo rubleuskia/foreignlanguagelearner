@@ -61,7 +61,7 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   `live-test ios` and `live-test android` open the app signed in ([live testing](LIVE_TESTING.md)); the Google sign-in and switching cloud
   analysis on by hand still need a person once. On each platform:
   - translate a word and a phrase in context, save it to the dictionary, and check the meaning against the sentence (Polish and English
-    books; Russian, English and Polish as the language of translations);
+    books; translations are only into Russian);
   - open "Explain" for a word in the reader and in practice: definition, meaning here and examples; open it again and check that no second
     request is made;
   - ask a question about a sentence, a suggested one and a typed one; check the answer and the remaining daily count;
@@ -72,7 +72,8 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 
   Result of 2026-12-25, on both apps with the test user and `gpt-6-luna`: all of the above passed except what is listed next; the defects found are in
   [the report](qa-2026-12-24-run4/live-model.md). Answers took 0.8 to 2.5 seconds, 219–396 input and 38–179 output tokens a request.
-  Still to check: an English book, a used-up trial, the daily question limit, the fallback key (`FallbackServed`), and no network on a real iPhone.
+  Still to check: an English book, a guest who asks for a translation, a used-up trial, the daily question limit, the fallback key (`FallbackServed`),
+  no network on a real iPhone, and on Android the explanation of a word in the reader and in practice, which was added after the check.
 - [ ] **Shorten the first request after a pause.** Why: a cold start of the operator Lambda takes 5 to 6 seconds (95 starts in the week to 2026-12-25,
   the first call 4.4 seconds at the median), and with few users most sessions begin with one. The function has 256 MB of memory and
   so a small share of a processor; measure it with 512 and 1024 MB, ReadyToRun or SnapStart, and compare the price.
