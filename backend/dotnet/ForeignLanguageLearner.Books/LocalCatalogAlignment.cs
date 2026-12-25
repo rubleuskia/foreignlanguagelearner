@@ -173,13 +173,8 @@ internal static class LocalCatalogAlignment
                     continue;
                 }
                 var key = $"library/catalog-results/{id}/local-{sha[..16]}/book.book.zip";
-                var put = await s3.PutObjectAsync(new PutObjectRequest
-                {
-                    BucketName = libraryBucket, Key = key, FilePath = archive, ContentType = "application/zip",
-                    ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256,
-                });
-                if (string.IsNullOrEmpty(put.VersionId) || put.VersionId == "null") throw new IOException("The library bucket returned no object version");
-                var artifact = new BookArtifact { Key = key, VersionId = put.VersionId, Bytes = new FileInfo(archive).Length, Sha256 = sha };
+                var version = await ArchiveUpload.Put(s3, libraryBucket, key, archive, default);
+                var artifact = new BookArtifact { Key = key, VersionId = version, Bytes = new FileInfo(archive).Length, Sha256 = sha };
                 var title = string.Concat(book.Title.EnumerateRunes().Take(200).Select(rune => rune.ToString()));
                 var recorded = await jobs.RecordLocalResult(id, new CatalogAdmission
                 {
@@ -192,7 +187,7 @@ internal static class LocalCatalogAlignment
                     skipped++;
                     continue;
                 }
-                await File.WriteAllTextAsync(marker, JsonSerializer.Serialize(new { job_id = id, key, version_id = put.VersionId }));
+                await File.WriteAllTextAsync(marker, JsonSerializer.Serialize(new { job_id = id, key, version_id = version }));
                 published++;
             }
             catch (Exception error) when (error is InvalidDataException or IOException or AmazonS3Exception or AmazonDynamoDBException or CloudException)

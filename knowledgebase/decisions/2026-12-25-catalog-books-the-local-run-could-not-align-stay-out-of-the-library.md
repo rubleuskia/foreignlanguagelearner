@@ -7,8 +7,8 @@ status: accepted
 # Catalog books the local run could not align stay out of the library for now
 
 Decided by the owner on 2026-12-25, after the bulk local run of the Wolne Lektury catalog finished
-(see "Bulk catalog alignment runs locally"). 20 books failed on the code of `3329dc6`, after the
-second pass that fixed repeated tracks, track order and Whisper's repetition loops. They are left out
+(see "Bulk catalog alignment runs locally"). 10 books failed with `INSUFFICIENT_ANCHORS` on the code of
+`3329dc6`, after the second pass that fixed repeated tracks, track order and Whisper's repetition loops. They are left out
 of the library until their cause is fixed. They are not aligned in the cloud, and nobody is to fix
 them one by one.
 
@@ -29,16 +29,11 @@ deployed source version.
 | `INSUFFICIENT_ANCHORS` | Inwazja jaszczurów (`wl-capek-inwazja-jaszczurow-c6b00851`) | 8:51:17 | Failed after the track fixes as well. Not investigated |
 | `INSUFFICIENT_ANCHORS` | Pamiętniki (`wl-pamietniki-4f0072ba`) | 14:35:33 | Not investigated |
 | `INSUFFICIENT_ANCHORS` | Dawid Copperfield, tom drugi (`wl-dickens-dawid-copperfield-t2-d29795ad`) | 15:58:02 | Not investigated. Volume one aligned |
-| `INVALID_TIMINGS` | Z nastrojów wiosennych (`wl-slowka-zbior-z-nastrojow-wiosennych-4d968899`) | 1:25 | The worker's cue check (`AlignmentWorker.ValidateCues`) rejected the aligner's cues: none at all, a cue that starts before the previous one ends, or one without length. Not investigated |
-| `INVALID_TIMINGS` | Długi język (`wl-dlugi-jezyk-3b335f2a`) | 8:02 | As above |
-| `INVALID_TIMINGS` | Złoty żuk (`wl-poe-zloty-zuk-zloty-zuk-18f4bd8a`) | 1:50:25 | As above |
-| `INVALID_TIMINGS` | Dziady, część III (`wl-dziady-dziady-poema-dziady-czesc-iii-43bb0dec`) | 3:30:44 | As above |
-| `INVALID_TIMINGS` | Dzieje Tristana i Izoldy (`wl-dzieje-tristana-i-izoldy-d95672bb`) | 5:42:03 | As above |
-| `INVALID_TIMINGS` | Nad Niemnem, tom pierwszy (`wl-nad-niemnem-tom-pierwszy-d3d1629d`) | 6:35:15 | As above |
-| `TaskCanceledException` | Sny i kamienie (`wl-tulli-sny-i-kamienie-539c31c9`) | 3:08:55 | Fails 15–30 seconds after the start on every attempt, before alignment. Probably a download timeout; not investigated |
-| `TaskCanceledException` | Maria. Powieść ukraińska (`wl-maria-powiesc-ukrainska-9afb58b2`) | 3:09:34 | As above |
-| `SOURCE_CHANGED` | Kobziarz (`wl-szewczenko-kobziarz-d5392665`) | 1:37 | The generated EPUB got a new source version on every request. Fixed on 2026-12-25; needs a refreshed catalog and a new run |
-| `SOURCE_CHANGED` | Wybór poezji, Safona (`wl-safona-wybor-poezji-38b03bd2`) | 16:27 | As above |
+
+Corrected on 2026-12-25: the first version of this file listed 20 books. It added ten that failed with
+`INVALID_TIMINGS`, `TaskCanceledException` or `SOURCE_CHANGED` on 2026-12-23. Those were aligned and published by
+reruns on 2026-12-23 and 2026-12-24. The reruns wrote no `done` event to the run's `log.jsonl`, so the list made from that log was wrong. The
+archive with its `published.json` is what shows a published book.
 
 Alternatives that were rejected:
 
