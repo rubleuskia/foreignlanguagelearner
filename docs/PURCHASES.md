@@ -154,5 +154,6 @@ On Android the stand-ins live in `app/src/debug`; `app/src/release` binds only t
 client of the Billing Library itself, has no automated test: Google offers no local store, so it is checked with licence testers.
 
 `StoreKitPurchaseStoreTests` is skipped on the iOS 26.5 simulator, where Apple's local StoreKit testing
-[does not work](https://developer.apple.com/forums/thread/826364); the scheme is affected too. On 2026-12-23 the same tests
+[does not work](https://developer.apple.com/forums/thread/826364); the scheme is affected too. The version alone decides: on a GitHub
+runner the products load, but a purchase never returns, and the tests used to run the job into its timeout. On 2026-12-23 the same tests
 passed against iOS 17.2 in a throwaway project built from `PurchaseStore.swift`.

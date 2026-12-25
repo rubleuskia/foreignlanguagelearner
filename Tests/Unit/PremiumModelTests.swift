@@ -232,16 +232,19 @@ import XCTest
     private var session: SKTestSession!
 
     override func setUp() async throws {
+        // Apple's bug: the iOS 26.5 simulator refuses local configurations ("is not installed for development").
+        // https://developer.apple.com/forums/thread/826364
+        // On a developer's Mac the products then come back empty. On a GitHub runner they load, the test session fails with
+        // SKInternalErrorDomain 3 and a purchase never returns: each test ran into its three-minute allowance and the job into its
+        // timeout. So the version alone decides, before anything is asked of StoreKit.
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        if system.majorVersion == 26, system.minorVersion == 5 {
+            throw XCTSkip("Local StoreKit testing does not work on the iOS 26.5 simulator")
+        }
         session = try SKTestSession(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "Premium", withExtension: "storekit")))
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
-        // Apple's bug: the iOS 26.5 simulator refuses local configurations ("is not installed for development").
-        // https://developer.apple.com/forums/thread/826364
-        let system = ProcessInfo.processInfo.operatingSystemVersion
-        if system.majorVersion == 26, system.minorVersion == 5, try await Product.products(for: PremiumProduct.all).isEmpty {
-            throw XCTSkip("Local StoreKit testing does not work on the iOS 26.5 simulator")
-        }
     }
     override func tearDown() async throws { session?.clearTransactions() }
 
