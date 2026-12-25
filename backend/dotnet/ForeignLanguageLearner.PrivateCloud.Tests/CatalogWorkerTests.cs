@@ -118,6 +118,22 @@ public sealed class CatalogWorkerTests
     }
 
     [Fact]
+    public async Task ValidatorsOfGeneratedFilesLeaveOutTheirRequestTimeLastModified()
+    {
+        const string url = "https://wolnelektury.pl/media/book/epub/test-book.epub";
+        var body = new byte[] { 1, 2, 3, 4 };
+
+        using var generated = new HttpClient(new Respond(body, etag: null));
+        Assert.Equal(new SourceValidator { Url = url, Etag = "", Modified = "", Bytes = body.Length },
+            await new WolneLekturySource(generated).Validator(url, default));
+
+        using var stored = new HttpClient(new Respond(body, etag: "\"kept\""));
+        var validator = await new WolneLekturySource(stored).Validator(url, default);
+        Assert.Equal("\"kept\"", validator.Etag);
+        Assert.NotEmpty(validator.Modified);
+    }
+
+    [Fact]
     public async Task GeneratedFilesWithoutAnEtagAreCheckedByLengthNotByTheirRequestTimeLastModified()
     {
         const string url = "https://wolnelektury.pl/media/book/epub/test-book.epub";

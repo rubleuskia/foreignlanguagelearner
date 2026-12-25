@@ -61,9 +61,12 @@ internal sealed partial class WolneLekturySource(HttpClient http)
     {
         using var deadline = Timeout(cancellation);
         using var response = await Open(url, HttpMethod.Head, media: true, deadline.Token);
+        var etag = Header(response, "ETag");
         return new SourceValidator
         {
-            Url = url, Etag = Header(response, "ETag"), Modified = Header(response, "Last-Modified"), Bytes = response.Content.Headers.ContentLength ?? 0L,
+            // A file without an ETag is generated per request and carries the time of the request as Last-Modified. Kept here, that time
+            // would give the book a new source version at every refresh and orphan its finished alignment.
+            Url = url, Etag = etag, Modified = etag.Length > 0 ? Header(response, "Last-Modified") : "", Bytes = response.Content.Headers.ContentLength ?? 0L,
         };
     }
 
