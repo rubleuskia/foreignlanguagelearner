@@ -107,7 +107,13 @@ Before release, select measured free/paid limits for total bytes, chapter count,
 
 Acceptance: concurrent requests cannot bypass admission or pay/process twice; a limit error is actionable and localized; all supported chapters survive output packaging; existing local reading progress/vocabulary survive updates. Also define automatic-download policy for mobile/expensive connections, old metadata-generation cleanup, abandoned persistent result cleanup, and permanent-vs-review result acceptance before broad release.
 
-## Wolne Lektury catalog — audio that does not narrate the text (deferred 2026-12-23)
+## Wolne Lektury catalog — books the local run could not align (deferred 2026-12-23, updated 2026-12-25)
+
+The 20 books left after the run finished on 2026-12-25 are listed in the decision
+["Catalog books the local run could not align stay out of the library for now"](../knowledgebase/decisions/2026-12-25-catalog-books-the-local-run-could-not-align-stay-out-of-the-library.md).
+The server keeps them out of the library until a local run publishes them. The groups below are deferred.
+
+### Audio that does not narrate the text
 
 The local bulk run found catalog books whose audio cannot be aligned to their text, all failing late as
 `INSUFFICIENT_ANCHORS`: sung carols (Whisper hears no words in choir singing), collection records whose text is a
@@ -123,4 +129,28 @@ for recordings of any length; check words per minute of text against audio durat
 `CatalogStaging`; build a collection's text from its child books in `WolneLekturySource.Normalize` or drop such
 parent records; recheck the already published carols. Genre alone (`Pieśń`) cannot decide it: read
 Kochanowski songs align well. The failures are listed in the local run's `results/failures.jsonl`.
+
+### Long books that fail with `INSUFFICIENT_ANCHORS`
+
+Gargantua i Pantagruel, Inwazja jaszczurów, Pamiętniki and Dawid Copperfield t. 2 (6–16 hours) failed again after the
+fixes of `3329dc6` (repeated tracks removed, track order corrected, `condition_on_previous_text=False`). Compare the
+first minutes of every track with the text: look for a different translation or edition, a missing or extra
+track, or long passages read from another text. Fix the source in `WolneLekturySource` where it can be fixed;
+otherwise the book moves to the group above.
+
+### `INVALID_TIMINGS` (6 books, from 1:25 to 6:35:15)
+
+`AlignmentWorker.ValidateCues` rejected the aligner's cues: none at all, overlapping or out of order, or a
+cue without length. Find which cue breaks the rule in each book. It may be a defect in how `guided.py` joins its
+chunks, and fixing that may bring back all six books.
+
+### `TaskCanceledException` before alignment (Sny i kamienie, Maria. Powieść ukraińska)
+
+Both fail 15–30 seconds after the start on every attempt, before any audio is aligned. Probably a download from
+Wolne Lektury hits an HTTP timeout. Rerun one of them with logging of the staging step to find which request is cancelled.
+
+### `SOURCE_CHANGED` (Kobziarz, Safona «Wybór poezji»)
+
+These failed because the generated EPUB got a new source version on every request. That was fixed on 2026-12-25.
+They need only a catalog refresh with that fix and a local run of the two ids.
 
