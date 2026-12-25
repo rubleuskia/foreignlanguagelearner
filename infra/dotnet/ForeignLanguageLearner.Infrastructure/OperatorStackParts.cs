@@ -212,6 +212,10 @@ internal sealed class OperatorHandler
     /// that model traffic meets.</summary>
     internal const int Concurrency = 20;
 
+    /// <summary>The processor share grows with the memory. The code needs about 110 MB; the rest shortens the first request of a new instance,
+    /// which took 4 seconds at 256 MB.</summary>
+    private const int Memory = 1024;
+
     public Function Function { get; }
     public LogGroup Logs { get; }
 
@@ -220,7 +224,7 @@ internal sealed class OperatorHandler
         Logs = new LogGroup(scope, "HandlerLogs", new LogGroupProps { Retention = RetentionDays.ONE_WEEK });
         Function = new Function(scope, "OperatorHandler", new FunctionProps
         {
-            Runtime = Runtime.PROVIDED_AL2023, Code = props.Code, Handler = "Operator", MemorySize = 256,
+            Runtime = Runtime.PROVIDED_AL2023, Code = props.Code, Handler = "Operator", MemorySize = Memory,
             Timeout = Duration.Seconds(28), ReservedConcurrentExecutions = Concurrency,
             Environment = new Dictionary<string, string>(props.Environment), LogGroup = Logs,
         });

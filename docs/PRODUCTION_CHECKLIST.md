@@ -84,9 +84,10 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **On a real iPhone with the Apple language pack installed, restore a backup with several phrases without a translation.** Why: only the first was processed
   until a restart (R5-IOS1-04). It was fixed on 2026-12-25, but the simulator has no pack, so no translation by Apple has been seen after the fix. Also try
   "Translate again" on a phrase that has a translation.
-- [ ] **Shorten the first request after a pause.** Why: a cold start of the operator Lambda takes 5 to 6 seconds (95 starts in the week to 2026-12-25,
-  the first call 4.4 seconds at the median), and with few users most sessions begin with one. The function has 256 MB of memory and
-  so a small share of a processor; measure it with 512 and 1024 MB, ReadyToRun or SnapStart, and compare the price.
+- [ ] **Deploy the shorter cold start and the retried admission, and measure both on production.** Why: with few users most sessions begin with a new
+  instance, and its first request took 4.5 seconds at the median (130 starts in the week to 2026-12-25, 256 MB). `OperatorHandler` now has 1024 MB and its
+  code is compiled ahead of time ([capacity](OPERATOR_CLOUD.md#capacity)); about 1 second is expected, not measured. Then send 12 translations at once: before the retry 1 of 12
+  was refused with `ADMISSION_UNAVAILABLE`. If the result is good, consider the same memory for `BooksApi`, which serves the catalog with 256 MB.
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
@@ -297,11 +298,6 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   `v0.0.1-backend.538` (2026-12-25), with alarms at 80% of each ([capacity](OPERATOR_CLOUD.md#capacity)). The numbers are an estimate for 100 daily
   users, not a measurement: compare them with the real traffic of the first users, then raise the limits or serve the catalog from a cache, and measure
   download traffic.
-- [ ] **Retry an admission whose DynamoDB transaction conflicts.** All free users share one daily counter (`OperatorRepository.Admit`). When requests
-  arrive in the same instant, DynamoDB cancels one transaction with `TransactionConflict`, and the user gets `429 ADMISSION_UNAVAILABLE` as if the day's
-  limit were full. On production 1 of 12 parallel translations was refused this way.
-- [ ] **Shorten the cold start of `OperatorHandler`.** A new instance answers its first request after 4 to 4.5 seconds, plus the model's time, at 256 MB
-  (measured on 2026-12-25). Try more memory, which also gives more CPU, and measure again.
 - [ ] **Publish the prepared catalog.** Ordinary accounts see and import only books whose alignment is finished, so the
   catalog is as large as the published part of the [local bulk alignment](CATALOG.md#local-bulk-alignment). Finish it before
   the release, and repeat it when a weekly refresh brings new or changed books.

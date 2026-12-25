@@ -114,8 +114,15 @@ The values are sized for 100 daily users, an estimate and not a measurement. In 
 twice a minute, which is 1 request per second; opening the app costs a few more, and loading the whole catalog about 16. That gives 1 to 2 requests per
 second on average and about 5 in the busiest second. A model request takes 1 second, at worst 3 (measured on 2026-12-25), so that second needs 5 to 15 requests
 handled at once. Before 2026-12-25 the limits were 2 per second and 2 at once, and five parallel translations were mostly refused.
-On production with `v0.0.1-backend.538` all 5 of 5 parallel translations succeeded, and 11 of 12; the twelfth met a conflict on the common daily counter
-([checklist](PRODUCTION_CHECKLIST.md)).
+
+All free users count against one daily counter, so requests of the same instant collide there and DynamoDB cancels one of the writes. `OperatorRepository`
+tries it again up to 8 times within 2.4 seconds; only after that the answer is `429 ADMISSION_UNAVAILABLE`, the same as for a full day.
+
+The function has 1024 MB although the code needs about 110: the processor share grows with the memory, and at 256 MB a new instance took 4 to 4.5 seconds for its
+first request. For the same reason the package is compiled ahead of time (ReadyToRun, set in `ForeignLanguageLearner.PrivateCloud.csproj`), which cut the processor time of
+the first request by about 30% in a local measurement. SnapStart does not support the OS-only runtime this function uses. A request averages 1.1 seconds, so
+1000 requests a day cost about 35,000 GB-seconds a month, about $0.60 without the free tier.
+
 The rate alarm sees the average of a minute; a shorter spike shows as `429` in the access log. The concurrency alarm sees every peak.
 The project may run 400 Lambda requests at once in total, so both values can grow about tenfold without a request to AWS. Next in line is the
 rate limit of the OpenAI project (`ProviderRateLimitAlarm`).

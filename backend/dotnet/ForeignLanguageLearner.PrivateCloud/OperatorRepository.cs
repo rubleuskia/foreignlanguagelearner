@@ -22,6 +22,8 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
 {
     private const long RecordLifetime = 86400;
     private const long CounterLifetime = 172800;
+    /// <summary>The pauses between them add up to about 1.2 seconds on average and 2.4 at most.</summary>
+    internal const int WriteAttempts = 9;
 
     public async Task<OperatorRequest?> Get(string id, CancellationToken cancellation)
     {
@@ -94,7 +96,7 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
         }
         try
         {
-            await client.TransactWriteItemsAsync(new TransactWriteItemsRequest { TransactItems = items }, cancellation);
+            await Write(items, cancellation);
             return (record, true);
         }
         catch (TransactionCanceledException error)
@@ -157,7 +159,7 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
             if (record.AllowanceCounter is { } allowance) items.Add(Refund(allowance));
             if (record.QuestionCounter is { } counter) items.Add(Refund(counter));
         }
-        await client.TransactWriteItemsAsync(new TransactWriteItemsRequest { TransactItems = items }, cancellation);
+        await Write(items, cancellation);
         return record with { State = state, ResultJson = json, TokenUsage = usage };
 
         TransactWriteItem Refund(string id) => new() { Update = new Update
@@ -165,6 +167,28 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
             TableName = table, Key = Key(id), UpdateExpression = "ADD used :back", ConditionExpression = "used > :zero",
             ExpressionAttributeValues = new() { [":back"] = N(-1), [":zero"] = N(0) },
         } };
+    }
+
+    /// <summary>Writes all items or none. All free users share one daily counter, so writes of the same instant collide there: DynamoDB
+    /// cancels one of them without any effect, and it is tried again after a random pause. A failed condition is an answer and is not.</summary>
+    private async Task Write(List<TransactWriteItem> items, CancellationToken cancellation)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await client.TransactWriteItemsAsync(new TransactWriteItemsRequest { TransactItems = items }, cancellation);
+                return;
+            }
+            catch (TransactionCanceledException error) when (attempt < WriteAttempts && Collided(error))
+            {
+                var longest = Math.Min(400, 25 << attempt);
+                await Task.Delay(Random.Shared.Next(10, longest), cancellation);
+            }
+        }
+
+        static bool Collided(TransactionCanceledException error) => error.CancellationReasons is { } reasons &&
+            reasons.Any(reason => reason?.Code == "TransactionConflict") && reasons.All(reason => reason?.Code != "ConditionalCheckFailed");
     }
 
     public static OperatorRequestView Public(OperatorRequest record, long now)

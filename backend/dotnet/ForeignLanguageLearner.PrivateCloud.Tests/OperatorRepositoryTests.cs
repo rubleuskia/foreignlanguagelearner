@@ -1,4 +1,8 @@
 using System.Text.Json;
+using Amazon;
+using Amazon.DynamoDBv2;
+using Amazon.DynamoDBv2.Model;
+using Amazon.Runtime;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Tests;
 using Xunit;
@@ -131,6 +135,47 @@ public sealed class OperatorRepositoryTests
         var completed = Assert.IsType<OperatorRequest>(await repository.Get(OperatorRepository.RequestId("owner", key), default));
         Assert.Equal(new StoredTokenUsage { InputTokens = 3, OutputTokens = 5 }, completed.TokenUsage);
         Assert.Equal("value", OperatorRepository.Public(completed, now).Result?.GetProperty("result").GetString());
+    }
+
+    [Fact]
+    public async Task AWriteThatCollidesOnTheCommonCounterIsTriedAgain()
+    {
+        const long now = 1793491200;
+        var trial = new ModelAdmission(100, ModelAllowance.Trial("person", 100));
+        Task<(OperatorRequest Record, bool Fresh)> Ask(CollidingDynamo dynamo) =>
+            new OperatorRepository(dynamo, "operator").Admit("account", Guid.NewGuid().ToString(), "f", now, trial, default);
+
+        using var busy = new CollidingDynamo(2, "None", "TransactionConflict", "None");
+        var admitted = await Ask(busy);
+        Assert.Equal((true, 3), (admitted.Fresh, busy.Writes));
+
+        // A failed request gives its unit back through the same write.
+        using var refund = new CollidingDynamo(1, "None", "TransactionConflict");
+        await new OperatorRepository(refund, "operator").Finish(admitted.Record, OperatorRequestState.Failed, default);
+        Assert.Equal(2, refund.Writes);
+
+        // A failed condition is the answer even next to a collision.
+        using var usedUp = new CollidingDynamo(1, "None", "TransactionConflict", "ConditionalCheckFailed");
+        Assert.Equal("TRIAL_EXHAUSTED", (await Assert.ThrowsAsync<CloudException>(() => Ask(usedUp))).Code);
+        Assert.Equal(1, usedUp.Writes);
+
+        using var stuck = new CollidingDynamo(int.MaxValue, "None", "TransactionConflict", "None");
+        Assert.Equal("ADMISSION_UNAVAILABLE", (await Assert.ThrowsAsync<CloudException>(() => Ask(stuck))).Code);
+        Assert.Equal(OperatorRepository.WriteAttempts, stuck.Writes);
+    }
+
+    /// <summary>Cancels the first writes for the given reasons, one per item, and accepts the rest.</summary>
+    private sealed class CollidingDynamo(int cancelled, params string[] reasons)
+        : AmazonDynamoDBClient(new AnonymousAWSCredentials(), RegionEndpoint.EUNorth1)
+    {
+        public int Writes { get; private set; }
+
+        public override Task<TransactWriteItemsResponse> TransactWriteItemsAsync(TransactWriteItemsRequest request, CancellationToken cancellationToken = default)
+        {
+            if (++Writes > cancelled) return Task.FromResult(new TransactWriteItemsResponse());
+            Assert.Equal(reasons.Length, request.TransactItems.Count);
+            throw new TransactionCanceledException("cancelled") { CancellationReasons = [.. reasons.Select(code => new CancellationReason { Code = code })] };
+        }
     }
 
     [Fact]
