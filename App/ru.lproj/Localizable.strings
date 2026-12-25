@@ -978,7 +978,7 @@
 "The report was not sent (%d). Please try again." = "Отчёт не отправлен (%d). Попробуйте ещё раз.";
 "Track" = "Глава";
 /* First-run tutorial */
-"Start with The Little Prince: open the library, download Mały Książę and we will show you every button while you read." = "Начните с «Маленького принца»: откройте библиотеку, скачайте Mały Książę, и мы покажем все кнопки прямо во время чтения.";
+"Start with Alice in Wonderland: open the library, download Alicja w Krainie Czarów and we will show you every button while you read." = "Начните с «Алисы в Стране чудес»: откройте библиотеку, скачайте Alicja w Krainie Czarów, и мы покажем все кнопки прямо во время чтения.";
 "Open the library" = "Открыть библиотеку";
 "Add your own book" = "Добавить свою книгу";
 "Start here: a guided tour of every button" = "Начните отсюда: тур по всем кнопкам";

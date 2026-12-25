@@ -126,7 +126,7 @@ private fun EmptyLibrary(onOpenLibrary: () -> Unit, onAddBook: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Text(
-            stringResource(R.string.start_with_the_little_prince_open_the_library_download_ma_y),
+            stringResource(R.string.start_with_alice_in_wonderland_open_the_library_download),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

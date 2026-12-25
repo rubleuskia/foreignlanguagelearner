@@ -941,9 +941,9 @@
     <string name="start_round">Zacznij</string>
     <string name="start_s">Początek: %1$s s</string>
     <string name="start_s_end_s">Początek: %1$s s · Koniec: %2$s s</string>
+    <string name="start_with_alice_in_wonderland_open_the_library_download">Zacznij od „Alicji w Krainie Czarów”: otwórz bibliotekę, pobierz tę książkę, a pokażemy ci wszystkie przyciski podczas czytania.</string>
     <string name="start_with_any_book">Zacznij od dowolnej książki</string>
     <string name="start_with_text_or_audio_add_missing_files_to_the_same_book">Zacznij od tekstu lub audio. Brakujące pliki możesz dodać do tej książki później z jej menu ⋮.</string>
-    <string name="start_with_the_little_prince_open_the_library_download_ma_y">Zacznij od „Małego Księcia”: otwórz bibliotekę, pobierz Mały Książę, a pokażemy ci wszystkie przyciski podczas czytania.</string>
     <string name="starting_a_new_round_replaces_the_saved_round_previously">Nowa runda zastąpi zapisaną. Zdobyte poziomy zostaną zachowane.</string>
     <string name="step_1_of_2_choose_files">Krok 1 z 2 · Wybierz pliki</string>
     <string name="step_2_of_2_review_book">Krok 2 z 2 · Sprawdź książkę</string>

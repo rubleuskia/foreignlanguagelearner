@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-25 — [The first-run book is Alicja w Krainie Czarów](decisions/2026-12-25-the-first-run-book-is-alicja-w-krainie-czarow.md)
 - 2026-12-25 — [Catalog books the local run could not align stay out of the library for now](decisions/2026-12-25-catalog-books-the-local-run-could-not-align-stay-out-of-the-library.md)
 - 2026-12-25 — [The files of a profile are touched only after its stores are closed](decisions/2026-12-25-the-files-of-a-profile-are-touched-only-after-its-stores-are-closed.md)
 - 2026-12-25 — [The iPad has its tabs in the top bar, without a sidebar](decisions/2026-12-25-the-ipad-has-its-tabs-in-the-top-bar-without-a-sidebar.md)
@@ -80,7 +81,7 @@ superseded_by: <file name>     # optional
 - 2026-12-21 — [One account backend; roles are Cognito groups; trial is a lifetime request count](decisions/2026-12-21-one-account-backend-roles-are-cognito-groups-trial.md)
 - 2026-12-21 — [365-day refresh token for the account sign-in](decisions/2026-12-21-365-day-refresh-token-for-the-account-sign.md)
 - 2026-12-21 — [Remove the subscription backend instead of keeping it beside the account backend](decisions/2026-12-21-remove-the-subscription-backend-instead-of-keeping-it-beside.md)
-- 2026-12-20 — [First run on a free Polish book; a whitelist instead of public library access](decisions/2026-12-20-first-run-on-a-free-polish-book-a-whitelist-instead-of-public.md)
+- 2026-12-20 — [First run on a free Polish book; a whitelist instead of public library access](decisions/2026-12-20-first-run-on-a-free-polish-book-a-whitelist-instead-of-public.md) — superseded by the 2026-12-25 decision on Alicja w Krainie Czarów
 - 2026-12-20 — [Sync issue reports: operator table, read-only triage view](decisions/2026-12-20-sync-issue-reports-operator-table-read-only-triage-view.md)
 - 2026-12-20 — [Operator signs in with Google; the Cognito group grants the role](decisions/2026-12-20-operator-signs-in-with-google-the-cognito-group-grants-the-role.md)
 - 2026-12-20 — [Exam domain parked](decisions/2026-12-20-exam-domain-parked.md)

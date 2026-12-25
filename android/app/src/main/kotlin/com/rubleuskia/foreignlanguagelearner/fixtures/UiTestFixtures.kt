@@ -53,15 +53,15 @@ object UiTestFixtures {
      */
     const val COVER_IMPORT = "cover-import"
     const val COVER_IMPORT_FILE = "cover-import-example.txt"
-    const val TUTORIAL_BOOK_ID = "saint-exupery-maly-ksiaze"
+    const val TUTORIAL_BOOK_ID = "carroll-alicja-w-krainie-czarow"
 
     /** The built-in library fixture: three catalog entries, none of them downloadable. */
     data class FixtureBook(val id: String, val title: String, val bytes: Long)
 
     val builtinBooks = listOf(
         FixtureBook("lalka", "Lalka", 600_000_000),
-        FixtureBook("carroll-alicja-w-krainie-czarow", "Alicja w Krainie Czarów", 90_000_000),
-        FixtureBook(TUTORIAL_BOOK_ID, "Mały Książę", 60_000_000),
+        FixtureBook("robinson-crusoe", "Robinson Crusoe", 60_000_000),
+        FixtureBook(TUTORIAL_BOOK_ID, "Alicja w Krainie Czarów", 70_000_000),
     )
 
     @Volatile
@@ -149,7 +149,7 @@ object UiTestFixtures {
                 sourceLanguageCode = "en",
                 tracks = tracks,
                 readingVocabularyMigrationVersion = 1,
-                // Stands in for the downloaded Mały Książę, so the first-run tour runs on it.
+                // Stands in for the downloaded Alicja w Krainie Czarów, so the first-run tour runs on it.
                 builtinLibraryID = if (kind == "Combined" && tutorial) TUTORIAL_BOOK_ID else null,
             )
             database.learningItems().upsert(item)

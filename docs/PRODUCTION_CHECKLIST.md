@@ -143,10 +143,17 @@ switch, sync reports for operators only, no test switches in a release build, Yo
 before the upload of own files, sources and licences of catalog books, the licences screen on iOS, the trial price, the interface language of the
 device. Still to do:
 
-- [ ] **Choose and set a replacement for the starter book *Mały Książę*** (`saint-exupery-maly-ksiaze`). Wolne Lektury itself marks this work as under
-  copyright. The owner chooses a book whose text, translation and recording are all under a confirmed free licence; then change
-  `DefaultFreeLibraryBooks` in `OperatorStack.cs`, `GuidedTour.swift`, `GuidedTour.kt` and `BookLibraryMetadata.json`, move the tour to it and
-  deploy. Why: guideline 5.2.1, and it is the first book everyone sees.
+- [x] **Choose and set a replacement for the starter book *Mały Książę*** in the code. Done 2026-12-25: *Alicja w Krainie Czarów*
+  (`carroll-alicja-w-krainie-czarow`). Lewis Carroll died in 1898; Wolne Lektury gives the translation under Licencja Wolnej Sztuki 1.3 and
+  the recording under CC BY-SA 4.0. See [the decision](../knowledgebase/decisions/2026-12-25-the-first-run-book-is-alicja-w-krainie-czarow.md).
+- [ ] **Deploy `OperatorStack` with the new starter book and release the apps built with it,** then go through the first run on a device as a guest:
+  download Alicja, take the tour. Why: the free book comes from the stack and the tour's book from the app. While only one is
+  updated, a guest sees a free book without the "Start here" mark and the tour.
+- [ ] **Remove *Mały Książę* from the built-in library and the catalog, or leave out the countries where it is protected.** It is still in
+  `library/catalog.json` (`saint-exupery-maly-ksiaze`) and in the catalog of Wolne Lektury (`wl-saint-exupery-maly-ksiaze-29f5e716`). A weekly refresh
+  brings a deleted catalog entry back, so the importer needs an exclusion list. Check the catalog for other authors who died after 1955 or
+  were first published after 1930. Why: guideline 5.2.1; the free licence covers the Polish translation and the recording, not the
+  French original of 1943, which is protected in the USA and France for years to come (a lawyer should confirm the terms).
 - [ ] **Link the privacy policy, terms and support in Settings** of both apps, not only on the Premium screen, once the pages above have
   addresses. Why: guideline 5.1.1(i) asks for
   the policy inside the app.

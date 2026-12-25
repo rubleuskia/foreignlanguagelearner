@@ -941,9 +941,9 @@
     <string name="start_round">Начать</string>
     <string name="start_s">Начало: %1$s с</string>
     <string name="start_s_end_s">Начало: %1$s с · Конец: %2$s с</string>
+    <string name="start_with_alice_in_wonderland_open_the_library_download">Начните с «Алисы в Стране чудес»: откройте библиотеку, скачайте Alicja w Krainie Czarów, и мы покажем все кнопки прямо во время чтения.</string>
     <string name="start_with_any_book">Начните с любой книги</string>
     <string name="start_with_text_or_audio_add_missing_files_to_the_same_book">Начните с текста или аудио. Недостающие файлы можно добавить в эту книгу позже через меню ⋮.</string>
-    <string name="start_with_the_little_prince_open_the_library_download_ma_y">Начните с «Маленького принца»: откройте библиотеку, скачайте Mały Książę, и мы покажем все кнопки прямо во время чтения.</string>
     <string name="starting_a_new_round_replaces_the_saved_round_previously">Новый раунд заменит сохранённый. Уже достигнутые уровни останутся.</string>
     <string name="step_1_of_2_choose_files">Шаг 1 из 2 · Выберите файлы</string>
     <string name="step_2_of_2_review_book">Шаг 2 из 2 · Проверьте книгу</string>

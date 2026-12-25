@@ -213,7 +213,7 @@ class GuidedTour(
 
     companion object {
         /** The free built-in book the empty library leads to (`GuidedTour.bookID`). The tour runs on it only. */
-        const val BOOK_ID = "saint-exupery-maly-ksiaze"
+        const val BOOK_ID = "carroll-alicja-w-krainie-czarow"
 
         const val STEP_DELAY_MILLIS = 700L
     }

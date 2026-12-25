@@ -44,13 +44,13 @@ class OnboardingFlowTest {
     }
 
     @Test
-    fun emptyLibraryLeadsToTheLittlePrinceWithoutExams() {
+    fun emptyLibraryLeadsToAliceWithoutExams() {
         scenario = UiTestLaunch.launch(UiTestFixtures.BUILTIN_LIBRARY)
         compose.awaitText("Your library is empty")
         compose.assertNoTag("tab.exams")
         compose.awaitTag("library.start-tutorial").performClick()
         compose.awaitTag("builtin.featured")
-        compose.onNodeWithText("Mały Książę").assertExists()
+        compose.onNodeWithText("Alicja w Krainie Czarów").assertExists()
     }
 
     @Test
@@ -98,7 +98,7 @@ class OnboardingFlowTest {
         compose.awaitTag("onboarding.got-it")
     }
 
-    /** `testTutorialBookTourWalksThroughReaderButtons`: the two stages on the stand-in for Mały Książę. */
+    /** `testTutorialBookTourWalksThroughReaderButtons`: the two stages on the stand-in for Alicja w Krainie Czarów. */
     @Test
     fun tutorialBookTourWalksThroughReaderButtons() {
         scenario = UiTestLaunch.launch(UiTestFixtures.PROGRESSIVE_BOOKS, UiTestFixtures.ONBOARDING, UiTestFixtures.TUTORIAL_BOOK)

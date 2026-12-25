@@ -45,7 +45,7 @@ internal sealed record OperatorOptions
     public int QuestionDailyLimit { get; init; } = 30;
     /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
     public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
-    public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["saint-exupery-maly-ksiaze"];
+    public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["carroll-alicja-w-krainie-czarow"];
     /// <summary>App Store purchases; <c>null</c> keeps Premium off sale there.</summary>
     public AppleOptions? Apple { get; init; }
     /// <summary>Google Play purchases; <c>null</c> keeps Premium off sale there.</summary>

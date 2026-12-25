@@ -69,7 +69,7 @@ enum TourStep: String, CaseIterable {
     }
 
     /// The free built-in book the empty library leads to. The tour runs on it only.
-    static let bookID = "saint-exupery-maly-ksiaze"
+    static let bookID = "carroll-alicja-w-krainie-czarow"
     private static let stepDelay = Duration.milliseconds(700)
 
     private(set) var current: TourStep?

@@ -121,7 +121,7 @@ object Route {
     @Serializable
     data class BookFiles(val itemID: String)
 
-    /** `featured` lists Mały Książę first with the tour caption (the empty-library entry). */
+    /** `featured` lists Alicja w Krainie Czarów first with the tour caption (the empty-library entry). */
     @Serializable
     data class BuiltinLibrary(val featured: Boolean = false)
 
