@@ -135,6 +135,9 @@ public sealed class CloudStackTests
         // Account deletion reaches feedback and people's files, never the shared ones under books/system/.
         var bookApi = Assert.Single(OfType(audioResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "BookApi");
         Assert.NotNull(bookApi["Environment"]!["Variables"]!["FEEDBACK_TABLE"]);
+        // People wait for this function, so a new instance needs the processor share; the background ones do not.
+        Assert.Equal([1024, 256, 256], new[] { "BookApi", "BookDispatch", "BookScale" }.Select(name => Assert.Single(OfType(audioResources, "AWS::Lambda::Function"),
+            item => item["Handler"]?.ToString() == name)["MemorySize"]!.GetValue<int>()));
         var statements = PolicyFor(audioResources, bookApi)["PolicyDocument"]!["Statement"]!.AsArray();
         var delete = Assert.Single(statements, item => item!["Action"]!.ToJsonString().Contains("s3:DeleteObject", StringComparison.Ordinal))!;
         Assert.Contains("/books/user-*", delete["Resource"]!.ToJsonString());

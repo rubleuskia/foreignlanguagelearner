@@ -115,10 +115,10 @@ internal sealed class BookLambdaFactory(Construct scope, Code code, IReadOnlyDic
 {
     private readonly Dictionary<string, string> environment = Environment(operatorEnvironment, storage, workerLimit);
 
-    public Function Create(string name, string logs, string handler, int seconds, int? reserved = null) => new(scope, name, new FunctionProps
+    public Function Create(string name, string logs, string handler, int seconds, int? reserved = null, int memory = 256) => new(scope, name, new FunctionProps
     {
         Code = code, Runtime = Runtime.PROVIDED_AL2023, Handler = handler, Environment = new Dictionary<string, string>(environment),
-        Timeout = Duration.Seconds(seconds), MemorySize = 256, ReservedConcurrentExecutions = reserved,
+        Timeout = Duration.Seconds(seconds), MemorySize = memory, ReservedConcurrentExecutions = reserved,
         LogGroup = new LogGroup(scope, logs, new LogGroupProps { Retention = RetentionDays.ONE_WEEK }),
     });
 
@@ -137,7 +137,7 @@ internal static class BookApi
     /// <summary>The book and catalog API Lambda with catalog, library-result, request, operator-table and artifact access.</summary>
     public static Function Create(BookLambdaFactory lambdas, BookStorage storage, OperatorStack account)
     {
-        var api = lambdas.Create("Api", "ApiLogs", "BookApi", 28);
+        var api = lambdas.Create("Api", "ApiLogs", "BookApi", 28, memory: OperatorHandler.Memory);
         storage.Catalog.GrantReadData(api);
         storage.Library.GrantRead(api, "library/catalog-results/*");
         storage.Requests.GrantReadWriteData(api);

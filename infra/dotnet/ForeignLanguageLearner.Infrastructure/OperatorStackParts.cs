@@ -213,8 +213,8 @@ internal sealed class OperatorHandler
     internal const int Concurrency = 20;
 
     /// <summary>The processor share grows with the memory. The code needs about 110 MB; the rest shortens the first request of a new instance,
-    /// which took 4 seconds at 256 MB.</summary>
-    private const int Memory = 1024;
+    /// which took 4 seconds at 256 MB. The catalog API, the other one people wait for, has the same.</summary>
+    internal const int Memory = 1024;
 
     public Function Function { get; }
     public LogGroup Logs { get; }
