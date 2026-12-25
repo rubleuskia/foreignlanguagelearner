@@ -94,7 +94,11 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
         SectionDivider()
         AccessibilitySection(reader.differentiateWithoutColor, onToggle = viewModel::setDifferentiateWithoutColor)
         SectionDivider()
-        ContextualTranslationSection(cloudAnalysis, onToggle = viewModel::setCloudAnalysisEnabled)
+        ContextualTranslationSection(
+            enabled = cloudAnalysis,
+            signedIn = !account.profile.isGuest,
+            onToggle = viewModel::setCloudAnalysisEnabled,
+        )
         SectionDivider()
         PracticeSettingsSection()
         SectionDivider()
@@ -302,6 +306,7 @@ private fun InterfaceLanguageSection(selected: String, onSelect: (String) -> Uni
 @Composable
 fun ContextualTranslationSection(
     enabled: Boolean,
+    signedIn: Boolean,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -318,7 +323,13 @@ fun ContextualTranslationSection(
             tag = "settings.cloud-analysis",
         )
         Text(
-            stringResource(R.string.selected_text_and_bounded_context_are_sent_through_our_7d923a64),
+            stringResource(
+                if (signedIn) {
+                    R.string.selected_text_and_bounded_context_are_sent_through_our_37da02e1
+                } else {
+                    R.string.selected_text_and_bounded_context_are_sent_through_our_7d923a64
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 4.dp).testTag("settings.provider-description"),
