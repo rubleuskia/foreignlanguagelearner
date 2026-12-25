@@ -93,8 +93,23 @@ final class AccountTranslationClientTests: XCTestCase {
         let http = AccountTestHTTP([])
         let client = AccountTranslationClient(session: session(http, credentials: .some(nil)), baseURL: api, client: http, sleep: { _ in })
         await assertError(.unauthorized) { _ = try await client.analyze(try self.request()) }
+        await assertError(.unauthorized) { _ = try await client.explain(self.word()) }
+        await assertError(.unauthorized) {
+            _ = try await client.askSentence(.init(sentence: "Kot śpi.", selectedText: "śpi", questionKind: .whyThisForm, question: nil,
+                                                   sourceLanguage: "pl"))
+        }
         let count = await http.requests.count
         XCTAssertEqual(count, 0)
+    }
+
+    /// The screens offer the sign-in and the setting where another attempt cannot help, and an attempt everywhere else.
+    func testOnlyAnAccountOrTheSettingFixesTheseFailures() {
+        let others: [ContextAnalysisError] = [.invalidContext, .invalidLanguage, .inputTooLarge, .forbidden, .rateLimited, .networkUnavailable,
+            .timeout, .serverError, .cancelled, .busy, .decodingFailure, .invalidOutput, .persistence, .unknown, .cloudOutcomeUnknown,
+            .cloudResultExpired, .trialExhausted, .questionLimitReached, .monthlyLimitReached]
+        XCTAssertTrue(ContextAnalysisError.missingConfiguration.needsSetup)
+        XCTAssertTrue(ContextAnalysisError.unauthorized.needsSetup)
+        XCTAssertEqual(others.filter(\.needsSetup), [])
     }
 
     func testForbiddenAndLimitResponsesMapToTheirErrors() async throws {

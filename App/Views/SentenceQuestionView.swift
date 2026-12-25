@@ -133,10 +133,8 @@ struct SentenceQuestionView: View {
             footer
         case .failed(let message, let code):
             Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("ask.error")
-            if code == .missingConfiguration {
-                NavigationLink { TranslationHelpView() } label: {
-                    Label("How to get translations", systemImage: "questionmark.circle")
-                }
+            if code.needsSetup {
+                TranslationHelpButton(identifier: "ask.translation-help") { if let kind { send(kind) } }
             } else if code != .questionLimitReached, let kind {
                 Button("Retry", systemImage: "arrow.clockwise") { send(kind) }.accessibilityIdentifier("ask.retry")
             }

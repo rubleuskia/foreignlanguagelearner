@@ -41,10 +41,10 @@ final class ContextualTranslationCoordinator {
     private(set) var status: ContextualTranslationStatus = .idle
     /// True when the last failure is one that signing in or enabling cloud analysis fixes, not a transient error.
     var needsSetup: Bool {
-        guard case .failed(let message) = status else { return false }
-        return message == ContextAnalysisError.missingConfiguration.userMessage
-            || message == ContextAnalysisError.unauthorized.userMessage
+        guard case .failed = status else { return false }
+        return failureCode?.needsSetup == true
     }
+    private var failureCode: ContextAnalysisError?
     private var request: Request?
     private var modelContext: ModelContext?
     private var contextTask: Task<Void, Never>?
@@ -55,6 +55,7 @@ final class ContextualTranslationCoordinator {
         guard let sentence = savedSentence ?? (allowPhraseFallback
             ? ContextSentence(text: entry.text, selection: NSRange(location: 0, length: (entry.text as NSString).length))
             : nil) else {
+            failureCode = .invalidContext
             status = .failed("No surrounding sentence is available for this entry.")
             return
         }
@@ -77,10 +78,10 @@ final class ContextualTranslationCoordinator {
                 targetLanguage: entry.targetLanguageCode
             ))
         } catch let error as ContextAnalysisError {
-            status = .failed(error.userMessage)
+            show(error)
             return
         } catch {
-            status = .failed(ContextAnalysisError.unknown.userMessage)
+            show(.unknown)
             return
         }
         request = snapshot
@@ -94,9 +95,9 @@ final class ContextualTranslationCoordinator {
             } catch is CancellationError {
                 self?.cancel(snapshot)
             } catch let error as ContextAnalysisError {
-                self?.fail(snapshot, message: error.userMessage)
+                self?.fail(snapshot, error)
             } catch {
-                self?.fail(snapshot, message: ContextAnalysisError.unknown.userMessage)
+                self?.fail(snapshot, .unknown)
             }
         }
     }
@@ -119,7 +120,7 @@ final class ContextualTranslationCoordinator {
         ).isEmpty
         guard !selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !needsBreakdown || !explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            fail(request, message: ContextAnalysisError.invalidOutput.userMessage)
+            fail(request, .invalidOutput)
             return
         }
         let previous = (entry.contextSelectedTranslationText, entry.contextTranslationText,
@@ -136,15 +137,20 @@ final class ContextualTranslationCoordinator {
             entry.contextSelectedTranslationText = previous.0
             entry.contextTranslationText = previous.1
             entry.contextAnalysisUpdatedAt = previous.2
-            fail(request, message: ContextAnalysisError.persistence.userMessage)
+            fail(request, .persistence)
             Task { await DiagnosticLog.shared.record(.init(event: "dictionary_save_failed", error: .persistence)) }
         }
     }
 
-    private func fail(_ request: Request, message: String) {
+    private func show(_ error: ContextAnalysisError) {
+        failureCode = error
+        status = .failed(error.userMessage)
+    }
+
+    private func fail(_ request: Request, _ error: ContextAnalysisError) {
         guard self.request?.revision == request.revision else { return }
         contextTask = nil
-        status = .failed(message)
+        show(error)
         self.request = nil
     }
 

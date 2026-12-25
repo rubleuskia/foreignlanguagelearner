@@ -102,11 +102,20 @@ struct DictionaryEntryPage: View {
             Button("OK") {}
         } message: { Text(AppLanguage.text(errorMessage ?? "")) }
         .translationTask(coordinator.configuration, action: coordinator.perform(session:))
+        .sheet(isPresented: $showingTranslationHelp) {
+            NavigationStack {
+                TranslationHelpView(onEnterManually: { showingTranslationHelp = false; beginEditing() })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
+            }
+        }
         .alert("Context translation failed", isPresented: Binding(
             get: { if case .failed = contextual.status { true } else { false } },
             set: { if !$0 { contextual.clearError() } }
         )) {
-            Button("OK") { contextual.clearError() }
+            if contextual.needsSetup {
+                Button("How to get translations") { contextual.clearError(); showingTranslationHelp = true }
+            }
+            Button("OK", role: .cancel) { contextual.clearError() }
         } message: {
             if case .failed(let message) = contextual.status { Text(AppLanguage.text(message)) }
         }
@@ -246,12 +255,6 @@ struct DictionaryEntryPage: View {
         .padding(16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.divider))
-        .sheet(isPresented: $showingTranslationHelp) {
-            NavigationStack {
-                TranslationHelpView(onEnterManually: { showingTranslationHelp = false; beginEditing() })
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
-            }
-        }
     }
 
     private var pendingExplanation: String {

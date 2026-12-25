@@ -116,4 +116,82 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertTrue(more.waitForNonExistence(timeout: 5))
         XCTAssertTrue(passage.label.hasPrefix("W słoneczny poranek") && passage.label.hasSuffix("z Krakowa."), passage.label)
     }
+
+    // MARK: - Nobody is signed in, or the session has ended
+
+    /// Opens and closes the help by the button `identifier`, which stands where "Retry" is for the other failures.
+    @MainActor private func assertHelp(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let help = app.buttons[identifier]
+        for _ in 0..<5 where !(help.waitForExistence(timeout: 2) && help.isHittable) { app.swipeUp() }
+        XCTAssertTrue(help.exists, "no help", file: file, line: line)
+        attach(app, identifier)
+        XCTAssertFalse(app.buttons["Retry"].exists, "another attempt cannot help", file: file, line: line)
+        help.waitUntilStill()
+        help.tap()
+        let page = app.navigationBars["How to get translations"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), file: file, line: line)
+        page.buttons["Close"].tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5), file: file, line: line)
+        XCTAssertTrue(help.waitForExistence(timeout: 5), "still nobody is signed in", file: file, line: line)
+    }
+
+    @MainActor func testASignedOutLearnerIsShownHowToGetTheTranslationOfAPhrase() {
+        let app = selectAWord("--signed-out-fixture")
+        app.buttons["reader.selection.explain"].tap()
+        assertHelp(app, "preview.translation-help")
+    }
+
+    @MainActor func testASignedOutLearnerIsShownHowToGetAnAnswer() {
+        let app = selectAWord("--signed-out-fixture")
+        app.buttons["reader.selection.ask"].tap()
+        let chip = app.buttons["ask.chip.grammar"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        chip.waitUntilStill()
+        chip.tap()
+        assertHelp(app, "ask.translation-help")
+    }
+
+    @MainActor func testASignedOutLearnerIsShownHowToGetTranslationsAfterSavingAPhrase() {
+        let app = selectAWord("--signed-out-fixture")
+        app.buttons["reader.selection.add"].tap()
+        XCTAssertTrue(app.buttons["reader.toast.settings"].waitForExistence(timeout: 5))
+        app.buttons["reader.toast.settings"].tap()
+        XCTAssertTrue(app.navigationBars["How to get translations"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testASignedOutLearnerIsShownHowToGetTheExplanationOfAWord() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture", "--learning-context-fixture", "--signed-out-fixture"]
+        app.launch()
+        app.selectTab("Dictionary")
+        app.startRound()
+        let word = app.buttons["word-explanation.toggle.0"]
+        for _ in 0..<6 where !(word.exists && word.isHittable) { app.swipeUp() }
+        word.tap()
+        assertHelp(app, "word-explanation.translation-help")
+    }
+
+    @MainActor func testASignedOutLearnerIsShownHowToGetTheContextOfASavedPhrase() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture", "--learning-context-fixture", "--signed-out-fixture"]
+        app.launch()
+        app.selectTab("Dictionary")
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dictionary.entry.'")).firstMatch
+        for _ in 0..<5 where !(entry.exists && entry.isHittable) { app.swipeUp() }
+        entry.tap()
+        let breakdown = app.buttons["dictionary.breakdown"]
+        for _ in 0..<6 where !(breakdown.exists && breakdown.isHittable) { app.swipeUp() }
+        breakdown.tap()
+        let translate = app.buttons["dictionary.context-translate"]
+        for _ in 0..<6 where !(translate.exists && translate.isHittable) { app.swipeUp() }
+        XCTAssertTrue(translate.exists)
+        translate.tap()
+        let alert = app.alerts["Context translation failed"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        attach(app, "Saved phrase")
+        alert.buttons["How to get translations"].tap()
+        XCTAssertTrue(app.navigationBars["How to get translations"].waitForExistence(timeout: 5))
+    }
 }

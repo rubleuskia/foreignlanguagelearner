@@ -8,6 +8,7 @@ struct ForeignLanguageLearnerApp: App {
     private let liveContextAnalysisService = ContextAnalysisService()
     private var contextAnalysisService: any ContextAnalysisServing {
         #if DEBUG
+        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
             return AutoTranslationUIFixture(slow: ProcessInfo.processInfo.arguments.contains("--slow-auto-translation-fixture"))
@@ -25,6 +26,7 @@ struct ForeignLanguageLearnerApp: App {
     }
     private var wordExplanationService: any WordExplanationServing {
         #if DEBUG
+        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--word-explanation-fixture") {
             return WordExplanationUIFixture()
@@ -35,6 +37,7 @@ struct ForeignLanguageLearnerApp: App {
     private let liveWordExplanationService = WordExplanationService()
     private var sentenceQuestionService: any SentenceQuestionServing {
         #if DEBUG
+        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--sentence-question-fixture") {
             return SentenceQuestionUIFixture()
@@ -98,6 +101,14 @@ struct ForeignLanguageLearnerApp: App {
 }
 
 #if DEBUG
+/// `--signed-out-fixture`: the cloud analysis is on, and nobody is signed in or the session has ended.
+private struct SignedOutUIFixture: ContextAnalysisServing, WordExplanationServing, SentenceQuestionServing {
+    static var enabled: Bool { LaunchArguments.contains("--uitesting") && LaunchArguments.contains("--signed-out-fixture") }
+    func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { throw ContextAnalysisError.unauthorized }
+    func explain(_ input: WordExplanationInput) async throws -> WordExplanation { throw ContextAnalysisError.unauthorized }
+    func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer { throw ContextAnalysisError.unauthorized }
+}
+
 private struct AutoTranslationUIFixture: ContextAnalysisServing {
     let slow: Bool
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {

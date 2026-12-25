@@ -118,13 +118,8 @@ struct SelectionTranslationView: View {
                 Text("The phrase is saved. Its translation will be added later.")
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
-            if coordinator.failureCode == .missingConfiguration {
-                NavigationLink {
-                    TranslationHelpView()
-                } label: {
-                    Label("How to get translations", systemImage: "questionmark.circle")
-                }
-                .accessibilityIdentifier("preview.translation-settings")
+            if coordinator.failureCode?.needsSetup == true {
+                TranslationHelpButton(identifier: "preview.translation-help") { coordinator.retry(service: contextAnalysisService) }
             } else {
                 Button("Retry", systemImage: "arrow.clockwise") {
                     coordinator.retry(service: contextAnalysisService)

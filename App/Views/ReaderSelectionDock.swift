@@ -441,7 +441,7 @@ private struct ReaderDictionaryToast: View {
     let model: ReaderSelectionModel
     let toast: ReaderSelectionModel.Toast
 
-    private var needsSetup: Bool { toast.coordinator?.failureCode == .missingConfiguration }
+    private var needsSetup: Bool { toast.coordinator?.failureCode?.needsSetup == true }
 
     /// Two buttons beside a two-line message leave the text a narrow column; with the setup
     /// hint the buttons go under the text instead.
