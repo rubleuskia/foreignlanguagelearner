@@ -144,13 +144,9 @@ struct SentenceQuestionView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 4) {
-            Text("Answered by the app server")
-            if let quota {
-                Text(verbatim: "·")
-                Text(AppLanguage.format("%d of %d questions left today", quota.remaining, quota.limit))
-            }
-        }
+        // One text, so a narrow screen wraps it as a sentence and not as two columns.
+        Text(verbatim: ([AppLanguage.text("Answered by the app server")]
+            + (quota.map { [AppLanguage.format("%d of %d questions left today", $0.remaining, $0.limit)] } ?? [])).joined(separator: " · "))
         .font(.caption).foregroundStyle(Theme.textSecondary)
         .accessibilityIdentifier("ask.footer")
     }
