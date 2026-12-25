@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.SearchField
+import com.rubleuskia.foreignlanguagelearner.ui.common.keyboardHeight
 import java.io.File
 
 /** The shelf of `BookLibraryShelfContent`: search, filter, "Continue reading", the list with swipe to delete. */
@@ -68,7 +70,7 @@ fun LibraryShelf(
     val filtered = state.filtered
     LazyColumn(
         Modifier.fillMaxWidth().testTag("library.shelf"),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = 24.dp + keyboardHeight()),
     ) {
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
