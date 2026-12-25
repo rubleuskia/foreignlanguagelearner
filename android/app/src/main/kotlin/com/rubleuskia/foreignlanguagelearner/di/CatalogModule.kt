@@ -117,9 +117,11 @@ object CatalogProfileModule {
         storage: ProfileStorage,
         profile: AccountProfile,
         cloud: CloudAlignmentClient,
+        scope: CoroutineScope,
     ): CloudAlignmentModel = CloudAlignmentModel(
         ClientCloudAlignmentRemote(cloud),
         File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
+        scope,
     )
 
     @Provides

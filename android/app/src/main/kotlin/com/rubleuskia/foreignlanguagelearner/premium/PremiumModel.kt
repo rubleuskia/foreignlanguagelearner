@@ -26,6 +26,8 @@ sealed interface PremiumMessage {
 data class PremiumState(
     val signedIn: Boolean = false,
     val allowance: LibraryAllowance? = null,
+    /** The backend has not answered about the places yet: the first request after a pause takes seconds. */
+    val loading: Boolean = false,
     val plans: List<PremiumPlan> = emptyList(),
     val busy: Boolean = false,
     /** Paid, but the backend has not confirmed it yet. */
@@ -61,17 +63,18 @@ class PremiumModel(
     /** Loads the account's places and, when Premium is on sale, the prices. */
     suspend fun load() {
         if (_state.value.busy) return
-        _state.value = PremiumState(signedIn = backend.account() != null)
-        if (!_state.value.signedIn) return
+        val signedIn = backend.account() != null
+        _state.value = PremiumState(signedIn = signedIn, loading = signedIn)
+        if (!signedIn) return
         var loaded = false
         attempt { loaded = loadOffer() }
-        _state.update { it.copy(loadFailed = !loaded) }
+        _state.update { it.copy(loading = false, loadFailed = !loaded) }
     }
 
     /** False when Premium is on sale but the store returned no prices. */
     private suspend fun loadOffer(): Boolean {
         val allowance = backend.allowance()
-        _state.update { it.copy(allowance = allowance) }
+        _state.update { it.copy(allowance = allowance, loading = false) }
         val offer = allowance?.purchases ?: return true
         if (allowance.premium) {
             showManaged()

@@ -126,12 +126,14 @@ class LegacyImportViewModel @Inject constructor(
         val media = current.media ?: return
         val transcript = current.transcript ?: return
         if (!current.canImport) return
+        // Taken once: after a change of account the services are those of another profile.
+        val profile = services.entry
+        local.update { it.copy(importing = true, error = null) }
         viewModelScope.launch {
-            local.update { it.copy(importing = true, error = null) }
             try {
-                services.entry.settings().setNewBookLanguage(current.language)
+                profile.settings().setNewBookLanguage(current.language)
                 gate.claim(claimId)
-                val item = services.entry.importer().importMedia(
+                val item = profile.importer().importMedia(
                     mediaSource = media,
                     transcript = transcript,
                     language = current.language,

@@ -6,7 +6,9 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,10 +24,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.FakePurchaseStore
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
+import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumModel
 import com.rubleuskia.foreignlanguagelearner.premium.PurchaseOutcome
 import com.rubleuskia.foreignlanguagelearner.premium.TEST_ACCOUNT
@@ -35,6 +39,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardScreen
 import com.rubleuskia.foreignlanguagelearner.ui.importing.ImportWizardViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.importing.MemoryProfile
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -157,6 +162,35 @@ class PremiumFlowTest {
         await("import.open-book")
         assertEquals(listOf("Lalka"), books().map { it.title })
         assertEquals(1, backend.claimed.size)
+    }
+
+    /** LIVE-06: the first answer after a pause takes seconds, and the page looked complete without the limits. */
+    @Test
+    fun theLimitsAreLoadingUntilTheBackendAnswers() {
+        val answer = CompletableDeferred<Unit>()
+        val slow = object : PremiumBackend by backend {
+            override suspend fun allowance(): LibraryAllowance? {
+                answer.await()
+                return backend.allowance()
+            }
+        }
+        model = PremiumModel(store, slow, scope)
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                val state by model.state.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { model.load() }
+                PremiumContent(state, limit = null, PremiumActions({}, {}, {}, {}, {}))
+            }
+        }
+        await("premium.loading")
+        compose.onNodeWithText("Loading…").assertIsDisplayed()
+        compose.onNodeWithText("Free limits used").assertDoesNotExist()
+
+        answer.complete(Unit)
+        compose.waitUntil(TIMEOUT_MILLIS) {
+            compose.onAllNodes(hasText("Free limits used")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("premium.loading").assertDoesNotExist()
     }
 
     @Test

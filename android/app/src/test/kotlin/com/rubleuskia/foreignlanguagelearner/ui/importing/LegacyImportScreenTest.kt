@@ -5,6 +5,10 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -12,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
@@ -20,6 +25,7 @@ import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -87,6 +93,16 @@ class LegacyImportScreenTest {
             // The next file is chosen at the top again.
             compose.onNodeWithTag("import.media").performScrollTo()
         }
+    }
+
+    /** LIVE-11: the switch stood apart from its label, which did nothing when tapped and was not read with it. */
+    @Test
+    fun theLabelOfThePartsBelongsToItsSwitch() {
+        val row = compose.onNodeWithTag("import.split")
+        row.performScrollTo().assertIsOff().assertTextEquals("Split into parts")
+        compose.onNodeWithText("Split into parts", useUnmergedTree = true).performTouchInput { click() }
+        row.assertIsOn()
+        assertTrue(viewModel.state.value.split)
     }
 
     @Test

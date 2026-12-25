@@ -542,6 +542,7 @@
     <string name="listened">Listened</string>
     <string name="listening_practice">Listening practice</string>
     <string name="listening_practice_complete">Listening practice complete</string>
+    <string name="loading">Loading…</string>
     <string name="loading_artifacts">Loading artifacts</string>
     <string name="loading_catalog">Loading catalog…</string>
     <string name="loading_exams">Loading exams…</string>

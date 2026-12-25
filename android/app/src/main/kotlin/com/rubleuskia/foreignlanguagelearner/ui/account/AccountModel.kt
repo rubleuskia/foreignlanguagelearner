@@ -31,8 +31,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
- * Whether the active profile's catalog has a download or import in flight (`CatalogModel.downloading` on iOS):
- * the account must not change while files are still arriving into the profile.
+ * Whether the active profile's catalog has a download or import in flight (`CatalogModel.downloading` on iOS), or its
+ * files are being sent to the synchronization: the account must not change under them.
  */
 fun interface CatalogActivity {
     fun isBusy(): Boolean
