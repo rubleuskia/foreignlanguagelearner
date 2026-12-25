@@ -70,6 +70,33 @@ import XCTest
         XCTAssertEqual(try phrases(in: model), 3)
     }
 
+    /// R4-PAR-06: files on their way to the synchronization are sent in the name of the open account.
+    func testTheAccountWaitsForFilesOnTheirWayToTheSynchronization() async throws {
+        useInterfaceLanguage("en")
+        let model = launch()
+        await model.resolveTransfer(account, move: false)
+        try credentials.save(savedSession)
+        let text = base.appending(path: "book.txt")
+        try Data("A long book".utf8).write(to: text)
+        let upload = CloudAlignmentModel.current
+        let choosing = Task { await upload.selectText(text) }
+        while !upload.working { await Task.yield() }
+
+        await model.signOut()
+        XCTAssertEqual(model.message, "Wait for the files to finish loading before changing the account.")
+        XCTAssertEqual(model.profile.id, account.id)
+        model.message = nil
+        await model.deleteAccount()
+        XCTAssertEqual(model.message, "Wait for the files to finish loading before changing the account.")
+        XCTAssertEqual(model.profile.id, account.id)
+        XCTAssertNotNil(try credentials.load(), "The session of the upload ended")
+
+        await choosing.value
+        await model.signOut()
+        XCTAssertTrue(model.profile.isGuest)
+        XCTAssertNil(model.message)
+    }
+
     func testDeletedAccountsOpenStoreIsRemovedAtTheNextLaunch() async throws {
         let model = launch(), folder = ProfileStorage.Roots.system.applicationSupport(for: account.id)
         await model.resolveTransfer(account, move: false)

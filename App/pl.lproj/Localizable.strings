@@ -978,7 +978,7 @@
 "This account already has data on this device. Guest data was not moved." = "To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.";
 "The library is still in use. Guest data was not moved. Please try again." = "Biblioteka jest jeszcze w użyciu. Dane gościa nie zostały przeniesione. Spróbuj ponownie.";
 "The account is deleted. Its data on this device will be removed the next time the app starts." = "Konto zostało usunięte. Jego dane na tym urządzeniu zostaną usunięte przy następnym uruchomieniu aplikacji.";
-"Wait for catalog downloads to finish before changing the account." = "Poczekaj na zakończenie pobierania z katalogu, zanim zmienisz konto.";
+"Wait for the files to finish loading before changing the account." = "Poczekaj na zakończenie przesyłania plików, zanim zmienisz konto.";
 "Could not open the library" = "Nie udało się otworzyć biblioteki";
 "Switching account…" = "Przełączanie konta…";
 

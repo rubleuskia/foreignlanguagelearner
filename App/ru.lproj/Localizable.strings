@@ -954,7 +954,7 @@
 "This account already has data on this device. Guest data was not moved." = "У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.";
 "The library is still in use. Guest data was not moved. Please try again." = "Библиотека ещё занята. Гостевые данные не перенесены. Попробуйте ещё раз.";
 "The account is deleted. Its data on this device will be removed the next time the app starts." = "Аккаунт удалён. Его данные на этом устройстве удалятся при следующем запуске приложения.";
-"Wait for catalog downloads to finish before changing the account." = "Дождитесь окончания загрузок из каталога, прежде чем менять аккаунт.";
+"Wait for the files to finish loading before changing the account." = "Дождитесь окончания загрузки файлов, прежде чем менять аккаунт.";
 "Could not open the library" = "Не удалось открыть библиотеку";
 "Switching account…" = "Переключаем аккаунт…";
 

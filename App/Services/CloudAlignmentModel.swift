@@ -11,6 +11,8 @@ import Observation
         opened = (profile, model)
         return model
     }
+    /// Files are on their way to the synchronization. The account must not change during it.
+    static var isWorking: Bool { opened?.model.working ?? false }
     /// Audio files per book, the service's limit.
     static let maximumTracks = 500
     struct Track: Codable, Equatable { let file: String; let name: String }
@@ -106,32 +108,35 @@ import Observation
         working = true; activity = "Preparing files…"; error = nil
         defer { working = false }
         do {
-            let package: CloudAlignmentFiles.Package
-            if let bytes = draft.packageBytes, let sha = draft.packageSHA256 {
-                package = .init(bytes: bytes, sha256: sha)
-            } else {
-                let directory = directory, audio = draft.audio.map(\.file)
-                package = try await Task.detached { try CloudAlignmentFiles.package(audio: audio, text: text, directory: directory) }.value
-                draft.packageBytes = package.bytes; draft.packageSHA256 = package.sha256
-                try save() // Freeze the exact payload before any potentially ambiguous network outcome.
-            }
-            activity = "Uploading files…"
-            if draft.job == nil {
-                draft.job = try await service.create(title: draft.title, language: draft.language, package: package, key: draft.key)
-                try save()
-            }
-            guard let job = draft.job else { return }
-            var current = try await service.status(job.id)
-            if current.status == "awaiting_upload" {
-                current = try await service.upload(current.id, file: directory.appending(path: "input.zip"))
-            }
-            draft.job = current; try save()
-            if current.status == "uploaded" {
-                activity = "Adding book to queue…"
-                draft.job = try await service.start(current.id); try save()
-            }
+            try await service.forOneAccount { try await self.send(text: text) }
         } catch let limit as LibraryLimit { self.limit = limit }
         catch { self.error = error.interfaceText }
+    }
+    private func send(text: String) async throws {
+        let package: CloudAlignmentFiles.Package
+        if let bytes = draft.packageBytes, let sha = draft.packageSHA256 {
+            package = .init(bytes: bytes, sha256: sha)
+        } else {
+            let directory = directory, audio = draft.audio.map(\.file)
+            package = try await Task.detached { try CloudAlignmentFiles.package(audio: audio, text: text, directory: directory) }.value
+            draft.packageBytes = package.bytes; draft.packageSHA256 = package.sha256
+            try save() // Freeze the exact payload before any potentially ambiguous network outcome.
+        }
+        activity = "Uploading files…"
+        if draft.job == nil {
+            draft.job = try await service.create(title: draft.title, language: draft.language, package: package, key: draft.key)
+            try save()
+        }
+        guard let job = draft.job else { return }
+        var current = try await service.status(job.id)
+        if current.status == "awaiting_upload" {
+            current = try await service.upload(current.id, file: directory.appending(path: "input.zip"))
+        }
+        draft.job = current; try save()
+        if current.status == "uploaded" {
+            activity = "Adding book to queue…"
+            draft.job = try await service.start(current.id); try save()
+        }
     }
     /// Sends the same files again as a new request after a failure.
     func retry() async {
@@ -142,19 +147,22 @@ import Observation
     func refresh() async {
         guard !working else { return }
         do {
-            if let job = draft.job {
-                var latest = try await service.status(job.id)
-                if latest.status == "awaiting_upload" {
-                    // Recover a PUT that finished just before the app was closed.
-                    if let completed = try? await service.complete(job.id) { latest = completed }
-                }
-                guard !working, draft.job?.id == job.id else { return }
-                draft.job = latest; try save()
-            }
-            jobs = try await service.jobs()
+            try await service.forOneAccount { try await self.load() }
             statusError = nil
         } catch is CancellationError { }
         catch { self.statusError = error.interfaceText }
+    }
+    private func load() async throws {
+        if let job = draft.job {
+            var latest = try await service.status(job.id)
+            if latest.status == "awaiting_upload" {
+                // Recover a PUT that finished just before the app was closed.
+                if let completed = try? await service.complete(job.id) { latest = completed }
+            }
+            guard !working, draft.job?.id == job.id else { return }
+            draft.job = latest; try save()
+        }
+        jobs = try await service.jobs()
     }
     func reset() {
         guard !working else { return }

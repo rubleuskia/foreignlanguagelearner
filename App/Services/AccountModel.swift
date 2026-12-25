@@ -112,14 +112,19 @@ final class AccountModel {
         catch { session = nil; openError = error.interfaceText }
     }
 
+    /// A book on its way from the catalog and files on their way to the synchronization belong to the open account, so it stays open
+    /// until they arrive; the message says so.
+    private func filesAreStill() -> Bool {
+        guard !CatalogModel.shared.downloads.isEmpty || CloudAlignmentModel.isWorking else { return true }
+        message = AppLanguage.text("Wait for the files to finish loading before changing the account.")
+        return false
+    }
+
     func signIn(with provider: SignInProvider) async {
+        guard !busy, filesAreStill() else { return }
         #if DEBUG
         if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity(provider)); return }
         #endif
-        guard !busy else { return }
-        guard CatalogModel.shared.downloads.isEmpty else {
-            message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
-        }
         busy = true; message = nil; defer { busy = false }
         do {
             let result = try await flow.signIn(cloud.login(provider))
@@ -204,10 +209,7 @@ final class AccountModel {
     }
 
     func signOut() async {
-        guard !busy, !profile.isGuest else { return }
-        guard CatalogModel.shared.downloads.isEmpty else {
-            message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
-        }
+        guard !busy, !profile.isGuest, filesAreStill() else { return }
         busy = true; message = nil; defer { busy = false }
         // The session is cleared even when revocation fails, so the profile switches to the guest either way.
         do { try await cloud.signOut() } catch { message = error.interfaceText }
@@ -222,10 +224,7 @@ final class AccountModel {
     /// Deletes the account on the server, then everything it kept on this device, and opens the guest. Nothing changes on this
     /// device until the server has confirmed.
     func deleteAccount() async {
-        guard !busy, !profile.isGuest else { return }
-        guard CatalogModel.shared.downloads.isEmpty else {
-            message = AppLanguage.text("Wait for catalog downloads to finish before changing the account."); return
-        }
+        guard !busy, !profile.isGuest, filesAreStill() else { return }
         busy = true; message = nil; defer { busy = false }
         let deleted = profile.id, provider = profile.provider
         weak var container = session?.container
