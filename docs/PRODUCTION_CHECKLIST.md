@@ -84,10 +84,11 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **On a real iPhone with the Apple language pack installed, restore a backup with several phrases without a translation.** Why: only the first was processed
   until a restart (R5-IOS1-04). It was fixed on 2026-12-25, but the simulator has no pack, so no translation by Apple has been seen after the fix. Also try
   "Translate again" on a phrase that has a translation.
-- [ ] **Deploy the shorter cold start and the retried admission, and measure both on production.** Why: with few users most sessions begin with a new
-  instance, and its first request took 4.5 seconds at the median (130 starts in the week to 2026-12-25, 256 MB). `OperatorHandler` now has 1024 MB and its
-  code is compiled ahead of time ([capacity](OPERATOR_CLOUD.md#capacity)); about 1 second is expected, not measured. Then send 12 translations at once: before the retry 1 of 12
-  was refused with `ADMISSION_UNAVAILABLE`. If the result is good, consider the same memory for `BooksApi`, which serves the catalog with 256 MB.
+- [x] **Shorten the first request after a pause, and stop refusing simultaneous requests by mistake.** Done 2026-12-25 (`v0.0.1-backend.542`): on production
+  the first request of a new instance takes about 1 second plus the model's time, before 4 to 4.5 (12 starts), and 48 of 48 translations sent 12 at a time
+  succeeded, before 11 of 12. Details: [capacity](OPERATOR_CLOUD.md#capacity).
+- [ ] **Deploy `BooksApi` with 1024 MB and measure the first opening of the catalog.** Why: with 256 MB it takes 5.3 seconds on a new instance (2026-12-25,
+  `v0.0.1-backend.542`) and 0.4 to 0.9 on a running one; the same change brought the operator API from 4.5 seconds to about 1.
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
