@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,16 +37,31 @@ class DictionaryTranslationCoordinator(
     private val translator: OnDeviceTranslator,
     private val scope: CoroutineScope,
 ) {
-    data class Job(val id: UUID, val text: String, val source: String, val target: String, val revision: Int)
+    data class Job(
+        val id: UUID,
+        val text: String,
+        val source: String,
+        val target: String,
+        val revision: Int,
+        /** "Translate again" for an entry that has a translation: it stays until the new one is there. */
+        val replaces: Boolean = false,
+    )
 
     private val lock = Mutex()
     private val queued = ArrayDeque<UUID>()
     private val current = MutableStateFlow<Job?>(null)
+    private val replacing = MutableStateFlow<Map<UUID, TranslationStatus>>(emptyMap())
     private var draining = false
     private var recoveredFor: Any? = null
 
     /** The job being translated, for screens that show "Translating now". */
     val currentJob: StateFlow<Job?> = current.asStateFlow()
+
+    /**
+     * How "Translate again" goes for an entry that has a translation. The entry itself stays `ready` with its old
+     * translation, so what the device answered (`needsDownload`, `failed`, `unsupported`) is only here, for its page.
+     */
+    val replacements: StateFlow<Map<UUID, TranslationStatus>> = replacing.asStateFlow()
 
     /** The ids waiting behind the current job, in order. */
     suspend fun queuedIDs(): List<UUID> = lock.withLock { queued.toList() }
@@ -75,18 +91,21 @@ class DictionaryTranslationCoordinator(
         enqueue(updated)
     }
 
-    /** `force`: drops the stored translation and puts the entry at the head of the queue ("Translate again"). */
+    /**
+     * `force`: puts the entry at the head of the queue ("Translate again"). A translation it has, automatic or the
+     * learner's own, is replaced only by a new one: the device may have no pack for the pair, and the old one would be
+     * lost for nothing.
+     */
     suspend fun force(entry: DictionaryEntryEntity) {
-        val updated = entry.copy(
-            translationText = null,
-            translationOriginRaw = null,
-            translationStatusRaw = TranslationStatus.TRANSLATING.rawValue,
-            translationErrorCode = null,
-            translationUpdatedAt = null,
-            translationRevision = entry.translationRevision + 1,
-        )
+        val next = entry.copy(translationRevision = entry.translationRevision + 1)
+        val updated = if (entry.hasTranslation) {
+            next
+        } else {
+            next.copy(translationStatusRaw = TranslationStatus.TRANSLATING.rawValue, translationErrorCode = null)
+        }
         entries.upsert(updated)
         lock.withLock {
+            if (entry.hasTranslation) replacing.update { it + (entry.id to TranslationStatus.TRANSLATING) }
             queued.remove(entry.id)
             queued.addFirst(entry.id)
             // A running job for the old revision fails its fence at the next write and finishes on its own.
@@ -139,7 +158,8 @@ class DictionaryTranslationCoordinator(
 
     /**
      * A pack for the pair arrived: every entry of the pair still without a translation is retried, not only the one
-     * whose page started the download. What the entry says (`unsupported`, `failed`) dates from before the pack.
+     * whose page started the download. What the entry says (`unsupported`, `failed`) dates from before the pack. The
+     * entries whose new translation waited for the pack get it too.
      */
     suspend fun languagePackInstalled(sourceLanguage: String, targetLanguage: String) {
         val source = SourceLanguage.canonical(sourceLanguage)
@@ -151,11 +171,26 @@ class DictionaryTranslationCoordinator(
                 SourceLanguage.canonical(it.targetLanguageCode) == target
         }
         waiting.forEach { retry(it) }
+        for ((id, status) in replacing.value) {
+            val entry = entries.get(id)?.takeIf { status == TranslationStatus.NEEDS_DOWNLOAD } ?: continue
+            if (SourceLanguage.canonical(entry.sourceLanguageCode) == source &&
+                SourceLanguage.canonical(entry.targetLanguageCode) == target
+            ) {
+                force(entry)
+            }
+        }
     }
 
     suspend fun cancel(id: UUID) {
-        lock.withLock { queued.remove(id) }
+        lock.withLock {
+            queued.remove(id)
+            replacing.update { it - id }
+        }
     }
+
+    /** A page opens: why an earlier visit got no new translation is old news. A request under way goes on. */
+    fun forgetFailedReplacement(id: UUID) =
+        replacing.update { if (it[id] == TranslationStatus.TRANSLATING) it else it - id }
 
     private fun startDraining() {
         if (draining) return
@@ -169,7 +204,12 @@ class DictionaryTranslationCoordinator(
             try {
                 perform(job)
             } finally {
-                lock.withLock { if (current.value == job) current.value = null }
+                lock.withLock {
+                    if (current.value == job) current.value = null
+                    replacing.update {
+                        if (it[job.id] == TranslationStatus.TRANSLATING && job.id !in queued) it - job.id else it
+                    }
+                }
             }
         }
     }
@@ -178,13 +218,16 @@ class DictionaryTranslationCoordinator(
         while (queued.isNotEmpty()) {
             val id = queued.removeFirst()
             val entry = entries.get(id) ?: continue
-            if (entry.hasTranslation || entry.translationStatus == TranslationStatus.UNSUPPORTED) continue
+            val replaces = entry.hasTranslation && id in replacing.value
+            val waits = !entry.hasTranslation && entry.translationStatus != TranslationStatus.UNSUPPORTED
+            if (!replaces && !waits) continue
             return Job(
                 id = id,
                 text = entry.text,
                 source = entry.sourceLanguageCode,
                 target = entry.targetLanguageCode,
                 revision = entry.translationRevision,
+                replaces = replaces,
             ).also { current.value = it }
         }
         return null
@@ -198,27 +241,17 @@ class DictionaryTranslationCoordinator(
             return
         }
         when (availability) {
-            LanguageAvailability.UNSUPPORTED -> update(job) {
-                it.copy(
-                    translationStatusRaw = TranslationStatus.UNSUPPORTED.rawValue,
-                    translationErrorCode = TranslationUnavailable.Reason.UNSUPPORTED_PAIR.code,
-                )
-            }
-            LanguageAvailability.SUPPORTED -> update(job) {
-                it.copy(translationStatusRaw = TranslationStatus.NEEDS_DOWNLOAD.rawValue)
-            }
+            LanguageAvailability.UNSUPPORTED -> fail(job, TranslationUnavailable.Reason.UNSUPPORTED_PAIR)
+            LanguageAvailability.SUPPORTED -> mark(job, TranslationStatus.NEEDS_DOWNLOAD)
             LanguageAvailability.INSTALLED -> translate(job)
         }
     }
 
     private suspend fun translate(job: Job) {
-        val marked = update(job, protectUserTranslation = true) {
-            it.copy(translationStatusRaw = TranslationStatus.TRANSLATING.rawValue)
-        }
-        if (!marked) return
+        if (!mark(job, TranslationStatus.TRANSLATING)) return
         try {
             val translated = translator.translate(job.text, job.source, job.target)
-            update(job, protectUserTranslation = true) {
+            update(job) {
                 it.copy(
                     translationText = translated,
                     translationOriginRaw = TranslationOrigin.APPLE.rawValue,
@@ -228,7 +261,7 @@ class DictionaryTranslationCoordinator(
                 )
             }
         } catch (error: CancellationException) {
-            update(job) { it.copy(translationStatusRaw = TranslationStatus.PENDING.rawValue) }
+            mark(job, TranslationStatus.PENDING)
             throw error
         } catch (error: TranslationUnavailable) {
             fail(job, error.reason)
@@ -241,23 +274,37 @@ class DictionaryTranslationCoordinator(
             TranslationUnavailable.Reason.UNSUPPORTED_PAIR -> TranslationStatus.UNSUPPORTED
             else -> TranslationStatus.FAILED
         }
-        update(job) { it.copy(translationStatusRaw = status.rawValue, translationErrorCode = reason.code) }
+        mark(job, status) { it.copy(translationErrorCode = reason.code) }
+    }
+
+    /** Where the job is: on the entry, or beside it in [replacements] when the entry has a translation to keep. */
+    private suspend fun mark(
+        job: Job,
+        status: TranslationStatus,
+        also: (DictionaryEntryEntity) -> DictionaryEntryEntity = { it },
+    ): Boolean = update(job) { entry ->
+        if (job.replaces) {
+            replacing.update { it + (job.id to status) }
+            entry
+        } else {
+            also(entry.copy(translationStatusRaw = status.rawValue))
+        }
     }
 
     /**
-     * Writes the change when the job is still current, the entry still exists at the job's revision and, for
-     * [protectUserTranslation], nobody typed or imported a translation meanwhile. Returns whether it was written.
+     * Writes the change when the job is still current, the entry still exists at the job's revision and nobody typed or
+     * imported a translation meanwhile, unless the learner asked to replace it. Returns whether the job goes on.
      */
     private suspend fun update(
         job: Job,
-        protectUserTranslation: Boolean = false,
         change: (DictionaryEntryEntity) -> DictionaryEntryEntity,
     ): Boolean = lock.withLock {
         if (current.value != job) return false
         val entry = entries.get(job.id) ?: return false
         if (entry.translationRevision != job.revision) return false
-        if (protectUserTranslation && entry.translationOrigin.isUserOwned) return false
-        entries.upsert(change(entry))
+        if (!job.replaces && entry.translationOrigin.isUserOwned) return false
+        val changed = change(entry)
+        if (changed != entry) entries.upsert(changed)
         true
     }
 

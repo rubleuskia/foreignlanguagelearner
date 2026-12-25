@@ -7,6 +7,7 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import kotlinx.coroutines.CompletableDeferred
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 fun catalogBook(
     id: String,
@@ -106,5 +107,21 @@ class FakeBrowser(
     override suspend fun downloadReady(book: LibraryBook): File {
         downloaded += book.id
         return File(checkNotNull(directory), "ready-${book.id}.zip").apply { writeText(book.id) }
+    }
+}
+
+/** Counts what keeps the app running: the downloads under way and whether there was any. */
+class RecordingKeeper : DownloadKeeper {
+    private val begun = AtomicInteger()
+    private val ended = AtomicInteger()
+    val total: Int get() = begun.get()
+    val active: Int get() = begun.get() - ended.get()
+
+    override fun begin() {
+        begun.incrementAndGet()
+    }
+
+    override fun end() {
+        ended.incrementAndGet()
     }
 }

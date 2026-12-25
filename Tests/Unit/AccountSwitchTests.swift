@@ -1,4 +1,5 @@
 import SwiftData
+import SwiftUI
 import XCTest
 @testable import ForeignLanguageLearner
 
@@ -68,6 +69,30 @@ import XCTest
         await model.resolveTransfer(account, move: true)
         XCTAssertEqual(model.profile.id, account.id)
         XCTAssertEqual(try phrases(in: model), 3)
+    }
+
+    /// R5-IOS1-08: an accessibility client may keep the screens of a closed profile in memory, and their queries answer the saves of
+    /// the next one. The screens keep no store open and do not stop the app.
+    func testAScreenThatStaysInMemoryDoesNotReadTheClosedStore() async throws {
+        let model = launch()
+        await model.resolveTransfer(account, move: false)
+        try addPhrases(3, to: model)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene), shown = ShownPhrases()
+        window.rootViewController = UIHostingController(rootView: LeftScreen(session: model.session, shown: shown))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        for _ in 0..<100 where shown.count != 3 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(shown.count, 3)
+        weak var closed = model.session?.container
+
+        await model.signOut()
+
+        XCTAssertTrue(model.profile.isGuest)
+        XCTAssertNil(closed, "The screen keeps the store of the account open")
+        try addPhrases(2, to: model)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(shown.count, 0, "The screen shows phrases of a profile")
     }
 
     /// R4-PAR-06: files on their way to the synchronization are sent in the name of the open account.
@@ -337,5 +362,26 @@ private final class SwitchCredentialStore: AccountCredentialStoring, @unchecked 
 private struct SwitchHTTPClient: ContextAnalysisHTTPClient {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         (Data("{}".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+@MainActor private final class ShownPhrases { var count = -1 }
+
+/// Stays after its profile has closed, as the screens read by an accessibility client do.
+private struct LeftScreen: View {
+    weak var session: ProfileSession?
+    let shown: ShownPhrases
+
+    var body: some View {
+        if let session { Phrases(shown: shown).modelContainer(session.screenContainer) }
+    }
+
+    private struct Phrases: View {
+        @Query private var entries: [DictionaryEntry]
+        let shown: ShownPhrases
+
+        var body: some View {
+            Text(verbatim: "\(entries.count)").onChange(of: entries.count, initial: true) { shown.count = entries.count }
+        }
     }
 }

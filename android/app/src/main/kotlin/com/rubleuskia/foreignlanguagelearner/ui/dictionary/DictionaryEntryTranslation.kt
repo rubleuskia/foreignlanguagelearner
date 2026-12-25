@@ -87,6 +87,7 @@ internal fun TranslationSection(
                 }
                 CopyTranslationButton(entry.translationText.orEmpty())
             }
+            state.replacement?.let { ReplacementStatus(it, state, viewModel) }
         } else {
             TranslationStatusBlock(entry, state, viewModel)
             TranslationHelpButton("dictionary.translation-help", onOpenTranslationHelp)
@@ -124,6 +125,23 @@ private fun CopyTranslationButton(value: String) {
 
 private const val COPIED_MILLIS = 1_500L
 
+/** Why "Translate again" has not replaced the translation above, or that it is under way. */
+@Composable
+private fun ReplacementStatus(
+    status: TranslationStatus,
+    state: DictionaryEntryUiState,
+    viewModel: DictionaryEntryViewModel,
+) {
+    val needsDownload = status == TranslationStatus.NEEDS_DOWNLOAD
+    Text(
+        statusExplanation(status, needsDownload),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("dictionary.replacement-status"),
+    )
+    if (needsDownload) DownloadBlock(state, viewModel)
+}
+
 /** The waiting, download, failed and unsupported states with their actions. */
 @Composable
 private fun TranslationStatusBlock(
@@ -138,7 +156,7 @@ private fun TranslationStatusBlock(
         modifier = Modifier.testTag("dictionary.detail-translation"),
     )
     Text(
-        statusExplanation(entry, state),
+        statusExplanation(entry.translationStatus, state.needsDownload),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -169,15 +187,15 @@ internal fun offersTranslateNow(entry: DictionaryEntryEntity, state: DictionaryE
         entry.translationStatus != TranslationStatus.UNSUPPORTED
 
 @Composable
-internal fun statusExplanation(entry: DictionaryEntryEntity, state: DictionaryEntryUiState): String = when {
-    state.needsDownload -> stringResource(R.string.android_download_the_language_to_translate)
-    entry.translationStatus == TranslationStatus.TRANSLATING -> stringResource(
+private fun statusExplanation(status: TranslationStatus, needsDownload: Boolean): String = when {
+    needsDownload -> stringResource(R.string.android_download_the_language_to_translate)
+    status == TranslationStatus.TRANSLATING -> stringResource(
         R.string.translating_now_this_may_take_a_moment,
     )
-    entry.translationStatus == TranslationStatus.FAILED -> stringResource(
+    status == TranslationStatus.FAILED -> stringResource(
         R.string.the_automatic_translation_did_not_work_try_again_or_enter,
     )
-    entry.translationStatus == TranslationStatus.UNSUPPORTED -> stringResource(
+    status == TranslationStatus.UNSUPPORTED -> stringResource(
         R.string.android_no_pack_for_this_language_pair,
     )
     else -> stringResource(R.string.the_phrase_is_saved_it_joins_practice_once_it_has_a)

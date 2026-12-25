@@ -17,12 +17,26 @@ import SwiftData
     @ObservationIgnored private var indexedCatalog: [UUID: String] = [:]
     @ObservationIgnored private var needsReconcile = true
     @ObservationIgnored private var refreshGeneration = 0
+    @ObservationIgnored private var closed = false
 
     @ObservationIgnored private let commitSave: (ModelContext) throws -> Void
 
     init(indexURL: URL? = nil, commitSave: @escaping (ModelContext) throws -> Void = { try $0.save() }) {
         self.commitSave = commitSave
         index = VocabularyIndex(url: indexURL)
+    }
+
+    /// The profile closes. What still waits for an answer must not touch the profile's models after it: reading one of a
+    /// closed store stops the app.
+    func close() async {
+        closed = true
+        ready = false
+        await index.close()
+    }
+
+    private func checkOpen() throws {
+        try Task.checkCancellation()
+        if closed { throw CancellationError() }
     }
 
     func forms(for language: String) -> Set<String> {
@@ -70,12 +84,14 @@ import SwiftData
     /// The app's main ModelContext is the sole writer. Preparation awaits only before mutations.
     /// Flush unrelated playback changes first, then save completion + vocabulary without suspension.
     func start(context: ModelContext) async {
-        guard !starting else { return }
+        guard !starting, !closed else { return }
         starting = true; ready = false; errorMessage = nil
         defer { starting = false }
         var migrationTitle: String?
         do {
-            known = try await ReadingKnowledge.loadForms(context: context)
+            let stored = try await ReadingKnowledge.loadForms(context: context)
+            try checkOpen()
+            known = stored
             needsReconcile = true
             revision += 1
             let items = try context.fetch(FetchDescriptor<LearningItem>())
@@ -89,11 +105,11 @@ import SwiftData
                 }
                 let language = sources.isEmpty ? "" : try VocabularyTokenizer.groupLanguage(item.sourceLanguageCode)
                 let result = try await index.analyze(sources, language: language)
-                try Task.checkCancellation()
+                try checkOpen()
                 guard item.modelContext != nil else { continue }
                 let delta = result.words.subtracting(forms(for: language))
                 let blobs = try await Task.detached { try ReadingKnowledge.encode(delta) }.value
-                try Task.checkCancellation()
+                try checkOpen()
                 guard item.modelContext != nil else { continue }
                 try context.save()
                 let previousMigrationVersion = item.readingVocabularyMigrationVersion
@@ -112,8 +128,10 @@ import SwiftData
             needsReconcile = true
             revision += 1
             ready = true
-        } catch is CancellationError { errorMessage = "Updating reading vocabulary was interrupted. Retry." }
-        catch {
+        } catch is CancellationError {
+            guard !closed else { return }
+            errorMessage = "Updating reading vocabulary was interrupted. Retry."
+        } catch {
             let reason = error.interfaceText
             errorMessage = migrationTitle.map { AppLanguage.format("Could not update reading vocabulary for %@: %@", $0, reason) }
                 ?? AppLanguage.format("Could not update reading vocabulary: %@", reason)
@@ -126,7 +144,7 @@ import SwiftData
         let language = try VocabularyTokenizer.groupLanguage(item.sourceLanguageCode)
         let sources = try ReadingCompletionService.sources(item: item, scope: scope)
         let result = try await index.analyze(sources, language: language)
-        try Task.checkCancellation()
+        try checkOpen()
         guard item.modelContext != nil,
               try VocabularyTokenizer.groupLanguage(item.sourceLanguageCode) == language,
               try ReadingCompletionService.sources(item: item, scope: scope) == sources else { throw ReadingVocabularyError.changed }
@@ -149,7 +167,7 @@ import SwiftData
         let sourceSnapshot = try ReadingCompletionService.sources(item: item, scope: proposal.scope)
         let encoding = Task.detached { try ReadingKnowledge.encode(delta) }
         let blobs = try await encoding.value
-        try Task.checkCancellation()
+        try checkOpen()
         guard knowledgeRevision == revision, item.modelContext != nil,
               try VocabularyTokenizer.groupLanguage(item.sourceLanguageCode) == fresh.language,
               try ReadingCompletionService.sources(item: item, scope: proposal.scope) == sourceSnapshot else { throw ReadingVocabularyError.changed }
@@ -214,7 +232,7 @@ import SwiftData
                     }
                 }
                 let summaries = try await index.summaries()
-                try Task.checkCancellation()
+                try checkOpen()
                 guard revision == expectedRevision, generation == refreshGeneration else { return }
                 bookSummaries = summaries
                 indexedKnowledgeRevision = expectedRevision
@@ -225,7 +243,7 @@ import SwiftData
             bookSummaries = bookSummaries.filter { ids.contains($0.key) }
             bookErrors = bookErrors.filter { ids.contains($0.key) }
             for item in items {
-                try Task.checkCancellation()
+                try checkOpen()
                 let id = item.id
                 let language = item.sourceLanguageCode
                 let catalogKey = Self.catalogKey(item)
@@ -233,24 +251,24 @@ import SwiftData
                 do {
                     let sources = try ReadingCompletionService.sources(item: item, scope: .book)
                     let summary = try await index.indexBook(id: id, language: VocabularyTokenizer.groupLanguage(language), sources: sources)
-                    try Task.checkCancellation()
+                    try checkOpen()
                     guard revision == expectedRevision, generation == refreshGeneration, item.modelContext != nil, Self.catalogKey(item) == catalogKey else { return }
                     bookSummaries[id] = summary
                     indexedCatalog[id] = catalogKey
                     bookErrors[id] = nil
                 } catch is CancellationError { throw CancellationError() }
                 catch {
-                    guard generation == refreshGeneration else { return }
+                    guard generation == refreshGeneration, !closed else { return }
                     bookErrors[id] = error.interfaceText; bookSummaries[id] = nil
                 }
             }
             guard revision == expectedRevision, generation == refreshGeneration else { return }
             try await index.retainBooks(ids)
-            try Task.checkCancellation()
+            try checkOpen()
             if revision == expectedRevision, generation == refreshGeneration { summariesUpdating = false }
         } catch is CancellationError { }
         catch {
-            guard generation == refreshGeneration else { return }
+            guard generation == refreshGeneration, !closed else { return }
             for item in items { bookErrors[item.id] = error.interfaceText }
         }
     }
@@ -266,7 +284,10 @@ import SwiftData
             bookSummaries = [:]
             bookErrors = [:]
             await refreshLibrary(items)
-        } catch { for item in items { bookErrors[item.id] = error.interfaceText } }
+        } catch {
+            guard !closed else { return }
+            for item in items { bookErrors[item.id] = error.interfaceText }
+        }
     }
 
     static func completed(_ item: LearningItem, scope: ReadingScope) -> Bool {

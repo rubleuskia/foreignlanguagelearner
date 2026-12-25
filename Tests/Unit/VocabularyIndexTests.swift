@@ -167,6 +167,36 @@ final class VocabularyIndexTests: XCTestCase {
         XCTAssertEqual(try ReadingKnowledge.forms(context: restored.mainContext)["pl"], store.forms(for: "pl"))
     }
 
+    /// R5-LIVE-01: the profile closed while its words were being read, and the next line read a book of the closed store.
+    @MainActor func testAProfileClosedWhileItsWordsAreReadIsLeftAlone() async throws {
+        let container = try ModelContainer(for: LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self, ReadVocabularyBatch.self, UserActivityEvent.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let item = LearningItem(id: UUID(), title: "Book", mediaKind: "audio", mediaFilename: "missing.wav", transcriptFilename: "text.txt", duration: 1,
+                                segments: [.init(start: nil, end: nil, text: "Ala ma kota")])
+        container.mainContext.insert(item); try container.mainContext.save()
+        XCTAssertLessThan(item.readingVocabularyMigrationVersion, 1)
+        let store = ReadingVocabularyStore()
+        let starting = Task { await store.start(context: container.mainContext) }
+        await Task.yield()
+        await store.close()
+        await starting.value
+        XCTAssertFalse(store.ready)
+        XCTAssertNil(store.errorMessage)
+        XCTAssertLessThan(item.readingVocabularyMigrationVersion, 1)
+        await store.start(context: container.mainContext)
+        XCTAssertFalse(store.ready, "A closed store does not start again")
+    }
+
+    @MainActor func testACancelledReaderGetsNoAnswerOfAReadThatHadEnded() async throws {
+        let container = try ModelContainer(for: LearningItem.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let reader = Task { try await ProfileStoreReads.run(container) { _ in 1 } }
+        reader.cancel()
+        do {
+            _ = try await reader.value
+            XCTFail("The screens of the reader are gone")
+        } catch is CancellationError { }
+    }
+
     @MainActor func testPreviousPerWordStoreUpgradesWithoutLosingKnowledge() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

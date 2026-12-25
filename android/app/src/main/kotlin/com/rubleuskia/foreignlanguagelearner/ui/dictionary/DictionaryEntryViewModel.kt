@@ -55,6 +55,8 @@ data class DictionaryEntryUiState(
     val playing: PhraseAudioSource.Identity? = null,
     val isPlaying: Boolean = false,
     val availability: LanguageAvailability? = null,
+    /** How "Translate again" goes while [entry] keeps its translation; `null` when nothing was asked for. */
+    val replacement: TranslationStatus? = null,
     val download: ModelDownloadState = ModelDownloadState.Idle,
     val confirmDelete: Boolean = false,
     val confirmReplace: Boolean = false,
@@ -111,12 +113,13 @@ class DictionaryEntryViewModel @Inject constructor(
         combine(
             player.openedIdentity,
             player.state,
-            downloads.state,
-        ) { opened, playback, download -> Triple(opened, playback, download) },
+            combine(downloads.state, translation.entry.dictionaryTranslation().replacements, ::Pair),
+        ) { opened, playback, progress -> Triple(opened, playback, progress) },
     ) { local, entry, items, (contextStatus, explanations), playback ->
         val item = entry?.let { current -> items.firstOrNull { it.id == (current.localSourceItemID ?: current.sourceItemID) } }
         if (entry != null) resolveAudio(entry, item, items)
-        val (opened, playbackState, download) = playback
+        val (opened, playbackState, progress) = playback
+        val (download, replacements) = progress
         DictionaryEntryUiState(
             entry = entry,
             item = item,
@@ -132,6 +135,7 @@ class DictionaryEntryViewModel @Inject constructor(
             playing = opened,
             isPlaying = playbackState.isPlaying,
             availability = local.availability,
+            replacement = replacements[entryID],
             download = entry?.let { download[LanguageModelDownloads.pairKey(it.sourceLanguageCode, it.targetLanguageCode)] }
                 ?: ModelDownloadState.Idle,
             confirmDelete = local.confirmDelete,
@@ -142,6 +146,7 @@ class DictionaryEntryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), DictionaryEntryUiState())
 
     init {
+        translation.entry.dictionaryTranslation().forgetFailedReplacement(entryID)
         viewModelScope.launch {
             val entry = store.get(entryID) ?: return@launch
             val availability = runCatching {
@@ -165,7 +170,10 @@ class DictionaryEntryViewModel @Inject constructor(
     fun saveTranslation() {
         val draft = controls.value.translationDraft ?: return
         viewModelScope.launch {
-            if (draft.isNotBlank()) store.saveTranslation(entryID, draft)
+            if (draft.isNotBlank()) {
+                translation.entry.dictionaryTranslation().cancel(entryID)
+                store.saveTranslation(entryID, draft)
+            }
             controls.update { it.copy(translationDraft = null) }
         }
     }
@@ -183,7 +191,7 @@ class DictionaryEntryViewModel @Inject constructor(
 
     fun cancelReplace() = controls.update { it.copy(confirmReplace = false) }
 
-    /** "Translate again": drops the stored translation and queues the entry first. */
+    /** "Translate again": queues the entry first; its translation stays until the new one is there. */
     fun confirmReplace() {
         val entry = state.value.entry ?: return
         controls.update { it.copy(confirmReplace = false) }

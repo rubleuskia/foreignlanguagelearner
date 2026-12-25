@@ -76,10 +76,14 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   Still to check: an English book, a used-up trial, the daily question limit, the fallback key (`FallbackServed`),
   no network on a real iPhone, and on Android the explanation of a word in practice. Its explanation in the reader passed later that day, as did a guest
   who asks for a translation, on both apps ([the fifth run](qa-2026-12-25-run5/live.md)).
-- [ ] **Fix the seven major defects of the fifth QA run in both apps.** Why: they close the app, lose a translation or stop a book in the background, and
-  review or the first users would meet them. The list, in the order to fix, is in [the report](QA_REPORT_2026-12-25_RUN5.md); its smaller defects follow.
-- [ ] **On a real iPhone with the Apple language pack installed, restore a backup with several phrases without a translation.** Why: in the simulator, which
-  has no pack, only the first is processed until a restart (R5-IOS1-04); if a phone does the same, most of the restored phrases stay untranslated.
+- [x] **Fix the seven major defects of the fifth QA run in both apps.** Why: they close the app, lose a translation or stop a book in the background, and
+  review or the first users would meet them. Done 2026-12-25; what changed and how each was checked is in
+  [the report](QA_REPORT_2026-12-25_RUN5.md). Its smaller defects are still open.
+- [ ] **Ask about a phrase that runs over a line break of the subtitles, on iOS with the real model.** Why: the fix of R5-IOS2-01 is covered by a unit
+  test only.
+- [ ] **On a real iPhone with the Apple language pack installed, restore a backup with several phrases without a translation.** Why: only the first was processed
+  until a restart (R5-IOS1-04). It was fixed on 2026-12-25, but the simulator has no pack, so no translation by Apple has been seen after the fix. Also try
+  "Translate again" on a phrase that has a translation.
 - [ ] **Shorten the first request after a pause.** Why: a cold start of the operator Lambda takes 5 to 6 seconds (95 starts in the week to 2026-12-25,
   the first call 4.4 seconds at the median), and with few users most sessions begin with one. The function has 256 MB of memory and
   so a small share of a processor; measure it with 512 and 1024 MB, ReadyToRun or SnapStart, and compare the price.
@@ -243,6 +247,9 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
       exclude everything); only request texts (the selected text and its bounded context for translations and
       explanations) reach the backend over TLS, and signing in gives the Google account identity to the Cognito pool
       ([accounts](ACCOUNTS.md)). No analytics, no advertising ID. Same privacy policy as iOS.
+- [ ] **Declare the foreground services** in Play Console → App content → Foreground service permissions: `mediaPlayback` (a book plays with the
+      screen off) and `dataSync` (a book the learner has asked for goes on downloading with the screen off, `DownloadService`). Each needs a
+      description and a link to a video that shows it. Why: Play refuses a release that targets API 34 or later and uses a type that is not declared.
 - [ ] **Complete the content rating questionnaire (IARC)** in Play Console → App content: no user-generated content
       shared with others, digital purchases (Premium), no web browser in the app. Why: an
       unrated app cannot be published, and the rating decides the countries.

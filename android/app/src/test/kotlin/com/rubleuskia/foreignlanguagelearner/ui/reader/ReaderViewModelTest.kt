@@ -388,6 +388,34 @@ class ReaderViewModelTest {
         assertTrue(listening.contains("listening"))
     }
 
+    /** R5-PAR-06: "Time with the book" counts the audio that goes on with the screen off. */
+    @Test
+    fun theTimeOfTheAudioGoesOnWhenTheScreenIsLeft() {
+        seedBook()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        assertEquals("Nothing is counted before the screen is shown", emptyList<String>(), listening)
+        model.onStart()
+        assertEquals("reading", listening.last())
+        model.toggle()
+        settle(dispatcher)
+        awaitUntil(dispatcher) { listening.last() == "listening" }
+        model.onStop()
+        assertEquals("listening", listening.last())
+        assertFalse("stop" in listening)
+        model.onStart()
+        assertEquals("listening", listening.last())
+
+        model.onStop()
+        model.toggle()
+        settle(dispatcher)
+        awaitUntil(dispatcher) { listening.last() == "stop" }
+        model.onStart()
+        assertEquals("reading", listening.last())
+        model.onStop()
+        assertEquals("stop", listening.last())
+    }
+
     @Test
     fun onlyAnOperatorIsOfferedTheSyncReport() {
         seedBook()

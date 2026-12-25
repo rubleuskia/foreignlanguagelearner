@@ -9,6 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.catalog.CatalogImporting
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.FakeBrowser
 import com.rubleuskia.foreignlanguagelearner.catalog.Gate
+import com.rubleuskia.foreignlanguagelearner.catalog.RecordingKeeper
 import com.rubleuskia.foreignlanguagelearner.catalog.catalogBook
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
@@ -79,7 +80,15 @@ class CatalogViewModelTest {
     }
 
     private fun model(browser: CatalogBrowsing, importer: CatalogImporting = CatalogImporting { _, _ -> }) =
-        CatalogModel(browser, CatalogCache(File(folder.root, "cache")), importer, folder.root, profile, { true })
+        CatalogModel(
+            browser = browser,
+            cache = CatalogCache(File(folder.root, "cache")),
+            importer = importer,
+            directory = folder.root,
+            scope = profile,
+            catalogAccess = { true },
+            keeper = RecordingKeeper(),
+        )
 
     private fun services(model: CatalogModel) = object : CatalogServices {
         override val entry = object : CatalogEntryPoint {

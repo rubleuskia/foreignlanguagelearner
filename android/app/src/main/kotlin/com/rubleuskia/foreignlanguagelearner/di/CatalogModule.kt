@@ -14,6 +14,8 @@ import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowsing
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogPolling
+import com.rubleuskia.foreignlanguagelearner.catalog.DownloadKeeper
+import com.rubleuskia.foreignlanguagelearner.catalog.ForegroundDownloads
 import com.rubleuskia.foreignlanguagelearner.cloud.ClientCloudAlignmentRemote
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
@@ -74,6 +76,7 @@ object CatalogProfileModule {
         premium: PremiumBackend,
         importer: LibraryBookImporter,
         scope: CoroutineScope,
+        keeper: DownloadKeeper,
     ): CatalogModel = CatalogModel(
         browser = browser,
         cache = CatalogCache(File(storage.cachesRoot(profile.id), CatalogCache.DIRECTORY_NAME)),
@@ -89,6 +92,7 @@ object CatalogProfileModule {
         directory = File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
         scope = scope,
         catalogAccess = { premium.account() != null },
+        keeper = keeper,
     )
 
     @Provides
@@ -97,6 +101,7 @@ object CatalogProfileModule {
         scope: CoroutineScope,
         library: BuiltinLibraryService,
         importer: LibraryBookImporter,
+        keeper: DownloadKeeper,
     ): BuiltinDownloads = BuiltinDownloads(
         scope = scope,
         fetch = library::download,
@@ -109,6 +114,7 @@ object CatalogProfileModule {
                 coverName = book.metadata.coverName,
             ).item
         },
+        keeper = keeper,
     )
 
     @Provides
@@ -253,4 +259,7 @@ object SyncReportModule {
 abstract class CatalogModule {
     @Binds
     abstract fun catalogServices(implementation: ProfileCatalogServices): CatalogServices
+
+    @Binds
+    abstract fun downloadKeeper(implementation: ForegroundDownloads): DownloadKeeper
 }

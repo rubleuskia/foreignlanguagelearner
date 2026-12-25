@@ -4,7 +4,7 @@ import Observation
 import SwiftData
 
 /// Everything opened for one profile. Dropping the session releases the profile's SwiftData store and vocabulary index.
-@MainActor
+@MainActor @Observable
 final class ProfileSession {
     static let schema: [any PersistentModel.Type] = [LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self,
         ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self]
@@ -12,6 +12,9 @@ final class ProfileSession {
     let container: ModelContainer
     let readingVocabulary: ReadingVocabularyStore
     let translationCoordinator = DictionaryTranslationCoordinator()
+    /// What the screens read: the profile's store, and an empty one once the profile closes (`releaseScreens`).
+    private(set) var screenContainer: ModelContainer
+    private static let empty = try? ModelContainer(for: Schema(schema), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
 
     init(profileID: String, inMemory: Bool) throws {
         self.profileID = profileID
@@ -23,9 +26,22 @@ final class ProfileSession {
             configuration = ModelConfiguration(url: store)
         }
         container = try ModelContainer(for: Schema(Self.schema), configurations: configuration)
+        screenContainer = container
         readingVocabulary = ReadingVocabularyStore(indexURL: inMemory ? nil : ProfileStorage.url(.vocabularyIndex, profile: profileID)
             .appending(path: "index-v1.sqlite"))
     }
+
+    /// Points the queries of the screens to an empty store that is never closed. Screens read by an accessibility client may stay in
+    /// memory long after they are gone, and their queries answer every save of any store: one whose own store is closed stops the
+    /// app at the first save of the next profile.
+    func releaseScreens() async {
+        guard let empty = Self.empty else { return }
+        screenContainer = empty
+        await Self.screensUpdate()
+    }
+
+    /// SwiftUI hands a store over, removes screens and cancels their tasks in its next update.
+    static func screensUpdate() async { try? await Task.sleep(for: .milliseconds(50)) }
 
     /// Guest data worth offering to move: anything the learner created or read.
     func hasLearningData() -> Bool {
@@ -289,9 +305,19 @@ final class AccountModel {
     /// Returns false when something still does after `releaseTimeout`: the store's files must not be moved or deleted then.
     private func closeSession() async -> Bool {
         weak var container = session?.container
-        let vocabulary = session?.readingVocabulary.index
+        session?.translationCoordinator.close()
+        let vocabulary = session?.readingVocabulary
+        await ProfileStoreReads.cancelAll()
+        await session?.releaseScreens()
+        // A task of a screen may still read the store until it is cancelled together with the screen.
+        var open = session?.container
         session = nil
+        await ProfileSession.screensUpdate()
+        withExtendedLifetime(open) {}
+        open = nil
         await vocabulary?.close()
+        // The time is for what cannot be ended here: a read ends as soon as it notices.
+        await ProfileStoreReads.cancelAll()
         let clock = ContinuousClock(), deadline = clock.now + releaseTimeout
         while true {
             await ActivityStatisticsCache.shared.reset()

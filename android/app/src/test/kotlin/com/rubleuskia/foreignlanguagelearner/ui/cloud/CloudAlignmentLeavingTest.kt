@@ -10,6 +10,7 @@ import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.FakeBrowser
 import com.rubleuskia.foreignlanguagelearner.catalog.Gate
+import com.rubleuskia.foreignlanguagelearner.catalog.RecordingKeeper
 import com.rubleuskia.foreignlanguagelearner.catalog.alignmentJob
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
@@ -221,8 +222,14 @@ class CloudAlignmentLeavingTest {
             directory = folder.newFolder("catalog"),
             scope = profile,
             catalogAccess = { false },
+            keeper = RecordingKeeper(),
         )
-        val downloads = BuiltinDownloads(profile, { _, _ -> error("unused") }, { _, _ -> error("unused") })
+        val downloads = BuiltinDownloads(
+            profile,
+            { _, _ -> error("unused") },
+            { _, _ -> error("unused") },
+            RecordingKeeper(),
+        )
         val component = object :
             ProfileComponent,
             GeneratedComponent,

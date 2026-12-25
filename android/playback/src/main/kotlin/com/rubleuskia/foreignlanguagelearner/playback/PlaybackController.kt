@@ -157,6 +157,10 @@ class PlaybackController(
     /**
      * Load [uri] at [position]; [range] limits playback to a clip. [completion] reports whether the initial seek
      * settled (`false` when the item was replaced or failed meanwhile), as the iOS completion did.
+     *
+     * The "now playing" owner stays the owner and never shows an empty state between two files: the media session would
+     * drop its notification and leave the foreground, and an app in the background cannot get there again, so a book
+     * would fall silent a minute after its next chapter began.
      */
     fun open(
         uri: Uri,
@@ -164,7 +168,7 @@ class PlaybackController(
         range: ClosedFloatingPointRange<Double>? = null,
         completion: ((Boolean) -> Unit)? = null,
     ) {
-        close(keepAudioSession = true)
+        unload()?.invoke(false)
         val validRange = validRange(range)
         playbackRange = validRange
         val item = MediaItem.Builder()
@@ -182,16 +186,16 @@ class PlaybackController(
         currentItem = item
         val start = clamped(position)
         mutableState.update {
-            it.copy(
+            State(
                 position = start,
+                rate = it.rate,
                 hasItem = true,
-                errorMessage = null,
                 range = validRange,
-                mediaDuration = null,
                 mediaTitle = uri.lastPathSegment?.substringBeforeLast('.')?.takeIf(String::isNotEmpty) ?: DEFAULT_TITLE,
                 mediaSubtitle = "",
             )
         }
+        updateScreenAwake()
         reachedEnd = false
         player.setMediaItem(item, start.toMillis())
         player.prepare()
@@ -293,8 +297,22 @@ class PlaybackController(
         mutableState.update { it.copy(errorMessage = null) }
     }
 
-    fun close(keepAudioSession: Boolean = false) {
+    fun close() {
         val hadAudio = hasItem || activationJob != null
+        val superseded = unload()
+        mutableState.update { State(rate = it.rate, mediaTitle = it.mediaTitle, mediaSubtitle = it.mediaSubtitle) }
+        updateScreenAwake()
+        if (owner.value === this) owner.value = null
+        superseded?.invoke(false)
+        if (hadAudio && owner.value == null) {
+            scope.launch(start = CoroutineStart.ATOMIC) {
+                withContext(NonCancellable) { audioSession.deactivate() }
+            }
+        }
+    }
+
+    /** Takes the file away from the player; returns the completion of the seek that will not settle any more. */
+    private fun unload(): ((Boolean) -> Unit)? {
         activationGeneration += 1
         activationJob?.cancel()
         activationJob = null
@@ -307,20 +325,12 @@ class PlaybackController(
         tickJob = null
         val superseded = pendingSeekCompletion
         pendingSeekCompletion = null
-        mutableState.update { State(rate = it.rate, mediaTitle = it.mediaTitle, mediaSubtitle = it.mediaSubtitle) }
         player.stop()
         player.clearMediaItems()
         currentItem = null
         playbackRange = null
         didReachEnd = null
-        updateScreenAwake()
-        if (owner.value === this) owner.value = null
-        superseded?.invoke(false)
-        if (!keepAudioSession && hadAudio && owner.value == null) {
-            scope.launch(start = CoroutineStart.ATOMIC) {
-                withContext(NonCancellable) { audioSession.deactivate() }
-            }
-        }
+        return superseded
     }
 
     /** Close, release the player and cancel the scope; the controller cannot be used afterwards. */

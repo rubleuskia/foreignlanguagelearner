@@ -165,16 +165,9 @@ struct BookPagedTranscriptView: View {
                         selectionDisplayText: displayedText,
                         onSelectionChange: { range in
                             guard let report = reader.onSelectionChange else { return }
-                            guard let range, let selected = TranscriptTextView.Coordinator.validatedExpandedSelection(
-                                in: displayedText, selection: range, language: reader.wordStyleLanguage) else {
-                                report(nil)
-                                return
-                            }
-                            let segment = reader.document.ranges.firstIndex {
-                                NSIntersectionRange($0, selected.range).length > 0
-                            }
-                            report(ReaderTextSelection(text: BookText.inOneLine(selected.text), range: selected.range, segment: segment,
-                                context: SelectionContext.around(selected.range, in: reader.document)))
+                            report(range.flatMap {
+                                Self.selection($0, on: displayedText, of: reader.document, language: reader.wordStyleLanguage)
+                            })
                         },
                         selectionClearGeneration: reader.selectionClearGeneration)
                     .id(layoutRevision)
@@ -251,6 +244,19 @@ struct BookPagedTranscriptView: View {
             .onChange(of: reader.followGeneration) { _, _ in followAudio(force: true) }
             .onChange(of: reader.following) { _, value in if value { followAudio(force: true) } }
         }
+    }
+
+    /// The phrase chosen on the page. Its words come from the document: the page shows every line break as a space, so a
+    /// phrase over two lines or cues would have more spaces than its sentence has, and the question about it would be refused.
+    static func selection(_ range: NSRange, on displayedText: String, of document: TranscriptDocument,
+                          language: String?) -> ReaderTextSelection? {
+        guard let selected = TranscriptTextView.Coordinator.validatedExpandedSelection(
+            in: displayedText, selection: range, language: language),
+            Range(selected.range, in: document.text) != nil else { return nil }
+        return ReaderTextSelection(text: BookText.inOneLine((document.text as NSString).substring(with: selected.range)),
+                                   range: selected.range,
+                                   segment: document.ranges.firstIndex { NSIntersectionRange($0, selected.range).length > 0 },
+                                   context: SelectionContext.around(selected.range, in: document))
     }
 
     /// Beside the page number where height is scarce: in landscape and at accessibility text sizes, whose capitals would

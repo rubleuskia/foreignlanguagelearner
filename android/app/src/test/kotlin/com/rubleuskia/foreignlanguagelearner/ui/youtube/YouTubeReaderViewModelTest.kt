@@ -15,9 +15,11 @@ import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.di.YouTubeEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.YouTubeServices
+import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.ui.reader.NoDictionary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -26,6 +28,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -122,6 +125,17 @@ class YouTubeReaderViewModelTest {
         assertFalse(shadowOf(view).wasDestroyCalled())
         store.clear()
         assertTrue(shadowOf(view).wasDestroyCalled())
+    }
+
+    /** R5-AND2-07: the sheet of "Explain" reads the speed of the phrase player, which a video does not have. */
+    @Test
+    fun aVideoHasNoPhrasePlayerForTheSheetOfExplain() = runBlocking {
+        val selection = viewModel().selection
+        assertEquals(PlaybackRate.NORMAL, selection.phraseRate.first())
+        assertNull(selection.explanationAudio.first())
+        selection.setPhraseRate(PlaybackRate.entries.last())
+        selection.listenExplanation()
+        assertEquals(PlaybackRate.NORMAL, selection.phraseRate.first())
     }
 
     private fun show(player: YouTubePlayer): WebView {
