@@ -213,9 +213,9 @@ internal static class OperatorFunctions
         }
         catch (ExamException error) { return Error(error.Code, error.Status, error.Details); }
         catch (CloudException error) { return Error(error.Code, error.Status); }
-        catch (Exception)
+        catch (Exception error)
         {
-            context.Logger.LogLine("""{"event":"operator_api_error"}""");
+            context.Logger.LogLine(PrivateCloudJson.Serialize(ApiErrorLog.Of("operator_api_error", request.Route, error)));
             return Error("INFRASTRUCTURE_FAILURE", 500);
         }
     }
