@@ -46,8 +46,8 @@ public sealed class CloudStackTests
         Assert.Contains(providerAlarms, alarm => alarm["MetricName"]!.ToString() == "FallbackServed");
         var stage = Assert.Single(OfType(Resources(foundation), "AWS::ApiGatewayV2::Stage"))["DefaultRouteSettings"]!;
         Assert.Equal((20, 40), (stage["ThrottlingRateLimit"]!.GetValue<int>(), stage["ThrottlingBurstLimit"]!.GetValue<int>()));
-        Assert.Equal(20, Assert.Single(OfType(Resources(foundation), "AWS::Lambda::Function"), function => function["Handler"]?.ToString() == "Operator")
-            ["ReservedConcurrentExecutions"]!.GetValue<int>());
+        var operatorHandler = Assert.Single(OfType(Resources(foundation), "AWS::Lambda::Function"), function => function["Handler"]?.ToString() == "Operator");
+        Assert.Equal((20, 1024), (operatorHandler["ReservedConcurrentExecutions"]!.GetValue<int>(), operatorHandler["MemorySize"]!.GetValue<int>()));
         // The alarms fire at 80% of each limit, while requests are still served.
         foreach (var (metric, statistic, threshold) in new[] { ("Count", "Sum", 960), ("ConcurrentExecutions", "Maximum", 16) })
             foundation.HasResourceProperties("AWS::CloudWatch::Alarm", new Dictionary<string, object>

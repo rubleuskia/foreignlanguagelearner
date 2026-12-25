@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <!-- Compiled ahead of time for Lambda: the first request of a new instance takes about a third less processor time. Set here and not on the
+       command line, where it would reach the referenced Alignment executable and make it look for the platform of the building machine. -->
+  <PropertyGroup Condition="'$(LambdaPackage)' == 'true'">
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.0.1" />
     <ProjectReference Include="../ForeignLanguageLearner.AppStore/ForeignLanguageLearner.AppStore.csproj" />
