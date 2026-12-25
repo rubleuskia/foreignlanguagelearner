@@ -87,8 +87,8 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [x] **Shorten the first request after a pause, and stop refusing simultaneous requests by mistake.** Done 2026-12-25 (`v0.0.1-backend.542`): on production
   the first request of a new instance takes about 1 second plus the model's time, before 4 to 4.5 (12 starts), and 48 of 48 translations sent 12 at a time
   succeeded, before 11 of 12. Details: [capacity](OPERATOR_CLOUD.md#capacity).
-- [ ] **Deploy `BooksApi` with 1024 MB and measure the first opening of the catalog.** Why: with 256 MB it takes 5.3 seconds on a new instance (2026-12-25,
-  `v0.0.1-backend.542`) and 0.4 to 0.9 on a running one; the same change brought the operator API from 4.5 seconds to about 1.
+- [x] **Deploy `BooksApi` with 1024 MB and measure the first opening of the catalog.** Done 2026-12-25 (`v0.0.1-backend.545`): 2.1 to 2.4 seconds on a new
+  instance, before 5.3, and 0.2 to 0.5 on a running one, before 0.4 to 1.0, seen from a Mac. The function itself needs 1 second of the first, before 4.7.
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
