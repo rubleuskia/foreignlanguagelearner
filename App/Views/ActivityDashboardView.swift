@@ -266,7 +266,7 @@ struct ActivityDashboardView: View {
                     .accessibilityIdentifier("activity.streak.title")
                 if !stacks { Spacer() }
                 label(AppLanguage.format("%d day streak", report.streak), systemImage: "flame.fill")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Theme.Mark.streak)
                     .accessibilityIdentifier("activity.streak")
             }
             WholeWords(anchor.formatted(.dateTime.month(.wide).year().locale(dateLocale))).font(.subheadline).foregroundStyle(Theme.textSecondary)
