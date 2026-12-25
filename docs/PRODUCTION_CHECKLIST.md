@@ -1,7 +1,7 @@
 # Production release checklist
 
 Everything that must be done before the first App Store publication. The app is not published yet
-(see `AGENTS.md`). Each item says why it is needed and where the details are. When an item is done,
+(see `AGENTS.md`). The order of the iOS steps is in [the publication guide](APP_STORE_PUBLICATION_GUIDE.md) (in Russian). Each item says why it is needed and where the details are. When an item is done,
 tick it, add the date and what was done, and keep it in the list.
 
 Any change that leaves an action for the release (a setting in an external console, a store form,
@@ -109,11 +109,15 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Declare feedback in the privacy forms of both stores:** the message text, app version, device model, OS version and
   language are stored with the account id, without expiry (App Store: user content and customer support; Play Data safety: other
   user-generated content). Why: the forms were described for an app that stores no messages.
-- [ ] **Wait for Apple to confirm the developer account** (created and paid by 2026-12-24). Why: the bundle identifier, Sign in with Apple, the
-  agreements, the products and the upload all need it.
-- [ ] After the confirmation register the final bundle identifier, create the App Store
-  Connect record, certificates, profiles and the API key; configure the `app-store` GitHub environment.
-  See [releasing](RELEASING.md).
+- [x] **Wait for Apple to confirm the developer account** (created and paid by 2026-12-24). Why: the bundle identifier, Sign in with Apple, the
+  agreements, the products and the upload all need it. Done 2026-12-25: the team is `MDKWDGFTGT`.
+- [x] Register the final bundle identifier, create the App Store Connect record, the certificate, the profile and the API key. Done 2026-12-25 by the
+  owner; the certificate and the profile were checked by a signed build. Both expire on 2027-12-25, so renew them before that.
+- [ ] **Configure the `app-store` GitHub environment** with its variables and secrets. Why: Publish iOS stops without them. See
+  [releasing](RELEASING.md#github-setup).
+- [x] **Fix the signed archive of Publish iOS before its first run.** Why: `fastlane/Fastfile` passed the profile and the bundle identifier to every
+  target, and the resource bundle of ZIPFoundation refuses a profile. Done 2026-12-25: only the app target gets them; the lane without its upload
+  built a signed `.ipa` on a Mac. The upload itself has not been tried.
 - [ ] Replace the placeholder app icon and verify on a physical device. Why: App Review rejects placeholder content (guideline 2.1).
 - [ ] **Fill the App Store privacy answers from `App/PrivacyInfo.xcprivacy`:** email, name, user ID, purchase history, other user content
   (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback), other usage data (the
