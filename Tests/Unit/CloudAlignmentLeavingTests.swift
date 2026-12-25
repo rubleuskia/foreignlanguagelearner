@@ -56,6 +56,54 @@ import XCTest
         await model.submit()
         return model
     }
+
+    // MARK: - R4-PAR-07
+
+    func testABookThatArrivesAfterItsPageWasLeftIsDeleted() async throws {
+        let file = root.appending(path: "result.zip"), gate = AsyncStream<Void>.makeStream()
+        var page = CloudResultDownload() as CloudResultDownload?
+        weak var left = page
+        let arrived = expectation(description: "the file arrives")
+        page?.start {
+            for await _ in gate.stream { break }
+            try Data("PK".utf8).write(to: file)
+            arrived.fulfill()
+            return file
+        }
+        await Task.yield()
+        page = nil
+        XCTAssertNil(left)
+        gate.continuation.finish()
+        await fulfillment(of: [arrived], timeout: 5)
+        for _ in 0..<100 where FileManager.default.fileExists(atPath: file.path) { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testTheBookStaysUntilItsImportScreenCloses() async throws {
+        let file = root.appending(path: "result.zip")
+        try Data("PK".utf8).write(to: file)
+        let page = CloudResultDownload()
+        page.start { file }
+        XCTAssertTrue(page.running)
+        while page.running { await Task.yield() }
+        XCTAssertEqual(page.archive?.url, file)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        page.archive = nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testAFailedDownloadIsExplainedAndCanBeRepeated() async throws {
+        useInterfaceLanguage("en")
+        let page = CloudResultDownload()
+        page.start { throw BookDownloadError.downloadFailed }
+        while page.running { await Task.yield() }
+        XCTAssertEqual(page.error, "Could not download the book. Please try again.")
+        XCTAssertNil(page.archive)
+        page.start { throw CancellationError() }
+        XCTAssertNil(page.error)
+        while page.running { await Task.yield() }
+        XCTAssertNil(page.error)
+    }
 }
 
 private final class MemoryCredentials: AccountCredentialStoring, @unchecked Sendable {

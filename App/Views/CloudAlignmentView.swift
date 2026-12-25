@@ -129,11 +129,7 @@ struct CloudAlignmentView: View {
 private struct CloudAlignmentStatus: View {
     let job: CloudAlignmentJob
     let service: CloudAlignmentService
-    @State private var downloading = false
-    @State private var error: String?
-    private struct Result: Identifiable { let id = UUID(); let url: URL }
-    @State private var result: Result?
-    @State private var downloadedURL: URL?
+    @State private var result = CloudResultDownload()
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(job.statusText).accessibilityIdentifier("alignment.status")
@@ -147,26 +143,15 @@ private struct CloudAlignmentStatus: View {
             if let code = job.error_code { Text(CloudAlignmentService.message(for: code)).foregroundStyle(.red) }
             if job.succeeded {
                 Button("Download and import book") {
-                    downloading = true; error = nil
-                    Task {
-                        defer { downloading = false }
-                        do {
-                            let url = try await service.download(job.id)
-                            downloadedURL = url; result = Result(url: url)
-                        }
-                        catch { self.error = error.interfaceText }
-                    }
-                }.buttonStyle(.borderedProminent).disabled(downloading)
+                    result.start { [service, id = job.id] in try await service.download(id) }
+                }.buttonStyle(.borderedProminent).disabled(result.running)
                     .accessibilityIdentifier("alignment.import")
             }
-            if downloading { ProgressView("Downloading book…") }
-            if let error { Text(error).foregroundStyle(.red) }
+            if result.running { ProgressView("Downloading book…") }
+            if let error = result.error { Text(error).foregroundStyle(.red) }
         }
-        .announcesError(error)
-        .sheet(item: $result, onDismiss: {
-            if let downloadedURL { try? FileManager.default.removeItem(at: downloadedURL) }
-            downloadedURL = nil
-        }) { BookImportView(suppliedArchive: $0.url, personalBookID: job.personal_book_id) }
+        .announcesError(result.error)
+        .sheet(item: $result.archive) { BookImportView(suppliedArchive: $0.url, personalBookID: job.personal_book_id) }
     }
 }
 
@@ -211,7 +196,9 @@ enum CloudResultUIFixture {
     static var enabled: Bool { LaunchArguments.contains("--cloud-result-fixture") }
     static let job = CloudAlignmentJob(job_id: "fixture", title: "Synchronized example", language: "pl", status: "succeeded", progress: 100, error_code: nil)
 
-    static func archive() throws -> URL {
+    /// `--slow-cloud-result-fixture`: the archive arrives after five seconds.
+    static func archive() async throws -> URL {
+        if LaunchArguments.contains("--slow-cloud-result-fixture") { try? await Task.sleep(for: .seconds(5)) }
         let url = FileManager.default.temporaryDirectory.appending(path: "cloud-result-example-\(UUID()).zip")
         try Archive(url: url, accessMode: .create).addEntry(with: "chapter.wav", fileURL: SubtitleImportUIFixture.files().0)
         return url

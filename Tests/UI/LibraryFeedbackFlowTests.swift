@@ -307,6 +307,43 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         assertReaderOverShelf(app, "synchronized book")
     }
 
+    /// R4-PAR-07: the page is left while the finished book is on its way. The runner sees the files of the app: both live in
+    /// the simulator's own folder.
+    @MainActor func testASynchronizedBookWhosePageWasLeftLeavesNoFile() throws {
+        func archives() -> [String] {
+            let containers = URL(filePath: NSHomeDirectory()).deletingLastPathComponent(), manager = FileManager.default
+            return ((try? manager.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)) ?? []).flatMap {
+                (try? manager.contentsOfDirectory(atPath: $0.appending(path: "tmp").path)) ?? []
+            }.filter { $0.hasPrefix("cloud-result-example-") }
+        }
+        let before = Set(archives())
+        for leaves in [false, true] {
+            let app = launch("--cloud-result-fixture", "--slow-cloud-result-fixture")
+            app.buttons["library.add-menu"].tap()
+            app.buttons["library.cloud-alignment"].tap()
+            let job = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Synchronized example'")).firstMatch
+            let wizard = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Step 2 of 2'")).firstMatch
+            XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+            for _ in 0..<8 where !(job.exists && job.isHittable) { app.swipeUp() }
+            job.tap()
+            app.buttons["alignment.import"].tap()
+            if leaves {
+                app.navigationBars["Synchronized example"].buttons.firstMatch.tap()
+                XCTAssertTrue(job.waitForExistence(timeout: 5))
+                // Longer than the archive takes to arrive.
+                XCTAssertFalse(wizard.waitForExistence(timeout: 8), "The book opened after its page was left")
+                XCTAssertEqual(Set(archives()).subtracting(before), [])
+            } else {
+                XCTAssertTrue(wizard.waitForExistence(timeout: 15))
+                XCTAssertEqual(Set(archives()).subtracting(before).count, 1, "The runner does not see the files of the app")
+                app.buttons["Cancel"].firstMatch.tap()
+                XCTAssertTrue(wizard.waitForNonExistence(timeout: 5))
+                XCTAssertEqual(Set(archives()).subtracting(before), [])
+            }
+            app.terminate()
+        }
+    }
+
     // MARK: - The bar of the iPad (R4-IOS1-09)
 
     /// The tabs of the iPad stand in the row of the shelf's buttons. Runs on an iPad only.

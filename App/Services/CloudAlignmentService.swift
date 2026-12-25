@@ -188,7 +188,7 @@ actor CloudAlignmentService {
     }
     func download(_ id: String) async throws -> URL {
         #if DEBUG
-        if CloudResultUIFixture.enabled { return try CloudResultUIFixture.archive() }
+        if CloudResultUIFixture.enabled { return try await CloudResultUIFixture.archive() }
         #endif
         let info: BookDownload = try await request("v1/book-alignments/\(id)/result")
         return try await downloads.download(info)
