@@ -91,10 +91,12 @@ internal static class ControlDeployment
         return result;
     }
 
-    /// <summary>Routes deployed without the JWT authorizer on purpose: the anonymous free-book routes (docs/BOOK_LIBRARY.md).</summary>
+    /// <summary>Routes deployed without the JWT authorizer on purpose: the anonymous free-book routes (docs/BOOK_LIBRARY.md) and the
+    /// metadata of the catalog for a guest (docs/CATALOG.md).</summary>
     internal static readonly IReadOnlySet<string> PublicRoutes = new HashSet<string>(StringComparer.Ordinal)
     {
         "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download",
+        "GET /v1/catalog/public-books", "GET /v1/catalog/public-books/{id}",
         // Store server notifications: the handler accepts them only with Apple's or Google's signature (OperatorStackParts.PublicRoutes).
         "POST /v1/purchases/apple/notifications", "POST /v1/purchases/google/notifications",
     };

@@ -66,6 +66,7 @@ struct SelectionTranslationView: View {
             }
             .safeAreaInset(edge: .bottom) { addButton }
             .task { coordinator.start(service: contextAnalysisService) }
+            .cloudConsentQuestion(when: coordinator.failureCode?.needsConsent == true) { coordinator.retry(service: contextAnalysisService) }
             .onDisappear {
                 coordinator.dismiss()
                 playback.close()
@@ -119,7 +120,7 @@ struct SelectionTranslationView: View {
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
             if coordinator.failureCode?.needsSetup == true {
-                TranslationHelpButton(identifier: "preview.translation-help") { coordinator.retry(service: contextAnalysisService) }
+                TranslationSetupButton(error: coordinator.failureCode, identifier: "preview.translation-help") { coordinator.retry(service: contextAnalysisService) }
             } else if coordinator.failureCode?.needsPremium == true {
                 PremiumOfferButton(identifier: "preview.premium") { coordinator.retry(service: contextAnalysisService) }
             } else if coordinator.failureCode?.allowsRetry != false {

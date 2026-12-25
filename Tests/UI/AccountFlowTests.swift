@@ -4,9 +4,7 @@ import XCTest
 final class AccountFlowTests: XCTestCase {
     @MainActor private func openSettings(_ app: XCUIApplication) {
         app.waitForLibraryStartup()
-        let settings = app.buttons["library.settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        settings.tap()
+        app.openSettings()
     }
 
     @MainActor func testGuestDataMovesOnceIntoGoogleAccountAndSignOutIsolatesIt() {

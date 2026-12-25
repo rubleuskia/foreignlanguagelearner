@@ -38,6 +38,8 @@ extension CloudAlignmentService {
         try await request("v1/catalog/books", cursor: cursor)
     }
     func catalogDetail(_ id: String) async throws -> CatalogBook { try await request("v1/catalog/books/\(id)") }
+    func openCatalogPage(cursor: String?) async throws -> CatalogPage { try await anonymous("v1/catalog/public-books", cursor: cursor) }
+    func openCatalogDetail(_ id: String) async throws -> CatalogBook { try await anonymous("v1/catalog/public-books/\(id)") }
     func importCatalogBook(_ id: String) async throws -> CloudAlignmentJob {
         try await request("v1/catalog/books/\(id)/import", method: "POST")
     }
@@ -78,9 +80,11 @@ extension Error {
     var legacyError: String?
     /// Set when the account has no free catalog place left; the view shows the limits screen.
     var limit: LibraryLimit?
-    /// False for guests: they see the free shelf only, and the catalog is not requested.
-    /// Starts false so a guest never sees the catalog shelves flash before the first reload.
+    /// False for guests: they see the catalog and add its books after signing in.
     private(set) var hasCatalogAccess = false
+    /// The book whose page offered the sign-in. The change of account rebuilds every screen, and the catalog opens on it again.
+    var bookToReturnTo: CatalogBook?
+    var returnsToBook: Bool { bookToReturnTo != nil && !AccountModel.shared.profile.isGuest }
     private var transfers: [String: Task<PersistentIdentifier?, any Error>] = [:]
     private var automatic: Set<String> = []
     private var polling = false
@@ -101,10 +105,18 @@ extension Error {
          fetchPrepared: (@Sendable (LibraryBook) async throws -> URL)? = nil,
          catalogAccess: @escaping @MainActor @Sendable () async -> Bool = { await AccountModel.shared.hasCatalogAccess() }) {
         self.fetchPrepared = fetchPrepared ?? { [legacy] in try await legacy.download($0) }
-        self.browser = browser ?? CatalogBrowser(service: service, library: legacy)
-        self.cache = cache; self.directory = directory; self.now = now
         #if DEBUG
-        if CatalogNavigationUIFixture.enabled { self.catalogAccess = { true } } else { self.catalogAccess = catalogAccess }
+        self.browser = browser ?? (GuestCatalogUIFixture.enabled ? GuestCatalogUIFixture() : CatalogBrowser(service: service, library: legacy))
+        self.cache = GuestCatalogUIFixture.enabled ? GuestCatalogUIFixture.cache : cache
+        #else
+        self.browser = browser ?? CatalogBrowser(service: service, library: legacy)
+        self.cache = cache
+        #endif
+         self.directory = directory; self.now = now
+        #if DEBUG
+        if CatalogNavigationUIFixture.enabled { self.catalogAccess = { true } }
+        else if GuestCatalogUIFixture.enabled { self.catalogAccess = { !AccountModel.shared.profile.isGuest } }
+        else { self.catalogAccess = catalogAccess }
         #else
         self.catalogAccess = catalogAccess
         #endif
@@ -139,6 +151,9 @@ extension Error {
             if let saved = await cache.load() { snapshot = saved }
             restored = true
         }
+        // Another catalog than the one on hand: an account's is not for a guest, an open one is shown until the account's arrives.
+        if !hasCatalogAccess, snapshot.catalogSignedIn != false { snapshot.catalog = [] }
+        if (snapshot.catalogSignedIn ?? true) != hasCatalogAccess { snapshot.catalogDate = nil }
         display()
         guard !Task.isCancelled else { return }
         let date = now()
@@ -148,25 +163,23 @@ extension Error {
         if changed.0 || changed.1 { await cache.save(snapshot) }
     }
     private func display(catalog: [CatalogBook]? = nil) {
-        books = snapshot.ready.map(CatalogBook.ready) + (hasCatalogAccess ? (catalog ?? snapshot.catalog) : [])
+        books = snapshot.ready.map(CatalogBook.ready) + (catalog ?? snapshot.catalog)
     }
     private func refreshCatalog(force: Bool, at date: Date) async -> Bool {
-        // The catalog routes answer only signed-in accounts; asking as a guest would just show "sign in" errors.
-        guard hasCatalogAccess else { return false }
         guard force || !CatalogSnapshot.isFresh(snapshot.catalogDate, at: date) else { return false }
         var collected: [CatalogBook] = [], cursor: String?, seen: Set<String> = []
-        let showPages = snapshot.catalogDate == nil
+        let showPages = snapshot.catalog.isEmpty, signedIn = hasCatalogAccess
         do {
             repeat {
                 try Task.checkCancellation()
-                let page = try await browser.page(cursor: cursor)
+                let page = try await browser.page(cursor: cursor, signedIn: signedIn)
                 try Task.checkCancellation()
                 collected += page.books
                 if showPages { display(catalog: collected) }
                 cursor = page.cursor
                 if let cursor, !seen.insert(cursor).inserted { throw CloudAlignmentFiles.invalid("Invalid catalog cursor.") }
             } while cursor != nil
-            snapshot.catalog = collected; snapshot.catalogDate = date
+            snapshot.catalog = collected; snapshot.catalogDate = date; snapshot.catalogSignedIn = signedIn
             display()
             return true
         } catch where error.isCancellation { return false }
@@ -179,10 +192,16 @@ extension Error {
             try Task.checkCancellation()
             snapshot.ready = ready; snapshot.readyDate = date
             // Preserve already visible first-load pages while the catalog is still arriving.
-            books = ready.map(CatalogBook.ready) + (hasCatalogAccess ? books.filter { $0.prepared == nil } : [])
+            books = ready.map(CatalogBook.ready) + books.filter { $0.prepared == nil }
             return true
         } catch where error.isCancellation { return false }
         catch { if !Task.isCancelled { legacyError = error.interfaceText }; return false }
+    }
+    /// The excerpt and the chapters, which the list does not carry.
+    func detail(_ book: CatalogBook) async -> CatalogBook? {
+        if book.chapters != nil { return book }
+        guard book.prepared == nil else { return nil }
+        return hasCatalogAccess ? try? await service.catalogDetail(book.id) : try? await service.openCatalogDetail(book.id)
     }
     func start(_ book: CatalogBook) async {
         guard downloads[book.id] == nil else { return }

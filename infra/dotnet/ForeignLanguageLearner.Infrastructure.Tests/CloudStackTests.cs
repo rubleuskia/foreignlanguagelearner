@@ -64,7 +64,7 @@ public sealed class CloudStackTests
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
             variables => Assert.Equal(("3", "3", "20", "10"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString(),
                 variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(), variables["ALIGNMENT_DAILY_LIMIT"]!.ToString())));
-        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 13);
+        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 15);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);
         audio.ResourceCountIs("AWS::EC2::NatGateway", 0);
@@ -119,12 +119,16 @@ public sealed class CloudStackTests
         Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
         Assert.DoesNotContain("GOOGLE_SERVICE_ACCOUNT_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
-        Assert.Equal("carroll-alicja-w-krainie-czarow", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
+        Assert.Equal("carroll-alicja-w-krainie-czarow,katarynka,robinson-crusoe", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
         var anonymous = OfType(baseResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
         Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download", "POST /v1/purchases/apple/notifications",
             "POST /v1/purchases/google/notifications"],
             anonymous.Select(route => route["RouteKey"]!.ToString()).Order(StringComparer.Ordinal).ToArray());
-        foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Except(anonymous).Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route")))
+        var openCatalog = OfType(audioResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
+        Assert.Equal(["GET /v1/catalog/public-books", "GET /v1/catalog/public-books/{id}"],
+            openCatalog.Select(route => route["RouteKey"]!.ToString()).Order(StringComparer.Ordinal).ToArray());
+        foreach (var route in OfType(baseResources, "AWS::ApiGatewayV2::Route").Except(anonymous)
+                     .Concat(OfType(audioResources, "AWS::ApiGatewayV2::Route").Except(openCatalog)))
         {
             Assert.DoesNotContain("/v1/admin/", route["RouteKey"]!.ToString());
             Assert.Equal("JWT", route["AuthorizationType"]!.ToString());

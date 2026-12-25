@@ -10,6 +10,7 @@ struct ForeignLanguageLearnerApp: App {
     private var contextAnalysisService: any ContextAnalysisServing {
         #if DEBUG
         if let failing = FailingAnalysisUIFixture.current { return failing }
+        if let consent = CloudConsentUIFixture.current { return consent }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
             return AutoTranslationUIFixture(slow: ProcessInfo.processInfo.arguments.contains("--slow-auto-translation-fixture"))
@@ -39,6 +40,7 @@ struct ForeignLanguageLearnerApp: App {
     private var sentenceQuestionService: any SentenceQuestionServing {
         #if DEBUG
         if let failing = FailingAnalysisUIFixture.current { return failing }
+        if let consent = CloudConsentUIFixture.current { return consent }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--sentence-question-fixture") {
             return SentenceQuestionUIFixture()
@@ -61,6 +63,9 @@ struct ForeignLanguageLearnerApp: App {
             }
         }
         #endif
+        #if DEBUG
+        if CloudConsentUIFixture.enabled { ContextAnalysisSettings.forgetGuestConsent(in: .standard) }
+        #endif
         if LaunchArguments.contains("--uitesting") {
             // UI tests start in the library, except those of the first screen.
             UserDefaults.standard.set(!LaunchArguments.contains("--welcome-fixture"), forKey: SignInWelcomeView.shownKey)
@@ -82,7 +87,10 @@ struct ForeignLanguageLearnerApp: App {
                 #if DEBUG
                 .task { await account.openLiveTestSession() }
                 #endif
-                .task(id: account.profile.id) { await PremiumModel.shared.recover() }
+                .task(id: account.profile.id) {
+                    PremiumModel.shared.forgetAccount()
+                    await PremiumModel.shared.recover()
+                }
                 .environment(\.locale, Locale(identifier:
                 LaunchArguments.contains("--uitesting") &&
                 !LaunchArguments.contains("--test-russian-ui")
@@ -123,6 +131,24 @@ private struct FailingAnalysisUIFixture: ContextAnalysisServing, WordExplanation
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { throw error }
     func explain(_ input: WordExplanationInput) async throws -> WordExplanation { throw error }
     func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer { throw error }
+    @MainActor var needsSignIn: Bool { error == .unauthorized }
+}
+
+/// `--cloud-consent-fixture`: an account that has not agreed yet; after the consent the requests succeed.
+private struct CloudConsentUIFixture: ContextAnalysisServing, SentenceQuestionServing {
+    static var enabled: Bool { LaunchArguments.contains("--uitesting") && LaunchArguments.contains("--cloud-consent-fixture") }
+    static var current: Self? { enabled ? Self() : nil }
+    private func requireConsent() throws {
+        guard ContextAnalysisSettings.isCloudAnalysisEnabled() else { throw ContextAnalysisError.missingConfiguration }
+    }
+    func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
+        try requireConsent()
+        return try await SelectionTranslationUIFixture(delay: .milliseconds(100)).analyze(request)
+    }
+    func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
+        try requireConsent()
+        return try await SentenceQuestionUIFixture().ask(input)
+    }
 }
 
 private struct AutoTranslationUIFixture: ContextAnalysisServing {

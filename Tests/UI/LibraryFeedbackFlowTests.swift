@@ -149,12 +149,12 @@ final class LibraryFeedbackFlowTests: XCTestCase {
 
     @MainActor func testAccountQuestionsPointAtTheirButtons() {
         let app = launch("--account-fixture")
-        app.buttons["library.settings"].tap()
+        app.openSettings()
         let google = app.buttons["account.google"]
         XCTAssertTrue(google.waitForExistence(timeout: 10))
         google.tap()
         app.waitForLibraryStartup()
-        app.buttons["library.settings"].tap()
+        app.openSettings()
         let signOut = app.buttons["Sign out"].firstMatch, delete = app.buttons["account.delete"].firstMatch
         XCTAssertTrue(signOut.waitForExistence(timeout: 10))
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -261,7 +261,7 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         XCTAssertEqual(bar.frame.width, app.frame.width, accuracy: 1, "\(note): the reader is in a window of the wizard", file: file, line: line)
         XCTAssertFalse(open.exists, "\(note): the wizard stays under the reader", file: file, line: line)
         bar.buttons.element(boundBy: 0).tap()
-        let settings = app.buttons["library.settings"]
+        let settings = app.buttons["library.add-menu"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10) && settings.wait(for: \.isHittable, toEqual: true, timeout: 5),
                       "\(note): Back does not lead to the shelf", file: file, line: line)
         capture(app, "Shelf — \(note)")
@@ -350,9 +350,8 @@ final class LibraryFeedbackFlowTests: XCTestCase {
     @MainActor func testTheTabsOfTheIPadLeaveTheShelfButtonsFree() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The tabs of the iPhone are at the bottom")
         defer { XCUIDevice.shared.orientation = .portrait }
-        let names = ["pl": ["Biblioteka", "Katalog", "Słownik", "Aktywność"], "ru": ["Библиотека", "Каталог", "Словарь", "Активность"],
-                     "en": ["Library", "Catalog", "Dictionary", "Activity"]]
-        let opened = ["pl": "Ustawienia", "ru": "Настройки", "en": "Settings"]
+        let names = ["pl": ["Biblioteka", "Katalog", "Słownik", "Aktywność", "Ustawienia"], "ru": ["Библиотека", "Каталог", "Словарь", "Активность", "Настройки"],
+                     "en": ["Library", "Catalog", "Dictionary", "Activity", "Settings"]]
         for (language, tabs) in names.sorted(by: { $0.key < $1.key }) {
             for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
                 XCUIDevice.shared.orientation = orientation
@@ -363,15 +362,13 @@ final class LibraryFeedbackFlowTests: XCTestCase {
                 for (name, frame) in zip(tabs, tabFrames) {
                     XCTAssertTrue(!frame.isNull && app.frame.contains(frame), "\(note): the tab \(name) is not in sight")
                 }
-                for button in ["library.backup", "library.settings", "library.add-menu"] {
-                    let frame = app.buttons[button].firstMatch.frame
-                    for (name, tab) in zip(tabs, tabFrames) {
-                        XCTAssertFalse(frame.intersects(tab), "\(note): the tab \(name) at \(tab) covers \(button) at \(frame)")
-                    }
+                let add = app.buttons["library.add-menu"].firstMatch
+                for (name, tab) in zip(tabs, tabFrames) {
+                    XCTAssertFalse(add.frame.intersects(tab), "\(note): the tab \(name) at \(tab) covers the add button at \(add.frame)")
                 }
-                // The middle of the button opens its screen, not a tab.
-                app.buttons["library.settings"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                XCTAssertTrue(app.navigationBars[opened[language]!].waitForExistence(timeout: 5), "\(note): the button opened something else")
+                // The middle of the button opens its menu, not a tab.
+                add.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                XCTAssertTrue(app.buttons["library.cloud-alignment"].waitForExistence(timeout: 5), "\(note): the button opened something else")
                 app.terminate()
             }
         }
@@ -381,7 +378,7 @@ final class LibraryFeedbackFlowTests: XCTestCase {
 
     @MainActor func testTheLicenceIsNotBrokenIntoShortLines() {
         let app = launch()
-        app.buttons["library.settings"].tap()
+        app.openSettings()
         let row = app.buttons["settings.licenses"]
         for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
         let page = pixel(of: app, x: 4, y: app.frame.midY)
@@ -428,13 +425,13 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         }
         swipe("Удалить")
         for _ in 0..<5 { app.swipeDown() }
-        app.buttons["library.settings"].tap()
+        app.openSettings()
         let picker = app.buttons["settings.interface-language"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !(picker.exists && picker.isHittable) { app.swipeUp() }
         picker.tap()
         app.buttons["English"].firstMatch.tap()
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.buttons["library.add-menu"].waitForExistence(timeout: 5))
         swipe("Delete")
     }
 

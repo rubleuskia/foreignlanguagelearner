@@ -35,7 +35,7 @@ final class WelcomeFlowTests: XCTestCase {
         XCTAssertTrue(google.waitForExistence(timeout: 10))
         google.tap()
         app.waitForLibraryStartup()
-        app.buttons["library.settings"].tap()
+        app.openSettings()
         let signOut = app.buttons["Sign out"].firstMatch
         XCTAssertTrue(signOut.waitForExistence(timeout: 10))
         for _ in 0..<3 where !signOut.isHittable { app.swipeUp() }

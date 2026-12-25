@@ -33,7 +33,7 @@ Rows reuse the main library's dark background and 76 × 96 cover images. Metadat
 language, chapter count and ZIP size; reading progress, duration and vocabulary statistics are omitted.
 The author disclosure contains a short biography and a source link. `App/Resources/BookLibraryMetadata.json`
 contains researched English/Russian/Polish summaries, source URLs and existing bundled cover choices
-for the initial nine titles. These generic covers are not original edition artwork. Older API catalogs
+for the ten titles. These generic covers are not original edition artwork. Older API catalogs
 use that bundled fallback, so no backend deployment is needed for these titles.
 
 Catalog metadata fields `author`, `authorInfo` (language-code → text), `authorURL` (HTTPS), `coverName`,
@@ -51,7 +51,8 @@ MP3 tags of every track, because one recording can mix licences. The API does no
 
 `GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download` have no JWT authorizer. They serve
 only the IDs in the operator Lambda's `FREE_LIBRARY_BOOKS` (CDK context `freeLibraryBooks`, comma-separated;
-default `carroll-alicja-w-krainie-czarow`), from the same catalog and with the same 15-minute presigned URLs. The
+default `carroll-alicja-w-krainie-czarow`, `katarynka` and `robinson-crusoe`, see
+[the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md)), from the same catalog and with the same 15-minute presigned URLs. The
 apps use them when no operator is signed in (iOS on the free shelf of the Catalog tab, Android also in its Built-in library), so the first-run tutorial book downloads without an account.
 The anonymous routes share the request rate and the handler concurrency of [the operator API](OPERATOR_CLOUD.md#capacity).
 

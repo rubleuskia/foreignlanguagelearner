@@ -114,7 +114,7 @@ private struct ContextWordDisclosure: View {
                         Text(AppLanguage.text(error.userMessage)).font(.subheadline).foregroundStyle(Theme.textSecondary)
                         Group {
                             if error.needsSetup {
-                                TranslationHelpButton(identifier: "word-explanation.translation-help") { retry += 1 }
+                                TranslationSetupButton(error: error, identifier: "word-explanation.translation-help") { retry += 1 }
                             } else if error.needsPremium {
                                 PremiumOfferButton(identifier: "word-explanation.premium") { retry += 1 }
                             } else if error.allowsRetry {
@@ -132,6 +132,7 @@ private struct ContextWordDisclosure: View {
                 .accessibilityElement(children: .contain) // The identifier is the block's, not each button's in it.
                 .accessibilityIdentifier("word-explanation.details.\(row.id)")
                 .task(id: retry) { await load() }
+                .cloudConsentQuestion(when: error?.needsConsent == true) { retry += 1 }
             }
         }
     }

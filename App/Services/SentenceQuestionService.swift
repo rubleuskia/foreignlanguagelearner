@@ -2,6 +2,12 @@ import SwiftUI
 
 protocol SentenceQuestionServing: Sendable {
     func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer
+    /// A guest is offered to sign in instead of the questions.
+    @MainActor var needsSignIn: Bool { get }
+}
+
+extension SentenceQuestionServing {
+    @MainActor var needsSignIn: Bool { false }
 }
 
 /// Questions about a sentence go to the app server, which counts them per person and day. Repeating a
@@ -13,6 +19,8 @@ actor SentenceQuestionService: SentenceQuestionServing {
     private let client: AccountTranslationClient
 
     init(client: AccountTranslationClient = .shared) { self.client = client }
+
+    @MainActor var needsSignIn: Bool { AccountModel.shared.profile.isGuest }
 
     func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
         try input.validate()

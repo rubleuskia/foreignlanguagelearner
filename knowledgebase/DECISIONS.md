@@ -30,6 +30,10 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-25 — [A guest gets three free books whose rights are clear: Alicja, Robinson Crusoe, Katarynka](decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md)
+- 2026-12-25 — [Settings is the fifth tab, and the bar of the library has the plus only](decisions/2026-12-25-settings-is-a-tab-and-the-library-bar-has-the-plus-only.md)
+- 2026-12-25 — [A guest sees the whole catalog, and Premium is offered after the free books, not before](decisions/2026-12-25-a-guest-sees-the-whole-catalog-and-pays-nothing-before-the-free-books-are-used.md)
+- 2026-12-25 — [Consent to cloud analysis is asked at the first Explain or Ask](decisions/2026-12-25-consent-to-cloud-analysis-is-asked-at-the-first-explain-or-ask.md)
 - 2026-12-25 — [The first launch offers sign-in and the guest](decisions/2026-12-25-the-first-launch-offers-sign-in-and-the-guest.md)
 - 2026-12-25 — [The catalog is the only place to get books on iOS](decisions/2026-12-25-the-catalog-is-the-only-place-to-get-books-on-ios.md)
 - 2026-12-25 — [The first-run book is Alicja w Krainie Czarów](decisions/2026-12-25-the-first-run-book-is-alicja-w-krainie-czarow.md)
@@ -42,7 +46,7 @@ superseded_by: <file name>     # optional
 - 2026-12-24 — [Each account has its own consent to cloud analysis](decisions/2026-12-24-each-account-has-its-own-consent-to-cloud-analysis.md)
 - 2026-12-24 — [Every date in a backup or dictionary file is rounded to the nearest millisecond on both platforms](decisions/2026-12-24-backup-dates-are-rounded-to-the-millisecond.md)
 - 2026-12-24 — [Sign in with Apple goes through the hosted login](decisions/2026-12-24-sign-in-with-apple-goes-through-the-hosted-login.md)
-- 2026-12-24 — [Consent to cloud analysis is given only by the user's own switch](decisions/2026-12-24-consent-to-cloud-analysis-is-given-only-by-the-users-own-switch.md)
+- 2026-12-24 — [Consent to cloud analysis is given only by the user's own switch](decisions/2026-12-24-consent-to-cloud-analysis-is-given-only-by-the-users-own-switch.md) (superseded)
 - 2026-12-24 — [YouTube import is withdrawn until learners bring their own subtitles](decisions/2026-12-24-youtube-import-is-withdrawn-until-learners-bring-their-own-subtitles.md)
 - 2026-12-24 — [Deleting an account removes the sign-in last and keeps the used limits under a hash](decisions/2026-12-24-deleting-an-account-removes-the-sign-in-last-and-keeps-the-used-limits.md)
 - 2026-12-24 — [CI compiles the iOS device Release only for iOS changes](decisions/2026-12-24-ios-device-release-is-compiled-only-for-ios-changes.md)

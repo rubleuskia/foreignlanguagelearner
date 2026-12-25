@@ -52,6 +52,8 @@ struct SentenceQuestionRequest: Identifiable {
     var question: SentenceQuestionRequest?
     var toast: Toast?
     var showsTranslationSettings = false
+    /// A guest tapped Ask.
+    var offersSignIn = false
     var translationCache = SelectionTranslationCache()
 
     func update(_ selection: ReaderTextSelection?) {
@@ -116,6 +118,10 @@ private struct ReaderSelectionDockModifier: ViewModifier {
                 SelectionTranslationView(coordinator: model.translationCache.coordinator(for: $0))
             }
             .sheet(item: $model.question) { SentenceQuestionView(request: $0, model: model) }
+            .sheet(isPresented: $model.offersSignIn) {
+                SignInSheet(title: "Sign in to ask about sentences",
+                            message: "Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free.")
+            }
             .sheet(isPresented: $model.showsTranslationSettings) {
                 NavigationStack {
                     TranslationHelpView()
@@ -132,6 +138,7 @@ private struct ReaderSelectionDockModifier: ViewModifier {
 private struct ReaderSelectionDock: View {
     @Environment(\.modelContext) private var context
     @Environment(\.contextAnalysisService) private var contextAnalysisService
+    @Environment(\.sentenceQuestionService) private var sentenceQuestionService
     @Environment(DictionaryTranslationCoordinator.self) private var translator
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -369,6 +376,7 @@ private struct ReaderSelectionDock: View {
     private func ask(_ sentence: ReaderSentence) {
         guard var preview = makePreview(sentence.selection) else { return }
         stopAudio()
+        guard !sentenceQuestionService.needsSignIn else { model.offersSignIn = true; return }
         preview.cachedTranslation = sentence.translation
         let whole = selection.range == sentence.range
         model.question = SentenceQuestionRequest(sentence: sentence, selectedText: whole ? nil : selection.text, preview: preview)

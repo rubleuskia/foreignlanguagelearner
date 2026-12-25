@@ -28,7 +28,7 @@ final class NativeDesignFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
         app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(app.buttons["library.settings"].exists)
+        XCTAssertTrue(app.buttons["library.add-menu"].exists)
     }
 
     @MainActor func testEditorialReaderKeepsPlaybackAndReadingOptionsReachable() {

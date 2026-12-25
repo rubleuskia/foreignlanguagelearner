@@ -581,3 +581,26 @@
 "To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book." = "To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book.";
 "Turn on cloud analysis to use contextual translation." = "Turn on cloud analysis to use contextual translation.";
 "Sign in to your account to use contextual translation." = "Sign in to your account to use contextual translation.";
+
+"Turn on contextual translation?" = "Turn on contextual translation?";
+"Turn on" = "Turn on";
+"Not now" = "Not now";
+"The selected text and the sentences around it are sent through our server to OpenAI, which writes the translation, the explanation or the answer. You can turn this off in Settings at any time." = "The selected text and the sentences around it are sent through our server to OpenAI, which writes the translation, the explanation or the answer. You can turn this off in Settings at any time.";
+"Turn on contextual translation" = "Turn on contextual translation";
+"Apple language pack" = "Apple language pack";
+"Your own translation" = "Your own translation";
+"Without an account" = "Without an account";
+"Sign in to get translations with context" = "Sign in to get translations with context";
+"One step is left: turn on contextual translation" = "One step is left: turn on contextual translation";
+"Everything is ready" = "Everything is ready";
+"Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask." = "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask.";
+"Sign in to ask about sentences" = "Sign in to ask about sentences";
+"Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free." = "Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free.";
+"A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings.";
+"Free catalog books left: %d of %d" = "Free catalog books left: %d of %d";
+"Every book here comes with audio and synchronized text, and needs no account." = "Every book here comes with audio and synchronized text, and needs no account.";
+"The whole catalog" = "The whole catalog";
+"Sign in to add any 3 of these books for free." = "Sign in to add any 3 of these books for free.";
+"Sign in and read for free" = "Sign in and read for free";
+"An account may add any 3 books of the catalog for free." = "An account may add any 3 books of the catalog for free.";
+"Read without limits with Premium" = "Read without limits with Premium";

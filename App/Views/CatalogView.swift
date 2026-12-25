@@ -8,8 +8,11 @@ enum CatalogRoute: Hashable {
 }
 
 struct CatalogNavigationView: View {
-    @State private var path: [CatalogRoute] = []
+    @State private var path = CatalogNavigationView.returning.map { [CatalogRoute.book($0.id)] } ?? []
+    @State private var returned = CatalogNavigationView.returning
     @State private var model = CatalogModel.shared
+    /// The book the guest signed in for.
+    private static var returning: CatalogBook? { CatalogModel.shared.returnsToBook ? CatalogModel.shared.bookToReturnTo : nil }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -19,7 +22,7 @@ struct CatalogNavigationView: View {
                     case .requests: CatalogRequestsView()
                     case .genre(let id): CatalogGenreView(id: id)
                     case .book(let id):
-                        if let book = model.books.first(where: { $0.id == id }) ?? model.pending[id]?.book {
+                        if let book = model.books.first(where: { $0.id == id }) ?? model.pending[id]?.book ?? (returned?.id == id ? returned : nil) {
                             CatalogDetailView(book: book)
                         } else {
                             ContentUnavailableView("No books found", systemImage: "books.vertical")
@@ -27,6 +30,7 @@ struct CatalogNavigationView: View {
                     }
                 }
         }
+        .onAppear { if model.returnsToBook { model.bookToReturnTo = nil } }
     }
 }
 
@@ -43,6 +47,8 @@ struct CatalogView: View {
     private var startBookID: String? {
         BuiltinLibraryIdentity.existing(bookID: GuidedTour.bookID, items: items) == nil ? GuidedTour.bookID : nil
     }
+    /// A guest's free books stand above the catalog in a grid of their own.
+    private var shelves: [(String, String)] { model.hasCatalogAccess ? Self.shelves : Self.shelves.filter { $0.0 != "ready" } }
     private var query: SearchQuery { SearchQuery(search) }
     private var filtered: [CatalogBook] {
         let found = (query.isEmpty ? model.shelfBooks : model.books).filter { book in
@@ -60,31 +66,38 @@ struct CatalogView: View {
                     NavigationLink(value: CatalogRoute.requests) { Label("Import requests", systemImage: "arrow.down.circle") }
                         .accessibilityIdentifier("catalog.requests")
                 }
-                if model.hasCatalogAccess {
-                    ScrollView(.horizontal) {
-                        HStack {
-                            chip("All genres", id: nil)
-                            ForEach(Self.shelves, id: \.0) { shelf in chip(shelf.1, id: shelf.0) }
-                        }
-                    }.scrollIndicators(.hidden)
-                }
-                if !model.hasCatalogAccess {
-                    // Guests: the free shelf, no catalog genres or errors.
+                if !model.hasCatalogAccess, query.isEmpty {
+                    let free = filtered.filter { $0.prepared != nil }
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Free books").font(.title2.bold())
-                        Text("Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.")
+                        Text("Every book here comes with audio and synchronized text, and needs no account.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                        CatalogGrid(books: filtered, startBookID: startBookID)
-                        Text("Sign in to your account in Settings to open the whole catalog: 3 books are free.")
-                            .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                            .accessibilityIdentifier("catalog.sign-in-hint")
+                        CatalogGrid(books: free, startBookID: startBookID)
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("catalog.free-shelf")
-                } else if !query.isEmpty {
+                    if model.books.contains(where: { $0.prepared == nil }) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("The whole catalog").font(.title2.bold())
+                            Text("Sign in to add any 3 of these books for free.")
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("catalog.sign-in-hint")
+                    }
+                }
+                if model.books.contains(where: { $0.prepared == nil }) {
+                    ScrollView(.horizontal) {
+                        HStack {
+                            chip("All genres", id: nil)
+                            ForEach(shelves, id: \.0) { shelf in chip(shelf.1, id: shelf.0) }
+                        }
+                    }.scrollIndicators(.hidden)
+                }
+                if !query.isEmpty {
                     CatalogGrid(books: filtered, startBookID: startBookID)
                 } else {
-                    ForEach(Self.shelves, id: \.0) { shelf in
+                    ForEach(shelves, id: \.0) { shelf in
                         let books = filtered.filter { $0.shelves.contains(shelf.0) }
                         if !books.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
@@ -94,7 +107,8 @@ struct CatalogView: View {
                                 ScrollView(.horizontal) {
                                     LazyHStack(alignment: .top, spacing: 16) {
                                         ForEach(Array(books.prefix(20))) { book in
-                                            NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book, isStart: book.id == startBookID).frame(width: 148) }.buttonStyle(.plain)
+                                            NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book, isStart: book.id == startBookID).frame(width: 148) }
+                                                .buttonStyle(.plain).accessibilityIdentifier("catalog.book.\(book.id)")
                                         }
                                     }
                                 }.scrollIndicators(.hidden)
@@ -175,6 +189,9 @@ struct CatalogDetailView: View {
     @State private var model = CatalogModel.shared
     @State private var detail: CatalogBook?
     @State private var starting = false
+    @State private var signsIn = false
+    @State private var showsPremium = false
+    @State private var premium = PremiumModel.shared
     private var existing: LearningItem? { BuiltinLibraryIdentity.existing(bookID: book.id, items: items) }
     var body: some View {
         ScrollView {
@@ -218,7 +235,17 @@ struct CatalogDetailView: View {
                 } else if book.prepared != nil {
                     Button { download() } label: { actionLabel("Add to library", systemImage: "plus") }
                         .nativePrimaryAction().accessibilityIdentifier("catalog.add")
-                } else { startButton }
+                } else if !model.hasCatalogAccess {
+                    Button { model.bookToReturnTo = book; signsIn = true } label: {
+                        actionLabel("Sign in and read for free", systemImage: "person.crop.circle")
+                    }
+                    .nativePrimaryAction().accessibilityIdentifier("catalog.sign-in")
+                    Text("An account may add any 3 books of the catalog for free.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                } else {
+                    startButton
+                    places
+                }
                 if let error = model.downloadErrors[book.id] ?? model.error { Text(error).foregroundStyle(.red) }
                 if let biography = book.prepared?.metadata.biography {
                     RowDisclosure(title: AppLanguage.text("About the author")) {
@@ -245,12 +272,35 @@ struct CatalogDetailView: View {
             }.padding()
         }
         .libraryLimitSheet($model.limit)
+        .navigationDestination(isPresented: $showsPremium) { PremiumView() }
+        .sheet(isPresented: $signsIn, onDismiss: signInClosed) {
+            SignInSheet(title: "Sign in and read for free", message: "An account may add any 3 books of the catalog for free.")
+        }
         .announcesError(model.downloadErrors[book.id] ?? model.error)
         .background(BookLibraryDesign.background).navigationTitle(book.title).navigationBarTitleDisplayMode(.inline)
         .task(id: book.id) {
-            if book.chapters != nil { detail = book }
-            else if book.prepared == nil { detail = try? await CloudAlignmentService().catalogDetail(book.id) }
+            detail = await model.detail(book)
         }
+        // A book taken from the catalog uses a place, so they are counted again.
+        .task(id: model.pending[book.id] == nil) { if book.prepared == nil, model.hasCatalogAccess { await premium.refresh() } }
+    }
+    /// How many books the account may still add, before the learner meets the limit. The offer to buy waits for the sales.
+    @ViewBuilder private var places: some View {
+        if !premium.premium, let status = premium.status {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(status).font(.footnote).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("catalog.places")
+                if premium.onSale {
+                    Button("Read without limits with Premium") { showsPremium = true }
+                        .font(.footnote.weight(.semibold)).accessibilityIdentifier("catalog.premium")
+                }
+            }
+        }
+    }
+    /// While the account changes, the sheet leaves with every other screen and the book is still needed.
+    private func signInClosed() {
+        guard !AccountModel.shared.busy, AccountModel.shared.profile.isGuest || !model.hasCatalogAccess else { return }
+        model.bookToReturnTo = nil
+        Task { await model.reload(force: false) }
     }
     private var startButton: some View {
         Button { starting = true; Task { await model.start(book); starting = false } } label: {

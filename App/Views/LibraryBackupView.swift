@@ -2,7 +2,8 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-struct LibraryBackupMenu: View {
+/// Opened from Settings: the library's own backup, and the dictionary files of the older versions.
+struct LibraryBackupView: View {
     @Environment(\.modelContext) private var context
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @State private var exporting = false
@@ -29,7 +30,38 @@ struct LibraryBackupMenu: View {
     }
 
     var body: some View {
-        menu
+        Form { Group {
+            Section {
+                Button("Backup Library", systemImage: "square.and.arrow.up") { export() }
+                    .accessibilityIdentifier("library.backup.export")
+                Button("Import Library", systemImage: "square.and.arrow.down") {
+                    legacyMode = .restore
+                    #if DEBUG
+                    if LaunchArguments.contains("--backup-import-fixture") { importFixture(); return }
+                    #endif
+                    importing = true
+                }
+                .accessibilityIdentifier("library.backup.import")
+                if preparing { ProgressView(AppLanguage.text("Preparing library backup…")) }
+            } footer: {
+                Text("A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings.")
+            }
+            Section("Import Dictionary JSON") {
+                ForEach(DictionaryImportMode.allCases) { mode in
+                    Button(AppLanguage.text(mode.rawValue)) {
+                        legacyMode = mode
+                        #if DEBUG
+                        if LaunchArguments.contains("--backup-import-fixture") { importFixture(dictionaryOnly: true); return }
+                        #endif
+                        importing = true
+                    }
+                }
+            }
+        }.themeRows() }
+        .disabled(!vocabulary.ready || preparing)
+        .nativeForm()
+        .navigationTitle(AppLanguage.text("Library backup"))
+        .navigationBarTitleDisplayMode(.inline)
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json,
                       defaultFilename: Self.exportFilename(on: .now, in: .current)) { result in
             if case .failure = result { message = "Cannot write the backup." }
@@ -50,43 +82,6 @@ struct LibraryBackupMenu: View {
     private func showCompletion() {
         message = completion
         completion = nil
-    }
-
-    /// The menu stays in place while a backup is prepared (presentations are attached to it); only its icon
-    /// turns into a spinner.
-    private var menu: some View {
-        Menu {
-            Button("Backup Library", systemImage: "square.and.arrow.up") { export() }
-                .accessibilityIdentifier("library.backup.export")
-            Button("Import Library", systemImage: "square.and.arrow.down") {
-                legacyMode = .restore
-                #if DEBUG
-                if LaunchArguments.contains("--backup-import-fixture") { importFixture(); return }
-                #endif
-                importing = true
-            }
-            .accessibilityIdentifier("library.backup.import")
-            Menu("Import Dictionary JSON") {
-                ForEach(DictionaryImportMode.allCases) { mode in
-                    Button(AppLanguage.text(mode.rawValue)) {
-                        legacyMode = mode
-                        #if DEBUG
-                        if LaunchArguments.contains("--backup-import-fixture") { importFixture(dictionaryOnly: true); return }
-                        #endif
-                        importing = true
-                    }
-                }
-            }
-        } label: {
-            if preparing {
-                ProgressView()
-                    .accessibilityLabel(AppLanguage.text("Preparing library backup…"))
-            } else {
-                ToolbarIcon("Backup Library", systemImage: "arrow.up.arrow.down")
-            }
-        }
-        .accessibilityIdentifier("library.backup")
-        .disabled(!vocabulary.ready || preparing)
     }
 
     private func export() {
@@ -174,7 +169,7 @@ private struct LibraryBackupPreviewView: View {
             Form {
                 FormHeading("Import Library")
                 Section {
-                    LabeledContent("Backup date", value: LibraryBackupMenu.previewDate(preview.document.exportedAt))
+                    LabeledContent("Backup date", value: LibraryBackupView.previewDate(preview.document.exportedAt))
                     LabeledContent("Matched books", value: "\(preview.matches.count) / \(preview.document.books.count)")
                     LabeledContent("Dictionary entries", value: "\(preview.dictionary.entries.count)")
                     LabeledContent("Studied reading words", value: "\(preview.dictionary.readingVocabulary?.words.count ?? 0)")

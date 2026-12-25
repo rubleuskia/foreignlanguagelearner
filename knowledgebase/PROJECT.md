@@ -40,7 +40,7 @@ request. The selection dock shows the sentence translation as a third line and o
 "Ask" about the sentence: four fixed questions (Why this form?, Grammar, Other meanings,
 Say it simpler) and a free one go to the account backend (`POST /v1/sentence-questions`)
 within a per-person daily quota, with "Add to Dictionary with audio" and "Save answer"
-(the question and answer are appended to the entry's note).
+(the question and answer are appended to the entry's note). On iOS a guest who taps "Ask" is offered to sign in.
 Vertical layout disables automatic work while retaining access to saved translations.
 Whole sentences support up to 1400 UTF-16 units (2800 for results); the
 [parallel text specification](../docs/PARALLEL_TEXT.md) is authoritative, the earlier
@@ -63,10 +63,10 @@ The interface starts in the first language of the device that is Russian, Englis
 
 - Editorial Library (warm palette following the system light/dark appearance, serif headings, accent progress) that opens with the book being read and a Continue reading action, title search, reading filters and recent/title sorting. Search in the library, the catalog and the dictionary ignores case, diacritics ("ł" is "l") and spaces around the query. Opening a book shows an overview, read/new/studied word and saved-phrase statistics, and chapter/part progress before entering the reader. Continue preserves saved positions; chapter images inherit one book cover. Import accepts an uploaded image, a `cover` image in ZIP or one of six small bundled offline covers.
 
-- Native Library / Catalog / Dictionary / Activity tabs, on the iPad in the top bar without a sidebar, a dedicated practice home and a featured unfinished book, the one opened in the reader or played last; shared native action hierarchy with Liquid Glass on iOS 26 and iOS 18 fallbacks. Both readers use scalable editorial serif typography and a comfortable iPad text measure, with floating playback controls and disclosed reading options.
+- Native Library / Catalog / Dictionary / Activity / Settings tabs (Android opens Settings from the Library bar), on the iPad in the top bar without a sidebar, a dedicated practice home and a featured unfinished book, the one opened in the reader or played last; shared native action hierarchy with Liquid Glass on iOS 26 and iOS 18 fallbacks. Both readers use scalable editorial serif typography and a comfortable iPad text measure, with floating playback controls and disclosed reading options.
 
 - iOS 18+; Swift 6; SwiftUI; iPhone and iPad.
-- Local media library backed by SwiftData and Application Support files. Library offers portable state backups without book assets: reimport matching books on a new phone, then restore dictionary/reading and training progress, playback positions, settings and prompts, reconnecting phrase audio to the new local books. API credentials remain device-local.
+- Local media library backed by SwiftData and Application Support files. Settings → Library backup on iOS, the Library bar on Android, offers portable state backups without book assets: reimport matching books on a new phone, then restore dictionary/reading and training progress, playback positions, settings and prompts, reconnecting phrase audio to the new local books. API credentials remain device-local.
 - Previewed import of prepared audiobook packages (strict manifest) with 1–100 physical audio tracks, sequential/background audio playback, per-track seeking and timers, local progress, and crash recovery.
 - Audio and video playback with timed SRT/WebVTT transcript highlighting.
 - Plain TXT import for selectable, untimed text, including full-book reading that never invents track boundaries.
@@ -99,12 +99,13 @@ backend. The earlier subscription backend (Translation, Billing, its stacks and 
 removed before release without ever being deployed.
 In-app alignment UI and real release acceptance remain future work.
 
-The normal build has the account backend endpoint and no analytics. Media, saved dictionary data and reading vocabulary remain local unless the user explicitly exports a dictionary file. Ordinary Apple Translation uses installed on-device language models for explicit translation, legacy pending recovery and untranslated imports. Contextual translation is opt-in. The default account route sends only selected text and bounded context through the account backend, within the free trial or the operator role. The app no longer ships the unreachable Wiktionary lookup or its exclusive SGJP morphology pack. Existing cached definitions and historical diagnostics remain readable and exportable; contextual lemmas use the existing OpenAI analysis. The private operator alignment backend is deployed but is not connected to iOS; the broader alignment variants retain their benchmark/deployment gates before public testing. Cloud sync, lock-screen controls, in-app alignment, arbitrary track editing after import, automatic TXT chapter detection, and gapless playback remain future work or are not yet established as shipped behavior. The resource menu supports replacing the complete audio set; synchronization attachment verifies current recordings rather than generating alignment.
+The normal build has the account backend endpoint and no analytics. Media, saved dictionary data and reading vocabulary remain local unless the user explicitly exports a dictionary file. Ordinary Apple Translation uses installed on-device language models for explicit translation, legacy pending recovery and untranslated imports. Contextual translation is opt-in: on iOS the first Explain or Ask of an account asks for the consent and names OpenAI, and the switch is in Settings. The default account route sends only selected text and bounded context through the account backend, within the free trial or the operator role. The app no longer ships the unreachable Wiktionary lookup or its exclusive SGJP morphology pack. Existing cached definitions and historical diagnostics remain readable and exportable; contextual lemmas use the existing OpenAI analysis. The private operator alignment backend is deployed but is not connected to iOS; the broader alignment variants retain their benchmark/deployment gates before public testing. Cloud sync, lock-screen controls, in-app alignment, arbitrary track editing after import, automatic TXT chapter detection, and gapless playback remain future work or are not yet established as shipped behavior. The resource menu supports replacing the complete audio set; synchronization attachment verifies current recordings rather than generating alignment.
 
 ## Accounts and local profiles
 
 Learners can use the app as a guest or sign in with Google or, on iOS, Apple. The first launch of the iOS app offers
-both and the guest; later the choice is in Settings → Account. Each account has its own
+both and the guest; later the choice is in Settings → Account. On iOS a guest also sees the whole catalog of prepared
+books; the page of a book offers the sign-in and is open again after it. Each account has its own
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
 Signing out shows guest data; account data stays on the device. The account cannot be changed while files are
 uploaded for synchronization or a catalog book is downloaded. Guest data can move into a new account once per
@@ -122,7 +123,7 @@ Local and shared account/anonymous alignment accept the six lowercase source cod
 
 ## Practice navigation
 
-The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free Alicja w Krainie Czarów (on iOS in the Catalog tab, on Android in the built-in library), which runs a guided tour of every reader button. On iOS "Show tutorial" in the ⋮ menu of the reader runs the tour in any book. Practice starts from
+The main tabs are Library, Catalog, Dictionary, Activity and, on iOS, Settings. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free Alicja w Krainie Czarów (on iOS in the Catalog tab, on Android in the built-in library), which runs a guided tour of every reader button. On iOS "Show tutorial" in the ⋮ menu of the reader runs the tour in any book. Practice starts from
 the Dictionary's one large "Repeat N phrases" button (round setup and cooldown settings live in the round sheet);
 the standalone listening exercise is hidden from the interface. The level counts under it name the levels.
 

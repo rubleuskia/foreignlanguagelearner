@@ -6,9 +6,9 @@ import XCTest
 final class LibraryBackupTests: XCTestCase {
     func testExportFilenameUsesTheLearnersCalendarDay() throws {
         let lateEvening = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-23T23:33:00Z"))
-        XCTAssertEqual(LibraryBackupMenu.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "Europe/Warsaw"))),
+        XCTAssertEqual(LibraryBackupView.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "Europe/Warsaw"))),
                        "library-backup-2026-12-24.json")
-        XCTAssertEqual(LibraryBackupMenu.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "UTC"))),
+        XCTAssertEqual(LibraryBackupView.exportFilename(on: lateEvening, in: try XCTUnwrap(TimeZone(identifier: "UTC"))),
                        "library-backup-2026-12-23.json")
     }
 
@@ -418,9 +418,9 @@ final class LibraryBackupTests: XCTestCase {
 
     func testPreviewDateFollowsTheInterfaceLanguage() throws {
         let date = Date(timeIntervalSince1970: 1_798_070_400), utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
-        XCTAssertTrue(LibraryBackupMenu.previewDate(date, language: "ru", timeZone: utc).contains("дек"))
-        XCTAssertTrue(LibraryBackupMenu.previewDate(date, language: "pl", timeZone: utc).contains("gru"))
-        XCTAssertTrue(LibraryBackupMenu.previewDate(date, language: "en", timeZone: utc).contains("Dec"))
+        XCTAssertTrue(LibraryBackupView.previewDate(date, language: "ru", timeZone: utc).contains("дек"))
+        XCTAssertTrue(LibraryBackupView.previewDate(date, language: "pl", timeZone: utc).contains("gru"))
+        XCTAssertTrue(LibraryBackupView.previewDate(date, language: "en", timeZone: utc).contains("Dec"))
     }
 
     /// Every message a backup or a dictionary import can fail with is shown in the interface language.
@@ -432,8 +432,8 @@ final class LibraryBackupTests: XCTestCase {
             do { try body(); return "no error" } catch { return AppLanguage.text(error.localizedDescription) }
         }
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json")
-        XCTAssertEqual(shown { _ = try LibraryBackupMenu.read(file) }, "Не удалось прочитать резервную копию.")
-        XCTAssertEqual(shown { _ = try LibraryBackupMenu.header(Data("garbage".utf8)) },
+        XCTAssertEqual(shown { _ = try LibraryBackupView.read(file) }, "Не удалось прочитать резервную копию.")
+        XCTAssertEqual(shown { _ = try LibraryBackupView.header(Data("garbage".utf8)) },
                        "Неподдерживаемый формат или версия резервной копии библиотеки.")
         XCTAssertEqual(shown { _ = try LibraryBackupService.decode(Data("{}".utf8)) },
                        "Файл не удалось разобрать как резервную копию библиотеки.")

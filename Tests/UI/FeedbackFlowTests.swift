@@ -6,8 +6,8 @@ final class FeedbackFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"] + arguments
         app.launch()
-        XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 10))
-        app.buttons["library.settings"].tap()
+        XCTAssertTrue(app.buttons["library.add-menu"].waitForExistence(timeout: 10))
+        app.openSettings()
         let row = app.buttons["settings.feedback"]
         for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
         row.tap()

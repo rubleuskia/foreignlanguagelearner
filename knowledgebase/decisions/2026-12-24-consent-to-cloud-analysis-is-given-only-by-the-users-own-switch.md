@@ -1,7 +1,8 @@
 ---
 title: "Consent to cloud analysis is given only by the user's own switch"
 date: 2026-12-24
-status: accepted
+status: superseded
+superseded_by: 2026-12-25-consent-to-cloud-analysis-is-asked-at-the-first-explain-or-ask.md
 ---
 
 # Consent to cloud analysis is given only by the user's own switch

@@ -1,62 +1,83 @@
 import SwiftUI
 
-/// One place that says where translations come from and offers the next step for each source. Opened from the
-/// toast after saving a phrase, from the Explain sheet and from a phrase without a translation, so a learner who
-/// has no language pack and no account never has to find the answer in Settings.
+/// One place that says where translations come from. The next step for this learner comes first, the ways that need no account
+/// below it. Opened from the toast after saving a phrase, from the Explain sheet and from a phrase without a translation, so a
+/// learner who has no language pack and no account never has to find the answer in Settings.
 struct TranslationHelpView: View {
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey) private var cloudAnalysisEnabled = false
     @State private var account = AccountModel.shared
+    @State private var cloudSession = true
     /// Opens the phrase's own translation editor, when the help is shown from a phrase.
     var onEnterManually: (() -> Void)? = nil
 
+    private enum Step { case signIn, turnOn, ready }
+    private var step: Step {
+        if account.profile.isGuest || !cloudSession { return .signIn }
+        return cloudAnalysisEnabled ? .ready : .turnOn
+    }
+
     var body: some View {
         Form { Group {
+            Section { mainStep }
             Section {
-                Text(AppLanguage.text("Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough."))
-                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
-            }
-            Section {
-                Text(AppLanguage.text("Contextual translation with notes on grammar and word use. The first 100 requests are free."))
-                if !account.profile.isGuest {
-                    Toggle(AppLanguage.text("Enable cloud analysis"), isOn: $cloudAnalysisEnabled)
-                        .accessibilityIdentifier("translation-help.cloud-analysis")
-                }
-            } header: { Text(AppLanguage.text("1. Your account")) } footer: {
-                Text(AppLanguage.text("Selected text and bounded context are sent through our backend to OpenAI."))
-            }
-            AccountSection()
-            Section {
-                Text(AppLanguage.text("Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages."))
-            } header: { Text(AppLanguage.text("2. Apple language pack")) }
-            Section {
-                Text(AppLanguage.text("Type the translation yourself on the phrase page. The phrase then joins practice at once."))
+                way("Apple language pack", systemImage: "arrow.down.circle",
+                    text: "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages.")
+                way("Your own translation", systemImage: "pencil",
+                    text: "Type the translation yourself on the phrase page. The phrase then joins practice at once.")
                 if let onEnterManually {
                     Button(AppLanguage.text("Enter my own"), action: onEnterManually)
                         .accessibilityIdentifier("translation-help.enter-own")
                 }
-            } header: { Text(AppLanguage.text("3. Your own translation")) }
+            } header: { Text(AppLanguage.text("Without an account")) }
         }.themeRows() }
         .nativeForm()
         .navigationTitle(AppLanguage.text("How to get translations"))
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: account.profile.id) { cloudSession = await account.hasCloudSession() }
+        .guestTransferQuestion()
     }
-}
 
-/// Beside a failure that another attempt does not fix (`ContextAnalysisError.needsSetup`). `retry` runs when the help closes:
-/// the learner may have signed in or enabled the analysis there.
-struct TranslationHelpButton: View {
-    let identifier: String
-    let retry: () -> Void
-    @State private var isShown = false
-
-    var body: some View {
-        Button("How to get translations", systemImage: "questionmark.circle") { isShown = true }
-            .accessibilityIdentifier(identifier)
-            .sheet(isPresented: $isShown, onDismiss: retry) {
-                NavigationStack {
-                    TranslationHelpView()
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { isShown = false } } }
+    private var mainStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            switch step {
+            case .signIn:
+                heading("Sign in to get translations with context", systemImage: "person.crop.circle")
+                Text(AppLanguage.text("Contextual translation with notes on grammar and word use. The first 100 requests are free."))
+                SignInButtons { provider in
+                    Task { await account.signIn(with: provider); cloudSession = await account.hasCloudSession() }
                 }
+                .disabled(account.busy)
+                if let message = account.message { Text(message).font(.caption).foregroundStyle(.orange) }
+                if account.busy { ProgressView() }
+            case .turnOn:
+                heading("One step is left: turn on contextual translation", systemImage: "text.bubble")
+                Text(AppLanguage.text("The selected text and the sentences around it are sent through our server to OpenAI, which writes the translation, the explanation or the answer. You can turn this off in Settings at any time."))
+                Button { ContextAnalysisSettings.setCloudAnalysisEnabled(true) } label: {
+                    WholeWords(AppLanguage.text("Turn on")).frame(maxWidth: .infinity)
+                }
+                .nativePrimaryAction()
+                .accessibilityIdentifier("translation-help.turn-on")
+            case .ready:
+                heading("Everything is ready", systemImage: "checkmark.circle.fill")
+                Text(AppLanguage.text("Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask."))
+                    .accessibilityIdentifier("translation-help.ready")
             }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func heading(_ key: String, systemImage: String) -> some View {
+        Label { WholeWords(AppLanguage.text(key)) } icon: { Image(systemName: systemImage).foregroundStyle(Theme.accent) }
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func way(_ title: String, systemImage: String, text: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                WholeWords(AppLanguage.text(title)).font(.subheadline.weight(.semibold))
+                Text(AppLanguage.text(text)).font(.subheadline).foregroundStyle(Theme.textSecondary)
+            }
+        } icon: { Image(systemName: systemImage).foregroundStyle(Theme.accent) }
     }
 }

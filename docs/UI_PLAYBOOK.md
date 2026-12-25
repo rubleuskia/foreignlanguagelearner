@@ -10,7 +10,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 1. Сборка: `brew install xcodegen`, затем `bash scripts/bootstrap.sh` (генерирует игнорируемый `.xcodeproj`, см. README). Сборка и запуск в Xcode на симуляторе.
 2. **Чистый первый запуск:** удалить приложение с симулятора (данные SwiftData и подсказки хранятся локально).
-3. **Повторный показ подсказок без переустановки:** Library → ⚙︎ (`library.settings`) → «Help and tutorial» → «Reset tips» (`settings.reset-tips`).
+3. **Повторный показ подсказок без переустановки:** вкладка Settings → «Help and tutorial» → «Reset tips» (`settings.reset-tips`).
 4. **Повторяемые данные** (аргументы запуска схемы, Edit Scheme → Arguments; так же их передают UI-тесты):
 
 | Аргументы | Что даёт |
@@ -37,7 +37,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 |---|---|---|---|
 | 1.0 | Запустить чисто установленное приложение (для UI-тестов — `--uitesting --welcome-fixture`) | Экран входа: Apple, Google, «Continue as a guest» и пометка про функции гостя; при следующих запусках его нет | `account.apple`, `account.google`, `welcome.guest` |
 | 1.1 | Нажать «Continue as a guest» | Вкладка Library, пустое состояние «Your library is empty», кнопки «Open the catalog» и «Add your own book»; вкладки Exams нет | `library.start-tutorial`, `library.upload` |
-| 1.2 | Нажать «Open the catalog» | Вкладка Catalog, первой идёт Alicja w Krainie Czarów с пометкой «Start here» (без входа видны только бесплатные книги); открыть её страницу → «Add to library» → «Open book» → «Start reading» — запускается пошаговый тур (`tour.next`, `tour.skip`) | `catalog.featured`, `catalog.add`, `catalog.open`, `book.continue` |
+| 1.2 | Нажать «Open the catalog» | Вкладка Catalog, первой идёт Alicja w Krainie Czarów с пометкой «Start here» (без входа под бесплатными книгами идёт весь каталог, раздел «The whole catalog»); открыть её страницу → «Add to library» → «Open book» → «Start reading» — запускается пошаговый тур (`tour.next`, `tour.skip`) | `catalog.featured`, `catalog.add`, `catalog.open`, `book.continue` |
 | 1.2a | В туре нажать «Skip tutorial», затем в читалке ⋮ → «Show tutorial» | Сообщение «Tutorial skipped», где найти обучение; тур идёт с начала, в любой книге | `tour.skip`, `reader.show-tutorial` |
 | 1.3 | Посмотреть верх читалки | Поповер-подсказка «Your first phrase» с кнопками «Got it» и «Skip tutorial» | `onboarding.reading`, `onboarding.got-it` |
 | 1.4 | Нажать «Got it» | Подсказка закрыта и больше не появляется на этом экране | — |
@@ -45,6 +45,8 @@ Playbook нужен, чтобы вручную (или агенту через �
 | 1.6 | **Альтернатива:** «Add book» → «Book text» | Визард: 4 варианта ввода, «Choose TXT»; «Check files» неактивна без файла | `import.check` |
 | 1.7 | Выбрать TXT из Files → «Check files» → шаг «Review book» (язык, обложка) → «Add book» | Экран «Book added» и кнопка «Start reading» | `import.language`, `import.commit` |
 | 1.8 | **Альтернатива:** вкладка Catalog → книга → «Add to library» | Книга появляется в библиотеке после загрузки | `catalog.add` |
+| 1.9 | Гостем: Catalog → книга каталога → «Sign in and read for free» → войти | После входа снова открыта страница этой книги: «Add to library» и «Free catalog books left: N of 3»; «Read without limits with Premium» есть, только когда продажи включены на сервере (для UI-тестов — `--account-fixture --guest-catalog-fixture --premium-fixture`) | `catalog.sign-in`, `catalog.places`, `catalog.premium` |
+| 1.10 | Вкладка Settings → «Library backup» | «Backup Library», «Import Library» и импорт старого JSON словаря; в верхней панели Library только плюс | `library.backup`, `library.backup.export`, `library.backup.import` |
 
 Отметить по эргономике:
 - Сколько секунд и касаний от запуска до первого прочитанного абзаца (цель — не больше 2 касаний и 10 с).
@@ -85,6 +87,8 @@ Playbook нужен, чтобы вручную (или агенту через �
 | 2.12 | «Aa» → «Book pages», затем «Aa» → Parallel text → «On tap» | Индикатор «Translating page…», переведённые предложения отмечены; режим запоминается для этой книги | `reader.parallel-text.tap` |
 | 2.12a | «Aa» → Parallel text → «Under the sentence» / «Two columns» | Страница перевёрстывается: перевод под каждым предложением (или справа, если ридер шире 600 pt); при «Audio first» непрослушанные предложения показывают «…» | `reader.parallel-text.under`, `reader.parallel-text.columns`, `reader.parallel-text.audio-first` |
 | 2.13 | Тап по слову в переведённом предложении → в доке «Sentence» | Третья строка дока — перевод предложения; лист с сохранённым переводом | `reader.selection.sentence`, `reader.selection.sentence-translation` |
+| 2.13в | Вошедший, облачный анализ ещё не включали: «Explain» или «Ask» с вопросом (для UI-тестов — `--cloud-consent-fixture`) | Один раз сам открывается вопрос «Turn on contextual translation?» с упоминанием OpenAI. «Turn on» — запрос сразу выполняется; «Not now» — на месте ответа кнопка «Turn on contextual translation» | `preview.translation-help.consent`, `ask.translation-help.consent` |
+| 2.13б | Гостем: «Ask» | Лист «Sign in to ask about sentences» с Apple и Google | `sign-in.close` |
 | 2.13a | Тап по слову → в доке «Ask» → чип или свой вопрос → Send | Лист «Ask about the sentence»: «Thinking…», ответ, строка «Answered by the app server · N of M questions left today»; «Add to Dictionary with audio», «Save answer» дописывает Q/A в заметку словарной записи | `reader.selection.ask`, `ask.chip.grammar`, `ask.question`, `ask.send`, `ask.answer`, `ask.footer`, `ask.add`, `ask.save-answer` |
 | 2.14 | Сразу перелистнуть, пока идёт перевод | Alert «Translations in progress» | — |
 | 2.15 | «▶», «↺10», «10↻», скорость, выбор главы | Аудио и подсветка текста синхронны; выбор главы — лист со списком | `reader.choose-chapter`, `reader.chapters-list` |
@@ -169,7 +173,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 6.1 | Library → ⚙︎ → «Send feedback» | Поле сообщения, кнопка «Send» неактивна, пока текста нет; ниже прежние сообщения со статусом и ответом | `settings.feedback`, `feedback.text`, `feedback.send`, `feedback.answer` |
+| 6.1 | вкладка Settings → «Send feedback» | Поле сообщения, кнопка «Send» неактивна, пока текста нет; ниже прежние сообщения со статусом и ответом | `settings.feedback`, `feedback.text`, `feedback.send`, `feedback.answer` |
 | 6.2 | Ввести текст → «Send» | Поле очищено, сообщение первым в списке со статусом «Waiting for an answer» | `feedback.send` |
 | 6.3 | Отправить, пока ответа ждут три сообщения | Вместо формы объяснение, что новое можно отправить после ответа | `feedback.limit` |
 | 6.4 | Ответить в Cloud Control («Отзывы») и открыть экран снова | Статус «Answered», виден ответ, форма снова доступна | `feedback.answer` |

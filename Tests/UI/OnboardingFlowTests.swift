@@ -8,7 +8,7 @@ final class OnboardingFlowTests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         let book = app.staticTexts["Text example"].firstMatch
-        XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["library.add-menu"].waitForExistence(timeout: 10))
         for _ in 0..<8 where !book.exists || !book.isHittable { app.swipeUp() }
         XCTAssertTrue(book.exists)
         book.tap()
@@ -183,9 +183,11 @@ final class OnboardingFlowTests: XCTestCase {
         app.buttons["onboarding.got-it"].tap()
         app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["library.settings"].tap()
-        app.buttons["settings.reset-tips"].tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        app.openSettings()
+        let reset = app.buttons["settings.reset-tips"]
+        for _ in 0..<6 where !(reset.exists && reset.isHittable) { app.swipeUp() }
+        reset.tap()
+        app.selectTab("Library")
         // The book opened before is offered first on the shelf.
         let book = app.buttons["Text example"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 5))

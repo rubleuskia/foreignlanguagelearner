@@ -49,4 +49,17 @@ import SwiftData
         try context.save()
     }
 }
+
+/// `--guest-catalog-fixture`: the free books and an open catalog of two books without the network. With `--account-fixture` a
+/// sign-in opens the same catalog for the account.
+struct GuestCatalogUIFixture: CatalogBrowsing {
+    static var enabled: Bool { LaunchArguments.contains("--uitesting") && LaunchArguments.contains("--guest-catalog-fixture") }
+    static var cache: CatalogCache {
+        CatalogCache(directory: FileManager.default.temporaryDirectory.appending(path: "GuestCatalog-\(UUID().uuidString)", directoryHint: .isDirectory))
+    }
+    func page(cursor: String?, signedIn: Bool) async throws -> CatalogPage {
+        CatalogPage(books: await CatalogNavigationUIFixture.books, cursor: nil)
+    }
+    @MainActor func readyBooks() async throws -> [LibraryBook] { BuiltinLibraryUIFixture.books.filter { $0.id == GuidedTour.bookID } }
+}
 #endif

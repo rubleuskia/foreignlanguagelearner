@@ -335,6 +335,10 @@ internal static class BookRoutes
         (HttpMethod.DELETE, "/v1/me"),
     ];
 
+    /// <summary>Anonymous routes: the metadata of the books any account may take, so a guest sees the catalog.</summary>
+    private static readonly (HttpMethod Method, string Path)[] PublicRoutes =
+        [(HttpMethod.GET, "/v1/catalog/public-books"), (HttpMethod.GET, "/v1/catalog/public-books/{id}")];
+
     public static void Add(Construct scope, OperatorStack account, Function api)
     {
         var integration = new HttpLambdaIntegration("BookAlignment", api);
@@ -343,6 +347,11 @@ internal static class BookRoutes
             {
                 HttpApi = account.Api, RouteKey = HttpRouteKey.With(path, method), Authorizer = account.Authorizer,
                 AuthorizationScopes = [OperatorStack.ScopeName], Integration = integration,
+            });
+        foreach (var (method, path) in PublicRoutes)
+            new HttpRoute(scope, $"{method}{path}", new HttpRouteProps
+            {
+                HttpApi = account.Api, RouteKey = HttpRouteKey.With(path, method), Integration = integration,
             });
     }
 }

@@ -3,10 +3,9 @@ import SwiftData
 import Translation
 
 struct ContentView: View {
-    private enum AppTab { case library, catalog, dictionary, activity }
+    private enum AppTab { case library, catalog, dictionary, activity, settings }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @Environment(\.modelContext) private var context
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
@@ -14,8 +13,10 @@ struct ContentView: View {
     @State private var featuredReader: LearningItem?
     @State private var showingBookImport = false
     @State private var showingCloudAlignment = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var errorMessage: String?
-    @State private var tab = AppTab.library
+    /// The guest who signed in on the page of a book comes back to that page: the change of account rebuilds this view.
+    @State private var tab = CatalogModel.shared.returnsToBook ? AppTab.catalog : .library
 
     var body: some View {
         TabView(selection: $tab) {
@@ -32,6 +33,13 @@ struct ContentView: View {
             NavigationStack { ActivityDashboardView() }
                 .tabItem { Label("Activity", systemImage: "chart.bar.xaxis") }
                 .tag(AppTab.activity)
+            NavigationStack { ContextualTranslationSettingsView() }
+                .tabItem {
+                    // Five names do not fit into the top row of an iPad in portrait: "Настройки" went behind an arrow.
+                    if sizeClass == .regular, UIDevice.current.userInterfaceIdiom == .pad { Image(systemName: "gearshape").accessibilityLabel(Text("Settings")) }
+                    else { Label("Settings", systemImage: "gearshape") }
+                }
+                .tag(AppTab.settings)
         }
         // No sidebar on the iPad: its width is fixed and broke the names of the tabs by letters at large text sizes, and its
         // button took the room of "Активность" in the bar.
@@ -126,18 +134,7 @@ struct ContentView: View {
             .background(Theme.background)
             .safeAreaInset(edge: .top) { ReadingVocabularyStatus() }
             .interfaceTitle("Library")
-            .toolbar {
-                // The tabs of the iPad stand in the middle of this row. All the buttons at its end reached under them, or left
-                // no room for the last tab, so there they are shared between the ends.
-                if tabsShareTheBar {
-                    ToolbarItem(placement: .topBarLeading) { LibraryBackupMenu() }
-                    ToolbarItem(placement: .topBarTrailing) { HStack(spacing: 0) { openSettings; addMenu } }
-                } else {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        HStack(spacing: 0) { LibraryBackupMenu(); openSettings; addMenu }
-                    }
-                }
-            }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { addMenu } }
             .navigationDestination(item: $featuredReader) { BookReadingView(item: $0) }
             .sheet(isPresented: $showingBookImport) {
                 BookImportView().environment(\.openImportedBook) { showingBookImport = false; featuredReader = $0 }
@@ -148,21 +145,14 @@ struct ContentView: View {
         }
     }
 
-    /// A narrow window of an iPad has its tabs at the bottom, like the iPhone.
-    private var tabsShareTheBar: Bool { UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular }
-
-    private var openSettings: some View {
-        NavigationLink { ContextualTranslationSettingsView() } label: { ToolbarIcon("Settings", systemImage: "gearshape") }
-            .accessibilityIdentifier("library.settings")
-    }
-
     private var addMenu: some View {
         Menu {
             Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
                 .accessibilityIdentifier("library.cloud-alignment")
             Button("Add book", systemImage: "book") { showingBookImport = true }
         } label: { ToolbarIcon("Add material", systemImage: "plus") }
-            .accessibilityIdentifier("library.add-menu")
+            // UI tests wait for the work of the launch by this name (`waitForLibraryStartup`).
+            .accessibilityIdentifier(vocabulary.ready ? "library.add-menu" : "library.add-menu.starting")
     }
 
     private var vocabularyIndexIdentity: String {

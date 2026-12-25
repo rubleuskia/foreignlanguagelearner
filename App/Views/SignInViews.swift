@@ -55,6 +55,46 @@ struct SignInWelcomeView: View {
     }
 }
 
+/// The same choice over the screen that needs an account, saying what for.
+struct SignInSheet: View {
+    let title: String
+    let message: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var account = AccountModel.shared
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    Image(systemName: "person.crop.circle").font(.system(size: 48)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                    WholeWords(AppLanguage.text(title)).font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary)
+                    SignInButtons { provider in
+                        // Another account rebuilds the app; the same one after an ended session only closes the sheet.
+                        Task { await account.signIn(with: provider); if await account.hasCatalogAccess() { dismiss() } }
+                    }
+                    if let message = account.message { Text(message).font(.footnote).foregroundStyle(.orange) }
+                    if account.busy { ProgressView() }
+                }
+                .multilineTextAlignment(.center)
+                .padding(24).frame(maxWidth: 480).frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Theme.background)
+            .disabled(account.busy)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }.accessibilityIdentifier("sign-in.close")
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .guestTransferQuestion()
+        .presentationDetents([.medium, .large])
+    }
+}
+
 /// Both providers side by side as equals: Apple asks that no other button be more prominent than its own.
 struct SignInButtons: View {
     static let height: CGFloat = 48

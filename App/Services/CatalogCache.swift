@@ -6,14 +6,17 @@ struct CatalogPage: Decodable, Sendable {
 }
 
 protocol CatalogBrowsing: Sendable {
-    func page(cursor: String?) async throws -> CatalogPage
+    /// `signedIn`: the account's catalog; otherwise the open one, the same prepared books without a sign-in.
+    func page(cursor: String?, signedIn: Bool) async throws -> CatalogPage
     func readyBooks() async throws -> [LibraryBook]
 }
 
 struct CatalogBrowser: CatalogBrowsing {
     let service: CloudAlignmentService
     let library: BuiltinLibraryService
-    func page(cursor: String?) async throws -> CatalogPage { try await service.catalogPage(cursor: cursor) }
+    func page(cursor: String?, signedIn: Bool) async throws -> CatalogPage {
+        signedIn ? try await service.catalogPage(cursor: cursor) : try await service.openCatalogPage(cursor: cursor)
+    }
     func readyBooks() async throws -> [LibraryBook] { try await library.books().books }
 }
 
@@ -22,6 +25,8 @@ struct CatalogSnapshot: Codable, Sendable {
     var ready: [LibraryBook] = []
     var catalogDate: Date?
     var readyDate: Date?
+    /// False when `catalog` is the open one. An operator's holds books that nobody else may add.
+    var catalogSignedIn: Bool? = nil
 
     static func isFresh(_ date: Date?, at now: Date) -> Bool {
         guard let date else { return false }

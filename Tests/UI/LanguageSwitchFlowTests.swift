@@ -25,7 +25,7 @@ final class LanguageSwitchFlowTests: XCTestCase {
         app.selectTab("Активность")
         XCTAssertTrue(app.segmentedControls.buttons["День"].waitForExistence(timeout: 10))
 
-        choose("English", in: app, library: "Библиотека")
+        choose("English", in: app)
         app.selectTab("Activity")
         XCTAssertTrue(app.segmentedControls.buttons["Day"].waitForExistence(timeout: 5))
         try assertNoRussian(app, "Activity")
@@ -42,24 +42,21 @@ final class LanguageSwitchFlowTests: XCTestCase {
         app.selectTab("Dictionary")
         phrase.tap()
         XCTAssertTrue(app.navigationBars.buttons["Dictionary"].waitForExistence(timeout: 5))
-        choose("Русский", in: app, library: "Library")
+        choose("Русский", in: app)
         app.selectTab("Словарь")
         XCTAssertTrue(app.navigationBars.buttons["Словарь"].waitForExistence(timeout: 5))
-        choose("English", in: app, library: "Библиотека")
+        choose("English", in: app)
         app.selectTab("Dictionary")
         try assertNoRussian(app, "Phrase page")
     }
 
-    @MainActor private func choose(_ language: String, in app: XCUIApplication, library: String) {
-        app.selectTab(library)
-        app.buttons["library.settings"].tap()
+    @MainActor private func choose(_ language: String, in app: XCUIApplication) {
+        app.openSettings()
         let picker = app.buttons["settings.interface-language"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !(picker.exists && picker.isHittable) { app.swipeUp() }
         picker.tap()
         app.buttons[language].firstMatch.tap()
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 5))
     }
 
     @MainActor private func assertNoRussian(_ app: XCUIApplication, _ screen: String,
