@@ -191,7 +191,12 @@ bucket and records the book's deterministic import job (`CatalogApi.ImportJobId`
 `succeeded_with_review` with that version-pinned result (`BookRepository.RecordLocalResult`). The row is never
 written as `queued`, so the stream outbox, dispatcher and capacity controller see no runnable work and Fargate
 stays at zero. Books whose cloud job is active or already succeeded are skipped; a failed one is replaced. A
-`published.json` marks a published book, so the command can run repeatedly next to `catalog-align`. Verified on
+`published.json` marks a published book, so the command can run repeatedly next to `catalog-align`.
+Run it with `AWS_PROFILE` set to a profile whose `credential_process` is
+`aws configure export-credentials --profile default --format process`, not with keys exported once by `eval`. The SDK
+refreshes a process profile itself, while exported keys expire after about 15 minutes, which is less than the upload of
+a 1 GB archive takes from a home connection. Archives over 64 MB go up as a multipart upload (`ArchiveUpload`), and a part
+that fails is retried alone. Verified on
 2026-12-23: the API returned the job as `succeeded_with_review`, `/result` served a signed URL whose download
 matched the SHA-256, and the worker service stayed at 0/0.
 

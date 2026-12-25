@@ -109,7 +109,7 @@ Acceptance: concurrent requests cannot bypass admission or pay/process twice; a 
 
 ## Wolne Lektury catalog — books the local run could not align (deferred 2026-12-23, updated 2026-12-25)
 
-The 20 books left after the run finished on 2026-12-25 are listed in the decision
+The 10 books left after the run finished on 2026-12-25 are listed in the decision
 ["Catalog books the local run could not align stay out of the library for now"](../knowledgebase/decisions/2026-12-25-catalog-books-the-local-run-could-not-align-stay-out-of-the-library.md).
 The server keeps them out of the library until a local run publishes them. The groups below are deferred.
 
@@ -138,19 +138,4 @@ first minutes of every track with the text: look for a different translation or 
 track, or long passages read from another text. Fix the source in `WolneLekturySource` where it can be fixed;
 otherwise the book moves to the group above.
 
-### `INVALID_TIMINGS` (6 books, from 1:25 to 6:35:15)
-
-`AlignmentWorker.ValidateCues` rejected the aligner's cues: none at all, overlapping or out of order, or a
-cue without length. Find which cue breaks the rule in each book. It may be a defect in how `guided.py` joins its
-chunks, and fixing that may bring back all six books.
-
-### `TaskCanceledException` before alignment (Sny i kamienie, Maria. Powieść ukraińska)
-
-Both fail 15–30 seconds after the start on every attempt, before any audio is aligned. Probably a download from
-Wolne Lektury hits an HTTP timeout. Rerun one of them with logging of the staging step to find which request is cancelled.
-
-### `SOURCE_CHANGED` (Kobziarz, Safona «Wybór poezji»)
-
-These failed because the generated EPUB got a new source version on every request. That was fixed on 2026-12-25.
-They need only a catalog refresh with that fix and a local run of the two ids.
 

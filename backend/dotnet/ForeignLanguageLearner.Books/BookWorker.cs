@@ -229,16 +229,9 @@ internal sealed class BookWorker
         var lease = row.LeaseToken ?? throw new InvalidDataException("Missing DynamoDB record field lease_token");
         var fromCatalog = kind == BookJobKind.CatalogImport;
         var key = fromCatalog ? $"library/catalog-results/{id}/{lease}/book.book.zip" : $"books/{row.Owner}/{id}/{lease}/book.book.zip";
-        await using var stream = File.OpenRead(file);
-        var hash = await SHA256.HashDataAsync(stream, cancellation);
-        stream.Position = 0;
-        var bytes = stream.Length;
-        var result = await S3.PutObjectAsync(new PutObjectRequest
-        {
-            BucketName = fromCatalog ? library : bucket, Key = key, ContentType = "application/zip",
-            ServerSideEncryptionMethod = ServerSideEncryptionMethod.AES256, InputStream = stream,
-        }, cancellation);
-        if (string.IsNullOrEmpty(result.VersionId) || result.VersionId == "null") throw new IOException("Book archive needs a version-pinned S3 object");
-        return new BookArtifact { Key = key, VersionId = result.VersionId, Bytes = bytes, Sha256 = Convert.ToHexStringLower(hash) };
+        byte[] hash;
+        await using (var stream = File.OpenRead(file)) hash = await SHA256.HashDataAsync(stream, cancellation);
+        var version = await ArchiveUpload.Put(S3, fromCatalog ? library : bucket, key, file, cancellation);
+        return new BookArtifact { Key = key, VersionId = version, Bytes = new FileInfo(file).Length, Sha256 = Convert.ToHexStringLower(hash) };
     }
 }
