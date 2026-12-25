@@ -266,6 +266,7 @@ private fun ProfileShell(navController: NavHostController) {
     val immersive = immersiveRoutes.any { destination?.hasRoute(it) == true }
 
     NavigationSuiteScaffold(
+        modifier = Modifier.ignoringTheSecondTapAcrossPages(navController),
         layoutType = if (immersive) {
             NavigationSuiteType.None
         } else {
@@ -303,7 +304,7 @@ private fun ProfileShell(navController: NavHostController) {
                         navigationIcon = {
                             if (!chrome.isTab) {
                                 IconButton(
-                                    onClick = { navController.popBackStack() },
+                                    onClick = { navController.closePage() },
                                     modifier = Modifier.testTag("nav.back"),
                                 ) {
                                     Icon(
@@ -317,7 +318,7 @@ private fun ProfileShell(navController: NavHostController) {
                             if (currentTab == MainTab.LIBRARY) LibraryTopBarActions(navController)
                             if (chrome.isTab) {
                                 IconButton(
-                                    onClick = { navController.navigate(Route.Settings) { launchSingleTop = true } },
+                                    onClick = { navController.openPage(Route.Settings) },
                                     modifier = Modifier.testTag("library.settings"),
                                 ) {
                                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings))
@@ -332,6 +333,8 @@ private fun ProfileShell(navController: NavHostController) {
                 navController = navController,
                 startDestination = Route.Library,
                 modifier = Modifier.padding(padding),
+                enterTransition = { pageEnter },
+                exitTransition = { pageExit },
             ) {
                 composable<Route.Library> { LibraryScreen(navController) }
                 composable<Route.Dictionary> { DictionaryScreen(navController) }

@@ -104,11 +104,11 @@ class CatalogViewModel @Inject constructor(private val services: CatalogServices
     fun setGenre(id: String?) = filter.update { it.copy(genre = id) }
 
     fun start(book: CatalogBook) {
-        viewModelScope.launch { model.start(book) }
+        model.start(book)
     }
 
     fun download(book: CatalogBook) {
-        viewModelScope.launch { model.download(book) }
+        model.download(book)
     }
 
     /** The excerpt and chapters of a book page; the result lands in `catalog.details`. */

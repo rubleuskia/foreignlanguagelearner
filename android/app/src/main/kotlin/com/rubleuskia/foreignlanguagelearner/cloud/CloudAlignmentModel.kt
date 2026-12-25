@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.cloud
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.cloud.CloudAlignmentFiles
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
@@ -85,8 +87,8 @@ data class CloudAlignmentState(
     val working: Boolean = false,
     /** The English key of the step in progress; the screen localizes it. */
     val activity: String = "",
-    val error: String? = null,
-    val statusError: String? = null,
+    val error: LocalizableMessage? = null,
+    val statusError: LocalizableMessage? = null,
     /** Set when the account has no place or hours left; the screen shows the limits. */
     val limit: LibraryLimit? = null,
     val jobs: List<CloudAlignmentJob> = emptyList(),
@@ -120,7 +122,7 @@ class CloudAlignmentModel(
         if (stateFile.exists()) {
             runCatching { json.decodeFromString(CloudAlignmentDraft.serializer(), stateFile.readText()) }
                 .onSuccess { draft -> _state.update { it.copy(draft = draft) } }
-                .onFailure { error -> _state.update { it.copy(error = error.message ?: error.toString()) } }
+                .onFailure { error -> _state.update { it.copy(error = error.localizableMessage) } }
         }
     }
 
@@ -138,7 +140,7 @@ class CloudAlignmentModel(
         try {
             withContext(Dispatchers.IO) { save() }
         } catch (error: java.io.IOException) {
-            _state.update { it.copy(error = error.message ?: error.toString()) }
+            _state.update { it.copy(error = error.localizableMessage) }
         }
     }
 
@@ -241,7 +243,7 @@ class CloudAlignmentModel(
         } catch (error: CancellationException) {
             throw error
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(statusError = error.message ?: error.toString()) }
+            _state.update { it.copy(statusError = error.localizableMessage) }
         }
     }
 
@@ -258,7 +260,7 @@ class CloudAlignmentModel(
                 }
             }
         } catch (error: java.io.IOException) {
-            _state.update { it.copy(error = error.message ?: error.toString()) }
+            _state.update { it.copy(error = error.localizableMessage) }
         }
     }
 
@@ -284,7 +286,7 @@ class CloudAlignmentModel(
         } catch (error: LibraryLimitException) {
             _state.update { it.copy(limit = error.limit) }
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(error = error.message ?: error.toString()) }
+            _state.update { it.copy(error = error.localizableMessage) }
         } finally {
             _state.update { it.copy(working = false) }
             working.unlock()

@@ -123,16 +123,27 @@ class GuidedTourTest {
         tour.cancel()
     }
 
+    /** A slow phone lays the reader out later than the delay: the tour used to end unseen, and for good. */
     @Test
-    fun aStageWithNothingRegisteredFinishesAfterTheDelayAndAnUnknownStoreRefusesToStart() = runTest {
+    fun aStageWaitsForControlsThatAppearLaterThanTheDelay() = runTest {
         val store = FakeOnboardingController()
         val tour = tour(store)
-        tour.start(Stage.SELECTION)
-        assertEquals(Stage.SELECTION, tour.stage)
+        tour.start(Stage.READER)
+        repeat(3) { settle() }
+        assertEquals(Stage.READER, tour.stage)
+        assertFalse(Stage.READER.key in store.completed)
+        // The text comes first; the player, which is the first step, a moment later.
+        tour.register(TourStep.TEXT, visible = true)
+        advanceTimeBy(GuidedTour.STEP_DELAY_MILLIS / 2)
+        tour.register(TourStep.PLAY, visible = true)
         settle()
-        assertNull(tour.stage)
-        assertTrue(Stage.SELECTION.key in store.completed)
+        assertEquals(TourStep.PLAY, tour.current)
+        assertEquals(GuidedTour.Position(1, 2), tour.position)
+        tour.cancel()
+    }
 
+    @Test
+    fun anUnknownStoreRefusesToStart() = runTest {
         val unknown = tour(FakeOnboardingController(initial = null))
         unknown.register(TourStep.PLAY, visible = true)
         unknown.start(Stage.READER)

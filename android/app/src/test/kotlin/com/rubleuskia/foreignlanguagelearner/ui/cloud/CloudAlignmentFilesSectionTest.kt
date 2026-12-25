@@ -2,8 +2,14 @@ package com.rubleuskia.foreignlanguagelearner.ui.cloud
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,7 +17,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentState
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
@@ -37,7 +45,7 @@ class CloudAlignmentFilesSectionTest {
     private fun assertEveryLanguageCanBeChosen() {
         compose.setContent {
             ForeignLanguageLearnerTheme(darkTheme = false) {
-                Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     FilesSection(CloudAlignmentState(), SourceLanguage.supportedCodes, {}, { chosen += it }, {}, {})
                 }
             }
@@ -56,6 +64,30 @@ class CloudAlignmentFilesSectionTest {
 
     @Test
     fun everyLanguageCanBeChosenOnANarrowPhone() = assertEveryLanguageCanBeChosen()
+
+    /** R4-IOS1-01: a file is chosen at the top of the page and its error stands below the sections. */
+    @Test
+    fun aRefusedFileShowsItsErrorOnTheScreen() {
+        var state by mutableStateOf(CloudAlignmentState())
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    FilesSection(state, SourceLanguage.supportedCodes, {}, {}, {}, {})
+                    Spacer(Modifier.height(600.dp))
+                    AlignmentError(state, onRefresh = {})
+                }
+            }
+        }
+        state = CloudAlignmentState(statusError = LocalizableMessage("offline"))
+        compose.waitForIdle()
+        compose.onNodeWithTag("alignment.title").assertIsDisplayed()
+        compose.onNodeWithTag("alignment.refresh").assertExists()
+        state = CloudAlignmentState(error = LocalizableMessage("Choose UTF-8 TXT or EPUB."))
+        compose.waitForIdle()
+        compose.onNodeWithTag("alignment.error").assertIsDisplayed()
+        // The status is not what failed.
+        compose.onNodeWithTag("alignment.refresh").assertDoesNotExist()
+    }
 
     @Test
     fun languagesAreNamedInTheLanguageOfTheInterfaceNotOfThePhone() {

@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.ui.book
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.repository.BookChapter
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
@@ -64,7 +66,7 @@ data class BookDetailUiState(
     val provenance: ProvenanceInfo? = null,
     val unreadFirst: Boolean = false,
     val chapters: List<BookChapter> = emptyList(),
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
 ) {
     val orderedChapters: List<BookChapter>
         get() = if (unreadFirst) chapters.filter { !it.completed } + chapters.filter { it.completed } else chapters
@@ -136,7 +138,7 @@ class BookDetailViewModel @AssistedInject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(error = error.message ?: error.toString()) }
+                local.update { it.copy(error = error.localizableMessage) }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.cloud
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.BookDownload
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadException
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
@@ -34,7 +36,10 @@ import kotlin.coroutines.coroutineContext
 class CloudAlignmentException(
     val code: String,
     message: String = CloudAlignmentClient.message(code),
-) : IOException(message)
+) : IOException(message),
+    LocalizableFailure {
+    override val text = LocalizableMessage(message)
+}
 
 /**
  * The account's routes of cloud alignment (`/v1/book-alignments…`), of the catalog (`/v1/catalog/books…`) and of the

@@ -31,6 +31,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountSection
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountUiState
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsViewModel
 
 /**
@@ -56,7 +57,7 @@ fun TranslationHelpScreen(
             AccountSection(
                 state = account,
                 actions = actions,
-                onOpenAccount = { navController.navigate(Route.Account) { launchSingleTop = true } },
+                onOpenAccount = { navController.openPage(Route.Account) },
             )
         },
         onEnterManually = onEnterManually,

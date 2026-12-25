@@ -11,6 +11,8 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningLevel
 import com.rubleuskia.foreignlanguagelearner.core.learning.ListeningMisses
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -34,7 +36,11 @@ import java.time.Instant
 import java.util.UUID
 
 /** A dictionary write that could not be applied; `error` is the `core` code the screens localise. */
-class DictionaryStoreException(val error: ContextAnalysisError) : Exception(error.userMessage)
+class DictionaryStoreException(val error: ContextAnalysisError) :
+    Exception(error.userMessage),
+    LocalizableFailure {
+    override val text = LocalizableMessage(error.userMessage)
+}
 
 /** The rows hidden by the "Deleted “…” · Undo" toast until it commits (`DictionaryDeletion` on iOS). */
 data class PendingDeletion(val id: UUID = UUID.randomUUID(), val ids: Set<UUID>, val title: String)

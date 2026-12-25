@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.secrets.SessionSecrets
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -95,7 +97,8 @@ enum class AccountSessionError(val userMessage: String) {
     NOT_DELETED("The account was not deleted. Please try again."),
 }
 
-class AccountSessionException(val error: AccountSessionError, cause: Throwable? = null) : Exception(
-    error.userMessage,
-    cause,
-)
+class AccountSessionException(val error: AccountSessionError, cause: Throwable? = null) :
+    Exception(error.userMessage, cause),
+    LocalizableFailure {
+    override val text = LocalizableMessage(error.userMessage)
+}

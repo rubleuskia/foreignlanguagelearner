@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentialStore
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
@@ -102,22 +104,11 @@ class BuiltinLibraryServiceTest {
         assertEquals(HttpFailure.NETWORK.userMessage, error!!.message)
     }
 
-    /** The status is substituted by the formatter, which is the localized template in the app. */
-    @Test fun theStatusGoesThroughTheMessageFormatter() = runTest {
-        val formatted = mutableListOf<String>()
-        val downloads =
-            BookDownloadService(BookDownloadService.defaultClient(), folder.root) { it.host == server.hostName }
-        val localized = BuiltinLibraryService(
-            downloads,
-            BuiltinLibraryService.defaultClient(),
-            server.url("/").toString(),
-            formatter = { key, arguments ->
-                formatted.add(key)
-                "Библиотека недоступна (${arguments[0]})."
-            },
-        )
+    /** The template is a key, so the status stays apart from it until the UI translates it. */
+    @Test fun theStatusIsAnArgumentOfTheMessage() = runTest {
         server.enqueue(MockResponse().setResponseCode(502))
-        assertEquals("Библиотека недоступна (502).", runCatching { localized.books() }.exceptionOrNull()?.message)
-        assertEquals(listOf(BuiltinLibraryService.UNAVAILABLE_WITH_STATUS), formatted)
+        val error = checkNotNull(runCatching { service.books() }.exceptionOrNull())
+        assertEquals(LocalizableMessage(BuiltinLibraryService.UNAVAILABLE_WITH_STATUS, 502), error.localizableMessage)
+        assertEquals("Library unavailable (502). Please try again.", error.message)
     }
 }

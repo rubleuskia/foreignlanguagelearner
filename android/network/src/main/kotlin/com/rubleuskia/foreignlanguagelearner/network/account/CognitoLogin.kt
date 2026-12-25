@@ -1,6 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
 import android.util.Log
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.unknownFailure
 import okhttp3.HttpUrl
 import java.net.URI
 import java.net.URISyntaxException
@@ -59,13 +62,19 @@ data class CognitoLogin(
 }
 
 /** Why the hosted sign-in did not return an authorization code. */
-sealed class CognitoLoginException(message: String) : Exception(message) {
-    /** The sign-in provider's own error, shown as is because it names the cause (for example a refused attribute). */
+sealed class CognitoLoginException(message: String, override val text: LocalizableMessage) :
+    Exception(message),
+    LocalizableFailure {
+    /** The sign-in provider's own error; it names the cause (for example a refused attribute). */
     class Provider(
         val detail: String,
-    ) : CognitoLoginException("Sign-in failed" + if (detail.isEmpty()) "." else ": $detail")
+    ) : CognitoLoginException(
+        "Sign-in failed" + if (detail.isEmpty()) "." else ": $detail",
+        unknownFailure(detail.ifEmpty { "sign-in" }),
+    )
 
-    class InvalidCallback : CognitoLoginException("Sign-in returned an unexpected response. Try again.")
+    class InvalidCallback(message: String = "Sign-in returned an unexpected response. Try again.") :
+        CognitoLoginException(message, LocalizableMessage(message))
 }
 
 /** `Data.base64URLEncoded` and its inverse: the alphabet of RFC 4648 §5 without padding. */

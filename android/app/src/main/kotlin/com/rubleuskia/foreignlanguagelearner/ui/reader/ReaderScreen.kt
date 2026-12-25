@@ -75,11 +75,13 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderDisplayMenu
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.allowsParallelColumns
 import com.rubleuskia.foreignlanguagelearner.ui.common.anchor
 import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
 import com.rubleuskia.foreignlanguagelearner.ui.common.isWideWindow
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.ReaderOnboardingTip
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.tour.GuidedTour
 import com.rubleuskia.foreignlanguagelearner.ui.tour.ReaderTourHost
 
@@ -106,7 +108,7 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
     val selection = viewModel.selection.model.selection
     val selecting = selection != null
     var dockOverText by remember { mutableStateOf(0.dp) }
-    val openTranslationHelp = { navController.navigate(Route.TranslationHelp) }
+    val openTranslationHelp = { navController.openPage(Route.TranslationHelp) }
 
     ReaderTourHost(isTutorialBook = isTutorialBook, hasSelection = selecting) {
         Scaffold(
@@ -115,9 +117,9 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
             topBar = {
                 ReaderTopBar(
                     state = state,
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.closePage() },
                     onChapters = viewModel::openChapterPicker,
-                    onFiles = { navController.navigate(Route.BookFiles(viewModel.itemID.toString())) },
+                    onFiles = { navController.openPage(Route.BookFiles(viewModel.itemID.toString())) },
                     viewModel = viewModel,
                 )
             },

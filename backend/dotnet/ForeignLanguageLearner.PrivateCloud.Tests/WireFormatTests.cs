@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Amazon.DynamoDBv2;
 using Amazon.Lambda.Serialization.SystemTextJson;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Exams;
@@ -36,6 +37,14 @@ public sealed class WireFormatTests
             Lambda(OperatorFunctions.Error("CODE", 400, new ArtifactErrorDetails("x"))));
         Assert.Equal("""{"statusCode":400,"headers":{"content-type":"application/json","cache-control":"no-store"},"body":"{\"error\":{\"code\":\"CODE\"}}"}""",
             Lambda(OperatorFunctions.Error("CODE", 400)));
+    }
+
+    [Fact]
+    public void AnUnexpectedErrorIsLoggedByItsKindsAndAwsCodeWithoutMessages()
+    {
+        var error = new HttpRequestException("tekst z książki", new AmazonDynamoDBException("tekst z książki") { ErrorCode = "ThrottlingException" });
+        Assert.Equal("""{"event":"operator_api_error","route":"POST /v1/context-analyses","errors":["HttpRequestException","AmazonDynamoDBException:ThrottlingException"]}""",
+            PrivateCloudJson.Serialize(ApiErrorLog.Of("operator_api_error", "POST /v1/context-analyses", error)));
     }
 
     [Fact]

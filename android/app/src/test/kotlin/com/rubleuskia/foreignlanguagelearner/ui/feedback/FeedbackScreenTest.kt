@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackList
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackMessage
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackStatus
@@ -91,7 +92,7 @@ class FeedbackScreenTest {
     @Test fun theMessagesAreRequestedAgainByAPullAndAfterAFailure() {
         var refreshes = 0
         show(
-            FeedbackUiState(loadError = "The Internet connection appears to be offline."),
+            FeedbackUiState(loadError = LocalizableMessage("The Internet connection appears to be offline.")),
             onRefresh = { refreshes += 1 },
         )
         compose.onNodeWithTag("feedback.load-error").assertExists()

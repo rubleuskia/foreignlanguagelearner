@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MenuBook
@@ -25,8 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
@@ -47,9 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
@@ -59,6 +54,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.SearchField
+import com.rubleuskia.foreignlanguagelearner.ui.common.keyboardHeight
 import java.io.File
 
 /** The shelf of `BookLibraryShelfContent`: search, filter, "Continue reading", the list with swipe to delete. */
@@ -74,7 +70,7 @@ fun LibraryShelf(
     val filtered = state.filtered
     LazyColumn(
         Modifier.fillMaxWidth().testTag("library.shelf"),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = 24.dp + keyboardHeight()),
     ) {
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -138,20 +134,23 @@ fun LibraryShelf(
     DeletionAlert(state.pendingDeletion, onConfirm = viewModel::confirmDeletion, onCancel = viewModel::cancelDeletion)
 }
 
-/** The All / In progress / Read chips of the iOS segmented picker, three equal columns. */
+/**
+ * The All / In progress / Read chips of the iOS segmented picker. Each is as wide as its label, and a chip that has
+ * no room left goes to the next line: a label is never cut or shrunk, whatever the language and the font size.
+ */
 @Composable
 internal fun LibraryFilterRow(
     selected: LibraryFilter,
     onSelect: (LibraryFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    FlowRow(
         modifier.fillMaxWidth().testTag("library.filter"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterOption(R.string.all_books, LibraryFilter.ALL, selected, onSelect, Modifier.weight(1f))
-        FilterOption(R.string.in_progress, LibraryFilter.IN_PROGRESS, selected, onSelect, Modifier.weight(1f))
-        FilterOption(R.string.read_852b438f, LibraryFilter.READ, selected, onSelect, Modifier.weight(1f))
+        FilterOption(R.string.all_books, LibraryFilter.ALL, selected, onSelect)
+        FilterOption(R.string.in_progress_, LibraryFilter.IN_PROGRESS, selected, onSelect)
+        FilterOption(R.string.read_852b438f, LibraryFilter.READ, selected, onSelect)
     }
 }
 
@@ -161,31 +160,14 @@ private fun FilterOption(
     value: LibraryFilter,
     selected: LibraryFilter,
     onSelect: (LibraryFilter) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     FilterChip(
         selected = value == selected,
         onClick = { onSelect(value) },
-        label = {
-            // One line in every language: a long label ("Wszystkie książki") shrinks instead of wrapping.
-            BasicText(
-                stringResource(label),
-                Modifier.fillMaxWidth(),
-                style = LocalTextStyle.current.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = CHIP_MIN_FONT,
-                    maxFontSize = CHIP_MAX_FONT,
-                    stepSize = 1.sp,
-                ),
-            )
-        },
-        modifier = modifier.testTag("library.filter.${value.name.lowercase()}"),
+        label = { Text(stringResource(label)) },
+        modifier = Modifier.testTag("library.filter.${value.name.lowercase()}"),
     )
 }
-
-private val CHIP_MIN_FONT = 9.sp
-private val CHIP_MAX_FONT = 14.sp
 
 @Composable
 private fun SortMenu(sortByTitle: Boolean, onChange: (Boolean) -> Unit) {

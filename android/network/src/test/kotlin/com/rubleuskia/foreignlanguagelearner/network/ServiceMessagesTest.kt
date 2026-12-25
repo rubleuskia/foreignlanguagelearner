@@ -3,6 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.network
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackLimitException
+import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackService
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
 import kotlinx.serialization.json.Json
@@ -28,6 +30,17 @@ class ServiceMessagesTest {
             add(BuiltinLibraryService.UNAVAILABLE_WITH_STATUS)
             add(BuiltinLibraryService.CATALOG_CHANGED)
             add(SyncReportService.NOT_SENT_WITH_STATUS)
+            add(FeedbackService.NOT_SENT)
+            add(FeedbackService.NOT_LOADED)
+            add(FeedbackLimitException.MESSAGE)
+            addAll(
+                listOf(
+                    BookDownloadException.InvalidAddress(),
+                    BookDownloadException.InvalidMetadata(),
+                    BookDownloadException.DownloadFailed(),
+                    BookDownloadException.DamagedFile(),
+                ).map { checkNotNull(it.message) },
+            )
             add(CloudAlignmentClient.UNAVAILABLE)
             add(CloudAlignmentClient.INVALID_CURSOR_MESSAGE)
             addAll(CloudAlignmentClient.messages.values)
