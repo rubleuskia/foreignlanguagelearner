@@ -18,7 +18,8 @@ $RELEASE live-test android --device <adb serial>  # the same on an emulator or a
   names the reason (`credential_unavailable`, `unauthorized`, `quota_exhausted`, `model_unavailable`, …), see
   [the operator guide](OPERATOR_CLOUD.md). A failed request is not repeated.
 - **`ios`, `android`** need a debug build of the app on the device. The app opens the profile "Live test" with cloud analysis on; the guest's
-  data stays with the guest. Then drive the screens as in [the playbook](UI_PLAYBOOK.md). Run the command again when the session ends.
+  data stays with the guest. Then drive the screens as in [the playbook](UI_PLAYBOOK.md). Run the command again when the session ends,
+  and on Android also when the app opens as a guest right after a first install or cleared data (the command reports success all the same).
   Start with `backend`: when it fails, the apps cannot work.
 
 ## The test user

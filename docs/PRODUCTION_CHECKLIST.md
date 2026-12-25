@@ -73,8 +73,13 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 
   Result of 2026-12-25, on both apps with the test user and `gpt-6-luna`: all of the above passed except what is listed next; the defects found are in
   [the report](qa-2026-12-24-run4/live-model.md). Answers took 0.8 to 2.5 seconds, 219–396 input and 38–179 output tokens a request.
-  Still to check: an English book, a guest who asks for a translation, a used-up trial, the daily question limit, the fallback key (`FallbackServed`),
-  no network on a real iPhone, and on Android the explanation of a word in the reader and in practice, which was added after the check.
+  Still to check: an English book, a used-up trial, the daily question limit, the fallback key (`FallbackServed`),
+  no network on a real iPhone, and on Android the explanation of a word in practice. Its explanation in the reader passed later that day, as did a guest
+  who asks for a translation, on both apps ([the fifth run](qa-2026-12-25-run5/live.md)).
+- [ ] **Fix the seven major defects of the fifth QA run in both apps.** Why: they close the app, lose a translation or stop a book in the background, and
+  review or the first users would meet them. The list, in the order to fix, is in [the report](QA_REPORT_2026-12-25_RUN5.md); its smaller defects follow.
+- [ ] **On a real iPhone with the Apple language pack installed, restore a backup with several phrases without a translation.** Why: in the simulator, which
+  has no pack, only the first is processed until a restart (R5-IOS1-04); if a phone does the same, most of the restored phrases stay untranslated.
 - [ ] **Shorten the first request after a pause.** Why: a cold start of the operator Lambda takes 5 to 6 seconds (95 starts in the week to 2026-12-25,
   the first call 4.4 seconds at the median), and with few users most sessions begin with one. The function has 256 MB of memory and
   so a small share of a processor; measure it with 512 and 1024 MB, ReadyToRun or SnapStart, and compare the price.
