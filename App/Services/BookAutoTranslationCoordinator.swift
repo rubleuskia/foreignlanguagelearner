@@ -2,51 +2,6 @@ import Foundation
 import Observation
 import SwiftData
 
-enum BookSentenceRanges {
-    /// Punctuation is authoritative: linguistic sentence tokenizers can merge dialogue
-    /// across ellipses, while subtitle/newline boundaries can split an actual sentence.
-    static func ranges(in text: String) -> [NSRange] {
-        let source = text as NSString
-        var result: [NSRange] = []
-        func append(from start: Int, to end: Int) {
-            guard end > start else { return }
-            let raw = NSRange(location: start, length: end - start)
-            let piece = source.substring(with: raw) as NSString
-            let first = piece.rangeOfCharacter(from: .whitespacesAndNewlines.inverted)
-            let last = piece.rangeOfCharacter(from: .whitespacesAndNewlines.inverted, options: .backwards)
-            if first.location != NSNotFound {
-                result.append(NSRange(location: raw.location + first.location,
-                                      length: NSMaxRange(last) - first.location))
-            }
-        }
-        var start = 0, cursor = 0
-        while cursor < source.length {
-            guard isEnding(source.character(at: cursor)) else { cursor += 1; continue }
-            var end = cursor + 1
-            // Keep ?!, !..., ellipses and closing quotes with the preceding sentence.
-            while end < source.length,
-                  isEnding(source.character(at: end)) || isClosing(source.character(at: end)) { end += 1 }
-            append(from: start, to: end)
-            start = end; cursor = end
-        }
-        append(from: start, to: source.length)
-        return result
-    }
-
-    /// The sentence that contains the start of `range`, or the first one it touches.
-    static func sentence(containing range: NSRange, in ranges: [NSRange]) -> NSRange? {
-        ranges.first { NSLocationInRange(range.location, $0) } ?? ranges.first { NSIntersectionRange($0, range).length > 0 }
-    }
-
-    private static func isEnding(_ value: unichar) -> Bool {
-        [0x002E, 0x0021, 0x003F, 0x2026, 0x3002, 0xFF01, 0xFF1F, 0x061F, 0x0964, 0x0965].contains(value)
-    }
-
-    private static func isClosing(_ value: unichar) -> Bool {
-        [0x0022, 0x0027, 0x0029, 0x005D, 0x007D, 0x00BB, 0x2019, 0x201D, 0x300D, 0x300F].contains(value)
-    }
-}
-
 /// One serial worker per open reader. Page changes snapshot eligibility before any result
 /// changes vocabulary; jobs retain their own source identity when audio advances pages.
 /// The parallel-text mode is remembered per book (`ParallelTextSettings`); the options are device-wide.
@@ -185,7 +140,7 @@ enum BookSentenceRanges {
         environment = Environment(item: item, text: document.text, source: source,
                                   vocabulary: vocabulary, context: context, service: service)
         if changed {
-            sentenceRanges = BookSentenceRanges.ranges(in: document.text)
+            sentenceRanges = BookSentenceRanges.ranges(in: document)
             translations = []; failures = []; storageError = nil
             restoreTranslations()
         }
@@ -209,12 +164,6 @@ enum BookSentenceRanges {
 
     func translation(at range: NSRange) -> TranslatedBookSentence? {
         translations.first { $0.range == range }
-    }
-
-    /// The sentence of the open document around `range`, for the dock's sentence actions.
-    func sentence(containing range: NSRange) -> (range: NSRange, text: String)? {
-        guard let environment, let sentence = BookSentenceRanges.sentence(containing: range, in: sentenceRanges) else { return nil }
-        return (sentence, (environment.text as NSString).substring(with: sentence))
     }
 
     func retry() {

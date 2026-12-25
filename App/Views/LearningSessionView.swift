@@ -329,19 +329,20 @@ struct LearningSessionView: View {
                     }
                     phraseAudio(for: entry)
                     if let contextText = entry.contextText {
-                        // Three lines by default: a long saved passage must not push the answer off the screen.
+                        // A long saved passage must not push the answer off the screen, and what is shown has the phrase in it.
                         let presentationID = preview?.currentPresentationID ?? round?.currentPresentationID
-                        let expanded = expandedContextID == presentationID || contextText.count <= 140
+                        let selection = NSRange(location: entry.contextSelectionLocation ?? 0, length: entry.contextSelectionLength ?? 0)
+                        let folded = expandedContextID == presentationID ? nil
+                            : ContextSentenceExtractor.folded(contextText, selection: selection)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(highlightedContext(contextText, entry: entry))
+                            Text(highlightedContext(folded?.text ?? contextText, selection: folded?.selection ?? selection))
                                 .font(Theme.serif(.body))
                                 .lineSpacing(4)
                                 .multilineTextAlignment(.leading)
-                                .lineLimit(expanded ? nil : 3)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .textSelection(.enabled)
                                 .accessibilityIdentifier("learn.source-context")
-                            if !expanded {
+                            if folded != nil {
                                 Button { expandedContextID = presentationID } label: { WholeWords(AppLanguage.text("Show the whole passage")) }
                                     .font(.subheadline)
                                     .accessibilityIdentifier("learn.context-more")
@@ -884,12 +885,10 @@ struct LearningSessionView: View {
         dismiss()
     }
 
-    private func highlightedContext(_ text: String, entry: DictionaryEntry) -> AttributedString {
+    private func highlightedContext(_ text: String, selection: NSRange) -> AttributedString {
         var result = AttributedString(text)
         result.foregroundColor = Theme.readingText
-        guard let location = entry.contextSelectionLocation,
-              let length = entry.contextSelectionLength,
-              let stringRange = Range(NSRange(location: location, length: length), in: text),
+        guard let stringRange = Range(selection, in: text),
               let range = Range(stringRange, in: result) else { return result }
         result[range].underlineStyle = Text.LineStyle(pattern: .solid, color: Theme.accent)
         result[range].foregroundColor = Theme.textPrimary

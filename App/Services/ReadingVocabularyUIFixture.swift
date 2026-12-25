@@ -54,6 +54,19 @@ import SwiftData
             }.joined(separator: "\n")
             try subtitles.write(to: directory.appending(path: "one.srt"), atomically: true, encoding: .utf8)
         }
+        if ProcessInfo.processInfo.arguments.contains("--split-sentence-fixture") {
+            // A sentence over two lines of one cue and over the next cue, as in "Mały Książę".
+            try """
+                1
+                00:00:00,000 --> 00:00:02,000
+                Pies śpi. Kot ma ważny powód: ten
+                duży pies to jego najlepszy przyjaciel na
+
+                2
+                00:00:02,000 --> 00:00:04,000
+                świecie. Potem kot idzie spać.
+                """.write(to: directory.appending(path: "one.srt"), atomically: true, encoding: .utf8)
+        }
         if ProcessInfo.processInfo.arguments.contains("--long-audio-fixture") {
             // Five minutes, so a book started by a test is still playing at its end.
             let minutes = try AVAudioFile(forWriting: directory.appending(path: "long.wav"), settings: format.settings)

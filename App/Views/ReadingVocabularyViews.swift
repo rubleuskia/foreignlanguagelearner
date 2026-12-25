@@ -218,21 +218,15 @@ extension VocabularyTranscriptView {
     /// Attach the surrounding sentence, so the dock can offer its saved auto-translation and
     /// questions about it without a tap-to-open gesture competing with tap-to-select.
     private func withSentence(_ value: ReaderTextSelection) -> ReaderTextSelection {
-        let found: (range: NSRange, text: String)?
-        if let autoTranslation, let sentence = autoTranslation.sentence(containing: value.range) {
-            found = sentence
-        } else if let range = BookSentenceRanges.sentence(containing: value.range, in: BookSentenceRanges.ranges(in: document.text)) {
-            found = (range, (document.text as NSString).substring(with: range))
-        } else {
-            found = nil
-        }
-        guard let found else { return value }
+        let sentences = BookSentenceRanges.ranges(in: document)
+        // A phrase over two sentences is asked about with both: the server requires the phrase to be in the sentence.
+        guard let range = BookSentenceRanges.union(of: sentences, touching: value.range) else { return value }
         var result = value
-        let segment = document.ranges.firstIndex { NSIntersectionRange($0, found.range).length > 0 }
+        let segment = document.ranges.firstIndex { NSIntersectionRange($0, range).length > 0 }
         result.sentence = ReaderSentence(
-            text: found.text, range: found.range, segment: segment,
-            context: TranscriptTextView.Coordinator.context(in: document.text, selection: found.range),
-            translation: autoTranslation?.translation(at: found.range)?.translation)
+            text: BookText.inOneLine((document.text as NSString).substring(with: range)), range: range, segment: segment,
+            context: SelectionContext.around(range, in: document.text, sentences: sentences),
+            translation: autoTranslation?.translation(at: range)?.translation)
         return result
     }
 }

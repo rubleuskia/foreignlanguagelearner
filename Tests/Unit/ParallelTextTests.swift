@@ -165,18 +165,6 @@ private actor CountingAnalysisFixture: ContextAnalysisServing {
         XCTAssertEqual(requests.map(\.selectedText), ["Cats run."])
     }
 
-    func testSentenceAroundASelectionIsFoundWithoutATranslation() async throws {
-        let (container, item, vocabulary) = try await fixture()
-        let text = "Cats run. Dogs sleep."
-        let coordinator = BookAutoTranslationCoordinator(defaults: defaults)
-        show(coordinator, text: text, range: NSRange(location: 0, length: 0),
-             item: item, vocabulary: vocabulary, context: container.mainContext, service: CountingAnalysisFixture())
-        let found = coordinator.sentence(containing: NSRange(location: 15, length: 5))
-        XCTAssertEqual(found?.text, "Dogs sleep.")
-        XCTAssertEqual(found?.range, NSRange(location: 10, length: 11))
-        XCTAssertNil(coordinator.translation(at: NSRange(location: 10, length: 11)))
-    }
-
     // MARK: Layout
 
     func testDisplayTextTurnsTheSpaceAfterEachSentenceIntoALineBreakKeepingOffsets() {

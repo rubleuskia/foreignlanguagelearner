@@ -105,7 +105,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
             "Co za lód w tych sercach!...", "co za chłód!...", "co za upodlenie!...",
             "«Tak?!»", "Nie…", "Koniec bez kropki"]
         let text = expected.joined(separator: " \r\n ")
-        let ranges = BookSentenceRanges.ranges(in: text)
+        let ranges = BookSentenceRanges.ranges(in: text, timed: true)
         XCTAssertEqual(ranges.map { (text as NSString).substring(with: $0) }, expected)
         for range in ranges { XCTAssertNotNil(Range(range, in: text)) }
     }

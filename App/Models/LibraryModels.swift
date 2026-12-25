@@ -133,6 +133,9 @@ struct TranscriptDocument: Sendable {
             return NSRange(location: offset, length: length)
         }
     }
+    /// Its segments are the cues of the audio, not the paragraphs of a text.
+    var isTimed: Bool { segments.contains { $0.start != nil } }
+
     // Last-started segment wins for overlapping subtitles; gaps have no highlight.
     func activeSegment(at time: Double) -> Int? {
         var low = 0

@@ -6,7 +6,7 @@ import NaturalLanguage
 /// newlines with spaces keeps selections, vocabulary and audio timing aligned.
 enum BookTextPagination {
     nonisolated static func phrases(in document: TranscriptDocument) -> [NSRange] {
-        if document.segments.contains(where: { $0.start != nil }) { return document.ranges }
+        if document.isTimed { return document.ranges }
         let tokenizer = NLTokenizer(unit: .sentence)
         tokenizer.string = document.text
         var ranges: [NSRange] = []
@@ -17,7 +17,7 @@ enum BookTextPagination {
         return ranges
     }
     nonisolated static func readingText(_ document: TranscriptDocument) -> String {
-        guard document.segments.contains(where: { $0.start != nil }) else { return document.text }
+        guard document.isTimed else { return document.text }
         return document.text.replacingOccurrences(of: "\r", with: " ")
             .replacingOccurrences(of: "\n", with: " ")
     }
@@ -173,9 +173,8 @@ struct BookPagedTranscriptView: View {
                             let segment = reader.document.ranges.firstIndex {
                                 NSIntersectionRange($0, selected.range).length > 0
                             }
-                            report(ReaderTextSelection(text: selected.text, range: selected.range, segment: segment,
-                                context: TranscriptTextView.Coordinator.context(in: reader.document.text,
-                                                                                selection: selected.range)))
+                            report(ReaderTextSelection(text: BookText.inOneLine(selected.text), range: selected.range, segment: segment,
+                                context: SelectionContext.around(selected.range, in: reader.document)))
                         },
                         selectionClearGeneration: reader.selectionClearGeneration)
                     .id(layoutRevision)
@@ -218,7 +217,7 @@ struct BookPagedTranscriptView: View {
                     }
                     // Every sentence is its own paragraph, with its translation under or beside it; a
                     // sentence never straddles a page, so its translation is never split from it.
-                    let sentences = BookSentenceRanges.ranges(in: reading)
+                    let sentences = BookSentenceRanges.ranges(in: document)
                     let text = ParallelTextPlan.displayText(reading, sentences: sentences)
                     let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(rawValue: category))
                     let plan = ParallelTextPlan(mode: key.mode, translations: translations, width: key.size.width,

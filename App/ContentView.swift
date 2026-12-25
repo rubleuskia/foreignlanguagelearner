@@ -216,6 +216,13 @@ struct ContentView: View {
             practice.contextTranslationText = "dzień — dzień — день\n\ndobry — dobry — добрый"
             practice.contextSelectedTranslationText = "здравствуйте"
         }
+        if LaunchArguments.contains("--long-context-fixture") {
+            let before = "W słoneczny poranek stary listonosz szedł powoli przez cały park i długo patrzył na wysokie drzewa."
+            let sentence = "Przy bramie spotkał sąsiadkę, zdjął czapkę, powiedział jej dzień dobry"
+                + " i zapytał, czy nie wie, gdzie mieszka nowy nauczyciel muzyki, bo ma dla niego duży list z Krakowa."
+            practice.contextText = "\(before) \(sentence)"
+            practice.contextSelectionLocation = ("\(before) \(sentence)" as NSString).range(of: practice.text).location
+        }
         practice.translationOrigin = .manual
         practice.translationStatus = .ready
         let learnt = DictionaryEntry(text: "do widzenia", item: item, segmentIndex: nil)

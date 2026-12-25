@@ -3,11 +3,6 @@ import NaturalLanguage
 import Observation
 import SwiftData
 
-struct ContextSentence: Equatable, Sendable {
-    let text: String
-    let selection: NSRange
-}
-
 enum WordSelectionExpander {
     static func expandedRange(in text: String, selection: NSRange, language: String? = nil) -> NSRange {
         let source = text as NSString
@@ -27,45 +22,6 @@ enum WordSelectionExpander {
             return true
         }
         return expanded
-    }
-}
-
-enum ContextSentenceExtractor {
-    static func sentence(text: String, selection: NSRange) -> ContextSentence? {
-        let source = text as NSString
-        guard selection.location != NSNotFound, selection.length > 0,
-              NSMaxRange(selection) <= source.length else { return nil }
-
-        var start = selection.location
-        while start > 0, !isBoundary(source.character(at: start - 1)) { start -= 1 }
-        var end = NSMaxRange(selection)
-        while end < source.length, !isBoundary(source.character(at: end)) { end += 1 }
-        if end < source.length, isSentencePunctuation(source.character(at: end)) { end += 1 }
-
-        let rawRange = NSRange(location: start, length: end - start)
-        let raw = source.substring(with: rawRange) as NSString
-        let firstContent = raw.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted)
-        let leading = firstContent.location == NSNotFound ? raw.length : firstContent.location
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let adjusted = NSRange(location: selection.location - start - leading, length: selection.length)
-        guard adjusted.location >= 0, NSMaxRange(adjusted) <= (trimmed as NSString).length else { return nil }
-        return ContextSentence(text: trimmed, selection: adjusted)
-    }
-
-    static func sentence(for entry: DictionaryEntry) -> ContextSentence? {
-        guard let text = entry.contextText,
-              let location = entry.contextSelectionLocation,
-              let length = entry.contextSelectionLength else { return nil }
-        return sentence(text: text, selection: NSRange(location: location, length: length))
-    }
-
-    private static func isBoundary(_ character: unichar) -> Bool {
-        character == 10 || character == 13 || isSentencePunctuation(character)
-    }
-
-    private static func isSentencePunctuation(_ character: unichar) -> Bool {
-        character == 46 || character == 33 || character == 63
     }
 }
 
