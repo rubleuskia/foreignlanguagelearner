@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,8 +28,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -53,7 +58,13 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 fun SentenceQuestionSheet(questions: SentenceQuestionActions, onOpenTranslationHelp: () -> Unit) {
     val current by questions.state.collectAsStateWithLifecycle()
     val state = current ?: return
-    ModalBottomSheet(onDismissRequest = questions::close, modifier = Modifier.testTag("ask.sheet")) {
+    // Without the half-height stop: the sheet would fall back to it when the answer changes its height or the keyboard opens.
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = questions::close,
+        sheetState = sheet,
+        modifier = Modifier.testTag("ask.sheet"),
+    ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -69,8 +80,10 @@ fun SentenceQuestionSheet(questions: SentenceQuestionActions, onOpenTranslationH
             }
             QuestionChips(state, questions)
             FreeQuestion(state, questions)
-            Answer(state, questions::retry, onOpenTranslationHelp)
-            Footer(state)
+            Column(Modifier.keepsAnswerInView(state), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Answer(state, questions::retry, onOpenTranslationHelp)
+                Footer(state)
+            }
             localizedMessage(state.errorMessage)?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -96,6 +109,16 @@ fun SentenceQuestionSheet(questions: SentenceQuestionActions, onOpenTranslationH
             }
         }
     }
+}
+
+/** The answer comes below the field: with the keyboard up it would stay out of sight until the sheet is scrolled. */
+@Composable
+private fun Modifier.keepsAnswerInView(state: SentenceQuestionActions.State): Modifier {
+    val position = remember { BringIntoViewRequester() }
+    LaunchedEffect(state.status, state.answer) {
+        if (state.status != SentenceQuestionActions.Status.IDLE) position.bringIntoView()
+    }
+    return bringIntoViewRequester(position)
 }
 
 @Composable
@@ -200,8 +223,9 @@ internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, o
     }
 }
 
+/** One text, so that a screen reader and a narrow screen keep it together. */
 @Composable
-private fun Footer(state: SentenceQuestionActions.State) {
+internal fun Footer(state: SentenceQuestionActions.State) {
     val quota = state.quota
     val text = stringResource(R.string.answered_by_the_app_server) +
         if (quota != null) " · " + stringResource(R.string.d_of_d_questions_left_today, quota.remaining, quota.limit) else ""
