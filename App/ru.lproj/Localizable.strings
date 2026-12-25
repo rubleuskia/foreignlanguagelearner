@@ -1267,3 +1267,16 @@
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Прежнюю незавершённую тренировку нельзя продолжить: её фраз нет или они на разных языках. Сохранённые уровни изучения не изменились.";
 "The unfinished round was unreadable. Your saved learning levels are unchanged." = "Незавершённую тренировку не удалось прочитать. Сохранённые уровни изучения не изменились.";
 "The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged." = "Незавершённую тренировку нельзя продолжить: её фразы изменились. Сохранённые уровни изучения не изменились.";
+
+"Read and listen in a foreign language" = "Читайте и слушайте на иностранном языке";
+"Sign in to open the whole catalog and translations with context." = "Войдите, чтобы открыть весь каталог и переводы с учётом контекста.";
+"Continue as a guest" = "Продолжить как гость";
+"Some features are not available to a guest. You can sign in later in Settings." = "Гостю доступны не все функции. Войти можно и позже, в настройках.";
+"Start with Alice in Wonderland: open the catalog, add Alicja w Krainie Czarów and we will show you every button while you read." = "Начните с «Алисы в Стране чудес»: откройте каталог, добавьте Alicja w Krainie Czarów, и мы покажем все кнопки прямо во время чтения.";
+"Open the catalog" = "Открыть каталог";
+"Start here" = "Начните отсюда";
+"Show tutorial" = "Показать обучение";
+"Tutorial skipped" = "Обучение пропущено";
+"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book." = "Чтобы пройти его снова, нажмите «Сбросить подсказки» в разделе «Настройки» → «Помощь и обучение» или «Показать обучение» в меню ⋮ открытой книги.";
+"Turn on cloud analysis to use contextual translation." = "Чтобы пользоваться переводом с контекстом, включите облачный анализ.";
+"Sign in to your account to use contextual translation." = "Чтобы пользоваться переводом с контекстом, войдите в аккаунт.";

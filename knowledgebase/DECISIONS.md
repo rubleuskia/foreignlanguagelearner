@@ -30,6 +30,8 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-25 — [The first launch offers sign-in and the guest](decisions/2026-12-25-the-first-launch-offers-sign-in-and-the-guest.md)
+- 2026-12-25 — [The catalog is the only place to get books on iOS](decisions/2026-12-25-the-catalog-is-the-only-place-to-get-books-on-ios.md)
 - 2026-12-25 — [The first-run book is Alicja w Krainie Czarów](decisions/2026-12-25-the-first-run-book-is-alicja-w-krainie-czarow.md)
 - 2026-12-25 — [Catalog books the local run could not align stay out of the library for now](decisions/2026-12-25-catalog-books-the-local-run-could-not-align-stay-out-of-the-library.md)
 - 2026-12-25 — [The files of a profile are touched only after its stores are closed](decisions/2026-12-25-the-files-of-a-profile-are-touched-only-after-its-stores-are-closed.md)

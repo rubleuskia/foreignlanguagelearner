@@ -247,6 +247,7 @@
     <string name="contextual_translations">Contextual translations</string>
     <string name="contextual_translations_this_month">Contextual translations this month</string>
     <string name="continue_">Continue</string>
+    <string name="continue_as_a_guest">Continue as a guest</string>
     <string name="continue_from_your_saved_place">Continue from your saved place</string>
     <string name="continue_learning">Continue learning</string>
     <string name="continue_reading">Continue reading</string>
@@ -667,6 +668,7 @@
     <string name="open_full_text_to_read_the_book_without_synchronized_timing">Open Full text to read the book without synchronized timing.</string>
     <string name="open_on_youtube">Open on YouTube</string>
     <string name="open_the_book">Open the book</string>
+    <string name="open_the_catalog">Open the catalog</string>
     <string name="open_the_library">Open the library</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Open the list of chapters to jump to another one. Finished chapters are marked.</string>
     <string name="opens_on_the_exam_website">Opens on the exam website.</string>
@@ -768,6 +770,7 @@
     <string name="read_95f0f501">Read: %1$s</string>
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Read a text, listen to audio, or bring an entire audiobook. Add missing files later.</string>
     <string name="read_along_with_audio">Read along with audio</string>
+    <string name="read_and_listen_in_a_foreign_language">Read and listen in a foreign language</string>
     <string name="read_and_listen_independently_add_synchronization_from_the">Read and listen independently. Add synchronization from the ⋮ menu to follow the recording.</string>
     <string name="read_by">Read by: %1$s</string>
     <string name="read_words_d">Read words: %1$d</string>
@@ -885,6 +888,7 @@
     <string name="show_or_hide_a_detailed_explanation_and_example_sentences">Show or hide a detailed explanation and example sentences</string>
     <string name="show_the_whole_passage">Show the whole passage</string>
     <string name="show_tips">Show tips</string>
+    <string name="show_tutorial">Show tutorial</string>
     <string name="show_whole_track">Show whole track</string>
     <string name="showing_the_10_most_recent_phrases">Showing the 10 most recent phrases</string>
     <string name="sign_in">Sign in</string>
@@ -893,10 +897,12 @@
     <string name="sign_in_is_temporarily_unavailable_please_try_again">Sign-in is temporarily unavailable. Please try again.</string>
     <string name="sign_in_returned_an_unexpected_response_try_again">Sign-in returned an unexpected response. Try again.</string>
     <string name="sign_in_to_add_books_free_books_are_counted_per_account">Sign in to add books. Free books are counted per account.</string>
+    <string name="sign_in_to_open_the_whole_catalog_and_translations_with">Sign in to open the whole catalog and translations with context.</string>
     <string name="sign_in_to_send_feedback_the_answer_comes_to_your_account">Sign in to send feedback: the answer comes to your account.</string>
     <string name="sign_in_to_your_account_in_settings">Sign in to your account in Settings.</string>
     <string name="sign_in_to_your_account_in_settings_to_open_the_whole">Sign in to your account in Settings to open the whole catalog: 3 books are free.</string>
     <string name="sign_in_to_your_account_in_settings_to_use_contextual">Sign in to your account in Settings to use contextual translation.</string>
+    <string name="sign_in_to_your_account_to_use_contextual_translation">Sign in to your account to use contextual translation.</string>
     <string name="sign_in_to_your_cloud_library_in_settings_then_refresh_the">Sign in to your cloud library in Settings, then refresh the exam catalog.</string>
     <string name="sign_in_with_apple">Sign in with Apple</string>
     <string name="sign_in_with_google">Sign in with Google</string>
@@ -908,6 +914,7 @@
     <string name="skipped_d">Skipped: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Slow the narration down while you learn, or speed it up later.</string>
     <string name="smaller_text">Smaller text</string>
+    <string name="some_features_are_not_available_to_a_guest_you_can_sign_in">Some features are not available to a guest. You can sign in later in Settings.</string>
     <string name="something_else">Something else</string>
     <string name="something_went_wrong_please_try_again">Something went wrong. Please try again. (%1$s)</string>
     <string name="source">Source</string>
@@ -927,6 +934,7 @@
     <string name="start_another_book_7c13dbf6">Start another book?</string>
     <string name="start_another_book_afdc9696">Start another book</string>
     <string name="start_d">Start · %1$d</string>
+    <string name="start_here">Start here</string>
     <string name="start_here_a_guided_tour_of_every_button">Start here: a guided tour of every button</string>
     <string name="start_learning">Start learning</string>
     <string name="start_learning_again">Start learning again</string>
@@ -935,6 +943,7 @@
     <string name="start_round">Start round</string>
     <string name="start_s">Start: %1$s s</string>
     <string name="start_s_end_s">Start: %1$s s · End: %2$s s</string>
+    <string name="start_with_alice_in_wonderland_open_the_catalog_add_alicja">Start with Alice in Wonderland: open the catalog, add Alicja w Krainie Czarów and we will show you every button while you read.</string>
     <string name="start_with_alice_in_wonderland_open_the_library_download">Start with Alice in Wonderland: open the library, download Alicja w Krainie Czarów and we will show you every button while you read.</string>
     <string name="start_with_any_book">Start with any book</string>
     <string name="start_with_text_or_audio_add_missing_files_to_the_same_book">Start with text or audio. Add missing files to the same book later from its ⋮ menu.</string>
@@ -1081,6 +1090,7 @@
     <string name="title">Title</string>
     <string name="to_repeat">to repeat</string>
     <string name="to_repeat_d">To repeat %1$d</string>
+    <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book.</string>
     <string name="today">Today</string>
     <string name="token_saved_in_keychain">Token saved in Keychain</string>
     <string name="too_many_language_training_checkpoints">Too many language training checkpoints.</string>
@@ -1130,6 +1140,8 @@
     <string name="translations_only">Translations only</string>
     <string name="try_again">Try again</string>
     <string name="try_another_search">Try another search.</string>
+    <string name="turn_on_cloud_analysis_to_use_contextual_translation">Turn on cloud analysis to use contextual translation.</string>
+    <string name="tutorial_skipped">Tutorial skipped</string>
     <string name="two_columns">Two columns</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT or EPUB · MP3, M4A, WAV or audio ZIP · 100 MB maximum prepared ZIP</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Type the translation yourself on the phrase page. The phrase then joins practice at once.</string>

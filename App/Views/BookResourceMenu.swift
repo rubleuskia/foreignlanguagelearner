@@ -6,6 +6,8 @@ struct BookResourceMenu: View {
     var onUpdatePhraseAudio: (() -> Void)? = nil
     var isUpdatingPhraseAudio = false
     var showsReadingControls = true
+    /// Only a reader has the controls that the tutorial points at.
+    var showTutorial: (() -> Void)? = nil
     @AppStorage("reader.highlight-new-words") private var highlightsNewWords = true
     @AppStorage("reader.text-layout") private var textLayout = ReaderTextLayout.pages.rawValue
     @State private var action: BookResourceAction?
@@ -57,6 +59,11 @@ struct BookResourceMenu: View {
                     .accessibilityIdentifier("reader.update-phrase-audio")
             }
             Button("Book files", systemImage: "folder") { showingFiles = true }
+            if let showTutorial {
+                Divider()
+                Button("Show tutorial", systemImage: "lightbulb", action: showTutorial)
+                    .accessibilityIdentifier("reader.show-tutorial")
+            }
         } title: {
             Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(minWidth: 44, minHeight: 44)
         }

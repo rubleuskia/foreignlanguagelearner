@@ -62,7 +62,7 @@ struct BookReaderView: View {
                     .font(.caption).foregroundStyle(Theme.textSecondary).padding(.horizontal, 24).padding(.vertical, 8)
             }
             transcriptContent
-                .tourStep(.text, attachment: .point(UnitPoint(x: 0.5, y: 0.12)))
+                .tourSteps(item.hasText ? [.text] : [], attachment: .point(UnitPoint(x: 0.5, y: 0.12)))
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { readerWidth = $0 }
         .background(Theme.background)
@@ -88,17 +88,13 @@ struct BookReaderView: View {
                     ReadingActionsMenu(item: item, chapterScope: activeTrack.map { .track($0.id) })
                     BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() },
                         onUpdatePhraseAudio: { choosingWordTimings = true },
-                        isUpdatingPhraseAudio: updatingWordTimings, showsReadingControls: false)
+                        isUpdatingPhraseAudio: updatingWordTimings, showsReadingControls: false,
+                        showTutorial: { selection.clear(); tour.restart() })
                 }
                 .tourSteps([.display, .complete, .resources])
             }
         }
-        .environment(tour)
-        .onChange(of: selection.selection != nil) { _, selected in
-            // The selection stage follows the reader stage: first tap a word, then learn the dock.
-            if selected, isTutorialBook, tour.isCompleted(.reader) { tour.start(.selection) }
-            if !selected, tour.stage == .selection { tour.cancel() }
-        }
+        .guidedTour(tour, selection: selection, startsByItself: isTutorialBook)
         .fileImporter(isPresented: $choosingWordTimings, allowedContentTypes: [.zip]) { result in
             switch result {
             case .success(let url): updateWordTimings(from: url)
@@ -114,7 +110,6 @@ struct BookReaderView: View {
             following = initial?.readingCharacterOffset == nil
             playback.open(item: item)
             playback.didFinishTrack = { id in completeTrack(id) }
-            if isTutorialBook { tour.start(.reader) }
         }
         .task { reportsSync = await AccountModel.shared.isOperator() }
         .task(id: transcriptTrack) { await loadTrackTranscript() }
@@ -137,7 +132,7 @@ struct BookReaderView: View {
             if !value { savePosition() }
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { savePosition() } }
-        .onDisappear { savePosition(); playback.close(); autoTranslation.close(); tour.cancel() }
+        .onDisappear { savePosition(); playback.close(); autoTranslation.close() }
         .sheet(item: $syncReport) { report in
             SyncReportSheet(report: report, onSent: { message = AppLanguage.text("Thank you! The sync report was sent for review.") })
         }

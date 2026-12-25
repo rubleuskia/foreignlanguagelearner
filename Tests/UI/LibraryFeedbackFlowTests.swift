@@ -103,28 +103,31 @@ final class LibraryFeedbackFlowTests: XCTestCase {
 
     // MARK: - Downloads (R4-IOS1-02, R4-IOS1-04)
 
+    @MainActor private func openAliceInTheCatalog(_ app: XCUIApplication, tab: String) {
+        // The iPad has no tab bar element: its tabs are buttons at the top.
+        if UIDevice.current.userInterfaceIdiom == .pad { app.buttons[tab].firstMatch.tap() } else { app.selectTab(tab) }
+        let book = app.buttons["catalog.book.carroll-alicja-w-krainie-czarow"]
+        XCTAssertTrue(book.waitForExistence(timeout: 10))
+        book.tap()
+        XCTAssertTrue(app.buttons["catalog.add"].waitForExistence(timeout: 5) || app.buttons["Cancel"].exists)
+    }
+
     @MainActor func testADownloadGoesOnWhileAnotherTabOrScreenIsOpen() {
         let app = launch("--builtin-library-fixture", "--endless-download-fixture", "--progressive-books-fixture")
-        let download = app.buttons["builtin.download.carroll-alicja-w-krainie-czarow"]
+        let download = app.buttons["catalog.add"]
         let progress = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Downloading and verifying…'")).firstMatch
-        app.buttons["library.builtin"].tap()
-        XCTAssertTrue(download.waitForExistence(timeout: 10))
-        for _ in 0..<4 where !download.isHittable { app.swipeUp() }
+        openAliceInTheCatalog(app, tab: "Catalog")
         download.tap()
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
-        // The iPad has no tab bar element: its tabs are buttons at the top.
-        for tab in ["Dictionary", "Library"] {
+        for tab in ["Dictionary", "Catalog"] {
             if UIDevice.current.userInterfaceIdiom == .pad { app.buttons[tab].firstMatch.tap() } else { app.selectTab(tab) }
         }
         XCTAssertTrue(progress.waitForExistence(timeout: 5), "Another tab stopped the download")
         XCTAssertFalse(download.exists)
         app.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["library.builtin"].waitForExistence(timeout: 5))
-        app.buttons["library.builtin"].tap()
-        XCTAssertTrue(app.staticTexts["Lewis Carroll"].waitForExistence(timeout: 10))
-        for _ in 0..<4 where !progress.exists { app.swipeUp() }
+        openAliceInTheCatalog(app, tab: "Catalog")
         capture(app, "Download — after another tab and another screen")
-        XCTAssertTrue(progress.exists, "Leaving the screen stopped the download")
+        XCTAssertTrue(progress.waitForExistence(timeout: 5), "Leaving the screen stopped the download")
         // The learner can still stop it.
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(download.waitForExistence(timeout: 5))
@@ -132,11 +135,8 @@ final class LibraryFeedbackFlowTests: XCTestCase {
 
     @MainActor func testANetworkErrorOfADownloadIsInTheInterfaceLanguage() {
         let app = launch("--builtin-library-fixture", "--offline-download-fixture", "--test-russian-ui", "--reset-interface-language")
-        app.buttons["library.builtin"].tap()
-        let download = app.buttons["builtin.download.carroll-alicja-w-krainie-czarow"]
-        XCTAssertTrue(download.waitForExistence(timeout: 10))
-        for _ in 0..<4 where !download.isHittable { app.swipeUp() }
-        download.tap()
+        openAliceInTheCatalog(app, tab: "Каталог")
+        app.buttons["catalog.add"].tap()
         assertInSight(app, message: "Нет подключения к сети.", "download without a network")
     }
 
@@ -352,7 +352,7 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         let names = ["pl": ["Biblioteka", "Katalog", "Słownik", "Aktywność"], "ru": ["Библиотека", "Каталог", "Словарь", "Активность"],
                      "en": ["Library", "Catalog", "Dictionary", "Activity"]]
-        let opened = ["pl": "Wbudowana biblioteka", "ru": "Встроенная библиотека", "en": "Built-in library"]
+        let opened = ["pl": "Ustawienia", "ru": "Настройки", "en": "Settings"]
         for (language, tabs) in names.sorted(by: { $0.key < $1.key }) {
             for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
                 XCUIDevice.shared.orientation = orientation
@@ -363,14 +363,14 @@ final class LibraryFeedbackFlowTests: XCTestCase {
                 for (name, frame) in zip(tabs, tabFrames) {
                     XCTAssertTrue(!frame.isNull && app.frame.contains(frame), "\(note): the tab \(name) is not in sight")
                 }
-                for button in ["library.builtin", "library.backup", "library.settings", "library.add-menu"] {
+                for button in ["library.backup", "library.settings", "library.add-menu"] {
                     let frame = app.buttons[button].firstMatch.frame
                     for (name, tab) in zip(tabs, tabFrames) {
                         XCTAssertFalse(frame.intersects(tab), "\(note): the tab \(name) at \(tab) covers \(button) at \(frame)")
                     }
                 }
                 // The middle of the button opens its screen, not a tab.
-                app.buttons["library.builtin"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                app.buttons["library.settings"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 XCTAssertTrue(app.navigationBars[opened[language]!].waitForExistence(timeout: 5), "\(note): the button opened something else")
                 app.terminate()
             }

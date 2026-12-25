@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One highlighted control of the first-run tour. Steps are shown as native popovers anchored to the control itself,
+/// One highlighted control of the tutorial. Steps are shown as native popovers anchored to the control itself,
 /// so toolbar menus, the player and the selection dock are pointed at directly.
 enum TourStep: String, CaseIterable {
     // Reader stage: the player, the toolbar, then the text.
@@ -68,12 +68,16 @@ enum TourStep: String, CaseIterable {
         var key: String { "onboarding.tour.\(rawValue).v1" }
     }
 
-    /// The free built-in book the empty library leads to. The tour runs on it only.
+    /// The free book the empty library leads to. The tour starts by itself only in it; "Show tutorial" runs it in any book.
     static let bookID = "carroll-alicja-w-krainie-czarow"
     private static let stepDelay = Duration.milliseconds(700)
 
     private(set) var current: TourStep?
     private(set) var stage: Stage?
+    /// Asked for from the reader's menu: it runs in any book, whatever was completed, skipped or turned off before.
+    private(set) var isRequested = false
+    /// Skipping says where the tutorial can be found again.
+    var showsSkipNote = false
     private var present: Set<TourStep> = []
     private var advancing: Task<Void, Never>?
     private let defaults: UserDefaults
@@ -101,9 +105,17 @@ enum TourStep: String, CaseIterable {
     }
 
     func start(_ stage: Stage) {
-        guard self.stage == nil, isAllowed, !isCompleted(stage) else { return }
+        guard self.stage == nil, isRequested || isAllowed, !isCompleted(stage) else { return }
         self.stage = stage
         show(after: nil, delay: Self.stepDelay)
+    }
+
+    /// "Show tutorial": both stages from the beginning.
+    func restart() {
+        cancel()
+        for stage in Stage.allCases { defaults.removeObject(forKey: stage.key) }
+        isRequested = true
+        start(.reader)
     }
 
     var position: (index: Int, count: Int)? {
@@ -128,6 +140,13 @@ enum TourStep: String, CaseIterable {
     func skipAll() {
         defaults.set(true, forKey: OnboardingPreferences.skippedKey)
         finish()
+        isRequested = false
+        advancing = Task { [weak self] in
+            // The popover closes first: UIKit refuses an alert over it.
+            try? await Task.sleep(for: Self.stepDelay)
+            guard !Task.isCancelled else { return }
+            self?.showsSkipNote = true
+        }
     }
 
     func cancel() {
@@ -179,7 +198,7 @@ enum TourStep: String, CaseIterable {
             if stage == .reader {
                 defaults.set(true, forKey: OnboardingStep.reading.key)
                 defaults.set(true, forKey: OnboardingStep.synchronization.key)
-            }
+            } else { isRequested = false }
         }
         cancel()
     }
@@ -247,7 +266,30 @@ private struct TourAnchor: ViewModifier {
     }
 }
 
+/// What every reader shares: the tour's stages follow the selection, and end with the screen.
+private struct GuidedTourHost: ViewModifier {
+    @Bindable var tour: GuidedTour
+    let selection: ReaderSelectionModel
+    let startsByItself: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .environment(tour)
+            .onChange(of: selection.selection != nil) { _, selected in
+                // The selection stage follows the reader stage: first tap a word, then learn the dock.
+                if selected, startsByItself || tour.isRequested, tour.isCompleted(.reader) { tour.start(.selection) }
+                if !selected, tour.stage == .selection { tour.cancel() }
+            }
+            .onAppear { if startsByItself { tour.start(.reader) } }
+            .onDisappear { tour.cancel() }
+            .tutorialSkipNote(isPresented: $tour.showsSkipNote)
+    }
+}
+
 extension View {
+    func guidedTour(_ tour: GuidedTour, selection: ReaderSelectionModel, startsByItself: Bool = false) -> some View {
+        modifier(GuidedTourHost(tour: tour, selection: selection, startsByItself: startsByItself))
+    }
     /// Marks this control as a step of the first-run tour, when a tour is in the environment.
     /// `attachment` places the popover: a control that fills the screen anchors it to a point near its top, so the
     /// popover opens below that point instead of being squeezed against the bottom edge.
@@ -255,5 +297,7 @@ extension View {
         modifier(TourAnchor(steps: [step], attachment: attachment))
     }
     /// Several steps on one anchor, shown in one popover whose content changes.
-    func tourSteps(_ steps: [TourStep]) -> some View { modifier(TourAnchor(steps: steps)) }
+    func tourSteps(_ steps: [TourStep], attachment: PopoverAttachmentAnchor = .rect(.bounds)) -> some View {
+        modifier(TourAnchor(steps: steps, attachment: attachment))
+    }
 }

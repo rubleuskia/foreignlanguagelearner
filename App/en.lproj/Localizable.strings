@@ -567,3 +567,17 @@
 "The file could not be read. Choose it again." = "The file could not be read. Choose it again.";
 "The recording could not be played. Add its file again or download the book again." = "The recording could not be played. Add its file again or download the book again.";
 "Something went wrong. Please try again. (%@)" = "Something went wrong. Please try again. (%@)";
+
+"Read and listen in a foreign language" = "Read and listen in a foreign language";
+"Sign in to open the whole catalog and translations with context." = "Sign in to open the whole catalog and translations with context.";
+"Continue as a guest" = "Continue as a guest";
+"Some features are not available to a guest. You can sign in later in Settings." = "Some features are not available to a guest. You can sign in later in Settings.";
+"Start with Alice in Wonderland: open the catalog, add Alicja w Krainie Czarów and we will show you every button while you read." = "Start with Alice in Wonderland: open the catalog, add Alicja w Krainie Czarów and we will show you every button while you read.";
+"Open the catalog" = "Open the catalog";
+"Start here" = "Start here";
+"Start listening" = "Start listening";
+"Show tutorial" = "Show tutorial";
+"Tutorial skipped" = "Tutorial skipped";
+"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book." = "To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book.";
+"Turn on cloud analysis to use contextual translation." = "Turn on cloud analysis to use contextual translation.";
+"Sign in to your account to use contextual translation." = "Sign in to your account to use contextual translation.";

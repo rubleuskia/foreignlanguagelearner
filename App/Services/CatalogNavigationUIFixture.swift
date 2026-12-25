@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import SwiftData
 
 @MainActor enum CatalogNavigationUIFixture {
     static var enabled: Bool {
@@ -29,6 +30,23 @@ import Foundation
             guard let value = pending[id] else { continue }
             pending[id] = .init(book: value.book, job: job(value.book, review: value.job.status == "succeeded"))
         }
+    }
+}
+
+/// `--builtin-library-fixture`: the free books of a guest without the network, and "Lalka" is in the library when it has a book.
+@MainActor enum BuiltinLibraryUIFixture {
+    static var enabled: Bool { LaunchArguments.contains("--uitesting") && LaunchArguments.contains("--builtin-library-fixture") }
+    static let books: [LibraryBook] = [
+        .init(id: "lalka", title: "Lalka", language: "pl", bytes: 600_000_000, sha256: "fixture"),
+        .init(id: "robinson-crusoe", title: "Robinson Crusoe", language: "pl", bytes: 60_000_000, sha256: "fixture"),
+        .init(id: GuidedTour.bookID, title: "Alicja w Krainie Czarów", language: "pl", bytes: 70_000_000, sha256: "fixture")]
+
+    static func seed(context: ModelContext) throws {
+        guard enabled else { return }
+        let items = try context.fetch(FetchDescriptor<LearningItem>())
+        guard !items.contains(where: { $0.builtinLibraryID == "lalka" }), let item = items.first else { return }
+        item.builtinLibraryID = "lalka"
+        try context.save()
     }
 }
 #endif

@@ -10,6 +10,12 @@ enum ContextAnalysisSettings {
         defaults.bool(forKey: cloudAnalysisEnabledKey)
     }
 
+    /// Without the consent nothing is sent. The first step that is missing is named: a guest has no switch to turn on yet.
+    static func requireCloudAnalysis() async throws {
+        guard !isCloudAnalysisEnabled() else { return }
+        throw await AccountModel.shared.hasCatalogAccess() ? ContextAnalysisError.missingConfiguration : .unauthorized
+    }
+
     static func setCloudAnalysisEnabled(_ enabled: Bool, in defaults: UserDefaults = .standard) {
         defaults.set(enabled, forKey: cloudAnalysisEnabledKey)
     }

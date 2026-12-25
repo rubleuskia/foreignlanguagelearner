@@ -125,6 +125,13 @@ extension Error {
     }
     func reload(force: Bool = true) async {
         guard !loading else { return }
+        #if DEBUG
+        if BuiltinLibraryUIFixture.enabled {
+            // Neither read from the cache nor saved to it: the next launch on this simulator would show the fixture.
+            snapshot.ready = BuiltinLibraryUIFixture.books; display()
+            return
+        }
+        #endif
         loading = true; error = nil; legacyError = nil
         defer { loading = false }
         hasCatalogAccess = await catalogAccess()

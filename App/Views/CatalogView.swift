@@ -37,13 +37,18 @@ struct CatalogView: View {
     @State private var model = CatalogModel.shared
     @State private var search = ""
     @State private var genre: String?
-    @State private var addingOwnBook = false
-    @State private var openingReader: LearningItem?
+    @Environment(\.modelContext) private var context
+    @Query private var items: [LearningItem]
+    /// The book of the guided tour is marked and comes first until it is in the library: the empty library sends here for it.
+    private var startBookID: String? {
+        BuiltinLibraryIdentity.existing(bookID: GuidedTour.bookID, items: items) == nil ? GuidedTour.bookID : nil
+    }
     private var query: SearchQuery { SearchQuery(search) }
     private var filtered: [CatalogBook] {
-        (query.isEmpty ? model.shelfBooks : model.books).filter { book in
+        let found = (query.isEmpty ? model.shelfBooks : model.books).filter { book in
             query.matches("\(book.title) \(book.author)") && (genre == nil || book.shelves.contains(genre!))
         }
+        return found.filter { $0.id == startBookID } + found.filter { $0.id != startBookID }
     }
     var body: some View {
         ScrollView {
@@ -69,18 +74,15 @@ struct CatalogView: View {
                         Text("Free books").font(.title2.bold())
                         Text("Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                        CatalogGrid(books: filtered)
+                        CatalogGrid(books: filtered, startBookID: startBookID)
                         Text("Sign in to your account in Settings to open the whole catalog: 3 books are free.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
                             .accessibilityIdentifier("catalog.sign-in-hint")
-                        Button("Add your own book", systemImage: "plus") { addingOwnBook = true }
-                            .nativeSecondaryAction()
-                            .accessibilityIdentifier("catalog.add-own-book")
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("catalog.free-shelf")
                 } else if !query.isEmpty {
-                    CatalogGrid(books: filtered)
+                    CatalogGrid(books: filtered, startBookID: startBookID)
                 } else {
                     ForEach(Self.shelves, id: \.0) { shelf in
                         let books = filtered.filter { $0.shelves.contains(shelf.0) }
@@ -92,7 +94,7 @@ struct CatalogView: View {
                                 ScrollView(.horizontal) {
                                     LazyHStack(alignment: .top, spacing: 16) {
                                         ForEach(Array(books.prefix(20))) { book in
-                                            NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book).frame(width: 148) }.buttonStyle(.plain)
+                                            NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book, isStart: book.id == startBookID).frame(width: 148) }.buttonStyle(.plain)
                                         }
                                     }
                                 }.scrollIndicators(.hidden)
@@ -110,13 +112,13 @@ struct CatalogView: View {
         .interfaceTitle("Catalog")
         .searchable(text: $search, prompt: "Search by title or author")
         .autocorrectionDisabled()
-        .sheet(isPresented: $addingOwnBook) {
-            BookImportView().environment(\.openImportedBook) { addingOwnBook = false; openingReader = $0 }
-        }
-        .navigationDestination(item: $openingReader) { BookReadingView(item: $0) }
         .toolbar { Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.reload() } }.disabled(model.loading) }
         .refreshable { await model.reload() }
         .task { await model.reload(force: false) }
+        // A free book the learner once imported from its files is the same book: the catalog opens it instead of offering it.
+        .task(id: model.books.compactMap(\.prepared?.id)) {
+            try? await BuiltinLibraryIdentity.reconcile(books: model.books.compactMap(\.prepared), items: items, context: context)
+        }
     }
     private func chip(_ title: String, id: String?) -> some View {
         Button(AppLanguage.text(title)) { genre = id }
@@ -126,6 +128,7 @@ struct CatalogView: View {
 
 struct CatalogCard: View {
     let book: CatalogBook
+    var isStart = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Group {
@@ -133,6 +136,9 @@ struct CatalogCard: View {
                     AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { placeholder }
                 } else { BookCoverImage(bundledName: book.prepared?.metadata.coverName ?? "cover-books") }
             }.frame(height: 188).frame(maxWidth: .infinity).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
+            if isStart {
+                Label("Start here", systemImage: "sparkles").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+            }
             Text(book.title).font(.headline).lineLimit(2)
             Text(book.author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             if !book.duration.isEmpty { Text(book.duration).font(.caption).foregroundStyle(.secondary) }
@@ -143,9 +149,13 @@ struct CatalogCard: View {
 
 struct CatalogGrid: View {
     let books: [CatalogBook]
+    var startBookID: String? = nil
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .top)], alignment: .leading, spacing: 24) {
-            ForEach(books) { book in NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book) }.buttonStyle(.plain) }
+            ForEach(books) { book in
+                NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book, isStart: book.id == startBookID) }
+                    .buttonStyle(.plain).accessibilityIdentifier("catalog.book.\(book.id)")
+            }
         }
     }
 }
@@ -171,15 +181,28 @@ struct CatalogDetailView: View {
             VStack(alignment: .leading, spacing: 20) {
                 CatalogCard(book: book).frame(width: 210).frame(maxWidth: .infinity)
                 if let parent = book.parentTitle { Text(AppLanguage.format("Part of: %@", parent)).foregroundStyle(.secondary) }
-                Text(book.genres.joined(separator: " · ")).foregroundStyle(.secondary)
-                Text(AppLanguage.format("%d chapters", book.chapterCount))
+                if !book.genres.isEmpty { Text(book.genres.joined(separator: " · ")).foregroundStyle(.secondary) }
+                if !facts.isEmpty { Text(facts) }
+                if existing == nil, book.id == GuidedTour.bookID {
+                    Label("Start here: a guided tour of every button", systemImage: "sparkles")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                        .accessibilityIdentifier("catalog.featured")
+                }
                 if let existing {
-                    NavigationLink { BookDetailView(item: existing) } label: { Label("Open book", systemImage: "book") }
+                    NavigationLink { BookDetailView(item: existing) } label: {
+                        actionLabel("Open book", systemImage: "book")
+                    }
+                    .nativePrimaryAction().accessibilityIdentifier("catalog.open")
                     if let pending = model.pending[book.id], pending.job.status == "succeeded_with_review" {
                         Text("Listen to the result and review uncertain word timings.").font(.footnote)
                     }
-                } else if model.downloads[book.id] != nil {
-                    ProgressView("Downloading and verifying…")
+                } else if let stage = model.downloads[book.id] {
+                    ProgressView(AppLanguage.text(stage == .downloading ? "Downloading and verifying…" : "Adding to library…"))
+                        .frame(maxWidth: .infinity)
+                    if stage == .downloading {
+                        Button("Cancel", role: .cancel) { model.cancelDownload(book.id) }
+                            .nativeSecondaryAction().frame(maxWidth: .infinity)
+                    }
                 } else if let pending = model.pending[book.id] {
                     Text(pending.job.statusText).accessibilityIdentifier("catalog.status")
                     ProgressView(value: Double(pending.job.progress), total: 100)
@@ -189,12 +212,20 @@ struct CatalogDetailView: View {
                     if let code = pending.job.error_code, !code.isEmpty { Text(CloudAlignmentService.message(for: code, catalog: true)).foregroundStyle(.red) }
                     if pending.job.succeeded {
                         if pending.job.status == "succeeded_with_review" { Text("Listen to the result and review uncertain word timings.").font(.footnote) }
-                        Button("Download and import book") { Task { await model.download(book, context: context) } }.buttonStyle(.borderedProminent)
+                        Button { download() } label: { actionLabel("Download and import book", systemImage: "arrow.down.circle") }
+                            .nativePrimaryAction()
                     } else if pending.job.terminal { startButton }
                 } else if book.prepared != nil {
-                    Button("Add to library") { Task { await model.download(book, context: context) } }.buttonStyle(.borderedProminent)
+                    Button { download() } label: { actionLabel("Add to library", systemImage: "plus") }
+                        .nativePrimaryAction().accessibilityIdentifier("catalog.add")
                 } else { startButton }
                 if let error = model.downloadErrors[book.id] ?? model.error { Text(error).foregroundStyle(.red) }
+                if let biography = book.prepared?.metadata.biography {
+                    RowDisclosure(title: AppLanguage.text("About the author")) {
+                        Text(biography).foregroundStyle(.secondary)
+                        if let url = book.prepared?.metadata.sourceURL { RowLink(title: AppLanguage.text("Source"), url: url) }
+                    }.font(.subheadline)
+                }
                 if book.prepared == nil {
                     Link("Source: Wolne Lektury", destination: book.sourceURL)
                     BookLicenseNote()
@@ -222,8 +253,22 @@ struct CatalogDetailView: View {
         }
     }
     private var startButton: some View {
-        Button("Add to library") { starting = true; Task { await model.start(book); starting = false } }
-            .buttonStyle(.borderedProminent).disabled(starting)
+        Button { starting = true; Task { await model.start(book); starting = false } } label: {
+            actionLabel("Add to library", systemImage: "plus")
+        }
+        .nativePrimaryAction().disabled(starting)
+    }
+    /// The one main action of the page: filled and as wide as the page, like "Continue" on the page of a book.
+    private func actionLabel(_ title: String, systemImage: String) -> some View {
+        Label(AppLanguage.text(title), systemImage: systemImage).frame(maxWidth: .infinity)
+    }
+    private func download() { Task { _ = await model.download(book, context: context) } }
+    /// A prepared book is one file, so its size is known before the download.
+    private var facts: String {
+        var values: [String] = []
+        if book.chapterCount > 0 { values.append(AppLanguage.format("%d chapters", book.chapterCount)) }
+        if let bytes = book.prepared?.bytes { values.append(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) }
+        return values.joined(separator: " · ")
     }
 }
 

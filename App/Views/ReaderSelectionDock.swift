@@ -142,6 +142,7 @@ private struct ReaderSelectionDock: View {
     @State private var preview: SelectionTranslationPreview?
     @State private var quickTranslation: String?
     @State private var inDictionary = false
+    @State private var textHeight: CGFloat?
     @State private var audio: PhraseAudioSource?
     @State private var playback = PlaybackController()
     @State private var openedAudio: PhraseAudioSource.Identity?
@@ -162,20 +163,9 @@ private struct ReaderSelectionDock: View {
                 }
                 .dynamicTypeSize(...Self.largestControl)
             } else { header }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { translationActions; sentenceActions; copyAction }
-                // Two rows: what the selection does, then what its sentence does.
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) { translationActions }
-                    HStack(spacing: 8) { sentenceActions; copyAction }
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) { translationActions }
-                    sentenceActions
-                    copyAction
-                }
-            }
-            .dynamicTypeSize(...Self.largestControl)
+            // A second row of cells would cover the selected line on a phone on its side.
+            EqualColumns(spacing: 8) { actions }
+                .dynamicTypeSize(...(lowScreen ? .xLarge : Self.largestControl))
         }
         .padding(.horizontal, 14)
         .padding(.top, 8)
@@ -207,18 +197,28 @@ private struct ReaderSelectionDock: View {
         }
     }
 
+    /// A long sentence is shown whole: past the limit it scrolls inside the card, so the card leaves the page on the screen.
     private var texts: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        ScrollView {
+            textLines
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { textHeight = $0 }
+        }
+        .frame(height: textHeight.map { min($0, verticalSizeClass == .compact ? 96 : 220) })
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicatorsFlash(onAppear: true)
+    }
+
+    private var textLines: some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(selection.text)
                 .font(.headline)
                 .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
                 .accessibilityIdentifier("reader.selection.text")
             if let quickTranslation {
                 Text(quickTranslation)
-                    .font(.subheadline)
+                    .font(.title3)
                     .foregroundStyle(Theme.readingText)
-                    .lineLimit(2)
                     .accessibilityIdentifier("reader.selection.translation")
             } else {
                 Text("Tap a neighbouring word or drag a handle to extend.")
@@ -228,9 +228,8 @@ private struct ReaderSelectionDock: View {
             }
             if let sentence = selection.sentence?.translation, sentence != quickTranslation {
                 Text(sentence)
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(2)
                     .accessibilityIdentifier("reader.selection.sentence-translation")
             }
         }
@@ -268,56 +267,40 @@ private struct ReaderSelectionDock: View {
         .tourStep(.add)
     }
 
-    @ViewBuilder private var translationActions: some View {
-        Button(action: explain) {
-            Label("Explain", systemImage: "text.magnifyingglass").lineLimit(1)
-        }
-        .nativeSecondaryAction()
-        .disabled(preview == nil)
-        .accessibilityHint(Text("Translate in Context"))
-        .accessibilityIdentifier("reader.selection.explain")
+    /// Which actions there are depends on the phrase: one without a recording has no Listen, one without a sentence no Ask.
+    @ViewBuilder private var actions: some View {
+        Button(action: explain) { Label("Explain", systemImage: "text.magnifyingglass") }
+            .buttonStyle(SelectionActionStyle())
+            .disabled(preview == nil)
+            .accessibilityHint(Text("Translate in Context"))
+            .accessibilityIdentifier("reader.selection.explain")
             .tourStep(.explain)
         if let audio {
             Button { toggleAudio(audio) } label: {
                 Label(AppLanguage.text(playback.isPlaying ? "Pause" : "Listen"),
-                      systemImage: playback.isPlaying ? "pause.fill" : "speaker.wave.2").lineLimit(1)
+                      systemImage: playback.isPlaying ? "pause.fill" : "speaker.wave.2")
             }
-            .nativeSecondaryAction()
+            .buttonStyle(SelectionActionStyle())
             .accessibilityIdentifier("reader.selection.listen")
             .tourStep(.listen)
         }
-    }
-
-    @ViewBuilder private var sentenceActions: some View {
         if let sentence = selection.sentence, sentence.translation != nil {
-            Button { openSentence(sentence) } label: {
-                Label("Sentence", systemImage: "text.quote").lineLimit(1)
-            }
-            .nativeSecondaryAction()
-            .accessibilityLabel(Text("Sentence translation"))
-            .accessibilityIdentifier("reader.selection.sentence")
-            .tourStep(.sentence)
+            Button { openSentence(sentence) } label: { Label("Sentence", systemImage: "text.quote") }
+                .buttonStyle(SelectionActionStyle())
+                .accessibilityLabel(Text("Sentence translation"))
+                .accessibilityIdentifier("reader.selection.sentence")
+                .tourStep(.sentence)
         }
         if let sentence = selection.sentence, sentence.canAsk {
-            Button { ask(sentence) } label: {
-                Label("Ask", systemImage: "questionmark.bubble").lineLimit(1)
-            }
-            .nativeSecondaryAction()
-            .disabled(preview == nil)
-            .accessibilityLabel(Text("Ask about the sentence"))
-            .accessibilityIdentifier("reader.selection.ask")
+            Button { ask(sentence) } label: { Label("Ask", systemImage: "questionmark.bubble") }
+                .buttonStyle(SelectionActionStyle())
+                .disabled(preview == nil)
+                .accessibilityLabel(Text("Ask about the sentence"))
+                .accessibilityIdentifier("reader.selection.ask")
         }
-    }
-
-    private var copyAction: some View {
-        Button {
-            UIPasteboard.general.string = selection.text
-        } label: {
-            Image(systemName: "doc.on.doc").frame(minWidth: 28)
-        }
-        .nativeSecondaryAction()
-        .accessibilityLabel(Text("Copy"))
-        .accessibilityIdentifier("reader.selection.copy")
+        Button { UIPasteboard.general.string = selection.text } label: { Label("Copy", systemImage: "doc.on.doc") }
+            .buttonStyle(SelectionActionStyle())
+            .accessibilityIdentifier("reader.selection.copy")
             .tourStep(.copy)
     }
 
@@ -411,6 +394,74 @@ private struct ReaderSelectionDock: View {
     }
 }
 
+/// The symbol stands over its name, so equal cells hold names of any length.
+private struct SelectionActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(SelectionActionLabel(beside: verticalSizeClass == .compact))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 6).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+            .background(Theme.accent.opacity(configuration.isPressed ? 0.25 : 0.12), in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .opacity(isEnabled ? 1 : 0.4)
+    }
+}
+
+private struct SelectionActionLabel: LabelStyle {
+    /// A phone on its side is low and wide.
+    let beside: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let layout = beside ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 4))
+        layout {
+            configuration.icon.font(.body.weight(.medium)).frame(minHeight: 22)
+            configuration.title.font(.caption.weight(.medium)).lineLimit(1)
+        }
+    }
+}
+
+/// Cells of one size in as few rows as the widest of them allows, and as even as possible: five that do not fit in one row
+/// stand three and two, not four and one.
+struct EqualColumns: Layout {
+    var spacing: CGFloat = 8
+
+    static func columns(count: Int, cellWidth: CGFloat, spacing: CGFloat, width: CGFloat) -> Int {
+        guard count > 1 else { return 1 }
+        let fitting = Int(((width + spacing) / (cellWidth + spacing)).rounded(.down))
+        let rows = (count + min(max(fitting, 1), count) - 1) / min(max(fitting, 1), count)
+        return (count + rows - 1) / rows
+    }
+
+    private func cell(_ subviews: Subviews) -> CGSize {
+        subviews.map { $0.sizeThatFits(.unspecified) }.reduce(.zero) { .init(width: max($0.width, $1.width), height: max($0.height, $1.height)) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let cell = cell(subviews), all = CGFloat(subviews.count)
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? cell.width * all + spacing * (all - 1)
+        let columns = Self.columns(count: subviews.count, cellWidth: cell.width, spacing: spacing, width: width)
+        let rows = CGFloat((subviews.count + columns - 1) / columns)
+        return .init(width: width, height: cell.height * rows + spacing * (rows - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let cell = cell(subviews)
+        let columns = Self.columns(count: subviews.count, cellWidth: cell.width, spacing: spacing, width: bounds.width)
+        let width = (bounds.width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: .init(x: bounds.minX + CGFloat(index % columns) * (width + spacing),
+                                    y: bounds.minY + CGFloat(index / columns) * (cell.height + spacing)),
+                          proposal: .init(width: width, height: cell.height))
+        }
+    }
+}
+
 /// Apple Translation for the dock, used only when the language pair is
 /// already installed, so selecting never triggers a download prompt.
 @MainActor @Observable private final class OnDeviceQuickTranslation {
@@ -458,7 +509,7 @@ private struct ReaderDictionaryToast: View {
                         .foregroundStyle(Theme.textPrimary)
                         .accessibilityIdentifier("reader.toast.title")
                     if needsSetup {
-                        Text("Contextual translation is not set up.")
+                        Text(AppLanguage.text(toast.coordinator?.failureCode?.userMessage ?? ""))
                             .font(.caption)
                             .foregroundStyle(Theme.textSecondary)
                     }

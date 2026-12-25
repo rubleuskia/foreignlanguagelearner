@@ -247,6 +247,7 @@
     <string name="contextual_translations">Tłumaczenia kontekstowe</string>
     <string name="contextual_translations_this_month">Tłumaczenia kontekstowe w tym miesiącu</string>
     <string name="continue_">Kontynuuj</string>
+    <string name="continue_as_a_guest">Kontynuuj jako gość</string>
     <string name="continue_from_your_saved_place">Kontynuuj od zapisanego miejsca</string>
     <string name="continue_learning">Kontynuuj naukę</string>
     <string name="continue_reading">Czytaj dalej</string>
@@ -671,6 +672,7 @@
     <string name="open_full_text_to_read_the_book_without_synchronized_timing">Otwórz pełny tekst, aby czytać bez synchronizacji z audio.</string>
     <string name="open_on_youtube">Otwórz w YouTube</string>
     <string name="open_the_book">Otwórz książkę</string>
+    <string name="open_the_catalog">Otwórz katalog</string>
     <string name="open_the_library">Otwórz bibliotekę</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Otwórz listę rozdziałów, aby przejść do innego. Ukończone rozdziały są oznaczone.</string>
     <string name="opens_on_the_exam_website">Otwiera się na stronie egzaminów.</string>
@@ -772,6 +774,7 @@
     <string name="read_95f0f501">Przeczytano: %1$s</string>
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Dodaj tekst, audio lub cały audiobook. Brakujące pliki możesz dodać później.</string>
     <string name="read_along_with_audio">Czytaj razem z audio</string>
+    <string name="read_and_listen_in_a_foreign_language">Czytaj i słuchaj w obcym języku</string>
     <string name="read_and_listen_independently_add_synchronization_from_the">Czytaj i słuchaj osobno. Aby podążać za nagraniem, dodaj synchronizację z menu ⋮.</string>
     <string name="read_by">Czyta: %1$s</string>
     <string name="read_words_d">Przeczytane słowa: %1$d</string>
@@ -891,6 +894,7 @@
     <string name="show_or_hide_a_detailed_explanation_and_example_sentences">Pokaż lub ukryj szczegółowe objaśnienie i przykładowe zdania</string>
     <string name="show_the_whole_passage">Pokaż cały fragment</string>
     <string name="show_tips">Pokazuj wskazówki</string>
+    <string name="show_tutorial">Pokaż samouczek</string>
     <string name="show_whole_track">Pokaż całą ścieżkę</string>
     <string name="showing_the_10_most_recent_phrases">Wyświetlono 10 ostatnich fraz</string>
     <string name="sign_in">Zaloguj się</string>
@@ -899,10 +903,12 @@
     <string name="sign_in_is_temporarily_unavailable_please_try_again">Logowanie jest chwilowo niedostępne. Spróbuj ponownie.</string>
     <string name="sign_in_returned_an_unexpected_response_try_again">Logowanie zwróciło nieoczekiwaną odpowiedź. Spróbuj ponownie.</string>
     <string name="sign_in_to_add_books_free_books_are_counted_per_account">Zaloguj się, aby dodawać książki. Darmowe książki są liczone dla konta.</string>
+    <string name="sign_in_to_open_the_whole_catalog_and_translations_with">Zaloguj się, aby otworzyć cały katalog i tłumaczenia z kontekstem.</string>
     <string name="sign_in_to_send_feedback_the_answer_comes_to_your_account">Zaloguj się, aby wysłać opinię: odpowiedź trafi na Twoje konto.</string>
     <string name="sign_in_to_your_account_in_settings">Zaloguj się na konto w Ustawieniach.</string>
     <string name="sign_in_to_your_account_in_settings_to_open_the_whole">Zaloguj się na konto w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.</string>
     <string name="sign_in_to_your_account_in_settings_to_use_contextual">Zaloguj się na konto w Ustawieniach, aby korzystać z tłumaczenia kontekstowego.</string>
+    <string name="sign_in_to_your_account_to_use_contextual_translation">Aby korzystać z tłumaczenia kontekstowego, zaloguj się na konto.</string>
     <string name="sign_in_to_your_cloud_library_in_settings_then_refresh_the">Zaloguj się do biblioteki w chmurze w Ustawieniach i odśwież katalog egzaminów.</string>
     <string name="sign_in_with_apple">Zaloguj się przez Apple</string>
     <string name="sign_in_with_google">Zaloguj się przez Google</string>
@@ -914,6 +920,7 @@
     <string name="skipped_d">Pominięte: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Zwolnij nagranie, gdy się uczysz, lub przyspiesz je później.</string>
     <string name="smaller_text">Mniejszy tekst</string>
+    <string name="some_features_are_not_available_to_a_guest_you_can_sign_in">Gość nie ma dostępu do wszystkich funkcji. Możesz zalogować się później w Ustawieniach.</string>
     <string name="something_else">Coś innego</string>
     <string name="something_went_wrong_please_try_again">Coś poszło nie tak. Spróbuj ponownie. (%1$s)</string>
     <string name="source">Źródło</string>
@@ -933,6 +940,7 @@
     <string name="start_another_book_7c13dbf6">Zacząć inną książkę?</string>
     <string name="start_another_book_afdc9696">Zacznij inną książkę</string>
     <string name="start_d">Zacznij · %1$d</string>
+    <string name="start_here">Zacznij tutaj</string>
     <string name="start_here_a_guided_tour_of_every_button">Zacznij tutaj: przewodnik po wszystkich przyciskach</string>
     <string name="start_learning">Rozpocznij naukę</string>
     <string name="start_learning_again">Zacznij naukę od nowa</string>
@@ -941,6 +949,7 @@
     <string name="start_round">Zacznij</string>
     <string name="start_s">Początek: %1$s s</string>
     <string name="start_s_end_s">Początek: %1$s s · Koniec: %2$s s</string>
+    <string name="start_with_alice_in_wonderland_open_the_catalog_add_alicja">Zacznij od „Alicji w Krainie Czarów”: otwórz katalog, dodaj tę książkę, a pokażemy ci wszystkie przyciski podczas czytania.</string>
     <string name="start_with_alice_in_wonderland_open_the_library_download">Zacznij od „Alicji w Krainie Czarów”: otwórz bibliotekę, pobierz tę książkę, a pokażemy ci wszystkie przyciski podczas czytania.</string>
     <string name="start_with_any_book">Zacznij od dowolnej książki</string>
     <string name="start_with_text_or_audio_add_missing_files_to_the_same_book">Zacznij od tekstu lub audio. Brakujące pliki możesz dodać do tej książki później z jej menu ⋮.</string>
@@ -1087,6 +1096,7 @@
     <string name="title">Tytuł</string>
     <string name="to_repeat">do powtórki</string>
     <string name="to_repeat_d">Do powtórki %1$d</string>
+    <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">Aby przejść go ponownie, stuknij „Zresetuj wskazówki” w Ustawienia → Pomoc i samouczek albo „Pokaż samouczek” w menu ⋮ otwartej książki.</string>
     <string name="today">Dzisiaj</string>
     <string name="token_saved_in_keychain">Token zapisany w pęku kluczy</string>
     <string name="too_many_language_training_checkpoints">Kopia zapasowa zawiera zbyt wiele niedokończonych treningów.</string>
@@ -1136,6 +1146,8 @@
     <string name="translations_only">Tylko tłumaczenia</string>
     <string name="try_again">Spróbuj ponownie</string>
     <string name="try_another_search">Spróbuj innego zapytania.</string>
+    <string name="turn_on_cloud_analysis_to_use_contextual_translation">Aby korzystać z tłumaczenia kontekstowego, włącz analizę w chmurze.</string>
+    <string name="tutorial_skipped">Samouczek pominięty</string>
     <string name="two_columns">Dwie kolumny</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio · gotowy ZIP do 100 MB</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Wpisz tłumaczenie samodzielnie na stronie frazy. Fraza od razu trafi do ćwiczeń.</string>

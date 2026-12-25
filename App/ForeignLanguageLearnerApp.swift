@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct ForeignLanguageLearnerApp: App {
     @AppStorage(AppLanguage.key) private var selectedLanguage = AppLanguage.deviceDefault
+    @AppStorage(SignInWelcomeView.shownKey) private var welcomeShown = false
     @State private var account = AccountModel.shared
     private let liveContextAnalysisService = ContextAnalysisService()
     private var contextAnalysisService: any ContextAnalysisServing {
@@ -60,6 +61,10 @@ struct ForeignLanguageLearnerApp: App {
             }
         }
         #endif
+        if LaunchArguments.contains("--uitesting") {
+            // UI tests start in the library, except those of the first screen.
+            UserDefaults.standard.set(!LaunchArguments.contains("--welcome-fixture"), forKey: SignInWelcomeView.shownKey)
+        }
         Theme.applyAppearance()
         if LaunchArguments.contains("--reset-interface-language") {
             UserDefaults.standard.set("ru", forKey: AppLanguage.key)
@@ -68,7 +73,12 @@ struct ForeignLanguageLearnerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            profileContent
+            Group {
+                if account.profile.isGuest && !welcomeShown { SignInWelcomeView { welcomeShown = true } }
+                else { profileContent }
+            }
+                // Signing out later leads to the guest's library, not back to the first screen.
+                .onChange(of: account.profile.isGuest, initial: true) { _, isGuest in if !isGuest { welcomeShown = true } }
                 #if DEBUG
                 .task { await account.openLiveTestSession() }
                 #endif

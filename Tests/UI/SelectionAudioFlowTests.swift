@@ -83,7 +83,7 @@ final class SelectionAudioFlowTests: XCTestCase {
         let toast = app.descendants(matching: .any)["reader.toast"]
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "Add saves at once and confirms with a toast")
         XCTAssertFalse(app.navigationBars["Translate in Context"].exists, "Add does not open the sheet")
-        XCTAssertTrue(app.staticTexts["Contextual translation is not set up."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sign in to your account to use contextual translation."].waitForExistence(timeout: 5))
         XCTAssertEqual(app.alerts.count, 0, "No blocking error")
         XCTAssertTrue(app.buttons["reader.toast.settings"].exists)
         let saved = XCTAttachment(screenshot: app.screenshot())

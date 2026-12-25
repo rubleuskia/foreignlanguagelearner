@@ -77,7 +77,7 @@ actor WordExplanationService: WordExplanationServing {
         let key = try WordExplanationCache.key(for: input)
         try Task.checkCancellation()
         if let cached = await cache.value(for: key) { return cached }
-        guard ContextAnalysisSettings.isCloudAnalysisEnabled() else { throw ContextAnalysisError.missingConfiguration }
+        try await ContextAnalysisSettings.requireCloudAnalysis()
         let result = try await AccountTranslationClient.shared.explain(input)
         try Task.checkCancellation()
         try await cache.store(result, for: key)

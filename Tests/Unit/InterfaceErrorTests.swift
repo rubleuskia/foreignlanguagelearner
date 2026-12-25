@@ -77,7 +77,7 @@ final class InterfaceErrorTests: XCTestCase {
     func testScreensDoNotShowTheTextOfSystemErrors() throws {
         let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "App")
-        let sources = ["ContentView", "Views/LibraryBackupMenu", "Views/BuiltinLibraryView", "Views/BookLibraryViews", "Views/ImportItemView",
+        let sources = ["ContentView", "Views/LibraryBackupMenu", "Views/SignInViews", "Views/BookLibraryViews", "Views/ImportItemView",
             "Views/SyncReportSheet", "Views/BookImportWizard", "Views/CloudAlignmentView", "Views/CatalogView", "Views/ActivityDashboardView",
             "Views/ExportLogsButton", "Services/ActivityTimeRecorder", "Services/AccountModel", "Services/CloudAlignmentModel",
             "Services/CatalogService", "Services/PremiumModel", "Services/FeedbackModel", "Services/ReadingVocabularyStore", "Services/BookManifest",

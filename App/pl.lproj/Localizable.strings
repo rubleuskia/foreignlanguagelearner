@@ -1291,3 +1291,16 @@
 "An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged." = "Nie można wznowić starszego niedokończonego treningu: brakuje jego fraz lub są w różnych językach. Zapisane poziomy nauki się nie zmieniły.";
 "The unfinished round was unreadable. Your saved learning levels are unchanged." = "Nie udało się odczytać niedokończonego treningu. Zapisane poziomy nauki się nie zmieniły.";
 "The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged." = "Nie można wznowić niedokończonego treningu: jego frazy się zmieniły. Zapisane poziomy nauki się nie zmieniły.";
+
+"Read and listen in a foreign language" = "Czytaj i słuchaj w obcym języku";
+"Sign in to open the whole catalog and translations with context." = "Zaloguj się, aby otworzyć cały katalog i tłumaczenia z kontekstem.";
+"Continue as a guest" = "Kontynuuj jako gość";
+"Some features are not available to a guest. You can sign in later in Settings." = "Gość nie ma dostępu do wszystkich funkcji. Możesz zalogować się później w Ustawieniach.";
+"Start with Alice in Wonderland: open the catalog, add Alicja w Krainie Czarów and we will show you every button while you read." = "Zacznij od „Alicji w Krainie Czarów”: otwórz katalog, dodaj tę książkę, a pokażemy ci wszystkie przyciski podczas czytania.";
+"Open the catalog" = "Otwórz katalog";
+"Start here" = "Zacznij tutaj";
+"Show tutorial" = "Pokaż samouczek";
+"Tutorial skipped" = "Samouczek pominięty";
+"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book." = "Aby przejść go ponownie, stuknij „Zresetuj wskazówki” w Ustawienia → Pomoc i samouczek albo „Pokaż samouczek” w menu ⋮ otwartej książki.";
+"Turn on cloud analysis to use contextual translation." = "Aby korzystać z tłumaczenia kontekstowego, włącz analizę w chmurze.";
+"Sign in to your account to use contextual translation." = "Aby korzystać z tłumaczenia kontekstowego, zaloguj się na konto.";

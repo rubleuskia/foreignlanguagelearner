@@ -103,7 +103,8 @@ The normal build has the account backend endpoint and no analytics. Media, saved
 
 ## Accounts and local profiles
 
-Learners can use the app as a guest or sign in with Google or, on iOS, Apple (Settings → Account). Each account has its own
+Learners can use the app as a guest or sign in with Google or, on iOS, Apple. The first launch of the iOS app offers
+both and the guest; later the choice is in Settings → Account. Each account has its own
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
 Signing out shows guest data; account data stays on the device. The account cannot be changed while files are
 uploaded for synchronization or a catalog book is downloaded. Guest data can move into a new account once per
@@ -121,7 +122,7 @@ Local and shared account/anonymous alignment accept the six lowercase source cod
 
 ## Practice navigation
 
-The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Alicja w Krainie Czarów, which runs a guided tour of every reader button. Practice starts from
+The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free Alicja w Krainie Czarów (on iOS in the Catalog tab, on Android in the built-in library), which runs a guided tour of every reader button. On iOS "Show tutorial" in the ⋮ menu of the reader runs the tour in any book. Practice starts from
 the Dictionary's one large "Repeat N phrases" button (round setup and cooldown settings live in the round sheet);
 the standalone listening exercise is hidden from the interface. The level counts under it name the levels.
 

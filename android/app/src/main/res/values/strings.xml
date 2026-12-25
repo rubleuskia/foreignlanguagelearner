@@ -247,6 +247,7 @@
     <string name="contextual_translations">Переводы с контекстом</string>
     <string name="contextual_translations_this_month">Переводы с контекстом в этом месяце</string>
     <string name="continue_">Продолжить</string>
+    <string name="continue_as_a_guest">Продолжить как гость</string>
     <string name="continue_from_your_saved_place">Продолжить с сохранённого места</string>
     <string name="continue_learning">Продолжить обучение</string>
     <string name="continue_reading">Продолжить чтение</string>
@@ -671,6 +672,7 @@
     <string name="open_full_text_to_read_the_book_without_synchronized_timing">Откройте полный текст, чтобы читать без синхронизации с аудио.</string>
     <string name="open_on_youtube">Открыть на YouTube</string>
     <string name="open_the_book">Открыть книгу</string>
+    <string name="open_the_catalog">Открыть каталог</string>
     <string name="open_the_library">Открыть библиотеку</string>
     <string name="open_the_list_of_chapters_to_jump_to_another_one_finished">Откройте список глав, чтобы перейти к другой. Прочитанные главы отмечены.</string>
     <string name="opens_on_the_exam_website">Открывается на сайте экзаменов.</string>
@@ -772,6 +774,7 @@
     <string name="read_95f0f501">Прочитано: %1$s</string>
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Добавьте текст, аудио или целую аудиокнигу. Недостающие файлы можно добавить позже.</string>
     <string name="read_along_with_audio">Читайте вместе с аудио</string>
+    <string name="read_and_listen_in_a_foreign_language">Читайте и слушайте на иностранном языке</string>
     <string name="read_and_listen_independently_add_synchronization_from_the">Читайте и слушайте отдельно. Для следования за записью добавьте синхронизацию через меню ⋮.</string>
     <string name="read_by">Читает: %1$s</string>
     <string name="read_words_d">Прочитано слов: %1$d</string>
@@ -891,6 +894,7 @@
     <string name="show_or_hide_a_detailed_explanation_and_example_sentences">Показать или скрыть подробное пояснение и примеры предложений</string>
     <string name="show_the_whole_passage">Показать весь отрывок</string>
     <string name="show_tips">Показывать подсказки</string>
+    <string name="show_tutorial">Показать обучение</string>
     <string name="show_whole_track">Показать всю дорожку</string>
     <string name="showing_the_10_most_recent_phrases">Показаны 10 последних фраз</string>
     <string name="sign_in">Войти</string>
@@ -899,10 +903,12 @@
     <string name="sign_in_is_temporarily_unavailable_please_try_again">Вход временно недоступен. Попробуйте ещё раз.</string>
     <string name="sign_in_returned_an_unexpected_response_try_again">Вход вернул неожиданный ответ. Попробуйте ещё раз.</string>
     <string name="sign_in_to_add_books_free_books_are_counted_per_account">Войдите в аккаунт, чтобы добавлять книги. Бесплатные книги считаются для каждого аккаунта.</string>
+    <string name="sign_in_to_open_the_whole_catalog_and_translations_with">Войдите, чтобы открыть весь каталог и переводы с учётом контекста.</string>
     <string name="sign_in_to_send_feedback_the_answer_comes_to_your_account">Войдите в аккаунт, чтобы отправить отзыв: ответ придёт в ваш аккаунт.</string>
     <string name="sign_in_to_your_account_in_settings">Войдите в аккаунт в настройках.</string>
     <string name="sign_in_to_your_account_in_settings_to_open_the_whole">Войдите в аккаунт в настройках, чтобы открыть весь каталог: 3 книги бесплатно.</string>
     <string name="sign_in_to_your_account_in_settings_to_use_contextual">Чтобы пользоваться переводом с контекстом, войдите в аккаунт в настройках.</string>
+    <string name="sign_in_to_your_account_to_use_contextual_translation">Чтобы пользоваться переводом с контекстом, войдите в аккаунт.</string>
     <string name="sign_in_to_your_cloud_library_in_settings_then_refresh_the">Войдите в облачную библиотеку в настройках и обновите каталог экзаменов.</string>
     <string name="sign_in_with_apple">Войти с Apple</string>
     <string name="sign_in_with_google">Войти через Google</string>
@@ -914,6 +920,7 @@
     <string name="skipped_d">Пропущено: %1$d</string>
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Замедлите озвучку, пока учитесь, или ускорьте её потом.</string>
     <string name="smaller_text">Уменьшить шрифт</string>
+    <string name="some_features_are_not_available_to_a_guest_you_can_sign_in">Гостю доступны не все функции. Войти можно и позже, в настройках.</string>
     <string name="something_else">Другое</string>
     <string name="something_went_wrong_please_try_again">Что-то пошло не так. Попробуйте ещё раз. (%1$s)</string>
     <string name="source">Источник</string>
@@ -933,6 +940,7 @@
     <string name="start_another_book_7c13dbf6">Начать другую книгу?</string>
     <string name="start_another_book_afdc9696">Начать другую книгу</string>
     <string name="start_d">Начать · %1$d</string>
+    <string name="start_here">Начните отсюда</string>
     <string name="start_here_a_guided_tour_of_every_button">Начните отсюда: тур по всем кнопкам</string>
     <string name="start_learning">Начать обучение</string>
     <string name="start_learning_again">Начать изучение заново</string>
@@ -941,6 +949,7 @@
     <string name="start_round">Начать</string>
     <string name="start_s">Начало: %1$s с</string>
     <string name="start_s_end_s">Начало: %1$s с · Конец: %2$s с</string>
+    <string name="start_with_alice_in_wonderland_open_the_catalog_add_alicja">Начните с «Алисы в Стране чудес»: откройте каталог, добавьте Alicja w Krainie Czarów, и мы покажем все кнопки прямо во время чтения.</string>
     <string name="start_with_alice_in_wonderland_open_the_library_download">Начните с «Алисы в Стране чудес»: откройте библиотеку, скачайте Alicja w Krainie Czarów, и мы покажем все кнопки прямо во время чтения.</string>
     <string name="start_with_any_book">Начните с любой книги</string>
     <string name="start_with_text_or_audio_add_missing_files_to_the_same_book">Начните с текста или аудио. Недостающие файлы можно добавить в эту книгу позже через меню ⋮.</string>
@@ -1087,6 +1096,7 @@
     <string name="title">Название</string>
     <string name="to_repeat">к повтору</string>
     <string name="to_repeat_d">К повтору %1$d</string>
+    <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">Чтобы пройти его снова, нажмите «Сбросить подсказки» в разделе «Настройки» → «Помощь и обучение» или «Показать обучение» в меню ⋮ открытой книги.</string>
     <string name="today">Сегодня</string>
     <string name="token_saved_in_keychain">Токен сохранён в Keychain</string>
     <string name="too_many_language_training_checkpoints">В резервной копии слишком много незавершённых тренировок.</string>
@@ -1136,6 +1146,8 @@
     <string name="translations_only">Только переводы</string>
     <string name="try_again">Попробовать снова</string>
     <string name="try_another_search">Попробуйте другой запрос.</string>
+    <string name="turn_on_cloud_analysis_to_use_contextual_translation">Чтобы пользоваться переводом с контекстом, включите облачный анализ.</string>
+    <string name="tutorial_skipped">Обучение пропущено</string>
     <string name="two_columns">Две колонки</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · готовый ZIP до 100 МБ</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.</string>

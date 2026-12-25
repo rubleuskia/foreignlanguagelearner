@@ -1,6 +1,6 @@
 # UI-playbook: основные сценарии iOS-приложения
 
-Дата: 2026-12-24. Описывает текущее поведение `origin/main` после исправлений QA-сессии 2026-12-23 (`docs/QA_REPORT_2026-12-23.md`).
+Дата: 2026-12-25. Описывает текущее поведение iOS-приложения; в Android пока прежние первый запуск и встроенная библиотека (`docs/FUTURE_IMPROVEMENTS.md`).
 
 Android-приложение повторяет те же экраны; идентификаторы из колонки ID там — `testTag` Compose с теми же именами, так что сценарии годятся для обеих платформ (отличия: ML Kit вместо языковых пакетов Apple, Custom Tabs для входа, Material 3).
 
@@ -24,7 +24,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 | `--uitesting --learning-ux-fixture` | Словарь из двух фраз («dzień dobry» на изучении, «do widzenia» выучено) |
 | `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL` | Крупный шрифт |
 
-5. **Контекстный перевод.** С `--uitesting` перевод не настроен: лист показывает «Contextual translation is not configured.», а «Add to Dictionary» заканчивается ошибкой «Translation or playback error» и **ничего не сохраняет**. Для сценариев 2.5–3.x задать ключ OpenAI или облачный аккаунт в настройках перевода. Без него шаги 2.5 и 3.1–3.2 проверяют только поведение ошибки, а словарь для сценария 4 берите из `--learning-ux-fixture`.
+5. **Контекстный перевод.** С `--uitesting` перевод не настроен: лист просит войти в аккаунт («Sign in to your account to use contextual translation.»), а «Add to Dictionary» заканчивается ошибкой «Translation or playback error» и **ничего не сохраняет**. Для сценариев 2.5–3.x задать ключ OpenAI или облачный аккаунт в настройках перевода. Без него шаги 2.5 и 3.1–3.2 проверяют только поведение ошибки, а словарь для сценария 4 берите из `--learning-ux-fixture`.
 6. **Матрица прогона** (минимум): iPhone SE (3rd gen), iPhone 17 Pro, iPhone 17 Pro Max, iPad (вкладки в верхней строке). Для каждого устройства: светлая и тёмная тема, язык интерфейса RU и EN, Dynamic Type XXXL, VoiceOver на сценариях 2–4, ландшафт на сценарии 2 (компактный плеер).
 
 Как отмечать результат: ✅ — работает как ожидалось; ⚠️ — работает, но есть трение (записать, что именно); ❌ — не работает. Для ⚠️ и ❌ сделать скриншот и записать устройство и настройки.
@@ -35,14 +35,16 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 1.1 | Запустить чисто установленное приложение | Вкладка Library, пустое состояние «Your library is empty», кнопки «Open the library» и «Add your own book»; вкладки Exams нет | `library.start-tutorial`, `library.upload` |
-| 1.2 | Нажать «Open the library» | Встроенная библиотека, первой идёт Alicja w Krainie Czarów с пометкой «Start here» (без входа видны только бесплатные книги); скачать, импортировать, открыть — запускается пошаговый тур (`tour.next`, `tour.skip`) | `builtin.featured`, `tour.next` |
+| 1.0 | Запустить чисто установленное приложение (для UI-тестов — `--uitesting --welcome-fixture`) | Экран входа: Apple, Google, «Continue as a guest» и пометка про функции гостя; при следующих запусках его нет | `account.apple`, `account.google`, `welcome.guest` |
+| 1.1 | Нажать «Continue as a guest» | Вкладка Library, пустое состояние «Your library is empty», кнопки «Open the catalog» и «Add your own book»; вкладки Exams нет | `library.start-tutorial`, `library.upload` |
+| 1.2 | Нажать «Open the catalog» | Вкладка Catalog, первой идёт Alicja w Krainie Czarów с пометкой «Start here» (без входа видны только бесплатные книги); открыть её страницу → «Add to library» → «Open book» → «Start reading» — запускается пошаговый тур (`tour.next`, `tour.skip`) | `catalog.featured`, `catalog.add`, `catalog.open`, `book.continue` |
+| 1.2a | В туре нажать «Skip tutorial», затем в читалке ⋮ → «Show tutorial» | Сообщение «Tutorial skipped», где найти обучение; тур идёт с начала, в любой книге | `tour.skip`, `reader.show-tutorial` |
 | 1.3 | Посмотреть верх читалки | Поповер-подсказка «Your first phrase» с кнопками «Got it» и «Skip tutorial» | `onboarding.reading`, `onboarding.got-it` |
 | 1.4 | Нажать «Got it» | Подсказка закрыта и больше не появляется на этом экране | — |
 | 1.5 | Вернуться назад | В библиотеке есть карточка «Continue reading» с кнопкой Continue | `library.continue` |
 | 1.6 | **Альтернатива:** «Add book» → «Book text» | Визард: 4 варианта ввода, «Choose TXT»; «Check files» неактивна без файла | `import.check` |
 | 1.7 | Выбрать TXT из Files → «Check files» → шаг «Review book» (язык, обложка) → «Add book» | Экран «Book added» и кнопка «Start reading» | `import.language`, `import.commit` |
-| 1.8 | **Альтернатива:** Library → «Built-in library» или вкладка Catalog → книга → «Add to library» | Книга появляется в библиотеке после загрузки | `library.builtin` |
+| 1.8 | **Альтернатива:** вкладка Catalog → книга → «Add to library» | Книга появляется в библиотеке после загрузки | `catalog.add` |
 
 Отметить по эргономике:
 - Сколько секунд и касаний от запуска до первого прочитанного абзаца (цель — не больше 2 касаний и 10 с).
@@ -104,7 +106,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 3.1 | Выделить слово (2.1) → в доке «Add to Dictionary» | Сразу сохраняется, лист не открывается; над плеером тост «Added to Dictionary» с «Undo». Без настроенного контекстного перевода — одна строка «Contextual translation is not set up.» и кнопка «Settings», без alert | `reader.selection.add`, `reader.toast`, `reader.toast.undo`, `reader.toast.settings` |
+| 3.1 | Выделить слово (2.1) → в доке «Add to Dictionary» | Сразу сохраняется, лист не открывается; над плеером тост «Added to Dictionary» с «Undo». Без настроенного контекстного перевода — одна строка, что сделать (гостю — войти, вошедшему — включить облачный анализ), и кнопка «Learn how», без alert | `reader.selection.add`, `reader.toast`, `reader.toast.undo`, `reader.toast.settings` |
 | 3.1a | В тосте «Undo» | Запись удалена; при новом выделении того же слова кнопка снова «Add to Dictionary», а не «In Dictionary» | `reader.toast.undo` |
 | 3.2 | **Альтернатива:** из листа 2.6 нажать закреплённую «Add to Dictionary» | Заголовок листа меняется на «Added to Dictionary», кнопка неактивна; при ошибке перевода — «The phrase is saved. Its translation will be added later.» | `preview.add-to-dictionary` |
 | 3.3 | Выделить и сохранить фразу из 2–4 слов, захватив переход на следующую страницу | Сохраняется вся фраза; контекст — исходное предложение | — |
@@ -154,7 +156,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 Короткий прогон для каждого релиза, около 5 минут:
 
-1. Чистая установка → «Open the library» → Alicja w Krainie Czarów и тур (1.1–1.2).
+1. Чистая установка → «Continue as a guest» → «Open the catalog» → Alicja w Krainie Czarów и тур (1.1–1.2).
 2. Сохранить 3 слова и 1 фразу через перенос страницы (3.1, 3.3).
 3. Dictionary: 4 записи, у всех есть перевод (3.4).
 4. «Repeat N phrases» → при необходимости «Ignore words cooldown» → «Start round» → пройти предпросмотр → ответить 2 раза кнопками и 2 раза свайпами (4.1–4.11).

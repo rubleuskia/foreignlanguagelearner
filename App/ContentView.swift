@@ -3,6 +3,7 @@ import SwiftData
 import Translation
 
 struct ContentView: View {
+    private enum AppTab { case library, catalog, dictionary, activity }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -14,19 +15,23 @@ struct ContentView: View {
     @State private var showingBookImport = false
     @State private var showingCloudAlignment = false
     @State private var errorMessage: String?
-    @State private var showingFreeLibrary = false
+    @State private var tab = AppTab.library
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             library
                 .tabItem { Label("Library", systemImage: "books.vertical") }
+                .tag(AppTab.library)
             CatalogNavigationView()
                 .tabItem { Label("Catalog", systemImage: "square.grid.2x2") }
+                .tag(AppTab.catalog)
             // The first release ships without Exams; ExamsNavigationView returns to the tab bar later.
             NavigationStack { DictionaryView() }
                 .tabItem { Label("Dictionary", systemImage: "book.closed") }
+                .tag(AppTab.dictionary)
             NavigationStack { ActivityDashboardView() }
                 .tabItem { Label("Activity", systemImage: "chart.bar.xaxis") }
+                .tag(AppTab.activity)
         }
         // No sidebar on the iPad: its width is fixed and broke the names of the tabs by letters at large text sizes, and its
         // button took the room of "Активность" in the bar.
@@ -51,6 +56,8 @@ struct ContentView: View {
             do { try ProgressiveBookUIFixture.seed(context: context) }
             catch { errorMessage = error.interfaceText }
             do { try ReadingVocabularyUIFixture.seed(context: context) }
+            catch { errorMessage = error.interfaceText }
+            do { try BuiltinLibraryUIFixture.seed(context: context) }
             catch { errorMessage = error.interfaceText }
             #endif
             await translationCoordinator.recover(context: context)
@@ -94,11 +101,11 @@ struct ContentView: View {
     }
 
     private var emptyLibraryDescription: Text {
-        Text("Start with Alice in Wonderland: open the library, download Alicja w Krainie Czarów and we will show you every button while you read.")
+        Text("Start with Alice in Wonderland: open the catalog, add Alicja w Krainie Czarów and we will show you every button while you read.")
     }
 
     @ViewBuilder private var emptyLibraryActions: some View {
-        Button("Open the library", systemImage: "books.vertical.fill") { showingFreeLibrary = true }
+        Button("Open the catalog", systemImage: "square.grid.2x2") { tab = .catalog }
             .nativePrimaryAction()
             .accessibilityIdentifier("library.start-tutorial")
         Button("Add your own book", systemImage: "plus") { showingBookImport = true }
@@ -120,19 +127,18 @@ struct ContentView: View {
             .safeAreaInset(edge: .top) { ReadingVocabularyStatus() }
             .interfaceTitle("Library")
             .toolbar {
-                // The tabs of the iPad stand in the middle of this row. All four buttons at its end reached under them, or
-                // left no room for the last tab, so there they are shared between the ends.
+                // The tabs of the iPad stand in the middle of this row. All the buttons at its end reached under them, or left
+                // no room for the last tab, so there they are shared between the ends.
                 if tabsShareTheBar {
-                    ToolbarItem(placement: .topBarLeading) { HStack(spacing: 0) { openBuiltinLibrary; LibraryBackupMenu() } }
+                    ToolbarItem(placement: .topBarLeading) { LibraryBackupMenu() }
                     ToolbarItem(placement: .topBarTrailing) { HStack(spacing: 0) { openSettings; addMenu } }
                 } else {
                     ToolbarItem(placement: .topBarTrailing) {
-                        HStack(spacing: 0) { openBuiltinLibrary; LibraryBackupMenu(); openSettings; addMenu }
+                        HStack(spacing: 0) { LibraryBackupMenu(); openSettings; addMenu }
                     }
                 }
             }
             .navigationDestination(item: $featuredReader) { BookReadingView(item: $0) }
-            .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
             .sheet(isPresented: $showingBookImport) {
                 BookImportView().environment(\.openImportedBook) { showingBookImport = false; featuredReader = $0 }
             }
@@ -144,11 +150,6 @@ struct ContentView: View {
 
     /// A narrow window of an iPad has its tabs at the bottom, like the iPhone.
     private var tabsShareTheBar: Bool { UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular }
-
-    private var openBuiltinLibrary: some View {
-        NavigationLink { BuiltinLibraryView() } label: { ToolbarIcon("Built-in library", systemImage: "books.vertical.fill") }
-            .accessibilityIdentifier("library.builtin")
-    }
 
     private var openSettings: some View {
         NavigationLink { ContextualTranslationSettingsView() } label: { ToolbarIcon("Settings", systemImage: "gearshape") }

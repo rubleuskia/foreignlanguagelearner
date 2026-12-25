@@ -17,7 +17,7 @@ actor SentenceQuestionService: SentenceQuestionServing {
     func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
         try input.validate()
         if let answer = answers[input] { return SentenceQuestionAnswer(answer: answer.answer, quota: quota) }
-        guard ContextAnalysisSettings.isCloudAnalysisEnabled() else { throw ContextAnalysisError.missingConfiguration }
+        try await ContextAnalysisSettings.requireCloudAnalysis()
         let answer = try await client.askSentence(input)
         try Task.checkCancellation()
         answers[input] = answer

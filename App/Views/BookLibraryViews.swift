@@ -439,6 +439,9 @@ struct BookDetailView: View {
     @State private var unreadFirst = false
     @State private var error: String?
 
+    /// A book nobody has opened starts; "Continue" would promise a place that is not there.
+    private var openTitle: String { item.isStarted ? "Continue" : item.hasText ? "Start reading" : "Start listening" }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -472,13 +475,13 @@ struct BookDetailView: View {
                         Button { reading = true } label: {
                             Group {
                                 // The icon would take the width of half a word.
-                                if typeSize.isAccessibilitySize { WholeWords(AppLanguage.text("Continue")) }
-                                else { Label("Continue", systemImage: "play.fill").lineLimit(1).minimumScaleFactor(0.5) }
+                                if typeSize.isAccessibilitySize { WholeWords(AppLanguage.text(openTitle)) }
+                                else { Label(AppLanguage.text(openTitle), systemImage: "play.fill").lineLimit(1).minimumScaleFactor(0.5) }
                             }.frame(maxWidth: .infinity)
                         }
                             .nativePrimaryAction()
                             .accessibilityIdentifier("book.continue")
-                        BookResumeLabel(item: item).font(.caption).foregroundStyle(Theme.textSecondary)
+                        if item.isStarted { BookResumeLabel(item: item).font(.caption).foregroundStyle(Theme.textSecondary) }
                     }.frame(maxWidth: .infinity)
                     if !item.tracks.isEmpty || !item.parts.isEmpty {
                         let headingLayout = typeSize.isAccessibilitySize
