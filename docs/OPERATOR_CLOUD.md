@@ -114,6 +114,8 @@ The values are sized for 100 daily users, an estimate and not a measurement. In 
 twice a minute, which is 1 request per second; opening the app costs a few more, and loading the whole catalog about 16. That gives 1 to 2 requests per
 second on average and about 5 in the busiest second. A model request takes 1 second, at worst 3 (measured on 2026-12-25), so that second needs 5 to 15 requests
 handled at once. Before 2026-12-25 the limits were 2 per second and 2 at once, and five parallel translations were mostly refused.
+On production with `v0.0.1-backend.538` all 5 of 5 parallel translations succeeded, and 11 of 12; the twelfth met a conflict on the common daily counter
+([checklist](PRODUCTION_CHECKLIST.md)).
 The rate alarm sees the average of a minute; a shorter spike shows as `429` in the access log. The concurrency alarm sees every peak.
 The project may run 400 Lambda requests at once in total, so both values can grow about tenfold without a request to AWS. Next in line is the
 rate limit of the OpenAI project (`ProviderRateLimitAlarm`).
