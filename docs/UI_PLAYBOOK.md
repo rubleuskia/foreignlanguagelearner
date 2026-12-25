@@ -20,6 +20,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 | `--uitesting --progressive-books-fixture` | Книги «Text example» и другие частичные книги |
 | `… --onboarding-fixture --tutorial-book-fixture` | «Combined example» помечена как Mały Książę: в ней запускается тур |
 | `--uitesting --reading-vocabulary-fixture --phrase-pages-fixture` | Книга с фразовыми страницами и словарём чтения |
+| `… --trial-exhausted-fixture --premium-fixture` | Бесплатные запросы исчерпаны: перевод, вопрос и объяснение слова предлагают Premium (магазин — заглушка) |
 | `--uitesting --learning-ux-fixture` | Словарь из двух фраз («dzień dobry» на изучении, «do widzenia» выучено) |
 | `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL` | Крупный шрифт |
 

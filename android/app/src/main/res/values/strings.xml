@@ -431,6 +431,7 @@
     <string name="generate_context_translation">Перевести с учётом контекста</string>
     <string name="generating_context_translation">Перевод с учётом контекста…</string>
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Получите перевод с учётом окружающего текста и пояснениями по грамматике.</string>
+    <string name="get_premium">Подключить Premium</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Общие интервалы для новых раундов. Значение 0 отключает паузу уровня. Изменения вступят в силу после сохранения.</string>
     <string name="google_account">Аккаунт Google</string>
     <string name="got_it">Понятно</string>
@@ -657,6 +658,7 @@
     <string name="nothing_to_repeat_now_next_phrase_in">Сейчас повторять нечего. Следующая фраза через %1$s.</string>
     <string name="novels">Романы</string>
     <string name="now_tap_a_word">Теперь нажмите на слово</string>
+    <string name="of_these_up_to_30_questions_about_sentences_a_day">Из них до 30 вопросов о предложениях в день.</string>
     <string name="off">Выключен</string>
     <string name="ok">ОК</string>
     <string name="on_device_apple_translation">На устройстве · Apple Translation</string>

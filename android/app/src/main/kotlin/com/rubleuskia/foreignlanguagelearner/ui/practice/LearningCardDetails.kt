@@ -41,6 +41,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdown
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdownActions
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOfferButton
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 
 /** The play button, the fragment choice when the entry has a whole-phrase clip, or the "unavailable" note. */
@@ -161,6 +162,26 @@ internal fun ContextQuote(
     }
 }
 
+/** Why the translation failed, and what helps: signing in, Premium or the button for another attempt below. */
+@Composable
+private fun ContextFailure(status: ContextualTranslationStatus.Failed, actions: LearningSessionActions) {
+    if (status.needsSetup) {
+        Text(
+            stringResource(R.string.contextual_translation_needs_a_signed_in_account),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TranslationHelpButton("learn.translation-help", actions.openTranslationHelp)
+        return
+    }
+    Text(
+        localizedMessage(status.message) ?: status.message,
+        color = AnswerColors.negative,
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (status.needsPremium) PremiumOfferButton("learn.premium", actions.translateContext)
+}
+
 @Composable
 internal fun ContextTranslation(
     entry: DictionaryEntryEntity,
@@ -211,25 +232,13 @@ internal fun ContextTranslation(
             ContextualTranslationStatus.TranslatingContext -> InlineProgress(
                 stringResource(R.string.generating_context_translation),
             )
-            is ContextualTranslationStatus.Failed -> if (status.needsSetup) {
-                Text(
-                    stringResource(R.string.contextual_translation_needs_a_signed_in_account),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                TranslationHelpButton("learn.translation-help", actions.openTranslationHelp)
-            } else {
-                Text(
-                    localizedMessage(status.message) ?: status.message,
-                    color = AnswerColors.negative,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            is ContextualTranslationStatus.Failed -> ContextFailure(status, actions)
             ContextualTranslationStatus.Idle -> Unit
         }
         val incomplete = entry.contextTranslationText == null || entry.contextSelectedTranslationText == null
         val failure = status as? ContextualTranslationStatus.Failed
-        val canGenerate = status != ContextualTranslationStatus.TranslatingContext && failure?.needsSetup != true
+        val canGenerate = status != ContextualTranslationStatus.TranslatingContext &&
+            failure?.needsSetup != true && failure?.needsPremium != true
         if (canGenerate && (incomplete || failure != null)) {
             OutlinedButton(onClick = actions.translateContext, modifier = Modifier.testTag("learn.generate-context")) {
                 Text(stringResource(R.string.generate_context_translation))

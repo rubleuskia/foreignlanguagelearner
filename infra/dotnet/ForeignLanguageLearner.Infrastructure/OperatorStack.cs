@@ -22,7 +22,7 @@ internal sealed record OperatorOptions
     /// <summary>Lifetime model requests of a signed-in user without the operator group.</summary>
     public int TrialRequests { get; init; } = 100;
     /// <summary>Model requests of all trial users together per UTC day: a cost ceiling against a flood of new accounts.</summary>
-    public int TrialDailyLimit { get; init; } = 1000;
+    public int TrialDailyLimit { get; init; } = 3000;
     /// <summary>Model requests a person with Premium may make per UTC month.</summary>
     public int PremiumRequests { get; init; } = 1000;
     /// <summary>Model requests of all Premium users together per UTC day: a cost ceiling apart from the trial users' one.</summary>

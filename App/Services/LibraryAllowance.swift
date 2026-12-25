@@ -27,7 +27,7 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
 
 /// Why a book cannot be added. The limits screen explains each case and offers the next step.
 enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
-    case signInRequired, catalogBooks, personalBooks, alignmentHours
+    case signInRequired, catalogBooks, personalBooks, alignmentHours, modelRequests
     var id: Self { self }
     init?(code: String) {
         switch code {
@@ -43,6 +43,7 @@ enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
         case .catalogBooks: "You have added all your free catalog books. Deleting a book does not free a place."
         case .personalBooks: "You have added all your free own books. Deleting a book does not free a place."
         case .alignmentHours: "You have used all synchronization hours for this month. New hours start on the 1st."
+        case .modelRequests: ContextAnalysisError.trialExhausted.userMessage
         }
         return AppLanguage.text(message)
     }

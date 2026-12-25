@@ -178,7 +178,7 @@ class SelectionDictionaryActionsTest {
             explanation.start()
             testScheduler.advanceUntilIdle()
             val state = explanation.state.first { it.status == ExplanationState.Status.FAILED }
-            assertTrue(state.needsSetup)
+            assertTrue(state.failureCode?.needsSetup == true)
             assertEquals(error.userMessage, state.failureMessage)
         }
     }

@@ -100,6 +100,10 @@ public sealed class OperatorRepositoryTests
         var trialOut = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now,
             new ModelAdmission(100, ModelAllowance.Trial("person", 4), new QuestionAllowance("person", 100)), default));
         Assert.Equal("TRIAL_EXHAUSTED", trialOut.Code);
+        // With both used up the trial is the answer: tomorrow's questions would not help.
+        var bothOut = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("account-a", Guid.NewGuid().ToString(), "f", now,
+            new ModelAdmission(100, ModelAllowance.Trial("person", 4), new QuestionAllowance("person", 2)), default));
+        Assert.Equal("TRIAL_EXHAUSTED", bothOut.Code);
         // Operators have no trial but the same daily quota.
         var operatorQuestion = (await repository.Admit("operator", Guid.NewGuid().ToString(), "f", now, new ModelAdmission(50, null, new QuestionAllowance("op", 1)), default)).Record;
         Assert.Equal(($"askday:{now / 86400}:op", (string?)null), (operatorQuestion.QuestionCounter, operatorQuestion.AllowanceCounter));

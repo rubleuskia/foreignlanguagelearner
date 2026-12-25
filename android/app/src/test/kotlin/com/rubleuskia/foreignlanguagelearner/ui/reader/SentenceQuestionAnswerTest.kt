@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -8,6 +9,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOffer
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -76,6 +78,31 @@ class SentenceQuestionAnswerTest {
         compose.onNodeWithTag("ask.retry").assertDoesNotExist()
         compose.onNodeWithTag("ask.translation-settings").performClick()
         assertEquals(listOf("help"), events)
+    }
+
+    /** Another attempt cannot help: only Premium gives more requests. */
+    @Test
+    fun aUsedUpTrialOffersPremium() {
+        PremiumOffer.shown = true
+        val error = ContextAnalysisError.TRIAL_EXHAUSTED
+        show(failed.copy(failureMessage = error.userMessage, failureCode = error))
+        compose.onNodeWithTag("ask.premium").assertExists()
+        compose.onNodeWithTag("ask.retry").assertDoesNotExist()
+    }
+
+    /** "Answered by the app server" stood under an empty sheet and under a failure too. */
+    @Test
+    fun onlyAnAnswerSaysWhoGaveIt() {
+        val state = mutableStateOf(failed.copy(status = SentenceQuestionActions.Status.IDLE))
+        compose.setContent {
+            ForeignLanguageLearnerTheme { Answer(state.value, onRetry = {}, onOpenTranslationHelp = {}) }
+        }
+        for (status in SentenceQuestionActions.Status.entries) {
+            state.value = failed.copy(status = status, answer = "Так".takeIf { status == SentenceQuestionActions.Status.READY })
+            compose.waitForIdle()
+            val footer = compose.onNodeWithTag("ask.footer")
+            if (status == SentenceQuestionActions.Status.READY) footer.assertExists() else footer.assertDoesNotExist()
+        }
     }
 
     @Test

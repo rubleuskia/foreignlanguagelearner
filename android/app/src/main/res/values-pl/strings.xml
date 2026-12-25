@@ -431,6 +431,7 @@
     <string name="generate_context_translation">Przetłumacz w kontekście</string>
     <string name="generating_context_translation">Tłumaczenie w kontekście…</string>
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Otrzymaj tłumaczenie uwzględniające otaczający tekst, z objaśnieniami gramatycznymi.</string>
+    <string name="get_premium">Włącz Premium</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Globalne ustawienia nowych rund. Ustaw 0, aby wyłączyć przerwę dla poziomu. Zmiany zaczną obowiązywać po zapisaniu przerw.</string>
     <string name="google_account">Konto Google</string>
     <string name="got_it">Rozumiem</string>
@@ -657,6 +658,7 @@
     <string name="nothing_to_repeat_now_next_phrase_in">Na razie nie ma nic do powtórki. Następna fraza za %1$s.</string>
     <string name="novels">Powieści</string>
     <string name="now_tap_a_word">Teraz stuknij słowo</string>
+    <string name="of_these_up_to_30_questions_about_sentences_a_day">W tym do 30 pytań o zdania dziennie.</string>
     <string name="off">Wyłączony</string>
     <string name="ok">OK</string>
     <string name="on_device_apple_translation">Na urządzeniu · Apple Translation</string>

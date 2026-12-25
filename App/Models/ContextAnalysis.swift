@@ -85,6 +85,10 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
 extension ContextAnalysisError {
     /// Signing in or enabling cloud analysis fixes the failure, another attempt does not: the screens show how to get translations.
     var needsSetup: Bool { self == .missingConfiguration || self == .unauthorized }
+    /// The free requests are used up for good: only Premium gives more, so the screens show it.
+    var needsPremium: Bool { self == .trialExhausted }
+    /// Another attempt may succeed now, which it cannot for want of an account or before a used-up limit starts anew.
+    var allowsRetry: Bool { !needsSetup && !needsPremium && self != .questionLimitReached && self != .monthlyLimitReached }
 
     var userMessage: String {
         switch self {

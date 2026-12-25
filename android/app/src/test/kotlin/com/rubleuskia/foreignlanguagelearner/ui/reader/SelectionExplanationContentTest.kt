@@ -13,12 +13,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRows
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanationState
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOffer
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,6 +58,12 @@ class SelectionExplanationContentTest {
         translation = "добрый день",
         explanation = "dzień — день; dobry — добрый",
         sourceSentence = "Dzień dobry, panie.",
+    )
+
+    private fun failed(error: ContextAnalysisError) = ready.copy(
+        status = ExplanationState.Status.FAILED,
+        failureMessage = error.userMessage,
+        failureCode = error,
     )
 
     private fun show(state: ExplanationState, audio: DockAudioState? = DockAudioState(isPlaying = false)) {
@@ -140,13 +148,34 @@ class SelectionExplanationContentTest {
                 translation = null,
                 explanation = null,
                 failureMessage = "Contextual translation is not configured.",
-                needsSetup = true,
+                failureCode = ContextAnalysisError.MISSING_CONFIGURATION,
                 saved = true,
             ),
         )
         compose.onNodeWithTag("preview.retry").assertDoesNotExist()
         compose.onNodeWithTag("preview.translation-settings").performClick()
         assertEquals(listOf("help"), events)
+    }
+
+    /** Another attempt cannot help: only Premium gives more requests. */
+    @Test
+    fun aUsedUpTrialOffersPremiumInsteadOfRetry() {
+        PremiumOffer.shown = true
+        val error = ContextAnalysisError.TRIAL_EXHAUSTED
+        show(failed(error))
+        compose.onNodeWithTag("preview.premium").assertExists()
+        compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+        compose.onNodeWithTag("preview.translation-settings").assertDoesNotExist()
+    }
+
+    /** The limit of the month starts anew on the 1st; Premium is already active. */
+    @Test
+    fun aUsedUpMonthOffersNothing() {
+        val error = ContextAnalysisError.MONTHLY_LIMIT_REACHED
+        show(failed(error))
+        compose.onNodeWithTag("preview.error").assertExists()
+        compose.onNodeWithTag("preview.premium").assertDoesNotExist()
+        compose.onNodeWithTag("preview.retry").assertDoesNotExist()
     }
 
     @Test

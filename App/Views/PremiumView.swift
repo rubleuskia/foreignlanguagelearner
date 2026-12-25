@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription.
 struct PremiumView: View {
-    /// Set when the learner was stopped while adding a book.
+    /// Set when the learner was stopped by a limit.
     var limit: LibraryLimit? = nil
     @State private var account = AccountModel.shared
     @State private var model = PremiumModel.shared
@@ -33,6 +33,7 @@ struct PremiumView: View {
             Section {
                 Text(AppLanguage.text("The whole catalog, any number of own books and 20 hours of audio synchronization a month."))
                 Text(AppLanguage.text("1000 contextual translations, explanations and questions a month."))
+                Text(AppLanguage.text("Of these, up to 30 questions about sentences a day."))
                 if model.onSale, !model.premium { offer }
                 if let message = model.message {
                     Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("premium.message")
@@ -47,6 +48,7 @@ struct PremiumView: View {
             Section {
                 Text(AppLanguage.text("3 catalog books and 3 own books, for all time. Books you delete still count."))
                 Text(AppLanguage.text("100 contextual translations, explanations and questions, for all time."))
+                Text(AppLanguage.text("Of these, up to 30 questions about sentences a day."))
                 Text(AppLanguage.text("Own books with audio and text are synchronized for you."))
                 Text(AppLanguage.text("The reader, dictionary, practice and on-device translation have no limits."))
             } header: { Text(AppLanguage.text("Free")) }
@@ -114,8 +116,29 @@ struct PremiumView: View {
     }
 }
 
+/// Beside a failure that only Premium fixes (`ContextAnalysisError.needsPremium`), instead of "Retry". The first such failure after
+/// the app starts opens the page by itself; later ones leave it to the button. `retry` runs when the page closes with Premium active.
+struct PremiumOfferButton: View {
+    let identifier: String
+    let retry: () -> Void
+    @State private var limit: LibraryLimit?
+    @MainActor private static var shown = false
+
+    var body: some View {
+        Button("Get Premium", systemImage: "checkmark.seal") { limit = .modelRequests }
+            .accessibilityIdentifier(identifier)
+            .libraryLimitSheet($limit)
+            .onChange(of: limit) { _, value in if value == nil, PremiumModel.shared.premium { retry() } }
+            .onAppear {
+                guard !Self.shown else { return }
+                Self.shown = true
+                limit = .modelRequests
+            }
+    }
+}
+
 extension View {
-    /// Shows the limits screen when adding a book was refused.
+    /// Shows the limits screen when a limit stopped the learner.
     func libraryLimitSheet(_ limit: Binding<LibraryLimit?>) -> some View {
         sheet(item: limit) { value in
             NavigationStack {

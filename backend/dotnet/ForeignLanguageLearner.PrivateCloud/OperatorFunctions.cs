@@ -135,7 +135,7 @@ internal static class OperatorFunctions
             {
                 if (access.IsOperator) return new(Limit("DAILY_MODEL_LIMIT", 50), null, question);
                 var premium = await Allowances().IsPremium(access.TrialKey, cancellation);
-                return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 5000) : Limit("TRIAL_DAILY_LIMIT", 1000), ModelRequests(premium), question);
+                return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 5000) : Limit("TRIAL_DAILY_LIMIT", 3000), ModelRequests(premium), question);
             }
             static IReadOnlySet<string> FreeBooks() => OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS"));
 

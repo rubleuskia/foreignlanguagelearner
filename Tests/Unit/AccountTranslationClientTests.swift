@@ -110,6 +110,8 @@ final class AccountTranslationClientTests: XCTestCase {
         XCTAssertTrue(ContextAnalysisError.missingConfiguration.needsSetup)
         XCTAssertTrue(ContextAnalysisError.unauthorized.needsSetup)
         XCTAssertEqual(others.filter(\.needsSetup), [])
+        XCTAssertEqual(others.filter(\.needsPremium), [.trialExhausted])
+        XCTAssertEqual(others.filter { !$0.allowsRetry }, [.trialExhausted, .questionLimitReached, .monthlyLimitReached])
     }
 
     func testForbiddenAndLimitResponsesMapToTheirErrors() async throws {
