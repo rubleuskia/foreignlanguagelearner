@@ -33,6 +33,7 @@ import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelections
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -167,11 +168,15 @@ class ReaderViewModelTest {
     }
 
     /** Two synchronized chapters of three sentences each, five seconds apart with pauses between them. */
-    private fun seedTimedChapters(firstPosition: Double = 0.0, firstOffset: Int? = null) {
+    private fun seedTimedChapters(
+        firstPosition: Double = 0.0,
+        firstOffset: Int? = null,
+        cues: List<String> = listOf("Raz.", "Dwa.", "Trzy."),
+    ) {
         val directory = paths.bookDirectory(itemID).apply { mkdirs() }
         File(directory, "text.txt").writeText("Raz. Dwa. Trzy.")
-        val subtitles = "1\n00:00:02,000 --> 00:00:04,000\nRaz.\n\n" +
-            "2\n00:00:05,000 --> 00:00:07,000\nDwa.\n\n3\n00:00:08,000 --> 00:00:09,000\nTrzy.\n"
+        val subtitles = "1\n00:00:02,000 --> 00:00:04,000\n${cues[0]}\n\n" +
+            "2\n00:00:05,000 --> 00:00:07,000\n${cues[1]}\n\n3\n00:00:08,000 --> 00:00:09,000\n${cues[2]}\n"
         val tracks = listOf("t1", "t2").map {
             File(directory, "$it.srt").writeText(subtitles)
             File(directory, "$it.mp3").writeBytes(ByteArray(1))
@@ -491,6 +496,32 @@ class ReaderViewModelTest {
         assertEquals("Tylko tekst.", sentence?.text)
         assertEquals(Utf16Range(0, 12), sentence?.range)
         assertEquals(null, sentence?.translation)
+    }
+
+    /** LIVE-01: "Ask" showed the blank line between two cues in the middle of the sentence. */
+    @Test
+    fun aQuestionIsAboutTheWholeSentenceOfSeveralCuesWithoutTheirLineBreaks() {
+        seedTimedChapters(
+            cues = listOf("Raz. Mam niebagatelne\nusprawiedliwienie: przyjaciel na", "świecie. Mam", "drugie."),
+        )
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val text = model.state.value.text!!
+        val phrase = Utf16Range.of(text.text, "na  świecie")!!
+        model.updateSelection(ReaderSelections.selection(text, phrase, "pl"))
+        settle(dispatcher)
+        val selection = model.selection.model.selection!!
+        val sentence = "Mam niebagatelne usprawiedliwienie: przyjaciel na świecie."
+        assertEquals(sentence, selection.sentence?.text)
+        assertEquals("Raz. $sentence Mam drugie.", selection.sentence?.context?.text)
+        model.questions.open(selection)
+        val question = model.questions.state.value!!
+        assertEquals("na świecie", question.selectedText)
+        assertEquals(sentence, question.sentence.text)
+        assertEquals(sentence, question.preview.selectedText)
+        // The clip is both cues, not the one the phrase begins in.
+        assertEquals(2.0..7.0, question.preview.audioRange)
+        assertEquals(2.0..7.0, question.preview.phraseAudioRange)
     }
 
     @Test

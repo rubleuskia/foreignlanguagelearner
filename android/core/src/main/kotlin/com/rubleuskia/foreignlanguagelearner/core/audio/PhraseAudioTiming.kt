@@ -1,10 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.core.audio
 
+import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptWordTiming
-import java.text.BreakIterator
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -15,21 +15,8 @@ object PhraseAudioTiming {
 
     fun sentenceRange(selection: Utf16Range, document: TranscriptDocument, duration: Double): ClosedFloatingPointRange<Double>? {
         if (selection.length <= 0 || !selection.isValidIn(document.text)) return null
-        var sentenceSelection: Utf16Range? = null
-        val iterator = BreakIterator.getSentenceInstance()
-        iterator.setText(document.text)
-        var start = iterator.first()
-        var end = iterator.next()
-        while (end != BreakIterator.DONE) {
-            val candidate = Utf16Range(start, end - start)
-            if (candidate.intersects(selection)) {
-                sentenceSelection = sentenceSelection?.union(candidate) ?: candidate
-            }
-            start = end
-            end = iterator.next()
-        }
-        val found = sentenceSelection ?: return null
-        return range(found, document, duration)
+        val sentence = BookSentenceRanges.union(BookSentenceRanges.ranges(document), selection) ?: return null
+        return range(sentence, document, duration)
     }
 
     fun range(selection: Utf16Range, document: TranscriptDocument, duration: Double): ClosedFloatingPointRange<Double>? {

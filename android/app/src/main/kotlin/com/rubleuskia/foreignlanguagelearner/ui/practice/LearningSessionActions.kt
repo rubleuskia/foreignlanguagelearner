@@ -10,6 +10,7 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioMode
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewAction
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.closePage
@@ -97,14 +98,9 @@ fun rememberLearningSessionActions(
     }
 
 /** The saved passage with the selection underlined (`highlightedContext`). */
-fun highlightedContext(entry: DictionaryEntryEntity, text: String): AnnotatedString {
-    val location = entry.contextSelectionLocation
-    val length = entry.contextSelectionLength
-    if (location == null || length == null || location < 0 || length <= 0 || location + length > text.length) {
-        return AnnotatedString(text)
-    }
-    return buildAnnotatedString {
-        append(text)
-        addStyle(SpanStyle(textDecoration = TextDecoration.Underline), location, location + length)
+fun highlightedContext(text: String, selection: Utf16Range): AnnotatedString = buildAnnotatedString {
+    append(text)
+    if (selection.isValidIn(text)) {
+        addStyle(SpanStyle(textDecoration = TextDecoration.Underline), selection.location, selection.end)
     }
 }

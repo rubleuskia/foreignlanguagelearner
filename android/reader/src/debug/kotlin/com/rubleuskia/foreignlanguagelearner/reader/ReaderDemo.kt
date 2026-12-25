@@ -52,7 +52,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
     var playing by remember { mutableStateOf(false) }
     var inDictionary by remember { mutableStateOf(false) }
     val translated = remember(text) {
-        BookSentenceRanges.ranges(text.text).take(DEMO_TRANSLATED).map { TranslatedSentence(it, "Перевод предложения") }
+        ParallelTextLayout.blockRanges(text).take(DEMO_TRANSLATED).map { TranslatedSentence(it, "Перевод предложения") }
     }
 
     LaunchedEffect(playing) {

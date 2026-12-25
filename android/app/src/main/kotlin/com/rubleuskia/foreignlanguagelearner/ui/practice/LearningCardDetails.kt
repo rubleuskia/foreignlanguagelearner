@@ -30,10 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioMode
+import com.rubleuskia.foreignlanguagelearner.core.learning.ContextSentenceExtractor
+import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationStatus
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
@@ -130,7 +131,7 @@ private fun AudioModeMenu(mode: PhraseAudioMode, actions: LearningSessionActions
     }
 }
 
-/** Three lines by default: a long saved passage must not push the answer off the screen. */
+/** A long saved passage must not push the answer off the screen, and what is shown has the phrase in it. */
 @Composable
 internal fun ContextQuote(
     entry: DictionaryEntryEntity,
@@ -138,16 +139,15 @@ internal fun ContextQuote(
     expanded: Boolean,
     actions: LearningSessionActions,
 ) {
-    val shown = expanded || text.length <= SHORT_CONTEXT_LENGTH
+    val selection = Utf16Range(entry.contextSelectionLocation ?: 0, entry.contextSelectionLength ?: 0)
+    val folded = if (expanded) null else ContextSentenceExtractor.folded(text, selection)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            highlightedContext(entry, text),
+            highlightedContext(folded?.text ?: text, folded?.selection ?: selection),
             style = MaterialTheme.typography.bodyLarge,
-            maxLines = if (shown) Int.MAX_VALUE else CONTEXT_LINES,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag("learn.source-context"),
         )
-        if (!shown) {
+        if (folded != null) {
             TextButton(onClick = actions.expandContext, modifier = Modifier.testTag("learn.context-more")) {
                 Text(stringResource(R.string.show_the_whole_passage))
             }
@@ -224,6 +224,3 @@ internal fun ContextTranslation(
         }
     }
 }
-
-private const val SHORT_CONTEXT_LENGTH = 140
-private const val CONTEXT_LINES = 3
