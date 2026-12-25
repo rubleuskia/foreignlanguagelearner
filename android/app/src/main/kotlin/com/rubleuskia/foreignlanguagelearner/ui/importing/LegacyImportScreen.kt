@@ -63,7 +63,7 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
     }
     LaunchedEffect(state.result) {
         val item = state.result ?: return@LaunchedEffect
-        navController.popBackStack()
+        navController.popBackStack<Route.LegacyImport>(inclusive = true)
         navController.navigate(Route.BookDetail(item.id.toString()))
     }
     Scaffold(

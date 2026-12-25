@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -13,13 +14,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -95,6 +99,7 @@ class ImportWizardScreenTest {
             NavHost(navController, startDestination = start) {
                 composable<Route.Library> {}
                 composable<Route.BookDetail> {}
+                composable<Route.Reader> {}
                 composable<Route.ImportWizard> {
                     wizard = viewModel(
                         factory = viewModelFactory {
@@ -138,6 +143,37 @@ class ImportWizardScreenTest {
         assertEquals("Lalka.txt", wizard.state.value.text?.displayName)
         compose.onNodeWithText("Lalka.txt").assertExists()
         compose.onNodeWithTag("import.check").assertIsEnabled()
+    }
+
+    /** The second tap took the page of the first one away and opened it anew. */
+    @Test
+    fun aDoubleTapOnOpenBookOpensItOnce() = doubleTapOpensItOnce("import.open-book")
+
+    @Test
+    fun aDoubleTapOnStartReadingOpensItOnce() = doubleTapOpensItOnce("import.start-reading")
+
+    private fun doubleTapOpensItOnce(button: String) {
+        showWizard(start = Route.Library)
+        compose.runOnUiThread { navController.navigate(Route.ImportWizard()) }
+        await("import.check")
+        chooseAndCheck()
+        compose.onNodeWithTag("import.commit").performScrollTo().performClick()
+        await(button)
+        val opened = mutableListOf<NavDestination>()
+        compose.runOnUiThread {
+            navController.addOnDestinationChangedListener { _, page, _ -> if (!page.hasRoute<Route.Library>()) opened += page }
+            opened.clear()
+        }
+        compose.onNodeWithTag(button).performScrollTo().performTouchInput {
+            click()
+            advanceEventTime(DOUBLE_TAP_PAUSE)
+            click()
+        }
+        compose.waitForIdle()
+        val pages = navController.currentBackStack.value.map { it.destination }.filter { it !is NavGraph }
+        assertEquals("$pages", 2, pages.size)
+        assertEquals("$opened", 1, opened.size)
+        assertTrue("$pages", pages.first().hasRoute<Route.Library>())
     }
 
     @Test
@@ -380,3 +416,4 @@ class ImportWizardScreenTest {
 
 private const val AUDIO_BYTES = 2048
 private const val TIMEOUT_MILLIS = 15_000L
+private const val DOUBLE_TAP_PAUSE = 60L
