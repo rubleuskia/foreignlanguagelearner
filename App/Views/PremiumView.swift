@@ -116,21 +116,33 @@ struct PremiumView: View {
     }
 }
 
-/// Beside a failure that only Premium fixes (`ContextAnalysisError.needsPremium`), instead of "Retry". The first such failure after
-/// the app starts opens the page by itself; later ones leave it to the button. `retry` runs when the page closes with Premium active.
+/// Beside a failure that only Premium fixes (`ContextAnalysisError.needsPremium`), instead of "Retry". `retry` runs when the page
+/// closes with Premium active.
 struct PremiumOfferButton: View {
     let identifier: String
     let retry: () -> Void
     @State private var limit: LibraryLimit?
-    @MainActor private static var shown = false
 
     var body: some View {
         Button("Get Premium", systemImage: "checkmark.seal") { limit = .modelRequests }
             .accessibilityIdentifier(identifier)
-            .libraryLimitSheet($limit)
-            .onChange(of: limit) { _, value in if value == nil, PremiumModel.shared.premium { retry() } }
-            .onAppear {
-                guard !Self.shown else { return }
+            .premiumOfferSheet($limit, retry: retry)
+            .modifier(FirstPremiumOffer(needed: true, retry: retry))
+    }
+}
+
+/// The first failure for want of Premium after the app starts opens the page by itself; later ones leave it to the button.
+private struct FirstPremiumOffer: ViewModifier {
+    let needed: Bool
+    let retry: () -> Void
+    @State private var limit: LibraryLimit?
+    @MainActor private static var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .premiumOfferSheet($limit, retry: retry)
+            .onChange(of: needed, initial: true) { _, needed in
+                guard needed, !Self.shown else { return }
                 Self.shown = true
                 limit = .modelRequests
             }
@@ -138,6 +150,16 @@ struct PremiumOfferButton: View {
 }
 
 extension View {
+    /// For a sheet whose button may stand below its edge: a form does not create that row, so the page opens from the sheet itself.
+    func firstPremiumOffer(when needed: Bool, retry: @escaping () -> Void) -> some View {
+        modifier(FirstPremiumOffer(needed: needed, retry: retry))
+    }
+
+    fileprivate func premiumOfferSheet(_ limit: Binding<LibraryLimit?>, retry: @escaping () -> Void) -> some View {
+        libraryLimitSheet(limit)
+            .onChange(of: limit.wrappedValue) { _, value in if value == nil, PremiumModel.shared.premium { retry() } }
+    }
+
     /// Shows the limits screen when a limit stopped the learner.
     func libraryLimitSheet(_ limit: Binding<LibraryLimit?>) -> some View {
         sheet(item: limit) { value in

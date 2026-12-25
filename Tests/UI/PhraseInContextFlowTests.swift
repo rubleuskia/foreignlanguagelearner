@@ -222,7 +222,9 @@ final class PhraseInContextFlowTests: XCTestCase {
         chip.tap()
         XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
         app.buttons["premium.done"].tap()
-        XCTAssertTrue(app.buttons["ask.premium"].waitForExistence(timeout: 5))
+        let offer = app.buttons["ask.premium"]
+        for _ in 0..<4 where !offer.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(offer.exists)
         XCTAssertFalse(app.buttons["ask.retry"].exists)
     }
 }
