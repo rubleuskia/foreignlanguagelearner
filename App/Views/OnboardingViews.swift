@@ -44,6 +44,7 @@ struct OnboardingTip: View {
     @State private var presented = false
     @State private var completed = false
     @State private var visible = false
+    @State private var showsSkipNote = false
     private var testAllowsTips: Bool {
         !LaunchArguments.contains("--uitesting") || LaunchArguments.contains("--onboarding-fixture")
     }
@@ -65,6 +66,8 @@ struct OnboardingTip: View {
                         .frame(idealWidth: 320, maxWidth: 380)
                         .presentationCompactAdaptation(.popover)
                     }
+            } else if showsSkipNote {
+                Color.clear.frame(height: 0).tutorialSkipNote(isPresented: $showsSkipNote)
             }
         }
         .onAppear { visible = true; refresh() }
@@ -82,7 +85,14 @@ struct OnboardingTip: View {
                 completed = true; presented = false
             }
             .accessibilityIdentifier("onboarding.got-it")
-            Button("Skip tutorial") { skipped = true; presented = false }
+            Button("Skip tutorial") {
+                skipped = true; presented = false
+                Task {
+                    // The popover closes first: UIKit refuses an alert over it.
+                    try? await Task.sleep(for: .milliseconds(700))
+                    showsSkipNote = true
+                }
+            }
                 .foregroundStyle(Theme.textSecondary)
         }.padding(24)
     }
@@ -90,6 +100,17 @@ struct OnboardingTip: View {
     private func refresh() {
         completed = UserDefaults.standard.bool(forKey: step.key)
         presented = visible && enabled && !skipped && !completed && allowed && testAllowsTips
+    }
+}
+
+extension View {
+    /// Skipping hides every tip, so it says how to bring them back.
+    func tutorialSkipNote(isPresented: Binding<Bool>) -> some View {
+        alert("Tutorial skipped", isPresented: isPresented) {
+            Button("OK") {}
+        } message: {
+            Text("To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book.")
+        }
     }
 }
 
@@ -119,7 +140,7 @@ struct OnboardingGuideView: View {
                 Text("Ordinary translation into Russian uses Apple language packs. A first request may require downloading them. Cloud contextual analysis is optional, requires signing in to your account and sends the selected phrase and limited context through our backend to OpenAI.")
             }
             Section("Your data") {
-                Text("Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.")
+                Text("This device keeps your books, dictionary and reading history. Use Settings → Library backup to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.")
             }
         }
         .navigationTitle("Quick guide")

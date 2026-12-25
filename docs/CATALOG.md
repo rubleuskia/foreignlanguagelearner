@@ -4,7 +4,16 @@ Status: implementation on `codex/wolnelektury-catalog`; no AWS deployment, metad
 
 ## API and storage
 
-Every signed-in account may use the catalog routes; a refresh needs the operator role, and an import takes one of the
+Two routes need no sign-in, so a guest sees what the catalog has. They return the metadata of the books any account may take (the ones with a
+finished result); an unprepared or unknown book answers `404`. There is no import or download without an account:
+
+- `GET /v1/catalog/public-books`: a page like `GET /v1/catalog/books` for an ordinary account.
+- `GET /v1/catalog/public-books/{id}`: metadata and original chapter names.
+
+They share the request rate of [the operator API](OPERATOR_CLOUD.md#capacity). Cloud Control refuses to deploy any other route without the JWT
+authorizer (`ControlDeployment.PublicRoutes`).
+
+Every signed-in account may use the other catalog routes; a refresh needs the operator role, and an import takes one of the
 account's free places or Premium ([free books and Premium](OPERATOR_CLOUD.md#what-is-included)):
 
 - `GET /v1/catalog/books`: paginated public metadata, opaque generation/id cursor.

@@ -66,6 +66,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 - [QA_REPORT_2026-12-24.md](QA_REPORT_2026-12-24.md) — the second QA run, after the fixes of the first: what was confirmed, 45 new defects and what was fixed (RU); the agent reports are in [qa-2026-12-24/](qa-2026-12-24/).
 - [QA_REPORT_2026-12-24_RUN4.md](QA_REPORT_2026-12-24_RUN4.md) — the fourth QA run and the first live check of the model features: the new defects, what was fixed and what is left (RU); the agent reports are in [qa-2026-12-24-run4/](qa-2026-12-24-run4/).
 - [QA_REPORT_2026-12-25_RUN5.md](QA_REPORT_2026-12-25_RUN5.md) — the fifth QA run, report only: seven major and 35 smaller defects of iOS and Android; the major ones were fixed the same day, the smaller ones are open (RU); the agent reports are in [qa-2026-12-25-run5/](qa-2026-12-25-run5/).
+- [IOS_FEEDBACK_2026-12-25.md](IOS_FEEDBACK_2026-12-25.md) — the owner's remarks from a walkthrough of the iOS app on 2026-12-25: 18 items, what was decided and done (RU).
 - [QA_REPORT_2026-12-24_RUN3.md](QA_REPORT_2026-12-24_RUN3.md) — the third QA run, after the fixes of the second: what was confirmed, the new defects and what was fixed (RU); the agent reports are in [qa-2026-12-24-run3/](qa-2026-12-24-run3/).
 
 ## Parked: the exam domain

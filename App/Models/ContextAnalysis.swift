@@ -85,6 +85,8 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
 extension ContextAnalysisError {
     /// Signing in or enabling cloud analysis fixes the failure, another attempt does not: the screens show how to get translations.
     var needsSetup: Bool { self == .missingConfiguration || self == .unauthorized }
+    /// The learner has an account and has not agreed yet to send text to the model.
+    var needsConsent: Bool { self == .missingConfiguration }
     /// The free requests are used up for good: only Premium gives more, so the screens show it.
     var needsPremium: Bool { self == .trialExhausted }
     /// Another attempt may succeed now, which it cannot for want of an account or before a used-up limit starts anew.
@@ -95,8 +97,8 @@ extension ContextAnalysisError {
         case .invalidContext: "The saved source context is missing or no longer matches this phrase."
         case .invalidLanguage: "The source or target language code is invalid."
         case .inputTooLarge: "Select a shorter phrase or use less surrounding context."
-        case .missingConfiguration: "Contextual translation is not configured."
-        case .unauthorized: "Sign in to your account in Settings to use contextual translation."
+        case .missingConfiguration: "Turn on cloud analysis to use contextual translation."
+        case .unauthorized: "Sign in to your account to use contextual translation."
         case .forbidden: "This account does not have access to contextual translation."
         case .rateLimited: "Contextual translation is temporarily rate limited. Try again later."
         case .networkUnavailable: "A network connection is required for contextual translation."

@@ -11,9 +11,9 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         app.tabBars.buttons["Словарь"].tap()
         XCTAssertTrue(app.navigationBars["Словарь"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Библиотека"].tap()
-        app.buttons["library.settings"].tap()
+        app.openSettings()
         let picker = app.buttons["settings.interface-language"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !(picker.exists && picker.isHittable) { app.swipeUp() }
         let signIn = app.buttons["account.google"]
         XCTAssertEqual(signIn.label, "Войти через Google")
         picker.tap()
@@ -34,10 +34,7 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["licenses.zipfoundation"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        let back = app.navigationBars["Settings"].buttons.firstMatch
-        XCTAssertTrue(back.wait(for: \.label, toEqual: "Library", timeout: 5), "Back button: \(back.label)")
-        back.tap()
-        XCTAssertTrue(app.tabBars.buttons["Library"].waitForExistence(timeout: 5))
+        app.selectTab("Library")
         XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Catalog"].tap()
         XCTAssertTrue(app.navigationBars["Catalog"].waitForExistence(timeout: 5))

@@ -138,4 +138,10 @@ first minutes of every track with the text: look for a different translation or 
 track, or long passages read from another text. Fix the source in `WolneLekturySource` where it can be fixed;
 otherwise the book moves to the group above.
 
+### Android: the changes of the iOS walkthrough of 2026-12-25
 
+iOS got a first screen with sign-in, the catalog instead of the Built-in library screen, "Start reading" on a book nobody has opened,
+"Show tutorial" in the reader, a new selection card, a Settings tab with the library backup, the question for the consent at the first Explain or
+Ask, "How to get translations" with one next step, the catalog for guests (`GET /v1/catalog/public-books`) with the sign-in on the page of a book,
+and the line about the free books left (`docs/IOS_FEEDBACK_2026-12-25.md`). Android still has the former screens. The strings are already in its
+resources, generated from the iOS ones; port the screens together with their tests.

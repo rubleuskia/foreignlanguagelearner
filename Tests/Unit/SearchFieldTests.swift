@@ -6,6 +6,9 @@ import XCTest
 /// R3-IOS1-09: the keyboard replaced Polish titles with English words ("lalka " → "Llama ") while they were typed.
 @MainActor final class SearchFieldTests: XCTestCase {
     private var window: UIWindow?
+    /// Kept to the end of the process: the queries of the screens may outlive them and answer every later save, and one whose store is
+    /// closed stops the app (`ProfileSession.releaseScreens`).
+    private static var session: ProfileSession?
 
     override func tearDown() async throws {
         window?.isHidden = true
@@ -36,6 +39,7 @@ import XCTest
 
     func testSearchFieldsDoNotCorrectWhatIsTyped() async throws {
         let session = try ProfileSession(profileID: AccountProfile.guest.id, inMemory: true)
+        Self.session = session
         let screens: [(String, AnyView)] = [
             ("library", AnyView(BookLibraryShelf(items: [], recent: nil, resume: { _ in }, delete: { _ in }))),
             ("catalog", AnyView(CatalogView())),

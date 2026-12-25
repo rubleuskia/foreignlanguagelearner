@@ -43,6 +43,13 @@ final class PremiumModel {
     /// Purchases are configured on the backend.
     var onSale: Bool { allowance?.purchases != nil }
 
+    /// One line for Settings and the page of a catalog book.
+    var status: String? {
+        guard let allowance else { return nil }
+        return premium ? AppLanguage.text("Premium is active")
+            : AppLanguage.format("Free catalog books left: %d of %d", allowance.catalogBooks.remaining, allowance.catalogBooks.limit)
+    }
+
     private let store: any PurchaseStore
     private let backend: PremiumBackend
     private var listener: Task<Void, Never>?
@@ -68,12 +75,18 @@ final class PremiumModel {
         catch { loadFailed = true; message = error.interfaceText }
     }
 
+    /// Brings the places up to date for the screens that only mention them; without an answer they say nothing new.
+    func refresh() async { _ = try? await loadAllowance() }
+
     private func loadAllowance() async throws -> Bool {
         requests += 1; defer { requests -= 1 }
         signedIn = await backend.signedIn()
-        if signedIn { allowance = try await backend.allowance() }
+        allowance = signedIn ? try await backend.allowance() : nil
         return signedIn
     }
+
+    /// The places belong to the account that was open before.
+    func forgetAccount() { allowance = nil; plans = [] }
 
     /// At launch and after a change of account: reports purchases the backend may have missed, for example a renewal
     /// or a purchase interrupted by a lost connection. Silent, because the learner asked for nothing.

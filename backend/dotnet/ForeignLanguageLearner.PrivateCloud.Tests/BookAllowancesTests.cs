@@ -111,6 +111,18 @@ public sealed class BookAllowancesTests
         Assert.Equal(["four", "lost", "one", "three", "two"], await Listed(user));
         Assert.Equal(8, (await Listed(operatorAccess)).Length);
 
+        // A guest sees the same books as an account, and nothing about the others.
+        var open = Assert.IsType<CatalogPage>(await api.HandlePublic(Request("GET /v1/catalog/public-books"), default));
+        Assert.Equal(["four", "lost", "one", "three", "two"], open.Books.Select(book => book.Id).Order());
+        Assert.Equal("one", Assert.IsType<CatalogBookDetail>(await api.HandlePublic(Request("GET /v1/catalog/public-books/{id}", "one"), default)).Id);
+        foreach (var id in new[] { "new", "failed", "queued", "unknown", "../one" })
+        {
+            var hidden = await Assert.ThrowsAsync<CloudException>(() => api.HandlePublic(Request("GET /v1/catalog/public-books/{id}", id), default));
+            Assert.Equal(("NOT_FOUND", 404), (hidden.Code, hidden.Status));
+        }
+        Assert.Equal(404, (await Assert.ThrowsAsync<CloudException>(() =>
+            api.HandlePublic(Request("POST /v1/catalog/books/{id}/import", "one"), default))).Status);
+
         foreach (var id in new[] { "new", "failed", "queued", "lost" })
         {
             var refusal = await Assert.ThrowsAsync<CloudException>(() => Import(id, user));

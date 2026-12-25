@@ -68,4 +68,31 @@ import XCTest
         tour.start(.selection)
         XCTAssertNil(tour.stage)
     }
+
+    /// "Show tutorial" runs both stages again, whatever was completed, skipped or turned off before.
+    func testRestartRunsBothStagesAfterSkippingAndWithTipsOff() async throws {
+        let defaults = try defaults()
+        defaults.set(false, forKey: OnboardingPreferences.enabledKey)
+        let tour = GuidedTour(defaults: defaults)
+        for step in [TourStep.text, .add] { tour.register(step, visible: true) }
+        tour.start(.reader)
+        XCTAssertNil(tour.stage, "Tips are off")
+        tour.restart()
+        XCTAssertEqual(tour.stage, .reader)
+        tour.skipAll()
+        XCTAssertFalse(tour.isRunning)
+        tour.start(.reader)
+        XCTAssertNil(tour.stage, "Skipping ends the request")
+        tour.restart()
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertFalse(tour.showsSkipNote, "A tutorial started again needs no note")
+        XCTAssertEqual(tour.current, .text)
+        tour.next()
+        tour.start(.selection)
+        XCTAssertEqual(tour.stage, .selection)
+        try await Task.sleep(for: .seconds(1))
+        tour.next()
+        XCTAssertTrue(tour.isCompleted(.selection))
+        XCTAssertFalse(tour.isRequested)
+    }
 }

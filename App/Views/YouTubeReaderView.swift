@@ -12,6 +12,7 @@ struct YouTubeReaderView: View {
     @State private var followGeneration = 0
     @State private var selection = ReaderSelectionModel()
     @State private var videoWidth: CGFloat = 0
+    @State private var tour = GuidedTour()
 
     init(item: LearningItem, videoID: String) {
         self.item = item
@@ -53,6 +54,7 @@ struct YouTubeReaderView: View {
                 readingPlace: item.readingPlace,
                 onReadingPlaceChanged: { item.readingPlace = $0 }, selection: selection)
                 .id(item.resourceRevision)
+                .tourStep(.text, attachment: .point(UnitPoint(x: 0.5, y: 0.12)))
                 .frame(maxWidth: .infinity)
                 .safeAreaInset(edge: .bottom) {
                     Color.clear.frame(height: 0).readerSelectionDock(selection, makePreview: preview(for:))
@@ -62,10 +64,18 @@ struct YouTubeReaderView: View {
         .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            ReaderDisplayMenu()
-            ReadingActionsMenu(item: item, chapterScope: nil)
-            YouTubeResourceMenu(item: item)
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        ReaderDisplayMenu()
+                        ReadingActionsMenu(item: item, chapterScope: nil)
+                    }
+                    .tourSteps([.display, .complete])
+                    YouTubeResourceMenu(item: item, showTutorial: { selection.clear(); tour.restart() })
+                }
+            }
         }
+        .guidedTour(tour, selection: selection)
         .readingActivity(language: item.sourceLanguageCode, isPlaying: { playback.isPlaying })
         .onChange(of: playback.isPlaying) { _, playing in
             if playing { item.lastPlayedAt = .now; try? context.save() }

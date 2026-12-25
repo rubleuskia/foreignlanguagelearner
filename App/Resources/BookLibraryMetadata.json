@@ -148,6 +148,29 @@
       ]
     }
   },
+  "katarynka": {
+    "author": "Bolesław Prus",
+    "authorInfo": {
+      "en": "Polish writer and journalist (1847–1912), born Aleksander Głowacki; a representative of Polish positivism.",
+      "ru": "Польский писатель и журналист (1847–1912), настоящее имя — Александр Гловацкий; представитель польского позитивизма.",
+      "pl": "Polski pisarz i dziennikarz (1847–1912), właściwie Aleksander Głowacki; przedstawiciel polskiego pozytywizmu."
+    },
+    "authorURL": "https://culture.pl/en/artist/boleslaw-prus-aleksander-glowacki",
+    "coverName": "cover-white",
+    "chapterCount": 1,
+    "contentFingerprint": "8e072e12ece058419004f34f03916cf26076399d917e9e0b7d9d1d1e7b7cc6a8",
+    "credits": {
+      "url": "https://wolnelektury.pl/katalog/lektura/katarynka/",
+      "narrator": "Andrzej Girdwoyń",
+      "director": "Marcin Cisło",
+      "recordingLicenses": [
+        {
+          "name": "CC BY-SA 3.0",
+          "url": "https://creativecommons.org/licenses/by-sa/3.0/deed.pl"
+        }
+      ]
+    }
+  },
   "lalka": {
     "author": "Bolesław Prus",
     "authorInfo": {

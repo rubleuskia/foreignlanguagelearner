@@ -40,13 +40,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
         switch (request.Route)
         {
             case "GET /v1/catalog/books/{id}":
-                return new CatalogBookDetail
-                {
-                    Id = book.Id, Title = book.Title, Language = book.Language, Author = book.Author, Genres = book.Genres, Shelves = book.Shelves,
-                    CoverUrl = book.CoverUrl, Duration = book.Duration, Excerpt = book.Excerpt, ChapterCount = book.ChapterCount,
-                    ParentId = book.ParentId, ParentTitle = book.ParentTitle, SourceUrl = book.SourceUrl, SourceVersion = book.SourceVersion,
-                    Chapters = book.Source.Tracks.Select(track => track.Title).ToArray(),
-                };
+                return Detail(book);
             case "GET /v1/catalog/books/{id}/import":
                 return await jobs.Find(jobId, cancellation) is { } result
                     ? await new BookQueue(jobs, workerLimit).View(result, cancellation) : new NoImportJob(null);
@@ -72,6 +66,32 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
                 throw new CloudException("NOT_FOUND", 404);
         }
     }
+
+    /// <summary>The routes without sign-in: the books any account may take, as metadata only. Taking one needs an account.</summary>
+    public async Task<object> HandlePublic(CloudRequest request, CancellationToken cancellation)
+    {
+        if (request.Route == PublicBooks) return await Page(request.Query("cursor"), unprepared: false, cancellation);
+        var id = request.Path("id") ?? "";
+        if (request.Route != PublicBook || !BookId().IsMatch(id)) throw new CloudException("NOT_FOUND", 404);
+        var generation = await catalog.ActiveGeneration(cancellation) ?? throw new CloudException("NOT_FOUND", 404);
+        var book = await catalog.Get(generation, id, cancellation) ?? throw new CloudException("NOT_FOUND", 404);
+        var job = ImportJobId(id, book.SourceVersion);
+        if (!(await jobs.Finished([job], cancellation)).Contains(job)) throw new CloudException("NOT_FOUND", 404);
+        return Detail(book);
+    }
+
+    internal static bool IsPublic(string? route) => route is PublicBooks or PublicBook;
+
+    private const string PublicBooks = "GET /v1/catalog/public-books";
+    private const string PublicBook = "GET /v1/catalog/public-books/{id}";
+
+    private static CatalogBookDetail Detail(CatalogBook book) => new()
+    {
+        Id = book.Id, Title = book.Title, Language = book.Language, Author = book.Author, Genres = book.Genres, Shelves = book.Shelves,
+        CoverUrl = book.CoverUrl, Duration = book.Duration, Excerpt = book.Excerpt, ChapterCount = book.ChapterCount,
+        ParentId = book.ParentId, ParentTitle = book.ParentTitle, SourceUrl = book.SourceUrl, SourceVersion = book.SourceVersion,
+        Chapters = book.Source.Tracks.Select(track => track.Title).ToArray(),
+    };
 
     /// <summary>A page of the catalog; without <paramref name="unprepared"/> it holds only books with a finished import, so it may be short.</summary>
     private async Task<CatalogPage> Page(string? cursor, bool unprepared, CancellationToken cancellation)

@@ -212,13 +212,14 @@ public sealed class ControlTests
             Write(path, template);
             Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
             foreach (var route in new[] { "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download",
+                         "GET /v1/catalog/public-books", "GET /v1/catalog/public-books/{id}",
                          "POST /v1/purchases/apple/notifications", "POST /v1/purchases/google/notifications" })
             {
                 template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = route;
                 Write(path, template);
                 Assert.Single(ControlDeployment.Assembly(config, area.FullName));
             }
-            foreach (var route in new[] { "GET /v1/library/free-books/{id}", "POST /v1/purchases/apple" })
+            foreach (var route in new[] { "GET /v1/library/free-books/{id}", "GET /v1/catalog/books", "POST /v1/purchases/apple" })
             {
                 template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = route;
                 Write(path, template);

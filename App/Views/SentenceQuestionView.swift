@@ -89,6 +89,7 @@ struct SentenceQuestionView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .task { refreshDictionaryState() }
             .firstPremiumOffer(when: needsPremium) { if let kind { send(kind) } }
+            .cloudConsentQuestion(when: needsConsent) { if let kind { send(kind) } }
             .onDisappear { task?.cancel(); playback.close(); openedAudio = nil }
             .alert("Could not save or play", isPresented: Binding(
                 get: { saveError != nil || playback.errorMessage != nil },
@@ -135,7 +136,7 @@ struct SentenceQuestionView: View {
         case .failed(let message, let code):
             Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("ask.error")
             if code.needsSetup {
-                TranslationHelpButton(identifier: "ask.translation-help") { if let kind { send(kind) } }
+                TranslationSetupButton(error: code, identifier: "ask.translation-help") { if let kind { send(kind) } }
             } else if code.needsPremium {
                 PremiumOfferButton(identifier: "ask.premium") { if let kind { send(kind) } }
             } else if code.allowsRetry, let kind {
@@ -168,6 +169,11 @@ struct SentenceQuestionView: View {
 
     private var needsPremium: Bool {
         if case .failed(_, let code) = status { return code.needsPremium }
+        return false
+    }
+
+    private var needsConsent: Bool {
+        if case .failed(_, let code) = status { return code.needsConsent }
         return false
     }
 

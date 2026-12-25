@@ -30,6 +30,7 @@ private struct LocalReaderView: View {
     @State private var autoTranslation = BookAutoTranslationCoordinator()
     @State private var openedRevision = ""
     @State private var selecting = false
+    @State private var tour = GuidedTour()
 
     private var currentPart: LearningPart? { item.parts.indices.contains(selectedPart) ? item.parts[selectedPart] : nil }
     @State private var document: TranscriptDocument?
@@ -77,6 +78,7 @@ private struct LocalReaderView: View {
                 item: item, sourceScope: currentPart.map { "part:\($0.id)" } ?? "main",
                 autoTranslation: autoTranslation, selection: selection)
             .id(manualChapterGeneration)
+            .tourStep(.text, attachment: .point(UnitPoint(x: 0.5, y: 0.12)))
             } else { ProgressView("Loading transcript…") }
             } else {
                 ContentUnavailableView("Listen to your book", systemImage: "headphones", description: Text("Add text from the ⋮ menu to read and save phrases."))
@@ -92,7 +94,8 @@ private struct LocalReaderView: View {
         .safeAreaInset(edge: .top) {
             VStack(spacing: 0) {
                 if item.hasText { ReaderTranslationStatus(coordinator: autoTranslation) }
-                OnboardingTip(step: .reading, allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil)
+                OnboardingTip(step: .reading, allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil
+                    && !tour.isRunning)
             }
         }
         .readingActivity(language: item.sourceLanguageCode, isPlaying: { playback.player.timeControlStatus == .playing })
@@ -115,10 +118,13 @@ private struct LocalReaderView: View {
                     } title: { Label("Language", systemImage: "character.book.closed") }
                     .disabled(item.isSourceLanguageLocked)
                     .help(AppLanguage.text(item.isSourceLanguageLocked ? "The language is locked after marking a text read." : "Source language"))
-                    BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() }, showsReadingControls: false)
+                    BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() }, showsReadingControls: false,
+                        showTutorial: { selection.clear(); tour.restart() })
                 }
+                .tourSteps([.display, .complete, .resources])
             }
         }
+        .guidedTour(tour, selection: selection)
         .onAppear {
             autoTranslation.open(itemID: item.id)
             openedRevision = item.resourceRevision
@@ -180,11 +186,12 @@ private struct LocalReaderView: View {
                         }, selectedID: currentPart?.id.uuidString)
                     }
                     .accessibilityIdentifier("reader.choose-chapter")
+                    .tourStep(.chapters)
                     Spacer()
-                    PlaybackRateMenu(playback: playback)
+                    PlaybackRateMenu(playback: playback).tourStep(.speed)
                 }
             } else {
-                HStack { Text("Audio").font(.subheadline.weight(.medium)); Spacer(); PlaybackRateMenu(playback: playback) }
+                HStack { Text("Audio").font(.subheadline.weight(.medium)); Spacer(); PlaybackRateMenu(playback: playback).tourStep(.speed) }
             }
         }
     }
@@ -193,7 +200,7 @@ private struct LocalReaderView: View {
         Slider(value: Binding(get: { scrubbing ? scrubPosition : min(max(playback.position, lowerBound), upperBound) }, set: { scrubPosition = $0 }), in: lowerBound...max(upperBound, lowerBound + 0.01)) { editing in
             scrubbing = editing
             if !editing { playback.seek(to: scrubPosition); followAudio() }
-        }.accessibilityLabel("Playback position")
+        }.accessibilityLabel("Playback position").tourStep(.position)
     }
 
     private var transport: some View {
@@ -212,6 +219,7 @@ private struct LocalReaderView: View {
         }, forward: {
             playback.seek(to: min(upperBound, playback.position + 10)); followAudio()
         })
+        .tourStep(.play)
     }
 
     private var playerBar: some View {

@@ -1,6 +1,6 @@
 # UI-playbook: основные сценарии iOS-приложения
 
-Дата: 2026-12-24. Описывает текущее поведение `origin/main` после исправлений QA-сессии 2026-12-23 (`docs/QA_REPORT_2026-12-23.md`).
+Дата: 2026-12-25. Описывает текущее поведение iOS-приложения; в Android пока прежние первый запуск и встроенная библиотека (`docs/FUTURE_IMPROVEMENTS.md`).
 
 Android-приложение повторяет те же экраны; идентификаторы из колонки ID там — `testTag` Compose с теми же именами, так что сценарии годятся для обеих платформ (отличия: ML Kit вместо языковых пакетов Apple, Custom Tabs для входа, Material 3).
 
@@ -10,7 +10,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 1. Сборка: `brew install xcodegen`, затем `bash scripts/bootstrap.sh` (генерирует игнорируемый `.xcodeproj`, см. README). Сборка и запуск в Xcode на симуляторе.
 2. **Чистый первый запуск:** удалить приложение с симулятора (данные SwiftData и подсказки хранятся локально).
-3. **Повторный показ подсказок без переустановки:** Library → ⚙︎ (`library.settings`) → «Help and tutorial» → «Reset tips» (`settings.reset-tips`).
+3. **Повторный показ подсказок без переустановки:** вкладка Settings → «Help and tutorial» → «Reset tips» (`settings.reset-tips`).
 4. **Повторяемые данные** (аргументы запуска схемы, Edit Scheme → Arguments; так же их передают UI-тесты):
 
 | Аргументы | Что даёт |
@@ -24,7 +24,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 | `--uitesting --learning-ux-fixture` | Словарь из двух фраз («dzień dobry» на изучении, «do widzenia» выучено) |
 | `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL` | Крупный шрифт |
 
-5. **Контекстный перевод.** С `--uitesting` перевод не настроен: лист показывает «Contextual translation is not configured.», а «Add to Dictionary» заканчивается ошибкой «Translation or playback error» и **ничего не сохраняет**. Для сценариев 2.5–3.x задать ключ OpenAI или облачный аккаунт в настройках перевода. Без него шаги 2.5 и 3.1–3.2 проверяют только поведение ошибки, а словарь для сценария 4 берите из `--learning-ux-fixture`.
+5. **Контекстный перевод.** С `--uitesting` перевод не настроен: лист просит войти в аккаунт («Sign in to your account to use contextual translation.»), а «Add to Dictionary» заканчивается ошибкой «Translation or playback error» и **ничего не сохраняет**. Для сценариев 2.5–3.x задать ключ OpenAI или облачный аккаунт в настройках перевода. Без него шаги 2.5 и 3.1–3.2 проверяют только поведение ошибки, а словарь для сценария 4 берите из `--learning-ux-fixture`.
 6. **Матрица прогона** (минимум): iPhone SE (3rd gen), iPhone 17 Pro, iPhone 17 Pro Max, iPad (вкладки в верхней строке). Для каждого устройства: светлая и тёмная тема, язык интерфейса RU и EN, Dynamic Type XXXL, VoiceOver на сценариях 2–4, ландшафт на сценарии 2 (компактный плеер).
 
 Как отмечать результат: ✅ — работает как ожидалось; ⚠️ — работает, но есть трение (записать, что именно); ❌ — не работает. Для ⚠️ и ❌ сделать скриншот и записать устройство и настройки.
@@ -35,14 +35,18 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 1.1 | Запустить чисто установленное приложение | Вкладка Library, пустое состояние «Your library is empty», кнопки «Open the library» и «Add your own book»; вкладки Exams нет | `library.start-tutorial`, `library.upload` |
-| 1.2 | Нажать «Open the library» | Встроенная библиотека, первой идёт Alicja w Krainie Czarów с пометкой «Start here» (без входа видны только бесплатные книги); скачать, импортировать, открыть — запускается пошаговый тур (`tour.next`, `tour.skip`) | `builtin.featured`, `tour.next` |
+| 1.0 | Запустить чисто установленное приложение (для UI-тестов — `--uitesting --welcome-fixture`) | Экран входа: Apple, Google, «Continue as a guest» и пометка про функции гостя; при следующих запусках его нет | `account.apple`, `account.google`, `welcome.guest` |
+| 1.1 | Нажать «Continue as a guest» | Вкладка Library, пустое состояние «Your library is empty», кнопки «Open the catalog» и «Add your own book»; вкладки Exams нет | `library.start-tutorial`, `library.upload` |
+| 1.2 | Нажать «Open the catalog» | Вкладка Catalog, первой идёт Alicja w Krainie Czarów с пометкой «Start here» (без входа под бесплатными книгами идёт весь каталог, раздел «The whole catalog»); открыть её страницу → «Add to library» → «Open book» → «Start reading» — запускается пошаговый тур (`tour.next`, `tour.skip`) | `catalog.featured`, `catalog.add`, `catalog.open`, `book.continue` |
+| 1.2a | В туре нажать «Skip tutorial», затем в читалке ⋮ → «Show tutorial» | Сообщение «Tutorial skipped», где найти обучение; тур идёт с начала, в любой книге | `tour.skip`, `reader.show-tutorial` |
 | 1.3 | Посмотреть верх читалки | Поповер-подсказка «Your first phrase» с кнопками «Got it» и «Skip tutorial» | `onboarding.reading`, `onboarding.got-it` |
 | 1.4 | Нажать «Got it» | Подсказка закрыта и больше не появляется на этом экране | — |
 | 1.5 | Вернуться назад | В библиотеке есть карточка «Continue reading» с кнопкой Continue | `library.continue` |
 | 1.6 | **Альтернатива:** «Add book» → «Book text» | Визард: 4 варианта ввода, «Choose TXT»; «Check files» неактивна без файла | `import.check` |
 | 1.7 | Выбрать TXT из Files → «Check files» → шаг «Review book» (язык, обложка) → «Add book» | Экран «Book added» и кнопка «Start reading» | `import.language`, `import.commit` |
-| 1.8 | **Альтернатива:** Library → «Built-in library» или вкладка Catalog → книга → «Add to library» | Книга появляется в библиотеке после загрузки | `library.builtin` |
+| 1.8 | **Альтернатива:** вкладка Catalog → книга → «Add to library» | Книга появляется в библиотеке после загрузки | `catalog.add` |
+| 1.9 | Гостем: Catalog → книга каталога → «Sign in and read for free» → войти | После входа снова открыта страница этой книги: «Add to library» и «Free catalog books left: N of 3»; «Read without limits with Premium» есть, только когда продажи включены на сервере (для UI-тестов — `--account-fixture --guest-catalog-fixture --premium-fixture`) | `catalog.sign-in`, `catalog.places`, `catalog.premium` |
+| 1.10 | Вкладка Settings → «Library backup» | «Backup Library», «Import Library» и импорт старого JSON словаря; в верхней панели Library только плюс | `library.backup`, `library.backup.export`, `library.backup.import` |
 
 Отметить по эргономике:
 - Сколько секунд и касаний от запуска до первого прочитанного абзаца (цель — не больше 2 касаний и 10 с).
@@ -83,6 +87,8 @@ Playbook нужен, чтобы вручную (или агенту через �
 | 2.12 | «Aa» → «Book pages», затем «Aa» → Parallel text → «On tap» | Индикатор «Translating page…», переведённые предложения отмечены; режим запоминается для этой книги | `reader.parallel-text.tap` |
 | 2.12a | «Aa» → Parallel text → «Under the sentence» / «Two columns» | Страница перевёрстывается: перевод под каждым предложением (или справа, если ридер шире 600 pt); при «Audio first» непрослушанные предложения показывают «…» | `reader.parallel-text.under`, `reader.parallel-text.columns`, `reader.parallel-text.audio-first` |
 | 2.13 | Тап по слову в переведённом предложении → в доке «Sentence» | Третья строка дока — перевод предложения; лист с сохранённым переводом | `reader.selection.sentence`, `reader.selection.sentence-translation` |
+| 2.13в | Вошедший, облачный анализ ещё не включали: «Explain» или «Ask» с вопросом (для UI-тестов — `--cloud-consent-fixture`) | Один раз сам открывается вопрос «Turn on contextual translation?» с упоминанием OpenAI. «Turn on» — запрос сразу выполняется; «Not now» — на месте ответа кнопка «Turn on contextual translation» | `preview.translation-help.consent`, `ask.translation-help.consent` |
+| 2.13б | Гостем: «Ask» | Лист «Sign in to ask about sentences» с Apple и Google | `sign-in.close` |
 | 2.13a | Тап по слову → в доке «Ask» → чип или свой вопрос → Send | Лист «Ask about the sentence»: «Thinking…», ответ, строка «Answered by the app server · N of M questions left today»; «Add to Dictionary with audio», «Save answer» дописывает Q/A в заметку словарной записи | `reader.selection.ask`, `ask.chip.grammar`, `ask.question`, `ask.send`, `ask.answer`, `ask.footer`, `ask.add`, `ask.save-answer` |
 | 2.14 | Сразу перелистнуть, пока идёт перевод | Alert «Translations in progress» | — |
 | 2.15 | «▶», «↺10», «10↻», скорость, выбор главы | Аудио и подсветка текста синхронны; выбор главы — лист со списком | `reader.choose-chapter`, `reader.chapters-list` |
@@ -104,7 +110,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 3.1 | Выделить слово (2.1) → в доке «Add to Dictionary» | Сразу сохраняется, лист не открывается; над плеером тост «Added to Dictionary» с «Undo». Без настроенного контекстного перевода — одна строка «Contextual translation is not set up.» и кнопка «Settings», без alert | `reader.selection.add`, `reader.toast`, `reader.toast.undo`, `reader.toast.settings` |
+| 3.1 | Выделить слово (2.1) → в доке «Add to Dictionary» | Сразу сохраняется, лист не открывается; над плеером тост «Added to Dictionary» с «Undo». Без настроенного контекстного перевода — одна строка, что сделать (гостю — войти, вошедшему — включить облачный анализ), и кнопка «Learn how», без alert | `reader.selection.add`, `reader.toast`, `reader.toast.undo`, `reader.toast.settings` |
 | 3.1a | В тосте «Undo» | Запись удалена; при новом выделении того же слова кнопка снова «Add to Dictionary», а не «In Dictionary» | `reader.toast.undo` |
 | 3.2 | **Альтернатива:** из листа 2.6 нажать закреплённую «Add to Dictionary» | Заголовок листа меняется на «Added to Dictionary», кнопка неактивна; при ошибке перевода — «The phrase is saved. Its translation will be added later.» | `preview.add-to-dictionary` |
 | 3.3 | Выделить и сохранить фразу из 2–4 слов, захватив переход на следующую страницу | Сохраняется вся фраза; контекст — исходное предложение | — |
@@ -154,7 +160,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 Короткий прогон для каждого релиза, около 5 минут:
 
-1. Чистая установка → «Open the library» → Alicja w Krainie Czarów и тур (1.1–1.2).
+1. Чистая установка → «Continue as a guest» → «Open the catalog» → Alicja w Krainie Czarów и тур (1.1–1.2).
 2. Сохранить 3 слова и 1 фразу через перенос страницы (3.1, 3.3).
 3. Dictionary: 4 записи, у всех есть перевод (3.4).
 4. «Repeat N phrases» → при необходимости «Ignore words cooldown» → «Start round» → пройти предпросмотр → ответить 2 раза кнопками и 2 раза свайпами (4.1–4.11).
@@ -167,7 +173,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
-| 6.1 | Library → ⚙︎ → «Send feedback» | Поле сообщения, кнопка «Send» неактивна, пока текста нет; ниже прежние сообщения со статусом и ответом | `settings.feedback`, `feedback.text`, `feedback.send`, `feedback.answer` |
+| 6.1 | вкладка Settings → «Send feedback» | Поле сообщения, кнопка «Send» неактивна, пока текста нет; ниже прежние сообщения со статусом и ответом | `settings.feedback`, `feedback.text`, `feedback.send`, `feedback.answer` |
 | 6.2 | Ввести текст → «Send» | Поле очищено, сообщение первым в списке со статусом «Waiting for an answer» | `feedback.send` |
 | 6.3 | Отправить, пока ответа ждут три сообщения | Вместо формы объяснение, что новое можно отправить после ответа | `feedback.limit` |
 | 6.4 | Ответить в Cloud Control («Отзывы») и открыть экран снова | Статус «Answered», виден ответ, форма снова доступна | `feedback.answer` |

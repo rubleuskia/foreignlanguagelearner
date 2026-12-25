@@ -2,25 +2,21 @@ import XCTest
 
 final class LibraryFlowTests: XCTestCase {
     @MainActor
-    func testBackupMenuLivesOnLibraryAndOpensImportPicker() {
+    func testBackupLivesInSettingsAndOpensImportPicker() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
         app.waitForLibraryStartup()
-        app.selectTab("Dictionary")
+        // The bar of the library has the plus only.
         XCTAssertFalse(app.buttons["library.backup"].exists)
-        XCTAssertFalse(app.buttons["Transfer"].exists)
-        app.selectTab("Library")
-        let backup = app.buttons["library.backup"]
-        XCTAssertTrue(backup.waitForExistence(timeout: 10))
-        backup.tap()
+        app.openBackup()
         let importButton = app.buttons["library.backup.import"]
         XCTAssertTrue(importButton.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["library.backup.export"].exists)
         importButton.tap()
         // The system picker's own controls are not used: see assertFileImporterPresented.
-        app.assertFileImporterPresented(covering: app.tabBars.buttons["Library"], closedMenuItem: importButton)
+        app.assertFileImporterPresented(covering: app.tabBars.buttons["Library"])
     }
 
     @MainActor
@@ -30,14 +26,12 @@ final class LibraryFlowTests: XCTestCase {
         app.launchArguments = ["--uitesting"]
         app.launch()
         app.waitForLibraryStartup()
-        let backup = app.buttons["library.backup"]
-        XCTAssertTrue(backup.waitForExistence(timeout: 10))
-        backup.tap()
+        app.openBackup()
         let export = app.buttons["library.backup.export"]
         XCTAssertTrue(export.waitForExistence(timeout: 5))
         export.tap()
         // The backup is built off the main actor, then the system save sheet covers the app.
-        app.assertFileImporterPresented(covering: app.tabBars.buttons["Library"], closedMenuItem: export)
+        app.assertFileImporterPresented(covering: app.tabBars.buttons["Library"])
     }
 
     @MainActor
@@ -69,12 +63,11 @@ final class LibraryFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
         app.launch()
-        app.buttons["library.settings"].tap()
+        app.openSettings()
         XCTAssertFalse(app.textFields["settings.cooldown.level.1"].exists)
         let analysis = app.switches["settings.cloud-analysis"]
         for _ in 0..<6 where !analysis.exists { app.swipeUp() }
         XCTAssertTrue(analysis.waitForExistence(timeout: 5))
-        app.navigationBars["Settings"].buttons.firstMatch.tap()
         app.tabBars.buttons["Dictionary"].tap()
         app.buttons["dictionary.repeat"].tap()
         app.buttons["practice.settings"].tap()

@@ -8,7 +8,7 @@ final class OnboardingFlowTests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         let book = app.staticTexts["Text example"].firstMatch
-        XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["library.add-menu"].waitForExistence(timeout: 10))
         for _ in 0..<8 where !book.exists || !book.isHittable { app.swipeUp() }
         XCTAssertTrue(book.exists)
         book.tap()
@@ -31,9 +31,54 @@ final class OnboardingFlowTests: XCTestCase {
         app.launch()
         XCTAssertFalse(app.tabBars.buttons["Exams"].exists)
         app.buttons["library.start-tutorial"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["builtin.featured"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Alicja w Krainie Czarów"].exists)
-        capture(app, name: "Free library with the tutorial book")
+        XCTAssertTrue(app.descendants(matching: .any)["catalog.free-shelf"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Catalog"].isSelected)
+        let alice = app.buttons["catalog.book.carroll-alicja-w-krainie-czarow"], other = app.buttons["catalog.book.lalka"]
+        XCTAssertTrue(alice.waitForExistence(timeout: 5))
+        XCTAssertTrue(alice.label.contains("Start here"), alice.label)
+        XCTAssertLessThanOrEqual(alice.frame.minY, other.frame.minY)
+        XCTAssertLessThan(alice.frame.minX, other.frame.minX, "The book of the tutorial is the first one")
+        capture(app, name: "Catalog with the tutorial book")
+        alice.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["catalog.featured"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["catalog.add"].isHittable)
+    }
+
+    /// Skipping says how to come back, and "Show tutorial" runs both stages in a book that is not the one of the tutorial.
+    @MainActor func testTutorialCanBeSkippedAndShownAgainInAnyBook() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture"]
+        app.launch()
+        app.staticTexts["Text example"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["book.continue"].label, "Start reading")
+        app.buttons["book.continue"].tap()
+        let next = app.buttons["tour.next"], transcript = app.textViews["reader.transcript"]
+        XCTAssertTrue(transcript.waitForExistence(timeout: 10))
+        XCTAssertFalse(next.waitForExistence(timeout: 2), "Only the book of the tutorial starts it by itself")
+        func showTutorial() {
+            app.buttons["book.resources"].tap()
+            app.buttons["reader.show-tutorial"].tap()
+            XCTAssertTrue(next.waitForExistence(timeout: 5))
+        }
+        showTutorial()
+        app.buttons["tour.skip"].tap()
+        let note = app.alerts["Tutorial skipped"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        capture(app, name: "Tutorial skipped")
+        note.buttons["OK"].tap()
+        showTutorial()
+        var steps = 0
+        while next.waitForExistence(timeout: 3), steps < 12 { next.tap(); steps += 1 }
+        XCTAssertEqual(steps, 4) // Aa, ✓, ⋮, tap a word: a text has no player
+        transcript.staticTexts.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 13)).tap()
+        XCTAssertTrue(app.staticTexts["reader.selection.text"].waitForExistence(timeout: 5))
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        capture(app, name: "Tutorial in another book")
+        steps = 0
+        while next.waitForExistence(timeout: 3), steps < 8 { next.tap(); steps += 1 }
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["book.continue"].wait(for: \.label, toEqual: "Continue", timeout: 5))
     }
 
     @MainActor func testTutorialBookTourWalksThroughReaderButtons() {
@@ -138,9 +183,11 @@ final class OnboardingFlowTests: XCTestCase {
         app.buttons["onboarding.got-it"].tap()
         app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["library.settings"].tap()
-        app.buttons["settings.reset-tips"].tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        app.openSettings()
+        let reset = app.buttons["settings.reset-tips"]
+        for _ in 0..<6 where !(reset.exists && reset.isHittable) { app.swipeUp() }
+        reset.tap()
+        app.selectTab("Library")
         // The book opened before is offered first on the shelf.
         let book = app.buttons["Text example"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 5))

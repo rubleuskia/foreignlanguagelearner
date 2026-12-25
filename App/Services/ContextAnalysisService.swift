@@ -33,9 +33,7 @@ actor ContextAnalysisService: ContextAnalysisServing {
     }
 
     private func analyzeConfigured(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
-        guard ContextAnalysisSettings.isCloudAnalysisEnabled() else {
-            throw ContextAnalysisError.missingConfiguration
-        }
+        try await ContextAnalysisSettings.requireCloudAnalysis()
         let provider: any ContextAnalysisProvider = AccountContextAnalysisProvider()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in

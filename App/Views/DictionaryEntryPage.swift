@@ -111,8 +111,11 @@ struct DictionaryEntryPage: View {
             }
         }
         .libraryLimitSheet($premiumLimit)
+        .cloudConsentAlert(Binding(get: { asksConsent }, set: { if !$0, asksConsent { contextual.clearError() } })) {
+            contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
+        }
         .alert("Context translation failed", isPresented: Binding(
-            get: { if case .failed = contextual.status { true } else { false } },
+            get: { if case .failed = contextual.status { !asksConsent } else { false } },
             set: { if !$0 { contextual.clearError() } }
         )) {
             if contextual.needsSetup {
@@ -125,6 +128,9 @@ struct DictionaryEntryPage: View {
             if case .failed(let message) = contextual.status { Text(AppLanguage.text(message)) }
         }
     }
+
+    /// The learner asked for the translation with a tap, so the question comes every time and not once.
+    private var asksConsent: Bool { contextual.needsSetup && contextual.failureCode?.needsConsent == true }
 
     // MARK: Phrase and audio
 

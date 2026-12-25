@@ -119,6 +119,19 @@ actor CloudAlignmentService {
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
+    /// A route that needs no account: nothing that names the learner is sent.
+    func anonymous<T: Decodable>(_ path: String, cursor: String? = nil) async throws -> T {
+        var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
+        if let cursor { components.queryItems = [URLQueryItem(name: "cursor", value: cursor)] }
+        var request = URLRequest(url: components.url!)
+        request.timeoutInterval = 25
+        let (data, response) = try await client.data(for: request)
+        guard response.statusCode == 200 else {
+            let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error.code ?? "HTTP_\(response.statusCode)"
+            throw CloudAlignmentFiles.invalid(Self.message(for: code))
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
     func jobs() async throws -> [CloudAlignmentJob] {
         #if DEBUG
         if CloudResultUIFixture.enabled { return [CloudResultUIFixture.job] }

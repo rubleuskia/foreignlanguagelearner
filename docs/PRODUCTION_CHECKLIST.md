@@ -91,6 +91,14 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   succeeded, before 11 of 12. Details: [capacity](OPERATOR_CLOUD.md#capacity).
 - [x] **Deploy `BooksApi` with 1024 MB and measure the first opening of the catalog.** Done 2026-12-25 (`v0.0.1-backend.545`): 2.1 to 2.4 seconds on a new
   instance, before 5.3, and 0.2 to 0.5 on a running one, before 0.4 to 1.0, seen from a Mac. The function itself needs 1 second of the first, before 4.7.
+- [ ] **Deploy `OperatorAlignment` with the open catalog before an app build that shows the catalog to guests.** Cloud Control must be started from the
+  same version: an older one refuses the two routes without a sign-in. Then open `GET /v1/catalog/public-books` without a token, and the Catalog tab as
+  a guest. Why: until the deploy a guest sees an error above the free books. See [CATALOG.md](CATALOG.md).
+- [ ] **Publish *Katarynka* in the built-in library and deploy `OperatorStack` with the three free books.** The list is already in the code
+  (`DefaultFreeLibraryBooks`); *Alicja* and *Robinson Crusoe* are in the library. Take the prepared package of the catalog book `wl-katarynka-3dab91e1`, put it
+  with the other packages as `katarynka/katarynka.book.zip` and publish as in [BOOK_LIBRARY.md](BOOK_LIBRARY.md); `catalog.json` must keep the other nine.
+  Then open the Catalog tab as a guest and download each of the three. Why:
+  [the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md).
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.

@@ -179,7 +179,7 @@ final class ScreenTitleFlowTests: XCTestCase {
     @MainActor func testTitleOfTheBackupPreviewIsWhole() throws {
         for size in [nil, Self.largest] {
             let app = launch(size: size, "--progressive-books-fixture", "--backup-import-fixture")
-            app.buttons["library.backup"].tap()
+            app.openBackup()
             app.buttons["library.backup.import"].tap()
             XCTAssertTrue(app.buttons["library.backup.restore"].waitForExistence(timeout: 10))
             try assertWhole("Импортировать библиотеку", in: app, size ?? "default size")
@@ -190,9 +190,10 @@ final class ScreenTitleFlowTests: XCTestCase {
     @MainActor func testTitleOfTheDictionaryImportIsWhole() throws {
         for size in [nil, Self.largest] {
             let app = launch(size: size, "--learning-ux-fixture", "--backup-import-fixture")
-            app.buttons["library.backup"].tap()
-            app.buttons["Импортировать JSON словаря"].tap()
-            app.buttons["Объединить словарь"].tap()
+            app.openBackup()
+            let merge = app.buttons["Объединить словарь"]
+            for _ in 0..<5 where !(merge.exists && merge.isHittable) { app.swipeUp() }
+            merge.tap()
             XCTAssertTrue(app.buttons["Применить"].waitForExistence(timeout: 10))
             try assertWhole("Предпросмотр импорта", in: app, size ?? "default size")
             app.terminate()

@@ -23,6 +23,12 @@ internal static class BookFunctions
         var request = new CloudRequest(source);
         try
         {
+            // Anonymous: a guest sees what the catalog has before signing in.
+            if (CatalogApi.IsPublic(request.Route))
+            {
+                RequireAlignment();
+                return Respond(200, await Catalog(Repository()).HandlePublic(request, cancellation));
+            }
             // Any signed-in user may import prepared catalog books and align own files, within the free places or Premium.
             var account = await AuthenticateAccount(request, cancellation);
             // Served here because only this Lambda reaches the person's files; it works while alignment is switched off.
@@ -33,13 +39,11 @@ internal static class BookFunctions
                 return Respond(200, new AccountDeleted());
             }
             var access = new CatalogBookAccess(account, Allowances());
-            if ((Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") != "true")
-                throw new CloudException("ALIGNMENT_DISABLED", 503);
+            RequireAlignment();
             var repository = Repository();
             var route = request.Route ?? "";
             if (route.StartsWith("GET /v1/catalog/", StringComparison.Ordinal) || route.StartsWith("POST /v1/catalog/", StringComparison.Ordinal))
-                return Respond(200, await new CatalogApi(Dynamo, Required("BOOK_CATALOG_TABLE"), repository, S3, Required("BOOK_LIBRARY_BUCKET"),
-                    WorkerLimit()).Handle(request, access, cancellation));
+                return Respond(200, await Catalog(repository).Handle(request, access, cancellation));
 
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
             var personal = new PersonalAlignments(repository, Allowances(), account,
@@ -78,6 +82,15 @@ internal static class BookFunctions
             context.Logger.LogLine(PrivateCloudJson.Serialize(ApiErrorLog.Of("book_alignment_api_error", request.Route, error)));
             return Error("INFRASTRUCTURE_FAILURE", 500);
         }
+    }
+
+    private static CatalogApi Catalog(BookRepository repository) =>
+        new(Dynamo, Required("BOOK_CATALOG_TABLE"), repository, S3, Required("BOOK_LIBRARY_BUCKET"), WorkerLimit());
+
+    private static void RequireAlignment()
+    {
+        if ((Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") != "true")
+            throw new CloudException("ALIGNMENT_DISABLED", 503);
     }
 
     /// <summary>Most book worker tasks at once (<c>bookWorkerLimit</c> in the CDK context): the controller's cap and the queue estimate's slots.</summary>

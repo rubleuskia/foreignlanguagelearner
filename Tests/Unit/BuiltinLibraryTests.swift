@@ -34,7 +34,7 @@ final class BuiltinLibraryTests: XCTestCase {
         XCTAssertEqual(book.metadata.author, "Bolesław Prus")
         XCTAssertEqual(book.metadata.chapterCount, 39)
         XCTAssertEqual(book.metadata.sourceURL?.host, "culture.pl")
-        XCTAssertEqual(LibraryBookMetadata.bundled.count, 9)
+        XCTAssertEqual(LibraryBookMetadata.bundled.count, 10)
         for metadata in LibraryBookMetadata.bundled.values {
             XCTAssertNotNil(metadata.authorInfo?["ru"])
             XCTAssertNotNil(metadata.authorInfo?["en"])
@@ -122,7 +122,7 @@ final class BuiltinLibraryTests: XCTestCase {
 
     /// Wolne Lektury asks to name the source, the narrator, the director and the licence of every book.
     @MainActor func testEveryBundledBookNamesItsSourceAndLicences() throws {
-        XCTAssertEqual(LibraryBookMetadata.bundled.count, 9)
+        XCTAssertEqual(LibraryBookMetadata.bundled.count, 10)
         for (id, metadata) in LibraryBookMetadata.bundled {
             let credits = try XCTUnwrap(metadata.credits, id)
             XCTAssertEqual(credits.url.absoluteString, "https://wolnelektury.pl/katalog/lektura/\(id)/")

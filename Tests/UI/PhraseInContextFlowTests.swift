@@ -144,11 +144,47 @@ final class PhraseInContextFlowTests: XCTestCase {
     @MainActor func testASignedOutLearnerIsShownHowToGetAnAnswer() {
         let app = selectAWord("--signed-out-fixture")
         app.buttons["reader.selection.ask"].tap()
+        XCTAssertTrue(app.staticTexts["Sign in to ask about sentences"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["account.google"].exists)
+        attach(app, "Sign in to ask")
+        app.buttons["sign-in.close"].tap()
+        XCTAssertTrue(app.buttons["reader.selection.ask"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    // MARK: - The account has not agreed to send text to the model
+
+    @MainActor func testTheFirstExplainAsksForTheConsentAndThenTranslates() {
+        let app = selectAWord("--cloud-consent-fixture")
+        app.buttons["reader.selection.explain"].tap()
+        let question = app.alerts["Turn on contextual translation?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(question.staticTexts.containing(NSPredicate(format: "label CONTAINS 'OpenAI'")).firstMatch.exists)
+        attach(app, "Consent")
+        question.buttons["Turn on"].tap()
+        XCTAssertTrue(app.staticTexts["preview.translation"].waitForExistence(timeout: 10), "The request did not run after the consent")
+    }
+
+    @MainActor func testARefusedConsentIsNotAskedAgainUntilTheLearnerWantsIt() {
+        let app = selectAWord("--cloud-consent-fixture")
+        app.buttons["reader.selection.explain"].tap()
+        let question = app.alerts["Turn on contextual translation?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Not now"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        app.buttons["Close"].firstMatch.tap()
+        app.buttons["reader.selection.ask"].tap()
         let chip = app.buttons["ask.chip.grammar"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.waitUntilStill()
         chip.tap()
-        assertHelp(app, "ask.translation-help")
+        let turnOn = app.buttons["ask.translation-help.consent"]
+        for _ in 0..<5 where !(turnOn.waitForExistence(timeout: 2) && turnOn.isHittable) { app.swipeUp() }
+        XCTAssertFalse(question.exists, "The question opened by itself again")
+        attach(app, "Consent refused")
+        turnOn.tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.buttons["Turn on"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ask.answer"].waitForExistence(timeout: 10))
     }
 
     @MainActor func testASignedOutLearnerIsShownHowToGetTranslationsAfterSavingAPhrase() {

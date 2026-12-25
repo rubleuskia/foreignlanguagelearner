@@ -186,8 +186,8 @@ final class BookRedesignFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--premium-fixture", "--slow-premium-fixture"]
         app.launch()
-        app.buttons["library.settings"].tap()
-        let premium = app.buttons["Premium and free books"]
+        app.openSettings()
+        let premium = app.buttons["settings.premium"]
         for _ in 0..<5 where !(premium.exists && premium.isHittable) { app.swipeUp() }
         premium.waitUntilStill()
         premium.tap()

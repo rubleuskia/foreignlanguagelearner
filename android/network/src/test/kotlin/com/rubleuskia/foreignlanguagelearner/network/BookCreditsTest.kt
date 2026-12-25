@@ -10,7 +10,7 @@ import org.junit.Test
 /** Wolne Lektury asks to name the source, the narrator, the director and the licence of every book. */
 class BookCreditsTest {
     @Test fun everyBundledBookNamesItsSourceAndLicences() {
-        assertEquals(9, LibraryBookMetadata.bundled.size)
+        assertEquals(10, LibraryBookMetadata.bundled.size)
         for ((id, metadata) in LibraryBookMetadata.bundled) {
             val credits = checkNotNull(metadata.credits) { id }
             assertEquals("https://wolnelektury.pl/katalog/lektura/$id/", credits.url)

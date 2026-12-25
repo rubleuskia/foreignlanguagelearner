@@ -6,8 +6,8 @@ final class CloudSettingsFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
         app.launch()
-        XCTAssertTrue(app.buttons["library.settings"].waitForExistence(timeout: 10))
-        app.buttons["library.settings"].tap()
+        XCTAssertTrue(app.buttons["library.add-menu"].waitForExistence(timeout: 10))
+        app.openSettings()
         // A fresh launch is the guest; both sign-ins are offered.
         XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["account.google"].exists)

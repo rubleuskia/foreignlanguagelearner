@@ -53,22 +53,33 @@ final class CatalogLoadingTests: XCTestCase {
         XCTAssertEqual(counts.0, 0); XCTAssertEqual(counts.1, 0)
         XCTAssertNil(model.error)
     }
-    /// Guests get the free shelf only; the catalog is neither requested nor shown from cache.
-    @MainActor func testWithoutCatalogAccessOnlyReadyBooksAreShownAndTheCatalogIsNotRequested() async throws {
+    /// Guests get the open catalog; one saved for an account may hold books that only an operator can start and is not shown.
+    @MainActor func testAGuestSeesTheOpenCatalogAndNotTheSavedOneOfAnAccount() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
         let cache = CatalogCache(directory: root)
         await cache.save(CatalogSnapshot(catalog: [book("saved")], catalogDate: date, readyDate: nil))
         let free = LibraryBook(id: "free", title: "Free", language: "pl", bytes: 1, sha256: "a")
         let browser = Browser(pages: [.success(CatalogPage(books: [book("remote")], cursor: nil))], ready: [free])
         let date = date
-        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, catalogAccess: { false })
-        await model.reload()
+        var signedIn = false
+        let model = CatalogModel(browser: browser, cache: cache, directory: root, now: { date }, catalogAccess: { signedIn })
+        await model.reload(force: false)
         XCTAssertFalse(model.hasCatalogAccess)
-        XCTAssertEqual(model.books.map(\.id), ["free"])
+        XCTAssertEqual(model.books.map(\.id), ["free", "remote"])
         XCTAssertNil(model.error)
-        let counts = await browser.counts()
-        XCTAssertEqual(counts.0, 0, "the catalog route answers only signed-in accounts")
-        XCTAssertEqual(counts.1, 1)
+        var requests = await browser.signedIn
+        XCTAssertEqual(requests, [false], "a guest asks for the open catalog")
+
+        // After the sign-in the open catalog stays on the screen until the account's arrives, however fresh it is.
+        signedIn = true
+        await browser.add(.failure(URLError(.notConnectedToInternet)))
+        await model.reload(force: false)
+        XCTAssertEqual(model.books.map(\.id), ["free", "remote"])
+        await browser.add(.success(CatalogPage(books: [book("account")], cursor: nil)))
+        await model.reload(force: false)
+        XCTAssertEqual(model.books.map(\.id), ["free", "account"])
+        requests = await browser.signedIn
+        XCTAssertEqual(requests, [false, true, true])
     }
     @MainActor func testCancelledRequestIsNotShownAsAnError() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
@@ -248,8 +259,10 @@ final class CatalogLoadingTests: XCTestCase {
         init(pages: [Result<CatalogPage, Error>], gate: Gate? = nil, ready: [LibraryBook] = [], failReady: Bool = false) {
             self.pages = pages; self.gate = gate; self.ready = ready; self.failReady = failReady
         }
-        func page(cursor: String?) async throws -> CatalogPage {
-            cursors.append(cursor)
+        var signedIn: [Bool] = []
+        func add(_ page: Result<CatalogPage, Error>) { pages.append(page) }
+        func page(cursor: String?, signedIn: Bool) async throws -> CatalogPage {
+            cursors.append(cursor); self.signedIn.append(signedIn)
             if cursors.count == 2 { await gate?.enter() }
             guard !pages.isEmpty else { throw URLError(.badServerResponse) }
             return try pages.removeFirst().get()

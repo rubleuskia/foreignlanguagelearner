@@ -30,7 +30,8 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 | `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; feedback (`/v1/feedback`); the catalog and its imports, and alignment of own files, within the free book places (below) |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
-Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
+Without a sign-in only the free books ([BOOK_LIBRARY.md](BOOK_LIBRARY.md)), the metadata of the prepared catalog books ([CATALOG.md](CATALOG.md))
+and the store notifications answer. Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
 (default 100) model requests per person for life, run on `trialModel` (default `gpt-6-luna`); a request
 counts when admitted and is given back if it fails or its outcome is unknown. The counter is keyed by a
 SHA-256 of the linked Google identity (`trial:{hash}` in the request table, no TTL), so deleting the account
