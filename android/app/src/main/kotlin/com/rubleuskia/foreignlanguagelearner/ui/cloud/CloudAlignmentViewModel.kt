@@ -61,6 +61,9 @@ class CloudAlignmentViewModel @Inject constructor(
     private val result = MutableStateFlow(ResultImport())
     private var polling: Job? = null
 
+    /** Why this account may not send new files, as the gate last said; asked again when the limits page closes. */
+    private var obstacle: LibraryLimit? = null
+
     val state: StateFlow<CloudAlignmentUiState> = combine(model.state, result) { alignment, result ->
         CloudAlignmentUiState(alignment, result)
     }.stateIn(
@@ -72,13 +75,28 @@ class CloudAlignmentViewModel @Inject constructor(
     val languages: List<String> = LANGUAGES
 
     init {
-        // A book already sent holds its place, so its status stays reachable with every place used.
-        if (model.state.value.draft.job == null) viewModelScope.launch { model.showLimit(gate.obstacle()) }
+        viewModelScope.launch {
+            obstacle = gate.alignmentObstacle()
+            // A book already sent is followed and imported without Premium: only new files need it.
+            if (model.state.value.draft.job == null) model.showLimit(obstacle)
+        }
     }
 
     fun dismissLimit() {
         model.showLimit(null)
         result.update { it.copy(limit = null) }
+        // Premium may have been bought on the limits page.
+        if (obstacle != null) viewModelScope.launch { obstacle = gate.alignmentObstacle() }
+    }
+
+    /**
+     * Asked before a file picker opens. False, with the limits page shown again, while the account may not synchronize
+     * own files: nothing is chosen, checked or packed only to be refused by the server.
+     */
+    fun mayChooseFiles(): Boolean {
+        val current = obstacle ?: return true
+        model.showLimit(current)
+        return false
     }
 
     fun setTitle(title: String) {

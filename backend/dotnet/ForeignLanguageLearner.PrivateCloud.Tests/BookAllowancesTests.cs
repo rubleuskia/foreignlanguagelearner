@@ -13,7 +13,7 @@ namespace ForeignLanguageLearner.PrivateCloud.Tests;
 
 public sealed class BookAllowancesTests
 {
-    private static BookAllowances Create(LocalDynamo local, string table) => new(local.Client, table, new BookLimits(3, 3), TimeProvider.System);
+    private static BookAllowances Create(LocalDynamo local, string table) => new(local.Client, table, new BookLimits(3, 3, 1000), TimeProvider.System);
     private static PremiumPeriod Grant(long expiresAt) => new() { Source = EntitlementSource.Grant, Id = "gift", ExpiresAt = expiresAt, VerifiedAtMs = 0 };
     private static async Task<string> Refusal(Func<Task> action)
     {
@@ -64,6 +64,30 @@ public sealed class BookAllowancesTests
         Assert.False(await allowances.IsPremium("person", default));
         foreach (var book in new[] { "a", "b", "c" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
         Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => allowances.Claim("person", BookShelf.Catalog, "d", default)));
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2027, 1, 30, 23, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [LocalDynamoFact]
+    public async Task DownloadsHaveADailyBudgetOfBytesForEachPerson()
+    {
+        await using var local = new LocalDynamo();
+        var clock = new Clock();
+        var allowances = new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3, 1000), clock);
+        // Premium is counted too: the bytes cost the same.
+        await allowances.Premium.Apply("person", Grant(clock.Now.AddYears(1).ToUnixTimeSeconds()), default);
+        await allowances.CountDownload("person", 600, default);
+        // Admitted while the day is under the budget, so the last download may pass it.
+        await allowances.CountDownload("person", 600, default);
+        var refused = await Assert.ThrowsAsync<CloudException>(() => allowances.CountDownload("person", 1, default));
+        Assert.Equal(("DOWNLOAD_LIMIT_REACHED", 429), (refused.Code, refused.Status));
+        await allowances.CountDownload("someone-else", 600, default);
+        clock.Now = clock.Now.AddHours(1);
+        await allowances.CountDownload("person", 600, default);
     }
 
     [LocalDynamoFact]

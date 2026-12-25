@@ -42,11 +42,11 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
         return new OperatorAssemblyOptions(new OperatorOptions
         {
             TrialRequests = Number(context, "trialRequests", 100), TrialDailyLimit = Number(context, "trialDailyLimit", 3000),
-            PremiumRequests = Number(context, "premiumRequests", 1000), PremiumDailyLimit = Number(context, "premiumDailyLimit", 5000),
+            PremiumRequests = Number(context, "premiumRequests", 5000), PremiumDailyLimit = Number(context, "premiumDailyLimit", 25000),
             TrialModel = context.Optional("trialModel") ?? "gpt-6-luna", QuestionDailyLimit = Number(context, "questionDailyLimit", 30),
             FreeCatalogBooks = Number(context, "freeCatalogBooks", 3), FreePersonalBooks = Number(context, "freePersonalBooks", 3),
             PremiumAlignmentHours = Number(context, "premiumAlignmentHours", 20), AlignmentDailyLimit = Number(context, "alignmentDailyLimit", 10),
-            BookWorkerLimit = Number(context, "bookWorkerLimit", 1),
+            DownloadDailyGigabytes = Number(context, "downloadDailyGigabytes", 5), BookWorkerLimit = Number(context, "bookWorkerLimit", 1),
             GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
             LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,

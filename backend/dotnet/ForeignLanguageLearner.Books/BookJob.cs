@@ -74,10 +74,13 @@ internal sealed record BookJob
     [JsonPropertyName("sha256")] public string? Sha256 { get; init; }
     [JsonPropertyName("fingerprint")] public string? Fingerprint { get; init; }
     [JsonPropertyName("input_version")] public string? InputVersion { get; init; }
-    /// <summary>The app's UUID of the book (the idempotency key); it names the free place the book takes.</summary>
+    /// <summary>The app's UUID of the book (the idempotency key), which the app repeats when it imports the result.</summary>
     [JsonPropertyName("personal_book_id")] public string? PersonalBookId { get; init; }
-    /// <summary>Set when the alignment took a free book place instead of Premium hours.</summary>
-    [JsonPropertyName("free_place")] public bool? FreePlace { get; init; }
+    /// <summary>
+    /// Own files of a person with Premium: the audio seconds left in the person's month when the job was queued. The worker fails a
+    /// longer book with <c>ALIGNMENT_HOURS_LIMIT</c> as soon as it has decoded the audio, before the long stage.
+    /// </summary>
+    [JsonPropertyName("audio_seconds_limit")] public long? AudioSecondsLimit { get; init; }
 
     // Catalog admission.
     [JsonPropertyName("kind")] public BookJobKind? Kind { get; init; }
@@ -105,9 +108,11 @@ internal sealed record BookJob
     [JsonPropertyName("catalog_count")] public int? CatalogCount { get; init; }
 
     [JsonIgnore] public BookJobKind EffectiveKind => Kind ?? BookJobKind.Upload;
+    /// <summary>Whether the measured audio is longer than the Premium hours the job was queued with.</summary>
+    [JsonIgnore] public bool OverAudioLimit => AudioSecondsLimit is { } left && AudioSeconds > left;
 }
 
-/// <summary>One person's alignments: created this UTC day, Premium audio seconds finished this UTC month, and whether one is running.</summary>
+/// <summary>One person's alignments: created this UTC day, audio seconds finished this UTC month, and whether one is running.</summary>
 internal sealed record AlignmentUsage(int CreatedToday, long MonthSeconds, bool Running);
 
 internal sealed record BookJobEvent(

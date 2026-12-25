@@ -59,6 +59,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 
 ## Research and reports
 
+- [PREMIUM_ECONOMICS_2026-12.md](PREMIUM_ECONOMICS_2026-12.md) — what a model request, an hour of alignment and a download cost, the margin of Premium at $5.99 / $39.99, and what each limit bounds (RU, 2026-12-25).
 - [LANGUAGE_LEARNING_MARKET_RESEARCH.md](LANGUAGE_LEARNING_MARKET_RESEARCH.md) — the market of listening and vocabulary tools (RU, 2026-09-17).
 - [SUBTITLE_CONVERSION_REPORT.md](SUBTITLE_CONVERSION_REPORT.md) — the subtitle utility and the Latarnik conversion (2026-09).
 - [LALKA_SUBTITLE_PREPARATION.md](LALKA_SUBTITLE_PREPARATION.md) — preparing the 32-hour Lalka audiobook from EPUB and 39 tracks.

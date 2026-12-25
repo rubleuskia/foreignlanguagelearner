@@ -31,7 +31,7 @@ public sealed class AccountDeletionTests
     private static async Task<Setup> Create(LocalDynamo local) => new(
         new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), TimeProvider.System),
         new FeedbackRepository(local.Client, await local.Create("feedback", "owner", "id")),
-        new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3), TimeProvider.System),
+        new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3, 1000), TimeProvider.System),
         new Files(("books/user-anna/1/input.zip", "v1"), ("books/user-anna/1/input.zip", "v2"), ("books/user-anna/1/l/book.book.zip", "v1"),
             ("books/user-annabel/1/input.zip", "v1"), ("books/system/1/input.zip", "v1")));
 
@@ -87,7 +87,7 @@ public sealed class AccountDeletionTests
     {
         await using var local = new LocalDynamo();
         var setup = await Create(local);
-        var job = await setup.Jobs.Queue(await setup.Jobs.MarkUploaded(await setup.Job("user-anna"), "v", default), true, default);
+        var job = await setup.Jobs.Queue(await setup.Jobs.MarkUploaded(await setup.Job("user-anna"), "v", default), null, default);
         var claim = await setup.Jobs.Claim(job, default) ?? throw new InvalidOperationException();
         await setup.Deletion.Delete(Anna, () => Task.CompletedTask, default);
         await Assert.ThrowsAnyAsync<Exception>(() => setup.Jobs.Heartbeat(claim, default));

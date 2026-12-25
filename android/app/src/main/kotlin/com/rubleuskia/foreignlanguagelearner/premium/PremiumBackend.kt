@@ -48,15 +48,28 @@ class AccountPremiumBackend @Inject constructor(
 }
 
 /**
- * Asks the account backend before an own book enters the library. Replacing the files of an existing book, YouTube
- * videos, the built-in free book and restoring a backup are not new books and do not come here.
+ * Asks the account backend before an own book enters the library, and before own audio and text are sent to be
+ * synchronized. Replacing the files of an existing book, YouTube videos, the built-in free book and restoring a backup
+ * are not new books and do not come here.
  */
 class PersonalBookGate @Inject constructor(private val backend: PremiumBackend) {
     /**
      * The reason to stop before the learner picks files; null also when the backend cannot be reached, because [claim]
      * decides anyway.
      */
-    suspend fun obstacle(): LibraryLimit? {
+    suspend fun obstacle(): LibraryLimit? = obstacle { allowance ->
+        LibraryLimit.PERSONAL_BOOKS.takeIf { !allowance.premium && allowance.personalBooks.remaining == 0 }
+    }
+
+    /**
+     * The reason to stop before the learner picks files to synchronize, which only Premium gives and which takes no free
+     * place. Null also for an operator and when the backend cannot be reached: the server refuses the request anyway.
+     */
+    suspend fun alignmentObstacle(): LibraryLimit? = obstacle { allowance ->
+        LibraryLimit.PREMIUM_REQUIRED.takeIf { !allowance.premium }
+    }
+
+    private suspend fun obstacle(limit: (LibraryAllowance) -> LibraryLimit?): LibraryLimit? {
         if (backend.account() == null) return LibraryLimit.SIGN_IN_REQUIRED
         val allowance = try {
             backend.allowance()
@@ -65,9 +78,7 @@ class PersonalBookGate @Inject constructor(private val backend: PremiumBackend) 
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") error: Exception) {
             null
         }
-        return LibraryLimit.PERSONAL_BOOKS.takeIf {
-            allowance != null && !allowance.premium && allowance.personalBooks.remaining == 0
-        }
+        return allowance?.let(limit)
     }
 
     suspend fun signedIn(): Boolean = backend.account() != null

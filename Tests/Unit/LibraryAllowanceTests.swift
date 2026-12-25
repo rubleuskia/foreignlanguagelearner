@@ -41,7 +41,7 @@ final class LibraryAllowanceTests: XCTestCase {
 
     func testServerRefusalsBecomeLimitsAndOtherDenialsStayDenied() async throws {
         for (code, expected) in [("CATALOG_BOOK_LIMIT", LibraryLimit.catalogBooks), ("PERSONAL_BOOK_LIMIT", .personalBooks),
-                                 ("ALIGNMENT_HOURS_LIMIT", .alignmentHours)] {
+                                 ("PREMIUM_REQUIRED", .premiumRequired), ("ALIGNMENT_HOURS_LIMIT", .alignmentHours)] {
             do {
                 _ = try await service(Client(403, #"{"error":{"code":"\#(code)"}}"#)).importCatalogBook("book")
                 XCTFail("expected a limit")
@@ -83,6 +83,74 @@ final class LibraryAllowanceTests: XCTestCase {
             _ = try await service(Client(503, #"{"error":{"code":"APPLE_STATUS_UNAVAILABLE"}}"#)).activatePurchase("a.b.c")
             XCTFail("expected an outage")
         } catch { XCTAssertNil(error as? PurchaseProblem) }
+    }
+
+    /// Own files are synchronized only with Premium: the service refuses the request before anything is uploaded, and again
+    /// when the book is started.
+    func testSynchronizingOwnFilesWithoutPremiumIsRefusedAsALimit() async throws {
+        useInterfaceLanguage("en")
+        XCTAssertEqual(LibraryLimit(code: "PREMIUM_REQUIRED"), .premiumRequired)
+        XCTAssertEqual(LibraryLimit.premiumRequired.localizedDescription, "Synchronizing your own audio and text is part of Premium.")
+        let refused = service(Client(403, #"{"error":{"code":"PREMIUM_REQUIRED"}}"#))
+        do {
+            _ = try await refused.create(title: "Book", language: "pl", package: .init(bytes: 1, sha256: "00"), key: UUID().uuidString)
+            XCTFail("expected a limit")
+        } catch { XCTAssertEqual(error as? LibraryLimit, .premiumRequired) }
+        do { _ = try await refused.start("job"); XCTFail("expected a limit") }
+        catch { XCTAssertEqual(error as? LibraryLimit, .premiumRequired) }
+        // The month's hours are used up: refused before the upload too.
+        do {
+            _ = try await service(Client(403, #"{"error":{"code":"ALIGNMENT_HOURS_LIMIT"}}"#))
+                .create(title: "Book", language: "pl", package: .init(bytes: 1, sha256: "00"), key: UUID().uuidString)
+            XCTFail("expected a limit")
+        } catch { XCTAssertEqual(error as? LibraryLimit, .alignmentHours) }
+    }
+
+    /// A refusal that arrives after the files were chosen opens the Premium page instead of an error.
+    @MainActor func testARefusedSynchronizationOpensThePremiumPage() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "LibraryAllowanceTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let audio = root.appending(path: "1.mp3"), text = root.appending(path: "Book.txt")
+        try Data("audio".utf8).write(to: audio); try Data("A long book".utf8).write(to: text)
+        let model = CloudAlignmentModel(service: service(Client(403, #"{"error":{"code":"PREMIUM_REQUIRED"}}"#)),
+                                        directory: root.appending(path: "draft"))
+        await model.selectAudio([audio]); await model.selectText(text)
+        XCTAssertTrue(model.canSubmit)
+        await model.submit()
+        XCTAssertEqual(model.limit, .premiumRequired)
+        XCTAssertNil(model.error)
+        XCTAssertNil(model.draft.job)
+    }
+
+    /// Every book archive counts against the day's downloads, a catalog book and an own result alike.
+    func testTheDailyDownloadLimitIsExplained() async throws {
+        useInterfaceLanguage("en")
+        do {
+            _ = try await service(Client(429, #"{"error":{"code":"DOWNLOAD_LIMIT_REACHED"}}"#)).download("job")
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertNil(error as? LibraryLimit)
+            XCTAssertEqual(error.interfaceText, "You have reached today's download limit. Try again tomorrow.")
+        }
+        for catalog in [false, true] {
+            XCTAssertEqual(CloudAlignmentService.message(for: "DOWNLOAD_LIMIT_REACHED", catalog: catalog),
+                           "You have reached today's download limit. Try again tomorrow.")
+        }
+    }
+
+    /// Before files are chosen for synchronization: free places do not matter, Premium does.
+    @MainActor func testSynchronizationGateStopsGuestsAndAccountsWithoutPremium() async throws {
+        func gate(signedIn: Bool = true, _ value: @escaping @Sendable () async throws -> LibraryAllowance?) -> PersonalBookGate {
+            .init(signedIn: { signedIn }, allowance: value, take: { _ in })
+        }
+        let full = allowance(personalLeft: 0), free = allowance(personalLeft: 3), premium = allowance(premium: true, personalLeft: 0)
+        let results = [await gate(signedIn: false) { premium }.alignmentObstacle(), await gate { full }.alignmentObstacle(),
+                       await gate { free }.alignmentObstacle(), await gate { premium }.alignmentObstacle(),
+                       // An operator has no limits; without an answer the service decides.
+                       await gate { nil }.alignmentObstacle(),
+                       await gate { throw URLError(.notConnectedToInternet) }.alignmentObstacle()]
+        XCTAssertEqual(results, [.signInRequired, .premiumRequired, .premiumRequired, nil, nil, nil])
     }
 
     @MainActor func testGateStopsGuestsAndFullShelvesButLeavesOutagesToTheClaim() async throws {

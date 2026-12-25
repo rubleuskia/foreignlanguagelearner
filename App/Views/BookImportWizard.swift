@@ -18,7 +18,8 @@ struct BookImportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(ReadingVocabularyStore.self) private var vocabulary
-    /// A synchronized book prepared by the service, and the id under which it already holds its place.
+    /// A synchronized book prepared by the service, and the id the service gave it: its place is asked for under that id, so
+    /// importing the result again is the same book.
     var suppliedArchive: URL? = nil
     var personalBookID: UUID? = nil
     var libraryBook: LibraryBook? = nil

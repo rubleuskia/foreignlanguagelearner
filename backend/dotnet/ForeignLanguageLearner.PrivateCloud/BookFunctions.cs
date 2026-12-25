@@ -29,7 +29,7 @@ internal static class BookFunctions
                 RequireAlignment();
                 return Respond(200, await Catalog(Repository()).HandlePublic(request, cancellation));
             }
-            // Any signed-in user may import prepared catalog books and align own files, within the free places or Premium.
+            // Any signed-in user may import prepared catalog books within the free places or Premium; aligning own files needs Premium.
             var account = await AuthenticateAccount(request, cancellation);
             // Served here because only this Lambda reaches the person's files; it works while alignment is switched off.
             if (request.Route == "DELETE /v1/me")
@@ -38,7 +38,8 @@ internal static class BookFunctions
                     .Delete(account, () => Identity().DeleteUser(request, cancellation), cancellation);
                 return Respond(200, new AccountDeleted());
             }
-            var access = new CatalogBookAccess(account, Allowances());
+            var allowances = Allowances();
+            var access = new CatalogBookAccess(account, allowances);
             RequireAlignment();
             var repository = Repository();
             var route = request.Route ?? "";
@@ -46,7 +47,7 @@ internal static class BookFunctions
                 return Respond(200, await Catalog(repository).Handle(request, access, cancellation));
 
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
-            var personal = new PersonalAlignments(repository, Allowances(), account,
+            var personal = new PersonalAlignments(repository, allowances, account,
                 new AlignmentLimits(Limit("PREMIUM_ALIGNMENT_HOURS", 20), Limit("ALIGNMENT_DAILY_LIMIT", 10)));
             var queue = new BookQueue(repository, WorkerLimit());
             if (route == "GET /v1/book-alignments")
@@ -72,7 +73,9 @@ internal static class BookFunctions
                 "POST /v1/book-alignments/{id}/upload" => Respond(200, await Upload(S3, bucket, row, Clock)),
                 "POST /v1/book-alignments/{id}/complete" => Respond(200, BookJobView.From(await Complete(repository, bucket, row, cancellation))),
                 "POST /v1/book-alignments/{id}/start" => Respond(200, await queue.View(await personal.Start(await Complete(repository, bucket, row, cancellation), cancellation), cancellation)),
-                "GET /v1/book-alignments/{id}/result" => Respond(200, await Result(bucket, row, cancellation)),
+                // The operator's downloads are not counted; everyone else has a daily budget of bytes.
+                "GET /v1/book-alignments/{id}/result" => Respond(200, await Result(bucket, row,
+                    bytes => account.IsOperator ? Task.CompletedTask : allowances.CountDownload(account.TrialKey, bytes, cancellation), cancellation)),
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
         }
@@ -142,7 +145,9 @@ internal static class BookFunctions
         return row;
     }
 
-    private static async Task<BookResultResponse> Result(string bucket, BookJob row, CancellationToken cancellation)
+    /// <summary>Signs the address of a finished book. <paramref name="admit"/> gets the archive's size once the archive is known to
+    /// exist, and refuses the download by throwing.</summary>
+    private static async Task<BookResultResponse> Result(string bucket, BookJob row, Func<long, Task> admit, CancellationToken cancellation)
     {
         if (!row.Status.IsSuccess()) throw new CloudException("RESULT_NOT_READY", 409);
         var artifact = row.Result ?? throw new InvalidDataException("Missing DynamoDB record field result");
@@ -153,8 +158,10 @@ internal static class BookFunctions
         var resultBucket = catalogImport ? Required("BOOK_LIBRARY_BUCKET") : bucket;
         var key = artifact.Key ?? throw new InvalidDataException("Missing DynamoDB record field key");
         var version = artifact.VersionId ?? throw new InvalidDataException("Missing DynamoDB record field version_id");
-        try { await S3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = resultBucket, Key = key, VersionId = version }, cancellation); }
+        GetObjectMetadataResponse stored;
+        try { stored = await S3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = resultBucket, Key = key, VersionId = version }, cancellation); }
         catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound) { throw new CloudException("RESULT_EXPIRED", 410); }
+        await admit(stored.ContentLength);
         var url = await S3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
         {
             BucketName = resultBucket, Key = key, VersionId = version, Expires = now.UtcDateTime.AddSeconds(Math.Min(remaining, 900)),

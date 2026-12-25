@@ -78,7 +78,7 @@ The interface starts in the first language of the device that is Russian, Englis
 - Local Activity dashboard with day/week/month views, language-scoped reading-word counts, distinct phrase advancements and level-4 completions, reading/listening wall time, charts, monthly activity calendar, current streak and recent transitions. Phrase/time history starts with the update, survives source deletion and is included in library-state backups; reading words reuse their existing first-learned dates. Statistics reuse a persistent derived snapshot and prepared reports; pull down from the top of Activity to refresh explicitly. A missing cache is built once, and the last-update timestamp remains visible.
 - XcodeGen project generation, XCTest unit/UI coverage, GitHub Actions CI, and manually triggered signed publishing.
 - Local subtitle alignment with normal and guided modes, diagnostics, review flags, SRT/WebVTT output, and manifest-driven sequential audiobook batch/rerun support.
-- Google sign-in, on iOS also Apple, through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests, 1000 a month with Premium, or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
+- Google sign-in, on iOS also Apple, through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests, 5000 a month with Premium, or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
 - AWS implementations for optional temporary audio + TXT alignment jobs. The private operator
   variant is deployed for Polish up to 5 minutes. The anonymous public-test variant with per-job
   bearer capabilities, strict global admission limits and a 60-minute ceiling remains undeployed.
@@ -92,7 +92,7 @@ There is one account backend, the deployed operator stack: any signed-in account
 trial of 100 model requests per person for life on `gpt-6-luna` (`403 TRIAL_EXHAUSTED` when used up),
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
-gives 1000 model requests a month.
+gives 5000 model requests and 20 hours of aligning own audio a month. Every account may download 5 GB of books a day.
 Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
 paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was
@@ -136,9 +136,10 @@ serverless controller wakes it from durable job state; Cloud Control pauses and
 drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md)
 and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
 
-Library → + → Audio and text is the main way to add an own book: any signed-in account chooses one or several MP3/M4A/WAV
-files and a UTF-8 TXT/EPUB (≤100 MB together), and one button uploads and starts the alignment. Archives are not accepted
-from the learner. A free account uses its 3 own-book places, Premium has 20 audio hours a month; jobs are private per person.
+Library → + → Audio and text is the main way to add an own book: an account with Premium chooses one or several MP3/M4A/WAV
+files and a UTF-8 TXT/EPUB (≤2 GB together), and one button uploads and starts the alignment. Archives are not accepted
+from the learner. Premium has 20 audio hours a month, and a book longer than the hours left is refused once its audio is measured; an account
+without Premium is led to the Premium page before files are chosen. Jobs are private per person.
 The app displays API stages and restores its draft/current request after relaunch.
 The owner-keyed DynamoDB/SQS/Fargate path uses up to `bookWorkerLimit` workers and durable leases, without the legacy
 five-minute duration cap. Input tracks join into one timeline; the generated book includes SRT

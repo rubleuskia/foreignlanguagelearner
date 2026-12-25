@@ -122,7 +122,7 @@ internal static class ControlOpenApi
         if (path == "/v1/book-alignments")
         {
             var size = Integer();
-            size["maximum"] = 100000000;
+            size["maximum"] = 2000000000;
             return Schema(new JsonObject { ["title"] = new JsonObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 200 },
                 ["language"] = Language(), ["size_bytes"] = size, ["sha256"] = Hash() });
         }

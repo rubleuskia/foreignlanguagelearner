@@ -93,7 +93,7 @@ data class CloudAlignmentState(
     val activity: String = "",
     val error: LocalizableMessage? = null,
     val statusError: LocalizableMessage? = null,
-    /** Set when the account has no place or hours left; the screen shows the limits. */
+    /** Set when the account has no Premium or no hours left; the screen shows the limits. */
     val limit: LibraryLimit? = null,
     val jobs: List<CloudAlignmentJob> = emptyList(),
 ) {

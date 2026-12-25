@@ -55,8 +55,15 @@ class CloudAlignmentClient(
     private val allowedUpload: (HttpUrl) -> Boolean = S3ArtifactUrl::isAllowed,
 ) {
     private val client = client.withCallTimeout(REQUEST_TIMEOUT_SECONDS)
-    private val uploads = client.newBuilder()
+
+    /**
+     * The client of the one presigned PUT. The package may be 2 GB, so the whole call gets hours, while a write or the
+     * wait for the storage's answer that makes no progress for [UPLOAD_STALL_TIMEOUT_SECONDS] ends it.
+     */
+    internal val uploads: OkHttpClient = client.newBuilder()
         .callTimeout(UPLOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .writeTimeout(UPLOAD_STALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(UPLOAD_STALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
@@ -97,8 +104,9 @@ class CloudAlignmentClient(
     )
 
     /**
-     * One authorized call: a 401 after the refresh means sign-in, a used up limit is a [LibraryLimitException], a refused
-     * purchase a [PurchaseProblemException], any other 403 a missing role; other failures carry the server code.
+     * One authorized call: a 401 after the refresh means sign-in, a used up limit or missing Premium is a
+     * [LibraryLimitException], a refused purchase a [PurchaseProblemException], any other 403 a missing role; other
+     * failures carry the server code.
      */
     @Throws(
         AccountSessionException::class,
@@ -206,7 +214,10 @@ class CloudAlignmentClient(
     suspend fun start(id: String): CloudAlignmentJob =
         request(ApiCall("v1/book-alignments/$id/start", "POST"), CloudAlignmentJob.serializer())
 
-    /** Asks for the presigned PUT, uploads the package with exactly the signed headers and marks the upload complete. */
+    /**
+     * Asks for the presigned PUT, uploads the package with exactly the signed headers and marks the upload complete.
+     * The body is streamed from [file], which is never read into memory.
+     */
     @Throws(
         AccountSessionException::class,
         CloudAlignmentException::class,
@@ -223,7 +234,10 @@ class CloudAlignmentClient(
         return complete(id)
     }
 
-    /** The aligned book package of a finished job, downloaded and verified like a library book. */
+    /**
+     * The aligned book package of a finished job, own or of the catalog, downloaded and verified like a library book.
+     * The backend counts its bytes against the account's downloads of the day and refuses with `DOWNLOAD_LIMIT_REACHED`.
+     */
     suspend fun download(id: String, progress: BookDownloadService.Progress = BookDownloadService.NO_PROGRESS): File {
         val info = request(ApiCall("v1/book-alignments/$id/result"), BookDownload.serializer())
         return downloads.download(info, progress)
@@ -269,7 +283,12 @@ class CloudAlignmentClient(
 
     companion object {
         const val REQUEST_TIMEOUT_SECONDS = 25L
-        const val UPLOAD_TIMEOUT_SECONDS = 3600L
+
+        /** Six hours for the PUT: 2 GB at about 0.75 Mbit/s, the slowest upload still worth finishing. */
+        const val UPLOAD_TIMEOUT_SECONDS = 6 * 3600L
+
+        /** No byte sent, or no answer after the last one, for this long: the connection is taken as lost. */
+        const val UPLOAD_STALL_TIMEOUT_SECONDS = 120L
         const val INVALID_CURSOR = "INVALID_CURSOR"
         const val INVALID_CURSOR_MESSAGE = "Invalid catalog cursor."
         const val INVALID_RESPONSE = "INVALID_RESPONSE"
@@ -294,11 +313,16 @@ class CloudAlignmentClient(
         const val UNAVAILABLE = "Cloud alignment is temporarily unavailable. Please try again."
 
         internal val messages = mapOf(
-            "INPUT_TOO_LARGE" to "Audio and text together exceed 100 MB. Choose smaller files.",
+            "INPUT_TOO_LARGE" to "Audio and text together exceed 2 GB. Choose smaller files.",
             "TRACK_LIMIT_EXCEEDED" to
                 "This book has more than 500 audio files, which is the current limit.",
             "ALIGNMENT_IN_PROGRESS" to "Another book is being synchronized. Start this one when it is finished.",
             "ALIGNMENT_DAILY_LIMIT" to "Too many synchronization requests today. Try again tomorrow.",
+            // As the error of a job: the audio, measured after decoding, is longer than the Premium hours left. A
+            // request refused with the same code means the month's hours are used up (LibraryLimit.ALIGNMENT_HOURS).
+            "ALIGNMENT_HOURS_LIMIT" to
+                "This book is longer than the synchronization hours left this month. New hours start on the 1st.",
+            "DOWNLOAD_LIMIT_REACHED" to "You have reached today's download limit. Try again tomorrow.",
             "BOOK_NOT_PREPARED" to "This book is not ready yet. Refresh the catalog and choose another one.",
             "SOURCE_CHANGED" to "The source book changed. Refresh the catalog before trying again.",
             "SOURCE_UNAVAILABLE" to "The source file is unavailable. Try again later.",

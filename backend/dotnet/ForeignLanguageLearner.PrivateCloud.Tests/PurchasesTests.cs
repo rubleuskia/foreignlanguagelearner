@@ -19,7 +19,7 @@ public sealed class PurchasesTests
     private sealed class Shop(LocalDynamo local, string table) : IDisposable
     {
         public FakeAppStore Store { get; } = new();
-        public BookAllowances Allowances => new(local.Client, table, new BookLimits(3, 3), Store.Apple.Clock);
+        public BookAllowances Allowances => new(local.Client, table, new BookLimits(3, 3, 1000), Store.Apple.Clock);
         public PremiumEntitlements Premium => Allowances.Premium;
         public Purchases Purchases => new(Store.Gateway, Premium, Store.Apple.Clock);
 

@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
@@ -231,6 +232,34 @@ class CatalogModelTest {
         ).join()
         assertEquals(LibraryLimit.SIGN_IN_REQUIRED, model.state.value.limit)
         assertTrue(model.state.value.downloading.isEmpty())
+    }
+
+    /** The daily download budget is told as an error of the book, and the poll does not ask for the file again. */
+    @Test fun aDownloadOverTheDailyBudgetIsToldAndNotRepeated() = runBlocking {
+        var asked = 0
+        val browser = FakeBrowser(directory = folder.root)
+        val limited = object : CatalogBrowsing by browser {
+            override suspend fun downloadResult(jobId: String): File {
+                asked += 1
+                throw CloudAlignmentException("DOWNLOAD_LIMIT_REACHED")
+            }
+        }
+        browser.statuses["lalka"] = mutableListOf(alignmentJob("job-lalka", "queued"), alignmentJob("job-lalka", "succeeded", 100))
+        val model = model(limited)
+        model.start(catalogBook("lalka")).join()
+        model.poll()
+        assertEquals(1, asked)
+        assertEquals(
+            LocalizableMessage("You have reached today's download limit. Try again tomorrow."),
+            model.state.value.error,
+        )
+        assertNull(model.state.value.limit)
+        assertTrue(imported.isEmpty())
+        assertTrue(model.state.value.downloading.isEmpty())
+        // The finished import waits for the learner, who may ask again tomorrow.
+        model.poll()
+        assertEquals(1, asked)
+        assertTrue(model.state.value.pending["lalka"]?.job?.succeeded == true)
     }
 
     @Test fun partOfACollectionIsOnTheShelfOnlyWhenTheCollectionIsNotOffered() = runBlocking {

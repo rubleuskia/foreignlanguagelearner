@@ -23,7 +23,7 @@ internal sealed class CatalogStaging(WolneLekturySource source, SourceCache? cac
         var spec = book.Source;
         var tracks = spec.Tracks;
         if (tracks.Count > BookPackage.MaxTracks) throw new CloudException("TRACK_LIMIT_EXCEEDED");
-        var limit = BookInputLimits.Catalog.Archive;
+        var limit = BookInputLimits.Worker.Archive;
         var records = spec.Validators;
         var validators = records.GroupBy(value => value.Url, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);

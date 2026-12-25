@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
@@ -38,6 +39,39 @@ class AlignmentStatusTextTest {
         compose.onNodeWithTag("alignment.status")
             .assertTextEquals("All alignment servers are busy. Your book is #3 in the queue.")
         compose.onNodeWithText("About 1 hr, 20 min left").assertExists()
+    }
+
+    /** The audio turned out longer than the Premium hours left: the failed job says so. */
+    @Test fun aBookLongerThanTheHoursLeftSaysSo() {
+        val job = CloudAlignmentJob(
+            jobId = "j",
+            title = "Book",
+            language = "pl",
+            status = "failed",
+            progress = 15,
+            errorCode = "ALIGNMENT_HOURS_LIMIT",
+        )
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { CloudAlignmentStatusView(job, ResultImport()) {} }
+        }
+        compose.onNodeWithTag("alignment.status").assertTextEquals("Alignment failed")
+        compose
+            .onNodeWithText(
+                "This book is longer than the synchronization hours left this month. New hours start on the 1st.",
+            )
+            .assertExists()
+        compose.onNodeWithTag("alignment.import").assertDoesNotExist()
+    }
+
+    /** The day's download budget is used up: the result stays, with the reason under its button. */
+    @Test fun aRefusedDownloadSaysWhenToTryAgain() {
+        val job = CloudAlignmentJob(jobId = "j", title = "Book", language = "pl", status = "succeeded", progress = 100)
+        val refused = ResultImport(error = CloudAlignmentException("DOWNLOAD_LIMIT_REACHED").text)
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { CloudAlignmentStatusView(job, refused) {} }
+        }
+        compose.onNodeWithText("You have reached today's download limit. Try again tomorrow.").assertExists()
+        compose.onNodeWithTag("alignment.import").assertExists()
     }
 
     @Test fun durationsKeepTwoUnits() {

@@ -21,6 +21,42 @@ final class CloudAlignmentTests: XCTestCase {
         try handle.truncate(atOffset: UInt64(CloudAlignmentFiles.maximumBytes + 1)); try handle.close()
         XCTAssertThrowsError(try CloudAlignmentFiles.stage(audio, audio: true, directory: root))
     }
+    /// The only bound on the size is the service's own, 2 GB for the archive; the old 100 MB is gone.
+    func testAudioIsAcceptedUpToTheSizeTheServiceTakes() throws {
+        useInterfaceLanguage("en")
+        XCTAssertEqual(CloudAlignmentFiles.maximumBytes, 2_000_000_000)
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        func audio(_ name: String, bytes: Int) throws -> URL {
+            let url = root.appending(path: name)
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.truncate(atOffset: UInt64(bytes)); try handle.close()
+            return url
+        }
+        let staged = try CloudAlignmentFiles.stage(try audio("long.mp3", bytes: 100_000_001), audio: true, directory: root)
+        XCTAssertEqual(try root.appending(path: staged).resourceValues(forKeys: [.fileSizeKey]).fileSize, 100_000_001)
+        XCTAssertThrowsError(try CloudAlignmentFiles.stage(try audio("huge.mp3", bytes: 2_000_000_001), audio: true, directory: root)) {
+            XCTAssertEqual($0.localizedDescription, "Audio must be between 1 byte and 2 GB.")
+        }
+        XCTAssertEqual(CloudAlignmentService.message(for: "INPUT_TOO_LARGE"), "Audio and text together exceed 2 GB. Choose smaller files.")
+        // The whole archive goes up in one request, which must not end before a slow connection (1 Mbit/s) has sent it.
+        XCTAssertGreaterThanOrEqual(CloudAlignmentService.uploadTimeout, TimeInterval(CloudAlignmentFiles.maximumBytes) * 8 / 1_000_000)
+    }
+    /// The service learns the length of the audio only after decoding it, so the book fails after it was accepted.
+    func testABookLongerThanTheHoursLeftIsExplained() throws {
+        useInterfaceLanguage("en")
+        let failed = try JSONDecoder().decode(CloudAlignmentJob.self, from: Data("""
+            {"job_id":"j","title":"Book","language":"pl","status":"failed","progress":20,"error_code":"ALIGNMENT_HOURS_LIMIT"}
+            """.utf8))
+        XCTAssertEqual(CloudAlignmentService.message(for: try XCTUnwrap(failed.error_code)),
+                       "This book is longer than the synchronization hours left this month. New hours start on the 1st.")
+        useInterfaceLanguage("ru")
+        XCTAssertEqual(CloudAlignmentService.message(for: "ALIGNMENT_HOURS_LIMIT"),
+                       "Эта книга длиннее, чем осталось часов синхронизации в этом месяце. Новые появятся 1-го числа.")
+        useInterfaceLanguage("pl")
+        XCTAssertEqual(CloudAlignmentService.message(for: "DOWNLOAD_LIMIT_REACHED"), "Osiągnięto dzisiejszy limit pobierania. Spróbuj jutro.")
+    }
     @MainActor func testSeveralAudioFilesAreOrderedByNameAndPackedWithTheText() async throws {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }

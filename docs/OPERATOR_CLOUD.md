@@ -39,10 +39,10 @@ and signing in again does not reset it. A used-up trial answers `403 TRIAL_EXHAU
 `role` and, for a user, `library.model_requests: {limit, used, remaining, resets_at}`. All trial users together are capped at
 `trialDailyLimit` (default 3000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`.
 
-With Premium the limit is `premiumRequests` (default 1000) per UTC calendar month on the same model, counted in
+With Premium the limit is `premiumRequests` (default 5000) per UTC calendar month on the same model, counted in
 `premiummonth:{yyyy-MM}:{hash}` apart from the trial; `resets_at` is the start of the next month and is absent for the trial. A used-up
 month answers `429 MONTHLY_LIMIT_REACHED`. When Premium ends, what is left of the trial applies again. All Premium users together
-have their own ceiling, `premiumDailyLimit` (default 5000) per UTC day, so free users cannot use it up. The Cognito subject owns the operator's requests
+have their own ceiling, `premiumDailyLimit` (default 25,000, enough for 150 people who use their month evenly) per UTC day, so free users cannot use it up. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
 **Free books and Premium.** A `user` may add `freeCatalogBooks` catalog books and `freePersonalBooks` own books
@@ -57,8 +57,10 @@ absent for operators; `purchases` is absent until the App Store is configured, `
 `POST /v1/purchases/apple` and `/google`, and the public `/apple/notifications` and `/google/notifications` under the same path: see [purchases](PURCHASES.md). A `user` cannot refresh the catalog,
 start cloud alignment of catalog books, see unprepared ones or other people's jobs. For books imported on the device the own-book limit is
 enforced by the app asking first, since they never reach the server; the catalog limit and the limits on
-[aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits) are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
-`alignmentDailyLimit`, default 10; Lambda env `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`).
+[aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits), which needs Premium, are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
+`alignmentDailyLimit`, default 10; Lambda env `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`). Every account, with Premium too, may be given
+`downloadDailyGigabytes` (CDK context, default 5, 1..1000; Lambda env `DOWNLOAD_DAILY_GIGABYTES`) of book archives per UTC day; then the answer is
+`429 DOWNLOAD_LIMIT_REACHED`. The numbers behind these defaults are in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
 
 <a id="feedback"></a>
 **Feedback.** `POST /v1/feedback` takes `{schema_version: 1, feedback_id: "<client UUID>", text, client: {app_version, os, device, locale}}`

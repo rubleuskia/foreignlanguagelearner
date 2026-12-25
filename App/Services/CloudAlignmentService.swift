@@ -7,7 +7,7 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
     let status: String
     let progress: Int
     let error_code: String?
-    /// Own files only: the id under which the book already holds its place.
+    /// Own files only: the id of the book, which the import of the result repeats when it asks for the book's place.
     var personal_book_id: UUID? = nil
     var created_at: Int? = nil
     /// Waiting jobs: the place among the jobs waiting for an alignment server, 1 being the next to start.
@@ -78,7 +78,7 @@ actor CloudAlignmentService {
         self.authentication = authentication; self.client = client; self.baseURL = baseURL
         self.downloads = downloads
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForResource = 3600
+        config.timeoutIntervalForResource = Self.uploadTimeout
         let session = URLSession(configuration: config, delegate: S3RedirectPolicy(), delegateQueue: nil)
         self.session = session
         self.send = send ?? { request, file in
@@ -86,6 +86,9 @@ actor CloudAlignmentService {
         }
     }
     deinit { session.invalidateAndCancel() }
+    /// For the whole upload of one archive. The largest one, 2 GB, takes six hours at about 0.75 Mbit/s; a connection that
+    /// stops moving ends earlier, by the request timeout.
+    static let uploadTimeout: TimeInterval = 6 * 3600
     struct Jobs: Decodable { let jobs: [CloudAlignmentJob]; let cursor: String? }
     private struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
     private struct Upload: Decodable { let url: URL; let headers: [String: String] }
@@ -151,7 +154,10 @@ actor CloudAlignmentService {
     nonisolated static func message(for code: String, catalog: Bool = false) -> String {
         let text = switch code {
         case "INPUT_TOO_LARGE" where catalog: "This book is too large to import."
-        case "INPUT_TOO_LARGE": "Audio and text together exceed 100 MB. Choose smaller files."
+        case "INPUT_TOO_LARGE": "Audio and text together exceed 2 GB. Choose smaller files."
+        // The audio turned out longer than the Premium hours left; a refused request is `LibraryLimit.alignmentHours`.
+        case "ALIGNMENT_HOURS_LIMIT": "This book is longer than the synchronization hours left this month. New hours start on the 1st."
+        case "DOWNLOAD_LIMIT_REACHED": "You have reached today's download limit. Try again tomorrow."
         case "TRACK_LIMIT_EXCEEDED": "This book has more than 500 audio files, which is the current limit."
         case "ALIGNMENT_IN_PROGRESS": "Another book is being synchronized. Start this one when it is finished."
         case "ALIGNMENT_DAILY_LIMIT": "Too many synchronization requests today. Try again tomorrow."

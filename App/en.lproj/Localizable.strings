@@ -358,9 +358,10 @@
 "YouTube" = "YouTube";
 "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file." = "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file.";
 "You have used all synchronization hours for this month. New hours start on the 1st." = "You have used all synchronization hours for this month. New hours start on the 1st.";
-"Own books with audio and text are synchronized for you." = "Own books with audio and text are synchronized for you.";
+"Synchronizing your own audio and text is part of Premium." = "Synchronizing your own audio and text is part of Premium.";
+"This book is longer than the synchronization hours left this month. New hours start on the 1st." = "This book is longer than the synchronization hours left this month. New hours start on the 1st.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "You have used all contextual translations for this month. New ones start on the 1st.";
-"1000 contextual translations, explanations and questions a month." = "1000 contextual translations, explanations and questions a month.";
+"5000 contextual translations, explanations and questions a month." = "5000 contextual translations, explanations and questions a month.";
 "100 contextual translations, explanations and questions, for all time." = "100 contextual translations, explanations and questions, for all time.";
 "Of these, up to 30 questions about sentences a day." = "Of these, up to 30 questions about sentences a day.";
 "Get Premium" = "Get Premium";
@@ -371,9 +372,10 @@
 "The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "The whole catalog, any number of own books and 20 hours of audio synchronization a month.";
 "Another book is being synchronized. Start this one when it is finished." = "Another book is being synchronized. Start this one when it is finished.";
 "Too many synchronization requests today. Try again tomorrow." = "Too many synchronization requests today. Try again tomorrow.";
+"You have reached today's download limit. Try again tomorrow." = "You have reached today's download limit. Try again tomorrow.";
 "Choose MP3, M4A or WAV files." = "Choose MP3, M4A or WAV files.";
-"Audio must be between 1 byte and 100 MB." = "Audio must be between 1 byte and 100 MB.";
-"Audio and text together exceed 100 MB. Choose smaller files." = "Audio and text together exceed 100 MB. Choose smaller files.";
+"Audio must be between 1 byte and 2 GB." = "Audio must be between 1 byte and 2 GB.";
+"Audio and text together exceed 2 GB. Choose smaller files." = "Audio and text together exceed 2 GB. Choose smaller files.";
 "The uploaded files are damaged. Choose them again." = "The uploaded files are damaged. Choose them again.";
 "Choose at most 500 audio files." = "Choose at most 500 audio files.";
 "Preparing files…" = "Preparing files…";
@@ -381,7 +383,7 @@
 "%d audio files" = "%d audio files";
 "Choose text" = "Choose text";
 "Choose audio" = "Choose audio";
-"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. Up to 100 MB together. The recording must match the text." = "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. Up to 100 MB together. The recording must match the text.";
+"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month." = "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month.";
 "Create synchronized book" = "Create synchronized book";
 "Try again" = "Try again";
 "A subtitle segment has invalid timestamps." = "A subtitle segment has invalid timestamps.";

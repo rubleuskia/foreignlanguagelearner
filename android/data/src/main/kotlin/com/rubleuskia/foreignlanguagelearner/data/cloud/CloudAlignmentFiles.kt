@@ -35,14 +35,20 @@ class CloudAlignmentFilesException(message: String) :
  * and `input.json` — whose size and SHA-256 the alignment request carries.
  */
 object CloudAlignmentFiles {
-    const val MAXIMUM_BYTES = 100_000_000L
+    /**
+     * The largest prepared ZIP the backend takes (`BookRepository.ArchiveLimit`). A technical bound: what a learner may
+     * synchronize is bounded by the Premium hours, not by the size of the files.
+     */
+    const val MAXIMUM_BYTES = 2_000_000_000L
     const val MAXIMUM_TEXT_BYTES = 10_000_000L
     const val PACKAGE_NAME = "input.zip"
     const val MANIFEST_NAME = "input.json"
     val audioExtensions: Set<String> = setOf("mp3", "m4a", "wav")
     private val textExtensions: Set<String> = setOf("txt", "epub")
     private const val MAXIMUM_ZIP_ENTRIES = 1000
-    private const val MAXIMUM_ZIP_EXPANDED_BYTES = 1_000_000_000L
+
+    /** Audio does not compress: tracks that expand beyond the package bound cannot fit the package either. */
+    private const val MAXIMUM_ZIP_EXPANDED_BYTES = MAXIMUM_BYTES
     private const val MAXIMUM_TRACKS = 500
     private const val MAXIMUM_EPUB_ENTRIES = 5000
     private const val MAXIMUM_EPUB_EXPANDED_BYTES = 200_000_000L
@@ -60,20 +66,26 @@ object CloudAlignmentFiles {
 
     /**
      * Copies a selected file into [directory] under a fresh name after checking its extension, its size and, for a
-     * ZIP, TXT or EPUB, its contents. Returns the staged file name.
+     * ZIP, TXT or EPUB, its contents. Returns the staged file name. Audio may take [maximumBytes], which tests lower.
      */
     @Throws(CloudAlignmentFilesException::class, IOException::class)
-    suspend fun stage(source: ImportSource, audio: Boolean, directory: File): String {
+    suspend fun stage(
+        source: ImportSource,
+        audio: Boolean,
+        directory: File,
+        maximumBytes: Long = MAXIMUM_BYTES,
+    ): String {
         val extension = source.extension
         val rules = if (audio) AUDIO_RULES else TEXT_RULES
+        val limit = if (audio) maximumBytes else MAXIMUM_TEXT_BYTES
         if (extension !in rules.extensions) throw CloudAlignmentFilesException(rules.formatMessage)
         val known = source.size
-        if (known != null && (known <= 0 || known > rules.limit)) throw CloudAlignmentFilesException(rules.sizeMessage)
+        if (known != null && (known <= 0 || known > limit)) throw CloudAlignmentFilesException(rules.sizeMessage)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Cannot create $directory")
         val name = "${UUID.randomUUID().toString().uppercase(Locale.ROOT)}.$extension"
         val target = File(directory, name)
         try {
-            val copied = source.open().use { input -> copy(input, target, rules.limit) }
+            val copied = source.open().use { input -> copy(input, target, limit) }
             if (copied <= 0) throw CloudAlignmentFilesException(rules.sizeMessage)
             validateStaged(extension, target)
             return name
@@ -86,21 +98,18 @@ object CloudAlignmentFiles {
     /** What a selected audio or text file must satisfy before it is staged. */
     private class SelectionRules(
         val extensions: Set<String>,
-        val limit: Long,
         val formatMessage: String,
         val sizeMessage: String,
     )
 
     private val AUDIO_RULES = SelectionRules(
         extensions = audioExtensions + "zip",
-        limit = MAXIMUM_BYTES,
         formatMessage = Messages.AUDIO_FORMAT,
         sizeMessage = Messages.AUDIO_SIZE,
     )
 
     private val TEXT_RULES = SelectionRules(
         extensions = textExtensions,
-        limit = MAXIMUM_TEXT_BYTES,
         formatMessage = Messages.TEXT_FORMAT,
         sizeMessage = Messages.TEXT_SIZE,
     )
@@ -192,36 +201,36 @@ object CloudAlignmentFiles {
 
     /**
      * Builds `input.zip` in [directory] from the staged [audio] (a track or a ZIP of tracks) and [text]; the result
-     * replaces an earlier package. The ZIP may not exceed [MAXIMUM_BYTES].
+     * replaces an earlier package. Every file is streamed from where it is straight into the ZIP: a package of gigabytes
+     * needs neither memory nor a second copy on disk of that size. The ZIP may not exceed [maximumBytes], which tests lower.
      */
     @Throws(CloudAlignmentFilesException::class, IOException::class)
-    suspend fun buildPackage(audio: String, text: String, directory: File): Package {
+    suspend fun buildPackage(
+        audio: String,
+        text: String,
+        directory: File,
+        maximumBytes: Long = MAXIMUM_BYTES,
+    ): Package {
         val temporary = File(directory, "building-${UUID.randomUUID()}")
         if (!temporary.mkdirs()) throw IOException("Cannot create $temporary")
         try {
-            val names = extractTracks(File(directory, audio), temporary)
-            val textName = "text.${text.substringAfterLast('.', "").lowercase(Locale.ROOT)}"
-            File(directory, text).copyTo(File(temporary, textName))
-            File(temporary, MANIFEST_NAME).writeText(
-                SwiftJson.encode(
-                    Manifest.serializer(),
-                    Manifest(SCHEMA_VERSION, names, textName),
-                    SwiftJson.Format.compact,
-                ),
-            )
             val output = File(temporary, PACKAGE_NAME)
-            ZipArchiveOutputStream(output).use { zip ->
-                zip.setMethod(ZipEntry.DEFLATED)
-                for (name in names + listOf(textName, MANIFEST_NAME)) {
-                    coroutineContext.ensureActive()
-                    zip.putArchiveEntry(ZipArchiveEntry(name))
-                    File(temporary, name).inputStream().use { it.copyTo(zip, COPY_BUFFER) }
-                    zip.closeArchiveEntry()
-                    if (zip.bytesWritten > MAXIMUM_BYTES) throw CloudAlignmentFilesException(Messages.PACKAGE_TOO_LARGE)
+            val source = File(directory, audio)
+            val extension = source.extension.lowercase(Locale.ROOT)
+            if (extension == "zip") {
+                ZipFile.builder().setFile(source).get().use { archive ->
+                    write(output, tracks(archive), File(directory, text), maximumBytes)
                 }
+            } else {
+                write(
+                    output,
+                    listOf(Part("audio.$extension") { source.inputStream() }),
+                    File(directory, text),
+                    maximumBytes,
+                )
             }
             val result = inspect(output)
-            if (result.bytes > MAXIMUM_BYTES) throw CloudAlignmentFilesException(Messages.PACKAGE_TOO_LARGE)
+            if (result.bytes > maximumBytes) throw CloudAlignmentFilesException(Messages.PACKAGE_TOO_LARGE)
             val final = File(directory, PACKAGE_NAME)
             if (final.exists() && !final.delete()) throw IOException("Cannot replace $final")
             if (!output.renameTo(final)) {
@@ -233,35 +242,53 @@ object CloudAlignmentFiles {
         }
     }
 
-    /** `audio-%04d.<ext>` for every track of a ZIP, else the single track as `audio.<ext>`. */
-    private suspend fun extractTracks(source: File, temporary: File): List<String> {
-        val extension = source.extension.lowercase(Locale.ROOT)
-        if (extension != "zip") {
-            val name = "audio.$extension"
-            source.copyTo(File(temporary, name))
-            return listOf(name)
-        }
-        return ZipFile.builder().setFile(source).get().use { archive ->
-            audioEntries(archive).mapIndexed { index, entry ->
-                coroutineContext.ensureActive()
-                val trackExtension = entry.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-                val name = String.format(Locale.ROOT, "audio-%04d.%s", index, trackExtension)
-                val crc = CRC32()
-                archive.getInputStream(entry).use { input ->
-                    File(temporary, name).outputStream().use { output ->
-                        val buffer = ByteArray(COPY_BUFFER)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            crc.update(buffer, 0, read)
-                            output.write(buffer, 0, read)
-                        }
-                    }
-                }
-                if (crc.value != entry.crc) throw CloudAlignmentFilesException(Messages.ZIP_DAMAGED)
-                name
+    /** One file of the package: its name there, where its bytes come from and, for a ZIP entry, the checksum they must have. */
+    private class Part(val name: String, val crc: Long? = null, val open: () -> InputStream)
+
+    /** `audio-%04d.<ext>` for every track of a selected ZIP, in playing order. */
+    private fun tracks(archive: ZipFile): List<Part> = audioEntries(archive).mapIndexed { index, entry ->
+        val extension = entry.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        Part(String.format(Locale.ROOT, "audio-%04d.%s", index, extension), entry.crc) { archive.getInputStream(entry) }
+    }
+
+    /** Writes the tracks, the text and `input.json` into [output], stopping as soon as it passes [maximumBytes]. */
+    private suspend fun write(output: File, tracks: List<Part>, text: File, maximumBytes: Long) {
+        val textName = "text.${text.extension.lowercase(Locale.ROOT)}"
+        val manifest = SwiftJson.encode(
+            Manifest.serializer(),
+            Manifest(SCHEMA_VERSION, tracks.map { it.name }, textName),
+            SwiftJson.Format.compact,
+        ).toByteArray()
+        val parts = tracks + Part(textName) { text.inputStream() } + Part(MANIFEST_NAME) { manifest.inputStream() }
+        val buffer = ByteArray(COPY_BUFFER)
+        ZipArchiveOutputStream(output).use { zip ->
+            zip.setMethod(ZipEntry.DEFLATED)
+            for (part in parts) {
+                zip.putArchiveEntry(ZipArchiveEntry(part.name))
+                val crc = part.open().use { input -> compress(input, zip, buffer, maximumBytes) }
+                zip.closeArchiveEntry()
+                if (part.crc != null && part.crc != crc) throw CloudAlignmentFilesException(Messages.ZIP_DAMAGED)
             }
         }
+    }
+
+    /** Streams [input] into the open entry of [zip] and returns the CRC-32 of what was read. */
+    private suspend fun compress(
+        input: InputStream,
+        zip: ZipArchiveOutputStream,
+        buffer: ByteArray,
+        maximumBytes: Long,
+    ): Long {
+        val crc = CRC32()
+        while (true) {
+            coroutineContext.ensureActive()
+            val read = input.read(buffer)
+            if (read < 0) break
+            crc.update(buffer, 0, read)
+            zip.write(buffer, 0, read)
+            if (zip.bytesWritten > maximumBytes) throw CloudAlignmentFilesException(Messages.PACKAGE_TOO_LARGE)
+        }
+        return crc.value
     }
 
     /** The size and lower-case SHA-256 of a file. */
@@ -271,18 +298,18 @@ object CloudAlignmentFiles {
     /** Every message a check can fail with: English iOS keys, which the UI localizes (`Localize.text`). */
     object Messages {
         const val AUDIO_FORMAT = "Choose MP3, M4A, WAV or an audio ZIP."
-        const val AUDIO_SIZE = "Audio or ZIP must be between 1 byte and 100 MB."
+        const val AUDIO_SIZE = "Audio or ZIP must be between 1 byte and 2 GB."
         const val TEXT_FORMAT = "Choose UTF-8 TXT or EPUB."
         const val TEXT_SIZE = "Book text must be between 1 byte and 10 MB."
         const val FILE_TOO_LARGE = "File exceeds the size limit."
         const val EMPTY_TEXT = "Choose a nonempty UTF-8 TXT file."
         const val INVALID_EPUB = "Invalid EPUB file."
-        const val ZIP_TOO_LARGE = "Audio ZIP contains too many files or expands beyond 1 GB."
+        const val ZIP_TOO_LARGE = "Audio ZIP contains too many files or expands beyond 2 GB."
         const val ZIP_UNSAFE_PATHS = "Audio ZIP contains unsafe or duplicate paths."
         const val ZIP_WRONG_TRACKS = "Audio ZIP must contain only MP3, M4A or WAV tracks."
         const val ZIP_TRACK_COUNT = "Choose a ZIP with 1–500 audio tracks."
         const val ZIP_DAMAGED = "Audio ZIP is damaged."
-        const val PACKAGE_TOO_LARGE = "The prepared ZIP exceeds 100 MB. Choose smaller files."
+        const val PACKAGE_TOO_LARGE = "The prepared ZIP exceeds 2 GB. Choose smaller files."
 
         val all: List<String> = listOf(
             AUDIO_FORMAT, AUDIO_SIZE, TEXT_FORMAT, TEXT_SIZE, FILE_TOO_LARGE, EMPTY_TEXT, INVALID_EPUB,

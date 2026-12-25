@@ -87,7 +87,7 @@
     <string name="audio_acdac205">Audio</string>
     <string name="audio_and_text">Audio and text</string>
     <string name="audio_and_text_must_match_this_book_track_identities_and">Audio and text must match this book. Track identities and manual audio boundaries stay; old phrase cue links are cleared because subtitle segmentation may change.</string>
-    <string name="audio_and_text_together_exceed_100_mb_choose_smaller_files">Audio and text together exceed 100 MB. Choose smaller files.</string>
+    <string name="audio_and_text_together_exceed_2_gb_choose_smaller_files">Audio and text together exceed 2 GB. Choose smaller files.</string>
     <string name="audio_and_text_with_synchronization_when_the_package">Audio and text, with synchronization when the package includes it.</string>
     <string name="audio_boundaries">Audio boundaries</string>
     <string name="audio_boundaries_0_1_s">Audio boundaries · 0.1 s</string>
@@ -101,18 +101,18 @@
     <string name="audio_first">Audio first</string>
     <string name="audio_fragment">Audio fragment</string>
     <string name="audio_has_invalid_duration">Audio has invalid duration: %1$s</string>
-    <string name="audio_mp3_m4a_or_wav_one_or_several_files_in_order_of_their">Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. Up to 100 MB together. The recording must match the text.</string>
-    <string name="audio_must_be_between_1_byte_and_100_mb">Audio must be between 1 byte and 100 MB.</string>
+    <string name="audio_mp3_m4a_or_wav_one_or_several_files_in_order_of_their">Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month.</string>
+    <string name="audio_must_be_between_1_byte_and_2_gb">Audio must be between 1 byte and 2 GB.</string>
     <string name="audio_only">Audio only</string>
     <string name="audio_or_video_with_srt_vtt_subtitles">Audio or video with SRT / VTT subtitles</string>
-    <string name="audio_or_zip_must_be_between_1_byte_and_100_mb">Audio or ZIP must be between 1 byte and 100 MB.</string>
+    <string name="audio_or_zip_must_be_between_1_byte_and_2_gb">Audio or ZIP must be between 1 byte and 2 GB.</string>
     <string name="audio_paths_must_be_unique">Audio paths must be unique.</string>
     <string name="audio_source">Audio source</string>
     <string name="audio_start">Audio start</string>
     <string name="audio_tracks">Audio tracks</string>
     <string name="audio_unavailable_on_this_device">Audio unavailable on this device</string>
     <string name="audio_zip">Audio ZIP</string>
-    <string name="audio_zip_contains_too_many_files_or_expands_beyond_1_gb">Audio ZIP contains too many files or expands beyond 1 GB.</string>
+    <string name="audio_zip_contains_too_many_files_or_expands_beyond_2_gb">Audio ZIP contains too many files or expands beyond 2 GB.</string>
     <string name="audio_zip_contains_unsafe_or_duplicate_paths">Audio ZIP contains unsafe or duplicate paths.</string>
     <string name="audio_zip_is_damaged">Audio ZIP is damaged.</string>
     <string name="audio_zip_must_contain_only_mp3_m4a_or_wav_tracks">Audio ZIP must contain only MP3, M4A or WAV tracks.</string>
@@ -593,7 +593,6 @@
     <string name="moved_on_d">Moved on · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later.</string>
     <string name="multiple_copies_keep_one_matching_copy">%1$s: multiple copies; keep one matching copy</string>
-    <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 contextual translations, explanations and questions a month.</string>
     <string name="n_100_contextual_translations_explanations_and_questions_for">100 contextual translations, explanations and questions, for all time.</string>
     <string name="n_1_choose_files">1. Choose files</string>
     <string name="n_1_your_account">1. Your account</string>
@@ -602,6 +601,7 @@
     <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">3 catalog books and 3 own books, for all time. Books you delete still count.</string>
     <string name="n_3_generate_alignment">3. Generate alignment</string>
     <string name="n_3_your_own_translation">3. Your own translation</string>
+    <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 contextual translations, explanations and questions a month.</string>
     <string name="n_5_more_phrases">5 more phrases</string>
     <string name="new__6403f2b7">New</string>
     <string name="new__c2a6b03f">new</string>
@@ -690,7 +690,6 @@
     <string name="other_works">Other works</string>
     <string name="overall_translation">Overall translation</string>
     <string name="own_books">Own books</string>
-    <string name="own_books_with_audio_and_text_are_synchronized_for_you">Own books with audio and text are synchronized for you.</string>
     <string name="package_resource_exceeds_its_byte_limit_or_is_not_a_file">Package resource %1$s exceeds its %2$s-byte limit or is not a file.</string>
     <string name="paid_until">Paid until</string>
     <string name="parallel_text">Parallel text</string>
@@ -985,6 +984,7 @@
     <string name="synchronization_needs_review">Synchronization needs review</string>
     <string name="synchronization_requires_a_complete_package_with_a_manifest">Synchronization requires a complete package with a manifest, text and audio.</string>
     <string name="synchronized_">Synchronized</string>
+    <string name="synchronizing_your_own_audio_and_text_is_part_of_premium">Synchronizing your own audio and text is part of Premium.</string>
     <string name="tap_a_neighbouring_word_or_drag_a_handle_to_extend">Tap a neighbouring word or drag a handle to extend.</string>
     <string name="tap_a_word_tap_neighbouring_words_to_build_a_phrase_then">Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too.</string>
     <string name="tap_a_word_to_explore_its_meaning">Tap a word to explore its meaning.</string>
@@ -1040,7 +1040,7 @@
     <string name="the_phrase_comes_back_at_the_start_of_your_next_repeat">The phrase comes back at the start of your next repeat.</string>
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">The phrase is saved. It joins practice once it has a translation.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">The phrase is saved. Its translation will be added later.</string>
-    <string name="the_prepared_zip_exceeds_100_mb_choose_smaller_files">The prepared ZIP exceeds 100 MB. Choose smaller files.</string>
+    <string name="the_prepared_zip_exceeds_2_gb_choose_smaller_files">The prepared ZIP exceeds 2 GB. Choose smaller files.</string>
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">The provider may have processed this request. It will not be sent again automatically. Your allowance was released.</string>
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">The purchase is waiting for approval. Premium turns on after it is approved.</string>
@@ -1083,6 +1083,7 @@
     <string name="this_book_archive_has_no_word_timings">This book archive has no word timings.</string>
     <string name="this_book_has_more_than_500_audio_files_which_is_the">This book has more than 500 audio files, which is the current limit.</string>
     <string name="this_book_has_no_dictionary_phrases">This book has no dictionary phrases.</string>
+    <string name="this_book_is_longer_than_the_synchronization_hours_left">This book is longer than the synchronization hours left this month. New hours start on the 1st.</string>
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">This book is not ready yet. Refresh the catalog and choose another one.</string>
     <string name="this_book_is_too_large_to_import">This book is too large to import.</string>
     <string name="this_book_or_chapter_is_no_longer_available">This book or chapter is no longer available.</string>
@@ -1164,7 +1165,7 @@
     <string name="turn_on_contextual_translation_ad5359ff">Turn on contextual translation?</string>
     <string name="tutorial_skipped">Tutorial skipped</string>
     <string name="two_columns">Two columns</string>
-    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT or EPUB · MP3, M4A, WAV or audio ZIP · 100 MB maximum prepared ZIP</string>
+    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes">TXT or EPUB · MP3, M4A, WAV or audio ZIP · Premium synchronizes up to 20 hours of audio a month</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Type the translation yourself on the phrase page. The phrase then joins practice at once.</string>
     <string name="unchanged">Unchanged</string>
     <string name="under_the_sentence">Under the sentence</string>
@@ -1238,6 +1239,7 @@
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">You have added all your free catalog books. Deleting a book does not free a place.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">You have added all your free own books. Deleting a book does not free a place.</string>
+    <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">You have reached today\'s download limit. Try again tomorrow.</string>
     <string name="you_have_used_all_contextual_translations_for_this_month">You have used all contextual translations for this month. New ones start on the 1st.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">You have used all synchronization hours for this month. New hours start on the 1st.</string>

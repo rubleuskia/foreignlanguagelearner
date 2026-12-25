@@ -93,8 +93,9 @@ import XCTest
 
     func testFreeAccountReachesTheLimitAndAPurchaseLiftsIt() async throws {
         let (store, backend, model) = make()
-        let blocked = await backend.gate.obstacle()
+        let blocked = await backend.gate.obstacle(), unsynchronized = await backend.gate.alignmentObstacle()
         XCTAssertEqual(blocked, .personalBooks)
+        XCTAssertEqual(unsynchronized, .premiumRequired)
         await model.load()
         XCTAssertFalse(model.premium)
         XCTAssertEqual(model.plans.map(\.period), [.year, .month])
@@ -105,8 +106,9 @@ import XCTest
         XCTAssertNil(model.message)
         XCTAssertEqual(store.boughtFor, [account])
         XCTAssertEqual(store.finished, ["jws"])
-        let obstacle = await backend.gate.obstacle()
+        let obstacle = await backend.gate.obstacle(), synchronized = await backend.gate.alignmentObstacle()
         XCTAssertNil(obstacle)
+        XCTAssertNil(synchronized)
         try await backend.gate.claim(UUID())
 
         // An active subscription cannot be bought twice.

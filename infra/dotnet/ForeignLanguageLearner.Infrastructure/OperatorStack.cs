@@ -24,14 +24,16 @@ internal sealed record OperatorOptions
     /// <summary>Model requests of all trial users together per UTC day: a cost ceiling against a flood of new accounts.</summary>
     public int TrialDailyLimit { get; init; } = 3000;
     /// <summary>Model requests a person with Premium may make per UTC month.</summary>
-    public int PremiumRequests { get; init; } = 1000;
+    public int PremiumRequests { get; init; } = 5000;
     /// <summary>Model requests of all Premium users together per UTC day: a cost ceiling apart from the trial users' one.</summary>
-    public int PremiumDailyLimit { get; init; } = 5000;
+    public int PremiumDailyLimit { get; init; } = 25000;
     /// <summary>Catalog books a person may add for free, for life; Premium has no limit.</summary>
     public int FreeCatalogBooks { get; init; } = 3;
     /// <summary>Own books a person may import for free, for life; Premium has no limit.</summary>
     public int FreePersonalBooks { get; init; } = 3;
-    /// <summary>Audio hours of own files a person may align per UTC month with Premium.</summary>
+    /// <summary>Gigabytes of book archives a person may be given to download per UTC day, with Premium too: data transfer is paid per byte.</summary>
+    public int DownloadDailyGigabytes { get; init; } = 5;
+    /// <summary>Audio hours of own files a person may align per UTC month with Premium; without Premium own files are not aligned.</summary>
     public int PremiumAlignmentHours { get; init; } = 20;
     /// <summary>Alignment requests each person may create per UTC day: bounds stored uploads and repeated failing alignments.</summary>
     public int AlignmentDailyLimit { get; init; } = 10;
@@ -132,6 +134,7 @@ internal sealed class OperatorStack : Stack
         if (options.QuestionDailyLimit is < 1 or > 1000) throw new ArgumentException("questionDailyLimit must be 1..1000");
         if (options.FreeCatalogBooks is < 1 or > 1000) throw new ArgumentException("freeCatalogBooks must be 1..1000");
         if (options.FreePersonalBooks is < 1 or > 1000) throw new ArgumentException("freePersonalBooks must be 1..1000");
+        if (options.DownloadDailyGigabytes is < 1 or > 1000) throw new ArgumentException("downloadDailyGigabytes must be 1..1000");
         if (options.PremiumAlignmentHours is < 1 or > 1000) throw new ArgumentException("premiumAlignmentHours must be 1..1000");
         if (options.AlignmentDailyLimit is < 1 or > 1000) throw new ArgumentException("alignmentDailyLimit must be 1..1000");
         if (options.BookWorkerLimit is < 1 or > 10) throw new ArgumentException("bookWorkerLimit must be 1..10");

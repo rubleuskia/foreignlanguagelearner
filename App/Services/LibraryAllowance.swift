@@ -27,12 +27,13 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
 
 /// Why a book cannot be added. The limits screen explains each case and offers the next step.
 enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
-    case signInRequired, catalogBooks, personalBooks, alignmentHours, modelRequests
+    case signInRequired, catalogBooks, personalBooks, premiumRequired, alignmentHours, modelRequests
     var id: Self { self }
     init?(code: String) {
         switch code {
         case "CATALOG_BOOK_LIMIT": self = .catalogBooks
         case "PERSONAL_BOOK_LIMIT": self = .personalBooks
+        case "PREMIUM_REQUIRED": self = .premiumRequired
         case "ALIGNMENT_HOURS_LIMIT": self = .alignmentHours
         default: return nil
         }
@@ -42,6 +43,7 @@ enum LibraryLimit: String, Error, LocalizedError, Identifiable, Sendable {
         case .signInRequired: "Sign in to add books. Free books are counted per account."
         case .catalogBooks: "You have added all your free catalog books. Deleting a book does not free a place."
         case .personalBooks: "You have added all your free own books. Deleting a book does not free a place."
+        case .premiumRequired: "Synchronizing your own audio and text is part of Premium."
         case .alignmentHours: "You have used all synchronization hours for this month. New hours start on the 1st."
         case .modelRequests: ContextAnalysisError.trialExhausted.userMessage
         }
@@ -72,8 +74,9 @@ extension CloudAlignmentService {
     }
 }
 
-/// Asks the account backend before an own book enters the library. Replacing the files of an existing book, saved YouTube
-/// videos, the built-in free book and restoring a backup are not new books and do not come here.
+/// Asks the account backend before an own book enters the library, or before own files go to be synchronized. Replacing the
+/// files of an existing book, saved YouTube videos, the built-in free book and restoring a backup are not new books and do
+/// not come here.
 struct PersonalBookGate: Sendable {
     var signedIn: @MainActor @Sendable () async -> Bool
     var allowance: @Sendable () async throws -> LibraryAllowance?
@@ -99,6 +102,14 @@ struct PersonalBookGate: Sendable {
         guard await signedIn() else { return .signInRequired }
         guard let value = try? await allowance(), !value.premium, value.personalBooks.remaining == 0 else { return nil }
         return .personalBooks
+    }
+
+    /// The reason to stop before the learner picks files to synchronize, which only Premium gives. An own-book place is not
+    /// needed for it. `nil` for operators, and when the backend cannot be reached, because it decides anyway.
+    @MainActor func alignmentObstacle() async -> LibraryLimit? {
+        guard await signedIn() else { return .signInRequired }
+        guard let value = try? await allowance(), !value.premium else { return nil }
+        return .premiumRequired
     }
 
     @MainActor func claim(_ id: UUID) async throws {

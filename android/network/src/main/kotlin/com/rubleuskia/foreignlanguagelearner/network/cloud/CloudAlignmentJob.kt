@@ -39,7 +39,7 @@ data class CloudAlignmentJob(
     val progress: Int,
     @SerialName("error_code") val errorCode: String? = null,
     @SerialName("created_at") val createdAt: Long? = null,
-    /** The own-book place this alignment already holds. */
+    /** The app's id of the book, which the import of the result repeats when it adds the book to the library. */
     @SerialName("personal_book_id") val personalBookId: String? = null,
     /** Waiting jobs: the place among the jobs waiting for an alignment server, 1 being the next to start. */
     @SerialName("queue_position") val queuePosition: Int? = null,
