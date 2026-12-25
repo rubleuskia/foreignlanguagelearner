@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.common
 
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
@@ -21,8 +22,8 @@ sealed interface WordExplanationState {
 
     data class Ready(val explanation: WordExplanation) : WordExplanationState
 
-    /** [needsSetup] when signing in or the setting fixes it, not another attempt. */
-    data class Failed(val message: LocalizableMessage, val needsSetup: Boolean) : WordExplanationState
+    /** [code] tells what fixes it: signing in, Premium or another attempt. */
+    data class Failed(val message: LocalizableMessage, val code: ContextAnalysisError?) : WordExplanationState
 }
 
 /** Which word is open, one at a time as on iOS, and what is known about every word opened so far. */
@@ -74,8 +75,7 @@ class WordExplainer(private val scope: CoroutineScope, private val gateway: () -
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                val needsSetup = (error as? ContextAnalysisException)?.error?.needsSetup == true
-                WordExplanationState.Failed(error.localizableMessage, needsSetup)
+                WordExplanationState.Failed(error.localizableMessage, (error as? ContextAnalysisException)?.error)
             }
             report(input, result)
         }

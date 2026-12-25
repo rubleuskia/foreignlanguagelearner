@@ -32,6 +32,7 @@ struct DictionaryEntryPage: View {
     @State private var deleting = false
     @State private var errorMessage: String?
     @State private var showingTranslationHelp = false
+    @State private var premiumLimit: LibraryLimit?
     @FocusState private var focusedField: Field?
 
     private enum Field { case translation, sense, note }
@@ -109,12 +110,15 @@ struct DictionaryEntryPage: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
             }
         }
+        .libraryLimitSheet($premiumLimit)
         .alert("Context translation failed", isPresented: Binding(
             get: { if case .failed = contextual.status { true } else { false } },
             set: { if !$0 { contextual.clearError() } }
         )) {
             if contextual.needsSetup {
                 Button("How to get translations") { contextual.clearError(); showingTranslationHelp = true }
+            } else if contextual.needsPremium {
+                Button("Get Premium") { contextual.clearError(); premiumLimit = .modelRequests }
             }
             Button("OK", role: .cancel) { contextual.clearError() }
         } message: {

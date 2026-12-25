@@ -427,6 +427,7 @@
     <string name="generate_context_translation">Generate context translation</string>
     <string name="generating_context_translation">Generating context translation…</string>
     <string name="get_a_translation_that_takes_the_surrounding_text_into">Get a translation that takes the surrounding text into account, with grammar notes.</string>
+    <string name="get_premium">Get Premium</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Global settings for new practice rounds. Set 0 to disable a level’s cooldown. Changes apply after Save cooldowns.</string>
     <string name="google_account">Google account</string>
     <string name="got_it">Got it</string>
@@ -653,6 +654,7 @@
     <string name="nothing_to_repeat_now_next_phrase_in">Nothing to repeat now. Next phrase in %1$s.</string>
     <string name="novels">Novels</string>
     <string name="now_tap_a_word">Now tap a word</string>
+    <string name="of_these_up_to_30_questions_about_sentences_a_day">Of these, up to 30 questions about sentences a day.</string>
     <string name="off">Off</string>
     <string name="ok">OK</string>
     <string name="on_device_apple_translation">On device · Apple Translation</string>

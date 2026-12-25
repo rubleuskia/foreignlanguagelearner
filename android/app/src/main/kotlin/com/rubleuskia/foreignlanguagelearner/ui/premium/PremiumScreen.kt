@@ -47,7 +47,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /**
  * Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription
- * (`PremiumView` on iOS). [limit] is set when the learner was stopped while adding a book.
+ * (`PremiumView` on iOS). [limit] is set when a limit stopped the learner.
  */
 @Composable
 fun PremiumScreen(limit: LibraryLimit? = null, viewModel: PremiumViewModel = hiltViewModel()) {
@@ -118,6 +118,7 @@ fun PremiumContent(
         PremiumSection(stringResource(R.string.free)) {
             Text(stringResource(R.string.n_3_catalog_books_and_3_own_books_for_all_time_books_you))
             Text(stringResource(R.string.n_100_contextual_translations_explanations_and_questions_for))
+            Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
             Text(stringResource(R.string.own_books_with_audio_and_text_are_synchronized_for_you))
             Text(stringResource(R.string.the_reader_dictionary_practice_and_on_device_translation))
         }
@@ -159,6 +160,7 @@ private fun OfferSection(state: PremiumState, actions: PremiumActions) {
     PremiumSection(PREMIUM) {
         Text(stringResource(R.string.the_whole_catalog_any_number_of_own_books_and_20_hours_of))
         Text(stringResource(R.string.n_1000_contextual_translations_explanations_and_questions_a))
+        Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
         val offered = state.onSale && !state.premium
         if (offered) {
             for (plan in state.plans) PlanButton(plan, enabled = !state.busy) { actions.buy(plan) }

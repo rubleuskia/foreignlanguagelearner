@@ -194,4 +194,35 @@ final class PhraseInContextFlowTests: XCTestCase {
         alert.buttons["How to get translations"].tap()
         XCTAssertTrue(app.navigationBars["How to get translations"].waitForExistence(timeout: 5))
     }
+
+    // MARK: - The free requests are used up
+
+    /// The first failure opens the Premium page by itself; closed without a purchase, it leaves a button instead of "Retry".
+    @MainActor func testAUsedUpTrialOffersPremiumForATranslation() {
+        let app = selectAWord("--trial-exhausted-fixture", "--premium-fixture")
+        app.buttons["reader.selection.explain"].tap()
+        XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
+        attach(app, "Premium by itself")
+        app.buttons["premium.done"].tap()
+        let offer = app.buttons["preview.premium"]
+        XCTAssertTrue(offer.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Retry"].exists, "another attempt cannot help")
+        offer.waitUntilStill()
+        attach(app, "Premium instead of Retry")
+        offer.tap()
+        XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor func testAUsedUpTrialOffersPremiumForAQuestion() {
+        let app = selectAWord("--trial-exhausted-fixture", "--premium-fixture")
+        app.buttons["reader.selection.ask"].tap()
+        let chip = app.buttons["ask.chip.grammar"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        chip.waitUntilStill()
+        chip.tap()
+        XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(app.buttons["ask.premium"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["ask.retry"].exists)
+    }
 }

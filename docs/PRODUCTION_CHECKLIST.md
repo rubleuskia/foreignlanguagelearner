@@ -91,8 +91,8 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
 - [ ] **Measure request cost and set `trialDailyLimit`, `premiumRequests` and `premiumDailyLimit`.** The daily ceilings for all trial users
-  (1000) and all Premium users (5000) together are guesses, and nobody has compared 1000 Premium requests a month with the price; set them
-  from measured token usage and the OpenAI project budget. Keep prepaid credits without auto-recharge on the provider project.
+  (3000, about 30 each for 100 users on one day) and all Premium users (5000) together are guesses, and nobody has compared 1000 Premium requests a month with the price; set them
+  from measured token usage and the OpenAI project budget. Measured on 72 requests on 2026-12-25: on average 234 input and 55 output tokens. Keep prepaid credits without auto-recharge on the provider project.
   See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
 - [ ] **Set `questionDailyLimit` from measured cost.** The default of 30 sentence questions per person per day
   (`POST /v1/sentence-questions`, CDK context `questionDailyLimit`, settable from Cloud Control) is a guess; one
@@ -293,9 +293,10 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Deploy the backend before an app build with book limits.** The app asks `POST /v1/library/personal-books` before
   every own import and opens the catalog to ordinary accounts; against the backend without these routes no account can
   import a book. Deploy `OperatorStack` and `OperatorAlignment` first. See [free books](OPERATOR_CLOUD.md#what-is-included).
-- [ ] **Size the API for a public catalog.** The API stage allows 2 requests per second (burst 4) and the operator Lambda 2
-  concurrent executions, set for one operator. One full catalog load is about 16 pages, so several learners at once get
-  429. Raise the limits or serve the catalog from a cache, and measure download traffic.
+- [ ] **Deploy the API limits for 100 daily users, and size them again before a wider audience.** The code allows 20 requests per second (burst 40)
+  and 20 at once, with alarms at 80% of each ([capacity](OPERATOR_CLOUD.md#capacity)); until `OperatorStack` is deployed production still has the
+  limits of one operator (2 and 2), and five parallel translations are mostly refused. The estimate is not a measurement: compare it with the real traffic of the first users, then
+  raise the limits or serve the catalog from a cache, and measure download traffic.
 - [ ] **Publish the prepared catalog.** Ordinary accounts see and import only books whose alignment is finished, so the
   catalog is as large as the published part of the [local bulk alignment](CATALOG.md#local-bulk-alignment). Finish it before
   the release, and repeat it when a weekly refresh brings new or changed books.

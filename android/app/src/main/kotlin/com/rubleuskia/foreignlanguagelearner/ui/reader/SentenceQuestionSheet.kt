@@ -41,11 +41,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
-import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOfferButton
 
 /**
  * "Ask about the sentence" (`docs/PARALLEL_TEXT.md` §3): the sentence card with Listen/Pause, the selected phrase,
@@ -82,7 +82,6 @@ fun SentenceQuestionSheet(questions: SentenceQuestionActions, onOpenTranslationH
             FreeQuestion(state, questions)
             Column(Modifier.keepsAnswerInView(state), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Answer(state, questions::retry, onOpenTranslationHelp)
-                Footer(state)
             }
             localizedMessage(state.errorMessage)?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -182,8 +181,8 @@ private fun FreeQuestion(state: SentenceQuestionActions.State, questions: Senten
 }
 
 /**
- * `SentenceQuestionView` on iOS: no "Retry" once the day's questions are spent; the setup link instead when signing in
- * or the setting helps.
+ * `SentenceQuestionView` on iOS: no "Retry" once the day's questions are spent; instead the setup link when signing in
+ * or the setting helps, and Premium when the free requests are used up. Only an answer says who gave it.
  */
 @Composable
 internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, onOpenTranslationHelp: () -> Unit) {
@@ -194,11 +193,14 @@ internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, o
                 CircularProgressIndicator(Modifier.padding(2.dp).testTag("ask.progress"))
                 Text(stringResource(R.string.thinking), style = MaterialTheme.typography.bodyMedium)
             }
-        SentenceQuestionActions.Status.READY -> Text(
-            state.answer.orEmpty(),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.testTag("ask.answer"),
-        )
+        SentenceQuestionActions.Status.READY -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(
+                state.answer.orEmpty(),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.testTag("ask.answer"),
+            )
+            Footer(state)
+        }
         SentenceQuestionActions.Status.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 localizedMessage(state.failureMessage).orEmpty(),
@@ -215,7 +217,8 @@ internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, o
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.how_to_get_translations))
                 }
-                state.failureCode != ContextAnalysisError.QUESTION_LIMIT_REACHED && state.asked != null -> TextButton(
+                state.failureCode?.needsPremium == true -> PremiumOfferButton("ask.premium", onRetry)
+                state.failureCode?.allowsRetry != false && state.asked != null -> TextButton(
                     onClick = onRetry,
                     modifier = Modifier.testTag("ask.retry"),
                 ) {
@@ -228,7 +231,7 @@ internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, o
 
 /** One text, so that a screen reader and a narrow screen keep it together. */
 @Composable
-internal fun Footer(state: SentenceQuestionActions.State) {
+private fun Footer(state: SentenceQuestionActions.State) {
     val quota = state.quota
     val text = stringResource(R.string.answered_by_the_app_server) +
         if (quota != null) " · " + stringResource(R.string.d_of_d_questions_left_today, quota.remaining, quota.limit) else ""

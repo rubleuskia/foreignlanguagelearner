@@ -36,6 +36,9 @@ sealed interface ContextualTranslationStatus {
         val needsSetup: Boolean
             get() = message == ContextAnalysisError.MISSING_CONFIGURATION.userMessage ||
                 message == ContextAnalysisError.UNAUTHORIZED.userMessage
+
+        /** Whether the free requests are used up. */
+        val needsPremium: Boolean get() = message == ContextAnalysisError.TRIAL_EXHAUSTED.userMessage
     }
 }
 

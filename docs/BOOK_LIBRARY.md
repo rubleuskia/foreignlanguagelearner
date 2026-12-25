@@ -53,8 +53,7 @@ MP3 tags of every track, because one recording can mix licences. The API does no
 only the IDs in the operator Lambda's `FREE_LIBRARY_BOOKS` (CDK context `freeLibraryBooks`, comma-separated;
 default `saint-exupery-maly-ksiaze`), from the same catalog and with the same 15-minute presigned URLs. The
 app uses them when no operator is signed in, so the first-run tutorial book downloads without an account.
-The anonymous routes share the operator stage throttle (burst 4, rate 2) and the handler's reserved
-concurrency of 2.
+The anonymous routes share the request rate and the handler concurrency of [the operator API](OPERATOR_CLOUD.md#capacity).
 
 ## Storage and publishing
 

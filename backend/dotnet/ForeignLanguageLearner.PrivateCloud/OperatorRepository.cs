@@ -103,9 +103,10 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
             bool Failed(int? index) => index is { } at && reasons.Count > at && reasons[at]?.Code == "ConditionalCheckFailed";
             if (!Failed(0))
             {
-                if (Failed(questionIndex)) throw new CloudException("QUESTION_LIMIT_REACHED", 429);
+                // The allowance first: with both used up, "more questions tomorrow" would promise what the allowance refuses tomorrow too.
                 if (Failed(allowanceIndex))
                     throw admission.Allowance?.ResetsAt is null ? new CloudException("TRIAL_EXHAUSTED", 403) : new CloudException("MONTHLY_LIMIT_REACHED", 429);
+                if (Failed(questionIndex)) throw new CloudException("QUESTION_LIMIT_REACHED", 429);
                 throw new CloudException("ADMISSION_UNAVAILABLE", 429);
             }
             var previous = await Get(id, cancellation) ?? throw new CloudException("ADMISSION_UNAVAILABLE", 429);

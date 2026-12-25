@@ -135,7 +135,9 @@ struct SentenceQuestionView: View {
             Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("ask.error")
             if code.needsSetup {
                 TranslationHelpButton(identifier: "ask.translation-help") { if let kind { send(kind) } }
-            } else if code != .questionLimitReached, let kind {
+            } else if code.needsPremium {
+                PremiumOfferButton(identifier: "ask.premium") { if let kind { send(kind) } }
+            } else if code.allowsRetry, let kind {
                 Button("Retry", systemImage: "arrow.clockwise") { send(kind) }.accessibilityIdentifier("ask.retry")
             }
         }

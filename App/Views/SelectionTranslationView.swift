@@ -120,7 +120,9 @@ struct SelectionTranslationView: View {
             }
             if coordinator.failureCode?.needsSetup == true {
                 TranslationHelpButton(identifier: "preview.translation-help") { coordinator.retry(service: contextAnalysisService) }
-            } else {
+            } else if coordinator.failureCode?.needsPremium == true {
+                PremiumOfferButton(identifier: "preview.premium") { coordinator.retry(service: contextAnalysisService) }
+            } else if coordinator.failureCode?.allowsRetry != false {
                 Button("Retry", systemImage: "arrow.clockwise") {
                     coordinator.retry(service: contextAnalysisService)
                 }

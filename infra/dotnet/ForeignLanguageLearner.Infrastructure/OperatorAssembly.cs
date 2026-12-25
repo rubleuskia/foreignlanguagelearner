@@ -41,7 +41,7 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
                 ? value : throw new ArgumentException($"{name} must be an integer");
         return new OperatorAssemblyOptions(new OperatorOptions
         {
-            TrialRequests = Number(context, "trialRequests", 100), TrialDailyLimit = Number(context, "trialDailyLimit", 1000),
+            TrialRequests = Number(context, "trialRequests", 100), TrialDailyLimit = Number(context, "trialDailyLimit", 3000),
             PremiumRequests = Number(context, "premiumRequests", 1000), PremiumDailyLimit = Number(context, "premiumDailyLimit", 5000),
             TrialModel = context.Optional("trialModel") ?? "gpt-6-luna", QuestionDailyLimit = Number(context, "questionDailyLimit", 30),
             FreeCatalogBooks = Number(context, "freeCatalogBooks", 3), FreePersonalBooks = Number(context, "freePersonalBooks", 3),

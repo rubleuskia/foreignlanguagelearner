@@ -36,7 +36,7 @@ counts when admitted and is given back if it fails or its outcome is unknown. Th
 SHA-256 of the linked Google identity (`trial:{hash}` in the request table, no TTL), so deleting the account
 and signing in again does not reset it. A used-up trial answers `403 TRIAL_EXHAUSTED`; `GET /v1/me` returns
 `role` and, for a user, `library.model_requests: {limit, used, remaining, resets_at}`. All trial users together are capped at
-`trialDailyLimit` (default 1000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`.
+`trialDailyLimit` (default 3000) requests per UTC day, a cost ceiling that answers `429 ADMISSION_UNAVAILABLE`.
 
 With Premium the limit is `premiumRequests` (default 1000) per UTC calendar month on the same model, counted in
 `premiummonth:{yyyy-MM}:{hash}` apart from the trial; `resets_at` is the start of the next month and is absent for the trial. A used-up
@@ -80,7 +80,8 @@ others, counted against the daily caps and the trial or the Premium month, and o
 `questionDailyLimit` of them per UTC day (CDK context, default 30, 1..1000; Lambda env `QUESTION_DAILY_LIMIT`;
 Cloud Control may set it in the context). The counter is `askday:{UTC day}:{trial key}` in the request table
 (`used`, 48 h TTL), so a new account of the same person shares it. An exhausted quota answers
-`429 QUESTION_LIMIT_REACHED` and charges nothing; a question that fails or has an unknown outcome gives its unit
+`429 QUESTION_LIMIT_REACHED` and charges nothing (with the trial or the month used up too, that answer comes first, because it still holds
+tomorrow); a question that fails or has an unknown outcome gives its unit
 back in the same transaction as the trial refund. The envelope of a question request (POST and both
 `GET /v1/requests/...` routes) carries `question_quota: {limit, used, remaining}`; other kinds omit the field.
 
@@ -99,6 +100,23 @@ the request is repeated once on `fallback_api_key` with `fallback_model` (defaul
 model, at its cheapest reasoning effort). These failures are refusals, so the provider did no work and the
 retry cannot duplicate it. Put the fallback key in another OpenAI project so its budget and limits are
 independent. Without `fallback_api_key` the request simply fails as before.
+
+<a id="capacity"></a>
+**Capacity.** One API stage and one Lambda serve all users. A request over a limit is refused before the handler, without an error code,
+and charges nothing.
+
+| Limit | Value | Over it | Alarm at 80% |
+|---|---|---|---|
+| requests per second, all routes (`OperatorHttpApi.Rate`) | 20, burst 40 | `429` | `RequestRateAlarm`: 960 requests in a minute |
+| requests handled at once (`OperatorHandler.Concurrency`) | 20 | `503` | `ConcurrencyAlarm`: 16 at once |
+
+The values are sized for 100 daily users, an estimate and not a measurement. In the peak hour about 30 of them read at once. Each asks the model about
+twice a minute, which is 1 request per second; opening the app costs a few more, and loading the whole catalog about 16. That gives 1 to 2 requests per
+second on average and about 5 in the busiest second. A model request takes 1 second, at worst 3 (measured on 2026-12-25), so that second needs 5 to 15 requests
+handled at once. Before 2026-12-25 the limits were 2 per second and 2 at once, and five parallel translations were mostly refused.
+The rate alarm sees the average of a minute; a shorter spike shows as `429` in the access log. The concurrency alarm sees every peak.
+The project may run 400 Lambda requests at once in total, so both values can grow about tenfold without a request to AWS. Next in line is the
+rate limit of the OpenAI project (`ProviderRateLimitAlarm`).
 
 **Provider alarms.** Every failed attempt and every fallback answer is logged as a CloudWatch embedded
 metric in namespace `FLL/Inference` (`ProviderFailure` by `Service`+`Reason` and `Service`+`Slot`,

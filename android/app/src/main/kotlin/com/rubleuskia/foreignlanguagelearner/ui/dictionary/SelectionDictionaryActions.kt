@@ -184,7 +184,7 @@ private class CoordinatorExplanation(
         contextUnavailable = contextUnavailable,
         saved = savedEntryID != null,
         failureMessage = (status as? SelectionTranslationStatus.Failed)?.message,
-        needsSetup = failureCode?.needsSetup == true,
+        failureCode = failureCode,
         errorMessage = errorMessage,
     )
 

@@ -21,6 +21,10 @@ Google Play: one subscription `premium` with a monthly and a yearly base plan. T
 gets it from the backend and recognizes the plans by their billing period (`P1M`, `P1Y`), so base plan ids and offers can be changed in Play
 Console without a release.
 
+When the free model requests are used up (`403 TRIAL_EXHAUSTED`), "Get Premium" stands in both apps where "Retry" is for other failures: under a translation, a
+question, the explanation of a word, and in practice and on the page of a phrase. The first such failure after the app starts opens the Premium page by itself
+(on iOS not on the page of a phrase, whose failure is an alert); if Premium is active when the page closes, the request is sent again. Saving a phrase never opens it.
+
 Both apps stop a learner without a place before choosing files and ask the backend for one before an own book is added. Replacing files of a
 book, the built-in book and restoring a backup take no place.
 
