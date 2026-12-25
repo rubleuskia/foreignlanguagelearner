@@ -50,6 +50,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   `credential_unavailable` (7 on 2026-12-22 and 2026-12-23). On 2026-12-24 the secret was restored with a new primary and a fallback key; the
   first `live-test backend` ([live testing](LIVE_TESTING.md)) showed that OpenAI accepts both keys but had retired the models. Tick this when it
   passes after a deployment with `gpt-6-luna`.
+- [ ] **Subscribe an email address to the alarm topic and confirm it.** Why: the topic had no subscriber, so on 2026-12-22…24 the alarms about
+  the unreadable key and the retired models fired and nobody was told. Send a test message and see it arrive:
+  [the operator guide](OPERATOR_CLOUD.md#create-and-exercise-the-operator).
+- [ ] **Deploy the daily model check and read its first result.** Why: the field `shutdown_date` is known only from OpenAI's documentation. In the
+  `model_checked` lines `dated_models` must be above 0; at 0 the check cannot warn before a shutdown:
+  [the operator guide](OPERATOR_CLOUD.md#daily-model-check).
 - [ ] **After the key works again, test the model features live on iOS and Android.** Why: translation in context, word explanations and
   sentence questions have only been tested with stubs; no successful request to the real model is recorded. These tests spend OpenAI credits.
   `live-test ios` and `live-test android` open the app signed in ([live testing](LIVE_TESTING.md)); the Google sign-in and switching cloud

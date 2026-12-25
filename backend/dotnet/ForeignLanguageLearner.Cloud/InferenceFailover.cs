@@ -98,6 +98,30 @@ public sealed class InferenceTelemetry(string service, Action<string> write, Tim
         ["event"] = "provider_fallback_served", ["Service"] = service, ["model"] = model, ["FallbackServed"] = 1,
     }));
 
+    /// <summary>A configured model the scheduled check found. Metric <c>ModelDaysLeft</c> with the dimension set <c>[Service]</c> only when
+    /// a shutdown is announced; <paramref name="datedModels"/> counts the models of the key's list that carry a shutdown date.</summary>
+    public void ModelChecked(string slot, string model, DateOnly? shutdown, int? daysLeft, int datedModels)
+    {
+        var line = new Dictionary<string, object?>
+        {
+            ["event"] = "model_checked", ["Service"] = service, ["Slot"] = slot, ["model"] = model, ["shutdown_date"] = shutdown,
+            ["dated_models"] = datedModels,
+        };
+        if (daysLeft is { } days)
+        {
+            line["_aws"] = Metadata("ModelDaysLeft", ["Service"]);
+            line["ModelDaysLeft"] = days;
+        }
+        write(JsonSerializer.Serialize(line));
+    }
+
+    /// <summary>Metric <c>ModelCheckPassed</c> with the dimension set <c>[Service]</c>: every configured model is available to its key.</summary>
+    public void ModelCheckPassed() => write(JsonSerializer.Serialize(new Dictionary<string, object?>
+    {
+        ["_aws"] = Metadata("ModelCheckPassed", ["Service"]),
+        ["event"] = "model_check_passed", ["Service"] = service, ["ModelCheckPassed"] = 1,
+    }));
+
     private object Metadata(string metric, params string[][] dimensions) => new
     {
         Timestamp = clock.GetUtcNow().ToUnixTimeMilliseconds(),

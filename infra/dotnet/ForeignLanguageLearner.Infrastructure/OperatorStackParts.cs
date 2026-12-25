@@ -6,12 +6,14 @@ using Amazon.CDK.AwsApigatewayv2Integrations;
 using Amazon.CDK.AWS.CloudWatch;
 using Amazon.CDK.AWS.Cognito;
 using Amazon.CDK.AWS.DynamoDB;
+using Amazon.CDK.AWS.Events;
 using Amazon.CDK.AWS.Lambda;
 using Amazon.CDK.AWS.Logs;
 using Amazon.CDK.AWS.S3;
 using Amazon.CDK.AWS.SecretsManager;
 using Amazon.CDK.AWS.SNS;
 using HttpMethod = Amazon.CDK.AWS.Apigatewayv2.HttpMethod;
+using LambdaTarget = Amazon.CDK.AWS.Events.Targets.LambdaFunction;
 
 namespace ForeignLanguageLearner.Infrastructure;
 
@@ -248,6 +250,27 @@ internal sealed class OperatorHandler
         Function.AddEnvironment("GOOGLE_PRODUCTS", string.Join(',', GooglePlayOptions.Products));
         Function.AddEnvironment("GOOGLE_PUSH_SERVICE_ACCOUNT", google.PushServiceAccount);
         Secret.FromSecretCompleteArn(scope, "GooglePlayKey", google.ServiceAccountSecretArn).GrantRead(Function);
+    }
+}
+
+/// <summary>The daily Lambda that asks OpenAI whether the configured models are still available and when they shut down. It has its own
+/// log group and reads only the provider secret.</summary>
+internal sealed class OperatorModelCheck
+{
+    public OperatorModelCheck(Stack scope, Code code, OperatorOptions options, ITopic topic)
+    {
+        var function = new Function(scope, "ModelCheck", new FunctionProps
+        {
+            Runtime = Runtime.PROVIDED_AL2023, Code = code, Handler = "ModelCheck", MemorySize = 256, Timeout = Duration.Seconds(30),
+            Environment = new Dictionary<string, string> { ["OPENAI_SECRET_ARN"] = options.OpenAiSecretArn, ["TRIAL_MODEL"] = options.TrialModel },
+            LogGroup = new LogGroup(scope, "ModelCheckLogs", new LogGroupProps { Retention = RetentionDays.ONE_MONTH }),
+        });
+        Secret.FromSecretCompleteArn(scope, "ModelCheckOpenAIKey", options.OpenAiSecretArn).GrantRead(function);
+        new Rule(scope, "ModelCheckSchedule", new RuleProps
+        {
+            Schedule = Schedule.Cron(new Amazon.CDK.AWS.Events.CronOptions { Hour = "6", Minute = "0" }), Targets = [new LambdaTarget(function)],
+        });
+        CloudResources.ModelCheckAlarms(scope, "operator", topic);
     }
 }
 
