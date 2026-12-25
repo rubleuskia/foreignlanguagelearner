@@ -232,6 +232,7 @@
     <string name="conflicting_dictionary_identity">Conflicting dictionary identity: %1$s</string>
     <string name="conflicting_local_translations_and_entry_identities_will_be">Conflicting local translations and entry identities will be kept unchanged.</string>
     <string name="conflicts_kept_local">Conflicts kept local</string>
+    <string name="connect_to_the_internet_to_check_your_premium">Connect to the internet to check your Premium.</string>
     <string name="consistency">Consistency</string>
     <string name="content_words_are_explained_in_context_common_function">Content words are explained in context; common function words are omitted from the breakdown. The overall translation includes the complete phrase. Existing manual or imported translations are preserved.</string>
     <string name="context_analysis_failed_for_an_unknown_reason">Context analysis failed for an unknown reason.</string>
@@ -506,6 +507,7 @@
     <string name="invalid_word_timing_in_track">Invalid word timing in track %1$s.</string>
     <string name="its_learning_progress_is_deleted_too">Its learning progress is deleted too.</string>
     <string name="keep_learning">Keep learning</string>
+    <string name="keep_this_book_for_free">Keep this book for free</string>
     <string name="keep_with_guest">Keep with guest</string>
     <string name="language_01844f8d">Language: %1$s</string>
     <string name="language_89b86ab0">Language</string>
@@ -603,6 +605,7 @@
     <string name="n_3_your_own_translation">3. Your own translation</string>
     <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 contextual translations, explanations and questions a month.</string>
     <string name="n_5_more_phrases">5 more phrases</string>
+    <string name="needs_premium">Needs Premium</string>
     <string name="new__6403f2b7">New</string>
     <string name="new__c2a6b03f">new</string>
     <string name="new_alignment">New alignment</string>
@@ -749,7 +752,7 @@
     <string name="preferred_meaning">Preferred meaning</string>
     <string name="premium_and_free_books">Premium and free books</string>
     <string name="premium_is_active">Premium is active</string>
-    <string name="premium_is_not_on_sale_yet_books_already_in_your_library">Premium is not on sale yet. Books already in your library stay available.</string>
+    <string name="premium_is_not_on_sale_yet">Premium is not on sale yet.</string>
     <string name="prepared_zip_1f_mb">Prepared ZIP: %1$.1f MB</string>
     <string name="preparing_audio_and_text">Preparing audio and text</string>
     <string name="preparing_files">Preparing files…</string>
@@ -1090,6 +1093,7 @@
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">This book is not ready yet. Refresh the catalog and choose another one.</string>
     <string name="this_book_is_too_large_to_import">This book is too large to import.</string>
     <string name="this_book_or_chapter_is_no_longer_available">This book or chapter is no longer available.</string>
+    <string name="this_catalog_book_was_added_with_premium_renew_premium_to">This catalog book was added with Premium. Renew Premium to keep reading.</string>
     <string name="this_clears_the_local_draft_submitted_requests_stay_in_the">This clears the local draft. Submitted requests stay in the list.</string>
     <string name="this_cloud_result_has_expired_select_the_text_again_to_make">This cloud result has expired. Select the text again to make a new request.</string>
     <string name="this_device_keeps_your_books_dictionary_and_reading_history">This device keeps your books, dictionary and reading history. Use Settings → Library backup to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.</string>
@@ -1261,6 +1265,7 @@
     <string name="your_own_translation">Your own translation</string>
     <string name="your_personal_dictionary">Your personal dictionary</string>
     <string name="your_question_about_this_sentence">Your question about this sentence</string>
+    <string name="your_reading_progress_and_words_are_kept">Your reading progress and words are kept.</string>
     <string name="your_synchronized_books">Your synchronized books</string>
     <string name="youtube">YouTube</string>
     <string name="youtube_actions">YouTube actions</string>

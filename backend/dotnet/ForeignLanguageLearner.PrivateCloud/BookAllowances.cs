@@ -47,7 +47,11 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
     }
 
     public async Task<bool> Holds(string person, BookShelf shelf, string book, CancellationToken cancellation) =>
-        (await Read<BookSlots>(SlotsId(person, shelf), cancellation))?.BookIds?.Contains(book, StringComparer.Ordinal) == true;
+        (await Held(person, shelf, cancellation)).Contains(book, StringComparer.Ordinal);
+
+    /// <summary>The books that hold a free place, in a stable order. They stay the person's when Premium ends.</summary>
+    public async Task<IReadOnlyList<string>> Held(string person, BookShelf shelf, CancellationToken cancellation) =>
+        (await Read<BookSlots>(SlotsId(person, shelf), cancellation))?.BookIds?.Order(StringComparer.Ordinal).ToArray() ?? [];
 
     /// <summary>Takes a free place for a book. A book that already holds one keeps it, so retries are free; Premium takes none.
     /// Without a place left it is <c>CATALOG_BOOK_LIMIT</c> or <c>PERSONAL_BOOK_LIMIT</c> (403).</summary>

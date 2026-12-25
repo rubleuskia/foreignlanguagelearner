@@ -83,6 +83,12 @@ internal sealed record LibraryAllowance
     /// <summary>Unix seconds; absent without an active Premium.</summary>
     [JsonPropertyName("premium_expires_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PremiumExpiresAt { get; init; }
     [JsonPropertyName("catalog_books")] public required AllowanceStatus CatalogBooks { get; init; }
+    /// <summary>
+    /// The catalog books this person keeps without Premium: those that hold a free place and those free for everyone. The apps keep
+    /// this list with <c>premium_expires_at</c>: once Premium has ended, the other catalog books on the device are closed, also without
+    /// a connection.
+    /// </summary>
+    [JsonPropertyName("free_catalog_books")] public required IReadOnlyList<string> FreeCatalogBooks { get; init; }
     [JsonPropertyName("personal_books")] public required AllowanceStatus PersonalBooks { get; init; }
     [JsonPropertyName("model_requests")] public required ModelRequestStatus ModelRequests { get; init; }
     /// <summary>What the App Store may sell this person; absent while purchases are not configured.</summary>

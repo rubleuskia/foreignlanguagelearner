@@ -60,9 +60,12 @@ public sealed class BookAllowancesTests
         await allowances.Premium.Apply("person", Grant(now + 3600), default);
         foreach (var book in new[] { "a", "b", "c", "d" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
         Assert.Equal(0, (await allowances.Status("person", BookShelf.Catalog, default)).Used);
+        // Nothing added with Premium holds a place, so nothing of it stays open when Premium ends.
+        Assert.Empty(await allowances.Held("person", BookShelf.Catalog, default));
         await allowances.Premium.Apply("person", Grant(now - 1), default);
         Assert.False(await allowances.IsPremium("person", default));
-        foreach (var book in new[] { "a", "b", "c" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
+        foreach (var book in new[] { "c", "a", "b" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
+        Assert.Equal(["a", "b", "c"], await allowances.Held("person", BookShelf.Catalog, default));
         Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => allowances.Claim("person", BookShelf.Catalog, "d", default)));
     }
 

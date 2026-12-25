@@ -530,6 +530,8 @@ object LibraryBackupService {
         sourceLanguageLockedByHistory = book.sourceLanguageLockedByHistory ?: current.sourceLanguageLockedByHistory,
         lastPlayedAt = book.lastPlayedAt ?: current.lastPlayedAt,
         bundledCoverName = book.bundledCoverName ?: current.bundledCoverName,
-        builtinLibraryID = book.builtinLibraryID ?: current.builtinLibraryID,
+        // The book on the device keeps the catalog book it is: a backup that names another one would move a book that
+        // is closed since Premium ended (`CatalogBookAccess`) onto a catalog book that is free.
+        builtinLibraryID = current.builtinLibraryID ?: book.builtinLibraryID,
     )
 }

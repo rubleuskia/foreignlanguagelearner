@@ -195,6 +195,17 @@ class LibraryBackupTests {
         ),
     )
 
+    /** A backup is a file the learner can edit: it names the catalog book of an unmarked book, and of no other. */
+    @Test
+    fun aBackupDoesNotMoveABookToAnotherCatalogBook() {
+        val local = book()
+        val saved = local.exported().copy(builtinLibraryID = "free-for-everyone")
+        assertEquals("free-for-everyone", LibraryBackupService.applied(saved, local.progress).builtinLibraryID)
+        val added = local.progress.copy(builtinLibraryID = "lalka")
+        assertEquals("lalka", LibraryBackupService.applied(saved, added).builtinLibraryID)
+        assertEquals("lalka", LibraryBackupService.applied(saved.copy(builtinLibraryID = null), added).builtinLibraryID)
+    }
+
     @Test
     fun testNewPhoneRoundTripPersistsProgressSettingsKnowledgeAndRelinksPhraseAudio() {
         val sourcePreferences = InMemoryPreferenceStore()

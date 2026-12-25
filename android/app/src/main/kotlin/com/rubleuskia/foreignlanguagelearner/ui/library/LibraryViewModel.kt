@@ -33,6 +33,8 @@ data class LibraryUiState(
     val loaded: Boolean = false,
     val items: List<LearningItemEntity> = emptyList(),
     val phraseCounts: Map<UUID, Int> = emptyMap(),
+    /** Catalog books that were added with Premium and do not open now that it has ended: the shelf marks them. */
+    val locked: Set<UUID> = emptySet(),
     val vocabulary: ReadingVocabularyState = ReadingVocabularyState(),
     val recent: LearningItemEntity? = null,
     val search: String = "",
@@ -88,7 +90,8 @@ class LibraryViewModel @Inject constructor(
             recent = LearningItemEntity.continueReading(sorted),
             error = local.error ?: startupError,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
+    }.combine(services.entry.catalogBookLocks().closed) { state, closed -> state.copy(locked = closed.keys) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())
 
     fun bookDirectory(id: UUID): File = repository.bookDirectory(id)
 

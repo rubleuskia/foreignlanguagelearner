@@ -226,10 +226,11 @@ public sealed class GooglePurchasesTests
         var none = new AllowanceStatus(3, 0, 3);
         var allowance = JsonSerializer.SerializeToElement(new LibraryAllowance
         {
-            Premium = false, CatalogBooks = none, PersonalBooks = none, ModelRequests = null!,
+            Premium = false, CatalogBooks = none, FreeCatalogBooks = ["lalka"], PersonalBooks = none, ModelRequests = null!,
             GooglePurchases = new GooglePurchaseOffer { AccountId = PurchaseAccount.Token(Anna), Products = ["premium"] },
         });
         Assert.False(allowance.TryGetProperty("purchases", out _));
         Assert.Equal(PurchaseAccount.Token(Anna).ToString("D"), allowance.Child("google_purchases").Text("account_id"));
+        Assert.Equal("lalka", Assert.Single(allowance.GetProperty("free_catalog_books").EnumerateArray()).GetString());
     }
 }

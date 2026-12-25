@@ -210,6 +210,13 @@ See [purchases](PURCHASES.md).
   Connect. Why: without the agreement StoreKit returns no products; the program lowers the commission from 30% to 15%. Enrolment is by
   application, not automatic, and without it the yearly plan earns nothing from a subscriber who uses the whole quota
   ([economics](PREMIUM_ECONOMICS_2026-12.md)). Apply for the 15% tier of Google Play as well.
+- [ ] **Deploy `OperatorStack` before a build with the Premium lock reaches testers.** Why: both apps require
+  `library.free_catalog_books` in `GET /v1/me`; against an older backend the answer does not decode.
+- [ ] **Try the end of Premium on real devices with a Sandbox subscription:** add catalog books with Premium, let it expire, and check on
+  iOS and Android that those books show a lock and do not open (also from the lock screen controls and after a restart in airplane
+  mode), that the three free books open, that "Keep this book for free" works while places are left, and that a renewal opens everything
+  without a download. Then stay offline for more than 7 days past the paid date (or move the device clock forward and back) and check that
+  the app asks for a connection. Why: the lock is tested with stand-ins only, and it is what keeps a one-month subscriber from keeping the catalog.
 - [ ] **Decide the prices for the EU countries.** Why: store prices there include VAT (23% in Poland), so $5.99 on the shelf leaves $4.14
   instead of $5.09, and the yearly plan $2.30 a month instead of $2.83.
 - [ ] **Create the subscription group and both products** with the ids from `PremiumProduct`, the prices $5.99 a month and $39.99 a year

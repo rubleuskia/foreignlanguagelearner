@@ -51,6 +51,8 @@ struct ContentView: View {
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
             } while !Task.isCancelled
         }
+        // An account whose Premium has ended learns of it here, and its catalog books close (`CatalogBookLock`).
+        .task(id: scenePhase) { if scenePhase == .active { await CatalogBookLock.shared.appBecameActive() } }
         .tint(Theme.accent)
         // Own files turned out to be a catalog book: the page of that book opens in the catalog.
         .onChange(of: CatalogModel.shared.bookToOpen) { _, book in
@@ -71,6 +73,8 @@ struct ContentView: View {
             do { try ReadingVocabularyUIFixture.seed(context: context) }
             catch { errorMessage = error.interfaceText }
             do { try BuiltinLibraryUIFixture.seed(context: context) }
+            catch { errorMessage = error.interfaceText }
+            do { try PremiumUIFixture.seed(context: context) }
             catch { errorMessage = error.interfaceText }
             #endif
             await translationCoordinator.recover(context: context)

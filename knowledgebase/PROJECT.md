@@ -93,6 +93,8 @@ trial of 100 model requests per person for life on `gpt-6-luna` (`403 TRIAL_EXHA
 3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
 library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
 gives 5000 model requests and 20 hours of aligning own audio a month. Every account may download 5 GB of books a day.
+When Premium ends, the catalog books that hold no free place stay on the device but do not open, also offline (7 days of grace past the
+stored end while the app cannot ask the backend); own books stay open.
 Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
 paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was

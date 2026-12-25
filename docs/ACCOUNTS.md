@@ -27,7 +27,9 @@ Per profile (guest and each account separately):
 - book files and import/delete journals (`Library`, `ImportStaging`, `ImportJournals`, `LibraryTrash`,
   `DeleteJournals`, `ResourceJournals`);
 - derived data: the vocabulary index and the activity / vocabulary-position caches;
-- learning preferences in UserDefaults with prefixes `source-language.`, `learning.` and `onboarding.`.
+- learning preferences in UserDefaults with prefixes `source-language.`, `learning.` and `onboarding.`;
+- for an account, what the backend last said about Premium (`PremiumSnapshot.json` on iOS, `premium.snapshot.v1` in the profile's
+  DataStore on Android), by which catalog books [close when Premium ends](PURCHASES.md#when-premium-ends). A guest has none.
 
 Shared by the device: whether the first screen was shown, interface language, reader appearance (`reader.*`), the personal OpenAI key, translation
 model/prompt settings, the account's cloud session,

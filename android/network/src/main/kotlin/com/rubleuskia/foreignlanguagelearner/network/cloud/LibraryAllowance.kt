@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.network.cloud
 
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
+import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
+import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.serialization.SerialName
@@ -17,12 +19,26 @@ data class LibraryAllowance(
     /** Unix seconds; null without Premium. */
     @SerialName("premium_expires_at") val premiumExpiresAt: Long? = null,
     @SerialName("catalog_books") val catalogBooks: Shelf,
+    /**
+     * The catalog books the person keeps without Premium: those holding a free place and the books free for everyone.
+     * The app stores them with the end of Premium ([snapshot]) and closes the other catalog books when it has ended.
+     */
+    @SerialName("free_catalog_books") val freeCatalogBooks: List<String>,
     @SerialName("personal_books") val personalBooks: Shelf,
     /** Contextual translations, word explanations and questions together. */
     @SerialName("model_requests") val modelRequests: Shelf? = null,
     /** Absent while Premium is not on sale in Google Play. */
     @SerialName("google_purchases") val purchases: Offer? = null,
 ) {
+    /** What the device keeps of this answer, received at [now] (unix seconds). */
+    fun snapshot(now: Long): PremiumSnapshot = PremiumSnapshot(
+        premium = premium,
+        premiumExpiresAt = premiumExpiresAt,
+        freeCatalogBooks = freeCatalogBooks,
+        checkedAt = now,
+        clock = now,
+    )
+
     @Serializable
     data class Shelf(val limit: Int, val used: Int, val remaining: Int)
 
@@ -35,7 +51,7 @@ data class LibraryAllowance(
     )
 }
 
-/** Why a book cannot be added or synchronized. The limits screen explains each case and offers the next step. */
+/** Why a book cannot be added, synchronized or opened. The limits screen explains each case and the next step. */
 enum class LibraryLimit(val code: String?, val userMessage: String) {
     SIGN_IN_REQUIRED(null, "Sign in to add books. Free books are counted per account."),
     CATALOG_BOOKS(
@@ -58,10 +74,26 @@ enum class LibraryLimit(val code: String?, val userMessage: String) {
 
     /** The free model requests; the translation client reports them as [ContextAnalysisError.TRIAL_EXHAUSTED]. */
     MODEL_REQUESTS(null, ContextAnalysisError.TRIAL_EXHAUSTED.userMessage),
+
+    /** A catalog book in the library that was added with Premium, which has ended since: the app closes it itself. */
+    PREMIUM_ENDED(null, "This catalog book was added with Premium. Renew Premium to keep reading."),
+
+    /** The same book while the app has not heard from the backend for a week past the stored end of Premium. */
+    PREMIUM_CHECK_NEEDED(null, "Connect to the internet to check your Premium."),
     ;
+
+    /** A book in the library that does not open; its reading progress and words stay. */
+    val closesBook: Boolean get() = this == PREMIUM_ENDED || this == PREMIUM_CHECK_NEEDED
 
     companion object {
         fun fromCode(code: String): LibraryLimit? = entries.firstOrNull { it.code == code }
+
+        /** Why a catalog book in that [state] does not open; null when it does. */
+        fun closing(state: CatalogBookAccess.State): LibraryLimit? = when (state) {
+            CatalogBookAccess.State.OPEN -> null
+            CatalogBookAccess.State.PREMIUM_ENDED -> PREMIUM_ENDED
+            CatalogBookAccess.State.NEEDS_CHECK -> PREMIUM_CHECK_NEEDED
+        }
     }
 }
 

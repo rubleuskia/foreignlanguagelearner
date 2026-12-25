@@ -25,12 +25,16 @@ import java.util.UUID
  * A multi-track audiobook on one [PlaybackController]: the global timeline, automatic advance to the next track,
  * per-track and global position bookkeeping saved through [PlaybackPositionStore] every five seconds and on close.
  * The port of `BookPlaybackController.swift`; runs on the main thread like the controller it drives.
+ *
+ * A book that [access] refuses is not loaded, and the system's "play" (notification, lock screen, Bluetooth) does not
+ * start it: the reader may have stayed open since the book was closed. What already plays goes on until it is paused.
  */
 class BookPlaybackController(
     val playback: PlaybackController,
     private val mediaLocator: BookMediaLocator,
     private val positionStore: PlaybackPositionStore,
     private val scope: CoroutineScope,
+    private val access: BookPlaybackAccess = BookPlaybackAccess.OPEN,
 ) {
     data class State(
         val activeTrackID: String? = null,
@@ -71,6 +75,14 @@ class BookPlaybackController(
 
     fun open(item: BookPlaybackItem) {
         close()
+        val refusal = access.refusal(item.id)
+        if (refusal != null) {
+            // Nothing of the book that was open before stays behind either.
+            itemID = null
+            tracks = emptyList()
+            mutableState.update { it.copy(error = refusal) }
+            return
+        }
         itemID = item.id
         bookTitle = item.title
         tracks = item.tracks
@@ -219,11 +231,17 @@ class BookPlaybackController(
         }
         playback.mediaTitle = track.title
         playback.mediaSubtitle = bookTitle
-        playback.remotePlay = { if (!wantsToPlay) toggle() }
+        playback.remotePlay = { if (!wantsToPlay) startRemotely(itemID) }
         playback.remotePause = { pause() }
         playback.remoteSeek = { seekLocal(it) }
         playback.didReachEnd = { handleEnd(currentGeneration, id) }
         refreshPosition()
+    }
+
+    /** "Play" of the system's media controls: the reader may be long off the screen, so the book is asked about. */
+    private fun startRemotely(itemID: UUID) {
+        val refusal = access.refusal(itemID)
+        if (refusal == null) toggle() else mutableState.update { it.copy(error = refusal) }
     }
 
     private fun handleEnd(generation: Int, trackID: String) {

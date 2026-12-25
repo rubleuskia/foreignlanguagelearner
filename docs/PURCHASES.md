@@ -16,6 +16,26 @@ the App Store, Android through Google Play. Premium belongs to the app account, 
 
 What each of these costs and how the prices hold against it is in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
 
+## When Premium ends
+
+| | After Premium |
+| --- | --- |
+| Catalog books that hold a free place, books free for everyone | stay open |
+| Other catalog books on the device | closed with a lock; files, reading position and saved words stay; open again after a renewal |
+| Own books, also those synchronized with Premium | stay open |
+| Adding and downloading catalog books | within the free places left: `403 CATALOG_BOOK_LIMIT` |
+| Synchronizing own files | `403 PREMIUM_REQUIRED`; a job already queued finishes, and its result can be downloaded |
+| Cloud translations and explanations | what is left of the 100 free requests |
+
+The backend decides: `GET /v1/me` returns `library: {premium, premium_expires_at, free_catalog_books, …}`, and both apps store that answer
+per profile. A catalog book (`builtinLibraryID`) not in `free_catalog_books` opens only while `premium` was true at the last answer and
+no more than 7 days have passed since `premium_expires_at`; the apps refresh the answer when they come to the foreground and before they
+refuse a book. After the 7 days without a connection the app asks for one. The apps keep the latest time they have seen, so a clock
+set back changes nothing. A closed book offers Premium and, while free places are left, "Keep this book for free"
+(`POST /v1/catalog/books/{id}/import`). Why: [the decision](../knowledgebase/decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md).
+
+The lock is enforced by the apps; the files are in private storage and not encrypted.
+
 App Store products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
 listed in `PremiumProduct` (app) and `AppleOptions.Products` (CDK). Prices come from the App Store; the local StoreKit file
 uses $5.99 a month and $39.99 a year, approved by the owner on 2026-12-24, with a proposed 7-day trial on the yearly plan.

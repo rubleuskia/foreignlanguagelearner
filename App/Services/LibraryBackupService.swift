@@ -401,7 +401,9 @@ enum LibraryBackupError: LocalizedError {
                     if let locked = book.sourceLanguageLockedByHistory { item.sourceLanguageLockedByHistory = locked }
                     if let lastPlayedAt = book.lastPlayedAt { item.lastPlayedAt = lastPlayedAt }
                     if let cover = book.bundledCoverName { item.bundledCoverName = cover }
-                    if let libraryID = book.builtinLibraryID { item.builtinLibraryID = libraryID }
+                    // The mark of a catalog book the device already has is kept: a file that names another catalog book
+                    // would move a book closed after Premium (`CatalogBookLock`) to a free one.
+                    if item.builtinLibraryID == nil, let libraryID = book.builtinLibraryID { item.builtinLibraryID = libraryID }
                     item.parts = book.parts
                     item.tracks = item.tracks.map { track in
                         var value = track

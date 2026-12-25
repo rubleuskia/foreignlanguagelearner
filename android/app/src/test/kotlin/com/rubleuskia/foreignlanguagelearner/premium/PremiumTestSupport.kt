@@ -64,9 +64,19 @@ class FakePremiumBackend : PremiumBackend {
     val activated = ArrayList<String>()
     val claimed = ArrayList<UUID>()
 
+    /** Free places for catalog books that are still empty. */
+    var catalogPlaces = 0
+
+    /** The catalog books that hold a free place, in the order they took it. */
+    val kept = ArrayList<String>()
+
+    /** How many times the allowance was asked for. */
+    var asked = 0
+
     override suspend fun account(): String? = TEST_ACCOUNT.takeIf { signedIn }
 
     override suspend fun allowance(): LibraryAllowance? {
+        asked += 1
         unreachable?.let { throw it }
         return if (operator) null else library()
     }
@@ -74,7 +84,8 @@ class FakePremiumBackend : PremiumBackend {
     private fun library() = LibraryAllowance(
         premium = premium,
         premiumExpiresAt = if (premium) 2_000_000_000 else null,
-        catalogBooks = LibraryAllowance.Shelf(3, 3, 0),
+        catalogBooks = LibraryAllowance.Shelf(3, 3 - catalogPlaces, catalogPlaces),
+        freeCatalogBooks = kept.toList(),
         personalBooks = LibraryAllowance.Shelf(3, 3, 0),
         modelRequests = LibraryAllowance.Shelf(100, 12, 88),
         purchases = if (onSale) LibraryAllowance.Offer(TEST_ACCOUNT, listOf(TEST_PRODUCT)) else null,
@@ -90,5 +101,13 @@ class FakePremiumBackend : PremiumBackend {
     override suspend fun claimPersonalBook(id: UUID) {
         if (!premium) throw LibraryLimitException(LibraryLimit.PERSONAL_BOOKS)
         claimed += id
+    }
+
+    override suspend fun claimCatalogBook(id: String) {
+        unreachable?.let { throw it }
+        if (id in kept) return
+        if (catalogPlaces == 0) throw LibraryLimitException(LibraryLimit.CATALOG_BOOKS)
+        catalogPlaces -= 1
+        kept += id
     }
 }

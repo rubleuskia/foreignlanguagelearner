@@ -30,10 +30,11 @@ final class LibraryAllowanceTests: XCTestCase {
     }
 
     func testProfileReportsBothShelvesAndOperatorsHaveNoLimits() async throws {
-        let user = Client(200, #"{"role":"user","library":{"premium":false,"catalog_books":{"limit":3,"used":1,"remaining":2},"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":1000,"used":1,"remaining":999,"resets_at":2000000000}}}"#)
+        let user = Client(200, #"{"role":"user","library":{"premium":false,"catalog_books":{"limit":3,"used":1,"remaining":2},"free_catalog_books":["antek","lalka"],"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":1000,"used":1,"remaining":999,"resets_at":2000000000}}}"#)
         let value = try await service(user).libraryAllowance()
         XCTAssertEqual(value?.catalogBooks, .init(limit: 3, used: 1, remaining: 2))
         XCTAssertEqual(value?.personalBooks.remaining, 0)
+        XCTAssertEqual(value?.freeCatalogBooks, ["antek", "lalka"], "The catalog books that stay without Premium")
         XCTAssertEqual(value?.modelRequests, .init(limit: 1000, used: 1, remaining: 999))
         let unlimited = try await service(Client(200, #"{"role":"operator"}"#)).libraryAllowance()
         XCTAssertNil(unlimited)
@@ -66,7 +67,7 @@ final class LibraryAllowanceTests: XCTestCase {
 
     func testPurchaseIsSentForActivationAndRefusalsAreExplained() async throws {
         let token = UUID()
-        let client = Client(200, #"{"schema_version":1,"library":{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":3,"remaining":0},"personal_books":{"limit":3,"used":3,"remaining":0},"purchases":{"app_account_token":"\#(token.uuidString.lowercased())","products":["p"]}}}"#)
+        let client = Client(200, #"{"schema_version":1,"library":{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":3,"remaining":0},"free_catalog_books":[],"personal_books":{"limit":3,"used":3,"remaining":0},"purchases":{"app_account_token":"\#(token.uuidString.lowercased())","products":["p"]}}}"#)
         let value = try await service(client).activatePurchase("a.b.c")
         XCTAssertEqual(value.premiumExpiresAt, 2_000_000_000)
         XCTAssertEqual(value.purchases, .init(appAccountToken: token, products: ["p"]))

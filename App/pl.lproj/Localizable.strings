@@ -1110,7 +1110,7 @@
 "3 catalog books and 3 own books, for all time. Books you delete still count." = "3 książki z katalogu i 3 własne książki na zawsze. Usunięte książki też się liczą.";
 "The reader, dictionary, practice and on-device translation have no limits." = "Czytanie, słownik, powtórki i tłumaczenie na urządzeniu są bez limitów.";
 "Free" = "Za darmo";
-"Premium is not on sale yet. Books already in your library stay available." = "Premium nie jest jeszcze w sprzedaży. Książki, które są już w bibliotece, pozostają dostępne.";
+"Premium is not on sale yet." = "Premium nie jest jeszcze w sprzedaży.";
 "Premium and free books" = "Premium i darmowe książki";
 "This subscription was bought for another account. Sign in with that account to use it." = "Tę subskrypcję kupiono dla innego konta. Zaloguj się na nie, aby z niej korzystać.";
 "The App Store did not confirm this purchase." = "App Store nie potwierdził tego zakupu.";
@@ -1133,6 +1133,11 @@
 "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file." = "Tekst: TXT w UTF-8 do 10 MB. Nagranie: jeden plik MP3, M4A lub WAV.";
 "You have used all synchronization hours for this month. New hours start on the 1st." = "Wykorzystano wszystkie godziny synchronizacji w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.";
 "Synchronizing your own audio and text is part of Premium." = "Synchronizacja własnych nagrań i tekstów jest częścią Premium.";
+"This catalog book was added with Premium. Renew Premium to keep reading." = "Ta książka z katalogu została dodana w ramach Premium. Odnów Premium, aby czytać dalej.";
+"Connect to the internet to check your Premium." = "Połącz się z internetem, aby sprawdzić Premium.";
+"Keep this book for free" = "Zachowaj tę książkę za darmo";
+"Needs Premium" = "Wymaga Premium";
+"Your reading progress and words are kept." = "Postęp czytania i słowa zostają zachowane.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "Ta książka jest dłuższa niż godziny synchronizacji, które zostały w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "Wykorzystano tłumaczenia kontekstowe na ten miesiąc. Nowe pojawią się 1. dnia miesiąca.";
 "5000 contextual translations, explanations and questions a month." = "5000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.";

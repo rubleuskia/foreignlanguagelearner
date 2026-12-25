@@ -186,6 +186,24 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertEqual(item.tracks[1].lastPosition, 12)
     }
 
+    /// A catalog book closed after Premium must not open by a backup edited to name a free catalog book.
+    @MainActor func testABackupDoesNotMoveABookToAnotherCatalogBook() throws {
+        let store = try container()
+        let item = try book(), own = try book("Own book", text: "Inny tekst."); defer { cleanup(item, own); withExtendedLifetime(store) { } }
+        item.builtinLibraryID = "lalka"; own.builtinLibraryID = "antek"
+        store.mainContext.insert(item); store.mainContext.insert(own)
+        let file = try LibraryBackupService.export(context: store.mainContext, cacheURL: nil)
+        let edited = String(decoding: file.data, as: UTF8.self).replacingOccurrences(of: "\"lalka\"", with: "\"free-book\"")
+        XCTAssertTrue(edited.contains("\"free-book\""))
+        // The second book has no mark on this device: it takes the one of the backup.
+        own.builtinLibraryID = nil
+        let document = try LibraryBackupService.decode(Data(edited.utf8))
+        _ = try LibraryBackupService.restore(LibraryBackupService.preview(document, context: store.mainContext),
+                                             context: store.mainContext, cacheURL: nil)
+        XCTAssertEqual(item.builtinLibraryID, "lalka")
+        XCTAssertEqual(own.builtinLibraryID, "antek")
+    }
+
     @MainActor func testBackgroundExportIncludesUnsavedEditsAndRunsOffTheMainContext() async throws {
         let db = try container()
         let item = try book(); defer { cleanup(item) }

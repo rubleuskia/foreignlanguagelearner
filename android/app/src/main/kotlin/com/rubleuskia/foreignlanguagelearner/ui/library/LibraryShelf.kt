@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,14 +8,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -89,6 +93,7 @@ fun LibraryShelf(
                 ContinueReading(
                     item = recent,
                     directory = viewModel.bookDirectory(recent.id),
+                    locked = recent.id in state.locked,
                     onOpen = { onOpenBook(recent) },
                     onResume = { onResume(recent) },
                 )
@@ -111,6 +116,7 @@ fun LibraryShelf(
             BookRow(
                 item = item,
                 directory = viewModel.bookDirectory(item.id),
+                locked = item.id in state.locked,
                 phraseCount = state.phraseCounts[item.id] ?: 0,
                 vocabulary = state.vocabulary,
                 onOpen = { onOpenBook(item) },
@@ -200,7 +206,13 @@ private fun SortMenu(sortByTitle: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ContinueReading(item: LearningItemEntity, directory: File, onOpen: () -> Unit, onResume: () -> Unit) {
+private fun ContinueReading(
+    item: LearningItemEntity,
+    directory: File,
+    locked: Boolean,
+    onOpen: () -> Unit,
+    onResume: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
             bookMetadata(item).uppercase(),
@@ -213,12 +225,13 @@ private fun ContinueReading(item: LearningItemEntity, directory: File, onOpen: (
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.weight(1f).clickable(onClick = onOpen).testTag("library.recent.title"),
             )
-            BookCoverImage(
+            ShelfCover(
+                item,
+                directory,
+                lockTag = "library.recent.locked".takeIf { locked },
                 Modifier.padding(
                     start = 16.dp,
                 ).size(72.dp, 100.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onOpen),
-                file = coverFile(item, directory),
-                bundledName = item.bundledCoverName,
             )
         }
         Text(
@@ -254,6 +267,31 @@ private fun ProgressLine(item: LearningItemEntity, modifier: Modifier = Modifier
     }
 }
 
+/**
+ * The cover of a book on the shelf. A catalog book that was added with Premium and does not open now that it has ended
+ * stays on the shelf with a lock ([lockTag]): its progress and words are kept, and it can still be deleted.
+ */
+@Composable
+private fun ShelfCover(item: LearningItemEntity, directory: File, lockTag: String?, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        BookCoverImage(Modifier.fillMaxSize(), file = coverFile(item, directory), bundledName = item.bundledCoverName)
+        if (lockTag != null) {
+            Icon(
+                Icons.Filled.Lock,
+                contentDescription = stringResource(R.string.needs_premium),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .size(24.dp)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .padding(4.dp)
+                    .testTag(lockTag),
+            )
+        }
+    }
+}
+
 /** A shelf row: swipe left to delete; the row is opaque, so the red delete icon shows only behind a swipe. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -261,6 +299,7 @@ private fun ProgressLine(item: LearningItemEntity, modifier: Modifier = Modifier
 internal fun BookRow(
     item: LearningItemEntity,
     directory: File,
+    locked: Boolean,
     phraseCount: Int,
     vocabulary: ReadingVocabularyState,
     onOpen: () -> Unit,
@@ -303,10 +342,11 @@ internal fun BookRow(
                     Modifier.weight(1f).clickable(onClick = onOpen).testTag("library.book.${item.id}"),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    BookCoverImage(
+                    ShelfCover(
+                        item,
+                        directory,
+                        lockTag = "library.locked.${item.id}".takeIf { locked },
                         Modifier.size(64.dp, 88.dp).clip(RoundedCornerShape(6.dp)),
-                        file = coverFile(item, directory),
-                        bundledName = item.bundledCoverName,
                     )
                     Column(
                         Modifier.padding(start = 14.dp).weight(1f),

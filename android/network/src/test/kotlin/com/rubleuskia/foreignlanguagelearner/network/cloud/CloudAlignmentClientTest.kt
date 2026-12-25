@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.cloud
 
+import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
+import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
@@ -234,6 +236,7 @@ class CloudAlignmentClientTest {
     }
 
     private val library = """{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":1,"remaining":2},""" +
+        """"free_catalog_books":["lalka","carroll-alicja-w-krainie-czarow"],""" +
         """"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":5000,"used":0,"remaining":5000},""" +
         """"google_purchases":{"account_id":"account","products":["premium"]}}"""
 
@@ -246,6 +249,43 @@ class CloudAlignmentClientTest {
         assertEquals("/v1/me", server.takeRequest().path)
         server.enqueue(json("""{"library":null}"""))
         assertNull(client.libraryAllowance())
+    }
+
+    /** What the device keeps of the answer to close catalog books when Premium has ended, also without a connection. */
+    @Test fun theAnswerNamesTheCatalogBooksKeptWithoutPremium() = runTest {
+        server.enqueue(json("""{"library":$library}"""))
+        val allowance = client.libraryAllowance()!!
+        assertEquals(listOf("lalka", "carroll-alicja-w-krainie-czarow"), allowance.freeCatalogBooks)
+        assertEquals(
+            PremiumSnapshot(
+                premium = true,
+                premiumExpiresAt = 2_000_000_000,
+                freeCatalogBooks = listOf("lalka", "carroll-alicja-w-krainie-czarow"),
+                checkedAt = 1_800_000_000,
+                clock = 1_800_000_000,
+            ),
+            allowance.snapshot(now = 1_800_000_000),
+        )
+        // An answer without the list is not an answer: nothing the device keeps is replaced by a guess.
+        val old = library.replace(""""free_catalog_books":["lalka","carroll-alicja-w-krainie-czarow"],""", "")
+        server.enqueue(json("""{"library":$old}"""))
+        val refused = runCatching { client.libraryAllowance() }.exceptionOrNull() as CloudAlignmentException
+        assertEquals(CloudAlignmentClient.INVALID_RESPONSE, refused.code)
+    }
+
+    @Test fun aClosedCatalogBookHasItsReason() {
+        assertNull(LibraryLimit.closing(CatalogBookAccess.State.OPEN))
+        assertEquals(LibraryLimit.PREMIUM_ENDED, LibraryLimit.closing(CatalogBookAccess.State.PREMIUM_ENDED))
+        assertEquals(LibraryLimit.PREMIUM_CHECK_NEEDED, LibraryLimit.closing(CatalogBookAccess.State.NEEDS_CHECK))
+        assertEquals(
+            "This catalog book was added with Premium. Renew Premium to keep reading.",
+            LibraryLimit.PREMIUM_ENDED.userMessage,
+        )
+        assertEquals("Connect to the internet to check your Premium.", LibraryLimit.PREMIUM_CHECK_NEEDED.userMessage)
+        assertEquals(
+            listOf(LibraryLimit.PREMIUM_ENDED, LibraryLimit.PREMIUM_CHECK_NEEDED),
+            LibraryLimit.entries.filter { it.closesBook },
+        )
     }
 
     @Test fun ownBookIsClaimedByItsIdAndAPurchaseByItsToken() = runTest {
