@@ -268,7 +268,7 @@ private fun HiddenHalf() {
         Text(
             "?  " + stringResource(R.string.the_original_is_hidden_until_you_check),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }
