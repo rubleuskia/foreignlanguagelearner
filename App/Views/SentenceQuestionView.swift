@@ -88,6 +88,7 @@ struct SentenceQuestionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .task { refreshDictionaryState() }
+            .firstPremiumOffer(when: needsPremium) { if let kind { send(kind) } }
             .onDisappear { task?.cancel(); playback.close(); openedAudio = nil }
             .alert("Could not save or play", isPresented: Binding(
                 get: { saveError != nil || playback.errorMessage != nil },
@@ -163,6 +164,11 @@ struct SentenceQuestionView: View {
                 .accessibilityIdentifier("ask.listen")
             }
         }
+    }
+
+    private var needsPremium: Bool {
+        if case .failed(_, let code) = status { return code.needsPremium }
+        return false
     }
 
     private var currentAnswer: String? {
