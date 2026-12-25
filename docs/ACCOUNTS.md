@@ -86,7 +86,7 @@ consent screen is in Testing, every Google account that signs in must be a test 
 ### Apple client
 
 The pool's Apple provider uses a Services ID and a key of the Apple Developer team:
-[the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). Until it is deployed, the Apple button ends in an error.
+[the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). In a pool without it the Apple button ends in an error.
 
 ## Deleting an account
 
