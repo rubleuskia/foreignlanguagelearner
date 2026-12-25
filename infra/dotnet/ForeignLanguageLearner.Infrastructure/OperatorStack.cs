@@ -172,6 +172,7 @@ internal sealed class OperatorStack : Stack
         });
         api.AddRoutes(handler.Function);
         Alarms = new OperatorMonitoring(this, handler, Api).Topic;
+        new OperatorModelCheck(this, code, options, Alarms);
 
         new CfnOutput(this, "ApiUrl", new CfnOutputProps { Value = Api.ApiEndpoint });
         new CfnOutput(this, "UserPoolId", new CfnOutputProps { Value = signIn.Pool.UserPoolId });

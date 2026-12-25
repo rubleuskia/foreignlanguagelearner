@@ -184,8 +184,9 @@ strict JSON output and a server-owned Secrets Manager key. Release v0.0.1-backen
 in Stockholm (2026-11-11): both stacks are UPDATE_COMPLETE. It replaces the previous Bedrock
 release, whose model-specific inference quotas were zero. All six public API boundary checks
 passed after deployment. The operator previously passed ten authenticated baseline checks;
-post-update authenticated checks need a renewed dashboard token. Live OpenAI translation/
-explanation acceptance remains pending; no successful model inference is claimed here.
+post-update authenticated checks need a renewed dashboard token. Translation in context, word
+explanations and sentence questions were accepted live on iOS and Android on 2026-12-25 with `gpt-6-luna`; what is left to check is in
+[the production checklist](../docs/PRODUCTION_CHECKLIST.md).
 
 The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
 113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot
@@ -203,7 +204,8 @@ answer choices and sentence questions, and rejects request bodies that name a mo
 or prompt editors; it sends these requests to the account backend. Server
 token/time/admission limits remain authoritative. A refused primary OpenAI key, exhausted budget, rate limit
 or unavailable model is retried once on an optional fallback key with the cheapest model; provider failures
-and fallback answers raise CloudWatch alarms (`FLL/Inference`). Ordinary Apple translation is labeled
+and fallback answers raise CloudWatch alarms (`FLL/Inference`). A daily check of the configured models and keys warns 90 and 30 days
+before OpenAI shuts one down. Ordinary Apple translation is labeled
 on-device.
 
 ## Local cloud operations

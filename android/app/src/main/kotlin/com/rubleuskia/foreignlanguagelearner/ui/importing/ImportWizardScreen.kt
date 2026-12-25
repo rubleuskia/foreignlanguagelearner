@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,7 +28,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +119,6 @@ fun ImportWizardScreen(
 }
 
 /** The wizard's title and buttons: Back (step 2), Close, or Done's arrow; both disabled while the wizard works. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave: () -> Unit) {
     val title = when {
@@ -134,9 +131,8 @@ private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave
         )
         else -> stringResource(R.string.step_1_of_2_choose_files)
     }
-    TopAppBar(
-        windowInsets = WindowInsets(0),
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+    ImportTopBar(
+        title = title,
         navigationIcon = {
             when (state.step) {
                 WizardStep.REVIEW, WizardStep.COMMITTING -> IconButton(
@@ -161,13 +157,6 @@ private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave
             }
         },
     )
-}
-
-@Composable
-private fun CancelButton(onClick: () -> Unit, enabled: Boolean) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("import.cancel")) {
-        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel))
-    }
 }
 
 /**

@@ -10,11 +10,15 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -108,15 +112,22 @@ data class CloudAlignmentState(
  * The cloud alignment wizard: pick the audio and the text, build the ZIP, create the request, upload with the presigned
  * PUT, mark it complete, start the alignment and follow its status. Every step writes the draft first, so a crash or
  * a kill between two network calls resumes without duplicating the request.
+ *
+ * The steps run in the [scope] of the profile: the learner may leave the screen, which shows the same step on return.
+ * A closing profile cancels the step and waits for it; the draft continues when the profile opens again.
  */
 class CloudAlignmentModel(
     private val remote: CloudAlignmentRemote,
     private val directory: File,
+    private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(CloudAlignmentState())
     val state: StateFlow<CloudAlignmentState> = _state.asStateFlow()
     private val stateFile = File(directory, DRAFT_FILE_NAME)
     private val working = Mutex()
+
+    /** The account must not change during a step: its next request would go out in the name of the new account. */
+    val busy: Boolean get() = _state.value.working
 
     init {
         if (stateFile.exists()) {
@@ -126,6 +137,7 @@ class CloudAlignmentModel(
         }
     }
 
+    @Synchronized
     private fun save() {
         if (!directory.isDirectory && !directory.mkdirs()) throw java.io.IOException("Cannot create $directory")
         val temporary = File(directory, "$DRAFT_FILE_NAME.tmp")
@@ -144,18 +156,20 @@ class CloudAlignmentModel(
         }
     }
 
-    suspend fun setTitle(title: String) {
+    fun setTitle(title: String): Job {
         _state.update { it.copy(draft = it.draft.copy(title = title)) }
-        saveQuietly()
+        return scope.launch { saveQuietly() }
     }
 
-    suspend fun setLanguage(language: String) {
+    fun setLanguage(language: String): Job {
         _state.update { it.copy(draft = it.draft.copy(language = language)) }
-        saveQuietly()
+        return scope.launch { saveQuietly() }
     }
 
     /** Stages the selected audio (or audio ZIP) or text; the file is checked before it replaces the previous one. */
-    suspend fun select(source: ImportSource, audio: Boolean) = step("Checking selected file…", allowLocked = false) {
+    fun select(source: ImportSource, audio: Boolean): Job = scope.launch { stage(source, audio) }
+
+    private suspend fun stage(source: ImportSource, audio: Boolean) = step(CHECKING_FILE, allowLocked = false) {
         val name = withContext(Dispatchers.IO) { CloudAlignmentFiles.stage(source, audio, directory) }
         val previous = if (audio) _state.value.draft.audio else _state.value.draft.text
         _state.update { state ->
@@ -177,7 +191,9 @@ class CloudAlignmentModel(
     }
 
     /** Builds the package once, creates the request once and uploads while the job still awaits the upload. */
-    suspend fun upload() {
+    fun upload(): Job = scope.launch { packAndUpload() }
+
+    private suspend fun packAndUpload() {
         val current = _state.value
         if (!current.canUpload) return
         val audio = current.draft.audio ?: return
@@ -215,8 +231,8 @@ class CloudAlignmentModel(
         }
     }
 
-    suspend fun start() {
-        val job = _state.value.draft.job ?: return
+    fun start(): Job = scope.launch {
+        val job = _state.value.draft.job ?: return@launch
         step("Adding book to queue…") {
             val started = remote.start(job.id)
             _state.update { it.copy(draft = it.draft.copy(job = started)) }
@@ -248,10 +264,14 @@ class CloudAlignmentModel(
     }
 
     /** "New alignment": clears the draft and its files; submitted requests stay in the list. */
-    suspend fun reset() {
-        if (working.isLocked) return
+    fun reset(): Job? {
+        if (working.isLocked) return null
         val previous = _state.value.draft
         _state.update { it.copy(draft = CloudAlignmentDraft(), error = null) }
+        return scope.launch { clear(previous) }
+    }
+
+    private suspend fun clear(previous: CloudAlignmentDraft) {
         try {
             withContext(Dispatchers.IO) {
                 save()
@@ -272,7 +292,8 @@ class CloudAlignmentModel(
     /** The latest status of any request of the list (the job page), without touching the draft. */
     suspend fun remoteStatus(jobId: String): CloudAlignmentJob = remote.status(jobId)
 
-    suspend fun remoteStart(jobId: String): CloudAlignmentJob = remote.start(jobId)
+    /** Reaches the server even when the page that asked for it is left. */
+    suspend fun remoteStart(jobId: String): CloudAlignmentJob = scope.async { remote.start(jobId) }.await()
 
     /** One step at a time: `working` with its activity text, the error cleared before and set on failure. */
     private suspend fun step(activity: String, allowLocked: Boolean = true, block: suspend () -> Unit) {
@@ -296,6 +317,7 @@ class CloudAlignmentModel(
     companion object {
         const val DIRECTORY_NAME = "CloudAlignment"
         private const val DRAFT_FILE_NAME = "draft.json"
+        private const val CHECKING_FILE = "Checking selected file…"
         private val json = Json {
             ignoreUnknownKeys = true
             explicitNulls = false

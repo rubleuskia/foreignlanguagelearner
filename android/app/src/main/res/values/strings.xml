@@ -546,6 +546,7 @@
     <string name="listened">Прослушано</string>
     <string name="listening_practice">Аудирование</string>
     <string name="listening_practice_complete">Аудирование завершено</string>
+    <string name="loading">Загрузка…</string>
     <string name="loading_artifacts">Получение файлов</string>
     <string name="loading_catalog">Загрузка каталога…</string>
     <string name="loading_exams">Загрузка экзаменов…</string>

@@ -546,6 +546,7 @@
     <string name="listened">Przesłuchane</string>
     <string name="listening_practice">Słuchanie</string>
     <string name="listening_practice_complete">Słuchanie ukończone</string>
+    <string name="loading">Wczytywanie…</string>
     <string name="loading_artifacts">Pobieranie plików</string>
     <string name="loading_catalog">Wczytywanie katalogu…</string>
     <string name="loading_exams">Wczytywanie egzaminów…</string>

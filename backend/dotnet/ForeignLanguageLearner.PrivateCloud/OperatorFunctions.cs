@@ -224,23 +224,44 @@ internal static class OperatorFunctions
     {
         if (provider is not null) return provider;
         var telemetry = new InferenceTelemetry("operator", context.Logger.LogLine, Clock);
+        var credentials = await Credentials(telemetry, "primary", cancellation);
+        // The fallback is tried only after an immediate refusal (401/403/404/429), so it still has its time within the handler deadline.
+        var fallback = credentials.FallbackApiKey is { } key ? new OpenAiResponse(Http, key, TimeSpan.FromSeconds(18)) : null;
+        return provider = new InferenceFailover(new OpenAiResponse(Http, credentials.ApiKey, TimeSpan.FromSeconds(18)), fallback,
+            credentials.FallbackModel, telemetry);
+    }
+
+    private static async Task<InferenceCredentials> Credentials(InferenceTelemetry telemetry, string slot, CancellationToken cancellation)
+    {
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(3));
             var secret = await Secrets.GetSecretValueAsync(new GetSecretValueRequest { SecretId = Required("OPENAI_SECRET_ARN") }, timeout.Token);
-            var credentials = InferenceCredentials.Parse(secret.SecretString);
-            // The fallback is tried only after an immediate refusal (401/403/404/429), so it still has its time within the handler deadline.
-            var fallback = credentials.FallbackApiKey is { } key ? new OpenAiResponse(Http, key, TimeSpan.FromSeconds(18)) : null;
-            return provider = new InferenceFailover(new OpenAiResponse(Http, credentials.ApiKey, TimeSpan.FromSeconds(18)), fallback,
-                credentials.FallbackModel, telemetry);
+            return InferenceCredentials.Parse(secret.SecretString);
         }
         catch (Exception) when (!cancellation.IsCancellationRequested)
         {
             var failure = new InferenceFailure(reason: InferenceFailureReason.CredentialUnavailable);
-            telemetry.Failure(failure, "primary", null);
+            telemetry.Failure(failure, slot, null);
             throw failure;
         }
+    }
+
+    /// <summary>The daily check of the configured models and keys (docs/OPERATOR_CLOUD.md, "Daily model check"). The event is not read.</summary>
+    public static async Task<ModelCheckResult> ModelCheck(JsonElement source, ILambdaContext context)
+    {
+        using var deadline = new CancellationTokenSource(context.RemainingTime > TimeSpan.FromMilliseconds(300)
+            ? context.RemainingTime - TimeSpan.FromMilliseconds(300) : TimeSpan.Zero);
+        var telemetry = new InferenceTelemetry("operator", context.Logger.LogLine, Clock);
+        InferenceCredentials credentials;
+        // Already logged with its metric; a thrown error would only make Lambda repeat the check.
+        try { credentials = await Credentials(telemetry, "check-primary", deadline.Token); }
+        catch (InferenceFailure) { return new ModelCheckResult(false); }
+        List<ModelCheckTarget> targets =
+            [new("check-primary", new OpenAiModels(Http, credentials.ApiKey), [TranslationText.DefaultModel, TrialModel()])];
+        if (credentials.FallbackApiKey is { } key) targets.Add(new("check-fallback", new OpenAiModels(Http, key), [credentials.FallbackModel]));
+        return new ModelCheckResult(await new ModelRetirementCheck(telemetry, Clock).Run(targets, deadline.Token));
     }
 
     private static bool IsExamRoute(string route) => route.Split(' ', 2) is [_, var path] &&

@@ -62,8 +62,8 @@ class CloudAlignmentModelTest {
     }
 
     @Test fun draftAndRemoteStatusSurviveModelRecreation() = runBlocking {
-        val model = CloudAlignmentModel(FakeRemote(), folder.root)
-        model.setTitle("Book")
+        val model = CloudAlignmentModel(FakeRemote(), folder.root, this)
+        model.setTitle("Book").join()
         val first = model.state.value.draft
         // The staged files and the job of an earlier session, as `save()` leaves them on disk.
         val json = File(folder.root, "draft.json")
@@ -75,7 +75,7 @@ class CloudAlignmentModelTest {
                     "\"status\":\"aligning\",\"progress\":35,\"error_code\":null}",
             ),
         )
-        val restored = CloudAlignmentModel(FakeRemote(), folder.root)
+        val restored = CloudAlignmentModel(FakeRemote(), folder.root, this)
         assertEquals("aligning", restored.state.value.draft.job?.status)
         assertEquals("saved.mp3", restored.state.value.draft.audio)
         assertEquals(first.key, restored.state.value.draft.key)
@@ -84,11 +84,11 @@ class CloudAlignmentModelTest {
     }
 
     @Test fun selectingFilesStagesThemAndTheTitleFollowsTheTextName() = runBlocking {
-        val model = CloudAlignmentModel(FakeRemote(), folder.root)
+        val model = CloudAlignmentModel(FakeRemote(), folder.root, this)
         val audio = folder.newFile("Chapter 1.mp3").apply { writeBytes(ByteArray(10) { 1 }) }
         val text = folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }
-        model.select(ImportSource.of(audio), audio = true)
-        model.select(ImportSource.of(text), audio = false)
+        model.select(ImportSource.of(audio), audio = true).join()
+        model.select(ImportSource.of(text), audio = false).join()
         val draft = model.state.value.draft
         assertEquals("Chapter 1.mp3", draft.audioName)
         assertEquals("Lalka.txt", draft.textName)
@@ -99,11 +99,11 @@ class CloudAlignmentModelTest {
         assertFalse(model.state.value.locked)
         // A second audio replaces the first staged file.
         val other = folder.newFile("Chapter 2.wav").apply { writeBytes(ByteArray(10) { 2 }) }
-        model.select(ImportSource.of(other), audio = true)
+        model.select(ImportSource.of(other), audio = true).join()
         assertFalse(File(folder.root, draft.audio!!).exists())
         assertTrue(File(folder.root, model.state.value.draft.audio!!).isFile)
         val rejected = folder.newFile("notes.pdf").apply { writeText("x") }
-        model.select(ImportSource.of(rejected), audio = false)
+        model.select(ImportSource.of(rejected), audio = false).join()
         assertEquals(LocalizableMessage("Choose UTF-8 TXT or EPUB."), model.state.value.error)
         assertEquals("Lalka.txt", model.state.value.draft.textName)
     }
@@ -113,14 +113,14 @@ class CloudAlignmentModelTest {
         val first = folder.newFile("Alpha.txt").apply { writeText("A long book") }
         val second = folder.newFile("Beta.txt").apply { writeText("A long book") }
         val drafts = folder.newFolder("draft")
-        CloudAlignmentModel(FakeRemote(), drafts).select(ImportSource.of(first), audio = false)
-        val reopened = CloudAlignmentModel(FakeRemote(), drafts)
+        CloudAlignmentModel(FakeRemote(), drafts, this).select(ImportSource.of(first), audio = false).join()
+        val reopened = CloudAlignmentModel(FakeRemote(), drafts, this)
 
-        reopened.select(ImportSource.of(second), audio = false)
+        reopened.select(ImportSource.of(second), audio = false).join()
         assertEquals("Beta", reopened.state.value.draft.title)
 
-        reopened.setTitle("My own title")
-        reopened.select(ImportSource.of(first), audio = false)
+        reopened.setTitle("My own title").join()
+        reopened.select(ImportSource.of(first), audio = false).join()
         assertEquals("My own title", reopened.state.value.draft.title)
     }
 
@@ -135,13 +135,16 @@ class CloudAlignmentModelTest {
             ): CloudAlignmentJob =
                 throw LibraryLimitException(LibraryLimit.ALIGNMENT_HOURS)
         }
-        val model = CloudAlignmentModel(remote, folder.root)
+        val model = CloudAlignmentModel(remote, folder.root, this)
         model.select(
             ImportSource.of(folder.newFile("Lalka.mp3").apply { writeBytes(ByteArray(10) { 1 }) }),
             audio = true,
-        )
-        model.select(ImportSource.of(folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }), audio = false)
-        model.upload()
+        ).join()
+        model.select(
+            ImportSource.of(folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }),
+            audio = false,
+        ).join()
+        model.upload().join()
         assertEquals(LibraryLimit.ALIGNMENT_HOURS, model.state.value.limit)
         assertNull(model.state.value.error)
         assertFalse(model.state.value.working)
@@ -149,12 +152,18 @@ class CloudAlignmentModelTest {
 
     @Test fun uploadBuildsThePackageOnceCreatesTheRequestOnceAndUploadsWhileAwaitingUpload() = runBlocking {
         val remote = FakeRemote()
-        val model = CloudAlignmentModel(remote, folder.root)
-        model.select(ImportSource.of(folder.newFile("a.mp3").apply { writeBytes(ByteArray(10) { 1 }) }), audio = true)
-        model.select(ImportSource.of(folder.newFile("book.txt").apply { writeText("Ala ma kota") }), audio = false)
-        model.setLanguage("en")
+        val model = CloudAlignmentModel(remote, folder.root, this)
+        model.select(
+            ImportSource.of(folder.newFile("a.mp3").apply { writeBytes(ByteArray(10) { 1 }) }),
+            audio = true,
+        ).join()
+        model.select(
+            ImportSource.of(folder.newFile("book.txt").apply { writeText("Ala ma kota") }),
+            audio = false,
+        ).join()
+        model.setLanguage("en").join()
         remote.statuses.addLast(alignmentJob("job-1", "awaiting_upload"))
-        model.upload()
+        model.upload().join()
         val draft = model.state.value.draft
         assertNotNull(draft.packageBytes)
         assertEquals(64, draft.packageSHA256?.length)
@@ -168,21 +177,21 @@ class CloudAlignmentModelTest {
         // A retry after the upload keeps the package and the request: only the status is asked.
         remote.calls.clear()
         remote.statuses.addLast(alignmentJob("job-1", "uploaded"))
-        model.upload()
+        model.upload().join()
         assertEquals(listOf("status job-1"), remote.calls)
-        model.start()
+        model.start().join()
         assertEquals("queued", model.state.value.draft.job?.status)
         assertNull(model.state.value.error)
     }
 
     @Test fun refreshCompletesAPutThatFinishedBeforeAKillAndListsTheJobs() = runBlocking {
         val remote = FakeRemote()
-        val model = CloudAlignmentModel(remote, folder.root)
+        val model = CloudAlignmentModel(remote, folder.root, this)
         File(folder.root, "draft.json").writeText(
             """{"title":"Book","language":"pl","key":"k",""" +
                 """"job":{"job_id":"job-9","title":"Book","language":"pl","status":"awaiting_upload","progress":0}}""",
         )
-        val restored = CloudAlignmentModel(remote, folder.root)
+        val restored = CloudAlignmentModel(remote, folder.root, this)
         remote.statuses.addLast(alignmentJob("job-9", "awaiting_upload"))
         remote.list = listOf(alignmentJob("job-9", "uploaded"), alignmentJob("job-2", "failed"))
         restored.refresh()
@@ -194,14 +203,17 @@ class CloudAlignmentModelTest {
     }
 
     @Test fun resetClearsTheDraftAndItsFiles() = runBlocking {
-        val model = CloudAlignmentModel(FakeRemote(), folder.root)
-        model.select(ImportSource.of(folder.newFile("a.mp3").apply { writeBytes(ByteArray(10) { 1 }) }), audio = true)
+        val model = CloudAlignmentModel(FakeRemote(), folder.root, this)
+        model.select(
+            ImportSource.of(folder.newFile("a.mp3").apply { writeBytes(ByteArray(10) { 1 }) }),
+            audio = true,
+        ).join()
         val staged = model.state.value.draft.audio!!
         val key = model.state.value.draft.key
-        model.reset()
+        checkNotNull(model.reset()).join()
         assertNull(model.state.value.draft.audio)
         assertFalse(File(folder.root, staged).exists())
         assertTrue(key != model.state.value.draft.key)
-        assertEquals("", CloudAlignmentModel(FakeRemote(), folder.root).state.value.draft.title)
+        assertEquals("", CloudAlignmentModel(FakeRemote(), folder.root, this).state.value.draft.title)
     }
 }

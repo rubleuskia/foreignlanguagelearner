@@ -544,6 +544,7 @@
   "Loading catalog…": "loading_catalog",
   "Loading exams…": "loading_exams",
   "Loading transcript…": "loading_transcript",
+  "Loading…": "loading",
   "MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later.": "mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt",
   "Manage subscription": "manage_subscription",
   "Manifest JSON does not match schema v1: %@": "manifest_json_does_not_match_schema_v1",

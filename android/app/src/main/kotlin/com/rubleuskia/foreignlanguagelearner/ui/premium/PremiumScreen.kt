@@ -42,6 +42,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.AccountControls
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountCopy
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountDialogs
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
+import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /**
@@ -109,6 +110,9 @@ fun PremiumContent(
             ActiveSection(allowance, state, actions)
         } else if (allowance != null) {
             UsedSection(allowance)
+        } else if (state.loading) {
+            // Without a title: whether these are the free limits or Premium is what the page is waiting for.
+            InlineProgress(stringResource(R.string.loading), Modifier.testTag("premium.loading"))
         }
         OfferSection(state, actions)
         PremiumSection(stringResource(R.string.free)) {

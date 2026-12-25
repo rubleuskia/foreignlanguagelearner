@@ -2,11 +2,14 @@ package com.rubleuskia.foreignlanguagelearner.premium
 
 import android.app.Activity
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblem
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblemException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -56,6 +59,29 @@ class PremiumModelTest {
         // An active subscription cannot be bought twice.
         model.buyNow(activity, plan)
         assertEquals(1, store.boughtFor.size)
+    }
+
+    /** LIVE-06: until the backend answers, not until the prices load; a failure and a guest wait for nothing. */
+    @Test fun theModelIsLoadingUntilTheBackendAnswers() = runTest(UnconfinedTestDispatcher()) {
+        for (failure in listOf(null, IOException("offline"))) {
+            val answer = CompletableDeferred<Unit>()
+            val slow = object : PremiumBackend by backend {
+                override suspend fun allowance(): LibraryAllowance? {
+                    answer.await()
+                    return if (failure == null) backend.allowance() else throw failure
+                }
+            }
+            val model = PremiumModel(store, slow, backgroundScope)
+            val load = launch { model.load() }
+            assertTrue(model.state.value.loading)
+            assertNull(model.state.value.allowance)
+            answer.complete(Unit)
+            load.join()
+            assertFalse(model.state.value.loading)
+            assertEquals(failure != null, model.state.value.loadFailed)
+        }
+        backend.signedIn = false
+        assertFalse(PremiumModel(store, backend, backgroundScope).also { it.load() }.state.value.loading)
     }
 
     @Test fun cancelledPendingAndFailedPurchasesChangeNothing() = check { model ->
