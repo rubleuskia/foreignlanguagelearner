@@ -88,6 +88,32 @@ class CloudAlignmentClientTest {
         assertEquals("/v1/catalog/books/lalka/import", request.path)
     }
 
+    /** Own audio that is the provider's recording of a prepared catalog book is recognized by the SHA-256 of its files. */
+    @Test fun recognitionSendsTheDigestsAndReadsTheBookOrNone() = runTest {
+        val digests = listOf("a".repeat(64), "b".repeat(64))
+        server.enqueue(json("""{"book":${book("lalka")}}"""))
+        val recognized = client.recognize(digests)
+        assertEquals("lalka", recognized?.id)
+        val request = server.takeRequest()
+        assertEquals("POST /v1/catalog/recognize", "${request.method} ${request.path}")
+        assertEquals("Bearer access", request.getHeader("Authorization"))
+        assertEquals("""{"audio_sha256":["${digests[0]}","${digests[1]}"]}""", request.body.readUtf8())
+
+        // The book has the shape of an item of the catalog list.
+        server.enqueue(json("""{"books":[${book("lalka")}],"cursor":null}"""))
+        assertEquals(client.catalogPage(null).books.single(), recognized)
+        server.takeRequest()
+
+        server.enqueue(json("""{"book":null}"""))
+        assertNull(client.recognize(digests))
+        server.takeRequest()
+
+        // A refusal is an error for the caller to decide about, not "no such book".
+        server.enqueue(json("""{"error":{"code":"INVALID_PARAMETER"}}""", status = 400))
+        val refused = runCatching { client.recognize(digests) }.exceptionOrNull() as CloudAlignmentException
+        assertEquals("INVALID_PARAMETER", refused.code)
+    }
+
     @Test fun createCarriesTheIdempotencyKeyAndTheExactBody() = runTest {
         server.enqueue(json(job("job-2", "awaiting_upload")))
         val job = client.create("Book", "pl", 1_234, "abc", key = "key-1")

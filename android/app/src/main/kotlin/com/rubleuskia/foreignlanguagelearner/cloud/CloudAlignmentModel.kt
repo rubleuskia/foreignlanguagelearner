@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.cloud.CloudAlignmentFiles
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
@@ -43,6 +44,9 @@ interface CloudAlignmentRemote {
 
     /** The aligned package of a finished job; the caller deletes the file. */
     suspend fun download(id: String): File
+
+    /** The prepared catalog book that audio files with these SHA-256 are, or null. */
+    suspend fun recognize(audioSha256: List<String>): CatalogBook?
 }
 
 class ClientCloudAlignmentRemote(private val client: CloudAlignmentClient) : CloudAlignmentRemote {
@@ -60,6 +64,8 @@ class ClientCloudAlignmentRemote(private val client: CloudAlignmentClient) : Clo
     override suspend fun start(id: String): CloudAlignmentJob = client.start(id)
 
     override suspend fun download(id: String): File = client.download(id)
+
+    override suspend fun recognize(audioSha256: List<String>): CatalogBook? = client.recognize(audioSha256)
 }
 
 /** The wizard's draft, saved as `draft.json` after every step so a restart resumes where the learner stopped. */
@@ -72,6 +78,8 @@ data class CloudAlignmentDraft(
     val audioName: String? = null,
     val text: String? = null,
     val textName: String? = null,
+    /** The prepared catalog book the chosen audio is, as the server recognized it: these files are not sent. */
+    val catalogBook: CatalogBook? = null,
     /** The idempotency key of the create request: a retry after an ambiguous outcome returns the same job. */
     val key: String = UUID.randomUUID().toString().lowercase(Locale.ROOT),
     val packageBytes: Long? = null,
@@ -101,7 +109,8 @@ data class CloudAlignmentState(
     val locked: Boolean get() = draft.packageSHA256 != null || draft.job != null
 
     val canUpload: Boolean
-        get() = draft.audio != null && draft.text != null && draft.title.trim().length in 1..MAXIMUM_TITLE_LENGTH
+        get() = draft.audio != null && draft.text != null && draft.catalogBook == null &&
+            draft.title.trim().length in 1..MAXIMUM_TITLE_LENGTH
 
     private companion object {
         const val MAXIMUM_TITLE_LENGTH = 200
@@ -176,7 +185,7 @@ class CloudAlignmentModel(
             val draft = state.draft
             state.copy(
                 draft = if (audio) {
-                    draft.copy(audio = name, audioName = source.displayName)
+                    draft.copy(audio = name, audioName = source.displayName, catalogBook = null)
                 } else {
                     draft.copy(
                         text = name,
@@ -188,6 +197,23 @@ class CloudAlignmentModel(
         }
         withContext(Dispatchers.IO) { save() }
         if (previous != null) File(directory, previous).delete()
+        if (audio) recognize(name)
+    }
+
+    /**
+     * Asks once for the audio just chosen whether it is a prepared catalog book, before anything is packed. No answer
+     * stops nobody: the server checks the files that arrive.
+     */
+    private suspend fun recognize(audio: String) {
+        val book = try {
+            remote.recognize(withContext(Dispatchers.IO) { CloudAlignmentFiles.audioHashes(File(directory, audio)) })
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") error: Exception) {
+            null
+        } ?: return
+        _state.update { it.copy(draft = it.draft.copy(catalogBook = book)) }
+        withContext(Dispatchers.IO) { save() }
     }
 
     /** Builds the package once, creates the request once and uploads while the job still awaits the upload. */

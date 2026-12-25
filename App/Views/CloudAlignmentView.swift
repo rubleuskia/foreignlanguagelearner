@@ -39,7 +39,9 @@ struct CloudAlignmentView: View {
                 Section {
                     if let job = model.draft.job, !["awaiting_upload", "uploaded"].contains(job.status) {
                         CloudAlignmentStatus(job: job, service: model.service)
-                        if job.status == "failed" { Button(AppLanguage.text("Try again")) { Task { await model.retry() } }.disabled(model.working) }
+                        if job.status == "failed", !job.isCatalogBook { Button(AppLanguage.text("Try again")) { Task { await model.retry() } }.disabled(model.working) }
+                    } else if let book = model.catalogBook {
+                        CatalogBookNotice(book: book, id: book.id)
                     } else {
                         Text(AppLanguage.text(CloudAlignmentService.uploadNotice))
                             .font(.footnote).foregroundStyle(.secondary)
@@ -93,8 +95,8 @@ struct CloudAlignmentView: View {
             #if DEBUG
             .task {
                 // Stands in for the file picker, which UI tests cannot drive.
-                guard LaunchArguments.contains("--broken-text-fixture"), let url = try? SubtitleImportUIFixture.brokenText() else { return }
-                await model.selectText(url)
+                if LaunchArguments.contains("--broken-text-fixture"), let url = try? SubtitleImportUIFixture.brokenText() { await model.selectText(url) }
+                if CatalogRecognitionUIFixture.enabled, let url = try? SubtitleImportUIFixture.files().0 { await model.selectAudio([url]) }
             }
             #endif
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
@@ -142,7 +144,10 @@ private struct CloudAlignmentStatus: View {
     let job: CloudAlignmentJob
     let service: CloudAlignmentService
     @State private var result = CloudResultDownload()
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if job.isCatalogBook { CatalogBookNotice(book: nil, id: job.catalog_book_id) } else { progress }
+    }
+    private var progress: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(job.statusText).accessibilityIdentifier("alignment.status")
             ProgressView(value: Double(job.progress), total: 100)
@@ -164,6 +169,33 @@ private struct CloudAlignmentStatus: View {
         }
         .announcesError(result.error)
         .sheet(item: $result.archive) { BookImportView(suppliedArchive: $0.url, personalBookID: job.personal_book_id) }
+    }
+}
+
+/// Own audio that is a prepared catalog book: it is read from the catalog, and nothing is synchronized.
+private struct CatalogBookNotice: View {
+    /// The book as the catalog answered before the upload; a job that failed on the server names only its id.
+    let book: CatalogBook?
+    let id: String?
+    @State private var opening = false
+    @State private var error: String?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(CloudAlignmentService.message(for: CloudAlignmentJob.catalogBookCode)).accessibilityIdentifier("alignment.catalogBook")
+            if let id {
+                Button(AppLanguage.text("Open it in the catalog")) {
+                    opening = true
+                    Task {
+                        defer { opening = false }
+                        do { try await CatalogModel.shared.open(id, known: book); error = nil }
+                        catch { self.error = error.interfaceText }
+                    }
+                }.buttonStyle(.borderedProminent).disabled(opening)
+                    .accessibilityIdentifier("alignment.openCatalogBook")
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+        .announcesError(error)
     }
 }
 
@@ -203,6 +235,14 @@ private struct CloudAlignmentJobView: View {
 }
 
 #if DEBUG
+/// `--recognized-audio-fixture`: audio is chosen for a synchronization and the catalog answers that it is "Lalka" of
+/// `--catalog-navigation-fixture`. The draft is kept apart from the real one, which other UI tests read.
+enum CatalogRecognitionUIFixture {
+    static var enabled: Bool { LaunchArguments.contains("--uitesting") && LaunchArguments.contains("--recognized-audio-fixture") }
+    @MainActor static var book: CatalogBook { CatalogNavigationUIFixture.books[1] }
+    static let drafts = FileManager.default.temporaryDirectory.appending(path: "RecognizedAudio-\(UUID().uuidString)", directoryHint: .isDirectory)
+}
+
 /// A finished book in "Your synchronized books", without an account or a server.
 enum CloudResultUIFixture {
     static var enabled: Bool { LaunchArguments.contains("--cloud-result-fixture") }

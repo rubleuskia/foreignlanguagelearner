@@ -31,6 +31,11 @@ struct CatalogNavigationView: View {
                 }
         }
         .onAppear { if model.returnsToBook { model.bookToReturnTo = nil } }
+        .onChange(of: model.bookToOpen, initial: true) { _, book in
+            guard let book else { return }
+            returned = book; path = [.book(book.id)]
+            model.bookToOpen = nil
+        }
     }
 }
 

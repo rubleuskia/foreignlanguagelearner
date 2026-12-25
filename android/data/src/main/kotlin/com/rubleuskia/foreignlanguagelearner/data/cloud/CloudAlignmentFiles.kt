@@ -16,6 +16,7 @@ import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.CRC32
@@ -289,6 +290,32 @@ object CloudAlignmentFiles {
             if (zip.bytesWritten > maximumBytes) throw CloudAlignmentFilesException(Messages.PACKAGE_TOO_LARGE)
         }
         return crc.value
+    }
+
+    /**
+     * The lower-case SHA-256 of every audio file of the staged [audio], in playing order: of the track as it was chosen,
+     * or of each track of a chosen ZIP. The backend recognizes the provider's recording of a catalog book by them.
+     */
+    @Throws(CloudAlignmentFilesException::class, IOException::class)
+    suspend fun audioHashes(audio: File): List<String> {
+        if (audio.extension.lowercase(Locale.ROOT) != "zip") return listOf(audio.inputStream().use { sha256(it) })
+        return ZipFile.builder().setFile(audio).get().use { archive ->
+            audioEntries(archive).map { entry -> archive.getInputStream(entry).use { sha256(it) } }
+        }
+    }
+
+    /** The lower-case SHA-256 of [input], read in chunks: a track of gigabytes needs no memory. The caller closes it. */
+    @Throws(IOException::class)
+    suspend fun sha256(input: InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(COPY_BUFFER)
+        while (true) {
+            coroutineContext.ensureActive()
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** The size and lower-case SHA-256 of a file. */

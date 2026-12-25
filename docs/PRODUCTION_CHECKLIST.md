@@ -34,6 +34,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [x] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
   must offer account deletion. Done 2026-12-24 in the code of both apps and the backend: Settings → Account → "Delete account"
   calls `DELETE /v1/me` and then removes the local profile. See [accounts](ACCOUNTS.md#deleting-an-account).
+- [ ] **Deploy recognition of catalog books among own files, then fill its index.** Deploy `OperatorAlignment` (the route
+  `POST /v1/catalog/recognize`) and release the worker image of this change, then run
+  `catalog-index --table <BooksCatalog table> --jobs-table <BooksRequests table> --library-bucket <library bucket>` once, and again after
+  the last `catalog-publish` of the local run. Then download one book's MP3 files and text from wolnelektury.pl, choose them in
+  Library → + → Audio and text in each app, and check that the app offers the catalog book and uploads nothing. Why: until the index
+  is filled nothing is recognized, and the worker of an older image does not compare the files.
 - [ ] **Deploy account deletion and try it on a real account.** Deploy `OperatorStack`, then `OperatorAlignment` (the route is there), and
   release the worker image of this change; then delete a test Google account in each app and check that the Cognito user, its `Feedback` items,
   its jobs and `books/user-…/` files are gone. Why: until the deploy the button only shows an error, and an older worker image sends the queue

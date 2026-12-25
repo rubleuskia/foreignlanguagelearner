@@ -34,7 +34,7 @@ final class CloudAlignmentTests: XCTestCase {
             try handle.truncate(atOffset: UInt64(bytes)); try handle.close()
             return url
         }
-        let staged = try CloudAlignmentFiles.stage(try audio("long.mp3", bytes: 100_000_001), audio: true, directory: root)
+        let staged = try CloudAlignmentFiles.stage(try audio("long.mp3", bytes: 100_000_001), audio: true, directory: root).name
         XCTAssertEqual(try root.appending(path: staged).resourceValues(forKeys: [.fileSizeKey]).fileSize, 100_000_001)
         XCTAssertThrowsError(try CloudAlignmentFiles.stage(try audio("huge.mp3", bytes: 2_000_000_001), audio: true, directory: root)) {
             XCTAssertEqual($0.localizedDescription, "Audio must be between 1 byte and 2 GB.")
@@ -133,7 +133,7 @@ final class CloudAlignmentTests: XCTestCase {
         let root = try directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let model = CloudAlignmentModel(directory: root)
-        model.draft.title = "Book"; model.draft.audio = [.init(file: "saved.mp3", name: "Chapter.mp3")]; model.draft.text = "saved.txt"
+        model.draft.title = "Book"; model.draft.audio = [.init(file: "saved.mp3", name: "Chapter.mp3", sha256: "00")]; model.draft.text = "saved.txt"
         model.draft.job = CloudAlignmentJob(job_id: "saved-id", title: "Book", language: "en",
             status: "aligning", progress: 35, error_code: nil)
         try model.save()

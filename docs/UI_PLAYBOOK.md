@@ -189,6 +189,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 | Шаг | Результат (✅/⚠️/❌) | Заметка | Скриншот |
 |-----|------------------|---------|----------|
 | 1.1 |                  |         |          |
+| 1.2 | Аудио книги каталога (`--uitesting --catalog-navigation-fixture --recognized-audio-fixture`): Library → + → «Audio and text» | Вместо «Create synchronized book» стоит текст «This book is already in the catalog, with its audio and text synchronized.» и кнопка «Open it in the catalog»; она закрывает форму и открывает страницу книги на вкладке Catalog. Ничего не загружается. Выбор другого аудио возвращает обычную форму |
 ```
 
 ## Связь с автотестами

@@ -37,6 +37,12 @@ alignment jobs; decide whether a finished alignment should admit its import with
 can be fetched again for 15 minutes, and the three free books of a guest are not counted. Serving books through CloudFront with signed
 cookies and reading its logs would count real transfer; decide after the first month's S3 data-transfer bill.
 
+**Recognize a catalog book whose audio was re-encoded.** Own audio is compared with the catalog by the SHA-256 of each file
+([catalog](CATALOG.md#recognizing-a-catalog-book-among-own-files)), so a converted or retagged recording passes. The worker already cleans
+the text of every job: compare a set of hashed word 5-grams of it with one stored for every catalog book. The threshold must be measured
+on the catalog itself, where different editions and translations of one work must not match each other. Until then this route is
+bounded by the 20 synchronization hours a month.
+
 ## Data lifecycle, portability and recovery
 
 **Before expanding remote storage or cross-device workflows:** document which data is local, temporary or persistent; retention periods; export/import compatibility; backup exclusions; deletion and recovery. Distinguish user-facing access expiry from verified physical deletion.

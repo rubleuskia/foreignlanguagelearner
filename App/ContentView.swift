@@ -52,6 +52,11 @@ struct ContentView: View {
             } while !Task.isCancelled
         }
         .tint(Theme.accent)
+        // Own files turned out to be a catalog book: the page of that book opens in the catalog.
+        .onChange(of: CatalogModel.shared.bookToOpen) { _, book in
+            guard book != nil else { return }
+            showingBookImport = false; showingCloudAlignment = false; tab = .catalog
+        }
         .task {
             do {
                 let entries = try context.fetch(FetchDescriptor<DictionaryEntry>())

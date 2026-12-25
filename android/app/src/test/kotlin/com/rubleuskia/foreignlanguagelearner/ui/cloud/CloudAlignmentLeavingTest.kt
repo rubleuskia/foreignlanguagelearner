@@ -23,6 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.di.AccountModule
 import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
@@ -94,6 +95,8 @@ class CloudAlignmentLeavingTest {
                 }
             }
         }
+
+        override suspend fun recognize(audioSha256: List<String>): CatalogBook? = null
     }
     private val model by lazy { CloudAlignmentModel(remote, directory, profile) }
 

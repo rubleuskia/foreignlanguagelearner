@@ -9,6 +9,8 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
     let error_code: String?
     /// Own files only: the id of the book, which the import of the result repeats when it asks for the book's place.
     var personal_book_id: UUID? = nil
+    /// Own files that failed with `CATALOG_BOOK`: the prepared catalog book they are.
+    var catalog_book_id: String? = nil
     var created_at: Int? = nil
     /// Waiting jobs: the place among the jobs waiting for an alignment server, 1 being the next to start.
     var queue_position: Int? = nil
@@ -19,7 +21,12 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
     var id: String { job_id }
     var terminal: Bool { ["succeeded", "succeeded_with_review", "failed"].contains(status) }
     var succeeded: Bool { status == "succeeded" || status == "succeeded_with_review" }
+    /// The server found that the uploaded audio is a prepared catalog book. Nothing was synchronized, and sending the files
+    /// again would end the same way.
+    static let catalogBookCode = "CATALOG_BOOK"
+    var isCatalogBook: Bool { error_code == Self.catalogBookCode }
     var statusText: String {
+        if isCatalogBook { return CloudAlignmentService.message(for: Self.catalogBookCode) }
         if status == "queued", let position = queue_position {
             if workers_busy == true {
                 return AppLanguage.format("All alignment servers are busy. Your book is #%d in the queue.", position)
@@ -177,6 +184,7 @@ actor CloudAlignmentService {
         case "ALIGNMENT_FAILED", "INVALID_TIMINGS": "Could not align this book. Check that the narration matches the complete text."
         case "UPLOAD_NOT_FOUND": "The upload is incomplete. Upload the artifacts again."
         case "STATE_CHANGED", "INVALID_STATE": "The request changed. Refresh its status."
+        case CloudAlignmentJob.catalogBookCode: "This book is already in the catalog, with its audio and text synchronized."
         default: unknown ?? alignmentUnavailable
         }
         return AppLanguage.text(text)

@@ -94,6 +94,12 @@ class CloudAlignmentClient(
     @Serializable
     private data class Activated(val library: LibraryAllowance)
 
+    @Serializable
+    private data class RecognitionBody(@SerialName("audio_sha256") val audioSha256: List<String>)
+
+    @Serializable
+    private data class Recognition(val book: CatalogBook? = null)
+
     /** One request to the account API. */
     data class ApiCall(
         val path: String,
@@ -257,6 +263,15 @@ class CloudAlignmentClient(
 
     suspend fun importCatalogBook(id: String): CloudAlignmentJob =
         request(ApiCall("v1/catalog/books/$id/import", "POST"), CloudAlignmentJob.serializer())
+
+    /**
+     * The prepared catalog book that the audio files with these lower-case SHA-256 are, or null. The provider's
+     * recordings can be downloaded from its site and brought as own files: asked before anything is packed or uploaded.
+     */
+    suspend fun recognize(audioSha256: List<String>): CatalogBook? {
+        val body = json.encodeToString(RecognitionBody.serializer(), RecognitionBody(audioSha256)).toByteArray()
+        return request(ApiCall("v1/catalog/recognize", "POST", body), Recognition.serializer()).book
+    }
 
     /**
      * Every page of the catalog, following the cursor until the server returns none; a cursor seen twice would loop

@@ -7,7 +7,11 @@ import Observation
     static var current: CloudAlignmentModel {
         let profile = ProfileStorage.currentID
         if let opened, opened.profile == profile { return opened.model }
-        let model = CloudAlignmentModel(directory: CloudAlignmentFiles.drafts(profile: profile))
+        var directory = CloudAlignmentFiles.drafts(profile: profile)
+        #if DEBUG
+        if CatalogRecognitionUIFixture.enabled { directory = CatalogRecognitionUIFixture.drafts }
+        #endif
+        let model = CloudAlignmentModel(directory: directory)
         opened = (profile, model)
         return model
     }
@@ -15,12 +19,17 @@ import Observation
     static var isWorking: Bool { opened?.model.working ?? false }
     /// Audio files per book, the service's limit.
     static let maximumTracks = 500
-    struct Track: Codable, Equatable { let file: String; let name: String }
+    /// `sha256` is of the file as it was chosen.
+    struct Track: Codable, Equatable { let file: String; let name: String; let sha256: String }
+    /// What the catalog answered about the audio files with these SHA-256: the prepared book they are, or none.
+    struct Recognition: Codable { let audio: Set<String>; let book: CatalogBook? }
     struct Draft: Codable {
         var title = ""
         var language = "pl"
         /// Staged copies in playback order.
         var audio: [Track] = []
+        /// The answer about `audio`; `nil` until the catalog has answered.
+        var recognition: Recognition?
         var text: String?
         var textName: String?
         var key = UUID().uuidString.lowercased()
@@ -40,7 +49,9 @@ import Observation
     private let directory: URL
     private var stateFile: URL { directory.appending(path: "draft.json") }
     var locked: Bool { draft.packageSHA256 != nil || draft.job != nil }
-    var canSubmit: Bool { !draft.audio.isEmpty && draft.text != nil && (1...200).contains(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).count) }
+    /// The chosen audio is this prepared catalog book: it is read from the catalog, and nothing is uploaded.
+    var catalogBook: CatalogBook? { draft.recognition?.book }
+    var canSubmit: Bool { catalogBook == nil && !draft.audio.isEmpty && draft.text != nil && (1...200).contains(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).count) }
 
     init(service: CloudAlignmentService = CloudAlignmentService(), directory: URL = CloudAlignmentFiles.root) {
         self.service = service; self.directory = directory
@@ -54,7 +65,7 @@ import Observation
         try JSONEncoder().encode(draft).write(to: stateFile, options: .atomic)
     }
     func saveFields() { do { try save() } catch { self.error = error.interfaceText } }
-    /// Replaces the audio with these files, ordered by name (1, 2, 10).
+    /// Replaces the audio with these files, ordered by name (1, 2, 10), and asks the catalog whether it has this book.
     func selectAudio(_ urls: [URL]) async {
         await stage {
             guard urls.count <= Self.maximumTracks else { throw CloudAlignmentFiles.invalid("Choose at most 500 audio files.") }
@@ -64,7 +75,8 @@ import Observation
                 var tracks: [Track] = []
                 do {
                     for url in ordered {
-                        tracks.append(Track(file: try CloudAlignmentFiles.stage(url, audio: true, directory: directory), name: url.lastPathComponent))
+                        let copy = try CloudAlignmentFiles.stage(url, audio: true, directory: directory)
+                        tracks.append(Track(file: copy.name, name: url.lastPathComponent, sha256: copy.sha256))
                     }
                     return tracks
                 } catch {
@@ -72,15 +84,23 @@ import Observation
                     throw error
                 }
             }.value
+            let hashes = staged.map(\.sha256)
+            var recognition = self.draft.recognition
+            // The same files are not asked about twice.
+            if recognition?.audio != Set(hashes) {
+                // An unanswered question does not stop the learner: the server checks the uploaded files again.
+                do { recognition = Recognition(audio: Set(hashes), book: try await self.service.recognizeCatalogBook(audio: hashes)) }
+                catch { recognition = nil }
+            }
             let previous = self.draft.audio
-            self.draft.audio = staged
+            self.draft.audio = staged; self.draft.recognition = recognition
             return previous.map(\.file)
         }
     }
     func selectText(_ url: URL) async {
         await stage {
             let directory = self.directory
-            let name = try await Task.detached { try CloudAlignmentFiles.stage(url, audio: false, directory: directory) }.value
+            let name = try await Task.detached { try CloudAlignmentFiles.stage(url, audio: false, directory: directory).name }.value
             let previous = self.draft.text
             // A title taken from the previous file follows the new one; a typed title stays.
             var title = SuggestedTitle(text: self.draft.title, suggestion: self.draft.textName.map(Self.title(ofFile:)) ?? "")
@@ -140,7 +160,7 @@ import Observation
     }
     /// Sends the same files again as a new request after a failure.
     func retry() async {
-        guard !working, draft.job?.status == "failed" else { return }
+        guard !working, let job = draft.job, job.status == "failed", !job.isCatalogBook else { return }
         draft.job = nil; draft.key = UUID().uuidString.lowercased()
         await submit()
     }

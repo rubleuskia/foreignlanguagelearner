@@ -1,8 +1,12 @@
 package com.rubleuskia.foreignlanguagelearner.cloud
 
 import com.rubleuskia.foreignlanguagelearner.catalog.alignmentJob
+import com.rubleuskia.foreignlanguagelearner.catalog.catalogBook
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
@@ -16,6 +20,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** `CloudAlignmentTests.testDraftAndRemoteStatusSurviveModelRecreation` and the wizard steps over a fake API. */
 class CloudAlignmentModelTest {
@@ -58,7 +65,107 @@ class CloudAlignmentModelTest {
 
         override suspend fun download(id: String): File = folder().apply { writeText(id) }
 
+        /** The catalog book of each set of audio digests; a set it does not know is no catalog book. */
+        var catalog: Map<List<String>, CatalogBook> = emptyMap()
+        var recognitionFailure: Exception? = null
+        val asked = ArrayList<List<String>>()
+
+        override suspend fun recognize(audioSha256: List<String>): CatalogBook? {
+            asked += audioSha256
+            recognitionFailure?.let { throw it }
+            return catalog[audioSha256]
+        }
+
         private fun folder(): File = File.createTempFile("result", ".zip")
+    }
+
+    private suspend fun CloudAlignmentModel.choose(audio: File, text: File? = null) {
+        select(ImportSource.of(audio), audio = true).join()
+        if (text != null) select(ImportSource.of(text), audio = false).join()
+    }
+
+    /** The provider's recording of a prepared catalog book is not packed or sent: the wizard names the book instead. */
+    @Test fun audioThatIsACatalogBookIsNotUploaded() = runBlocking {
+        val remote = FakeRemote().apply { catalog = mapOf(listOf(ABC_SHA256) to catalogBook("lalka")) }
+        val model = CloudAlignmentModel(remote, folder.root, this)
+        model.choose(
+            folder.newFile("lalka.mp3").apply { writeText("abc") },
+            folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") },
+        )
+        // Asked once, with the digest of the file as it was chosen, when the audio was chosen: the text is not needed.
+        assertEquals(listOf(listOf(ABC_SHA256)), remote.asked)
+        val state = model.state.value
+        assertEquals("lalka", state.draft.catalogBook?.id)
+        assertFalse(state.canUpload)
+        assertFalse(state.locked)
+        assertNull(state.error)
+
+        model.upload().join()
+        assertEquals(emptyList<String>(), remote.calls)
+        assertNull(model.state.value.draft.packageSHA256)
+        assertFalse(File(folder.root, "input.zip").exists())
+        // The answer belongs to the draft: after a restart the same files are neither sent nor asked about again.
+        val reopened = CloudAlignmentModel(remote, folder.root, this)
+        assertEquals("lalka", reopened.state.value.draft.catalogBook?.id)
+        assertFalse(reopened.state.value.canUpload)
+        assertEquals(1, remote.asked.size)
+    }
+
+    /** Offline or refused, the question stops nobody: the server checks the files that arrive. */
+    @Test fun anUnansweredRecognitionLetsTheUploadGoOn() = runBlocking {
+        val failures = listOf(IOException("offline"), CloudAlignmentException("HTTP_503"), IllegalStateException("x"))
+        for (failure in failures) {
+            val remote = FakeRemote().apply { recognitionFailure = failure }
+            val directory = folder.newFolder()
+            val model = CloudAlignmentModel(remote, directory, this)
+            model.choose(
+                File(directory, "lalka.mp3").apply { writeText("abc") },
+                File(directory, "Lalka.txt").apply { writeText("Ala ma kota") },
+            )
+            assertEquals(1, remote.asked.size)
+            assertNull(model.state.value.draft.catalogBook)
+            assertNull(model.state.value.error)
+            assertTrue(model.state.value.canUpload)
+
+            model.upload().join()
+            assertEquals("uploaded", model.state.value.draft.job?.status)
+            assertEquals(3, remote.calls.size)
+            // The same files are not asked about twice.
+            assertEquals(1, remote.asked.size)
+        }
+    }
+
+    @Test fun otherAudioIsAskedAboutAgain() = runBlocking {
+        val remote = FakeRemote().apply { catalog = mapOf(listOf(ABC_SHA256) to catalogBook("lalka")) }
+        val model = CloudAlignmentModel(remote, folder.root, this)
+        model.choose(folder.newFile("lalka.mp3").apply { writeText("abc") })
+        assertEquals("lalka", model.state.value.draft.catalogBook?.id)
+        // The text changes nothing about the audio.
+        val text = folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }
+        model.select(ImportSource.of(text), audio = false).join()
+        assertEquals(1, remote.asked.size)
+        assertEquals("lalka", model.state.value.draft.catalogBook?.id)
+
+        // Another recording, here a ZIP of two tracks: asked again with a digest for each track, and it may be sent.
+        val own = folder.newFile("own.zip")
+        ZipOutputStream(own.outputStream()).use { zip ->
+            for (name in listOf("2.mp3", "1.mp3")) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(name.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        model.choose(own)
+        assertEquals(2, remote.asked.size)
+        assertEquals(listOf("1.mp3", "2.mp3").map { Sha256.hex(it) }, remote.asked.last())
+        assertNull(model.state.value.draft.catalogBook)
+        assertTrue(model.state.value.canUpload)
+
+        // And the catalog book again.
+        model.choose(folder.newFile("again.mp3").apply { writeText("abc") })
+        assertEquals(3, remote.asked.size)
+        assertEquals("lalka", model.state.value.draft.catalogBook?.id)
+        assertFalse(model.state.value.canUpload)
     }
 
     @Test fun draftAndRemoteStatusSurviveModelRecreation() = runBlocking {
@@ -238,5 +345,9 @@ class CloudAlignmentModelTest {
         assertFalse(File(folder.root, staged).exists())
         assertTrue(key != model.state.value.draft.key)
         assertEquals("", CloudAlignmentModel(FakeRemote(), folder.root, this).state.value.draft.title)
+    }
+
+    private companion object {
+        const val ABC_SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     }
 }
