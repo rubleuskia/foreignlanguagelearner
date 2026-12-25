@@ -113,11 +113,17 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   agreements, the products and the upload all need it. Done 2026-12-25: the team is `MDKWDGFTGT`.
 - [x] Register the final bundle identifier, create the App Store Connect record, the certificate, the profile and the API key. Done 2026-12-25 by the
   owner; the certificate and the profile were checked by a signed build. Both expire on 2027-12-25, so renew them before that.
-- [ ] **Configure the `app-store` GitHub environment** with its variables and secrets. Why: Publish iOS stops without them. See
-  [releasing](RELEASING.md#github-setup).
+- [x] **Configure the `app-store` GitHub environment** with its variables and secrets. Why: Publish iOS stops without them. See
+  [releasing](RELEASING.md#github-setup). Done 2026-12-25 by the owner; the secrets have not been used by a run yet.
 - [x] **Fix the signed archive of Publish iOS before its first run.** Why: `fastlane/Fastfile` passed the profile and the bundle identifier to every
   target, and the resource bundle of ZIPFoundation refuses a profile. Done 2026-12-25: only the app target gets them; the lane without its upload
-  built a signed `.ipa` on a Mac. The upload itself has not been tried.
+  built a signed `.ipa` on a Mac. The first build, 0.1.0 (1.100), was uploaded from the Mac the same day and Apple
+  processed it. Publish iOS on GitHub has not finished a run yet: no macOS runner was free.
+- [ ] **Move to Xcode 27 before April 2027.** Why: from then on App Store Connect refuses builds made without the iOS 27 SDK, updates included; Apple
+  warned about it (ITMS-90725) for build 0.1.0 (1.100), made with the iOS 26.5 SDK. Install Xcode 27 on the Mac; change `DEVELOPER_DIR`, and the runner image if
+  Xcode 27 needs another one, in `ci.yml` (three jobs) and `publish.yml` together; update the versions in `README.md`, [iOS CI](IOS_CI.md) and
+  [releasing](RELEASING.md), which still names Xcode 26.3. Then run all iOS tests and look through the screens on iPhone and iPad, because a new SDK can change
+  how system controls look. The minimum iOS 18 stays. See [Apple's notice](https://developer.apple.com/news/?id=k1mtkt1k).
 - [ ] Replace the placeholder app icon and verify on a physical device. Why: App Review rejects placeholder content (guideline 2.1).
 - [ ] **Fill the App Store privacy answers from `App/PrivacyInfo.xcprivacy`:** email, name, user ID, purchase history, other user content
   (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback), other usage data (the
