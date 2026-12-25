@@ -73,9 +73,9 @@ The list is `.cloud-control/catalog-queue/too-large.json` in the main checkout (
 What changed so every one of them fits:
 
 - **Input size.** A catalog import is staged by the worker itself from provider-pinned media, never
-  sent by a client, so it gets `BookRepository.CatalogArchiveLimit` (2,000,000,000 bytes) instead of the
-  100 MB upload limit; the expanded archive may hold 100 MB more for text and cover. The staged ZIP is
-  stored, not deflated (MP3 does not compress). Client uploads keep 100 MB.
+  sent by a client. Its bound is `BookRepository.ArchiveLimit` (2,000,000,000 bytes), since 2026-12-25 the same as for
+  own uploads; the expanded archive may hold 100 MB more for text and cover. The staged ZIP is
+  stored, not deflated (MP3 does not compress).
 - **Tracks and chapters.** The worker accepts up to 500 source tracks for catalog imports, as for uploads.
   The iOS and Android importers accept at most 100 chapters, so above 100 tracks consecutive tracks are
   joined into equal runs of ⌈tracks / 100⌉ (the last run may be shorter); the chapter title lists the track

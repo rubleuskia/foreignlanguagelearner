@@ -47,6 +47,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 | 1.8 | **Альтернатива:** вкладка Catalog → книга → «Add to library» | Книга появляется в библиотеке после загрузки | `catalog.add` |
 | 1.9 | Гостем: Catalog → книга каталога → «Sign in and read for free» → войти | После входа снова открыта страница этой книги: «Add to library» и «Free catalog books left: N of 3»; «Read without limits with Premium» есть, только когда продажи включены на сервере (для UI-тестов — `--account-fixture --guest-catalog-fixture --premium-fixture`) | `catalog.sign-in`, `catalog.places`, `catalog.premium` |
 | 1.10 | Вкладка Settings → «Library backup» | «Backup Library», «Import Library» и импорт старого JSON словаря; в верхней панели Library только плюс | `library.backup`, `library.backup.export`, `library.backup.import` |
+| 1.11 | Без Premium (`--uitesting --premium-fixture`): Library → + → «Audio and text» | Сразу открывается страница Premium с текстом «Synchronizing your own audio and text is part of Premium.»; после «Done» строки «Choose audio» и «Choose text» снова открывают её, а не выбор файлов. После покупки строки открывают выбор файлов | `library.add-menu`, `library.cloud-alignment`, `premium.limit`, `premium.done`, `alignment.audio` |
 
 Отметить по эргономике:
 - Сколько секунд и касаний от запуска до первого прочитанного абзаца (цель — не больше 2 касаний и 10 с).

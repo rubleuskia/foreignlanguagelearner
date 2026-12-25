@@ -55,7 +55,7 @@ status inspection. For deployment fill the operator fields shown in
 same-account secret ARNs, the Google OAuth client and, with audio, the worker repository and digest.
 Older first-stage tags contain a Polish-only pilot with a 300-second duration limit. New tags
 containing [cloud book alignment](CLOUD_BOOK_ALIGNMENT.md) replace its HTTP routes with queue-only
-book jobs, a 100 MB input ZIP limit and no five-minute duration limit. Deploying that workflow
+book jobs, a 2 GB input ZIP limit and no five-minute duration limit. Deploying that workflow
 requires a new immutable worker image. Manual benchmark reports are no longer a deployment
 gate; automated pipeline measurements are deferred in knowledgebase/DEFERRED_DECISIONS.md.
 Deployment does not prove long-book quality. The panel does not approve budgets or automatically turn

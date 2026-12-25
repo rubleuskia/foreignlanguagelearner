@@ -21,6 +21,22 @@ Acceptance: a user cannot read, change or delete another user's resources; revok
 
 Acceptance: simultaneous requests cannot exceed admitted limits; retrying an accepted request does not charge or run twice; alerts have owners and response instructions. Budget alerts are distinguished from enforced spending limits. Measure storage, networking and idle infrastructure costs as well as compute.
 
+**Resumable upload of own books (deferred 2026-12-25).** Since the 100 MB limit was removed an own book may be up to 2 GB, and both apps
+still send it as one signed PUT: after a break the upload starts again, and 2 GB take 53 minutes at 5 Mbit/s. Upload in parts (S3
+multipart with a signed address per part, a checksum per part, and a list of finished parts kept in the draft) so that only the broken
+part is repeated, and on iOS send it through a background `URLSession`: the upload now stops when the screen locks or the learner
+leaves the app. Also show the Premium hours left before files are chosen, and estimate the length of the chosen audio on the device as
+a warning, not as the limit: the server still measures.
+
+**Import of a synchronized book after Premium has ended (deferred 2026-12-25).** The import of a result asks for an own-book place under the
+job's `personal_book_id`. With Premium it takes none; if Premium ends between the alignment and the import and the three free places are
+used, the import is refused, although the alignment was paid for. The place is taken by the operator Lambda, which does not read the
+alignment jobs; decide whether a finished alignment should admit its import without a place.
+
+**Count transferred bytes, not signed addresses (deferred 2026-12-25).** The daily download budget counts what `…/result` signs. An address
+can be fetched again for 15 minutes, and the three free books of a guest are not counted. Serving books through CloudFront with signed
+cookies and reading its logs would count real transfer; decide after the first month's S3 data-transfer bill.
+
 ## Data lifecycle, portability and recovery
 
 **Before expanding remote storage or cross-device workflows:** document which data is local, temporary or persistent; retention periods; export/import compatibility; backup exclusions; deletion and recovery. Distinguish user-facing access expiry from verified physical deletion.

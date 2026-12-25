@@ -10,8 +10,11 @@ the App Store, Android through Google Play. Premium belongs to the app account, 
 | --- | --- | --- |
 | Catalog books | 3 for life | no limit |
 | Own books | 3 for life | no limit |
-| Audio synchronization | within the 3 own books | 20 hours a month |
-| Cloud translations and explanations | 100 requests for life | 1000 a calendar month (UTC) |
+| Synchronizing own audio and text | not included | 20 hours of audio a calendar month (UTC) |
+| Cloud translations and explanations | 100 requests for life | 5000 a calendar month (UTC) |
+| Downloads of books | 5 GB a day | 5 GB a day |
+
+What each of these costs and how the prices hold against it is in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
 
 App Store products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
 listed in `PremiumProduct` (app) and `AppleOptions.Products` (CDK). Prices come from the App Store; the local StoreKit file
@@ -26,7 +29,8 @@ question, the explanation of a word, and in practice and on the page of a phrase
 (on iOS not on the page of a phrase, whose failure is an alert); if Premium is active when the page closes, the request is sent again. Saving a phrase never opens it.
 
 Both apps stop a learner without a place before choosing files and ask the backend for one before an own book is added. Replacing files of a
-book, the built-in book and restoring a backup take no place.
+book, the built-in book and restoring a backup take no place. Synchronizing own audio and text takes no place either, but needs Premium: the apps
+lead a learner without it to the Premium page before files are chosen.
 
 ## App Store flow
 

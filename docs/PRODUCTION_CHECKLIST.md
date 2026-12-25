@@ -102,10 +102,25 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
-- [ ] **Measure request cost and set `trialDailyLimit`, `premiumRequests` and `premiumDailyLimit`.** The daily ceilings for all trial users
-  (3000, about 30 each for 100 users on one day) and all Premium users (5000) together are guesses, and nobody has compared 1000 Premium requests a month with the price; set them
-  from measured token usage and the OpenAI project budget. Measured on 72 requests on 2026-12-25: on average 234 input and 55 output tokens. Keep prepaid credits without auto-recharge on the provider project.
-  See [the operator guide](OPERATOR_CLOUD.md#what-is-included).
+- [x] **Measure request cost and set `trialDailyLimit`, `premiumRequests` and `premiumDailyLimit`.** Done in the code 2026-12-25: a request costs
+  $0.000075 (on average 234 input and 55 output tokens on 72 requests), so `premiumRequests` is 5000 a month ($0.38) and `premiumDailyLimit`
+  25,000 ($1.88 a day at most, enough for 150 subscribers); `trialDailyLimit` stays 3000 ($0.23 a day). See
+  [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
+- [ ] **Deploy `OperatorStack`, then `OperatorAlignment`, with the limits of 2026-12-25, and release the apps built for them.** Why: until
+  then production gives Premium 1000 requests, aligns own files for free accounts within 100 MB and does not count downloads. The worker
+  image must be rebuilt too: it is the worker that refuses a book longer than the hours left. An app older than the backend shows a
+  general error where it should offer Premium.
+- [ ] **Raise the premium ceiling before the 150th subscriber.** `premiumDailyLimit` (25,000) is shared by all Premium users; past it
+  everyone gets `429 ADMISSION_UNAVAILABLE`. Why: it is a cost ceiling sized for the first months, not for growth.
+- [ ] **Check the price of `gpt-6-luna` on OpenAI's own pricing page and keep prepaid credits without auto-recharge** on the provider
+  project. Why: $0.10 / $0.50 per million tokens is confirmed only by third-party price lists, and every number of the economics depends on it.
+- [ ] **Upload an own book of about 1 GB from a real iPhone and a real Android phone over mobile data.** Why: the 100 MB limit was removed
+  on 2026-12-25 and the upload is still one request without resume; nobody has sent more than 100 MB from a phone. Note the time, what happens
+  when the app goes to the background, and how much free space packing needs (the audio is copied, then packed).
+- [ ] **Watch S3 data transfer in the first bill after the release** and set an AWS budget alert on it. Why: the daily download budget
+  (5 GB a person) counts signed addresses, not bytes, and a person at the ceiling every day costs $13.50 a month.
+- [ ] **Replace the assumed usage of a subscriber with measured usage** in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md) after the
+  first month of sales. Why: the margin (71 % on the yearly plan for the "typical" subscriber) rests on guesses of 300 requests and 8 hours a month.
 - [ ] **Set `questionDailyLimit` from measured cost.** The default of 30 sentence questions per person per day
   (`POST /v1/sentence-questions`, CDK context `questionDailyLimit`, settable from Cloud Control) is a guess; one
   question is about one model request on the trial model, with a longer answer than a translation. Measure the
@@ -186,7 +201,11 @@ The owner decided on 2026-12-24 that the first release sells Premium. The code i
 See [purchases](PURCHASES.md).
 
 - [ ] **Sign the Paid Applications Agreement, add bank and tax data, and apply for the Small Business Program** in App Store
-  Connect. Why: without the agreement StoreKit returns no products; the program lowers the commission from 30% to 15%.
+  Connect. Why: without the agreement StoreKit returns no products; the program lowers the commission from 30% to 15%. Enrolment is by
+  application, not automatic, and without it the yearly plan earns nothing from a subscriber who uses the whole quota
+  ([economics](PREMIUM_ECONOMICS_2026-12.md)). Apply for the 15% tier of Google Play as well.
+- [ ] **Decide the prices for the EU countries.** Why: store prices there include VAT (23% in Poland), so $5.99 on the shelf leaves $4.14
+  instead of $5.09, and the yearly plan $2.30 a month instead of $2.83.
 - [ ] **Create the subscription group and both products** with the ids from `PremiumProduct`, the prices $5.99 a month and $39.99 a year
   (approved by the owner on 2026-12-24), the proposed 7-day trial of the yearly plan, localized
   names and a review screenshot. Leave Family Sharing off unless decided otherwise. Why: ids cannot be reused, enabling Family
@@ -203,7 +222,10 @@ See [purchases](PURCHASES.md).
   to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet.
 - [ ] **Keep notifications apart from the API limits.** The public notification routes of both stores share 2 requests per second and 2 Lambda executions with
   the whole API. Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
-- [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying.
+- [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying, since 2026-12-25
+  including 20 hours of alignment a month (up to $1.86 each).
+- [ ] **Decide whether the 7-day trial of the yearly plan gives the whole quota.** Why: a person who never pays can use 20 hours of
+  alignment and 5000 requests in the trial, up to $2.24.
 - [ ] **Recheck the StoreKit tests on a simulator newer than iOS 26.5.** Why: Apple's bug makes `StoreKitPurchaseStoreTests` skip there, so CI does
   not check the StoreKit client.
 

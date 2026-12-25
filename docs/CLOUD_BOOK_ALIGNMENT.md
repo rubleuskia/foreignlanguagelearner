@@ -1,7 +1,7 @@
 # Cloud book alignment
 
 Implemented for the next operator release; this document does not claim an AWS deployment or
-long-book acoustic acceptance. Every signed-in account can align its own books within the limits below. Open
+long-book acoustic acceptance. An account with Premium can align its own books within the limits below. Open
 Library → + → Audio and text, or Library → + → Add book → Audio and text.
 
 ## Files and screen
@@ -10,7 +10,7 @@ Library → + → Audio and text, or Library → + → Add book → Audio and te
    natural order of their names (1, 2, 10) and must together narrate the complete text. The app does not accept archives,
    PDF, DOCX, SRT or VTT here.
 2. **Create synchronized book** does the rest: it stages persistent copies, packs them into the ZIP the service expects
-   (≤100,000,000 bytes with text and manifest), uploads it directly to private versioned S3 with a signed length and
+   (≤2,000,000,000 bytes with text and manifest), uploads it directly to private versioned S3 with a signed length and
    SHA-256, and queues the job. The API independently checks actual S3 size/checksum and pins its VersionId before the job
    can start. Every step is saved, so pressing the button again continues where it stopped, also after a lost response.
 3. Progress follows server stages; during the long aligning stage it moves from 35 to 85 % as the engine transcribes its
@@ -22,21 +22,33 @@ Library → + → Audio and text, or Library → + → Add book → Audio and te
 
 The unfinished book lives in Application Support's `CloudAlignment/Drafts/<profile>` directory, excluded from device backup, so
 each account sees only its own. An interrupted upload is retried from the staged ZIP; it does not resume individual byte
-ranges. Starting another book clears the draft, not remote jobs.
+ranges, so a large book on a slow connection starts again after every break. Starting another book clears the draft, not remote jobs.
 
 ## Limits
 
-| Who | Limit | Answer when used up |
+| Who | Limit | Answer |
 | --- | --- | --- |
-| free account | the own-book places (`freePersonalBooks`, 3 for life) shared with ordinary imports | `403 PERSONAL_BOOK_LIMIT` |
-| Premium | `premiumAlignmentHours` (20) hours of audio per UTC month | `403 ALIGNMENT_HOURS_LIMIT` |
-| both | one queued or running alignment at a time | `409 ALIGNMENT_IN_PROGRESS` |
-| both | `alignmentDailyLimit` (10) new requests per UTC day | `429 ALIGNMENT_DAILY_LIMIT` |
+| account without Premium | own files are not aligned | `403 PREMIUM_REQUIRED` at create and at start |
+| Premium | `premiumAlignmentHours` (20) hours of audio per UTC month | `403 ALIGNMENT_HOURS_LIMIT` at create and at start once the month is used up; a job fails with the same code when its book is longer than the hours left |
+| Premium | one queued or running alignment at a time | `409 ALIGNMENT_IN_PROGRESS` |
+| Premium | `alignmentDailyLimit` (10) new requests per UTC day | `429 ALIGNMENT_DAILY_LIMIT` |
+| every account | `downloadDailyGigabytes` (5) GB of results and catalog books per UTC day | `429 DOWNLOAD_LIMIT_REACHED` at `…/result` |
 
-The operator has no limits. A free place is taken when the alignment starts, under the request's idempotency key; the job returns
-that key as `personal_book_id` and the app repeats it on import, so an aligned book costs one place. A failed alignment gives
-the place back when the account next reads its jobs, and uses no hours. Audio length is known only after the worker decodes
-the files, so the last book of a month may pass the 20 hours. Hours belong to the month in which the job was queued.
+The operator has no limits. An account without Premium is refused when the draft is created, before anything is uploaded. Aligning
+takes none of the free own-book places; the job returns the request's idempotency key as `personal_book_id`, and the app repeats it when
+it imports the result, which is free with Premium and takes a place without it.
+
+**Hours are strict.** Audio length is known only after the worker decodes the files, so a job is queued with the seconds left in the
+person's month (`audio_seconds_limit`), and the worker fails a longer book with `ALIGNMENT_HOURS_LIMIT` right after decoding, before
+the long stage. A failed alignment uses no hours. Hours belong to the month in which the job was queued.
+
+**Size.** The archive may be up to `BookRepository.ArchiveLimit` (2,000,000,000 bytes), the worker's own bound, the same as for catalog
+media. There is no smaller limit for uploads: 20 hours of MP3 are 0.6 to 1.2 GB, so the hours bound a book before its size does.
+
+**Downloads.** `GET …/result` adds the size of the archive it signs to the person's day (`downloadday:{UTC day}:{trial key}` in the
+account table, removed by TTL after two days) and refuses once the day has reached the budget. A download is admitted while the day is
+under the budget, so one book of any size passes. Premium is counted too; the operator is not. The budget counts signed addresses, not
+transferred bytes: an address works for 15 minutes.
 
 ## API (Cognito account JWT)
 
@@ -47,8 +59,8 @@ the files, so the last book of a month may pass the 20 hours. Hours belong to th
 | GET | `/v1/book-alignments/{id}` | Status, stage progress, attempts, timestamps, safe error code, queue place and estimate |
 | POST | `/v1/book-alignments/{id}/upload` | Renew signed ZIP PUT (15 minutes) |
 | POST | `/v1/book-alignments/{id}/complete` | Validate uploaded S3 version; never starts processing |
-| POST | `/v1/book-alignments/{id}/start` | Check the limits and idempotently queue a validated input |
-| GET | `/v1/book-alignments/{id}/result` | Version-pinned signed book ZIP and bytes/SHA-256; 410 when removed |
+| POST | `/v1/book-alignments/{id}/start` | Check Premium and the limits and idempotently queue a validated input |
+| GET | `/v1/book-alignments/{id}/result` | Version-pinned signed book ZIP and bytes/SHA-256; 410 when removed; counted against the daily download budget |
 
 The server derives the owner from the token: `user-{trial key}` for an account, `system` for the operator and the shared
 catalog imports. Neither owner nor arbitrary S3 URLs/keys are accepted from clients. DynamoDB partitions and S3 keys are
