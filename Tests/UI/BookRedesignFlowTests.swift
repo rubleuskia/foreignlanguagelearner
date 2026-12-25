@@ -260,6 +260,10 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [enlarged], timeout: 5), .completed)
         XCTAssertEqual(font.value as? String, "112%")
         XCUIDevice.shared.orientation = .landscapeLeft
+        // A simulator can ignore the turn; without this check the portrait player is measured against the landscape bound.
+        let window = app.windows.firstMatch
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in window.frame.width > window.frame.height }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 5), .completed, "The simulator did not turn to landscape")
         XCTAssertTrue(font.waitForExistence(timeout: 5))
         XCTAssertTrue(font.isHittable)
         XCTAssertTrue(app.sliders.firstMatch.isHittable)
