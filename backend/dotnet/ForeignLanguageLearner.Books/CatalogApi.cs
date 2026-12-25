@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Amazon.DynamoDBv2;
 using Amazon.S3;
@@ -31,6 +32,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
         if (request.Route == "POST /v1/catalog/refresh")
             return access.IsOperator ? BookJobView.From(await AdmitRefresh(jobs, cancellation)) : throw new CloudException("OPERATOR_REQUIRED", 403);
         if (request.Route == "GET /v1/catalog/books") return await Page(request.Query("cursor"), access.IsOperator, cancellation);
+        if (request.Route == "POST /v1/catalog/recognize") return await Recognize(request.Body(65536), cancellation);
         var id = request.Path("id") ?? "";
         if (!BookId().IsMatch(id)) throw new CloudException("NOT_FOUND", 404);
         var generation = await catalog.ActiveGeneration(cancellation) ?? throw new CloudException("NOT_FOUND", 404);
@@ -114,6 +116,21 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
             books = books.Where(book => finished.Contains(ImportJobId(book.Id, book.SourceVersion))).ToArray();
         }
         return new CatalogPage(books.Select(CatalogBookView.From).ToArray(), next is null ? null : $"{generation}:{next}");
+    }
+
+    /// <summary>
+    /// Asked by the app before it uploads own files for alignment, so that a book the catalog already has is offered from there.
+    /// The worker checks the uploaded files again, so skipping this request gains nothing.
+    /// </summary>
+    private async Task<CatalogRecognitionResponse> Recognize(JsonElement body, CancellationToken cancellation)
+    {
+        CatalogRecognitionRequest request;
+        try { request = body.Deserialize<CatalogRecognitionRequest>(BookJson.Exact) ?? throw new CloudException("INVALID_PARAMETER"); }
+        catch (JsonException) { throw new CloudException("INVALID_PARAMETER"); }
+        if (request.AudioSha256 is not { Count: >= 1 and <= BookPackage.MaxTracks } audio || audio.Any(hash => hash is null || !BookRepository.IsHash(hash)))
+            throw new CloudException("INVALID_PARAMETER");
+        return new CatalogRecognitionResponse(await new CatalogRecognition(catalog, jobs).Find(audio, cancellation) is { } book
+            ? CatalogBookView.From(book) : null);
     }
 
     private async Task<bool> HasResult(BookJob row, CancellationToken cancellation)

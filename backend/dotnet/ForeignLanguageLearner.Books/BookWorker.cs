@@ -18,11 +18,18 @@ internal sealed class BookWorker
         "ALIGNMENT_FAILED", "TRACK_LIMIT_EXCEEDED", "SOURCE_UNAVAILABLE", "SOURCE_CHANGED", "INVALID_SOURCE", "ALIGNMENT_HOURS_LIMIT",
     };
 
+    /// <summary>The learner's files are a prepared catalog book; ends the job without an attempt at alignment.</summary>
+    private sealed class RecognizedBookException(string book) : Exception(book)
+    {
+        public string Book { get; } = book;
+    }
+
     private readonly string jobsTable = Required("BOOK_ALIGNMENT_TABLE");
     private readonly string bucket = Required("BOOK_ALIGNMENT_BUCKET");
     private readonly string queue = Required("BOOK_ALIGNMENT_QUEUE");
     private readonly string library = Required("BOOK_LIBRARY_BUCKET");
     private readonly string modelDirectory = Required("MODEL_DIR");
+    private CatalogRepository tracks = null!;
 
     public async Task<int> Run()
     {
@@ -43,6 +50,7 @@ internal sealed class BookWorker
         var catalog = new CatalogWorker(source, Dynamo, Required("BOOK_CATALOG_TABLE"), Clock);
         var staging = new CatalogStaging(source, new SourceCache(S3, bucket));
         var repository = new BookRepository(Dynamo, jobsTable, Clock);
+        tracks = new CatalogRepository(Dynamo, Required("BOOK_CATALOG_TABLE"));
         var protection = TaskProtection.FromEnvironment(http);
         try
         {
@@ -140,16 +148,29 @@ internal sealed class BookWorker
                 ? await staging.StageBook(claim.SourceBook ?? throw new InvalidDataException("Missing DynamoDB record field source_book"),
                     scratch.FullName, Progress, cancellation)
                 : await DownloadInput(claim, scratch.FullName, cancellation);
+            IReadOnlyList<string> hashes = [];
             var (file, review, seconds) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress,
                 cancellation, async audio =>
                 {
                     current = await repository.Measure(current, audio, cancellation);
                     // The length is known only now. A book longer than the Premium hours left ends here, before the long stage.
                     if (current.OverAudioLimit) throw new CloudException("ALIGNMENT_HOURS_LIMIT", 403);
+                }, async audio =>
+                {
+                    hashes = await CatalogRecognition.Hashes(audio, cancellation);
+                    // The app asks before it uploads; this is the same check on what actually arrived.
+                    if (kind == BookJobKind.Upload && await new CatalogRecognition(tracks, repository).Find(hashes, cancellation) is { } book)
+                        throw new RecognizedBookException(book.Id);
                 });
             await Progress(BookJobStatus.Publishing, 95);
             var artifact = await Publish(current, kind, file, cancellation);
             await repository.Succeed(current, artifact, review, (long)Math.Ceiling(seconds), cancellation);
+            // The provider's files of a prepared catalog book are how the same book is recognized among own files.
+            if (kind == BookJobKind.CatalogImport && claim.CatalogId is { } prepared) await IndexTracks(prepared, hashes, cancellation);
+        }
+        catch (RecognizedBookException error) when (!cancellation.IsCancellationRequested)
+        {
+            await repository.FailRecognized(current, error.Book, cancellation);
         }
         catch (CloudException error) when (TerminalErrors.Contains(error.Code) && !cancellation.IsCancellationRequested)
         {
@@ -174,6 +195,16 @@ internal sealed class BookWorker
         async Task Progress(BookJobStatus status, int percentage)
         {
             if (current.Status != status || current.Progress != percentage) current = await repository.Advance(current, status, percentage, cancellation);
+        }
+    }
+
+    private async Task IndexTracks(string book, IReadOnlyList<string> hashes, CancellationToken cancellation)
+    {
+        // Best effort: the book is published already, and `catalog-index` fills in what is missing here.
+        try { await tracks.IndexTracks(book, hashes, cancellation); }
+        catch (Exception error) when (error is Amazon.DynamoDBv2.AmazonDynamoDBException && !cancellation.IsCancellationRequested)
+        {
+            Console.WriteLine(BookJson.Serialize(new CatalogRefreshLog("catalog_track_index_failed", Error: error.GetType().Name)));
         }
     }
 

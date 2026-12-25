@@ -12,10 +12,13 @@ return args switch
     ["catalog-align", .. var options] => await CatalogAlign(options),
     ["catalog-publish", "--catalog", var catalog, "--results", var results, "--jobs-table", var jobs, "--library-bucket", var library] =>
         await LocalCatalogAlignment.Publish(catalog, results, jobs, library),
+    ["catalog-index", "--table", var table, "--jobs-table", var jobs, "--library-bucket", var library] =>
+        await CatalogRecognition.Index(table, jobs, library),
     _ => throw new ArgumentException(
         "Usage: worker | worker-contract | benchmark-local | benchmark-aws | catalog-export --table T --output FILE | " +
         "catalog-align --catalog FILE [--ids FILE] --output DIR [--model-dir DIR] [--parallel N] | " +
-        "catalog-publish --catalog FILE --results DIR --jobs-table T --library-bucket B"),
+        "catalog-publish --catalog FILE --results DIR --jobs-table T --library-bucket B | " +
+        "catalog-index --table T --jobs-table T --library-bucket B"),
 };
 
 static int Contract()

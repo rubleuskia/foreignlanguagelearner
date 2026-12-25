@@ -373,6 +373,8 @@
 "Another book is being synchronized. Start this one when it is finished." = "Another book is being synchronized. Start this one when it is finished.";
 "Too many synchronization requests today. Try again tomorrow." = "Too many synchronization requests today. Try again tomorrow.";
 "You have reached today's download limit. Try again tomorrow." = "You have reached today's download limit. Try again tomorrow.";
+"This book is already in the catalog, with its audio and text synchronized." = "This book is already in the catalog, with its audio and text synchronized.";
+"Open it in the catalog" = "Open it in the catalog";
 "Choose MP3, M4A or WAV files." = "Choose MP3, M4A or WAV files.";
 "Audio must be between 1 byte and 2 GB." = "Audio must be between 1 byte and 2 GB.";
 "Audio and text together exceed 2 GB. Choose smaller files." = "Audio and text together exceed 2 GB. Choose smaller files.";
