@@ -1,8 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.ui.translation
 
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -63,5 +66,15 @@ class TranslationHelpContentTest {
         assertEquals(listOf(true), toggled)
         compose.onNodeWithTag("translation-help.enter-own").performScrollTo().performClick()
         assertTrue(entered == 1)
+    }
+
+    /** LIVE-11: the name toggles the switch, and TalkBack reads them as one element. */
+    @Test
+    fun theNameOfTheCloudSwitchTogglesIt() {
+        show(AccountUiState(profile = AccountProfile.google("subject", "a@example.com", "A")))
+        val row = compose.onNodeWithTag("translation-help.cloud-analysis").assertTextEquals("Enable cloud analysis")
+        assertEquals(Role.Switch, row.fetchSemanticsNode().config[SemanticsProperties.Role])
+        compose.onNodeWithText("Enable cloud analysis", useUnmergedTree = true).performClick()
+        assertEquals(listOf(true), toggled)
     }
 }

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -199,10 +202,15 @@ private fun DownloadBlock(state: DictionaryEntryUiState, viewModel: DictionaryEn
             ModelDownloadState.Idle -> Unit
         }
         if (state.download != ModelDownloadState.Downloading) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = wifiOnly, onCheckedChange = {
-                    wifiOnly = it
-                }, modifier = Modifier.testTag("dictionary.download.wifi"))
+            Row(
+                Modifier
+                    .toggleable(value = wifiOnly, role = Role.Checkbox, onValueChange = { wifiOnly = it })
+                    .heightIn(min = 48.dp)
+                    .testTag("dictionary.download.wifi"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Checkbox(checked = wifiOnly, onCheckedChange = null)
                 Text(stringResource(R.string.android_wifi_only), style = MaterialTheme.typography.bodyMedium)
             }
             Button(
