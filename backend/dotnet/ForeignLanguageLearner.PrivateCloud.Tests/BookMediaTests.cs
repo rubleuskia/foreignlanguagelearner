@@ -21,7 +21,7 @@ public sealed class BookMediaTests : IDisposable
     public async Task RejectsUnsafeArchiveNames(string name)
     {
         var archive = Archive(zip => Write(zip, name, "unsafe"));
-        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, BookInputLimits.Upload, default));
+        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, BookInputLimits.Worker, default));
         Assert.Equal("INVALID_ARCHIVE", error.Code);
     }
 
@@ -33,18 +33,15 @@ public sealed class BookMediaTests : IDisposable
             Write(zip, "input.json", """{"schemaVersion":1,"audio":["missing.mp3"],"text":"text.txt"}""");
             Write(zip, "text.txt", "words");
         });
-        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, BookInputLimits.Upload, default));
+        var error = await Assert.ThrowsAsync<CloudException>(() => BookMedia.Extract(archive, scratch.CreateSubdirectory("work").FullName, BookInputLimits.Worker, default));
         Assert.Equal("INVALID_ARCHIVE", error.Code);
     }
 
     [Fact]
-    public async Task ArchiveBoundsDependOnTheInputKind()
+    public async Task UploadsAndCatalogMediaShareTheWorkersArchiveBounds()
     {
-        Assert.Equal(100_000_000, BookInputLimits.Upload.Archive);
-        Assert.Equal(1_000_000_000, BookInputLimits.Upload.Expanded);
-        Assert.Equal(2_000_000_000, BookInputLimits.Catalog.Archive);
-        Assert.Same(BookInputLimits.Upload, new BookPackage("Upload", "pl", null).Limits);
-        Assert.Same(BookInputLimits.Catalog, new BookPackage("Catalog", "pl", ["One"]).Limits);
+        Assert.Equal(2_000_000_000, BookRepository.ArchiveLimit);
+        Assert.Equal((2_000_000_000, 2_100_000_000), (BookInputLimits.Worker.Archive, BookInputLimits.Worker.Expanded));
         var archive = Archive(zip =>
         {
             Write(zip, "input.json", """{"schemaVersion":1,"audio":["a.mp3"],"text":"text.txt"}""");

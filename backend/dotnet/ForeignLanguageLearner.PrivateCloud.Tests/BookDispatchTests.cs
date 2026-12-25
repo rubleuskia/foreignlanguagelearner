@@ -123,7 +123,7 @@ public sealed class BookDispatchTests
     private static async Task<BookJob> Queued(BookRepository repository, string key)
     {
         var row = await repository.Create(BookRepository.Owner, key, Input, null, default);
-        return await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
+        return await repository.Queue(await repository.MarkUploaded(row, "v", default), null, default);
     }
 
     private static Task<bool> Send(BookRepository repository, IAmazonSQS queue, BookJob job) =>

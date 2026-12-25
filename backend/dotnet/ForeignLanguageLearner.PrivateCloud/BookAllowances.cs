@@ -23,8 +23,8 @@ internal sealed record BookSlots
     [JsonPropertyName("book_ids")] public IReadOnlyList<string>? BookIds { get; init; }
 }
 
-/// <summary>Free lifetime limits of both shelves.</summary>
-internal sealed record BookLimits(int Catalog, int Personal)
+/// <summary>Free lifetime limits of both shelves, and the bytes of book archives a person may be given to download per UTC day.</summary>
+internal sealed record BookLimits(int Catalog, int Personal, long DailyDownloadBytes)
 {
     public int Of(BookShelf shelf) => shelf == BookShelf.Catalog ? Catalog : Personal;
 }
@@ -32,7 +32,7 @@ internal sealed record BookLimits(int Catalog, int Personal)
 /// <summary>
 /// Free lifetime book places in the account table. Records are keyed by the person
 /// (<see cref="AccountAccess.TrialKey"/>), not the account, and have no TTL, so neither deleting a book nor recreating the account
-/// gives a place back. Books added with Premium take no free place.
+/// gives a place back. Books added with Premium take no free place. The daily download counter lives here too.
 /// </summary>
 internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookLimits limits, TimeProvider clock)
 {
@@ -70,16 +70,29 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
         catch (ConditionalCheckFailedException) { throw LimitReached(shelf); }
     }
 
-    /// <summary>Gives back the places of books the service failed to deliver. Never called for a book the learner deleted.</summary>
-    public async Task Release(string person, BookShelf shelf, IReadOnlyCollection<string> books, CancellationToken cancellation)
+    /// <summary>
+    /// Counts a book archive of <paramref name="bytes"/> against the person's downloads of this UTC day, before its address is signed:
+    /// sending it costs data transfer each time, with Premium too. A download is admitted while the day is under
+    /// <see cref="BookLimits.DailyDownloadBytes"/>, so the last one may pass it; after that it is <c>DOWNLOAD_LIMIT_REACHED</c> (429).
+    /// The record, <c>id=downloadday:{UTC day}:{person key}</c>, expires two days later.
+    /// </summary>
+    public async Task CountDownload(string person, long bytes, CancellationToken cancellation)
     {
-        var held = (await Read<BookSlots>(SlotsId(person, shelf), cancellation))?.BookIds?.Intersect(books, StringComparer.Ordinal).ToList();
-        if (held is not { Count: > 0 }) return;
-        await client.UpdateItemAsync(new UpdateItemRequest
+        var now = clock.GetUtcNow().ToUnixTimeSeconds();
+        try
         {
-            TableName = table, Key = Key(SlotsId(person, shelf)), UpdateExpression = "DELETE book_ids :books",
-            ExpressionAttributeValues = new() { [":books"] = new AttributeValue { SS = held } },
-        }, cancellation);
+            await client.UpdateItemAsync(new UpdateItemRequest
+            {
+                TableName = table, Key = Key($"downloadday:{now / 86400}:{person}"),
+                UpdateExpression = "SET delete_after = :ttl ADD download_bytes :bytes",
+                ConditionExpression = "attribute_not_exists(download_bytes) OR download_bytes < :limit",
+                ExpressionAttributeValues = new()
+                {
+                    [":ttl"] = N(now + 2 * 86400), [":bytes"] = N(Math.Max(0, bytes)), [":limit"] = N(limits.DailyDownloadBytes),
+                },
+            }, cancellation);
+        }
+        catch (ConditionalCheckFailedException) { throw new CloudException("DOWNLOAD_LIMIT_REACHED", 429); }
     }
 
     public static CloudException LimitReached(BookShelf shelf) =>
@@ -94,6 +107,7 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
     private static string SlotsId(string person, BookShelf shelf) => $"books:{PrivateCloudJson.Name(shelf)}:{person}";
     private static DynamoItem Key(string id) => new() { ["id"] = S(id) };
     private static AttributeValue S(string value) => new() { S = value };
+    private static AttributeValue N(long value) => new() { N = value.ToString(CultureInfo.InvariantCulture) };
 }
 
 /// <summary>What a signed-in account may do with catalog books and their import jobs in the book API.</summary>

@@ -15,7 +15,7 @@ internal sealed class BookWorker
     private static readonly HashSet<string> TerminalErrors = new(StringComparer.Ordinal)
     {
         "INPUT_TOO_LARGE", "CHECKSUM_MISMATCH", "INVALID_TEXT", "INVALID_AUDIO", "INVALID_ARCHIVE", "INVALID_TIMINGS",
-        "ALIGNMENT_FAILED", "TRACK_LIMIT_EXCEEDED", "SOURCE_UNAVAILABLE", "SOURCE_CHANGED", "INVALID_SOURCE",
+        "ALIGNMENT_FAILED", "TRACK_LIMIT_EXCEEDED", "SOURCE_UNAVAILABLE", "SOURCE_CHANGED", "INVALID_SOURCE", "ALIGNMENT_HOURS_LIMIT",
     };
 
     private readonly string jobsTable = Required("BOOK_ALIGNMENT_TABLE");
@@ -141,7 +141,12 @@ internal sealed class BookWorker
                     scratch.FullName, Progress, cancellation)
                 : await DownloadInput(claim, scratch.FullName, cancellation);
             var (file, review, seconds) = await new BookMedia(modelDirectory).Align(source, scratch.FullName, BookPackage.For(current), Progress,
-                cancellation, async audio => current = await repository.Measure(current, audio, cancellation));
+                cancellation, async audio =>
+                {
+                    current = await repository.Measure(current, audio, cancellation);
+                    // The length is known only now. A book longer than the Premium hours left ends here, before the long stage.
+                    if (current.OverAudioLimit) throw new CloudException("ALIGNMENT_HOURS_LIMIT", 403);
+                });
             await Progress(BookJobStatus.Publishing, 95);
             var artifact = await Publish(current, kind, file, cancellation);
             await repository.Succeed(current, artifact, review, (long)Math.Ceiling(seconds), cancellation);

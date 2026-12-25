@@ -19,9 +19,6 @@ internal sealed record BookPackage(string? Title, string Language, IReadOnlyList
 
     public bool Chapters => ChapterTitles is not null;
 
-    /// <summary>Catalog imports are staged by the worker itself from provider media, so they get the larger catalog bounds.</summary>
-    public BookInputLimits Limits => Chapters ? BookInputLimits.Catalog : BookInputLimits.Upload;
-
     public static BookPackage For(BookJob job) => new(job.Title,
         job.Language ?? throw new InvalidDataException("Missing DynamoDB record field language"),
         job.EffectiveKind == BookJobKind.CatalogImport
@@ -44,13 +41,13 @@ internal sealed record BookPackage(string? Title, string Language, IReadOnlyList
 }
 
 /// <summary>
-/// Size bounds of one alignment input archive. Uploads keep the request limit the API signs. Catalog inputs are staged by the worker from
-/// provider-pinned media, never sent by a client, and only need to fit the task's disk next to their decoded audio.
+/// Size bounds of one alignment input archive, the same for a client's upload and for catalog media the worker stages itself: the
+/// archive and its expanded files (audio does not compress, so 100 MB more covers text and cover) must fit the task's disk next to
+/// the decoded audio.
 /// </summary>
 internal sealed record BookInputLimits(long Archive, long Expanded)
 {
-    public static readonly BookInputLimits Upload = new(BookRepository.ArchiveLimit, 1_000_000_000);
-    public static readonly BookInputLimits Catalog = new(BookRepository.CatalogArchiveLimit, BookRepository.CatalogArchiveLimit + 100_000_000);
+    public static readonly BookInputLimits Worker = new(BookRepository.ArchiveLimit, BookRepository.ArchiveLimit + 100_000_000);
 }
 
 /// <summary>
@@ -144,7 +141,7 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
     {
         await progress(BookJobStatus.Preparing, 15);
         var inputs = Directory.CreateDirectory(Path.Combine(root, "inputs")).FullName;
-        var (tracks, text) = await Extract(archive, inputs, job.Limits, cancellation);
+        var (tracks, text) = await Extract(archive, inputs, BookInputLimits.Worker, cancellation);
         if (new FileInfo(text).Length > TextLimit) throw new CloudException("INVALID_TEXT");
         var chapters = job.Chapters;
         if (chapters && job.ChapterTitles!.Count != tracks.Length) throw new CloudException("INVALID_ARCHIVE");

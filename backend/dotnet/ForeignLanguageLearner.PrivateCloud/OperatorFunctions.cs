@@ -128,14 +128,14 @@ internal static class OperatorFunctions
             }
 
             ModelAllowance ModelRequests(bool premium) => premium
-                ? ModelAllowance.PremiumMonth(access.TrialKey, Limit("PREMIUM_REQUESTS", 1000), Now())
+                ? ModelAllowance.PremiumMonth(access.TrialKey, Limit("PREMIUM_REQUESTS", 5000), Now())
                 : ModelAllowance.Trial(access.TrialKey, Limit("TRIAL_REQUESTS", 100));
 
             async Task<ModelAdmission> Admission(QuestionAllowance? question)
             {
                 if (access.IsOperator) return new(Limit("DAILY_MODEL_LIMIT", 50), null, question);
                 var premium = await Allowances().IsPremium(access.TrialKey, cancellation);
-                return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 5000) : Limit("TRIAL_DAILY_LIMIT", 3000), ModelRequests(premium), question);
+                return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 25000) : Limit("TRIAL_DAILY_LIMIT", 3000), ModelRequests(premium), question);
             }
             static IReadOnlySet<string> FreeBooks() => OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS"));
 
@@ -270,7 +270,7 @@ internal static class OperatorFunctions
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
     private static long Now() => Clock.GetUtcNow().ToUnixTimeSeconds();
     internal static BookAllowances Allowances() => new(Dynamo, Required("OPERATOR_TABLE"),
-        new BookLimits(Limit("FREE_CATALOG_BOOKS", 3), Limit("FREE_PERSONAL_BOOKS", 3)), Clock);
+        new BookLimits(Limit("FREE_CATALOG_BOOKS", 3), Limit("FREE_PERSONAL_BOOKS", 3), Limit("DOWNLOAD_DAILY_GIGABYTES", 5) * 1_000_000_000L), Clock);
     internal static CognitoIdentity Identity() => new(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
     internal static Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
         Identity().AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);

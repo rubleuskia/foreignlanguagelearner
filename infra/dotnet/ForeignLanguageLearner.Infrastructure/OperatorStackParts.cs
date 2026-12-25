@@ -128,6 +128,7 @@ internal static class OperatorEnvironment
         ["TRIAL_MODEL"] = options.TrialModel,
         ["FREE_CATALOG_BOOKS"] = options.FreeCatalogBooks.ToString(CultureInfo.InvariantCulture),
         ["FREE_PERSONAL_BOOKS"] = options.FreePersonalBooks.ToString(CultureInfo.InvariantCulture),
+        ["DOWNLOAD_DAILY_GIGABYTES"] = options.DownloadDailyGigabytes.ToString(CultureInfo.InvariantCulture),
         ["PREMIUM_ALIGNMENT_HOURS"] = options.PremiumAlignmentHours.ToString(CultureInfo.InvariantCulture),
         ["ALIGNMENT_DAILY_LIMIT"] = options.AlignmentDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["QUESTION_DAILY_LIMIT"] = options.QuestionDailyLimit.ToString(CultureInfo.InvariantCulture),

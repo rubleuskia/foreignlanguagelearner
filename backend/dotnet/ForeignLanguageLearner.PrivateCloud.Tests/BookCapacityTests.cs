@@ -216,7 +216,7 @@ public sealed class BookCapacityTests
         async Task<BookJob> Queued(string key)
         {
             var row = await repository.Create(BookRepository.Owner, key, input, null, default);
-            return await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
+            return await repository.Queue(await repository.MarkUploaded(row, "v", default), null, default);
         }
         var claimed = await repository.Claim(await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0b01"), default);
         var done = await repository.Succeed(claimed!, new BookArtifact(), review: true, 60, default);

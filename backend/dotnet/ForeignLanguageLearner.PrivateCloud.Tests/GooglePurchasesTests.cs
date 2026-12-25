@@ -19,7 +19,7 @@ public sealed class GooglePurchasesTests
     private sealed class Shop(LocalDynamo local, string table) : IDisposable
     {
         public FakeGooglePlay Google { get; } = new();
-        public BookAllowances Allowances => new(local.Client, table, new BookLimits(3, 3), Google.Clock);
+        public BookAllowances Allowances => new(local.Client, table, new BookLimits(3, 3, 1000), Google.Clock);
         public PremiumEntitlements Premium => Allowances.Premium;
         private GooglePurchases Purchases => new(Google.Gateway, Premium, Google.Clock);
 

@@ -23,10 +23,10 @@ public sealed class BookRepositoryTests
         Assert.Equal("ab8241da12b138926a80c9240e7ea361ed6ae7d445e91c5a53ff631f5dfae62c", row.Fingerprint);
         Assert.Equal(BookJson.Serialize(row), BookJson.Serialize(await repository.Create(BookRepository.Owner, key.ToUpperInvariant(), input, null, default)));
         var uploaded = await repository.MarkUploaded(row, "object-version", default);
-        var queued = await repository.Queue(uploaded, false, default);
+        var queued = await repository.Queue(uploaded, null, default);
         Assert.Equal(DispatchState.Active, queued.DispatchState);
         Assert.Equal("object-version", queued.InputVersion);
-        Assert.Equal("STATE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() => repository.Queue(uploaded, false, default))).Code);
+        Assert.Equal("STATE_CHANGED", (await Assert.ThrowsAsync<CloudException>(() => repository.Queue(uploaded, null, default))).Code);
         var page = await repository.Page(BookRepository.Owner, null, default);
         var published = JsonDocument.Parse(BookJson.Serialize(BookJobView.From(Assert.Single(page.Jobs)))).RootElement;
         Assert.False(published.TryGetProperty("input_version", out _));
@@ -42,7 +42,7 @@ public sealed class BookRepositoryTests
         var repository = new BookRepository(local.Client, table, TimeProvider.System);
         var input = JsonSerializer.SerializeToElement(new { title = "Book", language = "pl", size_bytes = 8000, sha256 = new string('a', 64) });
         var row = await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0c01", input, null, default);
-        var queued = await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
+        var queued = await repository.Queue(await repository.MarkUploaded(row, "v", default), null, default);
         // Five workers that each received a copy of the pointer (SQS delivers at least once) race for the lease.
         var claims = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => repository.Claim(queued, default)));
         var winner = Assert.Single(claims, claim => claim is not null)!;
@@ -58,7 +58,7 @@ public sealed class BookRepositoryTests
         Assert.Null(view.QueuePosition);
         Assert.InRange(view.RemainingSeconds!.Value, 1, (long)BookEstimate.Processing(3600));
         var waiting = await repository.Queue(await repository.MarkUploaded(
-            await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0c02", input, null, default), "v", default), false, default);
+            await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0c02", input, null, default), "v", default), null, default);
         var one = await new BookQueue(repository, 1).View(waiting, default);
         Assert.Equal((1, true), (one.QueuePosition, one.WorkersBusy));
         Assert.True(one.RemainingSeconds > view.RemainingSeconds);
@@ -77,7 +77,7 @@ public sealed class BookRepositoryTests
         async Task<BookJob> Queued(string key)
         {
             var row = await repository.Create(BookRepository.Owner, key, input, null, default);
-            return await repository.Queue(await repository.MarkUploaded(row, "v", default), false, default);
+            return await repository.Queue(await repository.MarkUploaded(row, "v", default), null, default);
         }
         await repository.Create(BookRepository.Owner, "6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a01", input, null, default);
         var queued = await Queued("6d1f6f1e-3c4a-4a51-9c1e-6c1a3b1f0a02");

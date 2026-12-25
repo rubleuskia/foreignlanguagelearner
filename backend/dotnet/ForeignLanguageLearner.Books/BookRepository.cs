@@ -31,14 +31,12 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     /// </summary>
     public static bool IsSettled(string owner, BookJob? job) =>
         job?.Status.IsTerminal() ?? owner.StartsWith(PersonPrefix, StringComparison.Ordinal);
-    /// <summary>Largest uploaded input ZIP: the size the API signs for a client upload.</summary>
-    public const long ArchiveLimit = 100_000_000;
-
     /// <summary>
-    /// Largest staged catalog input: all source media of one Wolne Lektury book. The longest catalog book (50.7 h of 64 kbit/s MP3)
-    /// is 1.47 GB; 2 GB leaves room while the decoded audio, the PCM copy and the package still fit the worker's 40 GiB disk.
+    /// Largest input ZIP, uploaded by a client or staged from catalog media: what the worker's 40 GiB disk holds next to the decoded
+    /// audio, the PCM copy and the package. The longest catalog book (50.7 h of 64 kbit/s MP3) is 1.47 GB. It is a technical bound:
+    /// what a person may align is bounded by the Premium hours, not by the size of the files.
     /// </summary>
-    public const long CatalogArchiveLimit = 2_000_000_000;
+    public const long ArchiveLimit = 2_000_000_000;
     public const int MaxAttempts = 3;
     private const string ControlOwner = "control";
     private const string ControlId = "book-worker";
@@ -89,7 +87,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         throw new CloudException("SERVICE_BUSY", 503);
     }
 
-    /// <summary>What one person has aligned lately. Failed jobs and jobs on a free place use no Premium hours.</summary>
+    /// <summary>What one person has aligned lately. Failed jobs use no Premium hours.</summary>
     public async Task<AlignmentUsage> Usage(string owner, CancellationToken cancellation)
     {
         var now = clock.GetUtcNow();
@@ -111,7 +109,7 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
                 if (job.CreatedAt >= today) created++;
                 running |= job.Status.IsDispatched();
                 var queued = job.History.FirstOrDefault(entry => entry.Status == BookJobStatus.Queued)?.At;
-                if (queued >= month && job.Status.IsSuccess() && job.FreePlace != true) seconds += job.AudioSeconds ?? 0;
+                if (queued >= month && job.Status.IsSuccess()) seconds += job.AudioSeconds ?? 0;
             }
             request.ExclusiveStartKey = page.LastEvaluatedKey;
         } while (request.ExclusiveStartKey is { Count: > 0 });
@@ -225,9 +223,9 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
     public Task<BookJob> MarkUploaded(BookJob job, string inputVersion, CancellationToken cancellation) =>
         Change(job, BookJobStatus.Uploaded, 0, current => current with { InputVersion = inputVersion }, cancellation);
 
-    /// <summary>Hands an uploaded job to the worker; <paramref name="freePlace"/> records that it holds a free book place.</summary>
-    public Task<BookJob> Queue(BookJob job, bool freePlace, CancellationToken cancellation) =>
-        Change(job, BookJobStatus.Queued, 5, current => current with { FreePlace = freePlace ? true : null }, cancellation);
+    /// <summary>Hands an uploaded job to the worker, which fails a book with more audio than <paramref name="audioSecondsLimit"/>.</summary>
+    public Task<BookJob> Queue(BookJob job, long? audioSecondsLimit, CancellationToken cancellation) =>
+        Change(job, BookJobStatus.Queued, 5, current => current with { AudioSecondsLimit = audioSecondsLimit }, cancellation);
 
     /// <summary>Reports worker progress and extends the lease.</summary>
     public Task<BookJob> Advance(BookJob job, BookJobStatus status, int progress, CancellationToken cancellation)
