@@ -18,6 +18,7 @@ import com.rubleuskia.foreignlanguagelearner.data.learning.PracticeSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.network.translation.AccountTranslationClient
 import com.rubleuskia.foreignlanguagelearner.network.translation.CloudAnalysisAvailability
 import com.rubleuskia.foreignlanguagelearner.network.translation.ListeningInput
@@ -116,6 +117,8 @@ interface PracticeEntryPoint {
     fun phraseAudioEnvironment(): PhraseAudioEnvironment
 
     fun contextualTranslation(): ContextualTranslationCoordinator
+
+    fun wordExplanations(): WordExplanationGateway
 }
 
 /** What the practice screens need from the active profile; tests substitute it. */
@@ -127,7 +130,7 @@ interface PracticeServices {
 class ProfilePracticeServices @Inject constructor(private val manager: ProfileScopeManager) : PracticeServices {
     override val entry: PracticeEntryPoint
         get() = EntryPoints.get(
-            checkNotNull(manager.active.value) { "No profile is open" }.component,
+            manager.requireActive().component,
             PracticeEntryPoint::class.java,
         )
 }

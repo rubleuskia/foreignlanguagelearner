@@ -1,7 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner
 
 import android.content.Intent
-import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
@@ -34,14 +33,6 @@ private const val TIMEOUT_MILLIS = 15_000L
 fun ComposeTestRule.awaitTag(tag: String): SemanticsNodeInteraction {
     waitUntil(TIMEOUT_MILLIS) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
     return onNodeWithTag(tag, useUnmergedTree = true)
-}
-
-/** Waits up to [timeoutMillis] for a tagged node and reports whether it came, as `waitForExistence` returning false. */
-fun ComposeTestRule.awaitTagOrNull(tag: String, timeoutMillis: Long): Boolean = try {
-    waitUntil(timeoutMillis) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
-    true
-} catch (_: ComposeTimeoutException) {
-    false
 }
 
 fun ComposeTestRule.awaitText(text: String, substring: Boolean = false): SemanticsNodeInteraction {

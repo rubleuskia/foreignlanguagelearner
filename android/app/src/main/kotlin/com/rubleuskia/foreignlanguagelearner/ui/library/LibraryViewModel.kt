@@ -51,11 +51,9 @@ data class LibraryUiState(
             val values = items.filter { item ->
                 if (!query.matches(item.title)) return@filter false
                 val completed = item.isBookCompleted || item.readingProgress >= 1
-                val started = item.hasReadingCompletion || item.lastPosition > 0 || item.readingCharacterOffset > 0 ||
-                    item.lastPlayedAt != null || item.tracks.any { it.lastPosition > 0 }
                 when (filter) {
                     LibraryFilter.ALL -> true
-                    LibraryFilter.IN_PROGRESS -> started && !completed
+                    LibraryFilter.IN_PROGRESS -> item.isInProgress
                     LibraryFilter.READ -> completed
                 }
             }
@@ -87,7 +85,7 @@ class LibraryViewModel @Inject constructor(
             items = sorted,
             phraseCounts = counts,
             vocabulary = vocabulary,
-            recent = repository.continueReadingItem(sorted),
+            recent = LearningItemEntity.continueReading(sorted),
             error = local.error ?: startupError,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LibraryUiState())

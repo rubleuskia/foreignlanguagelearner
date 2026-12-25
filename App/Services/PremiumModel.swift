@@ -34,6 +34,10 @@ final class PremiumModel {
     private(set) var message: String?
     /// The places or the prices did not load; the learner can ask for them again.
     private(set) var loadFailed = false
+    /// The backend has not answered yet: the first request after a pause takes seconds.
+    var loading: Bool { requests > 0 }
+    /// A change of account starts a request before the one it cancelled has ended.
+    private var requests = 0
 
     var premium: Bool { allowance?.premium == true }
     /// Purchases are configured on the backend.
@@ -55,15 +59,20 @@ final class PremiumModel {
     /// Loads the account's places and, when Premium is on sale, the prices.
     func load() async {
         allowance = nil; plans = []; message = nil; unconfirmed = false; loadFailed = false
-        signedIn = await backend.signedIn()
-        guard signedIn else { return }
         do {
-            allowance = try await backend.allowance()
+            guard try await loadAllowance() else { return }
             guard let offer = allowance?.purchases, !premium else { return }
             plans = try await store.plans(offer.products).sorted { $0.period == .year && $1.period != .year }
             if plans.isEmpty { loadFailed = true; message = AppLanguage.text("The App Store is unavailable now. Try again later.") }
         } catch where error.isCancellation { }
-        catch { loadFailed = true; message = error.localizedDescription }
+        catch { loadFailed = true; message = error.interfaceText }
+    }
+
+    private func loadAllowance() async throws -> Bool {
+        requests += 1; defer { requests -= 1 }
+        signedIn = await backend.signedIn()
+        if signedIn { allowance = try await backend.allowance() }
+        return signedIn
     }
 
     /// At launch and after a change of account: reports purchases the backend may have missed, for example a renewal
@@ -88,7 +97,7 @@ final class PremiumModel {
             case .cancelled: break
             }
         } catch where error.isCancellation { }
-        catch { message = error.localizedDescription }
+        catch { message = error.interfaceText }
     }
 
     func restore() async {
@@ -99,7 +108,7 @@ final class PremiumModel {
             await confirm(await store.owned(), for: offer)
             if !premium, message == nil { message = AppLanguage.text("No active Premium subscription was found for this Apple Account.") }
         } catch where error.isCancellation { }
-        catch { message = error.localizedDescription }
+        catch { message = error.interfaceText }
     }
 
     /// Repeats the confirmation of a paid purchase.

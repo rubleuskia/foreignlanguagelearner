@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SelectionTranslationView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
     @Environment(\.contextAnalysisService) private var contextAnalysisService
     @Environment(DictionaryTranslationCoordinator.self) private var translator
@@ -21,17 +22,26 @@ struct SelectionTranslationView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Original") {
+                // The answer stands right under the phrase: a sheet of half the screen shows it without scrolling.
+                Section {
                     CopyableContentRow(value: preview.selectedText, label: "Copy original",
                                        identifier: "preview.copy-original") {
                         Text(preview.selectedText).font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
                             .textSelection(.enabled)
                     }
+                    translation
                     audioContent
                 }.themeRows()
-                Section(preview.cachedTranslation == nil ? "Context explanation" : "Translation") {
-                    analysisContent
-                }.themeRows()
+                if let explanation = coordinator.contextExplanation, !explanation.isEmpty {
+                    Section("Context explanation") {
+                        CopyableContentRow(value: explanation, label: "Copy word explanations",
+                                           identifier: "preview.copy-word-explanations") {
+                            ContextWordExplanationView(explanation: explanation, selectedText: preview.selectedText,
+                                context: preview.context, sourceLanguage: preview.sourceLanguageCode,
+                                targetLanguage: preview.targetLanguageCode)
+                        }
+                    }.themeRows()
+                }
                 if preview.cachedTranslation == nil, let sentence = coordinator.sourceSentence {
                     Section("Source sentence") {
                         CopyableContentRow(value: sentence, label: "Copy source sentence",
@@ -68,7 +78,8 @@ struct SelectionTranslationView: View {
                 set: { if !$0 { coordinator.errorMessage = nil; playback.errorMessage = nil } }
             )) { Button("OK") {} } message: { Text(AppLanguage.text(coordinator.errorMessage ?? playback.errorMessage ?? "")) }
         }
-        .presentationDetents([.medium, .large])
+        // At the accessibility sizes half the screen holds the phrase alone.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     /// Pinned under the form so it is reachable at the medium detent.
@@ -88,31 +99,17 @@ struct SelectionTranslationView: View {
         .background(.bar)
     }
 
-    @ViewBuilder private var analysisContent: some View {
+    @ViewBuilder private var translation: some View {
         switch coordinator.status {
         case .idle, .preparing:
             HStack { ProgressView(); Text("Preparing translation…") }
         case .translating:
             HStack { ProgressView(); Text("Translating phrase…") }
         case .ready:
-            if let explanation = coordinator.contextExplanation,
-               let translation = coordinator.selectedTranslation {
-                if !explanation.isEmpty {
-                    CopyableContentRow(value: explanation, label: "Copy word explanations",
-                                       identifier: "preview.copy-word-explanations") {
-                        ContextWordExplanationView(explanation: explanation, selectedText: preview.selectedText,
-                            context: preview.context, sourceLanguage: preview.sourceLanguageCode,
-                            targetLanguage: preview.targetLanguageCode)
-                    }
-                }
+            if let translation = coordinator.selectedTranslation {
                 CopyableContentRow(value: translation, label: "Copy phrase translation",
                                    identifier: "preview.copy-translation") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Overall translation")
-                            .font(.caption)
-                            .foregroundStyle(Theme.textSecondary)
-                        Text(translation).textSelection(.enabled)
-                    }
+                    Text(translation).textSelection(.enabled).accessibilityIdentifier("preview.translation")
                 }
             }
         case .failed(let message):
@@ -121,13 +118,8 @@ struct SelectionTranslationView: View {
                 Text("The phrase is saved. Its translation will be added later.")
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
-            if coordinator.failureCode == .missingConfiguration {
-                NavigationLink {
-                    TranslationHelpView()
-                } label: {
-                    Label("How to get translations", systemImage: "questionmark.circle")
-                }
-                .accessibilityIdentifier("preview.translation-settings")
+            if coordinator.failureCode?.needsSetup == true {
+                TranslationHelpButton(identifier: "preview.translation-help") { coordinator.retry(service: contextAnalysisService) }
             } else {
                 Button("Retry", systemImage: "arrow.clockwise") {
                     coordinator.retry(service: contextAnalysisService)

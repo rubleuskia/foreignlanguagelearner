@@ -79,13 +79,13 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         screenshot.name = "Auto translation page"; screenshot.lifetime = .keepAlways
         add(screenshot)
         point.tap()
-        XCTAssertFalse(app.staticTexts["Overall translation"].waitForExistence(timeout: 1),
+        XCTAssertFalse(app.staticTexts["preview.translation"].waitForExistence(timeout: 1),
                        "A tap selects a word instead of opening the saved sentence")
         let sentence = app.buttons["reader.selection.sentence"]
         XCTAssertTrue(sentence.waitForExistence(timeout: 5))
         sentence.tap()
         let save = app.buttons["preview.add-to-dictionary"]
-        XCTAssertTrue(app.staticTexts["Overall translation"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["preview.translation"].waitForExistence(timeout: 5))
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertTrue(save.isHittable, "Add is pinned at the bottom of the sheet")
         save.tap()

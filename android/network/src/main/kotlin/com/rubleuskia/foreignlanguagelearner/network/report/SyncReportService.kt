@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.report
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -8,7 +10,6 @@ import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.exchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.withCallTimeout
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpReply
-import com.rubleuskia.foreignlanguagelearner.network.http.MessageFormatter
 import kotlinx.coroutines.ensureActive
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,18 +19,18 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import kotlin.coroutines.coroutineContext
 
-/**
- * A report that did not arrive: the server's status, or null when there was no reply. The message is already in
- * the interface language (`SyncReportService.swift` formats it the same way).
- */
-class SyncReportException(val status: Int?, message: String, cause: Throwable? = null) : IOException(message, cause)
+/** A report that did not arrive: the server's status, or null when there was no reply. */
+class SyncReportException(
+    val status: Int?,
+    override val text: LocalizableMessage,
+    cause: Throwable? = null,
+) : IOException(text.toString(), cause), LocalizableFailure
 
 /** Sends sync reports to the operator API; the same report can be resent safely after a network error. */
 class SyncReportService(
     private val authentication: AccountSession,
     private val baseUrl: HttpUrl = authentication.apiUrl,
     client: OkHttpClient = HttpExchange.client(TIMEOUT_SECONDS),
-    private val formatter: MessageFormatter = MessageFormatter.ENGLISH,
 ) {
     private val client = client.withCallTimeout(TIMEOUT_SECONDS)
 
@@ -49,7 +50,7 @@ class SyncReportService(
             HTTP_OK, HTTP_CREATED -> return
             HTTP_UNAUTHORIZED -> throw AccountSessionException(AccountSessionError.SIGN_IN_REQUIRED)
             HTTP_FORBIDDEN -> throw AccountSessionException(AccountSessionError.DENIED)
-            else -> throw SyncReportException(reply.code, formatter.format(NOT_SENT_WITH_STATUS, reply.code))
+            else -> throw SyncReportException(reply.code, LocalizableMessage(NOT_SENT_WITH_STATUS, reply.code))
         }
     }
 
@@ -65,7 +66,7 @@ class SyncReportService(
     } catch (error: IOException) {
         val failure = HttpExchange.classify(error)
         if (failure == HttpFailure.CANCELLED) coroutineContext.ensureActive()
-        throw SyncReportException(null, failure.userMessage, error)
+        throw SyncReportException(null, LocalizableMessage(failure.userMessage), error)
     }
 
     companion object {

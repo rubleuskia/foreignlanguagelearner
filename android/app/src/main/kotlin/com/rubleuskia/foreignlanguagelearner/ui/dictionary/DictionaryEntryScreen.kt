@@ -58,6 +58,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpScreen
 
@@ -68,7 +69,9 @@ fun DictionaryEntryScreen(navController: NavController, viewModel: DictionaryEnt
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showsTranslationHelp by rememberSaveable { mutableStateOf(false) }
     val openTranslationHelp = { showsTranslationHelp = true }
-    LaunchedEffect(state.deleted) { if (state.deleted) navController.popBackStack() }
+    LaunchedEffect(state.deleted) {
+        if (state.deleted) navController.popBackStack<Route.DictionaryEntry>(inclusive = true)
+    }
     val entry = state.entry
     if (entry == null) {
         Box(Modifier.fillMaxSize().testTag("dictionary.entry.page"))
@@ -81,7 +84,7 @@ fun DictionaryEntryScreen(navController: NavController, viewModel: DictionaryEnt
         PhraseHeader(entry, state, viewModel)
         TranslationSection(entry, state, viewModel, openTranslationHelp)
         ContextSection(entry, state, viewModel, navController, openTranslationHelp)
-        BreakdownSection(state, viewModel)
+        BreakdownSection(state, viewModel, openTranslationHelp)
         InterpretationSection(entry, state, viewModel)
         LevelSection(entry, viewModel)
         AudioEditingSection(entry, state, navController)
@@ -255,7 +258,7 @@ private fun ContextSection(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.canOpenBook) {
                 OutlinedButton(
-                    onClick = { state.item?.let { navController.navigate(Route.reader(it)) } },
+                    onClick = { state.item?.let { navController.openPage(Route.reader(it)) } },
                     modifier = Modifier.testTag("dictionary.open-book"),
                 ) { Text(stringResource(R.string.open_the_book)) }
             }
@@ -378,7 +381,7 @@ private fun AudioEditingSection(
         SectionTitle(stringResource(R.string.phrase_audio))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val open: (PhraseAudioMode) -> Unit = { mode ->
-                navController.navigate(Route.PhraseAudioEditor(entry.id.toString(), mode.name))
+                navController.openPage(Route.PhraseAudioEditor(entry.id.toString(), mode.name))
             }
             if (state.selectionAudio != null) {
                 OutlinedButton(

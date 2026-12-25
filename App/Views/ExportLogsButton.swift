@@ -27,14 +27,14 @@ struct ExportLogsButton: View {
                 do {
                     document = DiagnosticLogFile(data: try await DiagnosticLog.shared.export())
                     exporting = true
-                } catch { errorMessage = error.localizedDescription }
+                } catch { errorMessage = error.interfaceText }
             }
         }
         .disabled(preparing)
         .accessibilityIdentifier("diagnostics.export-logs")
         .fileExporter(isPresented: $exporting, document: document, contentType: .json,
                       defaultFilename: "language-learner-logs.json") { result in
-            if case .failure(let error) = result { errorMessage = error.localizedDescription }
+            if case .failure(let error) = result { errorMessage = error.interfaceText }
             document = nil
         }
         .alert("Could not export logs", isPresented: Binding(

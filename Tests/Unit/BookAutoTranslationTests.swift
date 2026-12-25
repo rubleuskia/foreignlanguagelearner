@@ -105,7 +105,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
             "Co za lód w tych sercach!...", "co za chłód!...", "co za upodlenie!...",
             "«Tak?!»", "Nie…", "Koniec bez kropki"]
         let text = expected.joined(separator: " \r\n ")
-        let ranges = BookSentenceRanges.ranges(in: text)
+        let ranges = BookSentenceRanges.ranges(in: text, cues: [NSRange(location: 0, length: text.utf16.count)])
         XCTAssertEqual(ranges.map { (text as NSString).substring(with: $0) }, expected)
         for range in ranges { XCTAssertNotNil(Range(range, in: text)) }
     }
@@ -359,7 +359,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         try await waitFor { coordinator.pendingCount == 0 }
         let requests = await service.requests
         XCTAssertEqual(requests.count, 1)
-        XCTAssertEqual(requests.first?.selectedText, transcript.text.trimmingCharacters(in: .whitespacesAndNewlines))
+        XCTAssertEqual(requests.first?.selectedText, "The cat runs quickly.")
         XCTAssertEqual(vocabulary.forms(for: "en"), ["the", "cat", "runs", "quickly"])
         coordinator.pageVisible(transcript.ranges[1], document: transcript, item: item, scope: "track:one",
             vocabulary: vocabulary, context: container.mainContext, service: service)

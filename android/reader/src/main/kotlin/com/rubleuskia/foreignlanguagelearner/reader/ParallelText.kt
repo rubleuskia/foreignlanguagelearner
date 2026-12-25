@@ -1,6 +1,5 @@
 package com.rubleuskia.foreignlanguagelearner.reader
 
-import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -70,18 +69,19 @@ object ParallelTextLayout {
     /** Audio first: the translation of a sentence the narrator has not reached yet. */
     const val PLACEHOLDER = "…"
 
-    /** The sentences of [text] as block ranges: each from its first non-blank character to the sentence end. */
-    fun blockRanges(text: String): List<Utf16Range> = BookSentenceRanges.ranges(text)
+    /** The sentences of the chapter as block ranges: each from its first non-blank character to the sentence end. */
+    fun blockRanges(text: ReaderText): List<Utf16Range> = text.sentences
 
     fun plan(
         mode: ParallelTextMode,
-        text: String,
+        reader: ReaderText,
         translations: List<TranslatedSentence>,
         metrics: ParallelTextMetrics,
         measurer: ParagraphMeasurer,
         isCancelled: () -> Boolean = { false },
     ): ParallelTextPlan {
-        val ranges = blockRanges(text)
+        val text = reader.text
+        val ranges = blockRanges(reader)
         val valid = ranges.toHashSet()
         val byEnd = HashMap<Int, String>()
         for (translated in translations) {

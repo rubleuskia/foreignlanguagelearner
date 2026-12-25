@@ -7,10 +7,7 @@ import androidx.navigation.toRoute
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioMode
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSource
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSourceResolver
-import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
-import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRows
-import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningLevel
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
@@ -22,11 +19,13 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageAvailabili
 import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageModelDownloads
 import com.rubleuskia.foreignlanguagelearner.data.translation.ModelDownloadState
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
-import com.rubleuskia.foreignlanguagelearner.data.translation.selectionContext
+import com.rubleuskia.foreignlanguagelearner.data.translation.wordRows
 import com.rubleuskia.foreignlanguagelearner.di.TranslationServices
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackControllerFactory
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplainer
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,15 +39,6 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 
-/** One row of the context breakdown and whether its explanation is open, loading, ready or failed. */
-sealed interface WordExplanationState {
-    data object Loading : WordExplanationState
-
-    data class Ready(val explanation: WordExplanation) : WordExplanationState
-
-    data class Failed(val message: String) : WordExplanationState
-}
-
 /** The phrase page (`DictionaryEntryPage.swift`) as the screen draws it. */
 data class DictionaryEntryUiState(
     val entry: DictionaryEntryEntity? = null,
@@ -59,7 +49,7 @@ data class DictionaryEntryUiState(
     val noteDraft: String? = null,
     val contextStatus: ContextualTranslationStatus = ContextualTranslationStatus.Idle,
     val wordRows: List<ContextWordRow> = emptyList(),
-    val explanations: Map<Int, WordExplanationState> = emptyMap(),
+    val explanations: WordExplanations = WordExplanations(),
     val selectionAudio: PhraseAudioSource? = null,
     val sentenceAudio: PhraseAudioSource? = null,
     val playing: PhraseAudioSource.Identity? = null,
@@ -85,7 +75,6 @@ private data class EntryControls(
     val translationDraft: String? = null,
     val senseDraft: String? = null,
     val noteDraft: String? = null,
-    val explanations: Map<Int, WordExplanationState> = emptyMap(),
     val selectionAudio: PhraseAudioSource? = null,
     val sentenceAudio: PhraseAudioSource? = null,
     val availability: LanguageAvailability? = null,
@@ -109,19 +98,22 @@ class DictionaryEntryViewModel @Inject constructor(
     private val downloads: LanguageModelDownloads get() = translation.entry.modelDownloads()
     private val player: PhraseAudioPlayer = playbackFactory.phrasePlayer()
     private val controls = MutableStateFlow(EntryControls())
+
+    /** The words of the context breakdown, each with its explanation. */
+    val words = WordExplainer(viewModelScope) { translation.entry.wordExplanations() }
     private var resolvedFor: Pair<DictionaryEntryEntity, LearningItemEntity?>? = null
 
     val state: StateFlow<DictionaryEntryUiState> = combine(
         controls,
         store.observe(entryID),
         store.observeItems(),
-        contextual.status,
+        combine(contextual.status, words.state) { status, explanations -> status to explanations },
         combine(
             player.openedIdentity,
             player.state,
             downloads.state,
         ) { opened, playback, download -> Triple(opened, playback, download) },
-    ) { local, entry, items, contextStatus, playback ->
+    ) { local, entry, items, (contextStatus, explanations), playback ->
         val item = entry?.let { current -> items.firstOrNull { it.id == (current.localSourceItemID ?: current.sourceItemID) } }
         if (entry != null) resolveAudio(entry, item, items)
         val (opened, playbackState, download) = playback
@@ -133,8 +125,8 @@ class DictionaryEntryViewModel @Inject constructor(
             senseDraft = local.senseDraft,
             noteDraft = local.noteDraft,
             contextStatus = contextStatus,
-            wordRows = entry?.let(::wordRows).orEmpty(),
-            explanations = local.explanations,
+            wordRows = entry?.wordRows().orEmpty(),
+            explanations = explanations,
             selectionAudio = local.selectionAudio,
             sentenceAudio = local.sentenceAudio,
             playing = opened,
@@ -225,22 +217,6 @@ class DictionaryEntryViewModel @Inject constructor(
         viewModelScope.launch { store.saveTranslation(entryID, text) }
     }
 
-    fun toggleExplanation(row: ContextWordRow) {
-        if (controls.value.explanations.containsKey(row.id)) {
-            controls.update { it.copy(explanations = it.explanations - row.id) }
-            return
-        }
-        controls.update { it.copy(explanations = it.explanations + (row.id to WordExplanationState.Loading)) }
-        viewModelScope.launch {
-            val result = try {
-                WordExplanationState.Ready(translation.entry.wordExplanations().explain(row.input))
-            } catch (error: ContextAnalysisException) {
-                WordExplanationState.Failed(error.error.userMessage)
-            }
-            controls.update { it.copy(explanations = it.explanations + (row.id to result)) }
-        }
-    }
-
     // Interpretation
 
     fun setSenseDraft(value: String) = controls.update { it.copy(senseDraft = value) }
@@ -292,17 +268,6 @@ class DictionaryEntryViewModel @Inject constructor(
     fun clearError() = controls.update { it.copy(error = null) }
 
     override fun onCleared() = player.release()
-
-    private fun wordRows(entry: DictionaryEntryEntity): List<ContextWordRow> {
-        val explanation = entry.contextTranslationText ?: return emptyList()
-        return ContextWordRows.build(
-            explanation = explanation,
-            selectedText = entry.text,
-            context = entry.selectionContext(),
-            sourceLanguage = entry.sourceLanguageCode,
-            targetLanguage = entry.targetLanguageCode,
-        ).orEmpty()
-    }
 
     /** Resolves both clips off the main thread when the entry or its book changed. */
     private suspend fun resolveAudio(

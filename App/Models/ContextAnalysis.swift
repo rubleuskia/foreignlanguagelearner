@@ -83,6 +83,9 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
 }
 
 extension ContextAnalysisError {
+    /// Signing in or enabling cloud analysis fixes the failure, another attempt does not: the screens show how to get translations.
+    var needsSetup: Bool { self == .missingConfiguration || self == .unauthorized }
+
     var userMessage: String {
         switch self {
         case .invalidContext: "The saved source context is missing or no longer matches this phrase."

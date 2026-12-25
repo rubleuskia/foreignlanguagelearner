@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
 import android.net.Uri
+import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabaseWriter
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.playback.ReadingProgressStore
 import com.rubleuskia.foreignlanguagelearner.data.playback.RoomPlaybackPositionStore
@@ -15,8 +16,8 @@ import javax.inject.Singleton
 
 /**
  * Playback bindings: track media lives in the active profile's `Library/<id>/`; positions and the reading offset
- * go to the active profile's Room database, resolved per write (and skipped when no profile is open) so a save that
- * races a profile switch never reaches a closed database.
+ * go to the active profile's Room database, resolved per write; the profile closes after the write, and without an open
+ * one the write is skipped.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -24,12 +25,15 @@ object PlaybackModule {
     @Provides
     @Singleton
     fun positionStore(profiles: ProfileScopeManager): PlaybackPositionStore =
-        RoomPlaybackPositionStore { profiles.active.value?.entry?.database() }
+        RoomPlaybackPositionStore(databaseWriter(profiles))
 
     @Provides
     @Singleton
     fun readingProgressStore(profiles: ProfileScopeManager): ReadingProgressStore =
-        ReadingProgressStore { profiles.active.value?.entry?.database() }
+        ReadingProgressStore(databaseWriter(profiles))
+
+    private fun databaseWriter(profiles: ProfileScopeManager) =
+        ProfileDatabaseWriter { write -> profiles.finish { write(it.database()) } }
 
     @Provides
     @Singleton

@@ -133,6 +133,8 @@ private struct ReaderSelectionDock: View {
     @Environment(\.modelContext) private var context
     @Environment(\.contextAnalysisService) private var contextAnalysisService
     @Environment(DictionaryTranslationCoordinator.self) private var translator
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Query private var sourceItems: [LearningItem]
     let model: ReaderSelectionModel
     let selection: ReaderTextSelection
@@ -149,61 +151,17 @@ private struct ReaderSelectionDock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(selection.text)
-                        .font(.headline)
-                        .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(2)
-                        .accessibilityIdentifier("reader.selection.text")
-                    if let quickTranslation {
-                        Text(quickTranslation)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.readingText)
-                            .lineLimit(2)
-                            .accessibilityIdentifier("reader.selection.translation")
-                    } else {
-                        Text("Tap a neighbouring word or drag a handle to extend.")
-                            .font(.caption)
-                            .foregroundStyle(Theme.textSecondary)
-                            .dynamicTypeSize(...Self.largestControl)
+            if lowScreen {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 8) {
+                        texts.frame(minWidth: 220, idealWidth: 220, maxWidth: .infinity, alignment: .leading)
+                        addButton.fixedSize()
+                        closeButton
                     }
-                    if let sentence = selection.sentence?.translation, sentence != quickTranslation {
-                        Text(sentence)
-                            .font(.caption)
-                            .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(2)
-                            .accessibilityIdentifier("reader.selection.sentence-translation")
-                    }
+                    header
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
-                    stopAudio()
-                    model.clear()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.textSecondary)
-                .accessibilityLabel(Text("Clear selection"))
-                .accessibilityIdentifier("reader.selection.close")
-            .tourStep(.close)
-            }
-            Button(action: add) {
-                Label(AppLanguage.text(inDictionary ? "In Dictionary" : "Add to Dictionary"),
-                      systemImage: inDictionary ? "checkmark.circle.fill" : "text.badge.plus")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 36)
-                    .dynamicTypeSize(...Self.largestControl)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .disabled(inDictionary || preview == nil)
-            .accessibilityIdentifier("reader.selection.add")
-            .tourStep(.add)
+                .dynamicTypeSize(...Self.largestControl)
+            } else { header }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { translationActions; sentenceActions; copyAction }
                 // Two rows: what the selection does, then what its sentence does.
@@ -233,6 +191,81 @@ private struct ReaderSelectionDock: View {
             if let value, onDevice.text == selection.text, !inDictionary { quickTranslation = value }
         }
         .onDisappear { stopAudio() }
+    }
+
+    /// A phone on its side with large text: the words too keep to the size of the controls, and the main action stands beside
+    /// them where it fits, so that the dock leaves the selected line on the screen.
+    private var lowScreen: Bool { verticalSizeClass == .compact && dynamicTypeSize.isAccessibilitySize }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                texts.frame(maxWidth: .infinity, alignment: .leading)
+                closeButton
+            }
+            addButton
+        }
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(selection.text)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+                .accessibilityIdentifier("reader.selection.text")
+            if let quickTranslation {
+                Text(quickTranslation)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.readingText)
+                    .lineLimit(2)
+                    .accessibilityIdentifier("reader.selection.translation")
+            } else {
+                Text("Tap a neighbouring word or drag a handle to extend.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .dynamicTypeSize(...Self.largestControl)
+            }
+            if let sentence = selection.sentence?.translation, sentence != quickTranslation {
+                Text(sentence)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(2)
+                    .accessibilityIdentifier("reader.selection.sentence-translation")
+            }
+        }
+    }
+
+    private var closeButton: some View {
+        Button {
+            stopAudio()
+            model.clear()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.textSecondary)
+        .accessibilityLabel(Text("Clear selection"))
+        .accessibilityIdentifier("reader.selection.close")
+        .tourStep(.close)
+    }
+
+    private var addButton: some View {
+        Button(action: add) {
+            Label(AppLanguage.text(inDictionary ? "In Dictionary" : "Add to Dictionary"),
+                  systemImage: inDictionary ? "checkmark.circle.fill" : "text.badge.plus")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.onAccent)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .dynamicTypeSize(...Self.largestControl)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .disabled(inDictionary || preview == nil)
+        .accessibilityIdentifier("reader.selection.add")
+        .tourStep(.add)
     }
 
     @ViewBuilder private var translationActions: some View {
@@ -408,7 +441,7 @@ private struct ReaderDictionaryToast: View {
     let model: ReaderSelectionModel
     let toast: ReaderSelectionModel.Toast
 
-    private var needsSetup: Bool { toast.coordinator?.failureCode == .missingConfiguration }
+    private var needsSetup: Bool { toast.coordinator?.failureCode?.needsSetup == true }
 
     /// Two buttons beside a two-line message leave the text a narrow column; with the setup
     /// hint the buttons go under the text instead.

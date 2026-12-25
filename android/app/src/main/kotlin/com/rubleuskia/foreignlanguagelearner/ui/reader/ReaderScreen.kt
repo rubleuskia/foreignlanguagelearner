@@ -75,11 +75,14 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderDisplayMenu
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.allowsParallelColumns
 import com.rubleuskia.foreignlanguagelearner.ui.common.anchor
 import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
 import com.rubleuskia.foreignlanguagelearner.ui.common.isWideWindow
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.ReaderOnboardingTip
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.tour.GuidedTour
 import com.rubleuskia.foreignlanguagelearner.ui.tour.ReaderTourHost
 
@@ -106,7 +109,7 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
     val selection = viewModel.selection.model.selection
     val selecting = selection != null
     var dockOverText by remember { mutableStateOf(0.dp) }
-    val openTranslationHelp = { navController.navigate(Route.TranslationHelp) }
+    val openTranslationHelp = { navController.openPage(Route.TranslationHelp) }
 
     ReaderTourHost(isTutorialBook = isTutorialBook, hasSelection = selecting) {
         Scaffold(
@@ -115,9 +118,9 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
             topBar = {
                 ReaderTopBar(
                     state = state,
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.closePage() },
                     onChapters = viewModel::openChapterPicker,
-                    onFiles = { navController.navigate(Route.BookFiles(viewModel.itemID.toString())) },
+                    onFiles = { navController.openPage(Route.BookFiles(viewModel.itemID.toString())) },
                     viewModel = viewModel,
                 )
             },
@@ -345,7 +348,7 @@ private fun ReaderBody(
         when {
             state.transcriptError != null -> Column(Modifier.align(Alignment.Center).padding(24.dp)) {
                 Text(stringResource(R.string.transcript_unavailable), style = MaterialTheme.typography.titleMedium)
-                Text(state.transcriptError, style = MaterialTheme.typography.bodyMedium)
+                Text(localizedMessage(state.transcriptError).orEmpty(), style = MaterialTheme.typography.bodyMedium)
             }
             text == null -> Column(
                 Modifier.align(Alignment.Center),
@@ -373,6 +376,7 @@ private fun ReaderBody(
         model.toast?.let { toast ->
             ReaderDictionaryToast(
                 toast = toast,
+                failure = localizedMessage(toast.failure),
                 onUndo = viewModel.selection::undo,
                 onLearnHow = {
                     viewModel.selection.dismissToast()

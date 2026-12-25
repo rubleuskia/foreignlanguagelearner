@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -20,6 +19,7 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
+import com.rubleuskia.foreignlanguagelearner.ui.theme.MarkColors
 import java.io.File
 
 /** `Language · N chapters · duration`, the metadata line of a book. */
@@ -52,12 +52,19 @@ fun YouTubeBadge(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = YOUTUBE_RED, modifier = Modifier.size(14.dp))
-        Text(stringResource(R.string.youtube), style = MaterialTheme.typography.bodySmall, color = YOUTUBE_RED)
+        Icon(
+            Icons.Filled.PlayCircle,
+            contentDescription = null,
+            tint = MarkColors.youtube,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            stringResource(R.string.youtube),
+            style = MaterialTheme.typography.bodySmall,
+            color = MarkColors.youtube,
+        )
     }
 }
-
-private val YOUTUBE_RED = Color(0xFFD32F2F)
 
 /** Where the reader stopped (`BookResumeLabel`). */
 @Composable

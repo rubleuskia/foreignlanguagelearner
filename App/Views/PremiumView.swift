@@ -21,6 +21,14 @@ struct PremiumView: View {
                     row("Own books", allowance.personalBooks)
                     if let requests = allowance.modelRequests { row("Contextual translations", requests) }
                 } header: { Text(AppLanguage.text("Free limits used")) }
+            } else if model.loading, model.signedIn || !account.profile.isGuest {
+                // No header: whether these are the free limits or Premium is what the page is waiting for.
+                Section {
+                    HStack { ProgressView(); Text(AppLanguage.text("Loading…")) }
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("premium.loading")
+                }
             }
             Section {
                 Text(AppLanguage.text("The whole catalog, any number of own books and 20 hours of audio synchronization a month."))

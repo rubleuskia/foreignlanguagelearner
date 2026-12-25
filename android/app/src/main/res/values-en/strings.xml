@@ -59,6 +59,7 @@
     <string name="all_genres">All genres</string>
     <string name="all_materials">All materials</string>
     <string name="already_in_library">Already in library</string>
+    <string name="already_in_the_book">Already in the book</string>
     <string name="already_studied">Already studied</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">An imported unfinished round could not be resumed because its phrases are missing or use different source languages. Restored learning levels are preserved.</string>
     <string name="an_older_unfinished_round_could_not_be_resumed_because_its">An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged.</string>
@@ -457,7 +458,7 @@
     <string name="importing">Importing…</string>
     <string name="in">in %1$s</string>
     <string name="in_dictionary">In Dictionary</string>
-    <string name="in_progress">In progress</string>
+    <string name="in_progress_">In progress</string>
     <string name="in_progress_level_d">In progress · Level %1$d</string>
     <string name="in_simple_words">In simple words</string>
     <string name="includes_unfinished_training">Includes unfinished training.</string>
@@ -541,6 +542,7 @@
     <string name="listened">Listened</string>
     <string name="listening_practice">Listening practice</string>
     <string name="listening_practice_complete">Listening practice complete</string>
+    <string name="loading">Loading…</string>
     <string name="loading_artifacts">Loading artifacts</string>
     <string name="loading_catalog">Loading catalog…</string>
     <string name="loading_exams">Loading exams…</string>
@@ -858,7 +860,7 @@
     <string name="seconds_4b2069b4">%1$s seconds</string>
     <string name="seconds_5fb1db52">Seconds</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Select a shorter phrase or use less surrounding context.</string>
-    <string name="selected">Selected: %1$s</string>
+    <string name="selected_">Selected: %1$s</string>
     <string name="selected_file_exceeds_its_size_limit">Selected file exceeds its size limit.</string>
     <string name="selected_size">Selected size</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Selected text and bounded context are sent through our backend to OpenAI.</string>
@@ -905,6 +907,7 @@
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Slow the narration down while you learn, or speed it up later.</string>
     <string name="smaller_text">Smaller text</string>
     <string name="something_else">Something else</string>
+    <string name="something_went_wrong_please_try_again">Something went wrong. Please try again. (%1$s)</string>
     <string name="source">Source</string>
     <string name="source_and_license">Source and license</string>
     <string name="source_context">Source context</string>
@@ -976,6 +979,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">The Aa button at the top: make the text larger or smaller, change the layout and turn on automatic translation.</string>
     <string name="the_account_changed_refresh_and_try_again">The account changed. Refresh and try again.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">The account changed. Refresh the exam catalog.</string>
+    <string name="the_account_is_deleted_its_data_on_this_device_will_be">The account is deleted. Its data on this device will be removed the next time the app starts.</string>
     <string name="the_account_is_deleted_to_also_stop_using_your_apple">The account is deleted. To also stop using your Apple Account with this app, open iOS Settings → your name → Sign in with Apple, choose this app and tap Stop Using.</string>
     <string name="the_account_was_not_deleted_please_try_again">The account was not deleted. Please try again.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">The analysis could not be saved. Your previous result is unchanged.</string>
@@ -993,10 +997,13 @@
     <string name="the_dictionary_file_could_not_be_read">The dictionary file could not be read.</string>
     <string name="the_downloaded_book_is_damaged_try_again">The downloaded book is damaged. Try again.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">The exam catalog uses an unsupported format.</string>
+    <string name="the_file_could_not_be_read_choose_it_again">The file could not be read. Choose it again.</string>
+    <string name="the_file_could_not_be_saved_check_the_free_space_on_the">The file could not be saved. Check the free space on the device and try again.</string>
     <string name="the_file_is_damaged_download_the_book_again">The file is damaged. Download the book again.</string>
     <string name="the_file_is_not_a_zip_archive">The file is not a ZIP archive.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">The files could not be read or saved. Check the free space on the device and choose the files again.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">The language is locked after marking a text read.</string>
+    <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">The library is still in use. Guest data was not moved. Please try again.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">The marked days had reading, listening or phrase practice.</string>
     <string name="the_media_has_no_valid_duration">The media has no valid duration.</string>
     <string name="the_message_is_too_long_d_of_d_characters">The message is too long: %1$d of %2$d characters.</string>
@@ -1012,6 +1019,7 @@
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">The purchase is waiting for approval. Premium turns on after it is approved.</string>
     <string name="the_reader_dictionary_practice_and_on_device_translation">The reader, dictionary, practice and on-device translation have no limits.</string>
+    <string name="the_recording_could_not_be_played_add_its_file_again_or">The recording could not be played. Add its file again or download the book again.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions.</string>
     <string name="the_report_was_not_sent_d_please_try_again">The report was not sent (%1$d). Please try again.</string>
     <string name="the_request_changed_refresh_its_status">The request changed. Refresh its status.</string>
@@ -1162,7 +1170,7 @@
     <string name="used_to_translate_saved_phrases_into_russian">Used to translate saved phrases into Russian.</string>
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">UTF-8 TXT. Read and save phrases now; add audio later.</string>
     <string name="vertical_scrolling">Vertical scrolling</string>
-    <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Wait for catalog downloads to finish before changing the account.</string>
+    <string name="wait_for_the_files_to_finish_loading_before_changing_the">Wait for the files to finish loading before changing the account.</string>
     <string name="waiting_for_an_answer">Waiting for an answer</string>
     <string name="waiting_in_queue">Waiting in queue</string>
     <string name="waiting_in_queue_d">Waiting in queue: #%1$d</string>

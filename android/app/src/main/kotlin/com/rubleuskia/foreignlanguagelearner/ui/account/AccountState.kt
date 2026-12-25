@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.ui.account
 
+import androidx.annotation.StringRes
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 
 /** What the account rows and the account screen show (`AccountModel` on iOS, as one immutable value). */
 data class AccountUiState(
@@ -12,12 +14,12 @@ data class AccountUiState(
     val cloudSession: Boolean = true,
     /** True while a member of the `operator` group is signed in: it picks the library routes and has no limits. */
     val isOperator: Boolean = false,
-    /** The English message of the last failure; the screen localizes it. Cleared by the next action. */
-    val message: String? = null,
+    /** The last failure; the screen localizes it. Cleared by the next action. */
+    val message: LocalizableMessage? = null,
+    /** What the last action left for later; unlike [message] there is nothing to retry. Cleared by the next action. */
+    @StringRes val notice: Int? = null,
     /** A new account waiting for the learner's decision about the guest's data. */
     val transferOffer: AccountProfile? = null,
-    /** Grows by one each time the active profile changed; the UI rebuilds itself on a change. */
-    val profileGeneration: Int = 0,
 ) {
     val status: AccountStatus
         get() = when {
@@ -38,7 +40,7 @@ sealed interface AccountStatus {
     data class SignedIn(val profile: AccountProfile, val cloudSession: Boolean, val isOperator: Boolean) : AccountStatus
 
     /** The last action failed; [profile] is still the one on screen, so the rows stay as they were. */
-    data class Error(val message: String, val profile: AccountProfile) : AccountStatus
+    data class Error(val message: LocalizableMessage, val profile: AccountProfile) : AccountStatus
 }
 
 /** The name shown for an account: the Google name, else the e-mail, else the provider. */

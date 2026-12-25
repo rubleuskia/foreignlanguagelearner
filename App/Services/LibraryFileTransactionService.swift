@@ -82,7 +82,7 @@ enum LibraryRecoveryService {
             let staging = BookImportService.stagingRoot.appending(path: journal.transactionID.uuidString)
             if exists {
                 guard fileManager.fileExists(atPath: final.path) else {
-                    throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey: "A recovered library record is missing its book files. Keep the database for repair."])
+                    throw LibraryBackupError.invalid("A recovered library record is missing its book files. Keep the database for repair.")
                 }
             } else if fileManager.fileExists(atPath: final.path) {
                 try fileManager.removeItem(at: final)

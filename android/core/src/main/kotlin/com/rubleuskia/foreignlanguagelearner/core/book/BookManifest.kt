@@ -129,6 +129,8 @@ object BookManifestValidator {
     private val identifier = Regex("[A-Za-z0-9_-]{1,64}")
     private val language = Regex("[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
     private val sha256 = Regex("[0-9a-f]{64}")
+    private val jsonPath = Regex("""at path:? \$\.?(\S*)""")
+    private val jsonField = Regex("""[Ff]ields? (?:'(\w+)'|\[([^]]+)]) (?:is|are) required|unknown key '(\w+)'""")
     private val windowsDrive = Regex("^[A-Za-z]:.*")
     const val MAXIMUM_TITLE_SCALARS = 500
     const val MAXIMUM_LANGUAGE_BYTES = 64
@@ -144,17 +146,26 @@ object BookManifestValidator {
             SwiftJson.decode(BookManifest.serializer(), data, strict = true)
         } catch (error: SerializationException) {
             throw BookManifestException(
-                LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()),
+                LocalizableMessage("Manifest JSON does not match schema v1: %@", place(error)),
                 error,
             )
         } catch (error: IllegalArgumentException) {
             throw BookManifestException(
-                LocalizableMessage("Manifest JSON does not match schema v1: %@", error.message.orEmpty()),
+                LocalizableMessage("Manifest JSON does not match schema v1: %@", place(error)),
                 error,
             )
         }
         validate(manifest, transcriptData, limits)
         return manifest
+    }
+
+    /** The path of the field that did not decode, "tracks[0].title": the library describes the error in English. */
+    private fun place(error: Exception): String {
+        val description = error.message.orEmpty()
+        val path = jsonPath.find(description)?.groupValues?.get(1)
+        val field = jsonField.find(description)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
+        val place = listOfNotNull(path?.takeIf { it.isNotEmpty() }, field).joinToString(".")
+        return place.ifEmpty { BookManifest.FILE_NAME }
     }
 
     fun validate(manifest: BookManifest, transcriptData: ByteArray? = null, limits: BookImportLimits = BookImportLimits.standard) {

@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import dagger.hilt.EntryPoints
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,15 +46,32 @@ class ProfileScopeManager @Inject constructor(private val builder: Provider<Prof
         return ActiveProfile(profile, component, entry, scope).also { state.value = it }
     }
 
+    /** The open profile for work that belongs to it; without one that work ends as cancelled. */
+    fun requireActive(): ActiveProfile = state.value ?: throw ProfileClosedException()
+
+    /** Runs [block] on the open profile, which closes only after it; nothing happens when no profile is open. */
+    suspend fun finish(block: suspend (ProfileEntryPoint) -> Unit) {
+        val open = state.value ?: return
+        try {
+            open.scope.keepingProfileOpen { block(open.entry) }
+        } catch (@Suppress("SwallowedException") error: ProfileClosedException) {
+            // The profile closed since the line above: the same as none.
+        }
+    }
+
+    /** [finish] for a caller that ends at once, such as a view model's `onCleared`; [block] handles its own failures. */
+    fun finishLater(block: suspend (ProfileEntryPoint) -> Unit): Job? =
+        state.value?.let { open -> open.scope.launchToTheEnd { block(open.entry) } }
+
     /**
-     * Ends the work in the profile's scope, then closes the database; blocks until both are done. A cancelled query
-     * still runs to its end, and one that reaches a closed database throws past the cancellation and ends the process.
+     * Ends the work in the profile's scope, then closes the database after the queries started outside that scope;
+     * blocks until all of it is done. The screens of the profile must be gone: nothing here stops their next query.
      */
     fun close() {
         val previous = state.value ?: return
         state.value = null
         runBlocking { previous.scope.coroutineContext.job.cancelAndJoin() }
-        previous.entry.database().close()
+        previous.entry.database().closeAfterQueries()
     }
 
     class ActiveProfile(

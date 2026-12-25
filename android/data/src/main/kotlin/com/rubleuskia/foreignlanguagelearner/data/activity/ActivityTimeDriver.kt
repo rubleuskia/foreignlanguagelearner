@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.activity
 import android.os.SystemClock
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityCalendar
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityTimeRecorder
+import com.rubleuskia.foreignlanguagelearner.data.di.launchToTheEnd
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +53,7 @@ class ActivityTimeDriver(
     override fun startListening(itemID: UUID) = begin(Mode.LISTENING, itemID)
 
     override fun stop() {
-        scope.launch { end() }
+        scope.launchToTheEnd { end() }
     }
 
     /** The process entered or left the foreground (`scenePhase`): pending seconds are saved and the clock restarts. */

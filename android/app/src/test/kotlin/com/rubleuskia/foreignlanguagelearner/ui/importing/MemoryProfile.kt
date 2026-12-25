@@ -23,6 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import dagger.hilt.internal.GeneratedComponent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import javax.inject.Provider
 
@@ -47,6 +48,7 @@ class MemoryProfile(
     }
     private val books = modules.bookImportService(paths, probe)
     private val words = modules.vocabularyStore(database, paths, modules.vocabularyIndex(paths))
+    private var scope = CoroutineScope(SupervisorJob())
 
     override fun profile(): AccountProfile = AccountProfile.guest
     override fun database(): ProfileDatabase = database
@@ -64,19 +66,24 @@ class MemoryProfile(
         books,
         modules.mediaImportService(paths, probe),
         modules.resourceUpdates(database, paths),
+        scope,
     )
     override fun backup(): LibraryBackupService = error("unused")
 
-    /** A scope manager with this profile open as the guest. */
-    fun open(): ProfileScopeManager = ProfileScopeManager(
-        Provider {
-            object : ProfileComponentBuilder {
-                override fun profile(profile: AccountProfile) = this
-                override fun scope(scope: CoroutineScope) = this
-                override fun build(): ProfileComponent = this@MemoryProfile
-            }
-        },
-    ).also { it.open(AccountProfile.guest) }
+    /**
+     * A scope manager with this profile open as the guest; it opens [next] for the account after that. A [component]
+     * stands in for this one when a test needs more entry points.
+     */
+    fun open(next: MemoryProfile? = null, component: ProfileComponent = this): ProfileScopeManager {
+        val builders = listOfNotNull(Builder(component), next?.let { it.Builder(it) }).iterator()
+        return ProfileScopeManager(Provider { builders.next() }).also { it.open(AccountProfile.guest) }
+    }
+
+    private inner class Builder(private val component: ProfileComponent) : ProfileComponentBuilder {
+        override fun profile(profile: AccountProfile) = this
+        override fun scope(scope: CoroutineScope) = apply { this@MemoryProfile.scope = scope }
+        override fun build(): ProfileComponent = component
+    }
 }
 
 private const val MINUTE = 60.0

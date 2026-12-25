@@ -37,6 +37,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.ReadingVocabularyStatus
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.splitsLibrary
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
 /**
  * The Library tab: the empty state of `ContentView.library` or the shelf. When [splitsLibrary] allows it, the
@@ -53,12 +54,12 @@ fun LibraryScreen(navController: NavController, viewModel: LibraryViewModel = hi
             when {
                 !state.loaded -> Box(Modifier.fillMaxSize())
                 state.isEmpty -> EmptyLibrary(
-                    onOpenLibrary = { navController.navigate(Route.BuiltinLibrary(featured = true)) },
-                    onAddBook = { navController.navigate(Route.ImportWizard()) },
+                    onOpenLibrary = { navController.openPage(Route.BuiltinLibrary(featured = true)) },
+                    onAddBook = { navController.openPage(Route.ImportWizard()) },
                 )
                 wide -> TwoColumnLibrary(state, viewModel, navController)
                 else -> Shelf(state, viewModel, navController) {
-                    navController.navigate(Route.BookDetail(it.id.toString()))
+                    navController.openPage(Route.BookDetail(it.id.toString()))
                 }
             }
         }
@@ -77,11 +78,11 @@ private fun Shelf(
         state = state,
         viewModel = viewModel,
         onOpenBook = onOpenBook,
-        onResume = { navController.navigate(Route.reader(it)) },
+        onResume = { navController.openPage(Route.reader(it)) },
         onUpdate = { item, action ->
-            navController.navigate(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
+            navController.openPage(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
         },
-        onFiles = { navController.navigate(Route.BookFiles(it.id.toString())) },
+        onFiles = { navController.openPage(Route.BookFiles(it.id.toString())) },
     )
 }
 

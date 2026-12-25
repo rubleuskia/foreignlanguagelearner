@@ -90,7 +90,14 @@ class GuidedTour(
 
     /** Visible steps register themselves: a control that is absent is skipped. */
     fun register(step: TourStep, visible: Boolean) {
-        if (visible) present[step] = true else present.remove(step)
+        if (!visible) {
+            present.remove(step)
+            return
+        }
+        val first = present.isEmpty()
+        present[step] = true
+        // The layout took longer than the delay: the delay counts again, so that the other controls join this one.
+        if (first && stage != null && current == null) show(after = null)
     }
 
     fun start(stage: Stage) {
@@ -144,7 +151,7 @@ class GuidedTour(
 
     /**
      * The next visible step is chosen after the delay: on first appearance the controls register only after the
-     * reader's own layout, and a stage with nothing registered yet must not be finished early.
+     * reader's own layout. A stage with nothing registered yet is not finished: the first control starts it.
      */
     private fun show(after: TourStep?) {
         advancing?.cancel()
@@ -170,7 +177,10 @@ class GuidedTour(
             val running = this@GuidedTour.stage ?: return@launch
             val start = after?.let { running.steps.indexOf(it) + 1 } ?: 0
             val next = running.steps.drop(start).firstOrNull { it in present }
-            if (next != null) current = next else finish()
+            when {
+                next != null -> current = next
+                present.isNotEmpty() -> finish()
+            }
         }
     }
 

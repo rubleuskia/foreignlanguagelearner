@@ -133,8 +133,9 @@ object DictionaryTransferService {
                     manualPhraseAudioEnd = entry.manualPhraseAudioEnd,
                     manualAudioStart = entry.manualAudioStart,
                     manualAudioEnd = entry.manualAudioEnd,
-                    translationStatus = entry.translationStatus,
-                    translationErrorCode = entry.translationErrorCode,
+                    // The status tells what this device could do with the phrase, which is nothing to the next one.
+                    translationStatus = if (translation == null) TranslationStatus.PENDING else TranslationStatus.READY,
+                    translationErrorCode = null,
                 ),
                 levelChangedAt = entry.levelChangedAt,
             )
@@ -435,8 +436,6 @@ object DictionaryTransferService {
                 manualPhraseAudioEnd = details.manualPhraseAudioEnd,
                 manualAudioStart = details.manualAudioStart,
                 manualAudioEnd = details.manualAudioEnd,
-                translationStatus = details.translationStatus,
-                translationErrorCode = details.translationErrorCode,
             )
         } else {
             result.copy(
@@ -446,19 +445,13 @@ object DictionaryTransferService {
                 manualPhraseAudioEnd = null,
                 manualAudioStart = null,
                 manualAudioEnd = null,
-                translationStatus = if (result.hasTranslation) TranslationStatus.READY else TranslationStatus.PENDING,
             )
         }
-        // Requests cannot survive a restore; usable translations are immediately ready.
-        return when {
-            result.hasTranslation -> result.copy(
-                translationStatus = TranslationStatus.READY,
-                translationErrorCode = null,
-            )
-            result.translationStatus == TranslationStatus.TRANSLATING || result.translationStatus == TranslationStatus.READY ->
-                result.copy(translationStatus = TranslationStatus.PENDING, translationErrorCode = null)
-            else -> result
-        }
+        // The file's status belongs to the device that wrote it: a phrase without a translation is asked for anew here.
+        return result.copy(
+            translationStatus = if (result.hasTranslation) TranslationStatus.READY else TranslationStatus.PENDING,
+            translationErrorCode = null,
+        )
     }
 
     private fun sameIdentity(current: DictionaryEntryRecord, incoming: DictionaryTransferDocument.Entry): Boolean =

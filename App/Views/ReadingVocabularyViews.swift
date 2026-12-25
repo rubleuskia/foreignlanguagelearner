@@ -15,10 +15,27 @@ struct ReadingActionsMenu: View {
 
     private var isBook: Bool { selectedScope == .book }
 
+    private struct Shown: Equatable {
+        /// The chapter the first row marks as read.
+        let chapterScope: ReadingScope?
+        /// nil where the text has no chapters.
+        let chapterCompleted: Bool?
+        let bookCompleted: Bool
+        let available: Bool
+    }
+
     var body: some View {
-        Menu("Complete", systemImage: "checkmark.circle") {
-            if let chapterScope { completionAction(chapterScope) }
-            completionAction(.book)
+        // The place in the book is saved into its chapters every few seconds, so the rows get only what they show.
+        StableMenu(shown: Shown(chapterScope: chapterScope,
+                                chapterCompleted: chapterScope.map { ReadingVocabularyStore.completed(item, scope: $0) },
+                                bookCompleted: ReadingVocabularyStore.completed(item, scope: .book),
+                                available: !working && vocabulary.ready)) { shown in
+            if let chapterCompleted = shown.chapterCompleted, let chapterScope = shown.chapterScope {
+                completionAction(chapterScope, completed: chapterCompleted, available: shown.available)
+            }
+            completionAction(.book, completed: shown.bookCompleted, available: shown.available)
+        } title: {
+            Label("Complete", systemImage: "checkmark.circle")
         }
         .accessibilityIdentifier("reader.actions")
         .alert(isBook ? "Mark whole book read?" : "Mark chapter read?",
@@ -30,7 +47,7 @@ struct ReadingActionsMenu: View {
                 Task {
                     defer { working = false }
                     do { try await vocabulary.complete(value, context: context) }
-                    catch { self.error = error.localizedDescription }
+                    catch { self.error = error.interfaceText }
                 }
             }
             .accessibilityIdentifier("reader.confirm-completion")
@@ -45,8 +62,7 @@ struct ReadingActionsMenu: View {
         } message: { Text(AppLanguage.text(error ?? "")) }
     }
 
-    private func completionAction(_ scope: ReadingScope) -> some View {
-        let completed = ReadingVocabularyStore.completed(item, scope: scope)
+    private func completionAction(_ scope: ReadingScope, completed: Bool, available: Bool) -> some View {
         let book = scope == .book
         return Button(AppLanguage.text(completed ? (book ? "Book read" : "Read") : (book ? "Mark whole book read" : "Mark chapter read")),
                       systemImage: completed ? "checkmark.circle.fill" : "circle") {
@@ -55,10 +71,10 @@ struct ReadingActionsMenu: View {
             Task {
                 defer { working = false }
                 do { proposal = try await vocabulary.prepare(item: item, scope: scope) }
-                catch { self.error = error.localizedDescription }
+                catch { self.error = error.interfaceText }
             }
         }
-        .disabled(completed || working || !vocabulary.ready)
+        .disabled(completed || !available)
         .accessibilityIdentifier(book ? "reader.complete-book" : "reader.complete-chapter")
     }
 }
@@ -193,7 +209,7 @@ struct VocabularyTranscriptView: View {
                 try Task.checkCancellation()
                 textIndex = result; indexedText = text
             } catch is CancellationError { }
-            catch { self.error = AppLanguage.format("Could not count words: %@", AppLanguage.text(error.localizedDescription)) }
+            catch { self.error = AppLanguage.format("Could not count words: %@", error.interfaceText) }
         }
     }
 }
@@ -202,21 +218,15 @@ extension VocabularyTranscriptView {
     /// Attach the surrounding sentence, so the dock can offer its saved auto-translation and
     /// questions about it without a tap-to-open gesture competing with tap-to-select.
     private func withSentence(_ value: ReaderTextSelection) -> ReaderTextSelection {
-        let found: (range: NSRange, text: String)?
-        if let autoTranslation, let sentence = autoTranslation.sentence(containing: value.range) {
-            found = sentence
-        } else if let range = BookSentenceRanges.sentence(containing: value.range, in: BookSentenceRanges.ranges(in: document.text)) {
-            found = (range, (document.text as NSString).substring(with: range))
-        } else {
-            found = nil
-        }
-        guard let found else { return value }
+        let sentences = BookSentenceRanges.ranges(in: document)
+        // A phrase over two sentences is asked about with both: the server requires the phrase to be in the sentence.
+        guard let range = BookSentenceRanges.union(of: sentences, touching: value.range) else { return value }
         var result = value
-        let segment = document.ranges.firstIndex { NSIntersectionRange($0, found.range).length > 0 }
+        let segment = document.ranges.firstIndex { NSIntersectionRange($0, range).length > 0 }
         result.sentence = ReaderSentence(
-            text: found.text, range: found.range, segment: segment,
-            context: TranscriptTextView.Coordinator.context(in: document.text, selection: found.range),
-            translation: autoTranslation?.translation(at: found.range)?.translation)
+            text: BookText.inOneLine((document.text as NSString).substring(with: range)), range: range, segment: segment,
+            context: SelectionContext.around(range, in: document.text, sentences: sentences),
+            translation: autoTranslation?.translation(at: range)?.translation)
         return result
     }
 }

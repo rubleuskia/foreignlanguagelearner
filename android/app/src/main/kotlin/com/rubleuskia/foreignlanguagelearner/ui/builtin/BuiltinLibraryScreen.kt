@@ -1,6 +1,5 @@
 package com.rubleuskia.foreignlanguagelearner.ui.builtin
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,27 +40,33 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.flowWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.catalog.BookActivity
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCoverImage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookCreditsView
+import com.rubleuskia.foreignlanguagelearner.ui.common.DisclosureHeader
 import com.rubleuskia.foreignlanguagelearner.ui.common.Formatting
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.SourceDisclosure
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
 /** "Built-in library": the free catalog with download, progress and "Open book" (`BuiltinLibraryView`). */
 @Composable
 fun BuiltinLibraryScreen(navController: NavController, viewModel: BuiltinLibraryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.imported) {
-        val item = state.imported ?: return@LaunchedEffect
-        viewModel.consumeImported()
-        navController.navigate(Route.Reader(item.id.toString()))
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, lifecycle) {
+        viewModel.imported.flowWithLifecycle(lifecycle).collect {
+            navController.navigate(Route.Reader(it.id.toString()))
+        }
     }
     Column(Modifier.fillMaxSize().testTag("builtin.screen")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -95,7 +99,7 @@ fun BuiltinLibraryScreen(navController: NavController, viewModel: BuiltinLibrary
                         book = book,
                         state = state,
                         featured = viewModel.featured && book.id == BuiltinLibraryViewModel.TOUR_BOOK_ID,
-                        onOpen = { navController.navigate(Route.BookDetail(it.id.toString())) },
+                        onOpen = { navController.openPage(Route.BookDetail(it.id.toString())) },
                         onDownload = { viewModel.download(book) },
                         onCancel = viewModel::cancelDownload,
                     )
@@ -173,13 +177,13 @@ private fun BookRow(
                     Text(stringResource(R.string.open_book))
                 }
             }
-            state.selected == book.id -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val downloading = state.activity == BookActivity.DOWNLOADING
+            state.download.selected == book.id -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val downloading = state.download.activity == BookActivity.DOWNLOADING
                 Text(
                     stringResource(if (downloading) R.string.downloading_and_verifying else R.string.adding_to_library),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                val progress = state.progress
+                val progress = state.download.progress
                 if (progress != null) {
                     LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
                 } else {
@@ -193,7 +197,7 @@ private fun BookRow(
             }
             else -> Button(
                 onClick = onDownload,
-                enabled = state.selected == null,
+                enabled = state.download.selected == null,
                 modifier = Modifier.testTag("builtin.download.${book.id}"),
             ) { Text(stringResource(R.string.download)) }
         }
@@ -206,17 +210,12 @@ internal fun AuthorInfo(book: LibraryBook) {
     var expanded by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     Column {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.about_the_author),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Icon(Icons.Filled.ExpandMore, contentDescription = null)
-        }
+        DisclosureHeader(
+            stringResource(R.string.about_the_author),
+            expanded,
+            MaterialTheme.typography.labelLarge,
+            onToggle = { expanded = !expanded },
+        )
         if (expanded) {
             Text(biography, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
             book.metadata.sourceURL?.let { url ->

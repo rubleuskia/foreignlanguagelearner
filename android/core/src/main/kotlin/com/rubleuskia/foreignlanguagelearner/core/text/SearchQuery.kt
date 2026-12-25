@@ -18,12 +18,20 @@ class SearchQuery(text: String) {
     fun matches(text: String): Boolean = isEmpty || fold(text).contains(folded)
 
     private companion object {
-        /** "ł" is a letter of its own in Unicode, not an "l" with a mark, so removing the marks leaves it. */
+        /**
+         * Letters with no decomposition stay after the marks are gone, so they are named here: "ł" is not an "l" with a
+         * mark, and iOS takes "ß" for "ss" and the final "ς" for "σ" as the same letter in another case.
+         */
         fun fold(text: String): String {
             val decomposed = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFKD)
             return buildString(decomposed.length) {
                 for (char in decomposed) {
-                    if (char == 'ł') append('l') else if (char.category != CharCategory.NON_SPACING_MARK) append(char)
+                    when {
+                        char == 'ł' -> append('l')
+                        char == 'ß' -> append("ss")
+                        char == 'ς' -> append('σ')
+                        char.category != CharCategory.NON_SPACING_MARK -> append(char)
+                    }
                 }
             }
         }

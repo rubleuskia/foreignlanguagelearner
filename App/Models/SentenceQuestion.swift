@@ -96,8 +96,14 @@ struct SentenceQuestionQuota: Codable, Hashable, Sendable {
 }
 
 struct SentenceQuestionAnswer: Hashable, Sendable {
+    /// Plain text: what is on the screen is what the note of the dictionary keeps.
     let answer: String
     let quota: SentenceQuestionQuota?
+
+    init(answer: String, quota: SentenceQuestionQuota?) {
+        self.answer = MarkdownText.plain(answer)
+        self.quota = quota
+    }
 
     func validated() throws -> SentenceQuestionAnswer {
         let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)

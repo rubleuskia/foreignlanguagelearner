@@ -5,7 +5,7 @@ enum class LanguageAvailability { INSTALLED, SUPPORTED, UNSUPPORTED }
 
 /**
  * Why an on-device translation did not happen. `code` is what the dictionary entry stores in `translationErrorCode`,
- * so the Dictionary can explain the failure and a backup carries it over.
+ * so the Dictionary can explain the failure. It is about this device: a backup leaves it out.
  */
 class TranslationUnavailable(val reason: Reason, message: String? = null, cause: Throwable? = null) :
     Exception(message ?: reason.code, cause) {

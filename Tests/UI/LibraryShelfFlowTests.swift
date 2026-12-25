@@ -34,6 +34,21 @@ final class LibraryShelfFlowTests: XCTestCase {
         }
     }
 
+    /// R4-IOS2-05: the card stood over "No matching books" for a book that was only downloaded.
+    @MainActor func testABookNobodyOpenedIsNotOfferedToContinue() {
+        let app = launch("--reading-vocabulary-fixture", "--never-opened-fixture")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.book.'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["library.continue"].exists)
+        row.tap()
+        app.buttons["book.continue"].tap()
+        XCTAssertTrue(app.textViews["reader.transcript"].firstMatch.waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["book.continue"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 5), "Opened once, it is offered")
+    }
+
     /// R3-IOS1-01: the pinned heading had no background, so covers, titles and progress showed through it.
     @MainActor func testRowsDoNotShowThroughThePinnedHeading() throws {
         let app = launch("--progressive-books-fixture", "--long-shelf-fixture", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL")
@@ -121,21 +136,13 @@ final class ScreenTitleFlowTests: XCTestCase {
             .compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
     }
 
-    /// R3-IOS1-05: the sidebar of the iPad wrote "Библ-иотека", "Катал-ог". Runs on an iPad only.
+    /// R3-IOS1-05: the sidebar of the iPad wrote "Библ-иотека", "Катал-ог", so the tabs stay in the bar. Runs on an iPad only.
     @MainActor func testTabsOfTheIPadAreWholeWords() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The iPhone has no sidebar")
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The tabs of the iPhone are at the bottom")
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = launch(size: Self.largest, "--progressive-books-fixture")
-        let names = ["Библиотека", "Каталог", "Словарь", "Активность"]
-        for name in names { try assertWhole(name, in: app, "tabs of the iPad") }
-        // The sidebar may start open or closed: where there is one, the other state is checked too.
-        let sidebar = app.buttons.matching(NSPredicate(format: "identifier ==[c] 'ToggleSidebar'")).firstMatch
-        if sidebar.exists {
-            sidebar.tap()
-            sidebar.waitUntilStill()
-            for name in names { try assertWhole(name, in: app, "tabs of the iPad, the sidebar toggled") }
-        }
+        for name in ["Библиотека", "Каталог", "Словарь", "Активность"] { try assertWhole(name, in: app, "tabs of the iPad") }
         app.buttons["Каталог"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Каталог"].waitForExistence(timeout: 5))
     }

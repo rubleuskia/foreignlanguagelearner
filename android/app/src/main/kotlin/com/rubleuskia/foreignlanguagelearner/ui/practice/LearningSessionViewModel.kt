@@ -13,6 +13,8 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewState
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundState
 import com.rubleuskia.foreignlanguagelearner.core.learning.isReviewEligible
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActiveSourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -25,10 +27,13 @@ import com.rubleuskia.foreignlanguagelearner.data.learning.NextReview
 import com.rubleuskia.foreignlanguagelearner.data.learning.PracticeSettings
 import com.rubleuskia.foreignlanguagelearner.data.learning.RoundSetup
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationStatus
+import com.rubleuskia.foreignlanguagelearner.data.translation.wordRows
 import com.rubleuskia.foreignlanguagelearner.di.PracticeServices
 import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackControllerFactory
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplainer
+import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,7 +73,7 @@ private data class SessionControls(
     val translationDraft: String? = null,
     val expandedContextID: UUID? = null,
     val confirmLeave: Boolean = false,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
 )
 
 /**
@@ -100,6 +105,9 @@ class LearningSessionViewModel(
     private val practiceSettings: PracticeSettings get() = services.entry.practiceSettings()
     private val contextual get() = services.entry.contextualTranslation()
     private val controls = MutableStateFlow(SessionControls())
+
+    /** The words of the card's breakdown, each with its explanation. */
+    val words = WordExplainer(viewModelScope) { services.entry.wordExplanations() }
     private val language = MutableStateFlow<String?>(null)
     private var startedAt: Instant = now()
     private var undoTimer: Job? = null
@@ -112,15 +120,18 @@ class LearningSessionViewModel(
         var recording = false
     }
 
+    /** The contextual translation being made, and the explanations of the words of the saved one. */
+    private data class CardContext(val status: ContextualTranslationStatus, val words: WordExplanations)
+
     val state: StateFlow<LearningSessionUiState> = language.filter { it != null }.flatMapLatest { code ->
         combine(
             controls,
             store.observeEntries(code!!),
             services.entry.dictionaryStore().observeItems(),
             audio.playback,
-            contextual.status,
-        ) { local, entries, items, playback, contextStatus ->
-            build(code, local, ProfileRows(entries, items), playback, contextStatus)
+            combine(contextual.status, words.state) { status, explanations -> CardContext(status, explanations) },
+        ) { local, entries, items, playback, context ->
+            build(code, local, ProfileRows(entries, items), playback, context)
         }
     }.stateIn(
         viewModelScope,
@@ -147,7 +158,7 @@ class LearningSessionViewModel(
         local: SessionControls,
         rows: ProfileRows,
         playback: PracticePlayback,
-        contextStatus: ContextualTranslationStatus,
+        context: CardContext,
     ): LearningSessionUiState {
         val (entries, items) = rows
         val currentID = (local.phase as? LearningPhase.Preview)?.preview?.currentID
@@ -167,7 +178,9 @@ class LearningSessionViewModel(
                 (UiTestFixtures.isUiTesting || local.swipeHintPresentationID == round.currentPresentationID),
             audio = CardAudio(local.selectionAudio, local.sentenceAudio, local.audioMode),
             playback = playback,
-            contextStatus = contextStatus,
+            contextStatus = context.status,
+            wordRows = current?.wordRows().orEmpty(),
+            words = context.words,
             translationDraft = local.translationDraft,
             contextExpanded = presentationID != null && local.expandedContextID == presentationID,
             confirmLeave = local.confirmLeave,
@@ -237,7 +250,7 @@ class LearningSessionViewModel(
         val outcome = try {
             store.launch(code, launch)
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            controls.update { it.copy(phase = LearningPhase.Start(), error = error.message ?: error.toString()) }
+            controls.update { it.copy(phase = LearningPhase.Start(), error = error.localizableMessage) }
             return
         }
         when (outcome) {
@@ -266,7 +279,7 @@ class LearningSessionViewModel(
                 val advanced = store.applyPreview(current, preview, preview.currentPresentationID, action) ?: return@launch
                 advancePreview(advanced)
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             }
         }
     }
@@ -349,7 +362,7 @@ class LearningSessionViewModel(
                 controls.update { it.copy(phase = phase, pendingUndo = pending, revealed = false) }
                 scheduleUndoExpiry(pending)
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             } finally {
                 // The next card is up, or the card of a failed save may be answered again.
                 committed = null
@@ -387,7 +400,7 @@ class LearningSessionViewModel(
                 undoTimer?.cancel()
                 controls.update { it.copy(phase = LearningPhase.Round(restored), revealed = true, pendingUndo = null) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             }
         }
     }
@@ -445,7 +458,7 @@ class LearningSessionViewModel(
                 if (draft.isNotBlank()) store.saveTranslation(current.id, draft)
                 controls.update { it.copy(translationDraft = null) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             }
         }
     }

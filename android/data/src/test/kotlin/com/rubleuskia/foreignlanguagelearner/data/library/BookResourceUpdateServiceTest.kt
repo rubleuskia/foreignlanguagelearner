@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileClosedException
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.FakeMediaProbe
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportDecision
@@ -14,6 +15,9 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
 import com.rubleuskia.foreignlanguagelearner.data.importing.MediaImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.guestPaths
 import com.rubleuskia.foreignlanguagelearner.data.translation.TestEntries
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,6 +39,7 @@ class BookResourceUpdateServiceTest {
     private val database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
     private val paths by lazy { guestPaths(folder.root) }
     private val probe = FakeMediaProbe()
+    private val profile = CoroutineScope(SupervisorJob())
     private val service by lazy { BookImportService(paths, probe, availableBytes = { Long.MAX_VALUE / 2 }) }
     private val importer by lazy {
         LibraryBookImporter(
@@ -43,6 +48,7 @@ class BookResourceUpdateServiceTest {
             service,
             MediaImportService(paths, probe),
             BookResourceUpdateService(database, paths),
+            profile,
         )
     }
 
@@ -123,6 +129,18 @@ class BookResourceUpdateServiceTest {
         )
         assertEquals("Another text.", File(paths.bookDirectory(book.id), updated.transcriptFilename).readText())
         assertTrue(paths.importStaging.listFiles().orEmpty().isEmpty())
+    }
+
+    /** R4-PAR-02: files that move into a library that has just moved to another account would belong to nobody. */
+    @Test fun nothingIsImportedIntoAProfileThatHasClosed() = runBlocking<Unit> {
+        val decision = decision(service.previewFiles(null, source("story.txt", "Another text.")))
+        profile.cancel()
+
+        val error = runCatching { importer.commitNew(decision, hasText = true) }.exceptionOrNull()
+
+        assertTrue("$error", error is ProfileClosedException)
+        assertTrue(paths.library.listFiles().orEmpty().isEmpty())
+        assertTrue(database.learningItems().all().isEmpty())
     }
 
     @Test fun aNewBookThatCouldNotBeSavedCanBeAddedAgain() = runBlocking<Unit> {

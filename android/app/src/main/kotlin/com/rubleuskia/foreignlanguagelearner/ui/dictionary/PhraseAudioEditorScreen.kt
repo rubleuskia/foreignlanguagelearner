@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioMode
+import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
@@ -40,7 +42,9 @@ import java.util.Locale
 @Composable
 fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudioEditorViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.saved) { if (state.saved) navController.popBackStack() }
+    LaunchedEffect(state.saved) {
+        if (state.saved) navController.popBackStack<Route.PhraseAudioEditor>(inclusive = true)
+    }
     val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("audio-editor"),
@@ -168,7 +172,7 @@ fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudio
             enabled = state.isValid,
         )
         Button(
-            onClick = { navController.popBackStack() },
+            onClick = { navController.closePage() },
             modifier = Modifier.fillMaxWidth().testTag("audio-editor.cancel"),
         ) {
             Text(stringResource(R.string.cancel))

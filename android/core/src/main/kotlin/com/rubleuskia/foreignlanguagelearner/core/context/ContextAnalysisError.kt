@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.core.context
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -81,9 +83,16 @@ enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
     QUESTION_LIMIT_REACHED("questionLimitReached", "You have used today's questions. More tomorrow."),
     ;
 
+    /** Whether signing in or enabling cloud analysis fixes the failure, rather than another attempt. */
+    val needsSetup: Boolean get() = this == MISSING_CONFIGURATION || this == UNAUTHORIZED
+
     companion object {
         fun fromRawValue(rawValue: String): ContextAnalysisError? = entries.firstOrNull { it.rawValue == rawValue }
     }
 }
 
-class ContextAnalysisException(val error: ContextAnalysisError) : Exception(error.userMessage)
+class ContextAnalysisException(val error: ContextAnalysisError) :
+    Exception(error.userMessage),
+    LocalizableFailure {
+    override val text = LocalizableMessage(error.userMessage)
+}

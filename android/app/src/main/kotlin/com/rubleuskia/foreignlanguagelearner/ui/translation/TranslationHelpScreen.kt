@@ -2,7 +2,6 @@ package com.rubleuskia.foreignlanguagelearner.ui.translation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,12 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,6 +28,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountSection
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountUiState
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
+import com.rubleuskia.foreignlanguagelearner.ui.common.SwitchRow
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsViewModel
 
 /**
@@ -56,7 +55,7 @@ fun TranslationHelpScreen(
             AccountSection(
                 state = account,
                 actions = actions,
-                onOpenAccount = { navController.navigate(Route.Account) { launchSingleTop = true } },
+                onOpenAccount = { navController.openPage(Route.Account) },
             )
         },
         onEnterManually = onEnterManually,
@@ -101,19 +100,13 @@ fun TranslationHelpContent(
             style = MaterialTheme.typography.bodyMedium,
         )
         if (!account.profile.isGuest) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.enable_cloud_analysis),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = cloudAnalysisEnabled,
-                    onCheckedChange = onToggleCloudAnalysis,
-                    enabled = !account.busy,
-                    modifier = Modifier.testTag("translation-help.cloud-analysis"),
-                )
-            }
+            SwitchRow(
+                label = stringResource(R.string.enable_cloud_analysis),
+                checked = cloudAnalysisEnabled,
+                onToggle = onToggleCloudAnalysis,
+                tag = "translation-help.cloud-analysis",
+                enabled = !account.busy,
+            )
         }
         Secondary(stringResource(R.string.selected_text_and_bounded_context_are_sent_through_our_37da02e1))
         accountSection()

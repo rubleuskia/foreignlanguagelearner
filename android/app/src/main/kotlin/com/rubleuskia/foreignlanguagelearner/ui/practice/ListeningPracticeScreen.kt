@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.learning.ListeningCard
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
@@ -54,7 +55,7 @@ fun ListeningPracticeScreen(navController: NavController, viewModel: ListeningPr
             choose = viewModel::choose,
             retry = viewModel::retry,
             advance = viewModel::advance,
-            close = { navController.popBackStack() },
+            close = { navController.closePage() },
         ),
     )
 }
@@ -161,7 +162,7 @@ private fun PlayRow(state: ListeningUiState, card: ListeningCard, actions: Liste
     }
     state.playback.errorMessage?.let {
         Text(
-            localizedMessage(it) ?: it,
+            localizedMessage(it).orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
             color = AnswerColors.negative,
             modifier = Modifier.padding(top = 8.dp),
@@ -269,4 +270,4 @@ private fun Finished(state: ListeningUiState, actions: ListeningActions) {
     }
 }
 
-private const val OPTION_FILL_ALPHA = 0.12f
+internal const val OPTION_FILL_ALPHA = 0.12f

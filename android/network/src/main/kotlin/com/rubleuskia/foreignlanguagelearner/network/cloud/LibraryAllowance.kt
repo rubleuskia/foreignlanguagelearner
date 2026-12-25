@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.cloud
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.IOException
@@ -54,7 +56,11 @@ enum class LibraryLimit(val code: String?, val userMessage: String) {
     }
 }
 
-class LibraryLimitException(val limit: LibraryLimit) : IOException(limit.userMessage)
+class LibraryLimitException(val limit: LibraryLimit) :
+    IOException(limit.userMessage),
+    LocalizableFailure {
+    override val text = LocalizableMessage(limit.userMessage)
+}
 
 /** Why the backend did not accept a paid purchase; asking again does not help. */
 enum class PurchaseProblem {

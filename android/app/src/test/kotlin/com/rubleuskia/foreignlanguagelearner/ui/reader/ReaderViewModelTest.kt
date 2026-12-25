@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.R
@@ -33,6 +34,7 @@ import com.rubleuskia.foreignlanguagelearner.playback.PlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookMediaLocator
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
+import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelections
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -73,10 +76,12 @@ class ReaderViewModelTest {
     private var isOperator = false
     private lateinit var autoTranslation: BookAutoTranslationCoordinator
     private var profileOpen = true
+    private var placeWrites = 0
     private val player = ReaderFakePlayer()
     private val listening = mutableListOf<String>()
     private val itemID = UUID.randomUUID()
     private var viewModel: ReaderViewModel? = null
+    private val models = mutableListOf<ReaderViewModel>()
 
     @Before
     fun setUp() {
@@ -100,7 +105,10 @@ class ReaderViewModelTest {
             override val repository: LibraryRepository = repository
             override val vocabulary: ReadingVocabularyStore get() = this@ReaderViewModelTest.vocabulary
             override val settings: DeviceSettings = settings
-            override val readingProgress = ReadingProgressStore { database }
+            override val readingProgress = ReadingProgressStore {
+                placeWrites += 1
+                it(database)
+            }
             override val autoTranslation: BookAutoTranslationCoordinator
                 get() = if (profileOpen) this@ReaderViewModelTest.autoTranslation else error("No profile is open")
             override val questions: SentenceQuestionGateway = UnavailableSentenceQuestionGateway
@@ -117,6 +125,10 @@ class ReaderViewModelTest {
     @After
     fun tearDown() {
         viewModel?.onCleared()
+        // The queries of every model end before the main dispatcher goes: Room answers from threads of its own.
+        val jobs = models.map { it.viewModelScope.coroutineContext.job }
+        jobs.forEach { it.cancel() }
+        awaitUntil(dispatcher) { jobs.all { it.isCompleted } }
         settle(dispatcher)
         database.close()
         Dispatchers.resetMain()
@@ -163,11 +175,15 @@ class ReaderViewModelTest {
     }
 
     /** Two synchronized chapters of three sentences each, five seconds apart with pauses between them. */
-    private fun seedTimedChapters(firstPosition: Double = 0.0, firstOffset: Int? = null) {
+    private fun seedTimedChapters(
+        firstPosition: Double = 0.0,
+        firstOffset: Int? = null,
+        cues: List<String> = listOf("Raz.", "Dwa.", "Trzy."),
+    ) {
         val directory = paths.bookDirectory(itemID).apply { mkdirs() }
         File(directory, "text.txt").writeText("Raz. Dwa. Trzy.")
-        val subtitles = "1\n00:00:02,000 --> 00:00:04,000\nRaz.\n\n" +
-            "2\n00:00:05,000 --> 00:00:07,000\nDwa.\n\n3\n00:00:08,000 --> 00:00:09,000\nTrzy.\n"
+        val subtitles = "1\n00:00:02,000 --> 00:00:04,000\n${cues[0]}\n\n" +
+            "2\n00:00:05,000 --> 00:00:07,000\n${cues[1]}\n\n3\n00:00:08,000 --> 00:00:09,000\n${cues[2]}\n"
         val tracks = listOf("t1", "t2").map {
             File(directory, "$it.srt").writeText(subtitles)
             File(directory, "$it.mp3").writeBytes(ByteArray(1))
@@ -231,7 +247,7 @@ class ReaderViewModelTest {
                 return BookPlaybackController(
                     controller,
                     mediaLocator,
-                    RoomPlaybackPositionStore { database },
+                    RoomPlaybackPositionStore { it(database) },
                     CoroutineScope(SupervisorJob() + dispatcher),
                 )
             }
@@ -259,6 +275,7 @@ class ReaderViewModelTest {
             },
         )
         viewModel = model
+        models += model
         settle(dispatcher)
         player.finishSeek()
         settle(dispatcher)
@@ -489,6 +506,32 @@ class ReaderViewModelTest {
         assertEquals(null, sentence?.translation)
     }
 
+    /** LIVE-01: "Ask" showed the blank line between two cues in the middle of the sentence. */
+    @Test
+    fun aQuestionIsAboutTheWholeSentenceOfSeveralCuesWithoutTheirLineBreaks() {
+        seedTimedChapters(
+            cues = listOf("Raz. Mam niebagatelne\nusprawiedliwienie: przyjaciel na", "świecie. Mam", "drugie."),
+        )
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        val text = model.state.value.text!!
+        val phrase = Utf16Range.of(text.text, "na  świecie")!!
+        model.updateSelection(ReaderSelections.selection(text, phrase, "pl"))
+        settle(dispatcher)
+        val selection = model.selection.model.selection!!
+        val sentence = "Mam niebagatelne usprawiedliwienie: przyjaciel na świecie."
+        assertEquals(sentence, selection.sentence?.text)
+        assertEquals("Raz. $sentence Mam drugie.", selection.sentence?.context?.text)
+        model.questions.open(selection)
+        val question = model.questions.state.value!!
+        assertEquals("na świecie", question.selectedText)
+        assertEquals(sentence, question.sentence.text)
+        assertEquals(sentence, question.preview.selectedText)
+        // The clip is both cues, not the one the phrase begins in.
+        assertEquals(2.0..7.0, question.preview.audioRange)
+        assertEquals(2.0..7.0, question.preview.phraseAudioRange)
+    }
+
     @Test
     fun aTextOnlyBookOpensWithoutAPlayerAndRestoresTheOffset() {
         seedTextOnly()
@@ -499,6 +542,21 @@ class ReaderViewModelTest {
         assertEquals(3, state.initialReadingOffset)
         assertEquals("Tylko tekst.", state.text?.text)
         assertEquals(null, state.playback.activeTrackID)
+    }
+
+    /** R4-PAR-02: the profile closes right after its screens are cleared and waits only for the writes that reached it. */
+    @Test
+    fun aClearedReaderHandsItsPlaceOverAtOnce() {
+        seedTextOnly()
+        val model = open()
+        awaitUntil(dispatcher) { model.state.value.text != null }
+        model.onReadingOffsetChanged(5)
+        assertEquals(0, placeWrites)
+
+        model.onCleared()
+
+        assertEquals(1, placeWrites)
+        awaitUntil(dispatcher) { runBlocking { database.learningItems().get(itemID) }?.readingCharacterOffset == 5 }
     }
 
     /** The audio stands in a pause after the second sentence: the chapter opens there and follows. */
@@ -571,7 +629,7 @@ class ReaderViewModelTest {
         assertEquals(1, model.state.value.initialReadingOffset)
         model.followAudio()
         awaitUntil(dispatcher) { savedOffset("t1") == null }
-        assertTrue(model.state.value.following)
+        awaitUntil(dispatcher) { model.state.value.following }
         assertEquals(model.state.value.audioOffset, model.state.value.initialReadingOffset)
     }
 

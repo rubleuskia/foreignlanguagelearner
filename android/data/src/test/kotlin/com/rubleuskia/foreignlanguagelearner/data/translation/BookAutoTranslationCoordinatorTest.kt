@@ -283,4 +283,25 @@ class BookAutoTranslationCoordinatorTest {
         advanceUntilIdle()
         assertEquals(1, restored.state.value.layoutRevision)
     }
+
+    /** LIVE-01: the model gets the sentence as it is read, not as the subtitles wrap it. */
+    @Test fun aSentenceOfTwoCuesIsAskedForWithoutTheirLineBreaks() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        val document = TranscriptDocument(
+            listOf(
+                TranscriptSegment(0.0, 5.0, "Mój najlepszy\nprzyjaciel na"),
+                TranscriptSegment(5.0, 9.0, "świecie."),
+            ),
+        )
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(Utf16Range(0, document.text.length), document, item, "book")
+        advanceUntilIdle()
+        val request = gateway.requests.single()
+        assertEquals("Mój najlepszy przyjaciel na świecie.", request.selectedText)
+        assertEquals(request.selectedText, request.contextFragment)
+        assertEquals(Utf16Range(0, document.text.length), coordinator.state.value.translations.single().range)
+    }
 }

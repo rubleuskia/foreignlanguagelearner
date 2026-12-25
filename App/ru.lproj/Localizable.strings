@@ -320,6 +320,7 @@
 "Synchronization included. Tracks marked for review may need timing corrections." = "Синхронизация включена. У дорожек с отметкой проверки может потребоваться исправление таймингов.";
 "No synchronization. You can read and listen independently, and add synchronization later." = "Синхронизации нет. Можно читать и слушать отдельно, а синхронизацию добавить позже.";
 "Add later" = "Добавить позже";
+"Already in the book" = "Уже есть в книге";
 "Audio tracks" = "Аудиодорожки";
 "Text" = "Текст";
 "Play" = "Воспроизвести";
@@ -951,7 +952,9 @@
 "Keep with guest" = "Оставить гостю";
 "Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest." = "Книги, словарь, прогресс и статистику, созданные без входа, можно один раз перенести в %@. После переноса гость начнёт с нуля. Если оставить, данные останутся у гостя.";
 "This account already has data on this device. Guest data was not moved." = "У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.";
-"Wait for catalog downloads to finish before changing the account." = "Дождитесь окончания загрузок из каталога, прежде чем менять аккаунт.";
+"The library is still in use. Guest data was not moved. Please try again." = "Библиотека ещё занята. Гостевые данные не перенесены. Попробуйте ещё раз.";
+"The account is deleted. Its data on this device will be removed the next time the app starts." = "Аккаунт удалён. Его данные на этом устройстве удалятся при следующем запуске приложения.";
+"Wait for the files to finish loading before changing the account." = "Дождитесь окончания загрузки файлов, прежде чем менять аккаунт.";
 "Could not open the library" = "Не удалось открыть библиотеку";
 "Switching account…" = "Переключаем аккаунт…";
 
@@ -1111,6 +1114,7 @@
 "100 contextual translations, explanations and questions, for all time." = "100 переводов с контекстом, объяснений и вопросов за всё время.";
 "Contextual translations" = "Переводы с контекстом";
 "Contextual translations this month" = "Переводы с контекстом в этом месяце";
+"Loading…" = "Загрузка…";
 "Free limits used" = "Использовано бесплатно";
 "The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.";
 "Another book is being synchronized. Start this one when it is finished." = "Сейчас синхронизируется другая книга. Запустите эту, когда она будет готова.";
@@ -1169,6 +1173,10 @@
 "No network connection. Check the connection and try again." = "Нет подключения к сети. Проверьте соединение и попробуйте снова.";
 "The request timed out. Try again." = "Время ожидания ответа истекло. Попробуйте снова.";
 "The request was cancelled." = "Запрос отменён.";
+"The file could not be saved. Check the free space on the device and try again." = "Не удалось сохранить файл. Проверьте свободное место на устройстве и попробуйте снова.";
+"The file could not be read. Choose it again." = "Не удалось прочитать файл. Выберите его ещё раз.";
+"The recording could not be played. Add its file again or download the book again." = "Не удалось воспроизвести запись. Добавьте её файл ещё раз или скачайте книгу заново.";
+"Something went wrong. Please try again. (%@)" = "Что-то пошло не так. Попробуйте ещё раз. (%@)";
 "Library unavailable. Please try again." = "Библиотека недоступна. Повторите попытку.";
 "Could not access the account session in the device's secure storage." = "Не удалось получить доступ к сессии аккаунта в защищённом хранилище устройства.";
 "Invalid catalog cursor." = "Недопустимый курсор каталога.";

@@ -59,6 +59,7 @@
     <string name="all_genres">Все жанры</string>
     <string name="all_materials">Все материалы</string>
     <string name="already_in_library">Уже в библиотеке</string>
+    <string name="already_in_the_book">Уже есть в книге</string>
     <string name="already_studied">Уже изучено</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">Незавершённую тренировку из копии нельзя продолжить: её фраз нет или они на разных языках. Восстановленные уровни изучения сохранены.</string>
     <string name="an_older_unfinished_round_could_not_be_resumed_because_its">Прежнюю незавершённую тренировку нельзя продолжить: её фраз нет или они на разных языках. Сохранённые уровни изучения не изменились.</string>
@@ -461,7 +462,7 @@
     <string name="importing">Импорт…</string>
     <string name="in">через %1$s</string>
     <string name="in_dictionary">В словаре</string>
-    <string name="in_progress">В процессе</string>
+    <string name="in_progress_">В процессе</string>
     <string name="in_progress_level_d">В процессе · Уровень %1$d</string>
     <string name="in_simple_words">Простыми словами</string>
     <string name="includes_unfinished_training">Содержит незавершённую тренировку.</string>
@@ -545,6 +546,7 @@
     <string name="listened">Прослушано</string>
     <string name="listening_practice">Аудирование</string>
     <string name="listening_practice_complete">Аудирование завершено</string>
+    <string name="loading">Загрузка…</string>
     <string name="loading_artifacts">Получение файлов</string>
     <string name="loading_catalog">Загрузка каталога…</string>
     <string name="loading_exams">Загрузка экзаменов…</string>
@@ -864,7 +866,7 @@
     <string name="seconds_4b2069b4">%1$s с</string>
     <string name="seconds_5fb1db52">Секунды</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Выберите более короткую фразу или уменьшите контекст.</string>
-    <string name="selected">Выделено: %1$s</string>
+    <string name="selected_">Выделено: %1$s</string>
     <string name="selected_file_exceeds_its_size_limit">Выбранный файл слишком большой.</string>
     <string name="selected_size">Выбранный размер</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI.</string>
@@ -911,6 +913,7 @@
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Замедлите озвучку, пока учитесь, или ускорьте её потом.</string>
     <string name="smaller_text">Уменьшить шрифт</string>
     <string name="something_else">Другое</string>
+    <string name="something_went_wrong_please_try_again">Что-то пошло не так. Попробуйте ещё раз. (%1$s)</string>
     <string name="source">Источник</string>
     <string name="source_and_license">Источник и лицензия</string>
     <string name="source_context">Контекст книги</string>
@@ -982,6 +985,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">Кнопка Aa вверху: увеличьте или уменьшите текст, смените раскладку и включите автоматический перевод.</string>
     <string name="the_account_changed_refresh_and_try_again">Аккаунт сменился. Обновите и попробуйте ещё раз.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Аккаунт изменился. Обновите каталог экзаменов.</string>
+    <string name="the_account_is_deleted_its_data_on_this_device_will_be">Аккаунт удалён. Его данные на этом устройстве удалятся при следующем запуске приложения.</string>
     <string name="the_account_is_deleted_to_also_stop_using_your_apple">Аккаунт удалён. Чтобы отвязать от приложения и свой аккаунт Apple, откройте «Настройки» iOS → ваше имя → «Вход с Apple», выберите это приложение и нажмите «Прекратить использование».</string>
     <string name="the_account_was_not_deleted_please_try_again">Аккаунт не удалён. Попробуйте ещё раз.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Не удалось сохранить анализ. Предыдущий результат не изменился.</string>
@@ -999,10 +1003,13 @@
     <string name="the_dictionary_file_could_not_be_read">Не удалось прочитать файл словаря.</string>
     <string name="the_downloaded_book_is_damaged_try_again">Скачанная книга повреждена. Повторите попытку.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">Каталог экзаменов в неподдерживаемом формате.</string>
+    <string name="the_file_could_not_be_read_choose_it_again">Не удалось прочитать файл. Выберите его ещё раз.</string>
+    <string name="the_file_could_not_be_saved_check_the_free_space_on_the">Не удалось сохранить файл. Проверьте свободное место на устройстве и попробуйте снова.</string>
     <string name="the_file_is_damaged_download_the_book_again">Файл повреждён. Скачайте книгу ещё раз.</string>
     <string name="the_file_is_not_a_zip_archive">Файл не является ZIP-архивом.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Не удалось прочитать или сохранить файлы. Проверьте свободное место на устройстве и выберите файлы ещё раз.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">После отметки текста прочитанным язык книги менять нельзя.</string>
+    <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">Библиотека ещё занята. Гостевые данные не перенесены. Попробуйте ещё раз.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">Отмечены дни чтения, прослушивания или практики фраз.</string>
     <string name="the_media_has_no_valid_duration">У медиафайла неверная длительность.</string>
     <string name="the_message_is_too_long_d_of_d_characters">Сообщение слишком длинное: %1$d из %2$d символов.</string>
@@ -1018,6 +1025,7 @@
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Покупка оплачена, но ещё не подтверждена. Повторно деньги не спишутся: проверьте ещё раз через минуту.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Покупка ждёт одобрения. Premium включится, когда её одобрят.</string>
     <string name="the_reader_dictionary_practice_and_on_device_translation">Чтение, словарь, повторение и перевод на устройстве не ограничены.</string>
+    <string name="the_recording_could_not_be_played_add_its_file_again_or">Не удалось воспроизвести запись. Добавьте её файл ещё раз или скачайте книгу заново.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">В отчёт попадут книга и глава, эта позиция, соседние реплики и тайминги слов, скорость воспроизведения, версии приложения и устройства.</string>
     <string name="the_report_was_not_sent_d_please_try_again">Отчёт не отправлен (%1$d). Попробуйте ещё раз.</string>
     <string name="the_request_changed_refresh_its_status">Задача изменилась. Обновите её статус.</string>
@@ -1168,7 +1176,7 @@
     <string name="used_to_translate_saved_phrases_into_russian">Используется для перевода сохранённых фраз на русский.</string>
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">Текст UTF-8. Читайте и сохраняйте фразы сейчас; аудио добавьте позже.</string>
     <string name="vertical_scrolling">Вертикальная прокрутка</string>
-    <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Дождитесь окончания загрузок из каталога, прежде чем менять аккаунт.</string>
+    <string name="wait_for_the_files_to_finish_loading_before_changing_the">Дождитесь окончания загрузки файлов, прежде чем менять аккаунт.</string>
     <string name="waiting_for_an_answer">Ждёт ответа</string>
     <string name="waiting_in_queue">В очереди</string>
     <string name="waiting_in_queue_d">В очереди: №%1$d</string>

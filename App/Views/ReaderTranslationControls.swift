@@ -14,15 +14,27 @@ struct ReaderDisplayMenu: View {
     @AppStorage(ParallelTextSettings.audioFirstKey) private var audioFirst = true
     @AppStorage(ParallelTextSettings.prefetchKey) private var prefetch = false
 
-    private var pagesLayout: Bool { layout == ReaderTextLayout.pages.rawValue }
+    private struct Shown: Equatable {
+        let scale: Double
+        let highlights: Bool
+        let layout: String
+        /// nil where there is no parallel text.
+        let parallelText: ParallelTextMode?
+        let readerWidth: CGFloat
+        let onlyNewWords: Bool
+        let audioFirst: Bool
+        let prefetch: Bool
+        var pagesLayout: Bool { layout == ReaderTextLayout.pages.rawValue }
+    }
 
     var body: some View {
-        Menu {
+        StableMenu(shown: Shown(scale: scale, highlights: highlights, layout: layout, parallelText: translation?.mode,
+                                readerWidth: readerWidth, onlyNewWords: onlyNewWords, audioFirst: audioFirst, prefetch: prefetch)) { shown in
             Section("Text size") {
                 Button("Smaller text", systemImage: "textformat.size.smaller") { scale = max(0.75, scale - 0.125) }
-                    .disabled(scale <= 0.75)
+                    .disabled(shown.scale <= 0.75)
                 Button("Larger text", systemImage: "textformat.size.larger") { scale = min(1.75, scale + 0.125) }
-                    .disabled(scale >= 1.75)
+                    .disabled(shown.scale >= 1.75)
                 Button("Default text size", systemImage: "textformat") { scale = 1 }
             }
             if let translation {
@@ -42,16 +54,16 @@ struct ReaderDisplayMenu: View {
                         .accessibilityIdentifier("reader.new-words")
                 }
                 Section {
-                    Picker("Parallel text", selection: Binding(get: { translation.mode }, set: { translation.setMode($0) })) {
+                    Picker("Parallel text", selection: Binding(get: { shown.parallelText ?? translation.mode }, set: { translation.setMode($0) })) {
                         ForEach(ParallelTextMode.allCases, id: \.self) { mode in
                             Label(AppLanguage.text(mode.title), systemImage: mode.systemImage)
                                 .tag(mode)
-                                .selectionDisabled(mode.effective(forWidth: readerWidth) != mode)
+                                .selectionDisabled(mode.effective(forWidth: shown.readerWidth) != mode)
                                 .accessibilityIdentifier("reader.parallel-text.\(mode.rawValue)")
                         }
                     }
                     .pickerStyle(.inline)
-                    .disabled(!pagesLayout)
+                    .disabled(!shown.pagesLayout)
                 } header: {
                     Text("Parallel text")
                 }
@@ -68,9 +80,9 @@ struct ReaderDisplayMenu: View {
                     }
                     .accessibilityIdentifier("reader.parallel-text.prefetch")
                 }
-                .disabled(!pagesLayout)
+                .disabled(!shown.pagesLayout)
             }
-        } label: {
+        } title: {
             Text(verbatim: "Aa").font(Theme.serif(.title3, weight: .medium))
                 .frame(minWidth: 44, minHeight: 44)
         }

@@ -28,24 +28,19 @@ struct YouTubeReaderView: View {
         let layout = beside ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         layout {
             VStack(spacing: 0) {
+                let height = beside ? videoWidth * 9 / 16 : 220
                 YouTubePlayerView(videoID: videoID, start: item.lastPosition, playback: playback)
-                    .frame(height: beside ? videoWidth * 9 / 16 : 220)
+                    .frame(minHeight: beside ? (playback.isUnreachable ? 0 : min(height, 120)) : height, maxHeight: height)
                     .accessibilityIdentifier("youtube.player")
-                if let error = playback.error { Text(AppLanguage.text(error)).font(.caption).foregroundStyle(.red).padding() }
-                if playback.isUnreachable {
-                    VStack(spacing: 8) {
-                        WholeWords(AppLanguage.text("The video needs an internet connection. The subtitles can be read without it."))
-                            .font(.caption).foregroundStyle(Theme.textSecondary)
-                        Button { playback.retry() } label: { WholeWords(AppLanguage.text("Retry")) }
-                            .nativeSecondaryAction()
-                            .accessibilityIdentifier("youtube.retry")
+                if beside {
+                    // On its side the phone is low: the message takes the height it needs and the video the rest, which is
+                    // never less than a small picture while there is a video to play.
+                    ViewThatFits(in: .vertical) {
+                        message
+                        ScrollView { message }
                     }
-                    .padding(.horizontal).padding(.vertical, 8)
-                }
-                if playback.autoplayBlocked {
-                    Text("Tap Play in the video to continue from your saved position.")
-                        .font(.caption).foregroundStyle(.secondary).padding()
-                }
+                    .layoutPriority(1)
+                } else { message }
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { videoWidth = $0 }
@@ -87,6 +82,28 @@ struct YouTubeReaderView: View {
             following = true
         }
         .onDisappear { save(); playback.pause() }
+    }
+
+    /// Why the video does not play, and what to do about it.
+    private var message: some View {
+        VStack(spacing: 0) {
+            if let error = playback.error { Text(AppLanguage.text(error)).font(.caption).foregroundStyle(.red).padding() }
+            if playback.isUnreachable {
+                VStack(spacing: 8) {
+                    WholeWords(AppLanguage.text("The video needs an internet connection. The subtitles can be read without it."))
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { playback.retry() } label: { WholeWords(AppLanguage.text("Retry")) }
+                        .nativeSecondaryAction()
+                        .accessibilityIdentifier("youtube.retry")
+                }
+                .padding(.horizontal).padding(.vertical, 8)
+            }
+            if playback.autoplayBlocked {
+                Text("Tap Play in the video to continue from your saved position.")
+                    .font(.caption).foregroundStyle(.secondary).padding()
+            }
+        }
     }
 
     private func preview(for value: ReaderTextSelection) -> SelectionTranslationPreview? {

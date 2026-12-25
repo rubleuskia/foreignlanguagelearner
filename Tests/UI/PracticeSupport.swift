@@ -12,6 +12,7 @@ extension XCUIApplication {
             switches["learn.ignore-cooldown"].coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         }
         if !start.isHittable { swipeUp() }
+        start.waitUntilStill()
         start.tap()
         waitForSettledCard()
     }

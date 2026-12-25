@@ -57,8 +57,11 @@ import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
 import com.rubleuskia.foreignlanguagelearner.reader.VerticalTranscript
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionExplanationSheet
 
 /**
@@ -74,7 +77,7 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
     val selection = viewModel.selection.model
     val current = content
     val player = shownPlayer
-    val openTranslationHelp = { navController.navigate(Route.TranslationHelp) }
+    val openTranslationHelp = { navController.openPage(Route.TranslationHelp) }
     Column(Modifier.fillMaxSize().testTag("youtube.reader")) {
         TopAppBar(
             title = {
@@ -90,7 +93,7 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
             // The shell's scaffold already applies the window insets around the NavHost.
             windowInsets = WindowInsets(0),
             navigationIcon = {
-                IconButton(onClick = { navController.popBackStack() }, modifier = Modifier.testTag("nav.back")) {
+                IconButton(onClick = { navController.closePage() }, modifier = Modifier.testTag("nav.back")) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
             },
@@ -204,6 +207,7 @@ private fun ReaderText(
         selection.toast?.let { toast ->
             ReaderDictionaryToast(
                 toast = toast,
+                failure = localizedMessage(toast.failure),
                 onUndo = viewModel.selection::undo,
                 onLearnHow = {
                     viewModel.selection.dismissToast()
@@ -219,7 +223,6 @@ private fun ReaderText(
                 quickTranslation = dock.quickTranslation,
                 inDictionary = dock.inDictionary,
                 canAdd = dock.canAdd,
-                canExplain = dock.canExplain,
                 audio = null as DockAudioState?,
                 onAdd = viewModel.selection::add,
                 onExplain = viewModel.selection::explain,

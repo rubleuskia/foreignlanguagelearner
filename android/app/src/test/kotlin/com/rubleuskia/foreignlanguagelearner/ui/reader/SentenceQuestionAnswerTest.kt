@@ -68,6 +68,16 @@ class SentenceQuestionAnswerTest {
         assertEquals(listOf("help"), events)
     }
 
+    /** A guest with cloud analysis on: signing in helps, another attempt does not. */
+    @Test
+    fun aGuestIsLedToTheHelp() {
+        val error = ContextAnalysisError.UNAUTHORIZED
+        show(failed.copy(failureMessage = error.userMessage, failureCode = error))
+        compose.onNodeWithTag("ask.retry").assertDoesNotExist()
+        compose.onNodeWithTag("ask.translation-settings").performClick()
+        assertEquals(listOf("help"), events)
+    }
+
     @Test
     fun anyOtherFailureOffersRetry() {
         val error = ContextAnalysisError.NETWORK_UNAVAILABLE

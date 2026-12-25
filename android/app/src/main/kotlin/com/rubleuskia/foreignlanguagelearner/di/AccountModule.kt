@@ -11,6 +11,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.CatalogActivity
 import com.rubleuskia.foreignlanguagelearner.ui.account.CognitoAccountGateway
 import com.rubleuskia.foreignlanguagelearner.ui.account.HiltProfileScopes
 import com.rubleuskia.foreignlanguagelearner.ui.account.ProfileScopes
+import com.rubleuskia.foreignlanguagelearner.ui.account.ProfileScreens
+import com.rubleuskia.foreignlanguagelearner.ui.account.ShownProfileScreens
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -41,12 +43,16 @@ object AccountModule {
     fun accountPresence(profiles: ProfileScopeManager): AccountPresence =
         AccountPresence { profiles.active.value?.profile?.isGuest == false }
 
-    /** The active profile's `CatalogModel.busy`; no profile open means nothing is downloading. */
+    /**
+     * A book on its way into the active profile from the catalog or the built-in library, or files on their way from it
+     * to the synchronization; no profile, no work.
+     */
     @Provides
     @Singleton
     fun catalogActivity(profiles: ProfileScopeManager): CatalogActivity = CatalogActivity {
         profiles.active.value
-            ?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java).catalog().busy.value }
+            ?.let { EntryPoints.get(it.component, CatalogEntryPoint::class.java) }
+            ?.let { it.catalog().busy || it.builtinDownloads().busy || it.cloudAlignment().busy }
             ?: false
     }
 
@@ -56,6 +62,7 @@ object AccountModule {
     fun accountModel(
         gateway: AccountGateway,
         profiles: ProfileScopes,
+        screens: ProfileScreens,
         transfer: GuestTransfer,
         storage: ProfileStorage,
         settings: DeviceSettings,
@@ -63,6 +70,7 @@ object AccountModule {
     ): AccountModel = AccountModel(
         gateway,
         profiles,
+        screens,
         transfer,
         storage,
         settings,
@@ -91,4 +99,7 @@ abstract class AccountBindings {
 
     @Binds
     abstract fun profileScopes(scopes: HiltProfileScopes): ProfileScopes
+
+    @Binds
+    abstract fun profileScreens(screens: ShownProfileScreens): ProfileScreens
 }

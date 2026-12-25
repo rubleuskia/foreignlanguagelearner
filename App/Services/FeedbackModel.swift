@@ -53,7 +53,7 @@ final class FeedbackModel {
             list = answer
         }
         catch where error.isCancellation { }
-        catch { message = AppLanguage.text(error.localizedDescription) }
+        catch { message = error.interfaceText }
     }
 
     func send() async {
@@ -73,7 +73,7 @@ final class FeedbackModel {
             await load()
             message = FeedbackError.limitReached.localizedDescription
         } catch where error.isCancellation { }
-        catch { message = AppLanguage.text(error.localizedDescription) }
+        catch { message = error.interfaceText }
     }
 }
 

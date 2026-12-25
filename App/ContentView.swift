@@ -5,6 +5,7 @@ import Translation
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @Environment(\.modelContext) private var context
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
@@ -27,7 +28,9 @@ struct ContentView: View {
             NavigationStack { ActivityDashboardView() }
                 .tabItem { Label("Activity", systemImage: "chart.bar.xaxis") }
         }
-        .modifier(MainTabStyle())
+        // No sidebar on the iPad: its width is fixed and broke the names of the tabs by letters at large text sizes, and its
+        // button took the room of "Активность" in the bar.
+        .tabViewStyle(.tabBarOnly)
         .task(id: scenePhase) {
             guard scenePhase == .active else { CatalogModel.shared.suspendAutomaticDownloads(); return }
             repeat {
@@ -40,22 +43,22 @@ struct ContentView: View {
             do {
                 let entries = try context.fetch(FetchDescriptor<DictionaryEntry>())
                 try LearningCooldown.backfill(entries, save: { try context.save() })
-            } catch { errorMessage = error.localizedDescription }
+            } catch { errorMessage = error.interfaceText }
             #if DEBUG
             seedLearningUXFixtureIfNeeded()
             do { try ActivityUIFixture.seed(context: context) }
-            catch { errorMessage = error.localizedDescription }
+            catch { errorMessage = error.interfaceText }
             do { try ProgressiveBookUIFixture.seed(context: context) }
-            catch { errorMessage = error.localizedDescription }
+            catch { errorMessage = error.interfaceText }
             do { try ReadingVocabularyUIFixture.seed(context: context) }
-            catch { errorMessage = error.localizedDescription }
+            catch { errorMessage = error.interfaceText }
             #endif
             await translationCoordinator.recover(context: context)
             do {
                 try LibraryRecoveryService.recover(context: context)
                 await vocabulary.start(context: context)
             }
-            catch { errorMessage = error.localizedDescription }
+            catch { errorMessage = error.interfaceText }
         }
         .task(id: vocabularyIndexIdentity) {
             await vocabulary.refreshLibrary(items)
@@ -107,7 +110,7 @@ struct ContentView: View {
                 if items.isEmpty {
                     emptyLibrary
                 } else {
-                    BookLibraryShelf(items: items, recent: continueReadingItem,
+                    BookLibraryShelf(items: items, recent: LearningItem.continueReading(in: items),
                                      resume: { featuredReader = $0 }, delete: deleteItems)
                 }
             }
@@ -115,42 +118,48 @@ struct ContentView: View {
             .safeAreaInset(edge: .top) { ReadingVocabularyStatus() }
             .interfaceTitle("Library")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 0) {
-                        NavigationLink { BuiltinLibraryView() } label: {
-                            ToolbarIcon("Built-in library", systemImage: "books.vertical.fill")
-                        }
-                        .accessibilityIdentifier("library.builtin")
-                        LibraryBackupMenu()
-                        NavigationLink {
-                            ContextualTranslationSettingsView()
-                        } label: {
-                            ToolbarIcon("Settings", systemImage: "gearshape")
-                        }
-                        .accessibilityIdentifier("library.settings")
-
-                        Menu {
-                            Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
-                                .accessibilityIdentifier("library.cloud-alignment")
-                            Button("Add book", systemImage: "book") { showingBookImport = true }
-                        } label: { ToolbarIcon("Add material", systemImage: "plus") }
-                            .accessibilityIdentifier("library.add-menu")
+                // The tabs of the iPad stand in the middle of this row. All four buttons at its end reached under them, or
+                // left no room for the last tab, so there they are shared between the ends.
+                if tabsShareTheBar {
+                    ToolbarItem(placement: .topBarLeading) { HStack(spacing: 0) { openBuiltinLibrary; LibraryBackupMenu() } }
+                    ToolbarItem(placement: .topBarTrailing) { HStack(spacing: 0) { openSettings; addMenu } }
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        HStack(spacing: 0) { openBuiltinLibrary; LibraryBackupMenu(); openSettings; addMenu }
                     }
                 }
             }
             .navigationDestination(item: $featuredReader) { BookReadingView(item: $0) }
             .navigationDestination(isPresented: $showingFreeLibrary) { BuiltinLibraryView(featuredBookID: GuidedTour.bookID) }
-            .sheet(isPresented: $showingBookImport) { BookImportView() }
-            .sheet(isPresented: $showingCloudAlignment) { CloudAlignmentView() }
+            .sheet(isPresented: $showingBookImport) {
+                BookImportView().environment(\.openImportedBook) { showingBookImport = false; featuredReader = $0 }
+            }
+            .sheet(isPresented: $showingCloudAlignment) {
+                CloudAlignmentView().environment(\.openImportedBook) { showingCloudAlignment = false; featuredReader = $0 }
+            }
         }
     }
 
-    /// The unfinished book opened last; if none was opened yet, the newest one with a place to continue from.
-    private var continueReadingItem: LearningItem? {
-        let unfinished = items.filter { !$0.isBookCompleted }
-        return unfinished.filter { $0.lastPlayedAt != nil }
-            .max { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) }
-            ?? unfinished.first { $0.lastPosition > 0 || $0.lastTrackID != nil || $0.readingCharacterOffset > 0 }
+    /// A narrow window of an iPad has its tabs at the bottom, like the iPhone.
+    private var tabsShareTheBar: Bool { UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular }
+
+    private var openBuiltinLibrary: some View {
+        NavigationLink { BuiltinLibraryView() } label: { ToolbarIcon("Built-in library", systemImage: "books.vertical.fill") }
+            .accessibilityIdentifier("library.builtin")
+    }
+
+    private var openSettings: some View {
+        NavigationLink { ContextualTranslationSettingsView() } label: { ToolbarIcon("Settings", systemImage: "gearshape") }
+            .accessibilityIdentifier("library.settings")
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
+                .accessibilityIdentifier("library.cloud-alignment")
+            Button("Add book", systemImage: "book") { showingBookImport = true }
+        } label: { ToolbarIcon("Add material", systemImage: "plus") }
+            .accessibilityIdentifier("library.add-menu")
     }
 
     private var vocabularyIndexIdentity: String {
@@ -175,7 +184,7 @@ struct ContentView: View {
         } catch {
             context.rollback()
             fileTransactions.forEach { LibraryFileTransactionService.rollback($0) }
-            errorMessage = error.localizedDescription
+            errorMessage = error.interfaceText
         }
     }
 
@@ -207,6 +216,13 @@ struct ContentView: View {
             practice.contextTranslationText = "dzień — dzień — день\n\ndobry — dobry — добрый"
             practice.contextSelectedTranslationText = "здравствуйте"
         }
+        if LaunchArguments.contains("--long-context-fixture") {
+            let before = "W słoneczny poranek stary listonosz szedł powoli przez cały park i długo patrzył na wysokie drzewa."
+            let sentence = "Przy bramie spotkał sąsiadkę, zdjął czapkę, powiedział jej dzień dobry"
+                + " i zapytał, czy nie wie, gdzie mieszka nowy nauczyciel muzyki, bo ma dla niego duży list z Krakowa."
+            practice.contextText = "\(before) \(sentence)"
+            practice.contextSelectionLocation = ("\(before) \(sentence)" as NSString).range(of: practice.text).location
+        }
         practice.translationOrigin = .manual
         practice.translationStatus = .ready
         let learnt = DictionaryEntry(text: "do widzenia", item: item, segmentIndex: nil)
@@ -235,15 +251,4 @@ struct ContentView: View {
         try? context.save()
     }
     #endif
-}
-
-/// The iPad sidebar has a fixed width and broke the names of the tabs by letters at accessibility text sizes, so there the
-/// tabs stay in the bar.
-private struct MainTabStyle: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    func body(content: Content) -> some View {
-        if UIDevice.current.userInterfaceIdiom == .pad, typeSize.isAccessibilitySize { content.tabViewStyle(.tabBarOnly) }
-        else { content.tabViewStyle(.sidebarAdaptable) }
-    }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Amazon.Runtime;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
@@ -200,6 +201,23 @@ internal sealed record ModelFailedLog
     [JsonPropertyName("event")] public string Event { get; init; } = "model_failed";
     [JsonPropertyName("state")] public required OperatorRequestState State { get; init; }
     [JsonPropertyName("request_id")] public required string RequestId { get; init; }
+}
+
+/// <summary>An unexpected failure of an API route: the kinds of the exceptions and the codes AWS gave, never their messages, which may
+/// quote the request.</summary>
+internal sealed record ApiErrorLog
+{
+    [JsonPropertyName("event")] public required string Event { get; init; }
+    [JsonPropertyName("route")] public required string? Route { get; init; }
+    [JsonPropertyName("errors")] public required IReadOnlyList<string> Errors { get; init; }
+
+    public static ApiErrorLog Of(string name, string? route, Exception error)
+    {
+        List<string> errors = [];
+        for (var current = error; current is not null && errors.Count < 5; current = current.InnerException)
+            errors.Add(current is AmazonServiceException { ErrorCode: { Length: > 0 } code } ? $"{current.GetType().Name}:{code}" : current.GetType().Name);
+        return new ApiErrorLog { Event = name, Route = route, Errors = errors };
+    }
 }
 
 #endregion

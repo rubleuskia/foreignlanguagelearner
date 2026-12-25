@@ -11,11 +11,14 @@ import com.rubleuskia.foreignlanguagelearner.core.dictionary.TranslationStatus
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningLevel
 import com.rubleuskia.foreignlanguagelearner.core.learning.ListeningMisses
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.SourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.ProfileDatabase
 import com.rubleuskia.foreignlanguagelearner.data.db.toEntity
+import com.rubleuskia.foreignlanguagelearner.data.di.launchToTheEnd
 import com.rubleuskia.foreignlanguagelearner.data.settings.PreferenceSnapshot
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +36,11 @@ import java.time.Instant
 import java.util.UUID
 
 /** A dictionary write that could not be applied; `error` is the `core` code the screens localise. */
-class DictionaryStoreException(val error: ContextAnalysisError) : Exception(error.userMessage)
+class DictionaryStoreException(val error: ContextAnalysisError) :
+    Exception(error.userMessage),
+    LocalizableFailure {
+    override val text = LocalizableMessage(error.userMessage)
+}
 
 /** The rows hidden by the "Deleted “…” · Undo" toast until it commits (`DictionaryDeletion` on iOS). */
 data class PendingDeletion(val id: UUID = UUID.randomUUID(), val ids: Set<UUID>, val title: String)
@@ -150,9 +157,9 @@ class DictionaryStore(
     /** Deletes the pending entries now (the screen leaves, the profile closes). */
     suspend fun commitPendingDeletion() = deletionLock.withLock { deletion.value?.let { commit(it) } }
 
-    /** [commitPendingDeletion] from a scope that is closing, such as a view model's `onCleared`. */
+    /** [commitPendingDeletion] from a scope that is closing, such as a view model's `onCleared`; a closing profile waits. */
     fun commitPendingDeletionLater() {
-        if (deletion.value != null) scope.launch { commitPendingDeletion() }
+        if (deletion.value != null) scope.launchToTheEnd { commitPendingDeletion() }
     }
 
     private suspend fun commit(pending: PendingDeletion) {

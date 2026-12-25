@@ -7,6 +7,7 @@ import Foundation
 ///
 /// - `--book-limit-fixture`: all free own books are used, Premium is not on sale.
 /// - `--premium-fixture`: the same, but Premium can be bought from a stub App Store.
+/// - `--slow-premium-fixture`: with one of the others, the backend answers after five seconds, as after a pause.
 /// - `--premium-storekit-fixture`: Apple's local StoreKit testing (scheme "Premium StoreKit") with the stub backend.
 final class PremiumUIFixture: @unchecked Sendable {
     static let shared = PremiumUIFixture()
@@ -28,7 +29,10 @@ final class PremiumUIFixture: @unchecked Sendable {
     }
 
     var backend: PremiumBackend {
-        PremiumBackend(signedIn: { true }, allowance: { self.allowance }, activate: { signed in
+        PremiumBackend(signedIn: { true }, allowance: {
+            if Self.has("--slow-premium-fixture") { try await Task.sleep(for: .seconds(5)) }
+            return self.allowance
+        }, activate: { signed in
             let expires = Self.expiry(signed) ?? .now.addingTimeInterval(30 * 86_400)
             self.lock.withLock { self.expires = expires }
             return self.allowance

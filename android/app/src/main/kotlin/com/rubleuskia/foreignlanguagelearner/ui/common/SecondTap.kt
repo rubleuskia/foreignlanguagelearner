@@ -1,4 +1,4 @@
-package com.rubleuskia.foreignlanguagelearner.ui.practice
+package com.rubleuskia.foreignlanguagelearner.ui.common
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.runtime.Composable
@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
  * down when it changed. Counted in frames the user could see, whatever the animation scale.
  */
 @Composable
-internal fun Modifier.ignoringTheSecondTap(shown: Any): Modifier {
+internal fun Modifier.ignoringTheSecondTap(shown: Any?): Modifier {
     val window = LocalViewConfiguration.current.doubleTapTimeoutMillis
     var settled by remember(shown) { mutableStateOf(false) }
     LaunchedEffect(shown) {

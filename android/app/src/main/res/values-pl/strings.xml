@@ -59,6 +59,7 @@
     <string name="all_genres">Wszystkie gatunki</string>
     <string name="all_materials">Wszystkie materiały</string>
     <string name="already_in_library">Już w bibliotece</string>
+    <string name="already_in_the_book">Jest już w książce</string>
     <string name="already_studied">Już przerobione</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">Nie można wznowić niedokończonego treningu z kopii: brakuje jego fraz lub są w różnych językach. Przywrócone poziomy nauki zostały zachowane.</string>
     <string name="an_older_unfinished_round_could_not_be_resumed_because_its">Nie można wznowić starszego niedokończonego treningu: brakuje jego fraz lub są w różnych językach. Zapisane poziomy nauki się nie zmieniły.</string>
@@ -461,7 +462,7 @@
     <string name="importing">Importowanie…</string>
     <string name="in">za %1$s</string>
     <string name="in_dictionary">W słowniku</string>
-    <string name="in_progress">W toku</string>
+    <string name="in_progress_">W toku</string>
     <string name="in_progress_level_d">W toku · Poziom %1$d</string>
     <string name="in_simple_words">Prostymi słowami</string>
     <string name="includes_unfinished_training">Zawiera niedokończony trening.</string>
@@ -545,6 +546,7 @@
     <string name="listened">Przesłuchane</string>
     <string name="listening_practice">Słuchanie</string>
     <string name="listening_practice_complete">Słuchanie ukończone</string>
+    <string name="loading">Wczytywanie…</string>
     <string name="loading_artifacts">Pobieranie plików</string>
     <string name="loading_catalog">Wczytywanie katalogu…</string>
     <string name="loading_exams">Wczytywanie egzaminów…</string>
@@ -864,7 +866,7 @@
     <string name="seconds_4b2069b4">%1$s s</string>
     <string name="seconds_5fb1db52">Sekundy</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Wybierz krótszą frazę lub zmniejsz kontekst.</string>
-    <string name="selected">Zaznaczono: %1$s</string>
+    <string name="selected_">Zaznaczono: %1$s</string>
     <string name="selected_file_exceeds_its_size_limit">Wybrany plik jest za duży.</string>
     <string name="selected_size">Wybrany rozmiar</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI.</string>
@@ -911,6 +913,7 @@
     <string name="slow_the_narration_down_while_you_learn_or_speed_it_up_later">Zwolnij nagranie, gdy się uczysz, lub przyspiesz je później.</string>
     <string name="smaller_text">Mniejszy tekst</string>
     <string name="something_else">Coś innego</string>
+    <string name="something_went_wrong_please_try_again">Coś poszło nie tak. Spróbuj ponownie. (%1$s)</string>
     <string name="source">Źródło</string>
     <string name="source_and_license">Źródło i licencja</string>
     <string name="source_context">Kontekst z książki</string>
@@ -982,6 +985,7 @@
     <string name="the_aa_button_at_the_top_make_the_text_larger_or_smaller">Przycisk Aa u góry: powiększ lub pomniejsz tekst, zmień układ i włącz automatyczne tłumaczenie.</string>
     <string name="the_account_changed_refresh_and_try_again">Konto się zmieniło. Odśwież i spróbuj ponownie.</string>
     <string name="the_account_changed_refresh_the_exam_catalog">Konto się zmieniło. Odśwież katalog egzaminów.</string>
+    <string name="the_account_is_deleted_its_data_on_this_device_will_be">Konto zostało usunięte. Jego dane na tym urządzeniu zostaną usunięte przy następnym uruchomieniu aplikacji.</string>
     <string name="the_account_is_deleted_to_also_stop_using_your_apple">Konto zostało usunięte. Aby odłączyć od aplikacji także swoje konto Apple, otwórz Ustawienia iOS → swoje imię → Zaloguj się przez Apple, wybierz tę aplikację i zakończ jej używanie.</string>
     <string name="the_account_was_not_deleted_please_try_again">Konto nie zostało usunięte. Spróbuj ponownie.</string>
     <string name="the_analysis_could_not_be_saved_your_previous_result_is">Nie udało się zapisać analizy. Poprzedni wynik się nie zmienił.</string>
@@ -999,10 +1003,13 @@
     <string name="the_dictionary_file_could_not_be_read">Nie udało się odczytać pliku słownika.</string>
     <string name="the_downloaded_book_is_damaged_try_again">Pobrana książka jest uszkodzona. Spróbuj ponownie.</string>
     <string name="the_exam_catalog_uses_an_unsupported_format">Katalog egzaminów ma nieobsługiwany format.</string>
+    <string name="the_file_could_not_be_read_choose_it_again">Nie udało się odczytać pliku. Wybierz go ponownie.</string>
+    <string name="the_file_could_not_be_saved_check_the_free_space_on_the">Nie udało się zapisać pliku. Sprawdź wolne miejsce na urządzeniu i spróbuj ponownie.</string>
     <string name="the_file_is_damaged_download_the_book_again">Plik jest uszkodzony. Pobierz książkę ponownie.</string>
     <string name="the_file_is_not_a_zip_archive">Plik nie jest archiwum ZIP.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Nie udało się odczytać lub zapisać plików. Sprawdź wolne miejsce na urządzeniu i wybierz pliki ponownie.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
+    <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">Biblioteka jest jeszcze w użyciu. Dane gościa nie zostały przeniesione. Spróbuj ponownie.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">Zaznaczono dni z czytaniem, słuchaniem lub ćwiczeniem fraz.</string>
     <string name="the_media_has_no_valid_duration">Plik multimedialny ma nieprawidłowy czas trwania.</string>
     <string name="the_message_is_too_long_d_of_d_characters">Wiadomość jest za długa: %1$d z %2$d znaków.</string>
@@ -1018,6 +1025,7 @@
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Zakup jest opłacony, ale jeszcze niepotwierdzony. Nie zapłacisz ponownie: sprawdź jeszcze raz za minutę.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Zakup czeka na zatwierdzenie. Premium włączy się po zatwierdzeniu.</string>
     <string name="the_reader_dictionary_practice_and_on_device_translation">Czytanie, słownik, powtórki i tłumaczenie na urządzeniu są bez limitów.</string>
+    <string name="the_recording_could_not_be_played_add_its_file_again_or">Nie udało się odtworzyć nagrania. Dodaj jego plik ponownie albo pobierz książkę jeszcze raz.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">Zgłoszenie zawiera książkę i rozdział, tę pozycję, sąsiednie wiersze i czasy słów, prędkość odtwarzania oraz wersje aplikacji i urządzenia.</string>
     <string name="the_report_was_not_sent_d_please_try_again">Nie wysłano zgłoszenia (%1$d). Spróbuj ponownie.</string>
     <string name="the_request_changed_refresh_its_status">Zadanie się zmieniło. Odśwież jego status.</string>
@@ -1168,7 +1176,7 @@
     <string name="used_to_translate_saved_phrases_into_russian">Służy do tłumaczenia zapisanych fraz na rosyjski.</string>
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">Tekst UTF-8. Czytaj i zapisuj frazy teraz; audio dodaj później.</string>
     <string name="vertical_scrolling">Przewijanie pionowe</string>
-    <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Poczekaj na zakończenie pobierania z katalogu, zanim zmienisz konto.</string>
+    <string name="wait_for_the_files_to_finish_loading_before_changing_the">Poczekaj na zakończenie przesyłania plików, zanim zmienisz konto.</string>
     <string name="waiting_for_an_answer">Czeka na odpowiedź</string>
     <string name="waiting_in_queue">W kolejce</string>
     <string name="waiting_in_queue_d">W kolejce: nr %1$d</string>

@@ -1,7 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityTracking
+import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.UUID
@@ -15,8 +17,8 @@ import javax.inject.Inject
  * carries the text, the language, the context and the audio identity.
  */
 interface ReaderDictionaryActions {
-    /** Whether "Explain" has a sheet to open: cloud analysis is on and an account is signed in. */
-    val canExplain: Boolean
+    /** The explanation of one word of a breakdown, for the "Explain" sheet. */
+    val wordExplanations: WordExplanationGateway
 
     /** True when the selected text is already a dictionary entry in its language ("In Dictionary"). */
     suspend fun isInDictionary(preview: SelectionTranslationPreview): Boolean
@@ -74,6 +76,8 @@ data class ExplanationState(
     val status: Status = Status.IDLE,
     val translation: String? = null,
     val explanation: String? = null,
+    /** The words of [explanation]; empty when it does not divide into them. */
+    val wordRows: List<ContextWordRow> = emptyList(),
     val sourceSentence: String? = null,
     val contextUnavailable: Boolean = false,
     val saved: Boolean = false,

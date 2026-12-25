@@ -366,6 +366,46 @@ class DictionaryFeatureTests {
         assertNull(pending.translationOrigin)
     }
 
+    /** R4-AND1-01: what one device can translate says nothing about the device that reads the file. */
+    @Test
+    fun aCopyCarriesNoTranslationStatusOfTheDeviceThatWroteIt() {
+        val item = legacyItem(title = "Story", mediaFilename = "media.m4a", duration = 10.0)
+        val entries = TranslationStatus.entries.map {
+            DictionaryEntryRecord.new("zamek", item.id, item.title, "pl")
+                .copy(translationStatus = it, translationErrorCode = "unsupportedLanguagePair")
+        }
+
+        val written = decoded(*entries.toTypedArray()).entries.map { it.details!! }
+
+        assertEquals(TranslationStatus.entries.map { TranslationStatus.PENDING }, written.map { it.translationStatus })
+        assertEquals(emptyList<String>(), written.mapNotNull { it.translationErrorCode })
+    }
+
+    /** R4-AND1-01: a copy whose writer did record its own status, such as an iPhone without Apple's translation. */
+    @TestFactory
+    fun aRestoredPhraseWithoutATranslationIsTranslatedAnew(): List<DynamicTest> {
+        val item = legacyItem(title = "Story", mediaFilename = "media.m4a", duration = 10.0)
+        val local = DictionaryEntryRecord.new("zamek", item.id, item.title, "pl")
+        return TestCases.of("status", TranslationStatus.entries, label = { it.rawValue }) { status ->
+            val document = decoded(local)
+            val incoming = document.entries.single()
+            val details = incoming.details!!.copy(
+                translationStatus = status,
+                translationErrorCode = "unsupportedLanguagePair",
+            )
+            val copy = document.copy(entries = listOf(incoming.copy(details = details)))
+            val unsupported = local.copy(translationStatus = TranslationStatus.UNSUPPORTED)
+            for (existing in listOf(emptyList(), listOf(unsupported))) {
+                val preview = DictionaryTransferService.preview(copy, DictionaryImportMode.RESTORE, existing)
+                val plan = DictionaryTransferService.plan(preview, existing)
+                val restored = (plan.updated + plan.inserted).single()
+                assertEquals(TranslationStatus.PENDING, restored.translationStatus)
+                assertNull(restored.translationErrorCode)
+                assertEquals(listOf(local.id), plan.pendingIDs)
+            }
+        }
+    }
+
     @TestFactory
     fun testDecodeRejectsForeignFormatsVersionsDuplicatesAndOversizedFiles(): List<DynamicTest> {
         val (_, entry) = backupFixture()

@@ -32,14 +32,12 @@ data class DockState(
     val inDictionary: Boolean = false,
     val quickTranslation: String? = null,
     val canAdd: Boolean = true,
-    val canExplain: Boolean = false,
     val audio: DockAudioState? = null,
 )
 
-/** A message for the reader's alert: a string resource, raw text from an exception, or both ("title: detail"). */
+/** A message for the reader's alert: a string resource, or the failure of a service. */
 data class ReaderMessage(
     @StringRes val resource: Int? = null,
-    val text: String? = null,
     /** Values of a [resource] with placeholders. */
     val arguments: List<Any> = emptyList(),
     /** The failure of a service, shown in the interface language. */
@@ -49,9 +47,8 @@ data class ReaderMessage(
     @Suppress("SpreadOperator") // A handful of format values.
     fun resolve(): String = when {
         failure != null -> localizedMessage(failure).orEmpty()
-        resource != null && text != null -> "${stringResource(resource)}: $text"
         resource != null -> stringResource(resource, *arguments.toTypedArray())
-        else -> text.orEmpty()
+        else -> ""
     }
 }
 
@@ -109,7 +106,7 @@ data class ReaderUiState(
     val missing: Boolean = false,
     val mode: ReadingMode = ReadingMode.FULL,
     val text: ReaderText? = null,
-    val transcriptError: String? = null,
+    val transcriptError: LocalizableMessage? = null,
     /** Bumped on a manual chapter switch so the transcript starts afresh (`manualChapterGeneration`). */
     val chapterGeneration: Int = 0,
     val settings: ReaderSettings = ReaderSettings(),

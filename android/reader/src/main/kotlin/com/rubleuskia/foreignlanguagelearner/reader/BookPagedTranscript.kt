@@ -241,7 +241,7 @@ fun BookPagedTranscript(
                     val paragraphs = ComposeParagraphMeasurer(measurer, style, translationStyle)
                     val plan = ParallelTextLayout.plan(
                         key.mode,
-                        text.text,
+                        text,
                         translations,
                         metrics,
                         paragraphs,

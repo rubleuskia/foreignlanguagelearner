@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.feedback
 
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -8,7 +10,6 @@ import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.exchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.withCallTimeout
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpReply
-import com.rubleuskia.foreignlanguagelearner.network.http.MessageFormatter
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
@@ -22,10 +23,14 @@ import java.io.IOException
 import kotlin.coroutines.coroutineContext
 
 /** A failed feedback call: the server's status, or null when there was no usable reply. */
-open class FeedbackException(val status: Int?, message: String, cause: Throwable? = null) : IOException(message, cause)
+open class FeedbackException(
+    val status: Int?,
+    override val text: LocalizableMessage,
+    cause: Throwable? = null,
+) : IOException(text.toString(), cause), LocalizableFailure
 
-/** Every place for a message without an answer is taken; the message is an English key the UI localizes. */
-class FeedbackLimitException : FeedbackException(HTTP_CONFLICT, MESSAGE) {
+/** Every place for a message without an answer is taken; the UI localizes the message. */
+class FeedbackLimitException : FeedbackException(HTTP_CONFLICT, LocalizableMessage(MESSAGE)) {
     companion object {
         const val MESSAGE =
             "Too many messages are waiting for an answer. You can write again after we answer one of them."
@@ -38,7 +43,6 @@ class FeedbackService(
     private val authentication: AccountSession,
     private val baseUrl: HttpUrl = authentication.apiUrl,
     client: OkHttpClient = HttpExchange.client(TIMEOUT_SECONDS),
-    private val formatter: MessageFormatter = MessageFormatter.ENGLISH,
 ) {
     private val client = client.withCallTimeout(TIMEOUT_SECONDS)
 
@@ -51,7 +55,7 @@ class FeedbackService(
     @Throws(AccountSessionException::class, FeedbackException::class, IOException::class)
     suspend fun list(): FeedbackList {
         val reply = request(null)
-        if (reply.code != HTTP_OK) throw FeedbackException(reply.code, formatter.format(NOT_LOADED, reply.code))
+        if (reply.code != HTTP_OK) throw FeedbackException(reply.code, LocalizableMessage(NOT_LOADED, reply.code))
         return decode(FeedbackList.serializer(), reply, NOT_LOADED)
     }
 
@@ -66,7 +70,7 @@ class FeedbackService(
                 )
             }.getOrNull()?.error?.code
             if (code == "FEEDBACK_LIMIT") throw FeedbackLimitException()
-            throw FeedbackException(reply.code, formatter.format(NOT_SENT, reply.code))
+            throw FeedbackException(reply.code, LocalizableMessage(NOT_SENT, reply.code))
         }
         return decode(FeedbackMessage.serializer(), reply, NOT_SENT)
     }
@@ -74,7 +78,7 @@ class FeedbackService(
     private fun <T> decode(type: DeserializationStrategy<T>, reply: HttpReply, message: String): T = try {
         json.decodeFromString(type, reply.text)
     } catch (error: IllegalArgumentException) {
-        throw FeedbackException(reply.code, formatter.format(message, reply.code), error)
+        throw FeedbackException(reply.code, LocalizableMessage(message, reply.code), error)
     }
 
     /** A POST of [body], or a GET without one; retried once after a rejected token. */
@@ -105,7 +109,7 @@ class FeedbackService(
     } catch (error: IOException) {
         val failure = HttpExchange.classify(error)
         if (failure == HttpFailure.CANCELLED) coroutineContext.ensureActive()
-        throw FeedbackException(null, failure.userMessage, error)
+        throw FeedbackException(null, LocalizableMessage(failure.userMessage), error)
     }
 
     companion object {

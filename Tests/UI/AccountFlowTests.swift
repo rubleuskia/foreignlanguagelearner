@@ -93,6 +93,21 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'The account is deleted.'")).firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// LIVE-04: the text about the server asked a signed-in person to sign in.
+    @MainActor func testTranslationSettingsAskOnlyAGuestToSignIn() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--account-fixture"]
+        app.launch()
+        openSettings(app)
+        let description = app.staticTexts["settings.provider-description"]
+        for _ in 0..<5 where !(description.exists && description.isHittable) { app.swipeUp() }
+        XCTAssertTrue(description.label.contains("Sign in at the top of Settings"), description.label)
+        signIn(app, "account.google")
+        for _ in 0..<5 where !(description.exists && description.isHittable) { app.swipeUp() }
+        XCTAssertEqual(description.label, "Selected text and bounded context are sent through our backend to OpenAI.")
+    }
+
     /// Each account has its own consent to cloud analysis: off at first, kept for its owner, deleted with the account.
     @MainActor func testConsentToCloudAnalysisIsNotSharedBetweenAccounts() {
         continueAfterFailure = false

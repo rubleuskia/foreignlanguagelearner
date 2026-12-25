@@ -93,6 +93,8 @@ actor AccountSession {
     static let shared = AccountSession()
     static let operatorGroup = "operator"
     struct Lease: Sendable { let token: String; let generation: Int }
+    /// The session a longer piece of work began in (`keepingSession`).
+    @TaskLocal private static var kept: Int?
     static let clientID = (Bundle.main.object(forInfoDictionaryKey: "BookLibraryClientID") as? String)
         ?? "6lsol40jf4jq189v89ar5o73cu"
     static let loginURL: URL = {
@@ -184,11 +186,17 @@ actor AccountSession {
             ["token": token, "client_id": clientID]))
         guard response.statusCode == 200 else { throw AccountSessionError.unavailable }
     }
+    /// Every request of `work` goes out in the session that is open now. When another account signs in meanwhile, the next
+    /// request fails with `changed` instead of going out in its name.
+    nonisolated func keepingSession(_ work: @MainActor @Sendable () async throws -> Void) async throws {
+        try await Self.$kept.withValue(await generation, operation: work)
+    }
     func validate(_ lease: Lease) throws {
         guard generation == lease.generation else { throw AccountSessionError.changed }
     }
     func lease(rejected: Lease? = nil) async throws -> Lease {
         if let rejected { try validate(rejected) }
+        if let kept = Self.kept, kept != generation { throw AccountSessionError.changed }
         guard let saved = try saved() else { throw AccountSessionError.signInRequired }
         if saved.expiresAt.timeIntervalSinceNow > 60, saved.accessToken != rejected?.token {
             return Lease(token: saved.accessToken, generation: generation)

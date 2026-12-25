@@ -36,6 +36,7 @@ import com.rubleuskia.foreignlanguagelearner.data.learning.UnavailableListeningC
 import com.rubleuskia.foreignlanguagelearner.data.settings.OnboardingSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextualTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.di.PracticeEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.PracticeServices
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingController
@@ -127,6 +128,7 @@ class PracticeRoundTest {
                 override fun practiceSettings() = PracticeSettings(settings)
                 override fun phraseAudioEnvironment() = environment
                 override fun contextualTranslation() = contextual
+                override fun wordExplanations() = UnavailableWordExplanationGateway
             }
         }
         runBlocking {

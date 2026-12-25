@@ -180,6 +180,24 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Premium"].exists)
     }
 
+    /// LIVE-06: the page looked finished, without the limits, until the backend answered.
+    @MainActor func testPremiumPageShowsThatTheLimitsAreLoading() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--premium-fixture", "--slow-premium-fixture"]
+        app.launch()
+        app.buttons["library.settings"].tap()
+        let premium = app.buttons["Premium and free books"]
+        for _ in 0..<5 where !(premium.exists && premium.isHittable) { app.swipeUp() }
+        premium.waitUntilStill()
+        premium.tap()
+        let loading = app.descendants(matching: .any)["premium.loading"].firstMatch
+        XCTAssertTrue(loading.waitForExistence(timeout: 3))
+        capture(app, "Premium — Loading")
+        XCTAssertTrue(app.staticTexts["Catalog books"].waitForExistence(timeout: 10))
+        XCTAssertFalse(loading.exists)
+    }
+
     @MainActor func testRussianBookDetailsAndLargeTextControlsRemainReachable() {
         continueAfterFailure = false
         let app = XCUIApplication()

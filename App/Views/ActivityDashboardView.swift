@@ -266,7 +266,7 @@ struct ActivityDashboardView: View {
                     .accessibilityIdentifier("activity.streak.title")
                 if !stacks { Spacer() }
                 label(AppLanguage.format("%d day streak", report.streak), systemImage: "flame.fill")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Theme.Mark.streak)
                     .accessibilityIdentifier("activity.streak")
             }
             WholeWords(anchor.formatted(.dateTime.month(.wide).year().locale(dateLocale))).font(.subheadline).foregroundStyle(Theme.textSecondary)
@@ -358,7 +358,7 @@ struct ActivityDashboardView: View {
             error = nil; loading = false
         } catch is CancellationError { } catch {
             guard selection == request else { return }
-            self.error = error.localizedDescription; loading = false
+            self.error = error.interfaceText; loading = false
         }
     }
 
@@ -375,7 +375,7 @@ struct ActivityDashboardView: View {
                 report = loaded; preparedRequest = selection
                 error = nil; loading = false
             } else { await loadCached(request) }
-        } catch is CancellationError { } catch { self.error = error.localizedDescription; loading = false }
+        } catch is CancellationError { } catch { self.error = error.interfaceText; loading = false }
     }
 }
 

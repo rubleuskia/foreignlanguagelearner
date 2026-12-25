@@ -98,31 +98,24 @@ struct DictionaryEntryPage: View {
                 coordinator.enqueue(entry, context: context)
             }
         }
-        .confirmationDialog("Replace saved translation?", isPresented: $confirmingReplacement, titleVisibility: .visible) {
-            Button("Translate Again", role: .destructive) { forceTranslation() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The current translation will be replaced with a new automatic translation.")
-        }
-        .confirmationDialog(AppLanguage.format("Delete “%@”?", entry.text), isPresented: $confirmingDeletion, titleVisibility: .visible) {
-            Button(AppLanguage.text("Delete from dictionary"), role: .destructive) {
-                // Leave the page first: the deleted model must not be read by this view again.
-                deleting = true
-                dismiss()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(AppLanguage.text("Its learning progress is deleted too."))
-        }
         .alert("Could not save", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK") {}
         } message: { Text(AppLanguage.text(errorMessage ?? "")) }
         .translationTask(coordinator.configuration, action: coordinator.perform(session:))
+        .sheet(isPresented: $showingTranslationHelp) {
+            NavigationStack {
+                TranslationHelpView(onEnterManually: { showingTranslationHelp = false; beginEditing() })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
+            }
+        }
         .alert("Context translation failed", isPresented: Binding(
             get: { if case .failed = contextual.status { true } else { false } },
             set: { if !$0 { contextual.clearError() } }
         )) {
-            Button("OK") { contextual.clearError() }
+            if contextual.needsSetup {
+                Button("How to get translations") { contextual.clearError(); showingTranslationHelp = true }
+            }
+            Button("OK", role: .cancel) { contextual.clearError() }
         } message: {
             if case .failed(let message) = contextual.status { Text(AppLanguage.text(message)) }
         }
@@ -262,12 +255,6 @@ struct DictionaryEntryPage: View {
         .padding(16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.divider))
-        .sheet(isPresented: $showingTranslationHelp) {
-            NavigationStack {
-                TranslationHelpView(onEnterManually: { showingTranslationHelp = false; beginEditing() })
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
-            }
-        }
     }
 
     private var pendingExplanation: String {
@@ -489,6 +476,23 @@ struct DictionaryEntryPage: View {
             Label(AppLanguage.text("More"), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("dictionary.more")
+        // The questions of this menu point at its button.
+        .confirmationDialog("Replace saved translation?", isPresented: $confirmingReplacement, titleVisibility: .visible) {
+            Button("Translate Again", role: .destructive) { forceTranslation() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The current translation will be replaced with a new automatic translation.")
+        }
+        .confirmationDialog(AppLanguage.format("Delete “%@”?", entry.text), isPresented: $confirmingDeletion, titleVisibility: .visible) {
+            Button(AppLanguage.text("Delete from dictionary"), role: .destructive) {
+                // Leave the page first: the deleted model must not be read by this view again.
+                deleting = true
+                dismiss()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(AppLanguage.text("Its learning progress is deleted too."))
+        }
     }
 
     private var shareText: String {
@@ -545,12 +549,12 @@ struct DictionaryEntryPage: View {
         entry.translationOrigin = .manual
         entry.translationUpdatedAt = .now
         entry.translationStatus = .ready
-        do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
+        do { try context.save() } catch { context.rollback(); errorMessage = error.interfaceText }
     }
 
     private func forceTranslation() {
         do { try coordinator.force(entry, context: context) }
-        catch { errorMessage = error.localizedDescription }
+        catch { errorMessage = error.interfaceText }
     }
 
     private func saveLevel(_ level: Int) {
@@ -565,7 +569,7 @@ struct DictionaryEntryPage: View {
             if let activity { context.delete(activity) }
             entry.learningLevel = previousLevel
             entry.levelChangedAt = previousDate
-            errorMessage = error.localizedDescription
+            errorMessage = error.interfaceText
         }
     }
 
@@ -575,7 +579,7 @@ struct DictionaryEntryPage: View {
         guard entry.modelContext != nil, sense != entry.selectedSenseText || note != entry.userNote else { return }
         entry.selectedSenseText = sense
         entry.userNote = note
-        do { try context.save() } catch { context.rollback(); errorMessage = error.localizedDescription }
+        do { try context.save() } catch { context.rollback(); errorMessage = error.interfaceText }
     }
 
     private func delete() {

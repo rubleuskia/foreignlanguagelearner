@@ -25,7 +25,10 @@ import java.util.UUID
  *
  * Unlike iOS, a missing language pack never triggers a system download: the entry stays `needsDownload` until the
  * user downloads the pack from the Dictionary ([LanguageModelDownloads]); [languagePackInstalled] then queues every
- * entry of the pair that was waiting for it, as the pending entries on iOS translate once the pack is there.
+ * entry of the pair still without a translation, as the pending entries on iOS translate once the pack is there.
+ *
+ * `needsDownload` and `unsupported` are what this device answered the last time it was asked. A profile restored from
+ * another device, or a newer version of the engine, may answer otherwise, so [recover] asks again.
  */
 class DictionaryTranslationCoordinator(
     private val entries: DictionaryEntryDao,
@@ -93,16 +96,15 @@ class DictionaryTranslationCoordinator(
 
     /**
      * What `recover` does when a profile opens: entries from local books get their `localSourceItemID`, jobs cut
-     * off by a process death go back to `pending`, and pending entries are queued when their pack is installed or
-     * marked `needsDownload`/`unsupported` otherwise. Runs once per [token] (the profile).
+     * off by a process death go back to `pending`, and the entries that wait for a pack or for an engine that knows
+     * the pair are queued when the pack is installed or marked `needsDownload`/`unsupported` otherwise. A `failed`
+     * entry waits for its "Retry". Runs once per [token] (the profile).
      */
     suspend fun recover(token: Any = this) {
         if (recoveredFor === token) return
         recoveredFor = token
         repairStoredEntries()
-        for (stored in entries.all().filter { it.translationStatus == TranslationStatus.PENDING }) {
-            requeuePending(stored.id)
-        }
+        for (stored in entries.all().filter { it.isWaiting }) checkAgain(stored.id)
     }
 
     private suspend fun repairStoredEntries() {
@@ -119,29 +121,32 @@ class DictionaryTranslationCoordinator(
         }
     }
 
-    private suspend fun requeuePending(id: UUID) {
+    private suspend fun checkAgain(id: UUID) {
         val stored = entries.get(id) ?: return
         val availability = availabilityOrNull(stored.sourceLanguageCode, stored.targetLanguageCode)
         val entry = entries.get(id) ?: return
-        if (entry.translationStatus != TranslationStatus.PENDING || entry.hasTranslation) return
-        val status = when (availability) {
-            LanguageAvailability.INSTALLED -> return enqueue(entry)
-            LanguageAvailability.UNSUPPORTED -> TranslationStatus.UNSUPPORTED
-            LanguageAvailability.SUPPORTED, null -> TranslationStatus.NEEDS_DOWNLOAD
+        if (!entry.isWaiting) return
+        val (status, code) = when (availability) {
+            LanguageAvailability.INSTALLED -> TranslationStatus.PENDING to null
+            LanguageAvailability.UNSUPPORTED ->
+                TranslationStatus.UNSUPPORTED to TranslationUnavailable.Reason.UNSUPPORTED_PAIR.code
+            LanguageAvailability.SUPPORTED, null -> TranslationStatus.NEEDS_DOWNLOAD to null
         }
-        entries.upsert(entry.copy(translationStatusRaw = status.rawValue))
+        val checked = entry.copy(translationStatusRaw = status.rawValue, translationErrorCode = code)
+        if (checked != entry) entries.upsert(checked)
+        if (status == TranslationStatus.PENDING) enqueue(checked)
     }
 
     /**
-     * A pack for the pair arrived: every entry of the pair still without a translation that was waiting for it
-     * (`needsDownload`, or `pending` and never checked) is retried, not only the one whose page started the download.
+     * A pack for the pair arrived: every entry of the pair still without a translation is retried, not only the one
+     * whose page started the download. What the entry says (`unsupported`, `failed`) dates from before the pack.
      */
     suspend fun languagePackInstalled(sourceLanguage: String, targetLanguage: String) {
         val source = SourceLanguage.canonical(sourceLanguage)
         val target = SourceLanguage.canonical(targetLanguage)
         val waiting = entries.all().filter {
             !it.hasTranslation &&
-                it.translationStatus in WAITING_FOR_PACK &&
+                it.translationStatus != TranslationStatus.TRANSLATING &&
                 SourceLanguage.canonical(it.sourceLanguageCode) == source &&
                 SourceLanguage.canonical(it.targetLanguageCode) == target
         }
@@ -264,7 +269,11 @@ class DictionaryTranslationCoordinator(
         }
 
     private companion object {
-        val WAITING_FOR_PACK = setOf(TranslationStatus.NEEDS_DOWNLOAD, TranslationStatus.PENDING)
+        /** Nothing but this device's last answer keeps the entry without a translation. */
+        val DictionaryEntryEntity.isWaiting: Boolean
+            get() = !hasTranslation && translationStatus in WAITING
+
+        val WAITING = setOf(TranslationStatus.PENDING, TranslationStatus.NEEDS_DOWNLOAD, TranslationStatus.UNSUPPORTED)
 
         val TranslationOrigin?.isUserOwned: Boolean
             get() = this == TranslationOrigin.MANUAL || this == TranslationOrigin.IMPORTED

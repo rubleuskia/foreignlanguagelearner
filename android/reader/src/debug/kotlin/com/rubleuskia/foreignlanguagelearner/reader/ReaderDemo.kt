@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
@@ -52,7 +51,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
     var playing by remember { mutableStateOf(false) }
     var inDictionary by remember { mutableStateOf(false) }
     val translated = remember(text) {
-        BookSentenceRanges.ranges(text.text).take(DEMO_TRANSLATED).map { TranslatedSentence(it, "Перевод предложения") }
+        ParallelTextLayout.blockRanges(text).take(DEMO_TRANSLATED).map { TranslatedSentence(it, "Перевод предложения") }
     }
 
     LaunchedEffect(playing) {
@@ -134,6 +133,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
             model.toast?.let { toast ->
                 ReaderDictionaryToast(
                     toast = toast,
+                    failure = null,
                     onUndo = {
                         inDictionary = false
                         model.toast = null
@@ -149,7 +149,6 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
                     quickTranslation = if (inDictionary) "(saved translation)" else null,
                     inDictionary = inDictionary,
                     canAdd = true,
-                    canExplain = true,
                     audio = DockAudioState(isPlaying = false),
                     onAdd = {
                         inDictionary = true

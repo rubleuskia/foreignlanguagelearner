@@ -30,6 +30,8 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-25 — [The files of a profile are touched only after its stores are closed](decisions/2026-12-25-the-files-of-a-profile-are-touched-only-after-its-stores-are-closed.md)
+- 2026-12-25 — [The iPad has its tabs in the top bar, without a sidebar](decisions/2026-12-25-the-ipad-has-its-tabs-in-the-top-bar-without-a-sidebar.md)
 - 2026-12-25 — [A daily Lambda asks OpenAI when the configured models shut down](decisions/2026-12-25-a-daily-lambda-asks-openai-when-the-models-shut-down.md)
 - 2026-12-24 — [GPT-6 Luna serves users, GPT-6.1 Terra serves operators](decisions/2026-12-24-gpt-6-luna-for-users-gpt-6-1-terra-for-operators.md)
 - 2026-12-24 — [Live tests sign in as a synthetic Cognito user](decisions/2026-12-24-live-tests-sign-in-as-a-synthetic-cognito-user.md)

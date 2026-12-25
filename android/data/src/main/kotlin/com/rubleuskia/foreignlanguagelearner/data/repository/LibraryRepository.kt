@@ -86,16 +86,6 @@ class LibraryRepository(
         at.toEpochMilli(),
     )
 
-    /**
-     * The book shown as "Continue reading": the unfinished one opened last; if none was opened yet, the
-     * newest one with a place to continue from.
-     */
-    fun continueReadingItem(items: List<LearningItemEntity>): LearningItemEntity? {
-        val unfinished = items.filter { !it.isBookCompleted }
-        unfinished.filter { it.lastPlayedAt != null }.maxByOrNull { it.lastPlayedAt!! }?.let { return it }
-        return unfinished.firstOrNull { it.lastPosition > 0 || it.lastTrackID != null || it.readingCharacterOffset > 0 }
-    }
-
     fun chapters(item: LearningItemEntity): List<BookChapter> {
         if (item.tracks.isNotEmpty()) {
             return item.tracks.mapIndexed { index, track ->

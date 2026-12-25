@@ -320,6 +320,7 @@
 "Synchronization included. Tracks marked for review may need timing corrections." = "Synchronizacja dołączona. Ścieżki oznaczone do sprawdzenia mogą wymagać korekty czasów.";
 "No synchronization. You can read and listen independently, and add synchronization later." = "Brak synchronizacji. Możesz czytać i słuchać osobno, a synchronizację dodać później.";
 "Add later" = "Dodaj później";
+"Already in the book" = "Jest już w książce";
 "Audio tracks" = "Ścieżki audio";
 "Text" = "Tekst";
 "Play" = "Odtwórz";
@@ -975,7 +976,9 @@
 "Keep with guest" = "Zostaw u gościa";
 "Books, dictionary, progress and statistics created without an account can move to %@ once. After moving, the guest starts empty. If you keep them, they stay with the guest." = "Książki, słownik, postęp i statystyki utworzone bez logowania można jednorazowo przenieść do %@. Po przeniesieniu gość zaczyna od zera. Jeśli je zostawisz, pozostaną u gościa.";
 "This account already has data on this device. Guest data was not moved." = "To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.";
-"Wait for catalog downloads to finish before changing the account." = "Poczekaj na zakończenie pobierania z katalogu, zanim zmienisz konto.";
+"The library is still in use. Guest data was not moved. Please try again." = "Biblioteka jest jeszcze w użyciu. Dane gościa nie zostały przeniesione. Spróbuj ponownie.";
+"The account is deleted. Its data on this device will be removed the next time the app starts." = "Konto zostało usunięte. Jego dane na tym urządzeniu zostaną usunięte przy następnym uruchomieniu aplikacji.";
+"Wait for the files to finish loading before changing the account." = "Poczekaj na zakończenie przesyłania plików, zanim zmienisz konto.";
 "Could not open the library" = "Nie udało się otworzyć biblioteki";
 "Switching account…" = "Przełączanie konta…";
 
@@ -1135,6 +1138,7 @@
 "100 contextual translations, explanations and questions, for all time." = "100 tłumaczeń kontekstowych, wyjaśnień i pytań na zawsze.";
 "Contextual translations" = "Tłumaczenia kontekstowe";
 "Contextual translations this month" = "Tłumaczenia kontekstowe w tym miesiącu";
+"Loading…" = "Wczytywanie…";
 "Free limits used" = "Wykorzystane za darmo";
 "The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.";
 "Another book is being synchronized. Start this one when it is finished." = "Trwa synchronizacja innej książki. Uruchom tę, gdy tamta będzie gotowa.";
@@ -1193,6 +1197,10 @@
 "No network connection. Check the connection and try again." = "Brak połączenia z siecią. Sprawdź połączenie i spróbuj ponownie.";
 "The request timed out. Try again." = "Przekroczono czas oczekiwania. Spróbuj ponownie.";
 "The request was cancelled." = "Żądanie zostało anulowane.";
+"The file could not be saved. Check the free space on the device and try again." = "Nie udało się zapisać pliku. Sprawdź wolne miejsce na urządzeniu i spróbuj ponownie.";
+"The file could not be read. Choose it again." = "Nie udało się odczytać pliku. Wybierz go ponownie.";
+"The recording could not be played. Add its file again or download the book again." = "Nie udało się odtworzyć nagrania. Dodaj jego plik ponownie albo pobierz książkę jeszcze raz.";
+"Something went wrong. Please try again. (%@)" = "Coś poszło nie tak. Spróbuj ponownie. (%@)";
 "Library unavailable. Please try again." = "Biblioteka niedostępna. Spróbuj ponownie.";
 "Could not access the account session in the device's secure storage." = "Nie udało się uzyskać dostępu do sesji konta w bezpiecznym magazynie urządzenia.";
 "Invalid catalog cursor." = "Nieprawidłowy kursor katalogu.";

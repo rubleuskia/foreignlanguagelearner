@@ -148,10 +148,12 @@ enum LibraryBackupError: LocalizedError {
         try context.save()
         let items = try context.fetch(FetchDescriptor<LearningItem>())
         let entries = try context.fetch(FetchDescriptor<DictionaryEntry>())
+        try Task.checkCancellation()
         let dictionary = try DictionaryTransferService.export(entries: entries, includeContext: true,
             readingWords: ReadingKnowledge.words(context: context))
         let books = try items.map { item in
-            LibraryBackupDocument.Book(id: item.id, fingerprint: try exportedFingerprint(item), title: item.title,
+            try Task.checkCancellation()
+            return LibraryBackupDocument.Book(id: item.id, fingerprint: try exportedFingerprint(item), title: item.title,
                 createdAt: item.createdAt, sourceLanguage: item.sourceLanguageCode,
                 lastPosition: item.lastPosition, lastTrackID: item.lastTrackID,
                 isCompleted: item.isBookCompleted, migrationVersion: item.readingVocabularyMigrationVersion,
@@ -178,7 +180,9 @@ enum LibraryBackupError: LocalizedError {
             document.rounds?[code] = legacy
         }
         document.activity = try context.fetch(FetchDescriptor<UserActivityEvent>()).map(\.record)
+        try Task.checkCancellation()
         let data = try encode(document)
+        try Task.checkCancellation()
         _ = try decode(data)
         return .init(data: data)
     }
@@ -186,10 +190,9 @@ enum LibraryBackupError: LocalizedError {
     /// Saves pending edits on the caller's context, then builds the backup on a separate context in the background.
     static func exportInBackground(context: ModelContext) async throws -> DictionaryJSONFile {
         try context.save()
-        let container = context.container
-        return try await Task.detached(priority: .userInitiated) {
-            try LibraryBackupService.export(context: ModelContext(container))
-        }.value
+        return try await ProfileStoreReads.run(context.container, priority: .userInitiated) {
+            try LibraryBackupService.export(context: $0)
+        }
     }
 
     nonisolated static func encode(_ document: LibraryBackupDocument) throws -> Data {

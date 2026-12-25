@@ -38,6 +38,25 @@ import XCTest
         tour.cancel()
     }
 
+    /// A slow phone lays the reader out later than the delay: the tour used to end unseen, and for good.
+    func testAStageWaitsForControlsThatAppearLaterThanTheDelay() async throws {
+        let defaults = try defaults()
+        let tour = GuidedTour(defaults: defaults)
+        tour.start(.reader)
+        try await Task.sleep(for: .milliseconds(1_500))
+        XCTAssertEqual(tour.stage, .reader)
+        XCTAssertFalse(defaults.bool(forKey: GuidedTour.Stage.reader.key))
+        // The text comes first; the player, which is the first step, a moment later.
+        tour.register(.text, visible: true)
+        try await Task.sleep(for: .milliseconds(300))
+        tour.register(.play, visible: true)
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(tour.current, .play)
+        XCTAssertEqual(tour.position?.index, 1)
+        XCTAssertEqual(tour.position?.count, 2)
+        tour.cancel()
+    }
+
     func testSkipAndCompletedStagesDoNotStartAgain() throws {
         let defaults = try defaults()
         let tour = GuidedTour(defaults: defaults)

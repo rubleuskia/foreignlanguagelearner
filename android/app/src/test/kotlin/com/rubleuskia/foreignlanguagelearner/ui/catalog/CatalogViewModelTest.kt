@@ -1,9 +1,14 @@
 package com.rubleuskia.foreignlanguagelearner.ui.catalog
 
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
+import com.rubleuskia.foreignlanguagelearner.catalog.BuiltinDownloads
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowsing
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogImporting
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.FakeBrowser
+import com.rubleuskia.foreignlanguagelearner.catalog.Gate
 import com.rubleuskia.foreignlanguagelearner.catalog.catalogBook
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
@@ -17,9 +22,13 @@ import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -44,7 +53,9 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 class CatalogViewModelTest {
     @get:Rule val folder = TemporaryFolder()
+    private val profile = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var database: ProfileDatabase
+    private lateinit var repository: LibraryRepository
     private lateinit var services: CatalogServices
     private lateinit var browser: FakeBrowser
 
@@ -54,7 +65,7 @@ class CatalogViewModelTest {
         database = ProfileDatabase.inMemory(ApplicationProvider.getApplicationContext())
         val storage = ProfileStorage(ProfileStorage.Roots(File(folder.root, "files"), File(folder.root, "caches")))
         val paths = LibraryPaths(storage, AccountProfile.GUEST_ID)
-        val repository = LibraryRepository(database, paths, LibraryFileTransactionService(paths))
+        repository = LibraryRepository(database, paths, LibraryFileTransactionService(paths))
         val ready = LibraryBook("maly-ksiaze", "Mały Książę", "pl", 1, "a")
         browser = FakeBrowser(
             pages = listOf(
@@ -64,14 +75,19 @@ class CatalogViewModelTest {
             ),
             ready = listOf(ready),
         )
-        val model = CatalogModel(browser, CatalogCache(File(folder.root, "cache")), { _, _ -> }, folder.root, { true })
-        services = object : CatalogServices {
-            override val entry = object : CatalogEntryPoint {
-                override fun catalog() = model
-                override fun cloudAlignment(): CloudAlignmentModel = error("unused")
-                override fun cloudImporter(): CloudAlignmentImporter = error("unused")
-                override fun libraryRepository() = repository
-            }
+        services = services(model(browser))
+    }
+
+    private fun model(browser: CatalogBrowsing, importer: CatalogImporting = CatalogImporting { _, _ -> }) =
+        CatalogModel(browser, CatalogCache(File(folder.root, "cache")), importer, folder.root, profile, { true })
+
+    private fun services(model: CatalogModel) = object : CatalogServices {
+        override val entry = object : CatalogEntryPoint {
+            override fun catalog() = model
+            override fun builtinDownloads(): BuiltinDownloads = error("unused")
+            override fun cloudAlignment(): CloudAlignmentModel = error("unused")
+            override fun cloudImporter(): CloudAlignmentImporter = error("unused")
+            override fun libraryRepository() = repository
         }
     }
 
@@ -114,6 +130,33 @@ class CatalogViewModelTest {
             ),
         )
         assertNotNull(viewModel.await { it.items.isNotEmpty() }.existing(book))
+    }
+
+    /** R4-AND1-02 */
+    @Test
+    fun aBookGoesOnWhenItsPageIsLeftAndTheNextPageShowsIt() = runBlocking<Unit> {
+        val gate = Gate()
+        val ready = CatalogBook.ready(LibraryBook("maly-ksiaze", "Mały Książę", "pl", 1, "a"))
+        val slow = object : CatalogBrowsing by browser {
+            override suspend fun downloadReady(book: LibraryBook): File {
+                gate.enter()
+                return folder.newFile()
+            }
+        }
+        val added = CompletableDeferred<String>()
+        val services = services(model(slow) { _, book -> added.complete(book.id) })
+        val store = ViewModelStore()
+        val page = CatalogViewModel(services).also { store.put("page", it) }
+        page.download(ready)
+        gate.waitUntilEntered()
+
+        store.clear()
+
+        val again = CatalogViewModel(services)
+        assertEquals(setOf("maly-ksiaze"), again.await { it.catalog.downloading.isNotEmpty() }.catalog.downloading)
+        gate.release()
+        assertEquals("maly-ksiaze", withTimeout(TIMEOUT_MILLIS) { added.await() })
+        again.await { it.catalog.downloading.isEmpty() }
     }
 
     private companion object {

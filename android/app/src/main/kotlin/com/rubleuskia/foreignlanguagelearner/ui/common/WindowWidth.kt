@@ -27,5 +27,15 @@ fun allowsParallelColumns(): Boolean = LocalConfiguration.current.screenWidthDp.
 @Composable
 fun isCompactHeight(): Boolean = LocalConfiguration.current.screenHeightDp.dp < COMPACT_HEIGHT_MAX
 
+/**
+ * Whether the actions of a page stand beside its content: on a phone on its side a bar below would take a third of the
+ * height and hide what the actions are about.
+ */
+@Composable
+fun placesActionsBeside(): Boolean = isCompactHeight() && LocalConfiguration.current.screenWidthDp.dp >= MEDIUM_WIDTH_MIN
+
 private val COMPACT_HEIGHT_MAX = 480.dp
 private val PARALLEL_COLUMNS_MIN_WIDTH = 600.dp
+
+/** The Material 3 medium width class. */
+private val MEDIUM_WIDTH_MIN = 600.dp

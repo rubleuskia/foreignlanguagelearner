@@ -3,6 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.premium
 import android.app.Activity
 import androidx.annotation.StringRes
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblem
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblemException
@@ -19,13 +21,14 @@ import kotlinx.coroutines.launch
 sealed interface PremiumMessage {
     data class Text(@StringRes val id: Int) : PremiumMessage
 
-    /** An English message of a service; the screen localizes it. */
-    data class Failure(val message: String) : PremiumMessage
+    data class Failure(val message: LocalizableMessage) : PremiumMessage
 }
 
 data class PremiumState(
     val signedIn: Boolean = false,
     val allowance: LibraryAllowance? = null,
+    /** The backend has not answered about the places yet: the first request after a pause takes seconds. */
+    val loading: Boolean = false,
     val plans: List<PremiumPlan> = emptyList(),
     val busy: Boolean = false,
     /** Paid, but the backend has not confirmed it yet. */
@@ -61,17 +64,18 @@ class PremiumModel(
     /** Loads the account's places and, when Premium is on sale, the prices. */
     suspend fun load() {
         if (_state.value.busy) return
-        _state.value = PremiumState(signedIn = backend.account() != null)
-        if (!_state.value.signedIn) return
+        val signedIn = backend.account() != null
+        _state.value = PremiumState(signedIn = signedIn, loading = signedIn)
+        if (!signedIn) return
         var loaded = false
         attempt { loaded = loadOffer() }
-        _state.update { it.copy(loadFailed = !loaded) }
+        _state.update { it.copy(loading = false, loadFailed = !loaded) }
     }
 
     /** False when Premium is on sale but the store returned no prices. */
     private suspend fun loadOffer(): Boolean {
         val allowance = backend.allowance()
-        _state.update { it.copy(allowance = allowance) }
+        _state.update { it.copy(allowance = allowance, loading = false) }
         val offer = allowance?.purchases ?: return true
         if (allowance.premium) {
             showManaged()
@@ -217,7 +221,7 @@ class PremiumModel(
         } catch (@Suppress("SwallowedException") error: StoreUnavailableException) {
             show(R.string.android_google_play_unavailable)
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(message = PremiumMessage.Failure(error.message ?: error.toString())) }
+            _state.update { it.copy(message = PremiumMessage.Failure(error.localizableMessage)) }
         }
     }
 

@@ -30,7 +30,7 @@ translations as the audio advances) and "Translate ahead" (off: the next three p
 unmetered networks only, never learning words). The page modes reserve the translation
 heights in the pagination itself, so page breaks and drawing always agree. New-word
 sentences are translated without word breakdown and cached on the device. Strict
-sentence-ending punctuation bounds sentences. Yellow new-word highlights use dotted markers
+sentence-ending punctuation bounds sentences; a line or cue break of the subtitles does not, an empty line of plain text does. Yellow new-word highlights use dotted markers
 with a saved sentence translation; neighboring white words/spaces have no dots.
 Successful results atomically teach the sentence's new forms across books in that
 language; reading forward does not. A visible page keeps its yellow until leaving it, failed
@@ -63,7 +63,7 @@ The interface starts in the first language of the device that is Russian, Englis
 
 - Editorial Library (warm palette following the system light/dark appearance, serif headings, accent progress) that opens with the book being read and a Continue reading action, title search, reading filters and recent/title sorting. Search in the library, the catalog and the dictionary ignores case, diacritics ("ł" is "l") and spaces around the query. Opening a book shows an overview, read/new/studied word and saved-phrase statistics, and chapter/part progress before entering the reader. Continue preserves saved positions; chapter images inherit one book cover. Import accepts an uploaded image, a `cover` image in ZIP or one of six small bundled offline covers.
 
-- Native Library / Dictionary / Practice navigation, a dedicated practice home and a featured unfinished book, the one opened in the reader or played last; shared native action hierarchy with Liquid Glass on iOS 26 and iOS 18 fallbacks. Both readers use scalable editorial serif typography and a comfortable iPad text measure, with floating playback controls and disclosed reading options.
+- Native Library / Catalog / Dictionary / Activity tabs, on the iPad in the top bar without a sidebar, a dedicated practice home and a featured unfinished book, the one opened in the reader or played last; shared native action hierarchy with Liquid Glass on iOS 26 and iOS 18 fallbacks. Both readers use scalable editorial serif typography and a comfortable iPad text measure, with floating playback controls and disclosed reading options.
 
 - iOS 18+; Swift 6; SwiftUI; iPhone and iPad.
 - Local media library backed by SwiftData and Application Support files. Library offers portable state backups without book assets: reimport matching books on a new phone, then restore dictionary/reading and training progress, playback positions, settings and prompts, reconnecting phrase audio to the new local books. API credentials remain device-local.
@@ -105,7 +105,8 @@ The normal build has the account backend endpoint and no analytics. Media, saved
 
 Learners can use the app as a guest or sign in with Google or, on iOS, Apple (Settings → Account). Each account has its own
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
-Signing out shows guest data; account data stays on the device. Guest data can move into a new account once per
+Signing out shows guest data; account data stays on the device. The account cannot be changed while files are
+uploaded for synchronization or a catalog book is downloaded. Guest data can move into a new account once per
 device after confirmation. The identity is verified on the device only; there is no server account or sync
 for these profiles yet. "Delete account" removes the sign-in, the
 person's server data (`DELETE /v1/me`) and the local profile. See [accounts](../docs/ACCOUNTS.md).
@@ -184,8 +185,9 @@ strict JSON output and a server-owned Secrets Manager key. Release v0.0.1-backen
 in Stockholm (2026-11-11): both stacks are UPDATE_COMPLETE. It replaces the previous Bedrock
 release, whose model-specific inference quotas were zero. All six public API boundary checks
 passed after deployment. The operator previously passed ten authenticated baseline checks;
-post-update authenticated checks need a renewed dashboard token. Live OpenAI translation/
-explanation acceptance remains pending; no successful model inference is claimed here.
+post-update authenticated checks need a renewed dashboard token. Translation in context, word
+explanations and sentence questions were accepted live on iOS and Android on 2026-12-25 with `gpt-6-luna`; what is left to check is in
+[the production checklist](../docs/PRODUCTION_CHECKLIST.md).
 
 The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
 113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot

@@ -272,7 +272,7 @@ class BookPlaybackController(
             0.0
         }
         val playbackState = playback.state.value
-        val error = playbackState.errorMessage?.let { LocalizableMessage("%@: %@", track.title, it) }
+        val error = playbackState.errorMessage?.let { LocalizableMessage("%@: %@", listOf(track.title), reason = it) }
         mutableState.update {
             it.copy(
                 localPosition = local,

@@ -57,12 +57,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   `model_checked` lines `dated_models` must be above 0; at 0 the check cannot warn before a shutdown. Done
   2026-12-25 with v0.0.1-backend.523: the check passed, `dated_models` was 37 on both keys, and neither `gpt-6-luna` nor `gpt-6.1-terra` had a
   shutdown date. See [the operator guide](OPERATOR_CLOUD.md#daily-model-check).
-- [ ] **After the key works again, test the model features live on iOS and Android.** Why: translation in context, word explanations and
-  sentence questions have only been tested with stubs; no successful request to the real model is recorded. These tests spend OpenAI credits.
+- [ ] **Finish the live test of the model features on iOS and Android.** Why: translation in context, word explanations and
+  sentence questions had only been tested with stubs. These tests spend OpenAI credits.
   `live-test ios` and `live-test android` open the app signed in ([live testing](LIVE_TESTING.md)); the Google sign-in and switching cloud
   analysis on by hand still need a person once. On each platform:
   - translate a word and a phrase in context, save it to the dictionary, and check the meaning against the sentence (Polish and English
-    books; Russian, English and Polish as the language of translations);
+    books; translations are only into Russian);
   - open "Explain" for a word in the reader and in practice: definition, meaning here and examples; open it again and check that no second
     request is made;
   - ask a question about a sentence, a suggested one and a typed one; check the answer and the remaining daily count;
@@ -71,7 +71,16 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   - on the backend: `ProviderFailure` stays at zero, answers fit the 18-second timeout, and token usage is written down for the limits below.
     If a fallback key is set, check it once with a primary key that is refused (`FallbackServed`).
 
-  Record the result with its date here, and correct the "acceptance remains pending" sentence in `knowledgebase/PROJECT.md`.
+  Result of 2026-12-25, on both apps with the test user and `gpt-6-luna`: all of the above passed except what is listed next; the defects found are in
+  [the report](qa-2026-12-24-run4/live-model.md). Answers took 0.8 to 2.5 seconds, 219–396 input and 38–179 output tokens a request.
+  Still to check: an English book, a guest who asks for a translation, a used-up trial, the daily question limit, the fallback key (`FallbackServed`),
+  no network on a real iPhone, and on Android the explanation of a word in the reader and in practice, which was added after the check.
+- [ ] **Shorten the first request after a pause.** Why: a cold start of the operator Lambda takes 5 to 6 seconds (95 starts in the week to 2026-12-25,
+  the first call 4.4 seconds at the median), and with few users most sessions begin with one. The function has 256 MB of memory and
+  so a small share of a processor; measure it with 512 and 1024 MB, ReadyToRun or SnapStart, and compare the price.
+- [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
+  500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
+  lost connection may be enough.
 - [ ] **Measure request cost and set `trialDailyLimit`, `premiumRequests` and `premiumDailyLimit`.** The daily ceilings for all trial users
   (1000) and all Premium users (5000) together are guesses, and nobody has compared 1000 Premium requests a month with the price; set them
   from measured token usage and the OpenAI project budget. Keep prepaid credits without auto-recharge on the provider project.

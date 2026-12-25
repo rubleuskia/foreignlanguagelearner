@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
+import com.rubleuskia.foreignlanguagelearner.catalog.BuiltinDownloads
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowser
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowsing
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
@@ -18,6 +19,7 @@ import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentImporter
 import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentModel
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.backup.BackupClient
+import com.rubleuskia.foreignlanguagelearner.data.di.ProfileClosedException
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileComponent
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScoped
@@ -64,12 +66,14 @@ object CatalogProfileModule {
 
     @Provides
     @ProfileScoped
+    @Suppress("LongParameterList")
     fun catalogModel(
         storage: ProfileStorage,
         profile: AccountProfile,
         browser: CatalogBrowsing,
         premium: PremiumBackend,
         importer: LibraryBookImporter,
+        scope: CoroutineScope,
     ): CatalogModel = CatalogModel(
         browser = browser,
         cache = CatalogCache(File(storage.cachesRoot(profile.id), CatalogCache.DIRECTORY_NAME)),
@@ -83,7 +87,28 @@ object CatalogProfileModule {
             )
         },
         directory = File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
+        scope = scope,
         catalogAccess = { premium.account() != null },
+    )
+
+    @Provides
+    @ProfileScoped
+    fun builtinDownloads(
+        scope: CoroutineScope,
+        library: BuiltinLibraryService,
+        importer: LibraryBookImporter,
+    ): BuiltinDownloads = BuiltinDownloads(
+        scope = scope,
+        fetch = library::download,
+        add = { archive, book ->
+            importer.importPackage(
+                archive = archive,
+                bookID = book.id,
+                title = book.title,
+                language = book.language,
+                coverName = book.metadata.coverName,
+            ).item
+        },
     )
 
     @Provides
@@ -92,9 +117,11 @@ object CatalogProfileModule {
         storage: ProfileStorage,
         profile: AccountProfile,
         cloud: CloudAlignmentClient,
+        scope: CoroutineScope,
     ): CloudAlignmentModel = CloudAlignmentModel(
         ClientCloudAlignmentRemote(cloud),
         File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
+        scope,
     )
 
     @Provides
@@ -108,6 +135,8 @@ object CatalogProfileModule {
 @InstallIn(ProfileComponent::class)
 interface CatalogEntryPoint {
     fun catalog(): CatalogModel
+
+    fun builtinDownloads(): BuiltinDownloads
 
     fun cloudAlignment(): CloudAlignmentModel
 
@@ -125,7 +154,7 @@ interface CatalogServices {
 class ProfileCatalogServices @Inject constructor(private val manager: ProfileScopeManager) : CatalogServices {
     override val entry: CatalogEntryPoint
         get() = EntryPoints.get(
-            checkNotNull(manager.active.value) { "No profile is open" }.component,
+            manager.requireActive().component,
             CatalogEntryPoint::class.java,
         )
 }
@@ -171,7 +200,11 @@ class CatalogPoller internal constructor(
         job?.cancel()
         job = scope.launch {
             while (true) {
-                model()?.poll()
+                try {
+                    model()?.poll()
+                } catch (@Suppress("SwallowedException") error: ProfileClosedException) {
+                    // The account changed under a finished import; the next poll asks the new profile.
+                }
                 delay(POLL_INTERVAL_MILLIS)
             }
         }

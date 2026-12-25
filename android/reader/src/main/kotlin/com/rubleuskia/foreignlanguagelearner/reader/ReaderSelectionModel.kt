@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import java.util.UUID
 
 /** The "Listen" slot of the dock: shown when the host resolved phrase audio for the selection. */
@@ -18,7 +19,8 @@ data class DockAudioState(val isPlaying: Boolean)
 class ReaderSelectionModel {
     /** A transient message above the player: "Added · Undo" after a save, or an error. */
     data class Toast(
-        val message: String? = null,
+        /** Why nothing was saved; the host shows it in the interface language. */
+        val failure: LocalizableMessage? = null,
         /** The save can be undone; the host's `onUndo` reverts it. */
         val canUndo: Boolean = false,
         /** The failure is one that setting up contextual translation fixes; the toast offers "Learn how". */

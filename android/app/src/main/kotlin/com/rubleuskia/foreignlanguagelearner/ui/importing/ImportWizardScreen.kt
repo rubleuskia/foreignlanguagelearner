@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -29,7 +28,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +46,14 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.library.BookResourceAction
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
+import com.rubleuskia.foreignlanguagelearner.ui.replacePage
 import com.rubleuskia.foreignlanguagelearner.ui.showBook
 
 private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
@@ -73,8 +74,7 @@ fun ImportWizardScreen(
     limitSheet(state.limit, viewModel::dismissLimit)
     val leave = {
         viewModel.cancel()
-        navController.popBackStack()
-        Unit
+        navController.closePage()
     }
     // System Back on the review step returns to the chosen files, as the "Back" button does; while the wizard
     // checks or imports, Back waits, as the iOS sheet cannot be dismissed then.
@@ -105,8 +105,8 @@ fun ImportWizardScreen(
                 WizardStep.CHOOSE, WizardStep.CHECKING -> ChooseStep(
                     state,
                     viewModel,
-                    onAligned = { navController.navigate(Route.CloudAlignment) },
-                    onLegacyImport = { navController.navigate(Route.LegacyImport) },
+                    onAligned = { navController.openPage(Route.CloudAlignment) },
+                    onLegacyImport = { navController.openPage(Route.LegacyImport) },
                 )
                 WizardStep.REVIEW, WizardStep.COMMITTING -> ReviewStep(state, viewModel)
                 WizardStep.DONE -> DoneStep(state, navController)
@@ -119,7 +119,6 @@ fun ImportWizardScreen(
 }
 
 /** The wizard's title and buttons: Back (step 2), Close, or Done's arrow; both disabled while the wizard works. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave: () -> Unit) {
     val title = when {
@@ -132,9 +131,8 @@ private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave
         )
         else -> stringResource(R.string.step_1_of_2_choose_files)
     }
-    TopAppBar(
-        windowInsets = WindowInsets(0),
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+    ImportTopBar(
+        title = title,
         navigationIcon = {
             when (state.step) {
                 WizardStep.REVIEW, WizardStep.COMMITTING -> IconButton(
@@ -159,13 +157,6 @@ private fun WizardTopBar(state: ImportWizardUiState, onBack: () -> Unit, onLeave
             }
         },
     )
-}
-
-@Composable
-private fun CancelButton(onClick: () -> Unit, enabled: Boolean) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("import.cancel")) {
-        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel))
-    }
 }
 
 /**
@@ -411,18 +402,12 @@ private fun DoneStep(state: ImportWizardUiState, navController: NavController) {
     Text(item.title, style = MaterialTheme.typography.headlineSmall)
     if (state.alreadyImported) Caption(stringResource(R.string.already_in_library))
     Button(
-        onClick = {
-            navController.popBackStack()
-            navController.showBook(item.id)
-        },
+        onClick = { navController.replacePage { showBook(item.id) } },
         modifier = Modifier.fillMaxWidth().testTag("import.open-book"),
     ) { Text(stringResource(R.string.open_book)) }
     OutlinedButton(
-        onClick = {
-            navController.popBackStack()
-            navController.navigate(Route.Reader(item.id.toString()))
-        },
-        modifier = Modifier.fillMaxWidth(),
+        onClick = { navController.replacePage { navigate(Route.Reader(item.id.toString())) } },
+        modifier = Modifier.fillMaxWidth().testTag("import.start-reading"),
     ) { Text(stringResource(if (item.hasText) R.string.start_reading else R.string.start_listening)) }
 }
 

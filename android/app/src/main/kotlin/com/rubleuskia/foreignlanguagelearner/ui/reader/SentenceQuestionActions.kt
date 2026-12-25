@@ -8,6 +8,8 @@ import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
@@ -58,7 +60,7 @@ class SentenceQuestionActions(
         val saving: Boolean = false,
         val answerSaved: Boolean = false,
         /** A storage error of a save; the sheet localizes it. */
-        val errorMessage: String? = null,
+        val errorMessage: LocalizableMessage? = null,
         val audio: DockAudioState? = null,
     ) {
         val canAsk: Boolean get() = status != Status.THINKING
@@ -148,7 +150,7 @@ class SentenceQuestionActions(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                mutable.update { it?.copy(adding = false, errorMessage = error.message ?: error.toString()) }
+                mutable.update { it?.copy(adding = false, errorMessage = error.localizableMessage) }
             }
         }
     }
@@ -167,7 +169,7 @@ class SentenceQuestionActions(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                mutable.update { it?.copy(saving = false, errorMessage = error.message ?: error.toString()) }
+                mutable.update { it?.copy(saving = false, errorMessage = error.localizableMessage) }
             }
         }
     }

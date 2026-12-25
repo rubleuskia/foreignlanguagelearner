@@ -3,9 +3,13 @@ package com.rubleuskia.foreignlanguagelearner.ui.account
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
+import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
@@ -16,10 +20,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +61,7 @@ class AccountModelTest {
     private lateinit var settings: DeviceSettings
     private lateinit var gateway: FakeGateway
     private lateinit var profiles: FakeProfileScopes
+    private val screens = FakeProfileScreens()
     private var catalogBusy = false
 
     private val identity = GoogleIdentity(subject = "107", email = "a@example.com", name = "Anna B")
@@ -66,11 +74,13 @@ class AccountModelTest {
         val store = PreferenceDataStoreFactory.create(scope = storeScope) { File(files, DeviceSettings.FILE_NAME) }
         settings = DeviceSettings(store)
         gateway = FakeGateway()
-        profiles = FakeProfileScopes(storage)
+        profiles = FakeProfileScopes(storage, screens)
     }
 
     @After
     fun tearDown() {
+        // A test that failed half-way must not leave a folder the temporary folder cannot delete.
+        storage.file(ProfileStorage.Item.LIBRARY, account.id).setWritable(true)
         modelScope.cancel()
         storeScope.cancel()
     }
@@ -78,6 +88,7 @@ class AccountModelTest {
     private fun model(): AccountModel = AccountModel(
         gateway,
         profiles,
+        screens,
         GuestTransfer(storage, settings),
         storage,
         settings,
@@ -174,7 +185,7 @@ class AccountModelTest {
         assertEquals(listOf(AccountProfile.guest, account), profiles.opened)
         assertEquals(1, profiles.closed)
         assertEquals(account, settings.activeProfile.first())
-        assertEquals(1, model.state.value.profileGeneration)
+        assertTrue("the screens are back", screens.shown)
         assertEquals(AccountStatus.SignedIn(account, cloudSession = true, isOperator = false), model.state.value.status)
         assertNull(model.state.value.transferOffer)
         assertFalse("an empty guest is not offered", settings.isGuestTransferred())
@@ -193,7 +204,7 @@ class AccountModelTest {
         assertEquals(listOf(AccountProfile.guest), profiles.opened)
         assertEquals(0, profiles.closed)
         assertEquals(
-            AccountStatus.Error(AccountSessionError.DENIED.userMessage, AccountProfile.guest),
+            AccountStatus.Error(LocalizableMessage(AccountSessionError.DENIED.userMessage), AccountProfile.guest),
             model.state.value.status,
         )
         assertNull(settings.activeProfile.first())
@@ -256,7 +267,7 @@ class AccountModelTest {
         assertNull(settings.activeProfile.first())
         assertTrue(gateway.signedOut)
         assertEquals(
-            AccountStatus.Error(AccountSessionError.UNAVAILABLE.userMessage, AccountProfile.guest),
+            AccountStatus.Error(LocalizableMessage(AccountSessionError.UNAVAILABLE.userMessage), AccountProfile.guest),
             model.state.value.status,
         )
         assertTrue("the account keeps its data on the device", storage.filesRoot(account.id).exists())
@@ -351,7 +362,8 @@ class AccountModelTest {
         assertEquals(listOf(account), profiles.opened)
         assertFalse(gateway.signedOut)
         assertEquals(0, gateway.browserSignOuts)
-        assertEquals(AccountStatus.Error(AccountModel.CATALOG_BUSY_MESSAGE, account), model.state.value.status)
+        val busy = LocalizableMessage(AccountModel.CATALOG_BUSY_MESSAGE)
+        assertEquals(AccountStatus.Error(busy, account), model.state.value.status)
         assertTrue(storage.filesRoot(account.id).exists())
 
         // The guard lifts with the download; the next action clears the message.
@@ -376,7 +388,7 @@ class AccountModelTest {
         assertFalse(gateway.signInStarted)
         assertEquals(AccountProfile.guest, model.profile)
         assertEquals(
-            AccountStatus.Error(AccountModel.CATALOG_BUSY_MESSAGE, AccountProfile.guest),
+            AccountStatus.Error(LocalizableMessage(AccountModel.CATALOG_BUSY_MESSAGE), AccountProfile.guest),
             model.state.value.status,
         )
     }
@@ -440,7 +452,7 @@ class AccountModelTest {
         advanceUntilIdle()
         assertEquals(account, model.profile)
         assertTrue(storage.filesRoot(account.id).exists())
-        assertEquals(AccountSessionError.NOT_DELETED.userMessage, model.state.value.message)
+        assertEquals(LocalizableMessage(AccountSessionError.NOT_DELETED.userMessage), model.state.value.message)
 
         gateway.deletionFailure = null
         model.deleteAccountNow()
@@ -449,6 +461,180 @@ class AccountModelTest {
         assertFalse(storage.filesRoot(account.id).exists())
         assertNull(settings.activeProfile.first())
         assertNull(model.state.value.message)
+    }
+
+    /** R4-PAR-01: the files stayed for good, and the message did not say that they had. */
+    @Test
+    fun filesOfADeletedAccountThatStayAreDeletedAtTheNextLaunch() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val stuck = undeletableFile()
+
+        model.deleteAccountNow()
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals("the guest is open", AccountProfile.guest, profiles.activeProfile)
+        assertNull("the guest is active after a restart too", settings.activeProfile.first())
+        assertTrue(stuck.exists())
+        assertEquals(R.string.the_account_is_deleted_its_data_on_this_device_will_be, model.state.value.notice)
+        assertEquals("nothing to retry", AccountStatus.SignedOut, model.state.value.status)
+
+        // The files still cannot be deleted: the app opens all the same and tries again next time.
+        relaunch()
+        assertTrue(stuck.exists())
+        assertEquals(AccountProfile.guest, profiles.activeProfile)
+
+        stuck.parentFile?.setWritable(true)
+        profiles.onOpen = { assertFalse("deleted before a profile opens", storage.filesRoot(account.id).exists()) }
+        relaunch()
+        assertEquals(emptySet<String>(), settings.profilesWithFilesToDelete())
+    }
+
+    /** R4-PAR-01: the app ends while the screens of the deleted account are still on their way out. */
+    @Test
+    fun launchAfterAnInterruptedDeletionOpensTheGuest() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        settings.setCloudAnalysisEnabled(true)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        screens.gone = CompletableDeferred()
+        val deletion = launch { model.deleteAccountNow() }
+        advanceUntilIdle()
+        assertEquals("the switch has not begun", account, profiles.activeProfile)
+        assertNull("the cloud session has ended", gateway.stored)
+        deletion.cancelAndJoin()
+
+        relaunch()
+        assertEquals(AccountProfile.guest, profiles.activeProfile)
+        assertNull(settings.activeProfile.first())
+        assertFalse(settings.isCloudAnalysisEnabled.first())
+        assertFalse(storage.filesRoot(account.id).exists())
+        assertEquals(emptySet<String>(), settings.profilesWithFilesToDelete())
+    }
+
+    @Test
+    fun localDataThatStaysIsNotReportedAsADeletedAccount() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val stuck = undeletableFile()
+
+        model.deleteLocalDataNow()
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, profiles.activeProfile)
+        assertNull(settings.activeProfile.first())
+        assertEquals(R.string.android_local_account_data_removed_at_next_launch, model.state.value.notice)
+
+        stuck.parentFile?.setWritable(true)
+        relaunch()
+        assertFalse(storage.filesRoot(account.id).exists())
+    }
+
+    @Test
+    fun signingInAgainKeepsTheFilesThatWereDueForDeletion() = runTest(dispatcher) {
+        settings.setActiveProfile(account)
+        gateway.stored = credentials()
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val stuck = undeletableFile()
+        model.deleteAccountNow()
+        advanceUntilIdle()
+        stuck.parentFile?.setWritable(true)
+
+        gateway.identity = identity
+        model.signInNow(context)
+        advanceUntilIdle()
+        assertEquals(account, model.profile)
+        assertNull("the next action clears the notice", model.state.value.notice)
+        model.signOutNow()
+        advanceUntilIdle()
+
+        relaunch()
+        assertTrue(stuck.exists())
+    }
+
+    /** A book file of the account in a folder that refuses deletion. */
+    private fun undeletableFile(): File {
+        val file = File(storage.file(ProfileStorage.Item.LIBRARY, account.id), "book.txt")
+        file.parentFile?.mkdirs()
+        file.writeText("text")
+        assertTrue(file.parentFile?.setWritable(false) == true)
+        return file
+    }
+
+    /** A new process on the same files. */
+    private suspend fun TestScope.relaunch() {
+        profiles.activeProfile = null
+        model().restore()
+        advanceUntilIdle()
+    }
+
+    /** R4-PAR-01: a screen that asked for its profile between the close and the next open ended the app. */
+    @Test
+    fun theProfileClosesOnlyAfterItsScreensAreGone() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val gone = CompletableDeferred<Unit>()
+        screens.gone = gone
+
+        model.resolveTransfer(account, move = true)
+        advanceUntilIdle()
+        assertEquals("the screens are still on their way out", 0, profiles.closed)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, AccountProfile.GUEST_ID).readText())
+
+        gone.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, profiles.closed)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, account.id).readText())
+        assertTrue(screens.shown)
+    }
+
+    /** An activity built during a switch blocks the main thread in `restore`, the thread the switch ends on. */
+    @Test
+    fun anActivityCreatedDuringASwitchDoesNotWaitForIt() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        val gone = CompletableDeferred<Unit>()
+        screens.gone = gone
+        model.resolveTransfer(account, move = false)
+        advanceUntilIdle()
+
+        val restored = launch { model.restore() }
+        runCurrent()
+        assertTrue(restored.isCompleted)
+        assertEquals("the switch opens the profile itself", listOf(AccountProfile.guest), profiles.opened)
+
+        gone.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(AccountProfile.guest, account), profiles.opened)
+    }
+
+    @Test
+    fun aFailedTransferShowsTheScreensOfTheGuestWithTheError() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        settings.markGuestTransferred()
+
+        model.resolveTransfer(account, move = true)
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertEquals("guest", storage.file(ProfileStorage.Item.STORE, AccountProfile.GUEST_ID).readText())
+        assertEquals(ProfileStorageException.AlreadyTransferred().localizableMessage, model.state.value.message)
+        assertTrue(screens.shown)
     }
 
     @Test
@@ -503,14 +689,19 @@ class AccountModelTest {
     }
 
     /** Opening a profile creates its store file, as the real scope creates `default.db`. */
-    private class FakeProfileScopes(private val storage: ProfileStorage) : ProfileScopes {
+    private class FakeProfileScopes(
+        private val storage: ProfileStorage,
+        private val screens: FakeProfileScreens,
+    ) : ProfileScopes {
         val opened = mutableListOf<AccountProfile>()
         var closed = 0
         var learningData = false
+        var onOpen: () -> Unit = {}
         override var activeProfile: AccountProfile? = null
 
         override fun open(profile: AccountProfile) {
             check(activeProfile == null) { "A profile is already open" }
+            onOpen()
             activeProfile = profile
             opened += profile
             storage.file(ProfileStorage.Item.STORE, profile.id).let {
@@ -521,10 +712,25 @@ class AccountModelTest {
 
         override fun close() {
             check(activeProfile != null) { "No profile is open" }
+            check(!screens.shown) { "The screens still use the profile" }
             activeProfile = null
             closed += 1
         }
 
         override suspend fun hasLearningData(): Boolean = learningData
+    }
+
+    private class FakeProfileScreens : ProfileScreens {
+        var shown = true
+        var gone: CompletableDeferred<Unit>? = null
+
+        override suspend fun close() {
+            gone?.await()
+            shown = false
+        }
+
+        override fun open() {
+            shown = true
+        }
     }
 }

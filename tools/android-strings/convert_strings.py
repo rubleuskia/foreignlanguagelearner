@@ -51,6 +51,9 @@ JAVA_KEYWORDS = {
     "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try",
     "void", "volatile", "while", "true", "false", "null",
 }
+# Names of `androidx.compose.ui`: its `values-ru/` would win over the Russian text of the app, which is in `values/`.
+# `RussianStringsTest` of the app fails when another library takes a name.
+LIBRARY_NAMES = {"in_progress", "selected"}
 
 ENTRY = re.compile(r'"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;')
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -103,7 +106,7 @@ def android_name(key: str) -> str:
         name = "s"
     if name[0].isdigit():
         name = f"n_{name}"
-    if name in JAVA_KEYWORDS:
+    if name in JAVA_KEYWORDS or name in LIBRARY_NAMES:
         name = f"{name}_"
     return name
 

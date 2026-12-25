@@ -55,6 +55,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityPeriod
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.reader.WholeWordsText
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import java.time.Instant
@@ -241,7 +242,7 @@ private fun periodTitle(period: ActivityPeriod): Int = when (period) {
 }
 
 @Composable
-private fun ErrorCard(error: String, onRetry: () -> Unit) {
+private fun ErrorCard(error: LocalizableMessage, onRetry: () -> Unit) {
     Column(Modifier.activityCard(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.activity_could_not_be_loaded), style = MaterialTheme.typography.titleMedium)
         Text(

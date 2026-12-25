@@ -53,8 +53,7 @@ class BookOpeningViewModelTest {
         val silent = book("Silent")
         profile.database().learningItems().upsert(played)
         profile.database().learningItems().upsert(silent)
-        val repository = profile.libraryRepository()
-        val recent = profile.database().learningItems().observeAll().map(repository::continueReadingItem)
+        val recent = profile.database().learningItems().observeAll().map(LearningItemEntity.Companion::continueReading)
         assertEquals("Played", recent.first()?.title)
         BookOpeningViewModel(
             SavedStateHandle(mapOf(Route.READER_ITEM_ID to silent.id.toString())),

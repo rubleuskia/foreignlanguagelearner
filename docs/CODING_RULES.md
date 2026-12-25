@@ -83,6 +83,10 @@ rules or decide what to persist. That work lives in a `ViewModel` (which calls `
 functions that have unit tests. A screen receives a state object and lambdas; `hiltViewModel()` is obtained at the
 screen's entry point only. `LaunchedEffect` is for UI effects (scrolling, focus, announcements), not for loading data.
 
+A tap moves between pages only through `openPage`, `closePage`, `replacePage` and `selectTab`
+(`ui/PageNavigation.kt`, `ui/TabNavigation.kt`): they act once per double tap and never leave an empty screen. `navigate` and `popBackStack` are
+for moves the program makes itself; a page that closes itself names its own route (`popBackStack<Route.X>(inclusive = true)`).
+
 ### Also
 
 - `core` has no Android dependency; anything that needs `Context` lives in `data` or above.
