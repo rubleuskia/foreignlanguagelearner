@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -105,14 +107,21 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                 Caption(stringResource(R.string.used_to_translate_saved_phrases_into_russian))
             }
             Section(stringResource(R.string.parts)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = state.split,
+                            enabled = editable,
+                            role = Role.Switch,
+                            onValueChange = viewModel::setSplit,
+                        )
+                        .padding(vertical = 8.dp)
+                        .testTag("import.split"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(stringResource(R.string.split_into_parts), Modifier.weight(1f))
-                    Switch(
-                        checked = state.split,
-                        onCheckedChange = viewModel::setSplit,
-                        modifier = Modifier.testTag("import.split"),
-                        enabled = editable,
-                    )
+                    Switch(checked = state.split, onCheckedChange = null, enabled = editable)
                 }
                 if (state.split) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
