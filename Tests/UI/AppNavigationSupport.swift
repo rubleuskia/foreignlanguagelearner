@@ -14,6 +14,9 @@ extension XCUIApplication {
     @MainActor func openSettings(file: StaticString = #filePath, line: UInt = #line) {
         let title = NSPredicate(format: "label IN %@", ["Settings", "Настройки", "Ustawienia"])
         let tab = UIDevice.current.userInterfaceIdiom == .pad ? buttons.matching(title).firstMatch : tabBars.buttons.matching(title).firstMatch
+        // At the largest text sizes the row of an iPad in portrait has a second page.
+        let next = buttons["Next Page"].firstMatch
+        if !tab.waitForExistence(timeout: 5), next.exists { next.tap() }
         XCTAssertTrue(tab.waitForExistence(timeout: 20), "No Settings tab", file: file, line: line)
         let account = descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["account.guest", "account.signed-in"])).firstMatch
         for _ in 0..<3 where !account.exists {

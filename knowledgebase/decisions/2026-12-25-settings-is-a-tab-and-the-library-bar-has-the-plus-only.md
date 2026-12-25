@@ -13,4 +13,5 @@ The tab is called Settings and not Account, because a guest has no account. The 
 keep the sign-in two taps deep.
 
 Five names do not fit into the top row of an iPad in portrait: in Russian and Polish "Settings" went behind an arrow. There the tab shows the gear
-without the name, so all five stay in sight; VoiceOver reads the name.
+without the name, so all five stay in sight; VoiceOver reads the name. At the
+largest accessibility text sizes the system still puts the last tabs on a second page of the row, behind its arrow.

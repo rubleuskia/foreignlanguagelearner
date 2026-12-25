@@ -191,8 +191,9 @@ final class ScreenTitleFlowTests: XCTestCase {
         for size in [nil, Self.largest] {
             let app = launch(size: size, "--learning-ux-fixture", "--backup-import-fixture")
             app.openBackup()
-            app.buttons["Импортировать JSON словаря"].tap()
-            app.buttons["Объединить словарь"].tap()
+            let merge = app.buttons["Объединить словарь"]
+            for _ in 0..<5 where !(merge.exists && merge.isHittable) { app.swipeUp() }
+            merge.tap()
             XCTAssertTrue(app.buttons["Применить"].waitForExistence(timeout: 10))
             try assertWhole("Предпросмотр импорта", in: app, size ?? "default size")
             app.terminate()
