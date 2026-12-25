@@ -373,6 +373,19 @@ class AccountTranslationClientTest {
         assertEquals("Как сказать проще?", customBody["question"]!!.jsonPrimitive.content)
     }
 
+    /** LIVE-02: one text for the screen, the cache and the saved note. */
+    @Test fun theAnswerHasNoMarksOfMarkdown() = runTest {
+        server.enqueue(json(succeeded("""{"answer":"Здесь **na świecie**:\n- *w świecie nauki*"}""")))
+        assertEquals(
+            "Здесь na świecie:\n• w świecie nauki",
+            client().askSentence(question(SentenceQuestionKind.GRAMMAR)).answer,
+        )
+        server.enqueue(json(succeeded("""{"answer":"---"}""")))
+        assertError(
+            ContextAnalysisError.INVALID_OUTPUT,
+        ) { client().askSentence(question(SentenceQuestionKind.GRAMMAR)) }
+    }
+
     @Test fun theDailyQuestionLimitMapsToQuestionLimitReached() = runTest {
         server.enqueue(json(error("QUESTION_LIMIT_REACHED"), status = 429))
         assertError(ContextAnalysisError.QUESTION_LIMIT_REACHED) {
