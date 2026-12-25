@@ -3,6 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.premium
 import android.app.Activity
 import androidx.annotation.StringRes
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblem
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblemException
@@ -19,8 +21,7 @@ import kotlinx.coroutines.launch
 sealed interface PremiumMessage {
     data class Text(@StringRes val id: Int) : PremiumMessage
 
-    /** An English message of a service; the screen localizes it. */
-    data class Failure(val message: String) : PremiumMessage
+    data class Failure(val message: LocalizableMessage) : PremiumMessage
 }
 
 data class PremiumState(
@@ -220,7 +221,7 @@ class PremiumModel(
         } catch (@Suppress("SwallowedException") error: StoreUnavailableException) {
             show(R.string.android_google_play_unavailable)
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            _state.update { it.copy(message = PremiumMessage.Failure(error.message ?: error.toString())) }
+            _state.update { it.copy(message = PremiumMessage.Failure(error.localizableMessage)) }
         }
     }
 

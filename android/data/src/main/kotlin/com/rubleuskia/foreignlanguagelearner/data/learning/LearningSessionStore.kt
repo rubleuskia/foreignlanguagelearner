@@ -231,7 +231,8 @@ class LearningSessionStore(
         presentationID: UUID,
         action: LearningPreviewAction,
     ): LearningPreviewState? = database.withTransaction {
-        val learning = DictionaryLearningEntry(entry)
+        val stored = entries.get(entry.id) ?: return@withTransaction null
+        val learning = DictionaryLearningEntry(stored)
         val advanced = LearningPreviewTransaction.apply(
             learning,
             preview,
@@ -240,13 +241,16 @@ class LearningSessionStore(
             now(),
             history.store,
         ) {}
-        if (advanced != null && learning.learningLevel != entry.learningLevel) entries.upsert(entry.updated(learning))
+        if (advanced != null && learning.learningLevel != stored.learningLevel) entries.upsert(stored.updated(learning))
         advanced
     }
 
     /**
      * Applies an answer in one transaction: the level and its date on the row, the activity event, then the
      * checkpoint and the listening-miss cleanup in the profile settings. `null` for a stale presentation.
+     *
+     * The row is read again: the screen may still show it as it was before an undo or before its translation came,
+     * and writing that copy back would save a wrong level or lose the translation.
      */
     suspend fun answer(
         entry: DictionaryEntryEntity,
@@ -255,19 +259,23 @@ class LearningSessionStore(
         right: Boolean,
     ): AnswerOutcome? {
         val current = now()
-        val learning = DictionaryLearningEntry(entry)
-        val saved = database.withTransaction {
+        val (before, after, saved) = database.withTransaction {
+            val stored = entries.get(entry.id) ?: return@withTransaction null
+            val learning = DictionaryLearningEntry(stored)
             val advanced = LearningAnswerTransaction.apply(
                 learning,
                 round,
-                expectedEntryID = entry.id,
+                expectedEntryID = stored.id,
                 presentationID = presentationID,
                 right = right,
                 now = current,
                 activity = history.store,
             ) {}
-            advanced?.let { entries.upsert(entry.updated(learning)) }
-            advanced
+            advanced?.let { round ->
+                val answered = stored.updated(learning)
+                entries.upsert(answered)
+                Triple(stored, answered, round)
+            }
         } ?: return null
         val preferences = preferences()
         ListeningMisses.remove(entry.id, preferences)
@@ -275,16 +283,16 @@ class LearningSessionStore(
         preferences.commit(settings.store)
         return AnswerOutcome(
             round = saved,
-            entry = entry.updated(learning),
+            entry = after,
             undo = LearningAnswerUndo(
                 entryID = entry.id,
-                previousLevel = entry.learningLevel,
-                savedLevel = learning.learningLevel,
+                previousLevel = before.learningLevel,
+                savedLevel = after.learningLevel,
                 previousRound = round,
                 answeredRound = saved,
                 expiresAt = current.plusMillis(UNDO_WINDOW_MILLIS),
-                previousLevelChangedAt = entry.levelChangedAt,
-                savedLevelChangedAt = learning.levelChangedAt,
+                previousLevelChangedAt = before.levelChangedAt,
+                savedLevelChangedAt = after.levelChangedAt,
             ),
             right = right,
         )

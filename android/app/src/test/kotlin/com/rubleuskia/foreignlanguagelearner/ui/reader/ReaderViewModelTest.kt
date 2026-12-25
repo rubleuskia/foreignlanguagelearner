@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import androidx.test.core.app.ApplicationProvider
 import com.rubleuskia.foreignlanguagelearner.R
@@ -41,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -79,6 +81,7 @@ class ReaderViewModelTest {
     private val listening = mutableListOf<String>()
     private val itemID = UUID.randomUUID()
     private var viewModel: ReaderViewModel? = null
+    private val models = mutableListOf<ReaderViewModel>()
 
     @Before
     fun setUp() {
@@ -122,6 +125,10 @@ class ReaderViewModelTest {
     @After
     fun tearDown() {
         viewModel?.onCleared()
+        // The queries of every model end before the main dispatcher goes: Room answers from threads of its own.
+        val jobs = models.map { it.viewModelScope.coroutineContext.job }
+        jobs.forEach { it.cancel() }
+        awaitUntil(dispatcher) { jobs.all { it.isCompleted } }
         settle(dispatcher)
         database.close()
         Dispatchers.resetMain()
@@ -268,6 +275,7 @@ class ReaderViewModelTest {
             },
         )
         viewModel = model
+        models += model
         settle(dispatcher)
         player.finishSeek()
         settle(dispatcher)

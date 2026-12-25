@@ -124,6 +124,37 @@ class LearningSessionStoreTest {
         assertEquals(setOf(missed.id, review.id, resting.id), withResting.directIDs.toSet())
     }
 
+    /** The screen may answer with the row as it was before an undo or before the translation came. */
+    @Test
+    fun anAnswerIsWrittenOverTheStoredRowNotOverTheCopyOnTheScreen() = runBlocking {
+        val onScreen = entry("review", level = 3)
+        insert(onScreen.copy(learningLevel = 2, translationText = "новый перевод"))
+        val store = store()
+        val setup = store.startRound("pl", LearningRoundSelection.TEN, ignoreCooldown = false)
+        val round = setup.round(setup.preview)
+
+        val outcome = store.answer(onScreen, round, round.currentPresentationID, right = false)!!
+
+        val saved = database.dictionaryEntries().get(onScreen.id)!!
+        assertEquals(1, saved.learningLevel)
+        assertEquals("новый перевод", saved.translationText)
+        assertEquals(saved, outcome.entry)
+        assertEquals(2, outcome.undo.previousLevel)
+    }
+
+    @Test
+    fun aPhraseDeletedMeanwhileIsNotBroughtBackByItsAnswer() = runBlocking {
+        val review = entry("review", level = 3)
+        insert(review)
+        val store = store()
+        val setup = store.startRound("pl", LearningRoundSelection.TEN, ignoreCooldown = false)
+        val round = setup.round(setup.preview)
+        database.dictionaryEntries().deleteById(review.id)
+
+        assertNull(store.answer(review, round, round.currentPresentationID, right = true))
+        assertNull(database.dictionaryEntries().get(review.id))
+    }
+
     @Test
     fun previewLearnsOrPromotesAndTheRoundKeepsThePoolOrder() = runBlocking {
         val review = entry("review", level = 2)
