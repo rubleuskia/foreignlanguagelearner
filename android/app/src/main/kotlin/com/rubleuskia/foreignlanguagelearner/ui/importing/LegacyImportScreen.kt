@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.importing
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -11,18 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +43,6 @@ private val MEDIA_TYPES = arrayOf("audio/*", "video/*", "application/octet-strea
 private val TRANSCRIPT_TYPES = arrayOf("text/plain", "application/x-subrip", "text/vtt", "application/octet-stream")
 
 /** "Add material": the legacy import of one recording with its transcript (`ImportItemView`). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -66,21 +60,16 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
         navController.popBackStack<Route.LegacyImport>(inclusive = true)
         navController.navigate(Route.BookDetail(item.id.toString()))
     }
+    val editable = !state.importing
+    // Leaving would cancel the import; like the iOS sheet, the page stays until it is over.
+    BackHandler(enabled = state.importing) {}
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                title = { Text(stringResource(R.string.add_material), style = MaterialTheme.typography.titleMedium) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.closePage() }) {
-                        Icon(
-                            androidx.compose.material.icons.Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                        )
-                    }
-                },
+            ImportTopBar(
+                title = stringResource(R.string.add_material),
+                navigationIcon = { CancelButton(onClick = { navController.closePage() }, enabled = editable) },
             )
         },
     ) { padding ->
@@ -91,7 +80,12 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Section(stringResource(R.string.media)) {
-                FilePick(state.media?.displayName, stringResource(R.string.choose_audio_or_video), "import.media") {
+                FilePick(
+                    state.media?.displayName,
+                    stringResource(R.string.choose_audio_or_video),
+                    "import.media",
+                    editable,
+                ) {
                     mediaPicker.launch(MEDIA_TYPES)
                 }
             }
@@ -100,13 +94,14 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                     state.transcript?.displayName,
                     stringResource(R.string.choose_transcript),
                     "import.transcript",
+                    editable,
                 ) {
                     transcriptPicker.launch(TRANSCRIPT_TYPES)
                 }
                 Caption(stringResource(R.string.srt_and_webvtt_support_synchronized_scrolling_plain_utf_8))
             }
             Section(stringResource(R.string.source_language)) {
-                LanguagePicker(state.language, enabled = true, onSelect = viewModel::setLanguage)
+                LanguagePicker(state.language, enabled = editable, onSelect = viewModel::setLanguage)
                 Caption(stringResource(R.string.used_to_translate_saved_phrases_into_russian))
             }
             Section(stringResource(R.string.parts)) {
@@ -116,6 +111,7 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                         checked = state.split,
                         onCheckedChange = viewModel::setSplit,
                         modifier = Modifier.testTag("import.split"),
+                        enabled = editable,
                     )
                 }
                 if (state.split) {
@@ -126,10 +122,10 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                         )
                         OutlinedButton(onClick = {
                             viewModel.setPartMinutes(state.partMinutes - 1)
-                        }, enabled = state.partMinutes > 1) { Text("−") }
+                        }, enabled = editable && state.partMinutes > 1) { Text("−") }
                         OutlinedButton(
                             onClick = { viewModel.setPartMinutes(state.partMinutes + 1) },
-                            enabled = state.partMinutes < LegacyImportUiState.MAX_PART_MINUTES,
+                            enabled = editable && state.partMinutes < LegacyImportUiState.MAX_PART_MINUTES,
                             modifier = Modifier.padding(start = 8.dp),
                         ) { Text("+") }
                     }
