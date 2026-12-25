@@ -118,7 +118,7 @@ actor CloudAlignmentService {
             if let limit = LibraryLimit(code: code) { throw limit }
             if let problem = PurchaseProblem(code: code) { throw problem }
             if response.statusCode == 403 { throw AccountSessionError.denied }
-            throw CloudAlignmentFiles.invalid(Self.message(for: code))
+            throw CloudAlignmentFiles.invalid(Self.message(for: code, unknown: Self.unavailable(path)))
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
@@ -131,7 +131,7 @@ actor CloudAlignmentService {
         let (data, response) = try await client.data(for: request)
         guard response.statusCode == 200 else {
             let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error.code ?? "HTTP_\(response.statusCode)"
-            throw CloudAlignmentFiles.invalid(Self.message(for: code))
+            throw CloudAlignmentFiles.invalid(Self.message(for: code, unknown: Self.unavailable(path)))
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
@@ -151,7 +151,12 @@ actor CloudAlignmentService {
     nonisolated static let uploadNotice = "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use."
 
     /// `catalog` marks an import from the catalog, where the learner chooses no files and the limits are the worker's.
-    nonisolated static func message(for code: String, catalog: Bool = false) -> String {
+    /// What to say about an answer without a code of its own: this service also loads the catalog, which is not alignment.
+    nonisolated private static func unavailable(_ path: String) -> String {
+        path.hasPrefix("v1/catalog/") ? "The catalog is temporarily unavailable. Please try again later." : alignmentUnavailable
+    }
+    nonisolated private static let alignmentUnavailable = "Cloud alignment is temporarily unavailable. Please try again."
+    nonisolated static func message(for code: String, catalog: Bool = false, unknown: String? = nil) -> String {
         let text = switch code {
         case "INPUT_TOO_LARGE" where catalog: "This book is too large to import."
         case "INPUT_TOO_LARGE": "Audio and text together exceed 2 GB. Choose smaller files."
@@ -172,7 +177,7 @@ actor CloudAlignmentService {
         case "ALIGNMENT_FAILED", "INVALID_TIMINGS": "Could not align this book. Check that the narration matches the complete text."
         case "UPLOAD_NOT_FOUND": "The upload is incomplete. Upload the artifacts again."
         case "STATE_CHANGED", "INVALID_STATE": "The request changed. Refresh its status."
-        default: "Cloud alignment is temporarily unavailable. Please try again."
+        default: unknown ?? alignmentUnavailable
         }
         return AppLanguage.text(text)
     }

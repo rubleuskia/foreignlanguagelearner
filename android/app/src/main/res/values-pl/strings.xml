@@ -1023,6 +1023,7 @@
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Przycisk ⋮ u góry: dodaj lub zastąp tekst, audio i synchronizację książki oraz zaktualizuj audio fraz.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Przycisk ✓ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
     <string name="the_catalog_changed_refresh_the_book_list">Katalog się zmienił. Odśwież listę książek.</string>
+    <string name="the_catalog_is_temporarily_unavailable_please_try_again">Katalog jest chwilowo niedostępny. Spróbuj ponownie później.</string>
     <string name="the_combined_book_duration_is_invalid">Łączna długość książki jest nieprawidłowa.</string>
     <string name="the_contextual_translation_service_is_temporarily">Usługa tłumaczenia z kontekstem jest tymczasowo niedostępna.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">Obecne tłumaczenie zostanie zastąpione nowym tłumaczeniem automatycznym.</string>

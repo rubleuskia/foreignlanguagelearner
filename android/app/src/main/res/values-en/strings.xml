@@ -1017,6 +1017,7 @@
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">The ⋮ button at the top: add or replace the book\'s text, audio or synchronization, and update phrase audio.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">The ✓ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied.</string>
     <string name="the_catalog_changed_refresh_the_book_list">The catalog changed. Refresh the book list.</string>
+    <string name="the_catalog_is_temporarily_unavailable_please_try_again">The catalog is temporarily unavailable. Please try again later.</string>
     <string name="the_combined_book_duration_is_invalid">The combined book duration is invalid.</string>
     <string name="the_contextual_translation_service_is_temporarily">The contextual translation service is temporarily unavailable.</string>
     <string name="the_current_translation_will_be_replaced_with_a_new">The current translation will be replaced with a new automatic translation.</string>
