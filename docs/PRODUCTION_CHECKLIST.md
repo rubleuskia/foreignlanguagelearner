@@ -293,10 +293,15 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Deploy the backend before an app build with book limits.** The app asks `POST /v1/library/personal-books` before
   every own import and opens the catalog to ordinary accounts; against the backend without these routes no account can
   import a book. Deploy `OperatorStack` and `OperatorAlignment` first. See [free books](OPERATOR_CLOUD.md#what-is-included).
-- [ ] **Deploy the API limits for 100 daily users, and size them again before a wider audience.** The code allows 20 requests per second (burst 40)
-  and 20 at once, with alarms at 80% of each ([capacity](OPERATOR_CLOUD.md#capacity)); until `OperatorStack` is deployed production still has the
-  limits of one operator (2 and 2), and five parallel translations are mostly refused. The estimate is not a measurement: compare it with the real traffic of the first users, then
-  raise the limits or serve the catalog from a cache, and measure download traffic.
+- [ ] **Size the API limits again before a wider audience.** Production allows 20 requests per second (burst 40) and 20 at once since
+  `v0.0.1-backend.538` (2026-12-25), with alarms at 80% of each ([capacity](OPERATOR_CLOUD.md#capacity)). The numbers are an estimate for 100 daily
+  users, not a measurement: compare them with the real traffic of the first users, then raise the limits or serve the catalog from a cache, and measure
+  download traffic.
+- [ ] **Retry an admission whose DynamoDB transaction conflicts.** All free users share one daily counter (`OperatorRepository.Admit`). When requests
+  arrive in the same instant, DynamoDB cancels one transaction with `TransactionConflict`, and the user gets `429 ADMISSION_UNAVAILABLE` as if the day's
+  limit were full. On production 1 of 12 parallel translations was refused this way.
+- [ ] **Shorten the cold start of `OperatorHandler`.** A new instance answers its first request after 4 to 4.5 seconds, plus the model's time, at 256 MB
+  (measured on 2026-12-25). Try more memory, which also gives more CPU, and measure again.
 - [ ] **Publish the prepared catalog.** Ordinary accounts see and import only books whose alignment is finished, so the
   catalog is as large as the published part of the [local bulk alignment](CATALOG.md#local-bulk-alignment). Finish it before
   the release, and repeat it when a weekly refresh brings new or changed books.
