@@ -82,23 +82,23 @@ class CloudAlignmentViewModel @Inject constructor(
     }
 
     fun setTitle(title: String) {
-        viewModelScope.launch { model.setTitle(title) }
+        model.setTitle(title)
     }
 
     fun setLanguage(language: String) {
-        viewModelScope.launch { model.setLanguage(language) }
+        model.setLanguage(language)
     }
 
     fun select(uri: Uri, audio: Boolean) {
-        viewModelScope.launch { model.select(ImportSource.of(context.contentResolver, uri), audio) }
+        model.select(ImportSource.of(context.contentResolver, uri), audio)
     }
 
     fun upload() {
-        viewModelScope.launch { model.upload() }
+        model.upload()
     }
 
     fun start() {
-        viewModelScope.launch { model.start() }
+        model.start()
     }
 
     fun refresh() {
@@ -106,7 +106,7 @@ class CloudAlignmentViewModel @Inject constructor(
     }
 
     fun reset() {
-        viewModelScope.launch { model.reset() }
+        model.reset()
     }
 
     /** The screen is on: `.task(id: scenePhase)` refreshes the status until the screen goes away. */
@@ -145,7 +145,10 @@ class CloudAlignmentViewModel @Inject constructor(
     }
 }
 
-/** Downloads the result of [job] and adds it to the library, reporting through [result]. */
+/**
+ * Downloads the result of [job] and adds it to the library, reporting through [result]. It belongs to the screen that
+ * asked for it: leaving drops the download, as on iOS, where the import opens as a sheet over that screen.
+ */
 internal suspend fun importAlignment(
     services: CatalogServices,
     gate: PersonalBookGate,
@@ -153,12 +156,14 @@ internal suspend fun importAlignment(
     model: CloudAlignmentModel,
     job: CloudAlignmentJob,
 ) {
+    // Taken once: after a change of account the services are those of another profile.
+    val importer = services.entry.cloudImporter()
     result.update { it.copy(downloading = true, error = null) }
     var file: File? = null
     try {
         file = model.download(job.id)
         gate.claim(job.personalBookId?.let(UUID::fromString) ?: result.value.claimId)
-        val item = services.entry.cloudImporter().import(file, job.language)
+        val item = importer.import(file, job.language)
         result.update { it.copy(downloading = false, imported = item) }
     } catch (error: CancellationException) {
         result.update { it.copy(downloading = false) }
