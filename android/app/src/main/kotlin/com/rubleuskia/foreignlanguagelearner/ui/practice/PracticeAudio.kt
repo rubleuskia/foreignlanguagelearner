@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.practice
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioSource
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackControllerFactory
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +12,7 @@ import kotlinx.coroutines.flow.combine
 data class PracticePlayback(
     val opened: PhraseAudioSource.Identity? = null,
     val isPlaying: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: LocalizableMessage? = null,
 )
 
 /** The phrase player of a practice screen; the view model owns one and releases it when cleared. */

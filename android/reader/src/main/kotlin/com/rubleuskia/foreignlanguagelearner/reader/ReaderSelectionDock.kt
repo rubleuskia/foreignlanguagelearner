@@ -240,6 +240,7 @@ fun ReaderSelectionDock(
 @Composable
 fun ReaderDictionaryToast(
     toast: ReaderSelectionModel.Toast,
+    failure: String?,
     onUndo: () -> Unit,
     onLearnHow: () -> Unit,
     onDismiss: () -> Unit,
@@ -272,7 +273,7 @@ fun ReaderDictionaryToast(
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    toast.message ?: stringResource(R.string.reader_added_to_dictionary),
+                    failure ?: stringResource(R.string.reader_added_to_dictionary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

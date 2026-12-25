@@ -60,6 +60,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.isCompactHeight
+import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.reader.SelectionExplanationSheet
 
@@ -206,6 +207,7 @@ private fun ReaderText(
         selection.toast?.let { toast ->
             ReaderDictionaryToast(
                 toast = toast,
+                failure = localizedMessage(toast.failure),
                 onUndo = viewModel.selection::undo,
                 onLearnHow = {
                     viewModel.selection.dismissToast()

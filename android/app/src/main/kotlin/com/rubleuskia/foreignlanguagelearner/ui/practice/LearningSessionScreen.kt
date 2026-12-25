@@ -77,7 +77,7 @@ fun LearningSessionContent(
     }
     if (state.confirmLeave) LeaveDialog(state.canContinueLater, actions)
     state.translationDraft?.let { draft -> TranslationEditor(draft, state, actions) }
-    MessageAlert(stringResource(R.string.could_not_save_progress), state.error, actions.clearError)
+    MessageAlert(stringResource(R.string.could_not_save_progress), localizedMessage(state.error), actions.clearError)
 }
 
 @Composable

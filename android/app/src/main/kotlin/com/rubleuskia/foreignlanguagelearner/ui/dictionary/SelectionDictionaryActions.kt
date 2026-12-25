@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.ui.dictionary
 
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStoreException
 import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageAvailability
@@ -137,8 +139,12 @@ class SelectionDictionaryActions(
     }
 }
 
-/** A save the dictionary store refused; the message is the English `userMessage` the toast localizes. */
-class DictionaryUnavailableException(message: String) : IllegalStateException(message)
+/** A save the dictionary store refused; [message] is an English `userMessage`. */
+class DictionaryUnavailableException(override val message: String) : IllegalStateException(
+    message,
+), LocalizableFailure {
+    override val text: LocalizableMessage get() = LocalizableMessage(message)
+}
 
 private val ContextAnalysisError?.needsSetup: Boolean
     get() = this == ContextAnalysisError.MISSING_CONFIGURATION || this == ContextAnalysisError.UNAUTHORIZED

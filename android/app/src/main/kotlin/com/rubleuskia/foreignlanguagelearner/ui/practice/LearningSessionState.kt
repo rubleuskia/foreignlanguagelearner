@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.LearningAnswerUndo
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewState
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundState
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.learning.NextReview
 import com.rubleuskia.foreignlanguagelearner.data.learning.RoundStartSummary
@@ -95,7 +96,7 @@ data class LearningSessionUiState(
     val contextExpanded: Boolean = false,
     val confirmLeave: Boolean = false,
     val completion: CompletionSummary? = null,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
 ) {
     val round: LearningRoundState? get() = (phase as? LearningPhase.Round)?.round
     val preview: LearningPreviewState? get() = (phase as? LearningPhase.Preview)?.preview

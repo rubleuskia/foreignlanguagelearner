@@ -95,7 +95,11 @@ internal fun AudioPanel(state: LearningSessionUiState, actions: LearningSessionA
             }
         }
         state.playback.errorMessage?.let {
-            Text(localizedMessage(it) ?: it, style = MaterialTheme.typography.bodySmall, color = AnswerColors.negative)
+            Text(
+                localizedMessage(it).orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = AnswerColors.negative,
+            )
         }
     }
 }

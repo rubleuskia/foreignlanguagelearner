@@ -6,19 +6,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 
-/** A dictionary that has nothing and saves nothing. */
-class NoDictionary : ReaderDictionaryActions {
+/** A dictionary that has nothing and saves nothing; every save fails with [failure] when there is one. */
+class NoDictionary(private val failure: Throwable? = null) : ReaderDictionaryActions {
     override val canExplain: Boolean = false
 
     override suspend fun isInDictionary(preview: SelectionTranslationPreview): Boolean = false
 
-    override suspend fun addFromSelection(preview: SelectionTranslationPreview) = DictionarySave(needsSetup = false)
+    override suspend fun addFromSelection(preview: SelectionTranslationPreview): DictionarySave {
+        failure?.let { throw it }
+        return DictionarySave(needsSetup = false)
+    }
 
     override suspend fun undoLastAdd(): Boolean = false
 
     override fun quickTranslation(preview: SelectionTranslationPreview): Flow<String?> = flowOf(null)
 
-    override suspend fun saveAnswer(preview: SelectionTranslationPreview, question: String, answer: String) = Unit
+    override suspend fun saveAnswer(preview: SelectionTranslationPreview, question: String, answer: String) {
+        failure?.let { throw it }
+    }
 
     override suspend fun explanation(preview: SelectionTranslationPreview): SelectionExplanation =
         object : SelectionExplanation {

@@ -8,6 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.core.audio.PhraseAudioTiming
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
@@ -140,7 +141,7 @@ class ReaderSelectionActions(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                model.toast = ReaderSelectionModel.Toast(message = error.message ?: error.toString(), canUndo = false)
+                model.toast = ReaderSelectionModel.Toast(failure = error.localizableMessage)
             }
         }
     }

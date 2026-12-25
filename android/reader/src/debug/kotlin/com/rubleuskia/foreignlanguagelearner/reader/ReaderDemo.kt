@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
@@ -134,6 +133,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
             model.toast?.let { toast ->
                 ReaderDictionaryToast(
                     toast = toast,
+                    failure = null,
                     onUndo = {
                         inDictionary = false
                         model.toast = null

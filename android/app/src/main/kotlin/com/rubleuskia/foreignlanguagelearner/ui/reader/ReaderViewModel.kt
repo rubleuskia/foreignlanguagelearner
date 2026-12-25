@@ -123,14 +123,13 @@ class ReaderViewModel @Inject constructor(
         source = ::selectionSource,
     )
 
-
     /** The Media3 player behind the book controller, for the video surface. */
     val player: Player get() = controller.playback.player
 
     private data class Local(
         val mode: ReadingMode = ReadingMode.FULL,
         val text: ReaderText? = null,
-        val transcriptError: String? = null,
+        val transcriptError: LocalizableMessage? = null,
         val chapterGeneration: Int = 0,
         val following: Boolean = true,
         val followGeneration: Int = 0,
@@ -453,7 +452,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                val message = ReaderMessage(text = error.message ?: error.toString())
+                val message = ReaderMessage(failure = error.localizableMessage)
                 local.update { it.copy(message = message, completing = false) }
             }
         }
@@ -468,7 +467,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(message = ReaderMessage(text = error.message ?: error.toString())) }
+                local.update { it.copy(message = ReaderMessage(failure = error.localizableMessage)) }
             }
             local.update { it.copy(completing = false) }
         }
@@ -639,7 +638,7 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(transcriptError = error.message ?: error.toString()) }
+                local.update { it.copy(transcriptError = error.localizableMessage) }
             }
         }
     }
@@ -744,7 +743,9 @@ class ReaderViewModel @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                local.update { it.copy(message = ReaderMessage(R.string.could_not_mark_read, error.message ?: error.toString())) }
+                val failure =
+                    LocalizableMessage("Could not mark chapter read: %@", emptyList(), reason = error.localizableMessage)
+                local.update { it.copy(message = ReaderMessage(failure = failure)) }
             }
         }
     }

@@ -13,6 +13,8 @@ import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewState
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundSelection
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningRoundState
 import com.rubleuskia.foreignlanguagelearner.core.learning.isReviewEligible
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActiveSourceLanguage
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -68,7 +70,7 @@ private data class SessionControls(
     val translationDraft: String? = null,
     val expandedContextID: UUID? = null,
     val confirmLeave: Boolean = false,
-    val error: String? = null,
+    val error: LocalizableMessage? = null,
 )
 
 /**
@@ -237,7 +239,7 @@ class LearningSessionViewModel(
         val outcome = try {
             store.launch(code, launch)
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-            controls.update { it.copy(phase = LearningPhase.Start(), error = error.message ?: error.toString()) }
+            controls.update { it.copy(phase = LearningPhase.Start(), error = error.localizableMessage) }
             return
         }
         when (outcome) {
@@ -266,7 +268,7 @@ class LearningSessionViewModel(
                 val advanced = store.applyPreview(current, preview, preview.currentPresentationID, action) ?: return@launch
                 advancePreview(advanced)
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             }
         }
     }
@@ -349,7 +351,7 @@ class LearningSessionViewModel(
                 controls.update { it.copy(phase = phase, pendingUndo = pending, revealed = false) }
                 scheduleUndoExpiry(pending)
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             } finally {
                 // The next card is up, or the card of a failed save may be answered again.
                 committed = null
@@ -387,7 +389,7 @@ class LearningSessionViewModel(
                 undoTimer?.cancel()
                 controls.update { it.copy(phase = LearningPhase.Round(restored), revealed = true, pendingUndo = null) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             }
         }
     }
@@ -445,7 +447,7 @@ class LearningSessionViewModel(
                 if (draft.isNotBlank()) store.saveTranslation(current.id, draft)
                 controls.update { it.copy(translationDraft = null) }
             } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-                controls.update { it.copy(error = error.message ?: error.toString()) }
+                controls.update { it.copy(error = error.localizableMessage) }
             }
         }
     }

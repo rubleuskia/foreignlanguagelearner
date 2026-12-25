@@ -85,6 +85,23 @@ class LearningSessionViewModelTest {
         assertTrue(round.interceptsBack)
     }
 
+    /** R4-IOS1-04: the alert has the reason in the interface language, not the text of SQLite. */
+    @Test
+    fun anAnswerThatCouldNotBeSavedSaysWhyInTheInterfaceLanguage() = runBlocking {
+        services.insert(services.phrase("dzień dobry", "добрый день"), services.phrase("do widzenia", "до свидания"))
+        val viewModel = viewModel()
+        viewModel.await { (it.phase as? LearningPhase.Start)?.summary != null }
+        viewModel.start()
+        viewModel.await { it.phase is LearningPhase.Round }
+        viewModel.reveal()
+        viewModel.await { it.revealed }
+        services.database.openHelper.writableDatabase.execSQL("DROP TABLE user_activity_events")
+        viewModel.answer(true)
+        val error = viewModel.await { it.error != null }.error!!
+        assertEquals("Something went wrong. Please try again. (%@)", error.key)
+        assertEquals(listOf("SQLiteException"), error.arguments)
+    }
+
     @Test
     fun newPhrasesArePreviewedBeforeTheRound() = runBlocking {
         services.insert(services.phrase("nowy", "новый", level = 1), services.phrase("stary", "старый", level = 2))

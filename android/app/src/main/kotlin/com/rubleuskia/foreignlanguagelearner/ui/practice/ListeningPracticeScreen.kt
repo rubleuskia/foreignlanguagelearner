@@ -162,7 +162,7 @@ private fun PlayRow(state: ListeningUiState, card: ListeningCard, actions: Liste
     }
     state.playback.errorMessage?.let {
         Text(
-            localizedMessage(it) ?: it,
+            localizedMessage(it).orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
             color = AnswerColors.negative,
             modifier = Modifier.padding(top = 8.dp),
