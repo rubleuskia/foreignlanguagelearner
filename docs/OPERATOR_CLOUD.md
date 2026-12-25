@@ -119,7 +119,7 @@ All free users count against one daily counter, so requests of the same instant 
 tries it again up to 8 times within 2.4 seconds; only after that the answer is `429 ADMISSION_UNAVAILABLE`, the same as for a full day.
 
 The function has 1024 MB although the code needs about 110: the processor share grows with the memory, and at 256 MB a new instance took 4 to 4.5 seconds for its
-first request. For the same reason the package is compiled ahead of time (ReadyToRun, set in `ForeignLanguageLearner.PrivateCloud.csproj`), which cut the processor time of
+first request (now about 1 second, both without the model's time; measured on production on 2026-12-25). For the same reason the package is compiled ahead of time (ReadyToRun, set in `ForeignLanguageLearner.PrivateCloud.csproj`), which cut the processor time of
 the first request by about 30% in a local measurement. SnapStart does not support the OS-only runtime this function uses. A request averages 1.1 seconds, so
 1000 requests a day cost about 35,000 GB-seconds a month, about $0.60 without the free tier.
 
