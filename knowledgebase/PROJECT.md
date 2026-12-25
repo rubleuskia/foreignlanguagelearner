@@ -194,7 +194,7 @@ The private audio pilot is Polish-only with a 300-second limit. Three native Far
 and explicitly waived manual checks; the temporary benchmark stack was deleted. CDKToolkit v32 (same-project trust and termination protection)
 and the immutable worker image remain available. The app's Google and Apple sign-in goes through the operator Cognito pool; an account in the `operator`
 group sees the whole built-in library, with automatically renewed Keychain sessions. Private backend translations remain separate; the new native cloud-book
-alignment workflow above requires its next operator release. Broader public alignment deployments remain pending, and Sign in with Apple works once the provider is configured in the pool.
+alignment workflow above requires its next operator release. Broader public alignment deployments remain pending.
 See [the operator guide](../docs/OPERATOR_CLOUD.md). Everything still needed for the first App Store
 publication is tracked in [the production checklist](../docs/PRODUCTION_CHECKLIST.md).
 

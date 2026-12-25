@@ -16,19 +16,21 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   Publish app. Scopes are only `openid email profile` (non-sensitive), but a public app needs an app
   name, home page, privacy policy link and authorized domains, and brand verification if a name and
   logo are shown. See [accounts](ACCOUNTS.md) and [the operator guide](OPERATOR_CLOUD.md#google-oauth-client-for-the-operator-pool).
-- [ ] **Deploy the operator stack with the 365-day refresh token.** The pool client's refresh token was
+- [x] **Deploy the operator stack with the 365-day refresh token.** The pool client's refresh token was
   30 days from sign-in, so every learner had to sign in again each month however often they used the app.
   The CDK now sets 365 days; it takes effect only after `OperatorStack` is deployed (Cloud Control plan
   and deploy), and refresh tokens issued before that keep their 30 days, so signed-in devices and the
-  Cloud Control session file need one more sign-in. See [accounts](ACCOUNTS.md) and the decision of
-  2026-12-21 in `knowledgebase/DECISIONS.md`.
+  Cloud Control session file need one more sign-in. Done: on 2026-12-25 the pool's client had 365 days. See [accounts](ACCOUNTS.md) and the
+  decision of 2026-12-21 in `knowledgebase/DECISIONS.md`.
 - [x] **Add Sign in with Apple next to Google in the code.** App Store Review Guideline 4.8 requires an equivalent privacy-focused login
   when a third-party login is offered. Done 2026-12-24 for the iOS app, the CDK stack and Cloud Control. See [accounts](ACCOUNTS.md#sign-in).
-- [ ] **Turn on Sign in with Apple before the App Store build.** Create the App ID capability, the Services ID and the key in the Apple Developer
+- [x] **Turn on Sign in with Apple before the App Store build.** Create the App ID capability, the Services ID and the key in the Apple Developer
   portal, put the key in Secrets Manager, set the four `appleSignIn…` settings and deploy `OperatorStack`:
   [the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). Then sign in on a device with a real Apple Account, once with
   "Hide My Email", sign out, sign in again (the same data must return), and delete the account. Why: until the deploy the button ends in an
-  error, which App Review rejects, and Cognito's acceptance of the key was not tried without a real one.
+  error, which App Review rejects, and Cognito's acceptance of the key was not tried without a real one. Done 2026-12-25: deployed with
+  v0.0.1-backend.553; on an iPhone with the TestFlight build the owner signed in, signed out and in again, deleted the account (its Cognito
+  user was gone) and signed in with "Hide My Email" (the pool got a private relay address).
 - [x] **Let users delete their account in the app.** Guideline 5.1.1(v): an app that creates accounts
   must offer account deletion. Done 2026-12-24 in the code of both apps and the backend: Settings → Account → "Delete account"
   calls `DELETE /v1/me` and then removes the local profile. See [accounts](ACCOUNTS.md#deleting-an-account).
@@ -36,10 +38,10 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   release the worker image of this change; then delete a test Google account in each app and check that the Cognito user, its `Feedback` items,
   its jobs and `books/user-…/` files are gone. Why: until the deploy the button only shows an error, and an older worker image sends the queue
   message of a deleted account's job to the dead-letter queue, which raises an alarm.
-- [ ] **Deploy `OperatorStack` with the sign-out URL `fll://operator/callback`** (`LogoutUrls` in `OperatorStackParts.cs`). Android's "Switch
+- [x] **Deploy `OperatorStack` with the sign-out URL `fll://operator/callback`** (`LogoutUrls` in `OperatorStackParts.cs`). Android's "Switch
   Google account" opens Cognito's `/logout?client_id=…&logout_uri=fll://operator/callback` to drop the hosted-login cookies of the Chrome
   Custom Tab. Why: Cognito redirects only to a registered sign-out URL; until the deploy the logout page shows an error, the learner closes
-  the tab by hand and the sign-in starts anyway.
+  the tab by hand and the sign-in starts anyway. Done: on 2026-12-25 the pool's client had this URL registered.
 - [ ] **Check the hosted login domain.** The pool's login page is `fll-operator-<account>.auth.eu-north-1.amazoncognito.com`;
   decide whether ordinary users should see an "operator" domain or a custom domain.
 

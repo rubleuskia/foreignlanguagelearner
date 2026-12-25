@@ -30,7 +30,6 @@ Xcode 26 подходит: Apple требует SDK iOS 26 или новее. С
 | Иконка временная | App Review | 5.1 |
 | Нет страниц политики, условий и поддержки | App Review | 5.2 |
 | «Маленький принц» в стартовых книгах защищён авторским правом | App Review | 5.3 |
-| Sign in with Apple не включён на бэкенде | App Review | 6.1 |
 | Google OAuth в режиме Testing | вход всех, кроме тестовых пользователей | 6.2 |
 | Premium не заведён в App Store Connect | продажи | 7 |
 
@@ -134,7 +133,7 @@ Beta App Review. Сборка живёт 90 дней.
 
 ## 6. Вход и бэкенд
 
-1. **Sign in with Apple.** Положите ключ из 1.5 в Secrets Manager. Команда не выводит его на экран:
+1. **Sign in with Apple** (включён и проверен 2026-12-25; шаги нужны при замене ключа). Положите ключ из 1.5 в Secrets Manager. Команда не выводит его на экран:
 
    ```bash
    aws secretsmanager create-secret --region eu-north-1 --name apple-sign-in-key --secret-string "$(jq -Rs '{private_key: .}' ~/Downloads/AuthKey_SIGNIN.p8)" --query ARN
