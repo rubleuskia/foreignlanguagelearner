@@ -252,7 +252,11 @@ class ReaderViewModelTest {
                 )
             }
 
-            override fun phrasePlayer(): PhraseAudioPlayer = error("not used")
+            // The dock asks for it as soon as the selected phrase has audio, also in tests that never play a phrase.
+            override fun phrasePlayer(): PhraseAudioPlayer {
+                val scope = CoroutineScope(SupervisorJob() + dispatcher)
+                return PhraseAudioPlayer(PlaybackController(ReaderFakePlayer(), ImmediateAudioSession(), scope))
+            }
         }
         val model = ReaderViewModel(
             handle = SavedStateHandle(mapOf("itemID" to itemID.toString())),
@@ -545,6 +549,8 @@ class ReaderViewModelTest {
         val text = model.state.value.text!!
         val phrase = Utf16Range.of(text.text, "na  świecie")!!
         model.updateSelection(ReaderSelections.selection(text, phrase, "pl"))
+        // The clip is looked up on a thread of its own, and only then the dock asks for the phrase player.
+        awaitUntil(dispatcher) { model.selection.dock.value.audio != null }
         settle(dispatcher)
         val selection = model.selection.model.selection!!
         val sentence = "Mam niebagatelne usprawiedliwienie: przyjaciel na świecie."
