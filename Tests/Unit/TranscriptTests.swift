@@ -111,7 +111,8 @@ final class TranscriptTests: XCTestCase {
                                               range: NSRange(location: NSMaxRange(first),
                                                              length: (text as NSString).length - NSMaxRange(first)))
 
-        let context = try XCTUnwrap(TranscriptTextView.Coordinator.context(in: text, selection: second))
+        let context = try XCTUnwrap(SelectionContext.around(
+            second, in: TranscriptDocument(segments: [.init(start: nil, end: nil, text: text)])))
 
         XCTAssertEqual((context.text as NSString).substring(with: context.selection), "Zamek")
         XCTAssertGreaterThan(context.selection.location, first.location)

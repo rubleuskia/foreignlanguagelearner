@@ -67,16 +67,23 @@ actor CloudAlignmentService {
     private let authentication: AccountSession
     private let client: any ContextAnalysisHTTPClient
     private let session: URLSession
+    /// Puts a file at an address of the artifacts bucket and returns the status.
+    typealias FileUpload = @Sendable (URLRequest, URL) async throws -> Int
+    private let send: FileUpload
     private let downloads: BookDownloadService
     private let baseURL: URL
     init(authentication: AccountSession = .shared, baseURL: URL = BuiltinLibraryService.baseURL,
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(
-            session: URLSession(configuration: .ephemeral)), downloads: BookDownloadService = .shared) {
+            session: URLSession(configuration: .ephemeral)), downloads: BookDownloadService = .shared, send: FileUpload? = nil) {
         self.authentication = authentication; self.client = client; self.baseURL = baseURL
         self.downloads = downloads
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForResource = 3600
-        session = URLSession(configuration: config, delegate: S3RedirectPolicy(), delegateQueue: nil)
+        let session = URLSession(configuration: config, delegate: S3RedirectPolicy(), delegateQueue: nil)
+        self.session = session
+        self.send = send ?? { request, file in
+            (try await session.upload(for: request, fromFile: file).1 as? HTTPURLResponse)?.statusCode ?? 0
+        }
     }
     deinit { session.invalidateAndCancel() }
     struct Jobs: Decodable { let jobs: [CloudAlignmentJob]; let cursor: String? }
@@ -150,6 +157,10 @@ actor CloudAlignmentService {
         }
         return AppLanguage.text(text)
     }
+    /// `work` takes several requests, and all of them belong to the account that is signed in now.
+    nonisolated func forOneAccount(_ work: @MainActor @Sendable () async throws -> Void) async throws {
+        try await authentication.keepingSession(work)
+    }
     func status(_ id: String) async throws -> CloudAlignmentJob {
         #if DEBUG
         if CloudResultUIFixture.enabled { return CloudResultUIFixture.job }
@@ -172,13 +183,12 @@ actor CloudAlignmentService {
         try validateS3(info.url)
         var request = URLRequest(url: info.url); request.httpMethod = "PUT"
         for (key, value) in info.headers { request.setValue(value, forHTTPHeaderField: key) }
-        let (_, response) = try await session.upload(for: request, fromFile: file)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw CloudAlignmentFiles.invalid("Upload failed. Try uploading again.") }
+        guard try await send(request, file) == 200 else { throw CloudAlignmentFiles.invalid("Upload failed. Try uploading again.") }
         return try await complete(id)
     }
     func download(_ id: String) async throws -> URL {
         #if DEBUG
-        if CloudResultUIFixture.enabled { return try CloudResultUIFixture.archive() }
+        if CloudResultUIFixture.enabled { return try await CloudResultUIFixture.archive() }
         #endif
         let info: BookDownload = try await request("v1/book-alignments/\(id)/result")
         return try await downloads.download(info)

@@ -587,7 +587,8 @@ final class LearningUXTests: XCTestCase {
         )
         XCTAssertEqual(selection.text, "Zepsuł się")
         XCTAssertEqual((text as NSString).substring(with: selection.range), selection.text)
-        XCTAssertNotNil(TranscriptTextView.Coordinator.context(in: text, selection: selection.range))
+        XCTAssertNotNil(SelectionContext.around(
+            selection.range, in: TranscriptDocument(segments: [.init(start: nil, end: nil, text: text)])))
     }
 
     func testFollowOffsetClampsFirstMiddleLastShortAndAsymmetricInsets() throws {

@@ -133,6 +133,9 @@ struct TranscriptDocument: Sendable {
             return NSRange(location: offset, length: length)
         }
     }
+    /// Its segments are the cues of the audio, not the paragraphs of a text.
+    var isTimed: Bool { segments.contains { $0.start != nil } }
+
     // Last-started segment wins for overlapping subtitles; gaps have no highlight.
     func activeSegment(at time: Double) -> Int? {
         var low = 0
@@ -212,6 +215,25 @@ struct TranscriptDocument: Sendable {
     }
 
     var hasReadingCompletion: Bool { isBookCompleted || tracks.contains(where: \.isCompleted) || parts.contains(where: \.isCompleted) }
+
+    /// The book was opened, or carries the traces of being read: an audio position, a place in the text or a read chapter,
+    /// which a restored backup brings too. `lastTrackID` is not one of them: a download and an import set it to the first
+    /// chapter of a book nobody has opened (R4-IOS2-05).
+    var isStarted: Bool {
+        lastPlayedAt != nil || hasReadingCompletion || lastPosition > 0 || readingCharacterOffset > 0
+            || tracks.contains { $0.lastPosition > 0 }
+    }
+    /// The books the library shows under "In progress"; only these are offered in "Continue reading".
+    var isInProgress: Bool { isStarted && !isBookCompleted && readingProgress < 1 }
+
+    /// The book of "Continue reading": of the books in progress the one opened last. A book with a place but without the
+    /// time of opening comes after them, and of such books the first in the given order, which is the newest.
+    static func continueReading(in items: [LearningItem]) -> LearningItem? {
+        let reading = items.filter(\.isInProgress)
+        return reading.filter { $0.lastPlayedAt != nil }
+            .max { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) } ?? reading.first
+    }
+
     @Attribute(.unique) var id: UUID
     var title: String
     var createdAt: Date

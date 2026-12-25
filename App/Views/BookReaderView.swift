@@ -10,7 +10,6 @@ struct BookReaderView: View {
     }
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var context
     @Environment(ReadingVocabularyStore.self) private var vocabulary
     @Environment(\.scenePhase) private var scenePhase
@@ -53,7 +52,8 @@ struct BookReaderView: View {
         }
     }
 
-    private var compactPlayer: Bool { verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize }
+    /// On its side the phone is low: a player of several rows left no room for a page of large text.
+    private var compactPlayer: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -102,7 +102,7 @@ struct BookReaderView: View {
         .fileImporter(isPresented: $choosingWordTimings, allowedContentTypes: [.zip]) { result in
             switch result {
             case .success(let url): updateWordTimings(from: url)
-            case .failure(let error): message = error.localizedDescription
+            case .failure(let error): message = error.interfaceText
             }
         }
         .onAppear {
@@ -244,7 +244,7 @@ struct BookReaderView: View {
                 let previous = item.lastPlayedAt
                 item.lastPlayedAt = .now
                 do { try context.save() }
-                catch { item.lastPlayedAt = previous; message = error.localizedDescription }
+                catch { item.lastPlayedAt = previous; message = error.interfaceText }
             }
             if playback.wantsToPlay { followAudio() }
         }, forward: {
@@ -296,6 +296,7 @@ struct BookReaderView: View {
                     PlaybackRateMenu(playback: playback.playback, compact: true).tourStep(.speed)
                     syncReportButton
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
                 VStack(spacing: 4) {
                     HStack {
@@ -377,7 +378,7 @@ struct BookReaderView: View {
         } catch is CancellationError { }
         catch {
             guard !Task.isCancelled else { return }
-            transcriptError = error.localizedDescription
+            transcriptError = error.interfaceText
         }
     }
 
@@ -395,7 +396,7 @@ struct BookReaderView: View {
         } catch is CancellationError { }
         catch {
             guard !Task.isCancelled else { return }
-            fullTextError = error.localizedDescription
+            fullTextError = error.interfaceText
         }
     }
 
@@ -419,7 +420,7 @@ struct BookReaderView: View {
                     throw error
                 }
             } catch {
-                message = error.localizedDescription
+                message = error.interfaceText
             }
             updatingWordTimings = false
         }
@@ -435,7 +436,7 @@ struct BookReaderView: View {
                 let proposal = try await vocabulary.prepare(item: item, scope: .track(id))
                 try await vocabulary.complete(proposal, context: context)
             } catch {
-                message = AppLanguage.format("Could not mark chapter read: %@", AppLanguage.text(error.localizedDescription))
+                message = AppLanguage.format("Could not mark chapter read: %@", error.interfaceText)
             }
         }
     }

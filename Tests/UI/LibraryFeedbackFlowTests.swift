@@ -197,6 +197,37 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         }
     }
 
+    /// R4-IOS1-05 in the dictionary: both questions come from the "•••" menu of the phrase and hung on the whole page.
+    @MainActor func testTheQuestionsOfAPhraseComeFromItsMenu() {
+        for (action, question) in [("Translate Again", "Replace saved translation?"), ("Delete from dictionary", "Delete “dzień dobry”?")] {
+            let app = launch("--learning-ux-fixture")
+            app.selectTab("Dictionary")
+            let phrase = app.buttons["dictionary.entry.dzień dobry"]
+            XCTAssertTrue(phrase.waitForExistence(timeout: 5))
+            for _ in 0..<5 where !phrase.isHittable { app.swipeUp(velocity: .slow) }
+            phrase.tap()
+            let more = app.buttons["dictionary.more"].firstMatch
+            XCTAssertTrue(more.waitForExistence(timeout: 5))
+            more.waitUntilStill()
+            let anchor = more.frame
+            more.tap()
+            let item = app.buttons[action].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            for _ in 0..<4 where !item.isHittable { app.swipeUp(velocity: .slow) }
+            item.waitUntilStill()
+            item.tap()
+            let title = app.staticTexts[question]
+            XCTAssertTrue(title.waitForExistence(timeout: 5), question)
+            title.waitUntilStill()
+            capture(app, "Question — \(question)")
+            // From a button of the navigation bar the question grows over the button itself, or hangs right under it.
+            let bubble = app.popovers.firstMatch.exists ? app.popovers.firstMatch.frame : app.sheets.firstMatch.frame
+            XCTAssertTrue((bubble.minX...bubble.maxX).contains(anchor.midX) && bubble.minY < anchor.maxY + 24,
+                          "\(question) at \(bubble) does not come from the button at \(anchor)")
+            app.terminate()
+        }
+    }
+
     /// The bubble with the question lies right above or right below the pressed button, or beside it.
     @MainActor private func assertPopover(_ app: XCUIApplication, question: String, pointsAt place: @autoclosure () -> CGRect,
                                           file: StaticString = #filePath, line: UInt = #line) {
@@ -274,6 +305,43 @@ final class LibraryFeedbackFlowTests: XCTestCase {
         app.buttons["alignment.import"].tap()
         commit(app)
         assertReaderOverShelf(app, "synchronized book")
+    }
+
+    /// R4-PAR-07: the page is left while the finished book is on its way. The runner sees the files of the app: both live in
+    /// the simulator's own folder.
+    @MainActor func testASynchronizedBookWhosePageWasLeftLeavesNoFile() throws {
+        func archives() -> [String] {
+            let containers = URL(filePath: NSHomeDirectory()).deletingLastPathComponent(), manager = FileManager.default
+            return ((try? manager.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)) ?? []).flatMap {
+                (try? manager.contentsOfDirectory(atPath: $0.appending(path: "tmp").path)) ?? []
+            }.filter { $0.hasPrefix("cloud-result-example-") }
+        }
+        let before = Set(archives())
+        for leaves in [false, true] {
+            let app = launch("--cloud-result-fixture", "--slow-cloud-result-fixture")
+            app.buttons["library.add-menu"].tap()
+            app.buttons["library.cloud-alignment"].tap()
+            let job = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Synchronized example'")).firstMatch
+            let wizard = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Step 2 of 2'")).firstMatch
+            XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+            for _ in 0..<8 where !(job.exists && job.isHittable) { app.swipeUp() }
+            job.tap()
+            app.buttons["alignment.import"].tap()
+            if leaves {
+                app.navigationBars["Synchronized example"].buttons.firstMatch.tap()
+                XCTAssertTrue(job.waitForExistence(timeout: 5))
+                // Longer than the archive takes to arrive.
+                XCTAssertFalse(wizard.waitForExistence(timeout: 8), "The book opened after its page was left")
+                XCTAssertEqual(Set(archives()).subtracting(before), [])
+            } else {
+                XCTAssertTrue(wizard.waitForExistence(timeout: 15))
+                XCTAssertEqual(Set(archives()).subtracting(before).count, 1, "The runner does not see the files of the app")
+                app.buttons["Cancel"].firstMatch.tap()
+                XCTAssertTrue(wizard.waitForNonExistence(timeout: 5))
+                XCTAssertEqual(Set(archives()).subtracting(before), [])
+            }
+            app.terminate()
+        }
     }
 
     // MARK: - The bar of the iPad (R4-IOS1-09)

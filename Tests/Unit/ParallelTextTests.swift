@@ -92,6 +92,24 @@ private actor CountingAnalysisFixture: ContextAnalysisServing {
         XCTAssertEqual(coordinator.layoutRevision, 3, "Opening, the mode change and the finished page lay the pages out; sentences do not")
     }
 
+    /// LIVE-01: the model gets the sentence as it is read, not as the subtitles wrap it.
+    func testASentenceOfTwoCuesIsAskedForWithoutTheirLineBreaks() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let document = TranscriptDocument(segments: [.init(start: 0, end: 5, text: "Mój najlepszy\nprzyjaciel na"),
+                                                     .init(start: 5, end: 9, text: "świecie.")])
+        let coordinator = BookAutoTranslationCoordinator(defaults: defaults), service = CountingAnalysisFixture()
+        coordinator.setOptions(.init(onlyNewWords: false, audioFirst: true, prefetch: false))
+        let whole = NSRange(location: 0, length: document.text.utf16.count)
+        coordinator.pageVisible(whole, document: document, item: item, scope: "full", vocabulary: vocabulary,
+                                context: container.mainContext, service: service)
+        coordinator.setMode(.under)
+        try await waitFor { coordinator.pendingCount == 0 }
+        let requests = await service.requests
+        XCTAssertEqual(requests.map(\.selectedText), ["Mój najlepszy przyjaciel na świecie."])
+        XCTAssertEqual(requests.map(\.contextFragment), ["Mój najlepszy przyjaciel na świecie."])
+        XCTAssertEqual(coordinator.translations.map(\.range), [whole])
+    }
+
     func testPrefetchTranslatesNextPagesWithoutBlockingOrLearning() async throws {
         let (container, item, vocabulary) = try await fixture()
         let text = "Cats run. Dogs sleep. Birds sing."
@@ -163,18 +181,6 @@ private actor CountingAnalysisFixture: ContextAnalysisServing {
         try await waitFor { coordinator.pendingCount == 0 }
         let requests = await service.requests
         XCTAssertEqual(requests.map(\.selectedText), ["Cats run."])
-    }
-
-    func testSentenceAroundASelectionIsFoundWithoutATranslation() async throws {
-        let (container, item, vocabulary) = try await fixture()
-        let text = "Cats run. Dogs sleep."
-        let coordinator = BookAutoTranslationCoordinator(defaults: defaults)
-        show(coordinator, text: text, range: NSRange(location: 0, length: 0),
-             item: item, vocabulary: vocabulary, context: container.mainContext, service: CountingAnalysisFixture())
-        let found = coordinator.sentence(containing: NSRange(location: 15, length: 5))
-        XCTAssertEqual(found?.text, "Dogs sleep.")
-        XCTAssertEqual(found?.range, NSRange(location: 10, length: 11))
-        XCTAssertNil(coordinator.translation(at: NSRange(location: 10, length: 11)))
     }
 
     // MARK: Layout

@@ -326,9 +326,9 @@ struct TranscriptTextView: UIViewRepresentable {
             if let selected = Self.validatedExpandedSelection(in: text, selection: view.selectedRange,
                                                               language: parent.wordStyleLanguage),
                CrossPageSelection.isWord(selected.range, text: text) {
-                value = ReaderTextSelection(text: selected.text, range: selected.range,
+                value = ReaderTextSelection(text: BookText.inOneLine(selected.text), range: selected.range,
                     segment: parent.document.ranges.firstIndex { NSIntersectionRange($0, selected.range).length > 0 },
-                    context: Self.context(in: text, selection: selected.range))
+                    context: SelectionContext.around(selected.range, in: parent.document))
             }
             guard value?.range != reportedRange else { return }
             reportedRange = value?.range
@@ -514,49 +514,6 @@ struct TranscriptTextView: UIViewRepresentable {
             return rect
         }
 
-        nonisolated static func context(in text: String, selection: NSRange) -> SelectionContext? {
-            let source = text as NSString
-            guard selection.location != NSNotFound, selection.length > 0,
-                  NSMaxRange(selection) <= source.length else { return nil }
-            let pattern = #"\.(?:\s+)(?=[\p{Lu}])"#
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-            let separators = regex.matches(in: text, range: NSRange(location: 0, length: source.length))
-            let previousBoundary = separators.last { $0.range.location < selection.location }
-            let nextBoundary = separators.first { $0.range.location >= NSMaxRange(selection) }
-            let currentStart = previousBoundary.map { NSMaxRange($0.range) } ?? 0
-            let currentEnd = nextBoundary.map { $0.range.location + 1 } ?? source.length
-            let earlierBoundary = previousBoundary.flatMap { boundary in
-                separators.last { $0.range.location < boundary.range.location }
-            }
-            let laterBoundary = nextBoundary.flatMap { boundary in
-                separators.first { $0.range.location > boundary.range.location }
-            }
-            let beforeStart = earlierBoundary.map { NSMaxRange($0.range) } ?? 0
-            let before = limitedSentence(source.substring(with: NSRange(
-                location: beforeStart, length: max(0, currentStart - beforeStart)
-            )), fromEnd: true)
-            let currentRaw = source.substring(with: NSRange(
-                location: currentStart, length: currentEnd - currentStart
-            ))
-            let leadingWhitespace = (currentRaw as NSString).rangeOfCharacter(
-                from: .whitespacesAndNewlines.inverted
-            ).location
-            let current = currentRaw.trimmingCharacters(in: .whitespacesAndNewlines)
-            let afterStart = nextBoundary.map { NSMaxRange($0.range) } ?? source.length
-            let afterEnd = laterBoundary?.range.location ?? source.length
-            let after = limitedSentence(source.substring(with: NSRange(
-                location: afterStart, length: max(0, afterEnd - afterStart)
-            )), fromEnd: false)
-            let excerpt = [before, current, after].filter { !$0.isEmpty }.joined(separator: " ")
-            let prefixLength = before.isEmpty ? 0 : (before as NSString).length + 1
-            let leading = leadingWhitespace == NSNotFound ? 0 : leadingWhitespace
-            let relative = NSRange(location: prefixLength + selection.location - currentStart - leading,
-                                   length: selection.length)
-            guard relative.location >= 0,
-                  NSMaxRange(relative) <= (excerpt as NSString).length else { return nil }
-            return SelectionContext(text: excerpt, selection: relative)
-        }
-
         func updateWordStyles(in view: UITextView) {
             guard !applyingWordStyles, !isApplyingProgrammaticUpdate, view.selectedRange.length == 0 else { return }
             applyingWordStyles = true
@@ -611,15 +568,6 @@ struct TranscriptTextView: UIViewRepresentable {
             let range = parent.activeSegment.flatMap { parent.document.ranges.indices.contains($0) ? parent.document.ranges[$0] : nil }
             (view.layoutManager as? TranscriptLayoutManager)?.setActiveRange(range)
             highlighted = parent.activeSegment
-        }
-
-        nonisolated private static func limitedSentence(_ sentence: String, fromEnd: Bool) -> String {
-            let words = sentence.split(whereSeparator: { $0.isWhitespace })
-            guard words.count > 15 else {
-                return sentence.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            let limited = fromEnd ? words.suffix(15) : words.prefix(15)
-            return limited.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 }

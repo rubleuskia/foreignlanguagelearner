@@ -376,6 +376,6 @@ class AccountModel(
         private const val TAG = "Login"
 
         /** The English key the screen localizes. */
-        const val CATALOG_BUSY_MESSAGE = "Wait for catalog downloads to finish before changing the account."
+        const val CATALOG_BUSY_MESSAGE = "Wait for the files to finish loading before changing the account."
     }
 }

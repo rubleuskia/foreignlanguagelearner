@@ -348,7 +348,7 @@ private struct BookLibraryShelfContent: View {
     private func metadata(_ item: LearningItem) -> some View {
         let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
         return layout {
-            if item.isYouTube { Label("YouTube", systemImage: "play.rectangle.fill").foregroundStyle(.red) }
+            if item.isYouTube { Label("YouTube", systemImage: "play.rectangle.fill").foregroundStyle(Theme.Mark.youtube) }
             WholeWords(metadataText(item))
         }.font(.caption).foregroundStyle(Theme.textSecondary)
     }
@@ -455,7 +455,7 @@ struct BookDetailView: View {
                     let metadataLayout = typeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
                     metadataLayout {
-                        if item.isYouTube { Label("YouTube", systemImage: "play.rectangle.fill").foregroundStyle(.red) }
+                        if item.isYouTube { Label("YouTube", systemImage: "play.rectangle.fill").foregroundStyle(Theme.Mark.youtube) }
                         Text(SourceLanguage.name(for: item.sourceLanguageCode))
                         if !item.tracks.isEmpty { Text(AppLanguage.format("%d chapters", item.tracks.count)) }
                         if item.hasAudio { Label(BookLibraryDesign.time(item.duration), systemImage: "headphones").fixedSize() }

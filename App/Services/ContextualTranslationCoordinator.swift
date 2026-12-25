@@ -3,11 +3,6 @@ import NaturalLanguage
 import Observation
 import SwiftData
 
-struct ContextSentence: Equatable, Sendable {
-    let text: String
-    let selection: NSRange
-}
-
 enum WordSelectionExpander {
     static func expandedRange(in text: String, selection: NSRange, language: String? = nil) -> NSRange {
         let source = text as NSString
@@ -30,45 +25,6 @@ enum WordSelectionExpander {
     }
 }
 
-enum ContextSentenceExtractor {
-    static func sentence(text: String, selection: NSRange) -> ContextSentence? {
-        let source = text as NSString
-        guard selection.location != NSNotFound, selection.length > 0,
-              NSMaxRange(selection) <= source.length else { return nil }
-
-        var start = selection.location
-        while start > 0, !isBoundary(source.character(at: start - 1)) { start -= 1 }
-        var end = NSMaxRange(selection)
-        while end < source.length, !isBoundary(source.character(at: end)) { end += 1 }
-        if end < source.length, isSentencePunctuation(source.character(at: end)) { end += 1 }
-
-        let rawRange = NSRange(location: start, length: end - start)
-        let raw = source.substring(with: rawRange) as NSString
-        let firstContent = raw.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted)
-        let leading = firstContent.location == NSNotFound ? raw.length : firstContent.location
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let adjusted = NSRange(location: selection.location - start - leading, length: selection.length)
-        guard adjusted.location >= 0, NSMaxRange(adjusted) <= (trimmed as NSString).length else { return nil }
-        return ContextSentence(text: trimmed, selection: adjusted)
-    }
-
-    static func sentence(for entry: DictionaryEntry) -> ContextSentence? {
-        guard let text = entry.contextText,
-              let location = entry.contextSelectionLocation,
-              let length = entry.contextSelectionLength else { return nil }
-        return sentence(text: text, selection: NSRange(location: location, length: length))
-    }
-
-    private static func isBoundary(_ character: unichar) -> Bool {
-        character == 10 || character == 13 || isSentencePunctuation(character)
-    }
-
-    private static func isSentencePunctuation(_ character: unichar) -> Bool {
-        character == 46 || character == 33 || character == 63
-    }
-}
-
 enum ContextualTranslationStatus: Equatable {
     case idle
     case translatingContext
@@ -85,10 +41,10 @@ final class ContextualTranslationCoordinator {
     private(set) var status: ContextualTranslationStatus = .idle
     /// True when the last failure is one that signing in or enabling cloud analysis fixes, not a transient error.
     var needsSetup: Bool {
-        guard case .failed(let message) = status else { return false }
-        return message == ContextAnalysisError.missingConfiguration.userMessage
-            || message == ContextAnalysisError.unauthorized.userMessage
+        guard case .failed = status else { return false }
+        return failureCode?.needsSetup == true
     }
+    private var failureCode: ContextAnalysisError?
     private var request: Request?
     private var modelContext: ModelContext?
     private var contextTask: Task<Void, Never>?
@@ -99,6 +55,7 @@ final class ContextualTranslationCoordinator {
         guard let sentence = savedSentence ?? (allowPhraseFallback
             ? ContextSentence(text: entry.text, selection: NSRange(location: 0, length: (entry.text as NSString).length))
             : nil) else {
+            failureCode = .invalidContext
             status = .failed("No surrounding sentence is available for this entry.")
             return
         }
@@ -121,10 +78,10 @@ final class ContextualTranslationCoordinator {
                 targetLanguage: entry.targetLanguageCode
             ))
         } catch let error as ContextAnalysisError {
-            status = .failed(error.userMessage)
+            show(error)
             return
         } catch {
-            status = .failed(ContextAnalysisError.unknown.userMessage)
+            show(.unknown)
             return
         }
         request = snapshot
@@ -138,9 +95,9 @@ final class ContextualTranslationCoordinator {
             } catch is CancellationError {
                 self?.cancel(snapshot)
             } catch let error as ContextAnalysisError {
-                self?.fail(snapshot, message: error.userMessage)
+                self?.fail(snapshot, error)
             } catch {
-                self?.fail(snapshot, message: ContextAnalysisError.unknown.userMessage)
+                self?.fail(snapshot, .unknown)
             }
         }
     }
@@ -163,7 +120,7 @@ final class ContextualTranslationCoordinator {
         ).isEmpty
         guard !selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !needsBreakdown || !explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            fail(request, message: ContextAnalysisError.invalidOutput.userMessage)
+            fail(request, .invalidOutput)
             return
         }
         let previous = (entry.contextSelectedTranslationText, entry.contextTranslationText,
@@ -180,15 +137,20 @@ final class ContextualTranslationCoordinator {
             entry.contextSelectedTranslationText = previous.0
             entry.contextTranslationText = previous.1
             entry.contextAnalysisUpdatedAt = previous.2
-            fail(request, message: ContextAnalysisError.persistence.userMessage)
+            fail(request, .persistence)
             Task { await DiagnosticLog.shared.record(.init(event: "dictionary_save_failed", error: .persistence)) }
         }
     }
 
-    private func fail(_ request: Request, message: String) {
+    private func show(_ error: ContextAnalysisError) {
+        failureCode = error
+        status = .failed(error.userMessage)
+    }
+
+    private func fail(_ request: Request, _ error: ContextAnalysisError) {
         guard self.request?.revision == request.revision else { return }
         contextTask = nil
-        status = .failed(message)
+        show(error)
         self.request = nil
     }
 

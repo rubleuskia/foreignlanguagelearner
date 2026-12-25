@@ -954,7 +954,7 @@
 "This account already has data on this device. Guest data was not moved." = "У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.";
 "The library is still in use. Guest data was not moved. Please try again." = "Библиотека ещё занята. Гостевые данные не перенесены. Попробуйте ещё раз.";
 "The account is deleted. Its data on this device will be removed the next time the app starts." = "Аккаунт удалён. Его данные на этом устройстве удалятся при следующем запуске приложения.";
-"Wait for catalog downloads to finish before changing the account." = "Дождитесь окончания загрузок из каталога, прежде чем менять аккаунт.";
+"Wait for the files to finish loading before changing the account." = "Дождитесь окончания загрузки файлов, прежде чем менять аккаунт.";
 "Could not open the library" = "Не удалось открыть библиотеку";
 "Switching account…" = "Переключаем аккаунт…";
 
@@ -1175,6 +1175,7 @@
 "The request was cancelled." = "Запрос отменён.";
 "The file could not be saved. Check the free space on the device and try again." = "Не удалось сохранить файл. Проверьте свободное место на устройстве и попробуйте снова.";
 "The file could not be read. Choose it again." = "Не удалось прочитать файл. Выберите его ещё раз.";
+"The recording could not be played. Add its file again or download the book again." = "Не удалось воспроизвести запись. Добавьте её файл ещё раз или скачайте книгу заново.";
 "Something went wrong. Please try again. (%@)" = "Что-то пошло не так. Попробуйте ещё раз. (%@)";
 "Library unavailable. Please try again." = "Библиотека недоступна. Повторите попытку.";
 "Could not access the account session in the device's secure storage." = "Не удалось получить доступ к сессии аккаунта в защищённом хранилище устройства.";

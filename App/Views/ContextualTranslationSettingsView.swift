@@ -4,6 +4,7 @@ struct ContextualTranslationSettingsView: View {
     @AppStorage(AppLanguage.key) private var interfaceLanguage = AppLanguage.deviceDefault
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey)
     private var cloudAnalysisEnabled = false
+    @State private var account = AccountModel.shared
 
     var body: some View {
         Form { Group {
@@ -24,7 +25,9 @@ struct ContextualTranslationSettingsView: View {
             Section("Contextual translation") {
                 Toggle("Enable cloud analysis", isOn: $cloudAnalysisEnabled)
                     .accessibilityIdentifier("settings.cloud-analysis")
-                Text(AppLanguage.text("Selected text and bounded context are sent through our backend to OpenAI. Sign in at the top of Settings to use it."))
+                Text(AppLanguage.text(account.profile.isGuest
+                    ? "Selected text and bounded context are sent through our backend to OpenAI. Sign in at the top of Settings to use it."
+                    : "Selected text and bounded context are sent through our backend to OpenAI."))
                     .font(.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("settings.provider-description")
             }

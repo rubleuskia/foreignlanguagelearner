@@ -190,7 +190,8 @@ enum DictionaryTransferService {
                     manualPhraseAudioStart: entry.manualPhraseAudioStart,
                     manualPhraseAudioEnd: entry.manualPhraseAudioEnd,
                     manualAudioStart: entry.manualAudioStart, manualAudioEnd: entry.manualAudioEnd,
-                    translationStatus: entry.translationStatus, translationErrorCode: entry.translationErrorCode),
+                    // The status tells what this device could do with the phrase, which is nothing to the next one.
+                    translationStatus: translation == nil ? .pending : .ready, translationErrorCode: nil),
                 levelChangedAt: entry.levelChangedAt
             )
         }
@@ -349,6 +350,7 @@ enum DictionaryTransferService {
                 current.translationText = proposed
                 current.translationOrigin = .imported
                 current.translationStatus = .ready
+                current.translationErrorCode = nil
                 current.translationUpdatedAt = .now
                 current.translationRevision += 1
             } else if preview.mode != .translations {
@@ -417,8 +419,6 @@ enum DictionaryTransferService {
             entry.manualPhraseAudioEnd = details.manualPhraseAudioEnd
             entry.manualAudioStart = details.manualAudioStart
             entry.manualAudioEnd = details.manualAudioEnd
-            entry.translationStatus = details.translationStatus
-            entry.translationErrorCode = details.translationErrorCode
         } else {
             entry.phraseAudioStart = nil
             entry.phraseAudioEnd = nil
@@ -426,16 +426,10 @@ enum DictionaryTransferService {
             entry.manualPhraseAudioEnd = nil
             entry.manualAudioStart = nil
             entry.manualAudioEnd = nil
-            entry.translationStatus = entry.hasTranslation ? .ready : .pending
         }
-        // Requests cannot survive a restore; usable translations are immediately ready.
-        if entry.hasTranslation {
-            entry.translationStatus = .ready
-            entry.translationErrorCode = nil
-        } else if entry.translationStatus == .translating || entry.translationStatus == .ready {
-            entry.translationStatus = .pending
-            entry.translationErrorCode = nil
-        }
+        // The file's status belongs to the device that wrote it: a phrase without a translation is asked for anew here.
+        entry.translationStatus = entry.hasTranslation ? .ready : .pending
+        entry.translationErrorCode = nil
     }
 
     private static func validate(_ entry: DictionaryTransferDocument.Entry) throws {

@@ -20,6 +20,15 @@ final class DictionaryTranslationCoordinator {
     private var recoveredIDs: Set<UUID> = []
     private var modelContext: ModelContext?
     private var attemptedPreparationPairs: Set<String> = []
+    private let availability: Availability
+
+    typealias Availability = @Sendable (_ source: String, _ target: String) async -> LanguageAvailability.Status
+
+    init(availability: @escaping Availability = { source, target in
+        await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
+    }) {
+        self.availability = availability
+    }
 
     func enqueue(_ entry: DictionaryEntry, context: ModelContext) {
         modelContext = context
@@ -65,6 +74,9 @@ final class DictionaryTranslationCoordinator {
         else { startNext(context: context) }
     }
 
+    /// When a profile opens: entries of local books get their `localSourceItemID`, jobs cut off by the end of the
+    /// process go back to `pending`, and this device is asked again about every phrase that only its last answer keeps
+    /// without a translation. A `failed` one waits for its button.
     func recover(context: ModelContext) async {
         modelContext = context
         guard let entries = try? context.fetch(FetchDescriptor<DictionaryEntry>()) else { return }
@@ -76,18 +88,36 @@ final class DictionaryTranslationCoordinator {
             entry.translationStatus = .pending
         }
         try? context.save()
-        for entry in entries where entry.translationStatus == .pending {
-            let status = await LanguageAvailability().status(
-                from: Locale.Language(identifier: entry.sourceLanguageCode),
-                to: Locale.Language(identifier: entry.targetLanguageCode))
-            guard entry.translationStatus == .pending, !entry.hasTranslation else { continue }
-            guard status == .installed else {
-                entry.translationStatus = status == .unsupported ? .unsupported : .needsDownload
-                try? context.save()
-                continue
+        for entry in entries where Self.isWaiting(entry) {
+            let status = await availability(entry.sourceLanguageCode, entry.targetLanguageCode)
+            guard entry.modelContext != nil, Self.isWaiting(entry) else { continue }
+            entry.translationErrorCode = status == .unsupported ? Self.unsupportedPair : nil
+            switch status {
+            case .installed: entry.translationStatus = .pending
+            case .unsupported: entry.translationStatus = .unsupported
+            default: entry.translationStatus = .needsDownload
             }
+            try? context.save()
+            guard status == .installed else { continue }
             recoveredIDs.insert(entry.id)
             enqueue(entry, context: context)
+        }
+    }
+
+    private static func isWaiting(_ entry: DictionaryEntry) -> Bool {
+        !entry.hasTranslation && [.pending, .needsDownload, .unsupported].contains(entry.translationStatus)
+    }
+
+    private static let unsupportedPair = "unsupportedLanguagePair"
+
+    /// A pack of the pair arrived: every phrase of the pair still without a translation is retried, not only the one
+    /// whose page started the download. What an entry says (`unsupported`, `failed`) dates from before the pack.
+    func languagePackInstalled(source: String, target: String, context: ModelContext) {
+        let pair = [SourceLanguage.canonical(source), SourceLanguage.canonical(target)]
+        guard let entries = try? context.fetch(FetchDescriptor<DictionaryEntry>()) else { return }
+        for entry in entries where !entry.hasTranslation && entry.translationStatus != .translating
+            && [SourceLanguage.canonical(entry.sourceLanguageCode), SourceLanguage.canonical(entry.targetLanguageCode)] == pair {
+            retry(entry, context: context)
         }
     }
 
@@ -96,9 +126,7 @@ final class DictionaryTranslationCoordinator {
     nonisolated func perform(session: TranslationSession) async {
         guard let job = await activeJob() else { return }
         do {
-            let source = Locale.Language(identifier: job.source)
-            let target = Locale.Language(identifier: job.target)
-            let status = await LanguageAvailability().status(from: source, to: target)
+            let status = await availability(job.source, job.target)
             switch status {
             case .unsupported:
                 await markUnsupported(job)
@@ -115,6 +143,7 @@ final class DictionaryTranslationCoordinator {
                 return
             }
             guard await markTranslating(job) else { return }
+            if status == .supported { await packInstalled(for: job) }
             let response = try await session.translate(job.text)
             let translated = response.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !translated.isEmpty else { throw TranslationWorkerError.emptyResult }
@@ -124,6 +153,11 @@ final class DictionaryTranslationCoordinator {
         } catch {
             await fail(job, code: String(describing: error), keepNeedsDownload: true)
         }
+    }
+
+    private func packInstalled(for job: Job) {
+        guard let modelContext else { return }
+        languagePackInstalled(source: job.source, target: job.target, context: modelContext)
     }
 
     private func activeJob() -> Job? {
@@ -139,7 +173,7 @@ final class DictionaryTranslationCoordinator {
     private func markUnsupported(_ job: Job) {
         guard let entry = currentEntry(for: job) else { finish(job); return }
         entry.translationStatus = .unsupported
-        entry.translationErrorCode = "unsupportedLanguagePair"
+        entry.translationErrorCode = Self.unsupportedPair
         saveAndFinish(job)
     }
 

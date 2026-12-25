@@ -1025,6 +1025,7 @@
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Покупка оплачена, но ещё не подтверждена. Повторно деньги не спишутся: проверьте ещё раз через минуту.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Покупка ждёт одобрения. Premium включится, когда её одобрят.</string>
     <string name="the_reader_dictionary_practice_and_on_device_translation">Чтение, словарь, повторение и перевод на устройстве не ограничены.</string>
+    <string name="the_recording_could_not_be_played_add_its_file_again_or">Не удалось воспроизвести запись. Добавьте её файл ещё раз или скачайте книгу заново.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">В отчёт попадут книга и глава, эта позиция, соседние реплики и тайминги слов, скорость воспроизведения, версии приложения и устройства.</string>
     <string name="the_report_was_not_sent_d_please_try_again">Отчёт не отправлен (%1$d). Попробуйте ещё раз.</string>
     <string name="the_request_changed_refresh_its_status">Задача изменилась. Обновите её статус.</string>
@@ -1175,7 +1176,7 @@
     <string name="used_to_translate_saved_phrases_into_russian">Используется для перевода сохранённых фраз на русский.</string>
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">Текст UTF-8. Читайте и сохраняйте фразы сейчас; аудио добавьте позже.</string>
     <string name="vertical_scrolling">Вертикальная прокрутка</string>
-    <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Дождитесь окончания загрузок из каталога, прежде чем менять аккаунт.</string>
+    <string name="wait_for_the_files_to_finish_loading_before_changing_the">Дождитесь окончания загрузки файлов, прежде чем менять аккаунт.</string>
     <string name="waiting_for_an_answer">Ждёт ответа</string>
     <string name="waiting_in_queue">В очереди</string>
     <string name="waiting_in_queue_d">В очереди: №%1$d</string>

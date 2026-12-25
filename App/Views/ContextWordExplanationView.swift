@@ -66,7 +66,7 @@ private struct ContextWordDisclosure: View {
     let row: ContextWordRow
     @Binding var isExpanded: Bool
     @State private var result: WordExplanation?
-    @State private var error: String?
+    @State private var error: ContextAnalysisError?
     @State private var retry = 0
 
     var body: some View {
@@ -111,9 +111,15 @@ private struct ContextWordDisclosure: View {
                             .overlay(alignment: .leading) { Rectangle().fill(.quaternary).frame(width: 2) }
                         }
                     } else if let error {
-                        Text(AppLanguage.text(error)).font(.subheadline).foregroundStyle(Theme.textSecondary)
-                        Button("Retry", systemImage: "arrow.clockwise") { retry += 1 }
-                            .buttonStyle(.borderless)
+                        Text(AppLanguage.text(error.userMessage)).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        Group {
+                            if error.needsSetup {
+                                TranslationHelpButton(identifier: "word-explanation.translation-help") { retry += 1 }
+                            } else {
+                                Button("Retry", systemImage: "arrow.clockwise") { retry += 1 }
+                            }
+                        }
+                        .buttonStyle(.borderless)
                     } else {
                         HStack { ProgressView(); Text("Explaining word…").font(.subheadline) }
                     }
@@ -121,6 +127,7 @@ private struct ContextWordDisclosure: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.tint.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityElement(children: .contain) // The identifier is the block's, not each button's in it.
                 .accessibilityIdentifier("word-explanation.details.\(row.id)")
                 .task(id: retry) { await load() }
             }
@@ -143,7 +150,7 @@ private struct ContextWordDisclosure: View {
             result = value
         } catch {
             guard !Task.isCancelled else { return }
-            self.error = (error as? ContextAnalysisError ?? .unknown).userMessage
+            self.error = error as? ContextAnalysisError ?? .unknown
         }
     }
 }

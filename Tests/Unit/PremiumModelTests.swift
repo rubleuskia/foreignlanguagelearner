@@ -65,6 +65,32 @@ import XCTest
         return (store, backend, PremiumModel(store: store, backend: backend.client))
     }
 
+    /// LIVE-06: the page shows a row in place of the limits until the backend answers, not until the prices load.
+    func testTheModelIsLoadingUntilTheBackendAnswers() async {
+        let answers = AsyncStream<LibraryAllowance?>.makeStream()
+        let model = PremiumModel(store: Store(), backend: PremiumBackend(
+            signedIn: { true }, allowance: { for await answer in answers.stream { return answer }; throw URLError(.timedOut) },
+            activate: { _ in throw URLError(.timedOut) }))
+        XCTAssertFalse(model.loading)
+        for failed in [false, true] {
+            let load = Task { await model.load() }
+            while !model.signedIn || !model.loading { await Task.yield() }
+            XCTAssertNil(model.allowance)
+            if failed { answers.continuation.finish() } else { answers.continuation.yield(Backend(account).allowance) }
+            await load.value
+            XCTAssertFalse(model.loading)
+            XCTAssertEqual(model.allowance == nil, failed)
+            XCTAssertEqual(model.loadFailed, failed)
+        }
+    }
+
+    func testAGuestIsNotLoading() async {
+        let backend = Backend(account); backend.signedIn = false
+        let model = PremiumModel(store: Store(), backend: backend.client)
+        await model.load()
+        XCTAssertFalse(model.loading)
+    }
+
     func testFreeAccountReachesTheLimitAndAPurchaseLiftsIt() async throws {
         let (store, backend, model) = make()
         let blocked = await backend.gate.obstacle()

@@ -1019,6 +1019,7 @@
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">The purchase is waiting for approval. Premium turns on after it is approved.</string>
     <string name="the_reader_dictionary_practice_and_on_device_translation">The reader, dictionary, practice and on-device translation have no limits.</string>
+    <string name="the_recording_could_not_be_played_add_its_file_again_or">The recording could not be played. Add its file again or download the book again.</string>
     <string name="the_report_includes_the_book_and_track_this_position_the">The report includes the book and track, this position, the nearby lines and word timings, the playback speed, and the app and device versions.</string>
     <string name="the_report_was_not_sent_d_please_try_again">The report was not sent (%1$d). Please try again.</string>
     <string name="the_request_changed_refresh_its_status">The request changed. Refresh its status.</string>
@@ -1169,7 +1170,7 @@
     <string name="used_to_translate_saved_phrases_into_russian">Used to translate saved phrases into Russian.</string>
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">UTF-8 TXT. Read and save phrases now; add audio later.</string>
     <string name="vertical_scrolling">Vertical scrolling</string>
-    <string name="wait_for_catalog_downloads_to_finish_before_changing_the">Wait for catalog downloads to finish before changing the account.</string>
+    <string name="wait_for_the_files_to_finish_loading_before_changing_the">Wait for the files to finish loading before changing the account.</string>
     <string name="waiting_for_an_answer">Waiting for an answer</string>
     <string name="waiting_in_queue">Waiting in queue</string>
     <string name="waiting_in_queue_d">Waiting in queue: #%1$d</string>

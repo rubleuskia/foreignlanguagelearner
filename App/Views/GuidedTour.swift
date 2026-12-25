@@ -70,6 +70,7 @@ enum TourStep: String, CaseIterable {
 
     /// The free built-in book the empty library leads to. The tour runs on it only.
     static let bookID = "saint-exupery-maly-ksiaze"
+    private static let stepDelay = Duration.milliseconds(700)
 
     private(set) var current: TourStep?
     private(set) var stage: Stage?
@@ -92,13 +93,17 @@ enum TourStep: String, CaseIterable {
 
     /// Visible steps register themselves: a control that is absent (no phrase audio, no sentence) is skipped.
     func register(_ step: TourStep, visible: Bool) {
-        if visible { present.insert(step) } else { present.remove(step) }
+        guard visible else { present.remove(step); return }
+        let isFirst = present.isEmpty
+        present.insert(step)
+        // The layout took longer than the delay: the delay counts again, so that the other controls join this one.
+        if isFirst, stage != nil, current == nil { show(after: nil, delay: Self.stepDelay) }
     }
 
     func start(_ stage: Stage) {
         guard self.stage == nil, isAllowed, !isCompleted(stage) else { return }
         self.stage = stage
-        show(after: nil, delay: .milliseconds(700))
+        show(after: nil, delay: Self.stepDelay)
     }
 
     var position: (index: Int, count: Int)? {
@@ -109,7 +114,7 @@ enum TourStep: String, CaseIterable {
 
     var canGoBack: Bool { previous != nil }
 
-    func next() { show(after: current, delay: .milliseconds(700)) }
+    func next() { show(after: current, delay: Self.stepDelay) }
 
     func back() {
         guard let previous else { return }
@@ -136,7 +141,7 @@ enum TourStep: String, CaseIterable {
     }
 
     /// The next visible step is chosen after the delay: on first appearance the controls register only after the
-    /// reader's own onAppear, and a stage with nothing registered yet must not be finished early.
+    /// reader's own onAppear. A stage with nothing registered yet is not finished: the first control starts it.
     private func show(after step: TourStep?, delay: Duration) {
         advancing?.cancel()
         if let stage, let step, let index = stage.steps.firstIndex(of: step) {
@@ -151,12 +156,12 @@ enum TourStep: String, CaseIterable {
             guard !Task.isCancelled, let self, let stage = self.stage else { return }
             let start = step.flatMap { stage.steps.firstIndex(of: $0).map { $0 + 1 } } ?? 0
             if let next = stage.steps[start...].first(where: { self.present.contains($0) }) { self.current = next }
-            else { self.finish() }
+            else if !self.present.isEmpty { self.finish() }
         }
     }
 
     /// One popover closes before the next one opens; presenting both at once is refused by UIKit.
-    private func transition(to step: TourStep, delay: Duration = .milliseconds(700)) {
+    private func transition(to step: TourStep, delay: Duration = stepDelay) {
         advancing?.cancel()
         if sameGroup(step) { current = step; return }
         current = nil

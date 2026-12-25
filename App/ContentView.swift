@@ -110,7 +110,7 @@ struct ContentView: View {
                 if items.isEmpty {
                     emptyLibrary
                 } else {
-                    BookLibraryShelf(items: items, recent: continueReadingItem,
+                    BookLibraryShelf(items: items, recent: LearningItem.continueReading(in: items),
                                      resume: { featuredReader = $0 }, delete: deleteItems)
                 }
             }
@@ -160,14 +160,6 @@ struct ContentView: View {
             Button("Add book", systemImage: "book") { showingBookImport = true }
         } label: { ToolbarIcon("Add material", systemImage: "plus") }
             .accessibilityIdentifier("library.add-menu")
-    }
-
-    /// The unfinished book opened last; if none was opened yet, the newest one with a place to continue from.
-    private var continueReadingItem: LearningItem? {
-        let unfinished = items.filter { !$0.isBookCompleted }
-        return unfinished.filter { $0.lastPlayedAt != nil }
-            .max { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) }
-            ?? unfinished.first { $0.lastPosition > 0 || $0.lastTrackID != nil || $0.readingCharacterOffset > 0 }
     }
 
     private var vocabularyIndexIdentity: String {
@@ -223,6 +215,13 @@ struct ContentView: View {
         if LaunchArguments.contains("--learning-context-fixture") {
             practice.contextTranslationText = "dzień — dzień — день\n\ndobry — dobry — добрый"
             practice.contextSelectedTranslationText = "здравствуйте"
+        }
+        if LaunchArguments.contains("--long-context-fixture") {
+            let before = "W słoneczny poranek stary listonosz szedł powoli przez cały park i długo patrzył na wysokie drzewa."
+            let sentence = "Przy bramie spotkał sąsiadkę, zdjął czapkę, powiedział jej dzień dobry"
+                + " i zapytał, czy nie wie, gdzie mieszka nowy nauczyciel muzyki, bo ma dla niego duży list z Krakowa."
+            practice.contextText = "\(before) \(sentence)"
+            practice.contextSelectionLocation = ("\(before) \(sentence)" as NSString).range(of: practice.text).location
         }
         practice.translationOrigin = .manual
         practice.translationStatus = .ready

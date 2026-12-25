@@ -54,6 +54,13 @@ enum Theme {
         static let positiveBorder = Color(uiColor: dynamic(light: 0xD9BE88, dark: 0x5A4728))
     }
 
+    /// The red of a captured video and the orange of the streak: small words as well as icons, so each theme has its own
+    /// shade. The same as `MarkColors` on Android.
+    enum Mark {
+        static let youtube = Color(uiColor: dynamic(light: 0xC62828, dark: 0xF2726B))
+        static let streak = Color(uiColor: dynamic(light: 0x9C5200, dark: 0xE38A2E))
+    }
+
     /// Serif for headings and book text; interface text stays in the system sans serif.
     static func serif(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         .system(style, design: .serif, weight: weight)

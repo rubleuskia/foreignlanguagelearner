@@ -237,16 +237,8 @@ enum PhraseAudioTiming {
     static func sentenceRange(for selection: NSRange, in document: TranscriptDocument,
                               duration: Double) -> ClosedRange<Double>? {
         guard selection.length > 0, Range(selection, in: document.text) != nil else { return nil }
-        var sentenceSelection: NSRange?
-        document.text.enumerateSubstrings(in: document.text.startIndex..<document.text.endIndex,
-                                          options: [.bySentences, .substringNotRequired]) { _, range, _, _ in
-            let candidate = NSRange(range, in: document.text)
-            if NSIntersectionRange(candidate, selection).length > 0 {
-                sentenceSelection = sentenceSelection.map { NSUnionRange($0, candidate) } ?? candidate
-            }
-        }
-        guard let sentenceSelection else { return nil }
-        return range(for: sentenceSelection, in: document, duration: duration)
+        guard let sentence = BookSentenceRanges.union(of: BookSentenceRanges.ranges(in: document), touching: selection) else { return nil }
+        return range(for: sentence, in: document, duration: duration)
     }
 
     static func range(for selection: NSRange, in document: TranscriptDocument,

@@ -978,7 +978,7 @@
 "This account already has data on this device. Guest data was not moved." = "To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.";
 "The library is still in use. Guest data was not moved. Please try again." = "Biblioteka jest jeszcze w użyciu. Dane gościa nie zostały przeniesione. Spróbuj ponownie.";
 "The account is deleted. Its data on this device will be removed the next time the app starts." = "Konto zostało usunięte. Jego dane na tym urządzeniu zostaną usunięte przy następnym uruchomieniu aplikacji.";
-"Wait for catalog downloads to finish before changing the account." = "Poczekaj na zakończenie pobierania z katalogu, zanim zmienisz konto.";
+"Wait for the files to finish loading before changing the account." = "Poczekaj na zakończenie przesyłania plików, zanim zmienisz konto.";
 "Could not open the library" = "Nie udało się otworzyć biblioteki";
 "Switching account…" = "Przełączanie konta…";
 
@@ -1199,6 +1199,7 @@
 "The request was cancelled." = "Żądanie zostało anulowane.";
 "The file could not be saved. Check the free space on the device and try again." = "Nie udało się zapisać pliku. Sprawdź wolne miejsce na urządzeniu i spróbuj ponownie.";
 "The file could not be read. Choose it again." = "Nie udało się odczytać pliku. Wybierz go ponownie.";
+"The recording could not be played. Add its file again or download the book again." = "Nie udało się odtworzyć nagrania. Dodaj jego plik ponownie albo pobierz książkę jeszcze raz.";
 "Something went wrong. Please try again. (%@)" = "Coś poszło nie tak. Spróbuj ponownie. (%@)";
 "Library unavailable. Please try again." = "Biblioteka niedostępna. Spróbuj ponownie.";
 "Could not access the account session in the device's secure storage." = "Nie udało się uzyskać dostępu do sesji konta w bezpiecznym magazynie urządzenia.";

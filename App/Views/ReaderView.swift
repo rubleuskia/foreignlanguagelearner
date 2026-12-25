@@ -12,7 +12,6 @@ struct ReaderView: View {
 
 private struct LocalReaderView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Environment(DictionaryTranslationCoordinator.self) private var translationCoordinator
@@ -44,7 +43,13 @@ private struct LocalReaderView: View {
             : [.init(code: item.sourceLanguageCode, name: SourceLanguage.name(for: item.sourceLanguageCode))] + sourceLanguages
     }
 
-    private var compactPlayer: Bool { verticalSizeClass == .compact && !dynamicTypeSize.isAccessibilitySize }
+    private struct LanguageMenu: Equatable {
+        let codes: [String]
+        let selected: String
+    }
+
+    /// On its side the phone is low: a player of several rows left no room for a page of large text.
+    private var compactPlayer: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -100,16 +105,14 @@ private struct LocalReaderView: View {
                     ReaderTranslationProgress(coordinator: autoTranslation)
                     ReaderDisplayMenu(translation: item.hasText ? autoTranslation : nil)
                     ReadingActionsMenu(item: item, chapterScope: currentPart.map { .part($0.id) })
-                    Menu("Language", systemImage: "character.book.closed") {
-                        ForEach(displayedLanguages) { language in
-                            Button {
-                                changeLanguage(to: language.code)
-                            } label: {
-                                if item.sourceLanguageCode == language.code { Label(SourceLanguage.name(for: language.code), systemImage: "checkmark") }
-                                else { Text(SourceLanguage.name(for: language.code)) }
+                    StableMenu(shown: LanguageMenu(codes: displayedLanguages.map(\.code), selected: item.sourceLanguageCode)) { shown in
+                        ForEach(shown.codes, id: \.self) { code in
+                            Button { changeLanguage(to: code) } label: {
+                                if code == shown.selected { Label(SourceLanguage.name(for: code), systemImage: "checkmark") }
+                                else { Text(SourceLanguage.name(for: code)) }
                             }
                         }
-                    }
+                    } title: { Label("Language", systemImage: "character.book.closed") }
                     .disabled(item.isSourceLanguageLocked)
                     .help(AppLanguage.text(item.isSourceLanguageLocked ? "The language is locked after marking a text read." : "Source language"))
                     BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() }, showsReadingControls: false)
@@ -203,7 +206,7 @@ private struct LocalReaderView: View {
                 let previous = item.lastPlayedAt
                 item.lastPlayedAt = .now
                 do { try context.save() }
-                catch { item.lastPlayedAt = previous; message = error.localizedDescription }
+                catch { item.lastPlayedAt = previous; message = error.interfaceText }
             }
             if playback.isPlaying { followAudio() }
         }, forward: {
@@ -225,6 +228,7 @@ private struct LocalReaderView: View {
                     }
                     transport
                 }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             } else {
                 VStack(spacing: 4) {
                     trackControls.dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -342,7 +346,7 @@ private struct LocalReaderView: View {
             context.rollback()
             item.sourceLanguageCode = oldLanguage
             for (entry, snapshot) in snapshots { snapshot.restore(entry) }
-            message = error.localizedDescription
+            message = error.interfaceText
         }
     }
 }

@@ -8,19 +8,25 @@ struct ForeignLanguageLearnerApp: App {
     private let liveContextAnalysisService = ContextAnalysisService()
     private var contextAnalysisService: any ContextAnalysisServing {
         #if DEBUG
+        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
             return AutoTranslationUIFixture(slow: ProcessInfo.processInfo.arguments.contains("--slow-auto-translation-fixture"))
         }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--slow-selection-translation-fixture") {
-            return SlowSelectionTranslationUIFixture()
+            return SelectionTranslationUIFixture(delay: .seconds(15))
+        }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--selection-translation-fixture") {
+            return SelectionTranslationUIFixture(delay: .milliseconds(100))
         }
         #endif
         return liveContextAnalysisService
     }
     private var wordExplanationService: any WordExplanationServing {
         #if DEBUG
+        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--word-explanation-fixture") {
             return WordExplanationUIFixture()
@@ -31,6 +37,7 @@ struct ForeignLanguageLearnerApp: App {
     private let liveWordExplanationService = WordExplanationService()
     private var sentenceQuestionService: any SentenceQuestionServing {
         #if DEBUG
+        if SignedOutUIFixture.enabled { return SignedOutUIFixture() }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--sentence-question-fixture") {
             return SentenceQuestionUIFixture()
@@ -94,6 +101,14 @@ struct ForeignLanguageLearnerApp: App {
 }
 
 #if DEBUG
+/// `--signed-out-fixture`: the cloud analysis is on, and nobody is signed in or the session has ended.
+private struct SignedOutUIFixture: ContextAnalysisServing, WordExplanationServing, SentenceQuestionServing {
+    static var enabled: Bool { LaunchArguments.contains("--uitesting") && LaunchArguments.contains("--signed-out-fixture") }
+    func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { throw ContextAnalysisError.unauthorized }
+    func explain(_ input: WordExplanationInput) async throws -> WordExplanation { throw ContextAnalysisError.unauthorized }
+    func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer { throw ContextAnalysisError.unauthorized }
+}
+
 private struct AutoTranslationUIFixture: ContextAnalysisServing {
     let slow: Bool
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
@@ -105,7 +120,7 @@ private struct AutoTranslationUIFixture: ContextAnalysisServing {
 private struct SentenceQuestionUIFixture: SentenceQuestionServing {
     func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
         try await Task.sleep(for: .milliseconds(100))
-        return .init(answer: "Здесь глагол стоит в прошедшем времени, потому что действие уже завершилось.",
+        return .init(answer: "Здесь глагол стоит в **прошедшем времени**, потому что действие уже завершилось:\n- `czytał` — *читал*",
                      quota: .init(limit: 30, used: 1, remaining: 29))
     }
 }
@@ -122,10 +137,12 @@ private struct WordExplanationUIFixture: WordExplanationServing {
 #endif
 
 #if DEBUG
-private struct SlowSelectionTranslationUIFixture: ContextAnalysisServing {
+private struct SelectionTranslationUIFixture: ContextAnalysisServing {
+    let delay: Duration
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
-        try await Task.sleep(for: .seconds(15))
-        return .init(directTranslation: "Кот", contextExplanation: "Kot — kot — кот")
+        try await Task.sleep(for: delay)
+        return .init(directTranslation: "Кот", contextExplanation: "Kot — kot — кот\n\nma — mieć — имеет\n\nważny — ważny — важный"
+            + "\n\npowód — powód — причина\n\nten — ten — этот\n\nduży — duży — большой")
     }
 }
 #endif

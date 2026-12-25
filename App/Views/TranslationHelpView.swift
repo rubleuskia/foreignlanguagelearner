@@ -41,3 +41,22 @@ struct TranslationHelpView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+/// Beside a failure that another attempt does not fix (`ContextAnalysisError.needsSetup`). `retry` runs when the help closes:
+/// the learner may have signed in or enabled the analysis there.
+struct TranslationHelpButton: View {
+    let identifier: String
+    let retry: () -> Void
+    @State private var isShown = false
+
+    var body: some View {
+        Button("How to get translations", systemImage: "questionmark.circle") { isShown = true }
+            .accessibilityIdentifier(identifier)
+            .sheet(isPresented: $isShown, onDismiss: retry) {
+                NavigationStack {
+                    TranslationHelpView()
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { isShown = false } } }
+                }
+            }
+    }
+}

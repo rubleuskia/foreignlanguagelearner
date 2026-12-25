@@ -230,7 +230,7 @@
 "This account already has data on this device. Guest data was not moved." = "This account already has data on this device. Guest data was not moved.";
 "The library is still in use. Guest data was not moved. Please try again." = "The library is still in use. Guest data was not moved. Please try again.";
 "The account is deleted. Its data on this device will be removed the next time the app starts." = "The account is deleted. Its data on this device will be removed the next time the app starts.";
-"Wait for catalog downloads to finish before changing the account." = "Wait for catalog downloads to finish before changing the account.";
+"Wait for the files to finish loading before changing the account." = "Wait for the files to finish loading before changing the account.";
 "Could not open the library" = "Could not open the library";
 "Switching account…" = "Switching account…";
 
@@ -563,4 +563,5 @@
 "Already in the book" = "Already in the book";
 "The file could not be saved. Check the free space on the device and try again." = "The file could not be saved. Check the free space on the device and try again.";
 "The file could not be read. Choose it again." = "The file could not be read. Choose it again.";
+"The recording could not be played. Add its file again or download the book again." = "The recording could not be played. Add its file again or download the book again.";
 "Something went wrong. Please try again. (%@)" = "Something went wrong. Please try again. (%@)";
