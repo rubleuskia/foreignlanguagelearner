@@ -9,13 +9,16 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -71,6 +74,9 @@ data class CatalogState(
  * the imports started on the server (`catalog-imports.json`), their polling and the download of a finished import
  * into the library. One instance per open profile; the screens observe [state].
  *
+ * What a tap starts, [start] and [download], runs in the [scope] of the profile: the learner may leave the screen, and
+ * a closing profile cancels the work and waits for it.
+ *
  * A download started in this session finishes by itself once the job succeeds ([poll]); imports restored from disk
  * wait for the user, and [suspendAutomaticDownloads] stops the automatic ones when the app leaves the foreground.
  */
@@ -79,16 +85,15 @@ class CatalogModel(
     private val cache: CatalogCache,
     private val importer: CatalogImporting,
     private val directory: File,
+    private val scope: CoroutineScope,
     private val catalogAccess: suspend () -> Boolean,
     private val now: () -> Instant = { Instant.now() },
 ) : CatalogPolling {
     private val _state = MutableStateFlow(CatalogState())
     val state: StateFlow<CatalogState> = _state.asStateFlow()
 
-    private val _busy = MutableStateFlow(false)
-
     /** True while a catalog download or import runs: the account must not change meanwhile. */
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    val busy: Boolean get() = _state.value.downloading.isNotEmpty()
 
     private val reloading = Mutex()
     private val polling = Mutex()
@@ -104,6 +109,7 @@ class CatalogModel(
         }
     }
 
+    @Synchronized
     private fun save() {
         directory.mkdirs()
         val temporary = File(directory, "$IMPORTS_FILE_NAME.tmp")
@@ -230,8 +236,8 @@ class CatalogModel(
     }
 
     /** Asks the server to align the book; the result downloads by itself in this session once the job succeeds. */
-    suspend fun start(book: CatalogBook) {
-        if (book.id in _state.value.downloading) return
+    fun start(book: CatalogBook): Job = scope.launch {
+        if (book.id in _state.value.downloading) return@launch
         _state.update { it.copy(error = null) }
         try {
             val job = browser.startImport(book.id)
@@ -263,7 +269,7 @@ class CatalogModel(
                         _state.update { it.copy(pending = it.pending + (id to value.copy(job = job))) }
                         withContext(Dispatchers.IO) { save() }
                     }
-                    if (job.succeeded && id in automatic.value) download(value.book)
+                    if (job.succeeded && id in automatic.value) download(value.book).join()
                 } catch (error: CancellationException) {
                     throw error
                 } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -276,17 +282,15 @@ class CatalogModel(
     }
 
     /** Downloads the ready package or the aligned result and puts it into the library. */
-    suspend fun download(book: CatalogBook) {
-        if (book.id in _state.value.downloading) return
-        setDownloading(book.id, true)
-        _state.update { it.copy(error = null) }
+    fun download(book: CatalogBook): Job = scope.launch {
+        if (!claimDownload(book.id)) return@launch
         var file: File? = null
         try {
             val prepared = book.prepared
             file = if (prepared != null) {
                 browser.downloadReady(prepared)
             } else {
-                val job = _state.value.pending[book.id]?.job?.takeIf { it.succeeded } ?: return
+                val job = _state.value.pending[book.id]?.job?.takeIf { it.succeeded } ?: return@launch
                 browser.downloadResult(job.id)
             }
             importer.import(file, book)
@@ -296,7 +300,7 @@ class CatalogModel(
             fail(error)
         } finally {
             file?.delete()
-            setDownloading(book.id, false)
+            _state.update { it.copy(downloading = it.downloading - book.id) }
             automatic.update { it - book.id }
         }
     }
@@ -312,9 +316,13 @@ class CatalogModel(
 
     fun dismissLimit() = _state.update { it.copy(limit = null) }
 
-    private fun setDownloading(id: String, active: Boolean) {
-        _state.update { it.copy(downloading = if (active) it.downloading + id else it.downloading - id) }
-        _busy.value = _state.value.downloading.isNotEmpty()
+    /** One download of a book at a time, whoever asks: a tap or the poll. */
+    private fun claimDownload(id: String): Boolean {
+        while (true) {
+            val state = _state.value
+            if (id in state.downloading) return false
+            if (_state.compareAndSet(state, state.copy(downloading = state.downloading + id, error = null))) return true
+        }
     }
 
     fun clearError() = _state.update { it.copy(error = null) }

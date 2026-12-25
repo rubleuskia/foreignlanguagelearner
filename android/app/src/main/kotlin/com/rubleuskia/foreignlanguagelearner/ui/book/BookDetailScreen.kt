@@ -336,7 +336,7 @@ private fun ChapterRow(chapter: BookChapter, item: LearningItemEntity, directory
     val status = stringResource(
         when {
             chapter.completed -> R.string.read_852b438f
-            chapter.position > 0 -> R.string.in_progress
+            chapter.position > 0 -> R.string.in_progress_
             else -> R.string.not_started
         },
     )

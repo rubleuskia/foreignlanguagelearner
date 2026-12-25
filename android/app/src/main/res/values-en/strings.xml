@@ -458,7 +458,7 @@
     <string name="importing">Importing…</string>
     <string name="in">in %1$s</string>
     <string name="in_dictionary">In Dictionary</string>
-    <string name="in_progress">In progress</string>
+    <string name="in_progress_">In progress</string>
     <string name="in_progress_level_d">In progress · Level %1$d</string>
     <string name="in_simple_words">In simple words</string>
     <string name="includes_unfinished_training">Includes unfinished training.</string>
@@ -859,7 +859,7 @@
     <string name="seconds_4b2069b4">%1$s seconds</string>
     <string name="seconds_5fb1db52">Seconds</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Select a shorter phrase or use less surrounding context.</string>
-    <string name="selected">Selected: %1$s</string>
+    <string name="selected_">Selected: %1$s</string>
     <string name="selected_file_exceeds_its_size_limit">Selected file exceeds its size limit.</string>
     <string name="selected_size">Selected size</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Selected text and bounded context are sent through our backend to OpenAI.</string>

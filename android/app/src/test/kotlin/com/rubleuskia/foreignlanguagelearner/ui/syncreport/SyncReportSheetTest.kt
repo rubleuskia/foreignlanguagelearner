@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextInput
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptSegment
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportKind
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportSource
@@ -78,7 +79,7 @@ class SyncReportSheetTest {
                     SyncReportUiState(
                         report = report(),
                         sending = true,
-                        error = "The report was not sent (503). Please try again.",
+                        error = LocalizableMessage("The report was not sent (%d). Please try again.", 503),
                     ),
                     onKind = {},
                     onComment = {},

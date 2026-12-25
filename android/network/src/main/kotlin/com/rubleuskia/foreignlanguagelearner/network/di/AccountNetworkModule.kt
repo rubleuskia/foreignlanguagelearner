@@ -12,7 +12,6 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.diagnostics.DiagnosticLog
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackService
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
-import com.rubleuskia.foreignlanguagelearner.network.http.MessageFormatter
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
 import com.rubleuskia.foreignlanguagelearner.network.translation.AccountContextAnalysisProvider
 import com.rubleuskia.foreignlanguagelearner.network.translation.AccountTranslationClient
@@ -92,16 +91,14 @@ object AccountNetworkModule {
     fun syncReports(
         session: AccountSession,
         @AccountHttp client: okhttp3.OkHttpClient,
-        formatter: MessageFormatter,
-    ): SyncReportService = SyncReportService(session, client = client, formatter = formatter)
+    ): SyncReportService = SyncReportService(session, client = client)
 
     @Provides
     @Singleton
     fun feedback(
         session: AccountSession,
         @AccountHttp client: okhttp3.OkHttpClient,
-        formatter: MessageFormatter,
-    ): FeedbackService = FeedbackService(session, client = client, formatter = formatter)
+    ): FeedbackService = FeedbackService(session, client = client)
 
     @Provides
     @Singleton

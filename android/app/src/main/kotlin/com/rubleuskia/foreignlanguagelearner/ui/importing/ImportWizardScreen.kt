@@ -55,6 +55,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
+import com.rubleuskia.foreignlanguagelearner.ui.replacePage
 import com.rubleuskia.foreignlanguagelearner.ui.showBook
 
 private val ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
@@ -412,18 +413,12 @@ private fun DoneStep(state: ImportWizardUiState, navController: NavController) {
     Text(item.title, style = MaterialTheme.typography.headlineSmall)
     if (state.alreadyImported) Caption(stringResource(R.string.already_in_library))
     Button(
-        onClick = {
-            navController.popBackStack()
-            navController.showBook(item.id)
-        },
+        onClick = { navController.replacePage { showBook(item.id) } },
         modifier = Modifier.fillMaxWidth().testTag("import.open-book"),
     ) { Text(stringResource(R.string.open_book)) }
     OutlinedButton(
-        onClick = {
-            navController.popBackStack()
-            navController.navigate(Route.Reader(item.id.toString()))
-        },
-        modifier = Modifier.fillMaxWidth(),
+        onClick = { navController.replacePage { navigate(Route.Reader(item.id.toString())) } },
+        modifier = Modifier.fillMaxWidth().testTag("import.start-reading"),
     ) { Text(stringResource(if (item.hasText) R.string.start_reading else R.string.start_listening)) }
 }
 

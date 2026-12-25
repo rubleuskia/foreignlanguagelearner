@@ -62,7 +62,7 @@ fun SentenceQuestionSheet(questions: SentenceQuestionActions, onOpenTranslationH
             SentenceCard(state, questions::listen)
             state.selectedText?.let { selected ->
                 Text(
-                    stringResource(R.string.selected, selected),
+                    stringResource(R.string.selected_, selected),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.testTag("ask.selected"),
                 )

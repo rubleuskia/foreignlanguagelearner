@@ -49,6 +49,7 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.alignmentStatusLine
 import com.rubleuskia.foreignlanguagelearner.ui.common.SearchField
+import com.rubleuskia.foreignlanguagelearner.ui.common.keyboardHeight
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
@@ -82,7 +83,7 @@ fun CatalogContent(state: CatalogUiState, actions: CatalogActions) {
     ) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("catalog.list"),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + keyboardHeight()),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {

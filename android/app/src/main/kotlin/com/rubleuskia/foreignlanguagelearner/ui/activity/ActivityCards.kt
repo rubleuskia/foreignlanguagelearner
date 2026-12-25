@@ -38,6 +38,7 @@ import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityCalendar
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityDashboardReport
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityPeriod
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityRecord
+import com.rubleuskia.foreignlanguagelearner.ui.theme.MarkColors
 import java.time.Instant
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -152,14 +153,14 @@ fun RegularityCard(
                 Icon(
                     Icons.Filled.LocalFireDepartment,
                     contentDescription = null,
-                    tint = StreakColor,
+                    tint = MarkColors.streak,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     stringResource(R.string.d_day_streak, report.streak),
                     style = MaterialTheme.typography.bodySmall,
-                    color = StreakColor,
+                    color = MarkColors.streak,
                 )
             }
         }
@@ -303,5 +304,4 @@ private fun PhraseRow(record: ActivityRecord) {
     }
 }
 
-private val StreakColor = Color(0xFFE38A2E)
 private const val DAYS_PER_WEEK = 7

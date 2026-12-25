@@ -72,7 +72,7 @@ fun AccountContent(state: AccountUiState, actions: AccountActions, modifier: Mod
         when (val status = state.status) {
             is AccountStatus.Error -> {
                 Text(
-                    Localize.text(context, status.message),
+                    Localize.message(context, status.message),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,

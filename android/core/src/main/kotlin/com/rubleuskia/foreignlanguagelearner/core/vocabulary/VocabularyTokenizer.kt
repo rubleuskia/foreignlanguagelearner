@@ -2,12 +2,18 @@ package com.rubleuskia.foreignlanguagelearner.core.vocabulary
 
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import kotlinx.coroutines.CancellationException
 import java.util.Locale
 
 data class VocabularyOccurrence(val normalizedForm: String, val rangeUTF16: Utf16Range)
 
-class ReadingVocabularyException(val error: ReadingVocabularyError) : Exception(error.message)
+class ReadingVocabularyException(val error: ReadingVocabularyError) :
+    Exception(error.message),
+    LocalizableFailure {
+    override val text = LocalizableMessage(error.message)
+}
 
 enum class ReadingVocabularyError(val message: String) {
     INVALID_LANGUAGE("Enter a valid source language tag."),

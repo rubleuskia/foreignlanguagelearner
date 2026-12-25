@@ -41,6 +41,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.presentsError
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private val MEDIA_TYPES = arrayOf("audio/*", "video/*", "application/octet-stream")
@@ -62,7 +63,7 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
     }
     LaunchedEffect(state.result) {
         val item = state.result ?: return@LaunchedEffect
-        navController.popBackStack()
+        navController.popBackStack<Route.LegacyImport>(inclusive = true)
         navController.navigate(Route.BookDetail(item.id.toString()))
     }
     Scaffold(
@@ -144,11 +145,16 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                         ready = state.statistics != null,
                         error = localizedMessage(state.vocabularyError),
                         showsBars = true,
+                        modifier = Modifier.presentsError(localizedMessage(state.vocabularyError)),
                     )
                 }
             }
             localizedMessage(state.error)?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("import.error"))
+                Text(
+                    it,
+                    Modifier.presentsError(it).testTag("import.error"),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
             if (state.importing) {
                 InlineProgress(stringResource(R.string.importing))

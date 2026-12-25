@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.cloud
 
 import com.rubleuskia.foreignlanguagelearner.catalog.alignmentJob
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
@@ -103,7 +104,7 @@ class CloudAlignmentModelTest {
         assertTrue(File(folder.root, model.state.value.draft.audio!!).isFile)
         val rejected = folder.newFile("notes.pdf").apply { writeText("x") }
         model.select(ImportSource.of(rejected), audio = false)
-        assertEquals("Choose UTF-8 TXT or EPUB.", model.state.value.error)
+        assertEquals(LocalizableMessage("Choose UTF-8 TXT or EPUB."), model.state.value.error)
         assertEquals("Lalka.txt", model.state.value.draft.textName)
     }
 

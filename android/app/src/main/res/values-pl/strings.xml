@@ -462,7 +462,7 @@
     <string name="importing">Importowanie…</string>
     <string name="in">za %1$s</string>
     <string name="in_dictionary">W słowniku</string>
-    <string name="in_progress">W toku</string>
+    <string name="in_progress_">W toku</string>
     <string name="in_progress_level_d">W toku · Poziom %1$d</string>
     <string name="in_simple_words">Prostymi słowami</string>
     <string name="includes_unfinished_training">Zawiera niedokończony trening.</string>
@@ -865,7 +865,7 @@
     <string name="seconds_4b2069b4">%1$s s</string>
     <string name="seconds_5fb1db52">Sekundy</string>
     <string name="select_a_shorter_phrase_or_use_less_surrounding_context">Wybierz krótszą frazę lub zmniejsz kontekst.</string>
-    <string name="selected">Zaznaczono: %1$s</string>
+    <string name="selected_">Zaznaczono: %1$s</string>
     <string name="selected_file_exceeds_its_size_limit">Wybrany plik jest za duży.</string>
     <string name="selected_size">Wybrany rozmiar</string>
     <string name="selected_text_and_bounded_context_are_sent_through_our_37da02e1">Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI.</string>

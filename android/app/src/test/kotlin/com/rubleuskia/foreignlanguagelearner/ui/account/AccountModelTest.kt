@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
+import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
@@ -202,7 +204,7 @@ class AccountModelTest {
         assertEquals(listOf(AccountProfile.guest), profiles.opened)
         assertEquals(0, profiles.closed)
         assertEquals(
-            AccountStatus.Error(AccountSessionError.DENIED.userMessage, AccountProfile.guest),
+            AccountStatus.Error(LocalizableMessage(AccountSessionError.DENIED.userMessage), AccountProfile.guest),
             model.state.value.status,
         )
         assertNull(settings.activeProfile.first())
@@ -265,7 +267,7 @@ class AccountModelTest {
         assertNull(settings.activeProfile.first())
         assertTrue(gateway.signedOut)
         assertEquals(
-            AccountStatus.Error(AccountSessionError.UNAVAILABLE.userMessage, AccountProfile.guest),
+            AccountStatus.Error(LocalizableMessage(AccountSessionError.UNAVAILABLE.userMessage), AccountProfile.guest),
             model.state.value.status,
         )
         assertTrue("the account keeps its data on the device", storage.filesRoot(account.id).exists())
@@ -360,7 +362,8 @@ class AccountModelTest {
         assertEquals(listOf(account), profiles.opened)
         assertFalse(gateway.signedOut)
         assertEquals(0, gateway.browserSignOuts)
-        assertEquals(AccountStatus.Error(AccountModel.CATALOG_BUSY_MESSAGE, account), model.state.value.status)
+        val busy = LocalizableMessage(AccountModel.CATALOG_BUSY_MESSAGE)
+        assertEquals(AccountStatus.Error(busy, account), model.state.value.status)
         assertTrue(storage.filesRoot(account.id).exists())
 
         // The guard lifts with the download; the next action clears the message.
@@ -385,7 +388,7 @@ class AccountModelTest {
         assertFalse(gateway.signInStarted)
         assertEquals(AccountProfile.guest, model.profile)
         assertEquals(
-            AccountStatus.Error(AccountModel.CATALOG_BUSY_MESSAGE, AccountProfile.guest),
+            AccountStatus.Error(LocalizableMessage(AccountModel.CATALOG_BUSY_MESSAGE), AccountProfile.guest),
             model.state.value.status,
         )
     }
@@ -449,7 +452,7 @@ class AccountModelTest {
         advanceUntilIdle()
         assertEquals(account, model.profile)
         assertTrue(storage.filesRoot(account.id).exists())
-        assertEquals(AccountSessionError.NOT_DELETED.userMessage, model.state.value.message)
+        assertEquals(LocalizableMessage(AccountSessionError.NOT_DELETED.userMessage), model.state.value.message)
 
         gateway.deletionFailure = null
         model.deleteAccountNow()
@@ -630,7 +633,7 @@ class AccountModelTest {
 
         assertEquals(AccountProfile.guest, model.profile)
         assertEquals("guest", storage.file(ProfileStorage.Item.STORE, AccountProfile.GUEST_ID).readText())
-        assertEquals(ProfileStorageException.AlreadyTransferred().message, model.state.value.message)
+        assertEquals(ProfileStorageException.AlreadyTransferred().localizableMessage, model.state.value.message)
         assertTrue(screens.shown)
     }
 

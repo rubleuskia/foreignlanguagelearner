@@ -3,6 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.data.cloud
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestException
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
 import com.rubleuskia.foreignlanguagelearner.core.json.SwiftJson
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
+import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.Sha256
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
@@ -21,7 +23,11 @@ import java.util.zip.ZipEntry
 import kotlin.coroutines.coroutineContext
 
 /** A refused file of the cloud alignment wizard; the message is the English key the UI localizes. */
-class CloudAlignmentFilesException(message: String) : IOException(message)
+class CloudAlignmentFilesException(message: String) :
+    IOException(message),
+    LocalizableFailure {
+    override val text = LocalizableMessage(message)
+}
 
 /**
  * The files of the cloud alignment wizard (`CloudAlignmentFiles.swift`): the selected audio and text are staged under

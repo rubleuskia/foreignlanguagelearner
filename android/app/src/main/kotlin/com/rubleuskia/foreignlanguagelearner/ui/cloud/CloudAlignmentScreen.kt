@@ -52,6 +52,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.presentsError
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
@@ -100,17 +101,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         UploadSection(alignment, onUpload = viewModel::upload)
         GenerateSection(alignment, state.result, onStart = viewModel::start, onImport = viewModel::importResult)
         if (alignment.working) InlineProgress(localizedMessage(alignment.activity).orEmpty())
-        (alignment.error ?: alignment.statusError)?.let { error ->
-            Text(
-                localizedMessage(error).orEmpty(),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("alignment.error"),
-            )
-            TextButton(
-                onClick = viewModel::refresh,
-                enabled = !alignment.working,
-            ) { Text(stringResource(R.string.refresh_status)) }
-        }
+        AlignmentError(alignment, onRefresh = viewModel::refresh)
         JobList(alignment.jobs) { navController.openPage(Route.CloudAlignmentJob(it)) }
         OutlinedButton(onClick = {
             confirmingReset = true
@@ -313,7 +304,9 @@ fun CloudAlignmentStatusView(job: CloudAlignmentJob, result: ResultImport, onImp
             }
         }
         if (result.downloading) InlineProgress(Localize.text(context, "Downloading book…"))
-        result.error?.let { Text(localizedMessage(it).orEmpty(), color = MaterialTheme.colorScheme.error) }
+        localizedMessage(result.error)?.let {
+            Text(it, Modifier.presentsError(it), color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 

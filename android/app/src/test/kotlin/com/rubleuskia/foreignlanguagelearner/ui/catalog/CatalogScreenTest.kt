@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.catalog
 
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogState
 import com.rubleuskia.foreignlanguagelearner.catalog.PendingImport
 import com.rubleuskia.foreignlanguagelearner.catalog.alignmentJob
@@ -19,8 +22,11 @@ import com.rubleuskia.foreignlanguagelearner.catalog.catalogBook
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
+import com.rubleuskia.foreignlanguagelearner.ui.common.KEYBOARD_HEIGHT
+import com.rubleuskia.foreignlanguagelearner.ui.common.OpenKeyboard
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +61,22 @@ class CatalogScreenTest {
 
     private fun render(state: CatalogUiState) {
         compose.setContent { ForeignLanguageLearnerTheme(darkTheme = false) { CatalogContent(state, actions) } }
+    }
+
+    /** The list knew nothing of the keyboard: the last books found stayed under it however far one scrolled. */
+    @Test fun theLastBookFoundScrollsAboveTheKeyboard() {
+        val books = (1..FOUND).map { catalogBook("lalka-$it").copy(title = "Lalka $it", author = "Prus") }
+        val state = CatalogUiState(catalog = CatalogState(books = books, hasCatalogAccess = true), search = "lalka")
+        compose.setContent {
+            OpenKeyboard {
+                ForeignLanguageLearnerTheme(darkTheme = false) { CatalogContent(state, actions) }
+            }
+        }
+        val list = compose.onNodeWithTag("catalog.list")
+        list.performTouchInput { repeat(FOUND) { swipeUp() } }
+        val last = compose.onNodeWithTag("catalog.book.lalka-$FOUND").getUnclippedBoundsInRoot().bottom
+        val keyboard = list.getUnclippedBoundsInRoot().bottom - KEYBOARD_HEIGHT
+        assertTrue("The last book ends at $last, the keyboard begins at $keyboard", last <= keyboard)
     }
 
     @Test fun signedInAccountSeesTheShelvesTheRequestsLinkAndOpensBooks() {
@@ -137,3 +159,5 @@ class CatalogScreenTest {
         compose.onNodeWithText("Mały Książę").assertExists()
     }
 }
+
+private const val FOUND = 12

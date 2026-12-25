@@ -12,6 +12,7 @@ class NamingTests(unittest.TestCase):
         self.assertEqual("d_unique_words", convert.android_name("%d unique words"))
         self.assertEqual("n_2_books", convert.android_name("2 books"))
         self.assertEqual("continue_", convert.android_name("Continue"))
+        self.assertEqual("in_progress_", convert.android_name("In progress"))
         self.assertEqual("s", convert.android_name("Русский"))
 
     def test_long_names_are_cut_at_a_word(self):

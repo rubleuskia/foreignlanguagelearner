@@ -10,6 +10,13 @@ import com.rubleuskia.foreignlanguagelearner.core.library.BookTimelineException
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
+import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
+import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -90,6 +97,26 @@ class ImportMessagesTest {
             }
             assertEquals(language, emptyList<String>(), missing)
         }
+    }
+
+    /** R4-IOS1-04: the screen knows the interface language; a service only knows the language of the phone. */
+    @Test
+    fun aServerFailureKeepsItsStatusInTheInterfaceLanguage() {
+        val refusing = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(502).message("Bad Gateway")
+                .body("".toResponseBody()).build()
+        }.build()
+        val service = BuiltinLibraryService(BookDownloadService(temporaryDirectory = File("missing")), refusing)
+        val failure = checkNotNull(runBlocking { runCatching { service.books() } }.exceptionOrNull())
+        assertEquals("Library unavailable (502). Please try again.", failure.message)
+        assertEquals(
+            "Библиотека недоступна (502). Повторите попытку.",
+            Localize.message(context("ru"), failure.localizableMessage),
+        )
+        assertEquals(
+            "Biblioteka niedostępna (502). Spróbuj ponownie.",
+            Localize.message(context("pl"), failure.localizableMessage),
+        )
     }
 
     @Test
