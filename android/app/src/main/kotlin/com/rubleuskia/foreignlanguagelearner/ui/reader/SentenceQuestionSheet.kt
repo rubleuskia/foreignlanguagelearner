@@ -181,7 +181,10 @@ private fun FreeQuestion(state: SentenceQuestionActions.State, questions: Senten
     }
 }
 
-/** `SentenceQuestionView` on iOS: no "Retry" once the day's questions are spent; the setup link instead for a missing configuration. */
+/**
+ * `SentenceQuestionView` on iOS: no "Retry" once the day's questions are spent; the setup link instead when signing in
+ * or the setting helps.
+ */
 @Composable
 internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, onOpenTranslationHelp: () -> Unit) {
     when (state.status) {
@@ -204,7 +207,7 @@ internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, o
                 modifier = Modifier.testTag("ask.error"),
             )
             when {
-                state.failureCode == ContextAnalysisError.MISSING_CONFIGURATION -> TextButton(
+                state.failureCode?.needsSetup == true -> TextButton(
                     onClick = onOpenTranslationHelp,
                     modifier = Modifier.testTag("ask.translation-settings"),
                 ) {

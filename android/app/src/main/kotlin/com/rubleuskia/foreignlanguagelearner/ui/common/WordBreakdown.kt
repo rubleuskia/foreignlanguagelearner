@@ -29,13 +29,6 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpButton
 
-/** What the words of a breakdown can ask for. */
-class WordBreakdownActions(
-    val toggle: (ContextWordRow) -> Unit,
-    val retry: (ContextWordRow) -> Unit,
-    val openTranslationHelp: () -> Unit,
-)
-
 /**
  * `ContextWordExplanationView`: each word of the phrase opens its explanation and examples. [text] is the breakdown as
  * it was saved; it is shown as is when it does not divide into words.

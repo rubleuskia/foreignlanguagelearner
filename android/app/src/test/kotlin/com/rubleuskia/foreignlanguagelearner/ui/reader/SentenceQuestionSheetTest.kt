@@ -72,7 +72,10 @@ class SentenceQuestionSheetTest {
             onMessage = {},
         )
         val gateway = SentenceQuestionGateway {
-            SentenceQuestionAnswer("Винительный падеж. ".repeat(12).trim(), QuestionQuota(limit = 30, used = 3, remaining = 27))
+            SentenceQuestionAnswer(
+                "Винительный падеж. ".repeat(12).trim(),
+                QuestionQuota(limit = 30, used = 3, remaining = 27),
+            )
         }
         val questions = SentenceQuestionActions(scope, gateway, NoDictionary(), selection, { source })
         questions.open(

@@ -35,6 +35,13 @@ data class WordExplanations(
     operator fun get(row: ContextWordRow): WordExplanationState = results[row.input] ?: WordExplanationState.Loading
 }
 
+/** What the words of a breakdown can ask for. */
+class WordBreakdownActions(
+    val toggle: (ContextWordRow) -> Unit,
+    val retry: (ContextWordRow) -> Unit,
+    val openTranslationHelp: () -> Unit,
+)
+
 /**
  * The words of a breakdown on a screen: the explanation sheet, the practice card and the phrase page. A word asks the
  * [gateway] when it is opened and keeps the answer; closing it leaves the request running, so opening it again never
