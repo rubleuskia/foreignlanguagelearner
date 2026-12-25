@@ -139,7 +139,9 @@ and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
 Library → + → Audio and text is the main way to add an own book: an account with Premium chooses one or several MP3/M4A/WAV
 files and a UTF-8 TXT/EPUB (≤2 GB together), and one button uploads and starts the alignment. Archives are not accepted
 from the learner. Premium has 20 audio hours a month, and a book longer than the hours left is refused once its audio is measured; an account
-without Premium is led to the Premium page before files are chosen. Jobs are private per person.
+without Premium is led to the Premium page before files are chosen. Jobs are private per person. Audio that is the provider's untouched
+recording of a prepared catalog book is recognized by the SHA-256 of its files, in the app before the upload and again in the worker;
+it is not synchronized, and the app opens the book in the catalog instead.
 The app displays API stages and restores its draft/current request after relaunch.
 The owner-keyed DynamoDB/SQS/Fargate path uses up to `bookWorkerLimit` workers and durable leases, without the legacy
 five-minute duration cap. Input tracks join into one timeline; the generated book includes SRT

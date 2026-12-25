@@ -21,6 +21,8 @@ account's free places or Premium ([free books and Premium](OPERATOR_CLOUD.md#wha
 - `POST /v1/catalog/refresh`: create/join the shared refresh job; poll through the existing book-job status API. The same shared job is also admitted every Monday at 03:00 UTC by an EventBridge rule on the dispatcher, and by the worker when a catalog import fails with `SOURCE_UNAVAILABLE` or `SOURCE_CHANGED` (at most once per six hours after the previous refresh finished).
 - `POST /v1/catalog/books/{id}/import`: create/join the deterministic shared source-version/pipeline job, or regenerate a missing/failed result, for the operator; other accounts only get a finished result.
 - `GET /v1/catalog/books/{id}/import`: current source-version job, or `{job:null}` if absent.
+- `POST /v1/catalog/recognize` `{"audio_sha256": ["<64 hex>", …]}` (1 to 500): `{"book": <catalog book> | null}`, the prepared book that the
+  learner's own audio files are. See [Recognizing a catalog book among own files](#recognizing-a-catalog-book-among-own-files).
 - Existing `GET /v1/book-alignments/{id}` and `/result` provide status/progress and version-pinned result download.
 
 The Books catalog table stores complete metadata generations and one active pointer. Failed refreshes do not replace the current generation. Publishing the pointer transactionally checks the refresh job lease, preventing a stale worker from publishing. Source versions include text/audio resource validators (URL, ETag, Last-Modified, length; no Last-Modified for a file without an ETag, which the provider generates per request); refresh downloads metadata and HEAD responses only.
@@ -141,6 +143,27 @@ Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subt
   can now take up to a day; deploy between long books.
 - **Retries.** A failed attempt restarts the book from the beginning; an infrastructure failure on the third
   attempt fails the job with `INFRASTRUCTURE_FAILURE`.
+
+## Recognizing a catalog book among own files
+
+The provider's recordings can be downloaded from its site and brought as an own book. `CatalogRecognition` recognizes them by the SHA-256
+of each audio file, exactly as the provider serves it ([decision](../knowledgebase/decisions/2026-12-26-own-audio-that-is-a-catalog-book-is-recognized-by-its-files.md)).
+
+- **Index.** The catalog table holds one record per provider audio file: `generation=tracks`, `id={SHA-256}`, `books` (a string set of
+  catalog ids, since a collection and its parts share files). It is not part of a generation and survives refreshes: an older file of a
+  book is still that book.
+- **Who writes it.** The worker, when it finishes a catalog import, from the files it staged. For books whose result was published
+  another way (the local run, everything prepared before this code) the operator runs
+  `catalog-index --table <BooksCatalog table> --jobs-table <BooksRequests table> --library-bucket <library bucket>`: it reads
+  `provenance.json` out of each published archive with ranged requests (about 0.5 MB a book, the archive is not downloaded) and records
+  the `audio/…` hashes. It is safe to repeat and must be repeated after a local `catalog-publish`.
+- **The rule.** More than half of the given files belong to one book that is in the published generation and has a finished import.
+  Among several such books: the most files in common, then the closest number of tracks, then the id.
+- **Where it is asked.** The app, before packing own files for [cloud alignment](CLOUD_BOOK_ALIGNMENT.md), through
+  `POST /v1/catalog/recognize`; and the worker for every upload job, right after unpacking. The worker's answer is the one that counts.
+
+An audio file is one track: for a chosen ZIP of tracks the app hashes every track inside, in playing order, not the archive, the same
+files the worker sees after unpacking. Re-encoded, cut or retagged files are not recognized.
 
 ## Local bulk alignment
 

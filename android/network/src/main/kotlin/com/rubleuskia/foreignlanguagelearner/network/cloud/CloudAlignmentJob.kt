@@ -41,6 +41,8 @@ data class CloudAlignmentJob(
     @SerialName("created_at") val createdAt: Long? = null,
     /** The app's id of the book, which the import of the result repeats when it adds the book to the library. */
     @SerialName("personal_book_id") val personalBookId: String? = null,
+    /** Own files that failed with [CATALOG_BOOK]: the prepared catalog book they are. */
+    @SerialName("catalog_book_id") val catalogBookId: String? = null,
     /** Waiting jobs: the place among the jobs waiting for an alignment server, 1 being the next to start. */
     @SerialName("queue_position") val queuePosition: Int? = null,
     /** Waiting jobs: every alignment server is processing another book. */
@@ -53,11 +55,15 @@ data class CloudAlignmentJob(
     val terminal: Boolean get() = state.terminal
     val succeeded: Boolean get() = state.succeeded
 
+    /** The files were the provider's recording of a prepared catalog book: nothing was aligned, the book is taken there. */
+    val isCatalogBook: Boolean get() = errorCode == CATALOG_BOOK
+
     /** The English key the UI localizes. */
     val statusText: String get() = statusMessage.key
 
     /** The status key and, for a waiting job, its queue place as the format argument (`CloudAlignmentJob.statusText` on iOS). */
     val statusMessage: StatusMessage get() {
+        if (isCatalogBook) return StatusMessage(IN_CATALOG, null)
         val position = queuePosition
         if (state == CloudAlignmentStatus.QUEUED && position != null) {
             if (workersBusy == true) return StatusMessage(BUSY, position)
@@ -77,6 +83,8 @@ data class CloudAlignmentJob(
         const val BUSY = "All alignment servers are busy. Your book is #%d in the queue."
         const val POSITION = "Waiting in queue: #%d"
         const val REMAINING = "About %@ left"
+        const val CATALOG_BOOK = "CATALOG_BOOK"
+        const val IN_CATALOG = "This book is already in the catalog, with its audio and text synchronized."
         private const val SECONDS_PER_MINUTE = 60L
     }
 }

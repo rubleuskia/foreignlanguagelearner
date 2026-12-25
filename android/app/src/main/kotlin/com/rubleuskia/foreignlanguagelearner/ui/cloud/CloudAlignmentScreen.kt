@@ -83,6 +83,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
     }
     var confirmingReset by remember { mutableStateOf(false) }
     val alignment = state.alignment
+    val openCatalogBook: (String) -> Unit = { navController.openPage(Route.CatalogBook(it)) }
     LibraryLimitSheet(alignment.limit ?: state.result.limit, onDismiss = viewModel::dismissLimit)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("alignment.screen"),
@@ -98,8 +99,8 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
             onPickAudio = { if (viewModel.mayChooseFiles()) pickAudio.launch(audioTypes) },
             onPickText = { if (viewModel.mayChooseFiles()) pickText.launch(textTypes) },
         )
-        UploadSection(alignment, onUpload = viewModel::upload)
-        GenerateSection(alignment, state.result, onStart = viewModel::start, onImport = viewModel::importResult)
+        UploadSection(alignment, onUpload = viewModel::upload, onOpenCatalogBook = openCatalogBook)
+        GenerateSection(alignment, state.result, viewModel::start, viewModel::importResult, openCatalogBook)
         if (alignment.working) InlineProgress(localizedMessage(alignment.activity).orEmpty())
         AlignmentError(alignment, onRefresh = viewModel::refresh)
         JobList(alignment.jobs) { navController.openPage(Route.CloudAlignmentJob(it)) }
@@ -173,14 +174,19 @@ internal fun FilesSection(
     Footnote(stringResource(R.string.zip_tracks_are_joined_in_filename_order_1_2_10_use_matching))
 }
 
-/** Section 2: the prepared ZIP and the upload, or the check mark once the artifacts are in. */
+/**
+ * Section 2: the prepared ZIP and the upload, or the check mark once the artifacts are in. Audio that is a prepared
+ * catalog book is not sent: the section leads to that book instead.
+ */
 @Composable
-private fun UploadSection(alignment: CloudAlignmentState, onUpload: () -> Unit) {
+private fun UploadSection(alignment: CloudAlignmentState, onUpload: () -> Unit, onOpenCatalogBook: (String) -> Unit) {
     val draft = alignment.draft
     SectionTitle(stringResource(R.string.n_2_upload_artifacts))
     draft.packageBytes?.let { Text(stringResource(R.string.prepared_zip_1f_mb, it / BYTES_PER_MB)) }
     val job = draft.job
-    if (job != null && job.state != CloudAlignmentStatus.AWAITING_UPLOAD) {
+    if (draft.catalogBook != null) {
+        CatalogBookNotice(draft.catalogBook.id, onOpenCatalogBook)
+    } else if (job != null && job.state != CloudAlignmentStatus.AWAITING_UPLOAD) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(R.string.artifacts_uploaded), Modifier.padding(start = 8.dp))
@@ -207,6 +213,7 @@ private fun GenerateSection(
     result: ResultImport,
     onStart: () -> Unit,
     onImport: (CloudAlignmentJob) -> Unit,
+    onOpenCatalogBook: (String) -> Unit,
 ) {
     SectionTitle(stringResource(R.string.n_3_generate_alignment))
     val job = alignment.draft.job
@@ -215,6 +222,7 @@ private fun GenerateSection(
             stringResource(R.string.upload_both_artifacts_first),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        job.isCatalogBook -> CatalogBookNotice(job.catalogBookId, onOpenCatalogBook)
         job.state == CloudAlignmentStatus.UPLOADED -> Button(
             onClick = onStart,
             enabled = !alignment.working,
@@ -342,7 +350,11 @@ fun CloudAlignmentJobScreen(navController: NavController, viewModel: CloudAlignm
                     Text(stringResource(R.string.generate_alignment))
                 }
             }
-            CloudAlignmentStatusView(job, state.result, onImport = viewModel::importResult)
+            if (job.isCatalogBook) {
+                CatalogBookNotice(job.catalogBookId) { navController.openPage(Route.CatalogBook(it)) }
+            } else {
+                CloudAlignmentStatusView(job, state.result, onImport = viewModel::importResult)
+            }
         }
         state.error?.let { Text(localizedMessage(it).orEmpty(), color = MaterialTheme.colorScheme.error) }
     }

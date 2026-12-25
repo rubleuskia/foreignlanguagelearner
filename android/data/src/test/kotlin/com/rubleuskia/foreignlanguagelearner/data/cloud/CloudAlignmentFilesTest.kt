@@ -12,7 +12,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FilterInputStream
 import java.io.RandomAccessFile
+import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -201,7 +203,36 @@ class CloudAlignmentFilesTest {
         assertFalse(File(root, "input.zip").exists())
     }
 
+    @Test fun theDigestOfAStreamIsItsLowerCaseSha256() = runTest {
+        assertEquals(ABC_SHA256, CloudAlignmentFiles.sha256("abc".byteInputStream()))
+        // Longer than the buffer, and from a source that gives a few bytes at a time: every chunk is counted once.
+        val bytes = ByteArray(2 * 1024 * 1024 + 4321).also { java.util.Random(7).nextBytes(it) }
+        val whole = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        assertEquals(whole, CloudAlignmentFiles.sha256(bytes.inputStream()))
+        val trickling = object : FilterInputStream(bytes.inputStream()) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int) =
+                super.read(buffer, offset, minOf(length, 4099))
+        }
+        assertEquals(whole, CloudAlignmentFiles.sha256(trickling))
+    }
+
+    /** What the backend compares with the provider's files: the chosen track, or every track of a chosen ZIP. */
+    @Test fun audioIsHashedAsItWasChosen() = runTest {
+        val track = File(root, "chapter.mp3").apply { writeText("abc") }
+        assertEquals(listOf(ABC_SHA256), CloudAlignmentFiles.audioHashes(track))
+        val tracks = zip(
+            File(root, "tracks.zip"),
+            mapOf("10.mp3" to "ten".toByteArray(), "2.mp3" to "abc".toByteArray(), "__MACOSX/._2.mp3" to ByteArray(3)),
+        )
+        // In playing order, without the files a Mac adds.
+        assertEquals(
+            listOf(ABC_SHA256, CloudAlignmentFiles.sha256("ten".byteInputStream())),
+            CloudAlignmentFiles.audioHashes(tracks),
+        )
+    }
+
     private companion object {
         const val SMALL_LIMIT = 1024L * 1024
+        const val ABC_SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     }
 }

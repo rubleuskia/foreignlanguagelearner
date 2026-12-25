@@ -28,6 +28,41 @@ final class CloudAlignmentFlowTests: XCTestCase {
         XCTAssertFalse(app.navigationBars["Premium"].waitForExistence(timeout: 3), "With Premium the files can be chosen")
     }
 
+    /// Audio that is a prepared catalog book is not synchronized: the catalog has it, and its page opens from here.
+    @MainActor func testAudioOfACatalogBookOpensThatBookInTheCatalog() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--catalog-navigation-fixture", "--recognized-audio-fixture"]
+        app.launch()
+        app.waitForLibraryStartup()
+        let page = app.navigationBars["Lalka"]
+        func openFromTheSynchronization() {
+            app.buttons["library.add-menu"].tap()
+            app.buttons["library.cloud-alignment"].tap()
+            let notice = app.staticTexts["alignment.catalogBook"]
+            XCTAssertTrue(notice.waitForExistence(timeout: 10))
+            XCTAssertEqual(notice.label, "This book is already in the catalog, with its audio and text synchronized.")
+            XCTAssertTrue(app.buttons["alignment.audio"].label.contains("subtitle-import-example.wav"), "The chosen audio stays named")
+            XCTAssertFalse(app.buttons["alignment.create"].exists, "The files of a catalog book are not synchronized")
+            XCTAssertFalse(app.staticTexts["alignment.notice"].exists)
+            if !page.exists {
+                let screenshot = XCTAttachment(screenshot: app.screenshot())
+                screenshot.name = "Audio of a catalog book"; screenshot.lifetime = .keepAlways; add(screenshot)
+            }
+            app.buttons["alignment.openCatalogBook"].tap()
+            XCTAssertTrue(page.waitForExistence(timeout: 10), "The page of the book in the catalog")
+            XCTAssertTrue(app.staticTexts["catalog.status"].exists)
+            XCTAssertFalse(app.buttons["alignment.audio"].exists, "The synchronization screen has closed")
+        }
+        // The catalog has not been opened yet.
+        openFromTheSynchronization()
+        // It is open on its list now, and the page of the book comes over it.
+        page.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["catalog.requests"].waitForExistence(timeout: 5))
+        app.selectTab("Library")
+        openFromTheSynchronization()
+    }
+
     @MainActor func testWizardValidatesAndRestoresDraftAfterRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -64,7 +64,7 @@ public sealed class CloudStackTests
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
             variables => Assert.Equal(("3", "3", "20", "10", "5"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString(),
                 variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(), variables["ALIGNMENT_DAILY_LIMIT"]!.ToString(), variables["DOWNLOAD_DAILY_GIGABYTES"]!.ToString())));
-        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 15);
+        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 16);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);
         audio.ResourceCountIs("AWS::EC2::NatGateway", 0);

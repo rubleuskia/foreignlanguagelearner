@@ -136,12 +136,15 @@ internal sealed class BookMedia(string modelDirectory, Func<string, string, stri
     internal static TimeSpan ProgressInterval { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <param name="measured">Receives the decoded audio length when alignment starts, before the long stage.</param>
+    /// <param name="unpacked">Receives the audio files as they were sent, before anything is decoded.</param>
     public async Task<(string File, bool Review, double AudioSeconds)> Align(string archive, string root, BookPackage job,
-        Func<BookJobStatus, int, Task> progress, CancellationToken cancellation, Func<double, Task>? measured = null)
+        Func<BookJobStatus, int, Task> progress, CancellationToken cancellation, Func<double, Task>? measured = null,
+        Func<IReadOnlyList<string>, Task>? unpacked = null)
     {
         await progress(BookJobStatus.Preparing, 15);
         var inputs = Directory.CreateDirectory(Path.Combine(root, "inputs")).FullName;
         var (tracks, text) = await Extract(archive, inputs, BookInputLimits.Worker, cancellation);
+        if (unpacked is not null) await unpacked(tracks);
         if (new FileInfo(text).Length > TextLimit) throw new CloudException("INVALID_TEXT");
         var chapters = job.Chapters;
         if (chapters && job.ChapterTitles!.Count != tracks.Length) throw new CloudException("INVALID_ARCHIVE");

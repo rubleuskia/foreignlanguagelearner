@@ -329,6 +329,7 @@ internal static class BookRoutes
     [
         (HttpMethod.GET, "/v1/catalog/books"), (HttpMethod.GET, "/v1/catalog/books/{id}"), (HttpMethod.POST, "/v1/catalog/refresh"),
         (HttpMethod.POST, "/v1/catalog/books/{id}/import"), (HttpMethod.GET, "/v1/catalog/books/{id}/import"),
+        (HttpMethod.POST, "/v1/catalog/recognize"),
         (HttpMethod.GET, "/v1/book-alignments"), (HttpMethod.POST, "/v1/book-alignments"), (HttpMethod.GET, "/v1/book-alignments/{id}"),
         (HttpMethod.POST, "/v1/book-alignments/{id}/upload"), (HttpMethod.POST, "/v1/book-alignments/{id}/complete"),
         (HttpMethod.POST, "/v1/book-alignments/{id}/start"), (HttpMethod.GET, "/v1/book-alignments/{id}/result"),

@@ -54,10 +54,10 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
     val state by viewModel.state.collectAsStateWithLifecycle()
     val book = state.book(id)
     if (book == null) {
-        Box(
-            Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) { Text(stringResource(R.string.no_books_found)) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // Opened from outside the list, as from cloud alignment: the catalog may still be on its way.
+            if (state.catalog.loading) CatalogFirstLoad() else Text(stringResource(R.string.no_books_found))
+        }
         return
     }
     LaunchedEffect(book.id) { viewModel.loadDetail(book) }

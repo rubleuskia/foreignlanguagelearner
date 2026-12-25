@@ -8,12 +8,15 @@ namespace ForeignLanguageLearner.Books;
 /// <summary>
 /// Catalog table: <see cref="CatalogBook"/> records under <c>generation={32 hex}</c>, <c>id={book id}</c>, and the
 /// <see cref="CatalogControl"/> pointer (<c>generation=control</c>, <c>id=active</c>) naming the published generation. A refresh writes
-/// a whole new generation and then moves the pointer. Keys and attribute names never leave this class.
+/// a whole new generation and then moves the pointer. A third kind of record, <c>generation=tracks</c>, <c>id={SHA-256}</c>, names the
+/// books a provider's audio file belongs to (<see cref="CatalogRecognition"/>); it outlives generations, because the file stays that
+/// book's recording. Keys and attribute names never leave this class.
 /// </summary>
 internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
 {
     private const string ControlGeneration = "control";
     private const string ActiveId = "active";
+    private const string TracksGeneration = "tracks";
 
     public async Task<string?> ActiveGeneration(CancellationToken cancellation) =>
         (await Read(ControlGeneration, ActiveId, cancellation))?.GetValueOrDefault("value")?.S;
@@ -67,6 +70,42 @@ internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
                 } },
             ],
         }, cancellation);
+
+    /// <summary>Records that the provider's audio files with these SHA-256 belong to a book. Repeating it changes nothing.</summary>
+    public async Task IndexTracks(string book, IEnumerable<string> hashes, CancellationToken cancellation)
+    {
+        foreach (var hash in hashes.Distinct(StringComparer.Ordinal))
+        {
+            await dynamo.UpdateItemAsync(new UpdateItemRequest
+            {
+                TableName = table, Key = Key(TracksGeneration, hash), UpdateExpression = "ADD books :book",
+                ExpressionAttributeValues = new() { [":book"] = new AttributeValue { SS = [book] } },
+            }, cancellation);
+        }
+    }
+
+    /// <summary>The books each of these audio files belongs to; a file no book has is left out.</summary>
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> TrackBooks(IReadOnlyCollection<string> hashes, CancellationToken cancellation)
+    {
+        var found = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var chunk in hashes.Distinct(StringComparer.Ordinal).Chunk(100))
+        {
+            var keys = chunk.Select(hash => Key(TracksGeneration, hash)).ToList();
+            for (var attempt = 0; keys.Count > 0; attempt++)
+            {
+                if (attempt > 0) await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), cancellation);
+                if (attempt == 5) throw new CloudException("INFRASTRUCTURE_FAILURE", 503);
+                var response = await dynamo.BatchGetItemAsync(new BatchGetItemRequest
+                {
+                    RequestItems = new() { [table] = new KeysAndAttributes { Keys = keys } },
+                }, cancellation);
+                foreach (var item in response.Responses?.GetValueOrDefault(table) ?? [])
+                    if (item.GetValueOrDefault("books")?.SS is { Count: > 0 } books) found[item["id"].S] = books;
+                keys = response.UnprocessedKeys?.GetValueOrDefault(table)?.Keys ?? [];
+            }
+        }
+        return found;
+    }
 
     private async Task<DynamoItem?> Read(string generation, string id, CancellationToken cancellation)
     {

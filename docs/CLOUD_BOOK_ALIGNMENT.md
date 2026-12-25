@@ -42,6 +42,11 @@ it imports the result, which is free with Premium and takes a place without it.
 person's month (`audio_seconds_limit`), and the worker fails a longer book with `ALIGNMENT_HOURS_LIMIT` right after decoding, before
 the long stage. A failed alignment uses no hours. Hours belong to the month in which the job was queued.
 
+**A catalog book is not aligned again.** Before packing, the app sends the SHA-256 of each chosen audio file to
+`POST /v1/catalog/recognize` ([catalog](CATALOG.md#recognizing-a-catalog-book-among-own-files)); for a recognized book it uploads nothing
+and opens the book in the catalog. A failed request does not hold the learner back, because the worker compares the uploaded files
+itself: such a job ends as `failed` with `error_code: "CATALOG_BOOK"` and `catalog_book_id`, before decoding, and uses no hours.
+
 **Size.** The archive may be up to `BookRepository.ArchiveLimit` (2,000,000,000 bytes), the worker's own bound, the same as for catalog
 media. There is no smaller limit for uploads: 20 hours of MP3 are 0.6 to 1.2 GB, so the hours bound a book before its size does.
 

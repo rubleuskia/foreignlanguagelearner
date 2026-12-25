@@ -20,7 +20,8 @@ import XCTest
         XCTAssertNil(model.error)
         XCTAssertEqual(model.draft.job?.status, "queued")
         let sent = await server.sent
-        XCTAssertEqual(sent, ["first POST book-alignments", "first GET job", "first POST upload", "first POST complete", "first POST start"])
+        XCTAssertEqual(sent, ["first POST recognize", "first POST book-alignments", "first GET job", "first POST upload", "first POST complete",
+                              "first POST start"])
     }
 
     /// The check before the switch is not the only guard: another session may open by any other way.
@@ -33,7 +34,7 @@ import XCTest
                                     identity: .init(provider: .google, subject: "second", email: nil, name: nil))
         }
         let sent = await server.sent
-        XCTAssertEqual(sent, ["first POST book-alignments", "first GET job", "first POST upload"])
+        XCTAssertEqual(sent, ["first POST recognize", "first POST book-alignments", "first GET job", "first POST upload"])
         XCTAssertEqual(model.error, "The account changed. Refresh and try again.")
         XCTAssertFalse(model.working)
     }

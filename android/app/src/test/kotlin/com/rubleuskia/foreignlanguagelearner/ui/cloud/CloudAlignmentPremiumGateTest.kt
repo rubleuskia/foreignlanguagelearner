@@ -11,6 +11,7 @@ import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentRemote
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
@@ -55,6 +56,7 @@ class CloudAlignmentPremiumGateTest {
         override suspend fun complete(id: String) = alignmentJob(id, "uploaded")
         override suspend fun start(id: String): CloudAlignmentJob = error("unused")
         override suspend fun download(id: String): File = error("unused")
+        override suspend fun recognize(audioSha256: List<String>): CatalogBook? = error("unused")
     }
     private val model by lazy { CloudAlignmentModel(remote, folder.root, profile) }
 

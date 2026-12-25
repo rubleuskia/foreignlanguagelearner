@@ -19,6 +19,15 @@ internal sealed record BookUploadRequest
     [JsonPropertyName("sha256"), JsonRequired, JsonConverter(typeof(LenientString))] public string? Sha256 { get; init; }
 }
 
+/// <summary>Body of <c>POST /v1/catalog/recognize</c>: the SHA-256 of each audio file the learner chose.</summary>
+internal sealed record CatalogRecognitionRequest
+{
+    [JsonPropertyName("audio_sha256"), JsonRequired] public IReadOnlyList<string>? AudioSha256 { get; init; }
+}
+
+/// <summary>The prepared catalog book the files are, or null.</summary>
+internal sealed record CatalogRecognitionResponse([property: JsonPropertyName("book")] CatalogBookView? Book);
+
 /// <summary>The validated upload declaration; its canonical JSON is the idempotency fingerprint.</summary>
 internal sealed record BookUploadDeclaration(
     [property: JsonPropertyName("title")] string Title,
@@ -41,6 +50,8 @@ internal sealed record BookJobView
     [JsonPropertyName("requires_review"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? RequiresReview { get; init; }
     /// <summary>Own files only: the id the app claims when it imports the result.</summary>
     [JsonPropertyName("personal_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PersonalBookId { get; init; }
+    /// <summary>Own files that failed with <c>CATALOG_BOOK</c>: the prepared catalog book they are.</summary>
+    [JsonPropertyName("catalog_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CatalogBookId { get; init; }
     /// <summary>Jobs waiting for a worker: their place among the waiting jobs, 1 being the next to start.</summary>
     [JsonPropertyName("queue_position"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? QueuePosition { get; init; }
     /// <summary>Jobs waiting for a worker: every worker slot is processing another book.</summary>
@@ -52,7 +63,7 @@ internal sealed record BookJobView
     {
         JobId = job.JobId, Title = job.Title, Language = job.Language, Status = job.Status, Progress = job.Progress,
         CreatedAt = job.CreatedAt, UpdatedAt = job.UpdatedAt, ErrorCode = job.ErrorCode, Attempts = job.Attempts, RequiresReview = job.RequiresReview,
-        PersonalBookId = job.PersonalBookId, QueuePosition = estimate?.Position, WorkersBusy = estimate?.AllBusy,
+        PersonalBookId = job.PersonalBookId, CatalogBookId = job.RecognizedBook, QueuePosition = estimate?.Position, WorkersBusy = estimate?.AllBusy,
         RemainingSeconds = estimate?.RemainingSeconds,
     };
 }

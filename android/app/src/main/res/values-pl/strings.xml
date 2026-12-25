@@ -679,6 +679,7 @@
     <string name="open_a_book_in_library_tap_a_word_then_choose_add_to">Otwórz książkę w Bibliotece, stuknij słowo i wybierz „Dodaj do słownika”. Książka bez audio też się nada.</string>
     <string name="open_book">Otwórz książkę</string>
     <string name="open_full_text_to_read_the_book_without_synchronized_timing">Otwórz pełny tekst, aby czytać bez synchronizacji z audio.</string>
+    <string name="open_it_in_the_catalog">Otwórz w katalogu</string>
     <string name="open_on_youtube">Otwórz w YouTube</string>
     <string name="open_the_book">Otwórz książkę</string>
     <string name="open_the_catalog">Otwórz katalog</string>
@@ -1090,6 +1091,7 @@
     <string name="this_book_archive_has_no_word_timings">To archiwum książki nie zawiera czasów słów.</string>
     <string name="this_book_has_more_than_500_audio_files_which_is_the">Książka ma ponad 500 plików audio, a to obecny limit.</string>
     <string name="this_book_has_no_dictionary_phrases">W słowniku nie ma fraz z tej książki.</string>
+    <string name="this_book_is_already_in_the_catalog_with_its_audio_and_text">Ta książka jest już w katalogu, z zsynchronizowanym dźwiękiem i tekstem.</string>
     <string name="this_book_is_longer_than_the_synchronization_hours_left">Ta książka jest dłuższa niż godziny synchronizacji, które zostały w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.</string>
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">Ta książka nie jest jeszcze gotowa. Odśwież katalog i wybierz inną.</string>
     <string name="this_book_is_too_large_to_import">Książka jest zbyt duża, aby ją zaimportować.</string>

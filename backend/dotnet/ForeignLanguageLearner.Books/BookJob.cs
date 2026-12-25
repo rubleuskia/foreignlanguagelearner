@@ -76,6 +76,8 @@ internal sealed record BookJob
     [JsonPropertyName("input_version")] public string? InputVersion { get; init; }
     /// <summary>The app's UUID of the book (the idempotency key), which the app repeats when it imports the result.</summary>
     [JsonPropertyName("personal_book_id")] public string? PersonalBookId { get; init; }
+    /// <summary>Own files the worker recognized as a prepared catalog book (<see cref="CatalogRecognition"/>): that book's id.</summary>
+    [JsonPropertyName("recognized_book")] public string? RecognizedBook { get; init; }
     /// <summary>
     /// Own files of a person with Premium: the audio seconds left in the person's month when the job was queued. The worker fails a
     /// longer book with <c>ALIGNMENT_HOURS_LIMIT</c> as soon as it has decoded the audio, before the long stage.

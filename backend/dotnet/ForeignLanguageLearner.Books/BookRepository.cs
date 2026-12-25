@@ -253,6 +253,11 @@ internal sealed partial class BookRepository(IAmazonDynamoDB dynamo, string tabl
         Change(job, BookJobStatus.Failed, job.Progress, current => current with { ErrorCode = errorCode, LeaseUntil = 0 }, cancellation,
             leaseMustExpireBy);
 
+    /// <summary>Ends an upload job whose audio is a prepared catalog book; nothing is aligned and no hours are spent.</summary>
+    public Task<BookJob> FailRecognized(BookJob job, string book, CancellationToken cancellation) =>
+        Change(job, BookJobStatus.Failed, job.Progress,
+            current => current with { ErrorCode = CatalogRecognition.ErrorCode, RecognizedBook = book, LeaseUntil = 0 }, cancellation);
+
     /// <summary>
     /// Writes the next revision of a job: the update, then status, progress and bookkeeping (revision, history, recovery index).
     /// Guarded by the revision, the current lease token and, when given, the lease having expired by <paramref name="leaseMustExpireBy"/>.

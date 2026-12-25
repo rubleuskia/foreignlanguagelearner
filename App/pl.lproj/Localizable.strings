@@ -1147,6 +1147,8 @@
 "Another book is being synchronized. Start this one when it is finished." = "Trwa synchronizacja innej książki. Uruchom tę, gdy tamta będzie gotowa.";
 "Too many synchronization requests today. Try again tomorrow." = "Zbyt wiele próśb o synchronizację dzisiaj. Spróbuj jutro.";
 "You have reached today's download limit. Try again tomorrow." = "Osiągnięto dzisiejszy limit pobierania. Spróbuj jutro.";
+"This book is already in the catalog, with its audio and text synchronized." = "Ta książka jest już w katalogu, z zsynchronizowanym dźwiękiem i tekstem.";
+"Open it in the catalog" = "Otwórz w katalogu";
 "Choose MP3, M4A or WAV files." = "Wybierz pliki MP3, M4A lub WAV.";
 "Audio must be between 1 byte and 2 GB." = "Plik audio nie może być pusty ani większy niż 2 GB.";
 "Audio and text together exceed 2 GB. Choose smaller files." = "Nagranie i tekst mają razem ponad 2 GB. Wybierz mniejsze pliki.";

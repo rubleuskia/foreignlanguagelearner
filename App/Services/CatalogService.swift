@@ -43,6 +43,16 @@ extension CloudAlignmentService {
     func importCatalogBook(_ id: String) async throws -> CloudAlignmentJob {
         try await request("v1/catalog/books/\(id)/import", method: "POST")
     }
+    /// The prepared catalog book that audio files with these SHA-256 are, or `nil`. Asked before own files are uploaded:
+    /// the provider's recordings can be downloaded from its site, and the catalog has them synchronized already.
+    func recognizeCatalogBook(audio: [String]) async throws -> CatalogBook? {
+        #if DEBUG
+        if CatalogRecognitionUIFixture.enabled { return await CatalogRecognitionUIFixture.book }
+        #endif
+        struct Answer: Decodable { let book: CatalogBook? }
+        let answer: Answer = try await request("v1/catalog/recognize", method: "POST", body: JSONEncoder().encode(["audio_sha256": audio]))
+        return answer.book
+    }
 }
 
 extension Error {
@@ -82,6 +92,8 @@ extension Error {
     var limit: LibraryLimit?
     /// False for guests: they see the catalog and add its books after signing in.
     private(set) var hasCatalogAccess = false
+    /// A book that another screen sends the learner to: own files that turned out to be it. The catalog comes forward on its page.
+    var bookToOpen: CatalogBook?
     /// The book whose page offered the sign-in. The change of account rebuilds every screen, and the catalog opens on it again.
     var bookToReturnTo: CatalogBook?
     var returnsToBook: Bool { bookToReturnTo != nil && !AccountModel.shared.profile.isGuest }
@@ -202,6 +214,11 @@ extension Error {
         if book.chapters != nil { return book }
         guard book.prepared == nil else { return nil }
         return hasCatalogAccess ? try? await service.catalogDetail(book.id) : try? await service.openCatalogDetail(book.id)
+    }
+    /// Opens the page of a catalog book from outside the catalog. A caller that has only the id gets the book loaded.
+    func open(_ id: String, known: CatalogBook? = nil) async throws {
+        if let book = known ?? books.first(where: { $0.id == id }) { bookToOpen = book }
+        else { bookToOpen = try await service.catalogDetail(id) }
     }
     func start(_ book: CatalogBook) async {
         guard downloads[book.id] == nil else { return }
