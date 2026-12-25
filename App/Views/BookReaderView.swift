@@ -254,7 +254,7 @@ struct BookReaderView: View {
     }
 
     /// Recordings often open with credits that the text does not contain (narrator, publisher): the first cue of
-    /// Mały Książę starts after 40 seconds. Play from the start of a chapter jumps to the first timed sentence, so the
+    /// Alicja w Krainie Czarów starts after 39 seconds. Play from the start of a chapter jumps to the first timed sentence, so the
     /// highlight appears at once instead of after a silent-looking wait.
     private var narratorIntroductionEnd: Double? {
         guard mode == .track, let document = displayedDocument,

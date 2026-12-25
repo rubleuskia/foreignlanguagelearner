@@ -1,7 +1,8 @@
 ---
 title: "First run on a free Polish book; a whitelist instead of public library access"
 date: 2026-12-20
-status: accepted
+status: superseded
+superseded_by: 2026-12-25-the-first-run-book-is-alicja-w-krainie-czarow.md
 ---
 
 # First run on a free Polish book; a whitelist instead of public library access

@@ -24,7 +24,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertTrue(app.textViews["reader.transcript"].exists)
     }
 
-    @MainActor func testEmptyLibraryLeadsToTheLittlePrinceWithoutExams() {
+    @MainActor func testEmptyLibraryLeadsToAliceWithoutExams() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--builtin-library-fixture"]
@@ -32,7 +32,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertFalse(app.tabBars.buttons["Exams"].exists)
         app.buttons["library.start-tutorial"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["builtin.featured"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Mały Książę"].exists)
+        XCTAssertTrue(app.staticTexts["Alicja w Krainie Czarów"].exists)
         capture(app, name: "Free library with the tutorial book")
     }
 

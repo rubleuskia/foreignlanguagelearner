@@ -99,8 +99,8 @@ struct BuiltinLibraryView: View {
                ProcessInfo.processInfo.arguments.contains("--builtin-library-fixture") {
                 if !items.contains(where: { $0.builtinLibraryID == "lalka" }) { items.first?.builtinLibraryID = "lalka" }
                 books = [.init(id: "lalka", title: "Lalka", language: "pl", bytes: 600_000_000, sha256: "fixture"),
-                         .init(id: "carroll-alicja-w-krainie-czarow", title: "Alicja w Krainie Czarów", language: "pl", bytes: 90_000_000, sha256: "fixture"),
-                         .init(id: GuidedTour.bookID, title: "Mały Książę", language: "pl", bytes: 60_000_000, sha256: "fixture")]
+                         .init(id: "robinson-crusoe", title: "Robinson Crusoe", language: "pl", bytes: 60_000_000, sha256: "fixture"),
+                         .init(id: GuidedTour.bookID, title: "Alicja w Krainie Czarów", language: "pl", bytes: 70_000_000, sha256: "fixture")]
                 return
             }
             #endif

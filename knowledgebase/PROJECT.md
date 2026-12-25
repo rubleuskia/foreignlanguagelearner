@@ -121,7 +121,7 @@ Local and shared account/anonymous alignment accept the six lowercase source cod
 
 ## Practice navigation
 
-The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Mały Książę, which runs a guided tour of every reader button. Practice starts from
+The main tabs are Library, Catalog, Dictionary and Activity. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free built-in Alicja w Krainie Czarów, which runs a guided tour of every reader button. Practice starts from
 the Dictionary's one large "Repeat N phrases" button (round setup and cooldown settings live in the round sheet);
 the standalone listening exercise is hidden from the interface. The level counts under it name the levels.
 

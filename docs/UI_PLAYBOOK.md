@@ -18,7 +18,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 | `--uitesting` | Изолированное хранилище, подсказки скрыты |
 | `--uitesting --onboarding-fixture` | Подсказки показываются |
 | `--uitesting --progressive-books-fixture` | Книги «Text example» и другие частичные книги |
-| `… --onboarding-fixture --tutorial-book-fixture` | «Combined example» помечена как Mały Książę: в ней запускается тур |
+| `… --onboarding-fixture --tutorial-book-fixture` | «Combined example» помечена как Alicja w Krainie Czarów: в ней запускается тур |
 | `--uitesting --reading-vocabulary-fixture --phrase-pages-fixture` | Книга с фразовыми страницами и словарём чтения |
 | `… --trial-exhausted-fixture --premium-fixture` | Бесплатные запросы исчерпаны: перевод, вопрос и объяснение слова предлагают Premium (магазин — заглушка) |
 | `--uitesting --learning-ux-fixture` | Словарь из двух фраз («dzień dobry» на изучении, «do widzenia» выучено) |
@@ -36,7 +36,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 | # | Действие | Ожидаемый результат | ID |
 |---|---|---|---|
 | 1.1 | Запустить чисто установленное приложение | Вкладка Library, пустое состояние «Your library is empty», кнопки «Open the library» и «Add your own book»; вкладки Exams нет | `library.start-tutorial`, `library.upload` |
-| 1.2 | Нажать «Open the library» | Встроенная библиотека, первой идёт Mały Książę с пометкой «Start here» (без входа видны только бесплатные книги); скачать, импортировать, открыть — запускается пошаговый тур (`tour.next`, `tour.skip`) | `builtin.featured`, `tour.next` |
+| 1.2 | Нажать «Open the library» | Встроенная библиотека, первой идёт Alicja w Krainie Czarów с пометкой «Start here» (без входа видны только бесплатные книги); скачать, импортировать, открыть — запускается пошаговый тур (`tour.next`, `tour.skip`) | `builtin.featured`, `tour.next` |
 | 1.3 | Посмотреть верх читалки | Поповер-подсказка «Your first phrase» с кнопками «Got it» и «Skip tutorial» | `onboarding.reading`, `onboarding.got-it` |
 | 1.4 | Нажать «Got it» | Подсказка закрыта и больше не появляется на этом экране | — |
 | 1.5 | Вернуться назад | В библиотеке есть карточка «Continue reading» с кнопкой Continue | `library.continue` |
@@ -52,7 +52,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 ## Сценарий 2. Чтение и выбор перевода (ключевой)
 
-**Предусловие:** открыта книга с текстом (Mały Książę из 1.2 или `--progressive-books-fixture` → «Text example» → `book.continue`). Если есть аудио — плеер внизу (`reader.player`).
+**Предусловие:** открыта книга с текстом (Alicja w Krainie Czarów из 1.2 или `--progressive-books-fixture` → «Text example» → `book.continue`). Если есть аудио — плеер внизу (`reader.player`).
 
 ### 2A. Страничный режим (по умолчанию)
 
@@ -154,7 +154,7 @@ Playbook нужен, чтобы вручную (или агенту через �
 
 Короткий прогон для каждого релиза, около 5 минут:
 
-1. Чистая установка → «Open the library» → Mały Książę и тур (1.1–1.2).
+1. Чистая установка → «Open the library» → Alicja w Krainie Czarów и тур (1.1–1.2).
 2. Сохранить 3 слова и 1 фразу через перенос страницы (3.1, 3.3).
 3. Dictionary: 4 записи, у всех есть перевод (3.4).
 4. «Repeat N phrases» → при необходимости «Ignore words cooldown» → «Start round» → пройти предпросмотр → ответить 2 раза кнопками и 2 раза свайпами (4.1–4.11).

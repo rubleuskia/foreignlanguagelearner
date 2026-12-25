@@ -9,7 +9,7 @@ Native SwiftUI iPhone and iPad app, targeting iOS 18+. Includes a local media li
 
 Choose **Add book** to start with a UTF-8 TXT, one audio file, audio tracks in a ZIP, or a complete synchronized book package. Text alone supports reading and phrase capture; audio alone supports listening. Use a book’s vertical **⋮** menu to add or replace text, audio or compatible synchronization later. Text and audio without timing work independently; the app never guesses timestamps from the text.
 
-The built-in library (**Open the library** on an empty shelf, or the library icon in the toolbar) offers free books with audio and synchronized text; download **Mały Książę** and the app shows you every button of the reader as you read. No account or API key is needed for reading/listening. Ordinary phrase translation into Russian may need Apple language packs; OpenAI contextual analysis remains optional. Settings → **Help and tutorial** contains the guide, tip toggle and reset. Resetting tips does not reset books, cards or learning progress.
+The built-in library (**Open the library** on an empty shelf, or the library icon in the toolbar) offers free books with audio and synchronized text; download **Alicja w Krainie Czarów** and the app shows you every button of the reader as you read. No account or API key is needed for reading/listening. Ordinary phrase translation into Russian may need Apple language packs; OpenAI contextual analysis remains optional. Settings → **Help and tutorial** contains the guide, tip toggle and reset. Resetting tips does not reset books, cards or learning progress.
 
 ## Start developing
 

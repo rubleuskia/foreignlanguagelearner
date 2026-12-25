@@ -119,7 +119,7 @@ public sealed class CloudStackTests
         Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
         Assert.DoesNotContain("GOOGLE_SERVICE_ACCOUNT_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
-        Assert.Equal("saint-exupery-maly-ksiaze", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
+        Assert.Equal("carroll-alicja-w-krainie-czarow", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
         var anonymous = OfType(baseResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
         Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download", "POST /v1/purchases/apple/notifications",
             "POST /v1/purchases/google/notifications"],

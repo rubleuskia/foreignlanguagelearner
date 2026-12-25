@@ -935,9 +935,9 @@
     <string name="start_round">Start round</string>
     <string name="start_s">Start: %1$s s</string>
     <string name="start_s_end_s">Start: %1$s s · End: %2$s s</string>
+    <string name="start_with_alice_in_wonderland_open_the_library_download">Start with Alice in Wonderland: open the library, download Alicja w Krainie Czarów and we will show you every button while you read.</string>
     <string name="start_with_any_book">Start with any book</string>
     <string name="start_with_text_or_audio_add_missing_files_to_the_same_book">Start with text or audio. Add missing files to the same book later from its ⋮ menu.</string>
-    <string name="start_with_the_little_prince_open_the_library_download_ma_y">Start with The Little Prince: open the library, download Mały Książę and we will show you every button while you read.</string>
     <string name="starting_a_new_round_replaces_the_saved_round_previously">Starting a new round replaces the saved round. Previously earned levels are kept.</string>
     <string name="step_1_of_2_choose_files">Step 1 of 2 · Choose files</string>
     <string name="step_2_of_2_review_book">Step 2 of 2 · Review book</string>

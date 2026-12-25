@@ -24,7 +24,7 @@ Text and audio can be supplemented later through the vertical **⋮** menu on a 
 
 Unsynchronized books open full text directly. There is no inferred text-to-track mapping or phrase audio for untimed selections. Full-text reading stores a character anchor separately from audio playback; text-only books use explicit completion rather than a fabricated duration-based percentage.
 
-The empty library offers **Open the library**: the built-in library opens with Mały Książę (The Little Prince) first, marked as the place to start. It is on the free-book whitelist, so it downloads without signing in. Opening it starts a guided tour of every reader button, then of the selection dock after the first tapped word. Settings → **Help and tutorial** provides the guide, tip toggle and tutorial-only reset.
+The empty library offers **Open the library**: the built-in library opens with Alicja w Krainie Czarów (Alice in Wonderland) first, marked as the place to start. It is on the free-book whitelist, so it downloads without signing in. Opening it starts a guided tour of every reader button, then of the selection dock after the first tapped word. Settings → **Help and tutorial** provides the guide, tip toggle and tutorial-only reset.
 
 SRT/WebVTT segments drive highlighting and automatic scrolling. Plain text remains selectable but has no synchronization. Manual scrolling or text selection suspends following; **Follow audio** resumes it after selection is dismissed. Continuous text allows selection across subtitle boundaries without changing pages.
 

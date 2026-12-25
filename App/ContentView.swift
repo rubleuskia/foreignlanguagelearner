@@ -94,7 +94,7 @@ struct ContentView: View {
     }
 
     private var emptyLibraryDescription: Text {
-        Text("Start with The Little Prince: open the library, download Mały Książę and we will show you every button while you read.")
+        Text("Start with Alice in Wonderland: open the library, download Alicja w Krainie Czarów and we will show you every button while you read.")
     }
 
     @ViewBuilder private var emptyLibraryActions: some View {
