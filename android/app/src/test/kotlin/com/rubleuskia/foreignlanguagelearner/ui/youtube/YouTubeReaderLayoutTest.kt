@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.youtube
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -11,10 +12,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -25,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** R2-AND2-04 in the YouTube reader: the video leaves the text and the selection dock a usable height. */
 @RunWith(RobolectricTestRunner::class)
@@ -73,6 +79,32 @@ class YouTubeReaderLayoutTest {
         height = ON_ITS_SIDE
         restoration.emulateSavedInstanceStateRestore()
         compose.runOnIdle { assertFalse("the text follows the video again", following) }
+    }
+
+    /** R4-IOS2-04: on a phone on its side iOS cut the message off; here the video gives way to it. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "ru-w800dp-h300dp-land", fontScale = 1.5f)
+    fun onAPhoneOnItsSideTheOfflineMessageIsWhole() {
+        compose.setContent {
+            YouTubeReaderLayout(
+                video = { Box(Modifier.testTag("video")) },
+                controls = {
+                    PlaybackHints(YouTubePlayback.State(position = 0.0, loadFailed = true), onRetry = {})
+                    Box(Modifier.fillMaxWidth().height(CONTROLS).testTag("bar"))
+                },
+                text = { Box(Modifier.testTag("text")) },
+            )
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        val message = compose.onNodeWithTag("youtube.unreachable").assertIsDisplayed()
+        message.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertFalse("the message is cut", layouts.single().hasVisualOverflow)
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        for (tag in listOf("youtube.unreachable", "youtube.retry", "bar")) {
+            val bounds = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue("$tag at $bounds", bounds.top >= screen.top && bounds.bottom <= screen.bottom)
+        }
     }
 
     private fun show() = compose.setContent {

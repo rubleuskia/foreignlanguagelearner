@@ -54,6 +54,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.presentsError
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
 
 private const val PROGRESS_TOTAL = 100f
@@ -101,7 +102,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         GenerateSection(alignment, state.result, onStart = viewModel::start, onImport = viewModel::importResult)
         if (alignment.working) InlineProgress(localizedMessage(alignment.activity).orEmpty())
         AlignmentError(alignment, onRefresh = viewModel::refresh)
-        JobList(alignment.jobs) { navController.navigate(Route.CloudAlignmentJob(it)) }
+        JobList(alignment.jobs) { navController.openPage(Route.CloudAlignmentJob(it)) }
         OutlinedButton(onClick = {
             confirmingReset = true
         }, enabled = !alignment.working, modifier = Modifier.testTag("alignment.reset")) {

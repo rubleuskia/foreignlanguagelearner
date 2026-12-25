@@ -36,7 +36,13 @@ class TabNavigationTest {
 
     private fun open(vararg routes: Any) = compose.runOnUiThread { routes.forEach { navigation.navigate(it) } }
 
-    private fun tap(tab: MainTab) = compose.runOnUiThread { navigation.selectTab(tab) }
+    /** A tap on a page that is shown whole; [doubleTap] has no such pause. */
+    private fun tap(tab: MainTab) = compose.runOnIdle { navigation.selectTab(tab) }
+
+    private fun doubleTap(tab: MainTab) = compose.runOnIdle {
+        navigation.selectTab(tab)
+        navigation.selectTab(tab)
+    }
 
     private inline fun <reified T : Any> assertShows() = compose.runOnIdle {
         val destination = navigation.currentDestination
@@ -72,6 +78,16 @@ class TabNavigationTest {
         tap(MainTab.LIBRARY)
         assertShows<Route.Library>()
         assertOpen(MainTab.LIBRARY)
+    }
+
+    /** R4-AND2-01: the second tap was one on the open tab and closed the page the first one had returned to. */
+    @Test
+    fun aDoubleTapOnAnotherTabKeepsItsPage() {
+        tap(MainTab.CATALOG)
+        open(Route.CatalogBook("lalka"))
+        tap(MainTab.DICTIONARY)
+        doubleTap(MainTab.CATALOG)
+        assertShows<Route.CatalogBook>()
     }
 
     @Test

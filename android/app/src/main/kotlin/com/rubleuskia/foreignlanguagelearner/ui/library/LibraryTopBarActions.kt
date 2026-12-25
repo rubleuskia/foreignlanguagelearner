@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
 /**
  * The trailing toolbar of the Library tab: built-in library, backup, add menu (Settings is the shell's). The add
@@ -31,7 +32,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.Route
 @Composable
 fun LibraryTopBarActions(navController: NavController) {
     IconButton(
-        onClick = { navController.navigate(Route.BuiltinLibrary()) },
+        onClick = { navController.openPage(Route.BuiltinLibrary()) },
         modifier = Modifier.testTag("library.builtin"),
     ) {
         Icon(Icons.Filled.LibraryBooks, contentDescription = stringResource(R.string.built_in_library))
@@ -49,7 +50,7 @@ fun LibraryTopBarActions(navController: NavController) {
                 leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
                 onClick = {
                     adding = false
-                    navController.navigate(Route.CloudAlignment)
+                    navController.openPage(Route.CloudAlignment)
                 },
                 modifier = Modifier.testTag("library.cloud-alignment"),
             )
@@ -58,7 +59,7 @@ fun LibraryTopBarActions(navController: NavController) {
                 leadingIcon = { Icon(Icons.Filled.MenuBook, contentDescription = null) },
                 onClick = {
                     adding = false
-                    navController.navigate(Route.ImportWizard())
+                    navController.openPage(Route.ImportWizard())
                 },
                 modifier = Modifier.testTag("library.add-book"),
             )

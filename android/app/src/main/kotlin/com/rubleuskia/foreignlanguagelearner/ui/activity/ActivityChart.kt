@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -20,68 +19,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityCalendar
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityDashboardReport
 import com.rubleuskia.foreignlanguagelearner.core.activity.ActivityPeriod
 import java.time.Instant
-
-/** The pixel layout of the chart: the value axis on the right, the date axis below, the bars in between. */
-private class ChartGeometry(val size: Size, density: Density) {
-    val left = 0f
-    val top = with(density) { ChartLayout.topInset.toPx() }
-    val right = size.width - with(density) { ChartLayout.axisWidth.toPx() }
-    val bottom = size.height - with(density) { ChartLayout.labelHeight.toPx() }
-    val plotHeight = bottom - top
-    val corner = with(density) { ChartLayout.corner.toPx() }
-    val padding = with(density) { ChartLayout.annotationPadding.toPx() }
-
-    fun slot(count: Int): Float = if (count == 0) 0f else (right - left) / count
-
-    fun center(index: Int, count: Int): Float = left + slot(count) * index + slot(count) / 2
-
-    fun index(x: Float, count: Int): Int? {
-        val slot = slot(count)
-        if (slot <= 0f || x < left || x >= right) return null
-        return ((x - left) / slot).toInt().coerceIn(0, count - 1)
-    }
-}
-
-/** The theme-derived colours and text styles of the chart, read once in the composable. */
-private class ChartStyle(
-    val bar: Color,
-    val grid: Color,
-    val annotationBackground: Color,
-    private val label: TextStyle,
-    private val annotation: TextStyle,
-    private val measurer: TextMeasurer,
-) {
-    fun label(text: String): TextLayoutResult = measurer.measure(text, label)
-
-    fun annotation(text: String): TextLayoutResult = measurer.measure(text, annotation)
-}
-
-private object ChartLayout {
-    val height = 210.dp
-    val axisWidth = 32.dp
-    val labelHeight = 20.dp
-    val topInset = 36.dp
-    val corner = 4.dp
-    val annotationPadding = 6.dp
-    const val BAR_WIDTH_FRACTION = 0.7f
-    const val FUTURE_ALPHA = 0.15f
-    const val RULE_ALPHA = 0.5f
-    const val DAY_LABEL_STRIDE = 4
-    const val MONTH_LABEL_STRIDE = 7
-    const val TICKS = 2
-}
 
 /** Hours for a day, weekday names for a week, day numbers for a month (`chartXAxis` on iOS). */
 private fun ActivityPeriod.labelSkeleton(): String = when (this) {
@@ -144,23 +89,29 @@ fun ActivityChart(
     val description = stringResource(R.string.words_d, buckets.sumOf { it.value })
     val density = LocalDensity.current
     val stride = period.labelStride()
+    val texts = chartTexts(
+        style,
+        ticks(maximum),
+        buckets.filterIndexed { index, _ -> index % stride == 0 }.map { formatter.format(it.start) },
+    )
     Canvas(
         modifier
             .fillMaxWidth()
             .height(ChartLayout.height)
             .testTag("activity.chart")
             .semantics { contentDescription = description }
-            .pointerInput(buckets, selected) {
+            .pointerInput(buckets, selected, density, texts.valueWidth) {
                 detectTapGestures { offset ->
-                    val frame = ChartGeometry(Size(size.width.toFloat(), size.height.toFloat()), density)
+                    val frame = ChartGeometry(Size(size.width.toFloat(), size.height.toFloat()), density, texts)
                     onSelect(tapped(frame, buckets, selected, offset.x))
                 }
             },
     ) {
-        val frame = ChartGeometry(size, density)
+        val frame = ChartGeometry(size, density, texts)
         drawGrid(frame, maximum, style)
         drawBars(frame, buckets, maximum, style)
-        drawLabels(frame, buckets, stride) { style.label(formatter.format(it.start)) }
+        val shown = labelStride(stride, frame.slot(buckets.size), texts.labelWidth + frame.padding)
+        drawLabels(frame, buckets, shown) { style.label(formatter.format(it.start)) }
         if (selected != null && annotation != null) {
             drawSelection(frame, buckets.indexOf(selected), buckets.size, style.annotation(annotation), style)
         }
@@ -168,8 +119,7 @@ fun ActivityChart(
 }
 
 private fun DrawScope.drawGrid(frame: ChartGeometry, maximum: Int, style: ChartStyle) {
-    val ticks = (0..ChartLayout.TICKS).map { maximum * it / ChartLayout.TICKS }.distinct()
-    for (value in ticks) {
+    for (value in ticks(maximum)) {
         val y = frame.bottom - frame.plotHeight * value / maximum
         drawLine(style.grid, Offset(frame.left, y), Offset(frame.right, y), strokeWidth = 1f)
         val layout = style.label(value.toString())

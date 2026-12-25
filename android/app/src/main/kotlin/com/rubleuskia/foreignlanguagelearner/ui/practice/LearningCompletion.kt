@@ -74,20 +74,24 @@ fun LearningCompletionView(summary: CompletionSummary, actions: LearningSessionA
 
 /** "5 more phrases" and Done, in the bottom bar of the screen. */
 @Composable
-fun LearningCompletionActions(summary: CompletionSummary, actions: LearningSessionActions) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        OutlinedButton(
-            onClick = actions.startMore,
-            enabled = summary.canStartMore,
-            modifier = Modifier.weight(1f).testTag("learn.more"),
-        ) { WholeWordsText(stringResource(R.string.n_5_more_phrases)) }
-        Button(onClick = actions.close, modifier = Modifier.weight(1f).testTag("learn.finish")) {
-            WholeWordsText(stringResource(R.string.done))
-        }
-    }
+internal fun LearningCompletionActions(summary: CompletionSummary, actions: LearningSessionActions, beside: Boolean) {
+    ActionsBar(
+        beside,
+        listOf(
+            {
+                OutlinedButton(
+                    onClick = actions.startMore,
+                    enabled = summary.canStartMore,
+                    modifier = it.testTag("learn.more"),
+                ) { WholeWordsText(stringResource(R.string.n_5_more_phrases)) }
+            },
+            {
+                Button(onClick = actions.close, modifier = it.testTag("learn.finish")) {
+                    WholeWordsText(stringResource(R.string.done))
+                }
+            },
+        ),
+    )
 }
 
 @Composable

@@ -6,6 +6,9 @@ status: accepted
 
 # Android phase 8: profiles switch through the Hilt profile scope and the guest moves, never merges
 
+> The relaunch of the activity is replaced by
+> [the decision of 2026-12-25](2026-12-25-the-files-of-a-profile-are-touched-only-after-its-stores-are-closed.md); the rest holds.
+
 On iOS a profile switch drops the `ProfileSession` (SwiftData container, vocabulary index), moves files, then builds
 a new session and SwiftUI rebuilds the tree. On Android the counterpart is the Hilt `ProfileComponent`: `AccountModel`
 (`android/app/ui/account`) closes the active scope through `ProfileScopes` (which first stops `LibraryStartup`, the

@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.closePage
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.VocabularyStatisticsView
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
@@ -73,7 +74,7 @@ fun LegacyImportScreen(navController: NavController, viewModel: LegacyImportView
                 windowInsets = WindowInsets(0),
                 title = { Text(stringResource(R.string.add_material), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = { navController.closePage() }) {
                         Icon(
                             androidx.compose.material.icons.Icons.Filled.Close,
                             contentDescription = stringResource(R.string.cancel),

@@ -56,6 +56,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.SourceDisclosure
 import com.rubleuskia.foreignlanguagelearner.ui.common.languageName
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 
 /** "Built-in library": the free catalog with download, progress and "Open book" (`BuiltinLibraryView`). */
 @Composable
@@ -98,7 +99,7 @@ fun BuiltinLibraryScreen(navController: NavController, viewModel: BuiltinLibrary
                         book = book,
                         state = state,
                         featured = viewModel.featured && book.id == BuiltinLibraryViewModel.TOUR_BOOK_ID,
-                        onOpen = { navController.navigate(Route.BookDetail(it.id.toString())) },
+                        onOpen = { navController.openPage(Route.BookDetail(it.id.toString())) },
                         onDownload = { viewModel.download(book) },
                         onCancel = viewModel::cancelDownload,
                     )

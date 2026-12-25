@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.practice
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +29,9 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.common.MessageAlert
 import com.rubleuskia.foreignlanguagelearner.ui.common.UndoSnackbar
+import com.rubleuskia.foreignlanguagelearner.ui.common.ignoringTheSecondTap
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.common.placesActionsBeside
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.dictionary.shortDuration
 import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingController
@@ -54,20 +57,24 @@ fun LearningSessionContent(
 ) {
     // Progress is saved after every answer; the system Back still asks, because it is easy to hit by accident.
     BackHandler(enabled = state.interceptsBack) { actions.requestLeave() }
-    // The scaffold keeps the undo snackbar above the answer bar instead of over it.
-    Scaffold(
-        modifier = Modifier.fillMaxSize().testTag("practice.screen"),
-        // The shell's scaffold already applies the window insets around the NavHost.
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = { SessionBottomBar(state, actions) },
-        snackbarHost = {
-            state.pendingUndo?.let { pending ->
-                UndoSnackbar("learn.undo", actions.undo) {
-                    Text(answerStatus(pending), modifier = Modifier.testTag("learn.answer-status"))
+    val beside = placesActionsBeside()
+    Row(Modifier.fillMaxSize().testTag("practice.screen")) {
+        // The scaffold keeps the undo snackbar above the answer bar instead of over it.
+        Scaffold(
+            modifier = Modifier.weight(1f),
+            // The shell's scaffold already applies the window insets around the NavHost.
+            contentWindowInsets = WindowInsets(0),
+            bottomBar = { if (!beside) SessionActionsBar(state, actions, beside = false) },
+            snackbarHost = {
+                state.pendingUndo?.let { pending ->
+                    UndoSnackbar("learn.undo", actions.undo) {
+                        Text(answerStatus(pending), modifier = Modifier.testTag("learn.answer-status"))
+                    }
                 }
-            }
-        },
-    ) { padding -> PhaseContent(state, actions, onboarding, Modifier.fillMaxSize().padding(padding)) }
+            },
+        ) { padding -> PhaseContent(state, actions, onboarding, Modifier.fillMaxSize().padding(padding)) }
+        if (beside) SessionActionsBar(state, actions, beside = true)
+    }
     if (state.confirmLeave) LeaveDialog(state.canContinueLater, actions)
     state.translationDraft?.let { draft -> TranslationEditor(draft, state, actions) }
     MessageAlert(stringResource(R.string.could_not_save_progress), state.error, actions.clearError)
@@ -101,15 +108,15 @@ private fun PhaseContent(
 }
 
 @Composable
-private fun SessionBottomBar(state: LearningSessionUiState, actions: LearningSessionActions) {
+private fun SessionActionsBar(state: LearningSessionUiState, actions: LearningSessionActions, beside: Boolean) {
     // One bar for each half of a card and one for the summary: the answers take the place of "Check", "Done" the place
     // of "Right" of the last card.
     Box(Modifier.ignoringTheSecondTap(state.shownHalf)) {
         when (state.phase) {
             is LearningPhase.Preview, is LearningPhase.Round -> if (state.current != null) {
-                LearningBottomActions(state, actions)
+                LearningBottomActions(state, actions, beside)
             }
-            is LearningPhase.Complete -> state.completion?.let { LearningCompletionActions(it, actions) }
+            is LearningPhase.Complete -> state.completion?.let { LearningCompletionActions(it, actions, beside) }
             else -> Unit
         }
     }

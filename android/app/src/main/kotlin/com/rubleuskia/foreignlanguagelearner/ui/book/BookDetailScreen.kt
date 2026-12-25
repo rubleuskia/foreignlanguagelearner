@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +69,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.library.BookVocabularyBadge
 import com.rubleuskia.foreignlanguagelearner.ui.library.YouTubeBadge
 import com.rubleuskia.foreignlanguagelearner.ui.library.coverFile
 import com.rubleuskia.foreignlanguagelearner.ui.library.resumeLabel
+import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import java.util.UUID
 
 private val COVER_HEIGHT = 260.dp
@@ -88,7 +90,7 @@ fun BookDetailScreen(
     navController: NavController,
     itemID: String,
     modifier: Modifier = Modifier,
-    onMissing: () -> Unit = { navController.popBackStack() },
+    onMissing: () -> Unit = { navController.popBackStack(Route.BookDetail(itemID), inclusive = true) },
     viewModel: BookDetailViewModel = hiltViewModel<BookDetailViewModel, BookDetailViewModel.Factory>(
         key = "book.$itemID",
     ) { factory -> factory.create(UUID.fromString(itemID)) },
@@ -96,7 +98,7 @@ fun BookDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val item = state.item
     if (item == null) {
-        if (state.missing) onMissing()
+        if (state.missing) LaunchedEffect(itemID) { onMissing() }
         return
     }
     val directory = viewModel.bookDirectory()
@@ -137,11 +139,11 @@ private fun BookDetailContent(
                 LibraryItemMenu(
                     item = item,
                     onUpdate = {
-                        navController.navigate(
+                        navController.openPage(
                             Route.ImportWizard(itemID = item.id.toString(), action = it.raw),
                         )
                     },
-                    onFiles = { navController.navigate(Route.BookFiles(item.id.toString())) },
+                    onFiles = { navController.openPage(Route.BookFiles(item.id.toString())) },
                 )
             }
         }
@@ -173,7 +175,7 @@ private fun BookDetailContent(
             }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Button(
-                    onClick = { navController.navigate(Route.reader(item)) },
+                    onClick = { navController.openPage(Route.reader(item)) },
                     modifier = Modifier.fillMaxWidth().testTag("book.continue"),
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -188,7 +190,7 @@ private fun BookDetailContent(
             }
             if (state.chapters.isNotEmpty()) {
                 Chapters(state, item, directory, onOrder = viewModel::setUnreadFirst) { chapter ->
-                    viewModel.openChapter(chapter) { navController.navigate(Route.reader(item)) }
+                    viewModel.openChapter(chapter) { navController.openPage(Route.reader(item)) }
                 }
             }
         }

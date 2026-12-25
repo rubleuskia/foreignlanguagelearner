@@ -45,6 +45,7 @@ import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.learning.LearningPreviewAction
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.ui.common.BookProgressBar
+import com.rubleuskia.foreignlanguagelearner.ui.common.ignoringTheSecondTap
 
 /** The recall card of a round or the preview card of a new phrase (`questionView`). */
 @Composable
@@ -272,4 +273,4 @@ private fun HiddenHalf() {
     }
 }
 
-private const val SWIPE_TINT_ALPHA = 0.22f
+internal const val SWIPE_TINT_ALPHA = 0.22f
