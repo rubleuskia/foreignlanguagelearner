@@ -30,7 +30,7 @@ translations as the audio advances) and "Translate ahead" (off: the next three p
 unmetered networks only, never learning words). The page modes reserve the translation
 heights in the pagination itself, so page breaks and drawing always agree. New-word
 sentences are translated without word breakdown and cached on the device. Strict
-sentence-ending punctuation bounds sentences. Yellow new-word highlights use dotted markers
+sentence-ending punctuation bounds sentences; a line or cue break of the subtitles does not, an empty line of plain text does. Yellow new-word highlights use dotted markers
 with a saved sentence translation; neighboring white words/spaces have no dots.
 Successful results atomically teach the sentence's new forms across books in that
 language; reading forward does not. A visible page keeps its yellow until leaving it, failed
@@ -105,7 +105,8 @@ The normal build has the account backend endpoint and no analytics. Media, saved
 
 Learners can use the app as a guest or sign in with Google or, on iOS, Apple (Settings → Account). Each account has its own
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
-Signing out shows guest data; account data stays on the device. Guest data can move into a new account once per
+Signing out shows guest data; account data stays on the device. The account cannot be changed while files are
+uploaded for synchronization or a catalog book is downloaded. Guest data can move into a new account once per
 device after confirmation. The identity is verified on the device only; there is no server account or sync
 for these profiles yet. "Delete account" removes the sign-in, the
 person's server data (`DELETE /v1/me`) and the local profile. See [accounts](../docs/ACCOUNTS.md).
