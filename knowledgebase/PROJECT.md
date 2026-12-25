@@ -184,8 +184,9 @@ strict JSON output and a server-owned Secrets Manager key. Release v0.0.1-backen
 in Stockholm (2026-11-11): both stacks are UPDATE_COMPLETE. It replaces the previous Bedrock
 release, whose model-specific inference quotas were zero. All six public API boundary checks
 passed after deployment. The operator previously passed ten authenticated baseline checks;
-post-update authenticated checks need a renewed dashboard token. Live OpenAI translation/
-explanation acceptance remains pending; no successful model inference is claimed here.
+post-update authenticated checks need a renewed dashboard token. Translation in context, word
+explanations and sentence questions were accepted live on iOS and Android on 2026-12-25 with `gpt-6-luna`; what is left to check is in
+[the production checklist](../docs/PRODUCTION_CHECKLIST.md).
 
 The private audio pilot is Polish-only with a 300-second limit. Three native Fargate runs took
 113–124 seconds, preserving 626 words with 15 timing-review flags. The user accepted this pilot
