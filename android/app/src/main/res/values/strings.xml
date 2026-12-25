@@ -87,7 +87,7 @@
     <string name="audio_acdac205">Аудио</string>
     <string name="audio_and_text">Аудио и текст</string>
     <string name="audio_and_text_must_match_this_book_track_identities_and">Аудио и текст должны соответствовать книге. Идентификаторы дорожек и ручные границы сохранятся; старые ссылки фраз на субтитры очистятся из-за возможного изменения разметки.</string>
-    <string name="audio_and_text_together_exceed_100_mb_choose_smaller_files">Аудио и текст вместе больше 100 МБ. Выберите файлы меньшего размера.</string>
+    <string name="audio_and_text_together_exceed_2_gb_choose_smaller_files">Аудио и текст вместе больше 2 ГБ. Выберите файлы меньшего размера.</string>
     <string name="audio_and_text_with_synchronization_when_the_package">Аудио и текст с синхронизацией, если она есть в пакете.</string>
     <string name="audio_boundaries">Границы аудио</string>
     <string name="audio_boundaries_0_1_s">Границы аудио · 0,1 с</string>
@@ -101,18 +101,18 @@
     <string name="audio_first">Сначала звук</string>
     <string name="audio_fragment">Фрагмент аудио</string>
     <string name="audio_has_invalid_duration">У аудио неверная длительность: %1$s</string>
-    <string name="audio_mp3_m4a_or_wav_one_or_several_files_in_order_of_their">Аудио: MP3, M4A или WAV, один или несколько файлов по порядку имён. Текст: TXT или EPUB. Вместе до 100 МБ. Запись должна совпадать с текстом.</string>
-    <string name="audio_must_be_between_1_byte_and_100_mb">Аудиофайл должен быть непустым и не больше 100 МБ.</string>
+    <string name="audio_mp3_m4a_or_wav_one_or_several_files_in_order_of_their">Аудио: MP3, M4A или WAV, один или несколько файлов по порядку имён. Текст: TXT или EPUB. Запись должна совпадать с текстом. С Premium синхронизируется до 20 часов аудио в месяц.</string>
+    <string name="audio_must_be_between_1_byte_and_2_gb">Аудиофайл должен быть непустым и не больше 2 ГБ.</string>
     <string name="audio_only">Только аудио</string>
     <string name="audio_or_video_with_srt_vtt_subtitles">Аудио или видео с субтитрами SRT / VTT</string>
-    <string name="audio_or_zip_must_be_between_1_byte_and_100_mb">Аудиофайл или ZIP должен быть непустым и не больше 100 МБ.</string>
+    <string name="audio_or_zip_must_be_between_1_byte_and_2_gb">Аудиофайл или ZIP должен быть непустым и не больше 2 ГБ.</string>
     <string name="audio_paths_must_be_unique">Пути к аудиофайлам не должны повторяться.</string>
     <string name="audio_source">Источник аудио</string>
     <string name="audio_start">Начало аудио</string>
     <string name="audio_tracks">Аудиодорожки</string>
     <string name="audio_unavailable_on_this_device">Аудио недоступно на этом устройстве</string>
     <string name="audio_zip">ZIP с аудиофайлами</string>
-    <string name="audio_zip_contains_too_many_files_or_expands_beyond_1_gb">В ZIP с аудио слишком много файлов, или после распаковки он больше 1 ГБ.</string>
+    <string name="audio_zip_contains_too_many_files_or_expands_beyond_2_gb">В ZIP с аудио слишком много файлов, или после распаковки он больше 2 ГБ.</string>
     <string name="audio_zip_contains_unsafe_or_duplicate_paths">В ZIP с аудио есть небезопасные или повторяющиеся пути.</string>
     <string name="audio_zip_is_damaged">ZIP с аудио повреждён.</string>
     <string name="audio_zip_must_contain_only_mp3_m4a_or_wav_tracks">ZIP с аудио должен содержать только дорожки MP3, M4A или WAV.</string>
@@ -597,7 +597,6 @@
     <string name="moved_on_d">Продвинулись · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">Дорожки MP3, M4A или WAV в ZIP. Отдельный TXT можно добавить сейчас или позже.</string>
     <string name="multiple_copies_keep_one_matching_copy">%1$s: несколько копий, оставьте одну подходящую</string>
-    <string name="n_1000_contextual_translations_explanations_and_questions_a">1000 переводов с контекстом, объяснений и вопросов в месяц.</string>
     <string name="n_100_contextual_translations_explanations_and_questions_for">100 переводов с контекстом, объяснений и вопросов за всё время.</string>
     <string name="n_1_choose_files">1. Выбор файлов</string>
     <string name="n_1_your_account">1. Ваш аккаунт</string>
@@ -606,6 +605,7 @@
     <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">3 книги из каталога и 3 личные книги за всё время. Удалённые книги тоже считаются.</string>
     <string name="n_3_generate_alignment">3. Синхронизация</string>
     <string name="n_3_your_own_translation">3. Свой перевод</string>
+    <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 переводов с контекстом, объяснений и вопросов в месяц.</string>
     <string name="n_5_more_phrases">Ещё 5 фраз</string>
     <string name="new__6403f2b7">Новые</string>
     <string name="new__c2a6b03f">новая</string>
@@ -694,7 +694,6 @@
     <string name="other_works">Другие произведения</string>
     <string name="overall_translation">Перевод всей фразы</string>
     <string name="own_books">Личные книги</string>
-    <string name="own_books_with_audio_and_text_are_synchronized_for_you">Личные книги с аудио и текстом синхронизируются за вас.</string>
     <string name="package_resource_exceeds_its_byte_limit_or_is_not_a_file">Файл пакета %1$s больше %2$s байт или не является файлом.</string>
     <string name="paid_until">Оплачен до</string>
     <string name="parallel_text">Параллельный текст</string>
@@ -991,6 +990,7 @@
     <string name="synchronization_needs_review">Синхронизацию нужно проверить</string>
     <string name="synchronization_requires_a_complete_package_with_a_manifest">Для синхронизации нужен полный пакет с манифестом, текстом и аудио.</string>
     <string name="synchronized_">Синхронизировано</string>
+    <string name="synchronizing_your_own_audio_and_text_is_part_of_premium">Синхронизация своего аудио и текста входит в Premium.</string>
     <string name="tap_a_neighbouring_word_or_drag_a_handle_to_extend">Коснитесь соседнего слова или потяните за ручку, чтобы расширить.</string>
     <string name="tap_a_word_tap_neighbouring_words_to_build_a_phrase_then">Коснитесь слова, затем соседних слов, чтобы собрать фразу, и выберите «Добавить в словарь» или «Разбор». Подойдёт и текст без синхронизации.</string>
     <string name="tap_a_word_to_explore_its_meaning">Нажмите слово, чтобы узнать его значение.</string>
@@ -1046,7 +1046,7 @@
     <string name="the_phrase_comes_back_at_the_start_of_your_next_repeat">Фраза вернётся в начале следующего повтора.</string>
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">Фраза сохранена. Она попадёт в повторение, когда появится перевод.</string>
     <string name="the_phrase_is_saved_its_translation_will_be_added_later">Фраза сохранена. Перевод появится позже.</string>
-    <string name="the_prepared_zip_exceeds_100_mb_choose_smaller_files">Подготовленный ZIP больше 100 МБ. Выберите файлы поменьше.</string>
+    <string name="the_prepared_zip_exceeds_2_gb_choose_smaller_files">Подготовленный ZIP больше 2 ГБ. Выберите файлы поменьше.</string>
     <string name="the_provider_may_have_processed_this_request_it_will_not_be">Возможно, провайдер уже обработал запрос. Автоматического повтора не будет. Запрос не списан из вашего лимита.</string>
     <string name="the_purchase_is_paid_but_not_confirmed_yet_you_will_not_be">Покупка оплачена, но ещё не подтверждена. Повторно деньги не спишутся: проверьте ещё раз через минуту.</string>
     <string name="the_purchase_is_waiting_for_approval_premium_turns_on_after">Покупка ждёт одобрения. Premium включится, когда её одобрят.</string>
@@ -1089,6 +1089,7 @@
     <string name="this_book_archive_has_no_word_timings">В этом архиве книги нет таймингов слов.</string>
     <string name="this_book_has_more_than_500_audio_files_which_is_the">В книге больше 500 аудиофайлов — это текущий предел.</string>
     <string name="this_book_has_no_dictionary_phrases">Фраз из этой книги в словаре нет.</string>
+    <string name="this_book_is_longer_than_the_synchronization_hours_left">Эта книга длиннее, чем осталось часов синхронизации в этом месяце. Новые появятся 1-го числа.</string>
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">Эта книга ещё не готова. Обновите каталог и выберите другую.</string>
     <string name="this_book_is_too_large_to_import">Книга слишком большая для импорта.</string>
     <string name="this_book_or_chapter_is_no_longer_available">Эта книга или глава больше недоступна.</string>
@@ -1170,7 +1171,7 @@
     <string name="turn_on_contextual_translation_ad5359ff">Включить перевод с учётом контекста?</string>
     <string name="tutorial_skipped">Обучение пропущено</string>
     <string name="two_columns">Две колонки</string>
-    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · готовый ZIP до 100 МБ</string>
+    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · с Premium синхронизируется до 20 часов аудио в месяц</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.</string>
     <string name="unchanged">Без изменений</string>
     <string name="under_the_sentence">Под предложением</string>
@@ -1244,6 +1245,7 @@
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">Во время обработки можно закрыть приложение. Вернитесь на этот экран, чтобы увидеть актуальный статус. Файлы в облаке хранятся 30 дней.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">Вы уже добавили все бесплатные книги из каталога. Удаление книги не освобождает место.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">Вы уже добавили все бесплатные личные книги. Удаление книги не освобождает место.</string>
+    <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">Вы достигли дневного лимита скачивания. Попробуйте завтра.</string>
     <string name="you_have_used_all_contextual_translations_for_this_month">Переводы с контекстом на этот месяц закончились. Новые появятся 1-го числа.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Бесплатные запросы перевода с контекстом закончились.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">Часы синхронизации на этот месяц закончились. Новые появятся 1-го числа.</string>

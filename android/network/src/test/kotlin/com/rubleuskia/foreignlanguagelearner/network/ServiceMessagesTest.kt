@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.network
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackLimitException
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackService
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpFailure
@@ -45,6 +46,7 @@ class ServiceMessagesTest {
             add(CloudAlignmentClient.INVALID_CURSOR_MESSAGE)
             addAll(CloudAlignmentClient.messages.values)
             add(CloudAlignmentClient.CATALOG_TOO_LARGE)
+            addAll(LibraryLimit.entries.map { it.userMessage })
         }
         assertEquals(emptyList<String>(), messages.filterNot { it in keys })
     }

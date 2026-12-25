@@ -13,6 +13,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** `CloudAlignmentTests`: the staging checks and the layout of the prepared ZIP. */
 class CloudAlignmentFilesTest {
@@ -33,16 +36,46 @@ class CloudAlignmentFilesTest {
                 CloudAlignmentFiles.stage(ImportSource.of(unsupported), false, root)
             },
         )
-        val audio = folder.newFile("large.mp3")
-        RandomAccessFile(audio, "rw").use { it.setLength(CloudAlignmentFiles.MAXIMUM_BYTES + 1) }
+        // The size the provider names is checked before a byte is read.
+        val oversize = ImportSource("large.mp3", CloudAlignmentFiles.MAXIMUM_BYTES + 1) { error("opened") }
         assertEquals(
-            "Audio or ZIP must be between 1 byte and 100 MB.",
-            failure { CloudAlignmentFiles.stage(ImportSource.of(audio), true, root) },
+            "Audio or ZIP must be between 1 byte and 2 GB.",
+            failure { CloudAlignmentFiles.stage(oversize, true, root) },
+        )
+        val empty = ImportSource("empty.mp3", 0) { error("opened") }
+        assertEquals(
+            "Audio or ZIP must be between 1 byte and 2 GB.",
+            failure { CloudAlignmentFiles.stage(empty, true, root) },
         )
         // A source of unknown size is copied with the same limit.
+        val audio = folder.newFile("large.mp3")
+        RandomAccessFile(audio, "rw").use { it.setLength(SMALL_LIMIT + 1) }
         val unknown = ImportSource("large.mp3", null) { audio.inputStream() }
-        assertEquals("File exceeds the size limit.", failure { CloudAlignmentFiles.stage(unknown, true, root) })
+        assertEquals(
+            "File exceeds the size limit.",
+            failure { CloudAlignmentFiles.stage(unknown, true, root, maximumBytes = SMALL_LIMIT) },
+        )
         assertTrue(root.listFiles().orEmpty().isEmpty())
+    }
+
+    /** The only bound is the backend's `BookRepository.ArchiveLimit`: 100 MB of audio is no longer too much. */
+    @Test fun audioUpToTheTechnicalBoundIsAccepted() = runTest {
+        assertEquals(2_000_000_000L, CloudAlignmentFiles.MAXIMUM_BYTES)
+        val track = folder.newFile("track.mp3").apply { writeBytes(ByteArray(10) { 1 }) }
+        // The size a provider reports, at the bound and beyond the capacity of Int.
+        val atTheBound = ImportSource("long.mp3", CloudAlignmentFiles.MAXIMUM_BYTES) { track.inputStream() }
+        assertTrue(CloudAlignmentFiles.stage(atTheBound, true, root).endsWith(".mp3"))
+        val beyondInt = ImportSource("huge.mp3", 3_000_000_000L) { error("opened") }
+        assertEquals(
+            "Audio or ZIP must be between 1 byte and 2 GB.",
+            failure { CloudAlignmentFiles.stage(beyondInt, true, root) },
+        )
+        // The text keeps its own bound.
+        val text = ImportSource("book.txt", CloudAlignmentFiles.MAXIMUM_TEXT_BYTES + 1) { error("opened") }
+        assertEquals(
+            "Book text must be between 1 byte and 10 MB.",
+            failure { CloudAlignmentFiles.stage(text, false, root) },
+        )
     }
 
     @Test fun stagedTextMustBeNonemptyUtf8AndAnEpubMustDeclareItsMimetype() = runTest {
@@ -127,15 +160,48 @@ class CloudAlignmentFilesTest {
     }
 
     @Test fun packageOverTheLimitIsRefused() = runTest {
-        // A random megabyte repeated is beyond deflate's 32 KB window, so the ZIP is about as large as the track.
+        // Random bytes do not compress, so the ZIP is about as large as the track.
         val bytes = ByteArray(1024 * 1024).also { java.util.Random(7).nextBytes(it) }
-        File(root, "noise.wav").outputStream().use { output -> repeat(101) { output.write(bytes) } }
+        File(root, "noise.wav").outputStream().use { output -> repeat(3) { output.write(bytes) } }
         File(root, "book.txt").writeText("text")
         assertEquals(
-            "The prepared ZIP exceeds 100 MB. Choose smaller files.",
-            failure { CloudAlignmentFiles.buildPackage("noise.wav", "book.txt", root) },
+            "The prepared ZIP exceeds 2 GB. Choose smaller files.",
+            failure { CloudAlignmentFiles.buildPackage("noise.wav", "book.txt", root, maximumBytes = SMALL_LIMIT) },
         )
         assertFalse(File(root, "input.zip").exists())
         assertFalse(root.listFiles().orEmpty().any { it.name.startsWith("building-") })
+        // The same files fit the real bound, and the staged track is packed where it is.
+        val result = CloudAlignmentFiles.buildPackage("noise.wav", "book.txt", root)
+        assertTrue(result.bytes > 3 * bytes.size)
+        assertEquals(setOf("noise.wav", "book.txt", "input.zip"), root.list().orEmpty().toSet())
+    }
+
+    @Test fun aTrackThatDoesNotMatchItsChecksumIsRefused() = runTest {
+        // A stored entry keeps its bytes as they are: one changed byte no longer matches the entry's CRC-32.
+        val track = ByteArray(64) { 'Z'.code.toByte() }
+        val archive = File(root, "tracks.zip")
+        ZipOutputStream(archive.outputStream()).use { output ->
+            val entry = ZipEntry("1.mp3").apply {
+                method = ZipEntry.STORED
+                size = track.size.toLong()
+                crc = CRC32().apply { update(track) }.value
+            }
+            output.putNextEntry(entry)
+            output.write(track)
+        }
+        val bytes = archive.readBytes()
+        val at = (0..bytes.size - track.size).first { start -> track.indices.all { bytes[start + it] == track[it] } }
+        bytes[at] = 'A'.code.toByte()
+        archive.writeBytes(bytes)
+        File(root, "book.txt").writeText("text")
+        assertEquals(
+            "Audio ZIP is damaged.",
+            failure { CloudAlignmentFiles.buildPackage("tracks.zip", "book.txt", root) },
+        )
+        assertFalse(File(root, "input.zip").exists())
+    }
+
+    private companion object {
+        const val SMALL_LIMIT = 1024L * 1024
     }
 }

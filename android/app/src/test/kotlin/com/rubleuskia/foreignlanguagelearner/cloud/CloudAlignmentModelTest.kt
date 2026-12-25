@@ -124,30 +124,53 @@ class CloudAlignmentModelTest {
         assertEquals("My own title", reopened.state.value.draft.title)
     }
 
-    @Test fun usedUpHoursOpenTheLimitsInsteadOfAnError() = runBlocking {
-        val remote = object : FakeRemote() {
-            override suspend fun create(
-                title: String,
-                language: String,
-                sizeBytes: Long,
-                sha256: String,
-                key: String,
-            ): CloudAlignmentJob =
-                throw LibraryLimitException(LibraryLimit.ALIGNMENT_HOURS)
+    /** The draft is refused before the upload: without Premium, and with the month's hours used up. */
+    @Test fun missingPremiumAndUsedUpHoursOpenTheLimitsInsteadOfAnError() = runBlocking {
+        for (limit in listOf(LibraryLimit.PREMIUM_REQUIRED, LibraryLimit.ALIGNMENT_HOURS)) {
+            val remote = object : FakeRemote() {
+                override suspend fun create(
+                    title: String,
+                    language: String,
+                    sizeBytes: Long,
+                    sha256: String,
+                    key: String,
+                ): CloudAlignmentJob = throw LibraryLimitException(limit)
+            }
+            val directory = folder.newFolder(limit.name)
+            val model = CloudAlignmentModel(remote, directory, this)
+            model.select(
+                ImportSource.of(File(directory, "Lalka.mp3").apply { writeBytes(ByteArray(10) { 1 }) }),
+                audio = true,
+            ).join()
+            model.select(
+                ImportSource.of(File(directory, "Lalka.txt").apply { writeText("Ala ma kota") }),
+                audio = false,
+            ).join()
+            model.upload().join()
+            assertEquals(limit, model.state.value.limit)
+            assertNull(model.state.value.error)
+            assertFalse(model.state.value.working)
+            assertEquals(emptyList<String>(), remote.calls)
+            assertNull(model.state.value.draft.job)
         }
+    }
+
+    /** Premium may end between the upload and "Generate alignment": the start is refused the same way. */
+    @Test fun aStartWithoutPremiumOpensTheLimits() = runBlocking {
+        val remote = object : FakeRemote() {
+            override suspend fun start(id: String): CloudAlignmentJob = throw LibraryLimitException(
+                LibraryLimit.PREMIUM_REQUIRED,
+            )
+        }
+        File(folder.root, "draft.json").writeText(
+            """{"title":"Book","language":"pl","key":"k",""" +
+                """"job":{"job_id":"job-9","title":"Book","language":"pl","status":"uploaded","progress":0}}""",
+        )
         val model = CloudAlignmentModel(remote, folder.root, this)
-        model.select(
-            ImportSource.of(folder.newFile("Lalka.mp3").apply { writeBytes(ByteArray(10) { 1 }) }),
-            audio = true,
-        ).join()
-        model.select(
-            ImportSource.of(folder.newFile("Lalka.txt").apply { writeText("Ala ma kota") }),
-            audio = false,
-        ).join()
-        model.upload().join()
-        assertEquals(LibraryLimit.ALIGNMENT_HOURS, model.state.value.limit)
+        model.start().join()
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, model.state.value.limit)
         assertNull(model.state.value.error)
-        assertFalse(model.state.value.working)
+        assertEquals("uploaded", model.state.value.draft.job?.status)
     }
 
     @Test fun uploadBuildsThePackageOnceCreatesTheRequestOnceAndUploadsWhileAwaitingUpload() = runBlocking {

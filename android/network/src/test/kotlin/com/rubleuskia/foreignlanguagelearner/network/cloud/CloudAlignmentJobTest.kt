@@ -31,6 +31,23 @@ class CloudAlignmentJobTest {
         assertEquals(CloudAlignmentJob.StatusMessage("Waiting in queue", null), job("").statusMessage)
     }
 
+    /** The audio length is known only after decoding: a book longer than the Premium hours left fails as a job. */
+    @Test fun aBookLongerThanTheHoursLeftFailsWithItsOwnText() {
+        val failed = json.decodeFromString<CloudAlignmentJob>(
+            """{"job_id":"j","title":"T","language":"pl","status":"failed","progress":15,"error_code":"ALIGNMENT_HOURS_LIMIT"}""",
+        )
+        assertEquals(CloudAlignmentStatus.FAILED, failed.state)
+        assertEquals(
+            "This book is longer than the synchronization hours left this month. New hours start on the 1st.",
+            CloudAlignmentClient.message(checkNotNull(failed.errorCode)),
+        )
+        // The request refused with the same code says that the month's hours are used up.
+        assertEquals(
+            "You have used all synchronization hours for this month. New hours start on the 1st.",
+            LibraryLimit.fromCode("ALIGNMENT_HOURS_LIMIT")?.userMessage,
+        )
+    }
+
     @Test fun finishedJobsAndOldServersHaveNoTimeLeft() {
         assertNull(job("").remainingMinutes)
         assertEquals(1L, job(""","remaining_seconds":5""").remainingMinutes)

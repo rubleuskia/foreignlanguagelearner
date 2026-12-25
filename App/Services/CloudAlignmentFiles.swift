@@ -3,7 +3,9 @@ import Foundation
 import ZIPFoundation
 
 enum CloudAlignmentFiles {
-    static let maximumBytes = 100_000_000
+    /// The service's bound on the ZIP of audio and text together (`BookRepository.ArchiveLimit`). It is technical: what a
+    /// learner may synchronize is bounded by the Premium hours of the month.
+    static let maximumBytes = 2_000_000_000
     static let audioExtensions: Set<String> = ["mp3", "m4a", "wav"]
     static var root: URL { URL.applicationSupportDirectory.appending(path: "CloudAlignment", directoryHint: .isDirectory) }
     /// Unfinished own books belong to the account that started them.
@@ -28,7 +30,7 @@ enum CloudAlignmentFiles {
         let limit = audio ? maximumBytes : 10_000_000
         let size = try source.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
         guard size.isRegularFile == true, let bytes = size.fileSize, bytes > 0, bytes <= limit else {
-            throw invalid(audio ? "Audio must be between 1 byte and 100 MB." : "Book text must be between 1 byte and 10 MB.")
+            throw invalid(audio ? "Audio must be between 1 byte and 2 GB." : "Book text must be between 1 byte and 10 MB.")
         }
         try initialize(directory)
         let name = "\(UUID().uuidString).\(ext)"
@@ -88,11 +90,11 @@ enum CloudAlignmentFiles {
             try Task.checkCancellation()
             try zip.addEntry(with: name, relativeTo: temporary, compressionMethod: .deflate)
             guard (try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= maximumBytes else {
-                throw invalid("Audio and text together exceed 100 MB. Choose smaller files.")
+                throw invalid("Audio and text together exceed 2 GB. Choose smaller files.")
             }
         }
         let result = try inspect(output)
-        guard result.bytes <= maximumBytes else { throw invalid("Audio and text together exceed 100 MB. Choose smaller files.") }
+        guard result.bytes <= maximumBytes else { throw invalid("Audio and text together exceed 2 GB. Choose smaller files.") }
         let final = directory.appending(path: "input.zip")
         if FileManager.default.fileExists(atPath: final.path) { try FileManager.default.removeItem(at: final) }
         try FileManager.default.moveItem(at: output, to: final)

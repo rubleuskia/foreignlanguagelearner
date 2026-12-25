@@ -2,8 +2,8 @@
 import Foundation
 
 /// Stands in for the account backend, and with `--premium-fixture` for the App Store too, so the free and the paid app
-/// can be tried without either. The gate for own books and the Premium screen share this state: a stub purchase really
-/// lifts the limit. Compiled into Debug builds only.
+/// can be tried without either. The gate for own books and for synchronizing own files and the Premium screen share this
+/// state: a stub purchase really lifts the limit. Compiled into Debug builds only.
 ///
 /// - `--book-limit-fixture`: all free own books are used, Premium is not on sale.
 /// - `--premium-fixture`: the same, but Premium can be bought from a stub App Store.
@@ -24,7 +24,7 @@ final class PremiumUIFixture: @unchecked Sendable {
         let premium = expires.map { $0 > .now } ?? false
         return LibraryAllowance(premium: premium, premiumExpiresAt: premium ? expires.map { Int($0.timeIntervalSince1970) } : nil,
             catalogBooks: .init(limit: 3, used: 1, remaining: 2), personalBooks: .init(limit: 3, used: 3, remaining: 0),
-            modelRequests: premium ? .init(limit: 1000, used: 0, remaining: 1000) : .init(limit: 100, used: 40, remaining: 60),
+            modelRequests: premium ? .init(limit: 5000, used: 0, remaining: 5000) : .init(limit: 100, used: 40, remaining: 60),
             purchases: Self.has("--book-limit-fixture") ? nil : .init(appAccountToken: account, products: [PremiumProduct.yearly, PremiumProduct.monthly]))
     }
 

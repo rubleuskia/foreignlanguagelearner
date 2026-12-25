@@ -1,6 +1,33 @@
 import XCTest
 
 final class CloudAlignmentFlowTests: XCTestCase {
+    /// Own files are synchronized only with Premium: its page opens before files are chosen, and a purchase lets the learner on.
+    @MainActor func testChoosingFilesNeedsPremium() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--premium-fixture"]
+        app.launch()
+        let menu = app.buttons["library.add-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15)); menu.tap()
+        app.buttons["library.cloud-alignment"].tap()
+        let limit = app.descendants(matching: .any)["premium.limit"].firstMatch
+        XCTAssertTrue(limit.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["premium.limit"].label, "Synchronizing your own audio and text is part of Premium.")
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(limit.waitForNonExistence(timeout: 5))
+        app.buttons["alignment.audio"].tap()
+        XCTAssertTrue(limit.waitForExistence(timeout: 5), "Files cannot be chosen without Premium")
+        let yearly = app.buttons["premium.buy.yearly"]
+        XCTAssertTrue(yearly.waitForExistence(timeout: 5))
+        if !yearly.isHittable { app.swipeUp() }
+        yearly.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(app.navigationBars["Premium"].waitForNonExistence(timeout: 5))
+        app.buttons["alignment.text"].tap()
+        XCTAssertFalse(app.navigationBars["Premium"].waitForExistence(timeout: 3), "With Premium the files can be chosen")
+    }
+
     @MainActor func testWizardValidatesAndRestoresDraftAfterRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()

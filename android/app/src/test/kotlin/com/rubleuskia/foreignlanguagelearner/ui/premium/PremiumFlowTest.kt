@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -191,6 +192,24 @@ class PremiumFlowTest {
             compose.onAllNodes(hasText("Free limits used")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("premium.loading").assertDoesNotExist()
+    }
+
+    /** The cloud alignment stops a learner without Premium with this page: the reason, the offer and no free synchronization. */
+    @Test
+    fun synchronizingOwnFilesIsOfferedWithPremium() {
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) { LimitSheet(LibraryLimit.PREMIUM_REQUIRED) {} }
+        }
+        await("premium.buy.yearly")
+        compose.onNodeWithTag(
+            "premium.limit",
+        ).assertTextEquals("Synchronizing your own audio and text is part of Premium.")
+        compose.onNodeWithText(
+            "The whole catalog, any number of own books and 20 hours of audio synchronization a month.",
+        )
+            .assertExists()
+        compose.onNodeWithText("5000 contextual translations, explanations and questions a month.").assertExists()
+        compose.onNodeWithText("Own books with audio and text are synchronized for you.").assertDoesNotExist()
     }
 
     @Test

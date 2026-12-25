@@ -9,6 +9,8 @@ struct CloudAlignmentView: View {
     @State private var choosingAudio = true
     @State private var picking = false
     @State private var confirmingReset = false
+    /// Why files cannot be chosen now: own files are synchronized only with Premium.
+    @State private var obstacle: LibraryLimit?
     private let languages = ["en", "fr", "es", "de", "it", "pl"]
     private let gate = PersonalBookGate.live
 
@@ -20,12 +22,12 @@ struct CloudAlignmentView: View {
                 }
                 Section {
                     fileRow(model.draft.audio.count > 1 ? AppLanguage.format("%d audio files", model.draft.audio.count) : model.draft.audio.first?.name,
-                            empty: "Choose audio", symbol: "headphones") { choosingAudio = true; picking = true }
+                            empty: "Choose audio", symbol: "headphones") { choose(audio: true) }
                         .accessibilityIdentifier("alignment.audio")
-                    fileRow(model.draft.textName, empty: "Choose text", symbol: "doc.text") { choosingAudio = false; picking = true }
+                    fileRow(model.draft.textName, empty: "Choose text", symbol: "doc.text") { choose(audio: false) }
                         .accessibilityIdentifier("alignment.text")
                 } footer: {
-                    Text(AppLanguage.text("Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. Up to 100 MB together. The recording must match the text."))
+                    Text(AppLanguage.text("Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month."))
                 }.disabled(model.locked || model.working)
                 Section {
                     TextField("Book title", text: $model.draft.title)
@@ -80,8 +82,13 @@ struct CloudAlignmentView: View {
             .navigationTitle(AppLanguage.text("Audio and text"))
             .libraryLimitSheet($model.limit)
             .task {
-                // A book already sent holds its place, so its status stays reachable with every place used.
-                if model.draft.job == nil { model.limit = await gate.obstacle() }
+                obstacle = await gate.alignmentObstacle()
+                // The status of a book already sent stays reachable after Premium has ended.
+                if model.draft.job == nil { model.limit = obstacle }
+            }
+            // The Premium page has closed: Premium may have been bought on it.
+            .onChange(of: model.limit) { _, shown in
+                if shown == nil, obstacle != nil { Task { obstacle = await gate.alignmentObstacle() } }
             }
             #if DEBUG
             .task {
@@ -113,6 +120,11 @@ struct CloudAlignmentView: View {
                 } while !Task.isCancelled
             }
         }
+    }
+
+    /// Opens the file picker, or the Premium page for an account without Premium.
+    private func choose(audio: Bool) {
+        if let obstacle { model.limit = obstacle } else { choosingAudio = audio; picking = true }
     }
 
     private func fileRow(_ chosen: String?, empty: String, symbol: String, action: @escaping () -> Void) -> some View {

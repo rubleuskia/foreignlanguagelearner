@@ -32,7 +32,7 @@ struct PremiumView: View {
             }
             Section {
                 Text(AppLanguage.text("The whole catalog, any number of own books and 20 hours of audio synchronization a month."))
-                Text(AppLanguage.text("1000 contextual translations, explanations and questions a month."))
+                Text(AppLanguage.text("5000 contextual translations, explanations and questions a month."))
                 Text(AppLanguage.text("Of these, up to 30 questions about sentences a day."))
                 if model.onSale, !model.premium { offer }
                 if let message = model.message {
@@ -49,7 +49,6 @@ struct PremiumView: View {
                 Text(AppLanguage.text("3 catalog books and 3 own books, for all time. Books you delete still count."))
                 Text(AppLanguage.text("100 contextual translations, explanations and questions, for all time."))
                 Text(AppLanguage.text("Of these, up to 30 questions about sentences a day."))
-                Text(AppLanguage.text("Own books with audio and text are synchronized for you."))
                 Text(AppLanguage.text("The reader, dictionary, practice and on-device translation have no limits."))
             } header: { Text(AppLanguage.text("Free")) }
         }.themeRows() }

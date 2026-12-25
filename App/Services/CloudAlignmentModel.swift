@@ -33,7 +33,7 @@ import Observation
     var activity = ""
     var error: String?
     var statusError: String?
-    /// Set when the account has no place or hours left; the view shows the limits screen.
+    /// Set when the account has no Premium or no hours left; the view shows the limits screen.
     var limit: LibraryLimit?
     var jobs: [CloudAlignmentJob] = []
     let service: CloudAlignmentService

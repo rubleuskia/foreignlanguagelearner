@@ -89,14 +89,14 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.upload_matching_book_audio_and_text_to_create_synchronized))
-        Footnote(stringResource(R.string.txt_or_epub_mp3_m4a_wav_or_audio_zip_100_mb_maximum))
+        Footnote(stringResource(R.string.txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes))
         FilesSection(
             alignment,
             viewModel.languages,
             onTitle = viewModel::setTitle,
             onLanguage = viewModel::setLanguage,
-            onPickAudio = { pickAudio.launch(audioTypes) },
-            onPickText = { pickText.launch(textTypes) },
+            onPickAudio = { if (viewModel.mayChooseFiles()) pickAudio.launch(audioTypes) },
+            onPickText = { if (viewModel.mayChooseFiles()) pickText.launch(textTypes) },
         )
         UploadSection(alignment, onUpload = viewModel::upload)
         GenerateSection(alignment, state.result, onStart = viewModel::start, onImport = viewModel::importResult)

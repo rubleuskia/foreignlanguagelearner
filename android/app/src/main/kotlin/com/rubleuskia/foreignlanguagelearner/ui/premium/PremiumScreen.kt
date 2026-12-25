@@ -119,7 +119,6 @@ fun PremiumContent(
             Text(stringResource(R.string.n_3_catalog_books_and_3_own_books_for_all_time_books_you))
             Text(stringResource(R.string.n_100_contextual_translations_explanations_and_questions_for))
             Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
-            Text(stringResource(R.string.own_books_with_audio_and_text_are_synchronized_for_you))
             Text(stringResource(R.string.the_reader_dictionary_practice_and_on_device_translation))
         }
     }
@@ -159,7 +158,7 @@ private fun UsedSection(allowance: LibraryAllowance) {
 private fun OfferSection(state: PremiumState, actions: PremiumActions) {
     PremiumSection(PREMIUM) {
         Text(stringResource(R.string.the_whole_catalog_any_number_of_own_books_and_20_hours_of))
-        Text(stringResource(R.string.n_1000_contextual_translations_explanations_and_questions_a))
+        Text(stringResource(R.string.n_5000_contextual_translations_explanations_and_questions_a))
         Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
         val offered = state.onSale && !state.premium
         if (offered) {

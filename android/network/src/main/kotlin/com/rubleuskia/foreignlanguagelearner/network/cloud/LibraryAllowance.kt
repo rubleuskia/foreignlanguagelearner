@@ -35,7 +35,7 @@ data class LibraryAllowance(
     )
 }
 
-/** Why a book cannot be added. The limits screen explains each case and offers the next step. */
+/** Why a book cannot be added or synchronized. The limits screen explains each case and offers the next step. */
 enum class LibraryLimit(val code: String?, val userMessage: String) {
     SIGN_IN_REQUIRED(null, "Sign in to add books. Free books are counted per account."),
     CATALOG_BOOKS(
@@ -46,6 +46,11 @@ enum class LibraryLimit(val code: String?, val userMessage: String) {
         "PERSONAL_BOOK_LIMIT",
         "You have added all your free own books. Deleting a book does not free a place.",
     ),
+
+    /** Synchronizing own audio and text, which only Premium gives: refused before anything is uploaded. */
+    PREMIUM_REQUIRED("PREMIUM_REQUIRED", "Synchronizing your own audio and text is part of Premium."),
+
+    /** The month's Premium hours are used up; a book longer than the hours left fails as a job instead. */
     ALIGNMENT_HOURS(
         "ALIGNMENT_HOURS_LIMIT",
         "You have used all synchronization hours for this month. New hours start on the 1st.",

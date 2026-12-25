@@ -61,6 +61,46 @@ class PremiumModelTest {
         assertEquals(1, store.boughtFor.size)
     }
 
+    /** Own audio and text are synchronized only with Premium: a free account is stopped before it chooses files. */
+    @Test fun synchronizingOwnFilesNeedsPremium() = check { model ->
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, gate.alignmentObstacle())
+        assertEquals(
+            "Synchronizing your own audio and text is part of Premium.",
+            LibraryLimit.PREMIUM_REQUIRED.userMessage,
+        )
+        model.load()
+        store.outcome = bought(testPurchase("token"))
+        model.buyYearly()
+        assertNull(gate.alignmentObstacle())
+    }
+
+    /** A free place does not help, and a used up one does not matter: synchronization takes none. */
+    @Test fun freePlacesDoNotDecideAboutSynchronization() = runTest {
+        val roomy = object : PremiumBackend by backend {
+            override suspend fun allowance() = backend.allowance()?.copy(
+                personalBooks = LibraryAllowance.Shelf(3, 0, 3),
+            )
+        }
+        assertNull(PersonalBookGate(roomy).obstacle())
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, PersonalBookGate(roomy).alignmentObstacle())
+        backend.premium = true
+        assertNull(gate.alignmentObstacle())
+    }
+
+    @Test fun anOperatorAndAnUnreachableBackendAreNotStoppedBeforeChoosingFiles() = runTest {
+        backend.operator = true
+        assertNull(gate.alignmentObstacle())
+        assertNull(gate.obstacle())
+        backend.operator = false
+        // The server decides anyway when the files are sent.
+        backend.unreachable = IOException("offline")
+        assertNull(gate.alignmentObstacle())
+        assertNull(gate.obstacle())
+        backend.unreachable = null
+        backend.signedIn = false
+        assertEquals(LibraryLimit.SIGN_IN_REQUIRED, gate.alignmentObstacle())
+    }
+
     /** LIVE-06: until the backend answers, not until the prices load; a failure and a guest wait for nothing. */
     @Test fun theModelIsLoadingUntilTheBackendAnswers() = runTest(UnconfinedTestDispatcher()) {
         for (failure in listOf(null, IOException("offline"))) {

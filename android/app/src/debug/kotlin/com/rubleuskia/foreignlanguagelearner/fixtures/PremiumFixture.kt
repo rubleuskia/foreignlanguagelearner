@@ -16,7 +16,8 @@ import java.util.UUID
 /*
  * Stand-ins for Google Play and the account backend, compiled into Debug builds only (`PremiumUIFixture` on iOS).
  * They answer only while a UI test runs: `book-limit` is a free account with every own book used and Premium not on
- * sale, `premium` the same account with a store that sells it. Other UI tests import as a guest without a backend.
+ * sale, `premium` the same account with a store that sells it. Without Premium both are also stopped before choosing
+ * files to synchronize. Other UI tests import as a guest without a backend.
  */
 
 private const val ACCOUNT = "5f0c2f0e-7a53-4a5e-9f0e-1d2c3b4a5968"
@@ -26,7 +27,7 @@ private const val PAID_UNTIL = 2_000_000_000L
 private const val FREE_BOOKS = 3
 private const val FREE_REQUESTS = 100
 private const val USED_REQUESTS = 12
-private const val PREMIUM_REQUESTS = 1000
+private const val PREMIUM_REQUESTS = 5000
 private const val TRIAL_DAYS = 7
 
 private val onSale: Boolean get() = UiTestFixtures.isUiTesting && UiTestFixtures.PREMIUM in UiTestFixtures.active

@@ -53,6 +53,12 @@ class FakePremiumBackend : PremiumBackend {
     var onSale = true
     var failure: Exception? = null
 
+    /** An operator has no limits: the backend reports no allowance. */
+    var operator = false
+
+    /** Set while the backend cannot be reached. */
+    var unreachable: Exception? = null
+
     /** What a purchase gives, as Google reports it to the backend. */
     var paid = true
     val activated = ArrayList<String>()
@@ -60,7 +66,12 @@ class FakePremiumBackend : PremiumBackend {
 
     override suspend fun account(): String? = TEST_ACCOUNT.takeIf { signedIn }
 
-    override suspend fun allowance() = LibraryAllowance(
+    override suspend fun allowance(): LibraryAllowance? {
+        unreachable?.let { throw it }
+        return if (operator) null else library()
+    }
+
+    private fun library() = LibraryAllowance(
         premium = premium,
         premiumExpiresAt = if (premium) 2_000_000_000 else null,
         catalogBooks = LibraryAllowance.Shelf(3, 3, 0),
@@ -73,7 +84,7 @@ class FakePremiumBackend : PremiumBackend {
         activated += purchaseToken
         failure?.let { throw it }
         premium = paid
-        return allowance()
+        return library()
     }
 
     override suspend fun claimPersonalBook(id: UUID) {

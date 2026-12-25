@@ -128,6 +128,24 @@ class CloudAlignmentClientTest {
         assertEquals("/v1/book-alignments/job-3/complete", complete.path)
     }
 
+    /** The package may be 2 GB: the PUT is sent from the file with its length, and is not bound by the API timeout. */
+    @Test fun uploadStreamsTheFileAndHasHoursForIt() = runTest {
+        val payload = ByteArray(3 * 1024 * 1024).also { java.util.Random(7).nextBytes(it) }
+        val file = folder.newFile("input.zip").apply { writeBytes(payload) }
+        server.enqueue(json("""{"url":"${server.url("/bucket/input.zip")}","headers":{}}"""))
+        server.enqueue(json(""))
+        server.enqueue(json(job("job-4", "uploaded")))
+        client.upload("job-4", file)
+        server.takeRequest()
+        val put = server.takeRequest()
+        assertEquals(payload.size.toString(), put.getHeader("Content-Length"))
+        assertTrue(put.body.readByteArray().contentEquals(payload))
+        assertEquals(6 * 3600 * 1000, client.uploads.callTimeoutMillis)
+        assertEquals(120_000, client.uploads.writeTimeoutMillis)
+        assertEquals(120_000, client.uploads.readTimeoutMillis)
+        assertEquals(25_000, http.callTimeoutMillis)
+    }
+
     @Test fun uploadRefusesAnAddressOffTheAllowlist() = runTest {
         server.enqueue(json("""{"url":"https://evil.example/put","headers":{}}"""))
         val error = runCatching { client.upload("job", folder.newFile("x.zip")) }.exceptionOrNull()
@@ -190,13 +208,14 @@ class CloudAlignmentClientTest {
     }
 
     private val library = """{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":1,"remaining":2},""" +
-        """"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":1000,"used":0,"remaining":1000},""" +
+        """"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":5000,"used":0,"remaining":5000},""" +
         """"google_purchases":{"account_id":"account","products":["premium"]}}"""
 
     @Test fun allowanceIsReadAndIsAbsentForOperators() = runTest {
         server.enqueue(json("""{"library":$library}"""))
         val allowance = client.libraryAllowance()!!
         assertEquals(LibraryAllowance.Shelf(3, 3, 0), allowance.personalBooks)
+        assertEquals(LibraryAllowance.Shelf(5000, 0, 5000), allowance.modelRequests)
         assertEquals(LibraryAllowance.Offer("account", listOf("premium")), allowance.purchases)
         assertEquals("/v1/me", server.takeRequest().path)
         server.enqueue(json("""{"library":null}"""))
@@ -232,6 +251,40 @@ class CloudAlignmentClientTest {
         assertEquals(PurchaseProblem.REJECTED, invalid.problem)
         // An outage is not a refusal: the purchase stays paid and is reported again.
         assertTrue(refusal(503, "GOOGLE_STATUS_UNAVAILABLE") is CloudAlignmentException)
+    }
+
+    /** Own files are synchronized only with Premium: the draft is refused before anything is uploaded. */
+    @Test fun aDraftWithoutPremiumIsRefusedAsALimit() = runTest {
+        server.enqueue(json("""{"error":{"code":"PREMIUM_REQUIRED"}}""", status = 403))
+        val refused = runCatching { client.create("Book", "pl", 1_234, "abc", key = "key-1") }.exceptionOrNull()
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, (refused as LibraryLimitException).limit)
+        assertEquals("Synchronizing your own audio and text is part of Premium.", refused.message)
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, LibraryLimit.fromCode("PREMIUM_REQUIRED"))
+        // The month's hours used up are refused at the same place, with their own text.
+        server.enqueue(json("""{"error":{"code":"ALIGNMENT_HOURS_LIMIT"}}""", status = 403))
+        val usedUp = runCatching { client.create("Book", "pl", 1_234, "abc", key = "key-1") }.exceptionOrNull()
+        assertEquals(LibraryLimit.ALIGNMENT_HOURS, (usedUp as LibraryLimitException).limit)
+        assertEquals(
+            "You have used all synchronization hours for this month. New hours start on the 1st.",
+            usedUp.message,
+        )
+    }
+
+    /** Results, own and of the catalog, share one daily budget of bytes. */
+    @Test fun aDownloadOverTheDailyBudgetHasItsOwnText() = runTest {
+        server.enqueue(json("""{"error":{"code":"DOWNLOAD_LIMIT_REACHED"}}""", status = 429))
+        val refused = runCatching { client.download("a") }.exceptionOrNull() as CloudAlignmentException
+        assertEquals("DOWNLOAD_LIMIT_REACHED", refused.code)
+        assertEquals("You have reached today's download limit. Try again tomorrow.", refused.message)
+        assertEquals("/v1/book-alignments/a/result", server.takeRequest().path)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun theSizeTextNamesTheTechnicalBound() {
+        assertEquals(
+            "Audio and text together exceed 2 GB. Choose smaller files.",
+            CloudAlignmentClient.message("INPUT_TOO_LARGE"),
+        )
     }
 
     /** Offline, the wizard shows the network text the UI localizes, not the socket exception's own words. */
