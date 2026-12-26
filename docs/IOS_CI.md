@@ -22,9 +22,10 @@ runs retain unit coverage. Missing or invalid diff data fails selection instead 
 
 `Select UI coverage` reads the PR event's base/head commit SHAs and compares head against their
 Git merge base. iOS inputs are `App/`, `Tests/UI/`, `.swiftpm/`, the app's Xcode project/workspace,
-`project.yml`, `Package.swift`, `Package.resolved` and `scripts/bootstrap.sh`. These cover app code,
-resources, localizations, build/dependency configuration and UI scenarios. Documentation, backend,
-infrastructure, agent rules, CI tooling and unit-only changes do not select UI. Renames consider both
+`project.yml`, `Package.swift`, `Package.resolved`, `scripts/bootstrap.sh` and `.github/workflows/ci.yml`. These cover app code,
+resources, localizations, build/dependency configuration, UI scenarios and the toolchain: `ci.yml` names the runner image and
+the Xcode. Documentation, backend, infrastructure, agent rules, the other workflows, the .NET CI tooling and unit-only changes
+do not select UI. Renames consider both
 removed and added paths, including moving a file out of App. A missing/invalid diff fails CI instead
 of silently omitting UI. Full Git history avoids file-list pagination limits and handles fork PRs.
 
@@ -70,11 +71,11 @@ after merge. There is no manual tag bypass. While macOS runners stay unavailable
 this change does not promise a tag within ten minutes. Historical successful monolithic runs were
 already around 23–25 minutes before the latest tests were added.
 
-XCTest producer/consumers use the standard `macos-26` arm64 image with matching Xcode 26.6
-and architecture-bound products. The Intel trial booted successfully but exceeded the 240-second
+XCTest producer/consumers use the standard `xcode-27` arm64 image with matching Xcode 27.2
+and architecture-bound products (until 2026-12-26: `macos-26` with Xcode 26.6). The Intel trial booted successfully but exceeded the 240-second
 discovery deadline twice for unit tests, and UI discovery also timed out; additional memory did not
 produce a successful hosted discovery. Restore the previously working arm64 execution architecture.
-Device Release remains independent on `macos-26`.
+Device Release remains independent on `xcode-27`.
 The former four 14–15-case UI groups exhausted the 20-minute job budget on hosted runners;
 eight 7–8-case groups leave more room for boot and Xcode startup. Queued groups may execute in
 waves when GitHub runner concurrency is limited; this is not a fixed wall-time guarantee.

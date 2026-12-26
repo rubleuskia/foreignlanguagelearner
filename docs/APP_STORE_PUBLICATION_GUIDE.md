@@ -15,12 +15,13 @@
 | Имя под иконкой | Language Learner |
 | Минимальная iOS, устройства | 18.0, iPhone и iPad |
 | Team ID | `MDKWDGFTGT` |
-| Сборка | Xcode 26.6, `macos-26`, workflow **Publish iOS** |
+| Сборка | Xcode 27.2 (SDK iOS 27.2), образ `xcode-27`, workflow **Publish iOS** |
 | Capabilities | Sign in with Apple, In-App Purchase; фоновое аудио задано в Info.plist |
 | Подписки | `com.rubleuskia.foreignlanguagelearner.premium.monthly` ($5.99), `….premium.yearly` ($39.99, 7 дней бесплатно) |
 | Шифрование | `ITSAppUsesNonExemptEncryption = false` |
 
-Xcode 26 подходит: Apple требует SDK iOS 26 или новее. С апреля 2027 года понадобится SDK iOS 27.
+Apple требует SDK iOS 26 или новее, а с апреля 2027 года — SDK iOS 27. Workflow собирает с SDK iOS 27 с 2026-12-26; сборка с Mac подойдёт
+после апреля 2027 года, только если на нём стоит Xcode 27 (нужна macOS 26.6 или новее).
 
 ## Что сейчас мешает
 

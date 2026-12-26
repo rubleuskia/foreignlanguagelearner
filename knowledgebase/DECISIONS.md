@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-26 — [CI and publishing build with Xcode 27 on the xcode-27 image, and a change to ci.yml selects the iOS jobs](decisions/2026-12-26-ci-and-publishing-build-with-xcode-27-and-ci-yml-selects-the-ios-jobs.md)
 - 2026-12-26 — [Manual phrase audio boundaries stay within ten seconds of the automatic clip](decisions/2026-12-26-manual-phrase-audio-boundaries-stay-within-ten-seconds-of-the-automatic-clip.md)
 - 2026-12-26 — [Own audio that is a catalog book is recognized by its files](decisions/2026-12-26-own-audio-that-is-a-catalog-book-is-recognized-by-its-files.md)
 - 2026-12-25 — [Catalog books added with Premium close when Premium ends, also offline](decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md)

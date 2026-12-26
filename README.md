@@ -13,7 +13,7 @@ The built-in library (**Open the library** on an empty shelf, or the library ico
 
 ## Start developing
 
-1. Install full Xcode 26.6 or later, open it once, and install an iOS simulator runtime.
+1. Install full Xcode 27.2 or later (it needs macOS 26.6 or later), open it once, and install an iOS simulator runtime. CI and publishing use Xcode 27.2.
 2. Select it: `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
 3. Install [Homebrew](https://brew.sh), then run `brew install xcodegen` (2.45 or newer).
 4. Run `bash scripts/bootstrap.sh`.

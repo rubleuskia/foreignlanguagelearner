@@ -48,14 +48,14 @@ Download IPA/dSYM artifacts within seven days; preserve dSYMs in long-term relea
 
 ## Tooling and troubleshooting
 
-CI selects Xcode 26.3 on `macos-15` explicitly. Update both workflow files together as hosted runner images and Apple's upload requirements change. XcodeGen is installed via Homebrew (minimum 2.45); Fastlane is pinned to 2.238.0, with transitive gems resolved at installation. For fully locked toolchains, add a Bundler lockfile and pin the project generator once a full Xcode environment is available.
+CI and Publish iOS select Xcode 27.2 on the `xcode-27` runner image explicitly (`runs-on` and `DEVELOPER_DIR` in `ci.yml`, three jobs, and in `publish.yml`), so the app is built with the iOS 27 SDK that App Store Connect requires from April 2027. GitHub keeps one major Xcode per image: a next major Xcode means another runner label, not only another path. Update both workflow files together as hosted runner images and Apple's upload requirements change; a change to `ci.yml` runs the iOS tests in its pull request. XcodeGen is installed via Homebrew (minimum 2.45); Fastlane is pinned to 2.238.0, with transitive gems resolved at installation. For fully locked toolchains, add a Bundler lockfile and pin the project generator once a full Xcode environment is available.
 
 - `xcodebuild requires Xcode`: install full Xcode and select its developer directory.
 - No simulator: install an iOS runtime through Xcode Settings.
 - Signing failure: check team, bundle identifier, profile expiry, certificate/private key, and App Store distribution profile type.
 - Upload failure: check API key permissions, app record, version/build uniqueness, icon, and Apple's current SDK requirements.
 
-References: [XcodeGen project specification](https://github.com/yonaskolb/XcodeGen/blob/master/Docs/ProjectSpec.md), [GitHub macOS runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-Readme.md), [Fastlane build](https://docs.fastlane.tools/actions/build_app/), [TestFlight upload](https://docs.fastlane.tools/actions/upload_to_testflight/), [App Store upload](https://docs.fastlane.tools/actions/upload_to_app_store/).
+References: [XcodeGen project specification](https://github.com/yonaskolb/XcodeGen/blob/master/Docs/ProjectSpec.md), [GitHub Xcode 27 runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), [Fastlane build](https://docs.fastlane.tools/actions/build_app/), [TestFlight upload](https://docs.fastlane.tools/actions/upload_to_testflight/), [App Store upload](https://docs.fastlane.tools/actions/upload_to_app_store/).
 
 ## Android
 
