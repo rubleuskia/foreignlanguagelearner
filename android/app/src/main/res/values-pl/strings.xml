@@ -777,6 +777,7 @@
     <string name="progress_follows_processing_stages_the_alignment_stage_may">Postęp pokazuje etap przetwarzania. Synchronizacja może potrwać dłuższą chwilę.</string>
     <string name="progress_has_not_been_saved_your_phrase_levels_are_unchanged">Postęp nie został zapisany. Poziomy fraz się nie zmieniły.</string>
     <string name="pull_down_to_refresh">Pociągnij w dół, aby odświeżyć</string>
+    <string name="purchases_are_not_allowed_on_this_device_check_the">Zakupy na tym urządzeniu są zablokowane. Sprawdź ograniczenia w ustawieniach Czasu przed ekranem.</string>
     <string name="questions_about_grammar_words_and_meaning_are_answered_for">Odpowiedzi na pytania o gramatykę, słowa i znaczenie są dostępne po zalogowaniu. Pierwsze 100 zapytań jest bezpłatnych.</string>
     <string name="quick_guide">Krótki przewodnik</string>
     <string name="quick_start">Szybki start</string>

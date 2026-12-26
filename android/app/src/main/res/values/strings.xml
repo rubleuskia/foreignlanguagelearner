@@ -777,6 +777,7 @@
     <string name="progress_follows_processing_stages_the_alignment_stage_may">Прогресс показывает этап обработки. Синхронизация может занять продолжительное время.</string>
     <string name="progress_has_not_been_saved_your_phrase_levels_are_unchanged">Прогресс не сохранён. Уровни фраз не изменились.</string>
     <string name="pull_down_to_refresh">Потяните вниз для обновления</string>
+    <string name="purchases_are_not_allowed_on_this_device_check_the">Покупки на этом устройстве запрещены. Проверьте ограничения в «Экранном времени».</string>
     <string name="questions_about_grammar_words_and_meaning_are_answered_for">Ответы на вопросы о грамматике, словах и смысле доступны после входа. Первые 100 запросов бесплатны.</string>
     <string name="quick_guide">Краткое руководство</string>
     <string name="quick_start">Быстрый старт</string>
