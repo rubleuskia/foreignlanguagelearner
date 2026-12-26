@@ -106,6 +106,10 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   [the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md).
 - [ ] **As a guest, download each of the three free books in the app, and listen to *Katarynka* against its text.** Why: only the API was checked after the
   publication, and the package is marked `review-required`: nobody has confirmed its synchronization by ear.
+- [ ] **Give the three free books real covers** (*Alicja*, *Katarynka*, *Robinson Crusoe*), in the catalog and in the library, on iOS and Android. Check the
+  rights to each picture first: the licence of the text and the recording may not cover it. Why: they are the first books a guest sees, and they show the
+  generic pictures of the app (`coverName` in `BookLibraryMetadata.json`), two of them the same, while the rest of the catalog has the covers of Wolne
+  Lektury. See [BOOK_LIBRARY.md](BOOK_LIBRARY.md).
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
