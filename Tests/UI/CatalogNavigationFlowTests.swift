@@ -38,12 +38,15 @@ final class CatalogNavigationFlowTests: XCTestCase {
         XCTAssertEqual(limit.label, "This book is part of Premium. The books marked “Free” are open to everyone.")
         capture(app, "Premium for a book")
         app.buttons["account.google"].tap()
-        XCTAssertTrue(app.navigationBars["Lalka"].waitForExistence(timeout: 20), "The page of the book did not come back")
+        // The sign-in builds the screens anew for the account; the Premium page closes a moment later than the book is there.
+        XCTAssertTrue(app.navigationBars["Premium"].waitForNonExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Lalka"].waitForExistence(timeout: 10), "The page of the book did not come back")
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         capture(app, "Book after the sign-in")
         add.tap()
         XCTAssertTrue(app.buttons["premium.buy.yearly"].waitForExistence(timeout: 10), "An account without Premium")
         app.buttons["premium.done"].tap()
+        XCTAssertTrue(app.navigationBars["Premium"].waitForNonExistence(timeout: 5))
         app.openSettings()
         let status = app.staticTexts["settings.premium-status"]
         for _ in 0..<5 where !status.exists { app.swipeUp() }
