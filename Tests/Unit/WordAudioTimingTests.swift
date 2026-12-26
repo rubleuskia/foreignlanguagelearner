@@ -59,6 +59,32 @@ final class WordAudioTimingTests: XCTestCase {
         XCTAssertEqual(entry.audioEnd, 1.8)
     }
 
+    @MainActor func testManualBoundariesStayWithinTenSecondsOfTheAutomaticClip() {
+        XCTAssertEqual(PhraseAudioTiming.manualWindow(around: 99.5...102.5, duration: 600), 89.5...112.5)
+        XCTAssertEqual(PhraseAudioTiming.manualWindow(around: 3...598, duration: 600), 0...600)
+        let item = LearningItem(id: UUID(), title: "Chapter", mediaKind: "audio", mediaFilename: "a.m4a",
+            transcriptFilename: "a.srt", duration: 600, segments: [])
+        let entry = DictionaryEntry(text: "word", item: item, segmentIndex: nil, audioStart: 100, audioEnd: 102)
+        entry.phraseAudioStart = 95
+        entry.phraseAudioEnd = 110
+        func range(_ mode: PhraseAudioMode = .selection) -> ClosedRange<Double>? {
+            PhraseAudioSourceResolver.resolve(entry: entry, items: [item], mode: mode, fileExists: { _ in true })?.identity.range
+        }
+        entry.manualAudioStart = 92
+        entry.manualAudioEnd = 108
+        XCTAssertEqual(range(), 92...108)
+        entry.manualAudioStart = 0
+        entry.manualAudioEnd = 600
+        XCTAssertEqual(range(), 89.5...112.5, "A clip stretched over the track is cut to the window")
+        entry.manualAudioStart = 300
+        entry.manualAudioEnd = 400
+        XCTAssertNil(range(), "Another part of the track is not this phrase")
+        XCTAssertEqual(range(.sentence), 94.5...110.5)
+        entry.manualPhraseAudioStart = 0
+        entry.manualPhraseAudioEnd = 600
+        XCTAssertEqual(range(.sentence), 84.5...120.5)
+    }
+
     func testSelectedWordsExcludeFivePrecedingAndTwoFollowingWords() throws {
         let doc = try document()
         let selection = (doc.text as NSString).range(of: "owrzodzona noga")

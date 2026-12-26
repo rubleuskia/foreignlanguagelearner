@@ -228,12 +228,10 @@
 "Seconds" = "Sekundy";
 "Start" = "Początek";
 "End" = "Koniec";
-"Show whole track" = "Pokaż całą ścieżkę";
-"Zoom to phrase" = "Przybliż frazę";
 "Apply shift" = "Zastosuj przesunięcie";
 "Reset to automatic boundaries" = "Przywróć automatyczne granice";
 "Automatic boundaries will be restored when you save." = "Automatyczne granice zostaną przywrócone po zapisaniu.";
-"Choose a positive number of seconds. Boundaries must stay inside the track, with start before end." = "Podaj dodatnią liczbę sekund. Granice muszą mieścić się w ścieżce, a początek musi być przed końcem.";
+"Choose a positive number of seconds. Boundaries can move up to 10 seconds from the automatic ones, with start before end." = "Podaj dodatnią liczbę sekund. Granice można przesunąć najwyżej o 10 sekund od automatycznych, a początek musi być przed końcem.";
 "A short round from your saved expressions." = "Krótka runda z zapisanych wyrażeń.";
 "Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone." = "Dodaj nagranie razem z tekstem, sam TXT albo sam plik audio. Możesz czytać sam tekst albo słuchać samego audio.";
 "Choose which phrases to practise before learning starts." = "Wybierz frazy do ćwiczeń przed rozpoczęciem nauki.";

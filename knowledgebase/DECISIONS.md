@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-26 — [Manual phrase audio boundaries stay within ten seconds of the automatic clip](decisions/2026-12-26-manual-phrase-audio-boundaries-stay-within-ten-seconds-of-the-automatic-clip.md)
 - 2026-12-26 — [Own audio that is a catalog book is recognized by its files](decisions/2026-12-26-own-audio-that-is-a-catalog-book-is-recognized-by-its-files.md)
 - 2026-12-25 — [Catalog books added with Premium close when Premium ends, also offline](decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md)
 - 2026-12-25 — [Own files are aligned only with Premium, and downloads have a daily budget](decisions/2026-12-25-own-files-are-aligned-only-with-premium-and-downloads-have-a-daily-budget.md)
