@@ -53,7 +53,7 @@ jobs:
         with:
           ruby-version: '3.3'
       - name: Install release tooling
-        run: gem install fastlane -v 2.238.0 --no-document
+        run: gem install fastlane -v 2.243.0 --no-document
       - name: Import signing credentials
         run: bash scripts/install-signing.sh
         env:
