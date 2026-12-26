@@ -114,6 +114,40 @@ public sealed class IosCiTests : IDisposable
     }
 
     [Fact]
+    public void TheNewestGeneralRuntimeIsChosenNotTheOneMadeForASingleDevice()
+    {
+        const string prefix = "com.apple.CoreSimulator.SimRuntime.";
+        static SimulatorDevice Device(string name, string udid) => new() { Name = name, Udid = udid };
+        // The simulators of GitHub's xcode-27 image: iOS 27.1 and one of the two iOS 27.2 runtimes hold only the foldable iPhone Duo.
+        var devices = new Dictionary<string, IReadOnlyList<SimulatorDevice>>
+        {
+            [prefix + "iOS-27-2-iPhone19-4"] = [Device("iPhone Duo", "duo")],
+            [prefix + "iOS-27-2"] = [Device("iPad (A16)", "pad"), Device("iPhone 18 Pro Max", "max"), Device("iPhone 17", "17")],
+            [prefix + "iOS-27-10-beta"] = [Device("iPhone 17", "beta")],
+            [prefix + "iOS-27-1"] = [Device("iPhone Duo", "duo-27-1")],
+            [prefix + "iOS-26-12"] = [Device("iPhone 17", "old")],
+            [prefix + "tvOS-27-2"] = [Device("iPhone", "tv")],
+        };
+        Assert.Equal((prefix + "iOS-27-2", "max"), Chosen(null));
+        Assert.Equal((prefix + "iOS-27-2-iPhone19-4", "duo"), Chosen("duo"));
+        devices.Remove(prefix + "iOS-27-2");
+        devices.Remove(prefix + "iOS-27-1");
+        // Versions are compared as numbers: 26.12 is newer than 26.5.
+        devices[prefix + "iOS-26-5"] = [Device("iPhone 17", "older")];
+        Assert.Equal((prefix + "iOS-26-12", "old"), Chosen(""));
+        Assert.Throws<InvalidDataException>(() => Chosen("missing"));
+        devices.Remove(prefix + "iOS-26-12");
+        devices.Remove(prefix + "iOS-26-5");
+        Assert.Throws<InvalidDataException>(() => Chosen(null));
+
+        (string, string) Chosen(string? requested)
+        {
+            var (runtime, device) = IosCi.SelectSimulator(devices, requested);
+            return (runtime, device.Udid);
+        }
+    }
+
+    [Fact]
     public async Task RequestedSimulatorIsNeverDeletedAndReadinessFailureCleansAnOwnedSimulator()
     {
         var calls = new List<string>();

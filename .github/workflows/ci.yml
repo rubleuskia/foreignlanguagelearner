@@ -219,25 +219,6 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - name: TEMPORARY Xcode 27 image probe (removed before merge)
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          xcodebuild -showsdks
-          xcrun simctl list runtimes
-          xcrun simctl list devices available
-          # The keychain sequence of IosSigning.Install with a throwaway identity.
-          dir="$RUNNER_TEMP/keychain-probe"; mkdir -p "$dir"
-          password="$(/usr/bin/openssl rand -hex 24)"
-          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout "$dir/key.pem" -out "$dir/cert.pem" -subj /CN=probe -days 1
-          /usr/bin/openssl pkcs12 -export -inkey "$dir/key.pem" -in "$dir/cert.pem" -out "$dir/probe.p12" -passout pass:probe
-          security create-keychain -p "$password" "$dir/probe.keychain-db"
-          security set-keychain-settings -lut 21600 "$dir/probe.keychain-db"
-          security unlock-keychain -p "$password" "$dir/probe.keychain-db"
-          security import "$dir/probe.p12" -P probe -A -t cert -f pkcs12 -k "$dir/probe.keychain-db"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -k "$password" "$dir/probe.keychain-db" >/dev/null
-          security delete-keychain "$dir/probe.keychain-db"
-          echo "Keychain probe passed"
       - name: Install project generator
         run: brew install xcodegen
       - name: Generate project

@@ -137,7 +137,8 @@ dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- i
 ```
 
 Use the same Xcode and architecture as the producer. `SIMULATOR_ID` selects a particular available
-iPhone; otherwise the helper chooses one. Run different shards concurrently only on different
+simulator; otherwise the helper chooses an iPhone of the newest general iOS runtime. A runtime made for one device is skipped:
+the `xcode-27` image has a second iOS 27.2 runtime with only the foldable iPhone Duo (`iOS-27-2-iPhone19-4`). Run different shards concurrently only on different
 simulators. `build/Tests-<shard>.xcresult` must not already exist; preserve/move an old report before
 repeating a local shard. `bash scripts/test.sh` remains the ordinary local all-tests command.
 

@@ -15,6 +15,9 @@ minimum iOS stays 18.0: the SDK decides what the app is built against, not where
 - **Xcode 27.2, not the image default.** The default is 27.1, whose simulator runtime has only the iPhone Duo; 27.3 is on the
   image only as a release candidate, and GitHub ties the simulator hangs of that image to it
   ([runner-images 15374](https://github.com/actions/runner-images/issues/15374)). Move to 27.3 when the image has its release.
+- **Tests run on an ordinary iPhone.** The image has a second iOS 27.2 runtime that holds only the foldable iPhone Duo, and its
+  identifier (`iOS-27-2-iPhone19-4`) sorted above the general one, so the tests would have moved to the Duo unnoticed. `IosCi.cs`
+  now takes the newest general runtime, with versions compared as numbers. Testing on the Duo too is a separate decision.
 - **Tests and the upload use the same Xcode.** Testing with Xcode 26 and publishing with Xcode 27 was rejected: an app linked
   with a newer SDK gets the new behaviour of system frameworks, so the tests would describe another app.
 
