@@ -109,6 +109,8 @@ jobs:
             android/*/build/test-results
           if-no-files-found: ignore
           retention-days: 14
+  # The XCTest jobs stay on macos-26 with Xcode 26.6 until GitHub's xcode-27 image runs simulators normally
+  # (actions/runner-images#15553); the device Release below and publish.yml already build with Xcode 27.
   ios-build:
     name: Build iOS test products
     needs: changes
@@ -210,10 +212,10 @@ jobs:
     name: Compile iOS device Release
     needs: changes
     if: needs.changes.outputs.run_ios_tests == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6

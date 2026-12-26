@@ -22,9 +22,10 @@ runs retain unit coverage. Missing or invalid diff data fails selection instead 
 
 `Select UI coverage` reads the PR event's base/head commit SHAs and compares head against their
 Git merge base. iOS inputs are `App/`, `Tests/UI/`, `.swiftpm/`, the app's Xcode project/workspace,
-`project.yml`, `Package.swift`, `Package.resolved` and `scripts/bootstrap.sh`. These cover app code,
-resources, localizations, build/dependency configuration and UI scenarios. Documentation, backend,
-infrastructure, agent rules, CI tooling and unit-only changes do not select UI. Renames consider both
+`project.yml`, `Package.swift`, `Package.resolved`, `scripts/bootstrap.sh` and `.github/workflows/ci.yml`. These cover app code,
+resources, localizations, build/dependency configuration, UI scenarios and the toolchain: `ci.yml` names the runner image and
+the Xcode. Documentation, backend, infrastructure, agent rules, the other workflows, the .NET CI tooling and unit-only changes
+do not select UI. Renames consider both
 removed and added paths, including moving a file out of App. A missing/invalid diff fails CI instead
 of silently omitting UI. Full Git history avoids file-list pagination limits and handles fork PRs.
 
@@ -71,10 +72,13 @@ this change does not promise a tag within ten minutes. Historical successful mon
 already around 23–25 minutes before the latest tests were added.
 
 XCTest producer/consumers use the standard `macos-26` arm64 image with matching Xcode 26.6
-and architecture-bound products. The Intel trial booted successfully but exceeded the 240-second
+and architecture-bound products. On 2026-12-26 they were tried on `xcode-27` with Xcode 27.2 (image 20261216.0451.1): a simulator
+took 2–5 minutes to boot, `xcodebuild` 3–4 minutes to start, and the unit discovery passed its 240-second deadline twice, the second
+time by a second, although it succeeded. GitHub reports the overloaded runner as
+[runner-images 15553](https://github.com/actions/runner-images/issues/15553). The Intel trial booted successfully but exceeded the 240-second
 discovery deadline twice for unit tests, and UI discovery also timed out; additional memory did not
 produce a successful hosted discovery. Restore the previously working arm64 execution architecture.
-Device Release remains independent on `macos-26`.
+Device Release is independent and runs on `xcode-27` with Xcode 27.2, the toolchain of Publish iOS: it boots no simulator.
 The former four 14–15-case UI groups exhausted the 20-minute job budget on hosted runners;
 eight 7–8-case groups leave more room for boot and Xcode startup. Queued groups may execute in
 waves when GitHub runner concurrency is limited; this is not a fixed wall-time guarantee.
@@ -136,7 +140,8 @@ dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- i
 ```
 
 Use the same Xcode and architecture as the producer. `SIMULATOR_ID` selects a particular available
-iPhone; otherwise the helper chooses one. Run different shards concurrently only on different
+simulator; otherwise the helper chooses an iPhone of the newest general iOS runtime. A runtime made for one device is skipped:
+Xcode 27.2 has a second iOS 27.2 runtime with only the foldable iPhone Duo (`iOS-27-2-iPhone19-4`). Run different shards concurrently only on different
 simulators. `build/Tests-<shard>.xcresult` must not already exist; preserve/move an old report before
 repeating a local shard. `bash scripts/test.sh` remains the ordinary local all-tests command.
 

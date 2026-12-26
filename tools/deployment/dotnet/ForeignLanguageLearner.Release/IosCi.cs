@@ -8,7 +8,7 @@ namespace ForeignLanguageLearner.Release;
 
 internal sealed class DiscoveryBootstrapException(string message) : IOException(message);
 
-internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.CommandResult>>? execute = null, string? requestedSimulator = null)
+internal sealed partial class IosCi(string root, Func<string[], bool, int?, Task<IosCi.CommandResult>>? execute = null, string? requestedSimulator = null)
 {
     internal const string Unit = "ForeignLanguageLearnerTests";
     internal const string Ui = "ForeignLanguageLearnerUITests";
@@ -251,11 +251,7 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
     {
         var devices = JsonSerializer.Deserialize<SimulatorDevices>(await Command(["xcrun", "simctl", "list", "devices", "available", "-j"], true))!.Devices;
         var requested = requestedSimulator ?? Environment.GetEnvironmentVariable("SIMULATOR_ID");
-        var selected = devices.OrderByDescending(pair => pair.Key, StringComparer.Ordinal).Where(pair => pair.Key.Contains("iOS", StringComparison.Ordinal))
-            .SelectMany(pair => pair.Value.Select(device => (Runtime: pair.Key, Device: device)))
-            .FirstOrDefault(candidate => requested is { Length: > 0 } ? candidate.Device.Udid == requested
-                : candidate.Device.Name.StartsWith("iPhone", StringComparison.Ordinal));
-        if (selected.Device is null) throw new InvalidDataException("No matching available iPhone simulator");
+        var selected = SelectSimulator(devices, requested);
         var owned = string.IsNullOrEmpty(requested) && !reuseAvailable;
         var sid = selected.Device.Udid;
         if (owned)
@@ -278,6 +274,31 @@ internal sealed class IosCi(string root, Func<string[], bool, int?, Task<IosCi.C
         }
         catch { await simulator.DisposeAsync(); throw; }
     }
+
+    /// <summary>
+    /// The requested simulator, or an iPhone of the newest general iOS runtime. A runtime made for one device
+    /// (<c>iOS-27-2-iPhone19-4</c>, the foldable iPhone Duo) is not chosen: as text it sorts above the general one.
+    /// </summary>
+    internal static (string Runtime, SimulatorDevice Device) SelectSimulator(
+        IReadOnlyDictionary<string, IReadOnlyList<SimulatorDevice>> devices, string? requested)
+    {
+        if (requested is { Length: > 0 })
+        {
+            var match = devices.SelectMany(pair => pair.Value.Select(device => (Runtime: pair.Key, Device: device)))
+                .FirstOrDefault(candidate => candidate.Device.Udid == requested);
+            return match.Device is null ? throw new InvalidDataException("The requested simulator is not available") : match;
+        }
+        var selected = devices.Select(pair => (Runtime: pair.Key, Version: GeneralIosRuntime().Match(pair.Key), Devices: pair.Value))
+            .Where(runtime => runtime.Version.Success)
+            .OrderByDescending(runtime => int.Parse(runtime.Version.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
+            .ThenByDescending(runtime => int.Parse(runtime.Version.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture))
+            .SelectMany(runtime => runtime.Devices.Select(device => (runtime.Runtime, Device: device)))
+            .FirstOrDefault(candidate => candidate.Device.Name.StartsWith("iPhone", StringComparison.Ordinal));
+        return selected.Device is null ? throw new InvalidDataException("No matching available iPhone simulator") : selected;
+    }
+
+    [GeneratedRegex(@"\.SimRuntime\.iOS-(\d+)-(\d+)$")]
+    private static partial Regex GeneralIosRuntime();
 
     private async Task LocalTests(string derived)
     {

@@ -150,11 +150,22 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   target, and the resource bundle of ZIPFoundation refuses a profile. Done 2026-12-25: only the app target gets them; the lane without its upload
   built a signed `.ipa` on a Mac. The first build, 0.1.0 (1.100), was uploaded from the Mac the same day and Apple
   processed it. Publish iOS on GitHub has not finished a run yet: no macOS runner was free.
-- [ ] **Move to Xcode 27 before April 2027.** Why: from then on App Store Connect refuses builds made without the iOS 27 SDK, updates included; Apple
-  warned about it (ITMS-90725) for build 0.1.0 (1.100), made with the iOS 26.5 SDK. Install Xcode 27 on the Mac; change `DEVELOPER_DIR`, and the runner image if
-  Xcode 27 needs another one, in `ci.yml` (three jobs) and `publish.yml` together; update the versions in `README.md`, [iOS CI](IOS_CI.md) and
-  [releasing](RELEASING.md), which still names Xcode 26.3. Then run all iOS tests and look through the screens on iPhone and iPad, because a new SDK can change
-  how system controls look. The minimum iOS 18 stays. See [Apple's notice](https://developer.apple.com/news/?id=k1mtkt1k).
+- [x] **Build the App Store upload with Xcode 27 before April 2027.** Why: from then on App Store Connect refuses builds made without the iOS 27
+  SDK, updates included; Apple warned about it (ITMS-90725) for builds 0.1.0 (1.100) and 0.1.0 (2.1), made with the iOS 26.5 SDK. Done
+  2026-12-26: `publish.yml` and the device Release job of `ci.yml` run on the `xcode-27` image with Xcode 27.2. The minimum iOS 18 stays. See
+  [Apple's notice](https://developer.apple.com/news/?id=k1mtkt1k) and [releasing](RELEASING.md#tooling-and-troubleshooting).
+- [ ] **Move the XCTest jobs of CI to Xcode 27 as well.** Why: the tests run with Xcode 26.6 on `macos-26`, so they check an app linked with the
+  iOS 26.5 SDK while the upload is linked with iOS 27.2, and system frameworks may behave differently. They stayed because a simulator overloads
+  the runner of the current `xcode-27` image and test discovery misses its deadline
+  ([runner-images 15553](https://github.com/actions/runner-images/issues/15553); measured on 2026-12-26, see [iOS CI](IOS_CI.md)). When GitHub
+  announces the fixed image there, set `runs-on: xcode-27` and Xcode 27.2 in `ios-build` and `ios-tests` of `ci.yml`; the pull request runs
+  the unit and UI tests on it. This also answers the StoreKit item below.
+- [ ] **Upload a build with Publish iOS and check that Apple no longer sends ITMS-90725.** Why: the signed archive has not been made with Xcode 27
+  yet; CI only compiles an unsigned Release. The keychain commands of the signing step were tried once on the new image on 2026-12-26, with a
+  throwaway identity, and worked.
+- [ ] **Install Xcode 27 on the Mac and look through the screens on iPhone and iPad.** Why: an app built with a new SDK gets the new look and
+  behaviour of system controls, and the UI tests do not judge appearance. The Mac has macOS 26.5.2 and Xcode 26.6; Xcode 27 needs macOS 26.6 or
+  later. Until then a build uploaded from the Mac still carries the iOS 26.5 SDK.
 - [ ] Replace the placeholder app icon and verify on a physical device. Why: App Review rejects placeholder content (guideline 2.1).
 - [ ] **Fill the App Store privacy answers from `App/PrivacyInfo.xcprivacy`:** email, name, user ID, purchase history, other user content
   (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback), other usage data (the
