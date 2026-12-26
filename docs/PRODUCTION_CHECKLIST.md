@@ -149,7 +149,7 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [x] **Fix the signed archive of Publish iOS before its first run.** Why: `fastlane/Fastfile` passed the profile and the bundle identifier to every
   target, and the resource bundle of ZIPFoundation refuses a profile. Done 2026-12-25: only the app target gets them; the lane without its upload
   built a signed `.ipa` on a Mac. The first build, 0.1.0 (1.100), was uploaded from the Mac the same day and Apple
-  processed it. Publish iOS on GitHub has not finished a run yet: no macOS runner was free.
+  processed it. Publish iOS on GitHub first uploaded a build on 2026-12-26, see the Xcode 27 items below.
 - [x] **Build the App Store upload with Xcode 27 before April 2027.** Why: from then on App Store Connect refuses builds made without the iOS 27
   SDK, updates included; Apple warned about it (ITMS-90725) for builds 0.1.0 (1.100) and 0.1.0 (2.1), made with the iOS 26.5 SDK. Done
   2026-12-26: `publish.yml` and the device Release job of `ci.yml` run on the `xcode-27` image with Xcode 27.2. The minimum iOS 18 stays. See
@@ -160,12 +160,16 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   ([runner-images 15553](https://github.com/actions/runner-images/issues/15553); measured on 2026-12-26, see [iOS CI](IOS_CI.md)). When GitHub
   announces the fixed image there, set `runs-on: xcode-27` and Xcode 27.2 in `ios-build` and `ios-tests` of `ci.yml`; the pull request runs
   the unit and UI tests on it. This also answers the StoreKit item below.
-- [ ] **Upload a build with Publish iOS and check that Apple no longer sends ITMS-90725.** Why: the signed archive has not been made with Xcode 27
-  yet; CI only compiles an unsigned Release. The keychain commands of the signing step were tried once on the new image on 2026-12-26, with a
-  throwaway identity, and worked.
+- [x] **Upload a build made with Xcode 27 through Publish iOS.** Why: CI only compiles an unsigned Release, so signing, the archive and the
+  upload had not been tried on the new image. Done 2026-12-26: build 0.1.0 (4.1) was archived with Xcode 27.2 and `altool` confirmed the
+  upload to TestFlight. Fastlane 2.238.0 still marked the job failed because of a harmless `ERROR` line of the new `altool`; `publish.yml`
+  now installs Fastlane 2.243.0, which ignores it ([releasing](RELEASING.md#tooling-and-troubleshooting)).
+- [ ] **Check build 0.1.0 (4.1) in App Store Connect.** Why: only Apple's side shows that the build was processed and that the ITMS-90725
+  warning is gone. Look at TestFlight in App Store Connect and at the mail Apple sends after processing. The next Publish iOS run also
+  shows whether the job itself ends green with Fastlane 2.243.0; no run has finished green yet.
 - [ ] **Install Xcode 27 on the Mac and look through the screens on iPhone and iPad.** Why: an app built with a new SDK gets the new look and
-  behaviour of system controls, and the UI tests do not judge appearance. The Mac has macOS 26.5.2 and Xcode 26.6; Xcode 27 needs macOS 26.6 or
-  later. Until then a build uploaded from the Mac still carries the iOS 26.5 SDK.
+  behaviour of system controls, and the UI tests do not judge appearance. The Mac has macOS 27.3.1 since 2026-12-26, which Xcode 27 accepts,
+  and still Xcode 26.6. Until Xcode 27 is installed a build uploaded from the Mac carries the iOS 26.5 SDK.
 - [ ] Replace the placeholder app icon and verify on a physical device. Why: App Review rejects placeholder content (guideline 2.1).
 - [ ] **Fill the App Store privacy answers from `App/PrivacyInfo.xcprivacy`:** email, name, user ID, purchase history, other user content
   (texts for translation, uploaded books), audio data (uploaded recordings), customer support (feedback), other usage data (the
