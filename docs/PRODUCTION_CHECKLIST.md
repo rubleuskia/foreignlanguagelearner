@@ -155,7 +155,8 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   `ci.yml` (three jobs) and `publish.yml` run on the `xcode-27` image with Xcode 27.2. The minimum iOS 18 stays. See
   [Apple's notice](https://developer.apple.com/news/?id=k1mtkt1k) and [releasing](RELEASING.md#tooling-and-troubleshooting).
 - [ ] **Upload a build with Publish iOS and check that Apple no longer sends ITMS-90725.** Why: the signed archive has not been made with Xcode 27
-  yet; CI only compiles an unsigned Release and proves that the keychain commands of the signing step work on the new image.
+  yet; CI only compiles an unsigned Release. The keychain commands of the signing step were tried once on the new image on 2026-12-26, with a
+  throwaway identity, and worked.
 - [ ] **Install Xcode 27 on the Mac and look through the screens on iPhone and iPad.** Why: an app built with a new SDK gets the new look and
   behaviour of system controls, and the UI tests do not judge appearance. The Mac has macOS 26.5.2 and Xcode 26.6; Xcode 27 needs macOS 26.6 or
   later. Until then a build uploaded from the Mac still carries the iOS 26.5 SDK.
