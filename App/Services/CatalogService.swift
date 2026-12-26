@@ -25,9 +25,11 @@ struct CatalogBook: Codable, Identifiable, Sendable, Hashable {
     var libraryIdentity: LibraryBook {
         prepared ?? LibraryBook(id: id, title: title, language: language, bytes: 0, sha256: "", author: author)
     }
-    static func ready(_ book: LibraryBook) -> Self {
+    /// A free book. `twin` is the same book in the open catalog, which knows its cover, length and genres.
+    static func ready(_ book: LibraryBook, twin: CatalogBook? = nil) -> Self {
         .init(id: book.id, title: book.title, language: book.language, author: book.metadata.author ?? "",
-              genres: [], shelves: ["ready"], coverURL: nil, duration: "", chapterCount: book.metadata.chapterCount ?? 0,
+              genres: twin?.genres ?? [], shelves: ["ready"] + (twin?.shelves ?? []), coverURL: twin?.coverURL,
+              duration: twin?.duration ?? "", chapterCount: book.metadata.chapterCount ?? 0,
               parentID: nil, parentTitle: nil, sourceURL: book.metadata.credits?.url ?? URL(string: "https://wolnelektury.pl/")!,
               sourceVersion: book.sha256, prepared: book)
     }
@@ -88,7 +90,7 @@ extension Error {
     private(set) var downloadErrors: [String: String] = [:]
     var error: String?
     var legacyError: String?
-    /// Set when the account has no free catalog place left; the view shows the limits screen.
+    /// Set when the book needs Premium; the view shows its page.
     var limit: LibraryLimit?
     /// False for guests: they see the catalog and add its books after signing in.
     private(set) var hasCatalogAccess = false
@@ -109,6 +111,8 @@ extension Error {
     private let now: @Sendable () -> Date
     private let catalogAccess: @MainActor @Sendable () async -> Bool
     private var snapshot = CatalogSnapshot()
+    /// The pages of the catalog on screen: the first load shows them before they are all there.
+    private var catalogShown: [CatalogBook] = []
     private var restored = false
     private var stateURL: URL { directory.appending(path: "catalog-imports.json") }
 
@@ -175,7 +179,24 @@ extension Error {
         if changed.0 || changed.1 { await cache.save(snapshot) }
     }
     private func display(catalog: [CatalogBook]? = nil) {
-        books = snapshot.ready.map(CatalogBook.ready) + (catalog ?? snapshot.catalog)
+        books = Self.merged(ready: snapshot.ready, catalog: catalog ?? snapshot.catalog)
+        catalogShown = catalog ?? snapshot.catalog
+    }
+    /// The free books first. The open catalog has them too, under other ids: one book is not offered both free and with Premium.
+    static func merged(ready: [LibraryBook], catalog: [CatalogBook]) -> [CatalogBook] {
+        let sources = Set(ready.compactMap { $0.metadata.credits?.url })
+        let twins = Dictionary(catalog.filter { sources.contains($0.sourceURL) }.map { ($0.sourceURL, $0) }, uniquingKeysWith: { first, _ in first })
+        return ready.map { book in .ready(book, twin: book.metadata.credits.flatMap { twins[$0.url] }) }
+            + catalog.filter { !sources.contains($0.sourceURL) }
+    }
+    /// Whether the book waits for Premium: every book of the catalog except the free ones, for a guest and for an account without it.
+    func needsPremium(_ book: CatalogBook) -> Bool {
+        guard book.prepared == nil else { return false }
+        return !hasCatalogAccess || (PremiumModel.shared.allowance?.premium ?? CatalogBookLock.shared.knownPremium) == false
+    }
+    /// Books are marked "Free" or "Premium" only for a person to whom the difference matters.
+    var marksAccess: Bool {
+        !hasCatalogAccess || (PremiumModel.shared.allowance?.premium ?? CatalogBookLock.shared.knownPremium) == false
     }
     private func refreshCatalog(force: Bool, at date: Date) async -> Bool {
         guard force || !CatalogSnapshot.isFresh(snapshot.catalogDate, at: date) else { return false }
@@ -204,7 +225,7 @@ extension Error {
             try Task.checkCancellation()
             snapshot.ready = ready; snapshot.readyDate = date
             // Preserve already visible first-load pages while the catalog is still arriving.
-            books = ready.map(CatalogBook.ready) + books.filter { $0.prepared == nil }
+            display(catalog: catalogShown)
             return true
         } catch where error.isCancellation { return false }
         catch { if !Task.isCancelled { legacyError = error.interfaceText }; return false }
@@ -217,8 +238,9 @@ extension Error {
     }
     /// Opens the page of a catalog book from outside the catalog. A caller that has only the id gets the book loaded.
     func open(_ id: String, known: CatalogBook? = nil) async throws {
-        if let book = known ?? books.first(where: { $0.id == id }) { bookToOpen = book }
-        else { bookToOpen = try await service.catalogDetail(id) }
+        let book = if let book = known ?? books.first(where: { $0.id == id }) { book } else { try await service.catalogDetail(id) }
+        // A free book is opened as the free one.
+        bookToOpen = books.first { $0.prepared?.metadata.credits?.url == book.sourceURL } ?? book
     }
     func start(_ book: CatalogBook) async {
         guard downloads[book.id] == nil else { return }
@@ -228,12 +250,12 @@ extension Error {
             pending[book.id] = .init(book: book, job: job)
             try save()
             automatic.insert(book.id)
-            // The download goes on without this page, and the library must not show the new book as closed.
-            Task { await CatalogBookLock.shared.placeTaken() }
         } catch where error.isCancellation {
-        } catch let limit as LibraryLimit { self.limit = limit
+        } catch let limit as LibraryLimit { self.limit = Self.explained(limit)
         } catch { self.error = error.interfaceText }
     }
+    /// The service gives one code for everything that needs Premium.
+    private static func explained(_ limit: LibraryLimit) -> LibraryLimit { limit == .premiumRequired ? .catalogBook : limit }
     func suspendAutomaticDownloads() { automatic.removeAll() }
     func poll(context: ModelContext) async {
         #if DEBUG
@@ -267,7 +289,7 @@ extension Error {
             let item = try await withTaskCancellationHandler { try await transfer.value } onCancel: { transfer.cancel() }
             return item.flatMap { context.model(for: $0) as? LearningItem }
         } catch where error.isCancellation { return nil }
-        catch let limit as LibraryLimit { self.limit = limit; return nil }
+        catch let limit as LibraryLimit { self.limit = Self.explained(limit); return nil }
         catch {
             downloadErrors[id] = error.interfaceText
             // Nobody has the page of this book open.
@@ -299,8 +321,15 @@ enum CatalogImporter {
         let preview = try await importer.previewArchive(archive)
         var staged: BookImportService.Prepared?
         do {
+            let names = CatalogChapterNames.short(preview.tracks.map(\.title), title: book.title, author: book.author)
+            let tracks = zip(preview.tracks, names).map { track, name in var track = track; track.title = name; return track }
+            // The free packages carry no cover of their own.
+            var cover: Data?
+            if preview.coverFilename == nil, let url = book.coverURL {
+                cover = await CatalogCoverLoader.shared.data(url).flatMap { try? BookCoverService.jpeg($0) }
+            }
             let prepared = try await importer.prepare(preview, title: book.title, sourceLanguage: book.language,
-                orderedTracks: preview.tracks, transcriptPath: preview.selectedTranscript, externalTranscript: nil)
+                orderedTracks: tracks, transcriptPath: preview.selectedTranscript, externalTranscript: nil, coverData: cover)
             _ = try await importer.vocabularyPreview(prepared)
             try Task.checkCancellation()
             try await importer.movePreparedToLibrary(prepared); staged = prepared

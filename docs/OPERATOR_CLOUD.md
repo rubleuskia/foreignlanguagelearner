@@ -27,7 +27,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 
 | Role | Who | Routes |
 | --- | --- | --- |
-| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; feedback (`/v1/feedback`); the catalog and its imports, and alignment of own files, within the free book places (below) |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; feedback (`/v1/feedback`); the catalog; its imports and alignment of own files need Premium (below) |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
 Without a sign-in only the free books ([BOOK_LIBRARY.md](BOOK_LIBRARY.md)), the metadata of the prepared catalog books ([CATALOG.md](CATALOG.md))
@@ -45,19 +45,15 @@ month answers `429 MONTHLY_LIMIT_REACHED`. When Premium ends, what is left of th
 have their own ceiling, `premiumDailyLimit` (default 25,000, enough for 150 people who use their month evenly) per UTC day, so free users cannot use it up. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
-**Free books and Premium.** A `user` may add `freeCatalogBooks` catalog books and `freePersonalBooks` own books
-(CDK context, default 3 and 3; Lambda env `FREE_CATALOG_BOOKS`, `FREE_PERSONAL_BOOKS`) for life. A place is taken by
-`POST /v1/catalog/books/{id}/import` and by `POST /v1/library/personal-books` (`{"id": "<client UUID>"}`, repeated
-unchanged on a retry). The account table keeps the book ids that took a place in `books:{catalog|personal}:{trial key}`,
-without a TTL: the same id never costs twice, and deleting a book in the app or recreating the account gives nothing back.
-A catalog book takes a place only when its result is ready; otherwise the answer is `409 BOOK_NOT_PREPARED`. Without a place the answer is `403 CATALOG_BOOK_LIMIT` or
-`403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`) lifts both
-limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, free_catalog_books, personal_books, model_requests, purchases, google_purchases}`
-(`free_catalog_books` lists the catalog ids the person keeps [when Premium ends](PURCHASES.md#when-premium-ends): those that hold a free place and the books free for everyone),
+**Free books and Premium.** Three books chosen on the server are [free for everyone](BOOK_LIBRARY.md), also without an account. Everything else
+needs an active Premium entitlement (`entitlement:{trial key}`): `POST /v1/catalog/books/{id}/import`, the download of its result and
+`POST /v1/book-alignments` answer `403 PREMIUM_REQUIRED` without it. No free places are counted. A catalog book is given only when its result is
+ready; otherwise the answer is `409 BOOK_NOT_PREPARED`. `GET /v1/me` returns `library: {premium, premium_expires_at, free_catalog_books, model_requests, purchases, google_purchases}`
+(`free_catalog_books` lists the catalog ids the person keeps [when Premium ends](PURCHASES.md#when-premium-ends): the books free for everyone),
 absent for operators; `purchases` is absent until the App Store is configured, `google_purchases` until Google Play is. Purchases write the entitlement through
 `POST /v1/purchases/apple` and `/google`, and the public `/apple/notifications` and `/google/notifications` under the same path: see [purchases](PURCHASES.md). A `user` cannot refresh the catalog,
-start cloud alignment of catalog books, see unprepared ones or other people's jobs. For books imported on the device the own-book limit is
-enforced by the app asking first, since they never reach the server; the catalog limit and the limits on
+start cloud alignment of catalog books, see unprepared ones or other people's jobs. Own books imported on the device never reach the server, so there
+only the app enforces Premium, by the last answer of `GET /v1/me`; the catalog and the limits on
 [aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits), which needs Premium, are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
 `alignmentDailyLimit`, default 10; Lambda env `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`). Every account, with Premium too, may be given
 `downloadDailyGigabytes` (CDK context, default 5, 1..1000; Lambda env `DOWNLOAD_DAILY_GIGABYTES`) of book archives per UTC day; then the answer is

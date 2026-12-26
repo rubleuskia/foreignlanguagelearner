@@ -118,7 +118,6 @@
 "Tap Play in the video to continue from your saved position." = "Tap Play in the video to continue from your saved position.";
 
 "Catalog" = "Catalog";
-"Ready to download" = "Ready to download";
 "Novels" = "Novels";
 "Crime" = "Crime";
 "Adventure" = "Adventure";
@@ -221,7 +220,7 @@
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "This account's data stays on this device and returns when you sign in again. The app will show guest data.";
 "Delete account" = "Delete account";
 "Delete account?" = "Delete account?";
-"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew.";
+"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free requests do not renew." = "Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free requests do not renew.";
 "The account was not deleted. Please try again." = "The account was not deleted. Please try again.";
 "Move guest data to this account?" = "Move guest data to this account?";
 "Move to account" = "Move to account";
@@ -322,14 +321,8 @@
 "Selected: %@" = "Selected: %@";
 "You have used today's questions. More tomorrow." = "You have used today's questions. More tomorrow.";
 "Shorten the question." = "Shorten the question.";
-"Sign in to add books. Free books are counted per account." = "Sign in to add books. Free books are counted per account.";
-"You have added all your free catalog books. Deleting a book does not free a place." = "You have added all your free catalog books. Deleting a book does not free a place.";
-"You have added all your free own books. Deleting a book does not free a place." = "You have added all your free own books. Deleting a book does not free a place.";
 "Premium is active" = "Premium is active";
-"Catalog books" = "Catalog books";
-"Own books" = "Own books";
 "%d of %d" = "%d of %d";
-"3 catalog books and 3 own books, for all time. Books you delete still count." = "3 catalog books and 3 own books, for all time. Books you delete still count.";
 "The reader, dictionary, practice and on-device translation have no limits." = "The reader, dictionary, practice and on-device translation have no limits.";
 "Free" = "Free";
 "Premium is not on sale yet." = "Premium is not on sale yet.";
@@ -348,7 +341,6 @@
 "The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings." = "The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings.";
 "%@ a year" = "%@ a year";
 "%@ a month" = "%@ a month";
-"Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Sign in to your account in Settings to open the whole catalog: 3 books are free.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "This book is not ready yet. Refresh the catalog and choose another one.";
 "Audio and text" = "Audio and text";
 "Part length: %d min" = "Part length: %d min";
@@ -362,7 +354,6 @@
 "Synchronizing your own audio and text is part of Premium." = "Synchronizing your own audio and text is part of Premium.";
 "This catalog book was added with Premium. Renew Premium to keep reading." = "This catalog book was added with Premium. Renew Premium to keep reading.";
 "Connect to the internet to check your Premium." = "Connect to the internet to check your Premium.";
-"Keep this book for free" = "Keep this book for free";
 "Needs Premium" = "Needs Premium";
 "Your reading progress and words are kept." = "Your reading progress and words are kept.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "This book is longer than the synchronization hours left this month. New hours start on the 1st.";
@@ -606,11 +597,14 @@
 "Sign in to ask about sentences" = "Sign in to ask about sentences";
 "Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free." = "Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free.";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings.";
-"Free catalog books left: %d of %d" = "Free catalog books left: %d of %d";
 "Every book here comes with audio and synchronized text, and needs no account." = "Every book here comes with audio and synchronized text, and needs no account.";
 "The whole catalog" = "The whole catalog";
-"Sign in to add any 3 of these books for free." = "Sign in to add any 3 of these books for free.";
-"Sign in and read for free" = "Sign in and read for free";
-"An account may add any 3 books of the catalog for free." = "An account may add any 3 books of the catalog for free.";
-"Read without limits with Premium" = "Read without limits with Premium";
 "The catalog is temporarily unavailable. Please try again later." = "The catalog is temporarily unavailable. Please try again later.";
+"This book is part of Premium. The books marked “Free” are open to everyone." = "This book is part of Premium. The books marked “Free” are open to everyone.";
+"Adding your own books is part of Premium." = "Adding your own books is part of Premium.";
+"The whole catalog and your own books" = "The whole catalog and your own books";
+"The other books of the catalog open with Premium." = "The other books of the catalog open with Premium.";
+"The books of the catalog marked “Free”." = "The books of the catalog marked “Free”.";
+"To see a quick translation here, download the languages to this device." = "To see a quick translation here, download the languages to this device.";
+"Download languages" = "Download languages";
+"There is no quick translation for this. Explain translates it with its context." = "There is no quick translation for this. Explain translates it with its context.";

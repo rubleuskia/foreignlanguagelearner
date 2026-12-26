@@ -1,7 +1,8 @@
 ---
 title: "A guest sees the whole catalog, and Premium is offered after the free books, not before"
 date: 2026-12-25
-status: accepted
+status: superseded
+superseded_by: 2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md
 ---
 
 # A guest sees the whole catalog, and Premium is offered after the free books, not before

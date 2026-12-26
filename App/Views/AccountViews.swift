@@ -16,6 +16,8 @@ struct AccountSection: View {
                 LabeledContent(AppLanguage.text("Account"), value: AppLanguage.text("Guest"))
                     .accessibilityIdentifier("account.guest")
                 SignInButtons(signIn: signIn(with:)).padding(.vertical, 4)
+                    // The line under a row of buttons was a stray piece at its edge.
+                    .listRowSeparator(.hidden)
             } else {
                 LabeledContent(AppLanguage.text("Account"), value: account.profile.email ?? account.profile.name ?? account.profile.provider?.title ?? "")
                     .accessibilityIdentifier("account.signed-in")
@@ -48,7 +50,7 @@ struct AccountSection: View {
                             Button(AppLanguage.text("Manage subscription")) { managesSubscription = true }
                                 .accessibilityIdentifier("account.delete.subscription")
                         } message: {
-                            Text(AppLanguage.text("Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew."))
+                            Text(AppLanguage.text("Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free requests do not renew."))
                         }
                 }
             }

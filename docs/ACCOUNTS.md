@@ -112,7 +112,7 @@ The link between the app and a person's Apple Account stays: Cognito keeps no Ap
 
 What stays, and why:
 
-- the used free requests and book places and the Premium limits, under the trial key (a hash of the Google identity): otherwise deleting and
+- the used free requests and the Premium limits, under the trial key (a hash of the Google identity): otherwise deleting and
   recreating the account would give a new free trial;
 - the Premium periods and the owner of each subscription, under the same key: the store goes on charging, and signing in again returns
   Premium. The app cannot cancel a store subscription, and the confirmation says so;

@@ -106,10 +106,9 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   [the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md).
 - [ ] **As a guest, download each of the three free books in the app, and listen to *Katarynka* against its text.** Why: only the API was checked after the
   publication, and the package is marked `review-required`: nobody has confirmed its synchronization by ear.
-- [ ] **Give the three free books real covers** (*Alicja*, *Katarynka*, *Robinson Crusoe*), in the catalog and in the library, on iOS and Android. Check the
-  rights to each picture first: the licence of the text and the recording may not cover it. Why: they are the first books a guest sees, and they show the
-  generic pictures of the app (`coverName` in `BookLibraryMetadata.json`), two of them the same, while the rest of the catalog has the covers of Wolne
-  Lektury. See [BOOK_LIBRARY.md](BOOK_LIBRARY.md).
+- [ ] **Look at the covers of the three free books on a device** (*Alicja*, *Katarynka*, *Robinson Crusoe*), in the catalog and in the library after
+  adding them, on iOS and Android. They come from the catalog of Wolne Lektury, whose metadata declares the three pictures public domain. Why: they are
+  the first books a guest sees.
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
@@ -234,7 +233,7 @@ See [purchases](PURCHASES.md).
   `library.free_catalog_books` in `GET /v1/me`; against an older backend the answer does not decode.
 - [ ] **Try the end of Premium on real devices with a Sandbox subscription:** add catalog books with Premium, let it expire, and check on
   iOS and Android that those books show a lock and do not open (also from the lock screen controls and after a restart in airplane
-  mode), that the three free books open, that "Keep this book for free" works while places are left, and that a renewal opens everything
+  mode), that the three free books open, and that a renewal opens everything
   without a download. Then stay offline for more than 7 days past the paid date (or move the device clock forward and back) and check that
   the app asks for a connection. Why: the lock is tested with stand-ins only, and it is what keeps a one-month subscriber from keeping the catalog.
 - [ ] **Decide the prices for the EU countries.** Why: store prices there include VAT (23% in Poland), so $5.99 on the shelf leaves $4.14
@@ -376,9 +375,11 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   and decide on a spend limit (a limit pauses the project when reached). The plan does not raise service quotas by
   itself: the Fargate vCPU quota is requested separately (see the item on 4 alignment workers).
 
-- [ ] **Deploy the backend before an app build with book limits.** The app asks `POST /v1/library/personal-books` before
-  every own import and opens the catalog to ordinary accounts; against the backend without these routes no account can
-  import a book. Deploy `OperatorStack` and `OperatorAlignment` first. See [free books](OPERATOR_CLOUD.md#what-is-included).
+- [ ] **Deploy the backend together with the app build where only three books are free, then refresh the catalog.** `OperatorStack` and
+  `OperatorAlignment` no longer return `catalog_books` and `personal_books` in `GET /v1/me` and have no `POST /v1/library/personal-books`, so test
+  builds made before 2026-12-26 cannot read the answer: replace them on every device. Until the deploy an account without Premium can still take
+  any three catalog books through the API. The refresh (`POST /v1/catalog/refresh`, or the Monday schedule) moves 193 short texts off the shelf
+  of novels. See [free books and Premium](OPERATOR_CLOUD.md#what-is-included).
 - [ ] **Size the API limits again before a wider audience.** Production allows 20 requests per second (burst 40) and 20 at once since
   `v0.0.1-backend.538` (2026-12-25), with alarms at 80% of each ([capacity](OPERATOR_CLOUD.md#capacity)). The numbers are an estimate for 100 daily
   users, not a measurement: compare them with the real traffic of the first users, then raise the limits or serve the catalog from a cache, and measure

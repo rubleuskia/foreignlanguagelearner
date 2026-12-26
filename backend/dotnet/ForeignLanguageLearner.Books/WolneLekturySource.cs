@@ -174,7 +174,8 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         var genres = Names(detail.Genres);
         var lower = genres.Select(genre => genre.ToLowerInvariant()).ToArray();
         var shelves = Genres.Where(group => lower.Any(genre => group.Exact.Contains(genre, StringComparer.Ordinal) ||
-            group.Fragments.Any(fragment => genre.Contains(fragment, StringComparison.Ordinal)))).Select(group => group.Shelf).ToArray();
+            // From the start of a word: "przypowieść", a parable, is not a "powieść".
+            group.Fragments.Any(fragment => genre.Split(' ').Any(word => word.StartsWith(fragment, StringComparison.Ordinal))))).Select(group => group.Shelf).ToArray();
         var source = new CatalogSource
         {
             Slug = slug, Text = text, TextFormat = string.IsNullOrEmpty(txt) ? "epub" : "txt", Tracks = tracks, Validators = validators ?? [],

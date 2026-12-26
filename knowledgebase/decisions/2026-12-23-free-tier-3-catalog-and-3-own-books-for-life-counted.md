@@ -1,7 +1,8 @@
 ---
 title: "Free tier: 3 catalog and 3 own books for life, counted by the server"
 date: 2026-12-23
-status: accepted
+status: superseded
+superseded_by: 2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md
 ---
 
 # Free tier: 3 catalog and 3 own books for life, counted by the server

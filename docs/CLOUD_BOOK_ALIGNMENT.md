@@ -34,9 +34,8 @@ ranges, so a large book on a slow connection starts again after every break. Sta
 | Premium | `alignmentDailyLimit` (10) new requests per UTC day | `429 ALIGNMENT_DAILY_LIMIT` |
 | every account | `downloadDailyGigabytes` (5) GB of results and catalog books per UTC day | `429 DOWNLOAD_LIMIT_REACHED` at `…/result` |
 
-The operator has no limits. An account without Premium is refused when the draft is created, before anything is uploaded. Aligning
-takes none of the free own-book places; the job returns the request's idempotency key as `personal_book_id`, and the app repeats it when
-it imports the result, which is free with Premium and takes a place without it.
+The operator has no limits. An account without Premium is refused when the draft is created, before anything is uploaded. The job
+returns the request's idempotency key as `personal_book_id`; the app imports such a result without asking for Premium again.
 
 **Hours are strict.** Audio length is known only after the worker decodes the files, so a job is queued with the seconds left in the
 person's month (`audio_seconds_limit`), and the worker fails a longer book with `ALIGNMENT_HOURS_LIMIT` right after decoding, before

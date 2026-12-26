@@ -28,10 +28,14 @@ part is repeated, and on iOS send it through a background `URLSession`: the uplo
 leaves the app. Also show the Premium hours left before files are chosen, and estimate the length of the chosen audio on the device as
 a warning, not as the limit: the server still measures.
 
-**Import of a synchronized book after Premium has ended (deferred 2026-12-25).** The import of a result asks for an own-book place under the
-job's `personal_book_id`. With Premium it takes none; if Premium ends between the alignment and the import and the three free places are
-used, the import is refused, although the alignment was paid for. The place is taken by the operator Lambda, which does not read the
-alignment jobs; decide whether a finished alignment should admit its import without a place.
+**The list of synchronizations after Premium has ended (deferred 2026-12-26).** A finished synchronization is imported without Premium, but
+"Audio and text" opens the Premium page for a person known to have none unless the app already knows of a job. Someone who starts the app
+anew after Premium ended therefore does not reach a result they paid for. Load the jobs before the decision.
+
+**Paragraphs in synchronized books (deferred 2026-12-26).** The text of a synchronized book is one block: the title page runs into the first
+sentence and there are no paragraphs (seen in *Katarynka*). `EpubReadingText` joins the sections with a space, and the package stores the text
+without line breaks. Keep the paragraph boundaries of the EPUB in the package and show them in both readers, then rebuild the packages of
+about 1,550 books. Playback and saved places depend on offsets in this text, so the format needs a version.
 
 **Count transferred bytes, not signed addresses (deferred 2026-12-25).** The daily download budget counts what `…/result` signs. An address
 can be fetched again for 15 minutes, and the three free books of a guest are not counted. Serving books through CloudFront with signed

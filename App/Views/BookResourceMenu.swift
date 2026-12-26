@@ -11,6 +11,9 @@ struct BookResourceMenu: View {
     @AppStorage("reader.highlight-new-words") private var highlightsNewWords = true
     @AppStorage("reader.text-layout") private var textLayout = ReaderTextLayout.pages.rawValue
     @State private var action: BookResourceAction?
+    /// Own files come with Premium; what they were wanted for opens after a purchase.
+    @State private var limit: LibraryLimit?
+    @State private var wanted: BookResourceAction?
     @State private var showingFiles = false
     /// Presents the update wizard in place of this menu's own sheet. A `List` row re-identifies the sheet
     /// content it presents on every presentation change (the sheet's own appearance, a confirmation dialog),
@@ -72,12 +75,16 @@ struct BookResourceMenu: View {
         .sheet(item: $action) {
             BookImportView(item: item, action: $0).environment(\.openImportedBook) { _ in action = nil; openReader() }
         }
+        .premiumOfferSheet($limit) { action = wanted }
         .sheet(isPresented: $showingFiles) { BookFilesView(item: item) }
     }
 
     private func open(_ value: BookResourceAction) {
         beforeUpdate()
-        if let present { present(value) } else { action = value }
+        if let present { present(value); return }
+        Task {
+            if let stop = await PersonalBookGate.live.knownObstacle() { wanted = value; limit = stop } else { action = value }
+        }
     }
 }
 

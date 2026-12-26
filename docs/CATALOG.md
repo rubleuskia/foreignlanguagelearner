@@ -4,7 +4,7 @@ Status: implementation on `codex/wolnelektury-catalog`; no AWS deployment, metad
 
 ## API and storage
 
-Two routes need no sign-in, so a guest sees what the catalog has. They return the metadata of the books any account may take (the ones with a
+Two routes need no sign-in, so a guest sees what the catalog has. They return the metadata of the books an account with Premium may take (the ones with a
 finished result); an unprepared or unknown book answers `404`. There is no import or download without an account:
 
 - `GET /v1/catalog/public-books`: a page like `GET /v1/catalog/books` for an ordinary account.
@@ -13,8 +13,8 @@ finished result); an unprepared or unknown book answers `404`. There is no impor
 They share the request rate of [the operator API](OPERATOR_CLOUD.md#capacity). Cloud Control refuses to deploy any other route without the JWT
 authorizer (`ControlDeployment.PublicRoutes`).
 
-Every signed-in account may use the other catalog routes; a refresh needs the operator role, and an import takes one of the
-account's free places or Premium ([free books and Premium](OPERATOR_CLOUD.md#what-is-included)):
+Every signed-in account may use the other catalog routes; a refresh needs the operator role, and an import needs
+Premium ([free books and Premium](OPERATOR_CLOUD.md#what-is-included)):
 
 - `GET /v1/catalog/books`: paginated public metadata, opaque generation/id cursor.
 - `GET /v1/catalog/books/{id}`: metadata and original chapter names.
@@ -249,3 +249,16 @@ passed all 132 backend tests against local DynamoDB without skips.
 No live deployment, real-model timing acceptance or catalog import acceptance is claimed.
 
 Deferred before release: measured large-book limits and paid entitlement/charging policy, mobile-download policy, source update UX, cache cleanup and full localization/accessibility/production acceptance. See `FUTURE_IMPROVEMENTS.md`.
+
+## What the apps show
+
+- **Marks.** A cover carries "Free" (the three free books) or "Premium" with a lock (all others); a person with Premium and an operator see no
+  marks. "Add to library" on a Premium book opens the Premium page for a guest and for an account without Premium.
+- **One entry for a free book.** The free books come from the built-in library under other ids than their entries in the catalog. The apps
+  match them by the source page, show the free one, and give it the cover, the length and the genres of the catalog entry.
+- **Chapter names.** Wolne Lektury names a track "01. Author, Title, Chapter". The apps drop the number, the author and the title, and number
+  the list themselves. The names are shortened when a book is added; books added earlier keep the long ones.
+- **Covers** are fetched from wolnelektury.pl by a loader that repeats a failed or cancelled request and keeps the picture on the device, because
+  the site forbids HTTP caching. A cover is shown whole.
+- **Shelves** come from the genres of the source when the catalog is refreshed. A genre belongs to a shelf when one of its words *starts* with
+  the fragment of the shelf: "przypowieść" (a parable) is not a "powieść" (a novel).

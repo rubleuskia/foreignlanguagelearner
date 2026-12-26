@@ -8,8 +8,8 @@ the App Store, Android through Google Play. Premium belongs to the app account, 
 
 | | Free | Premium |
 | --- | --- | --- |
-| Catalog books | 3 for life | no limit |
-| Own books | 3 for life | no limit |
+| Catalog books | the 3 books marked "Free" | the whole catalog |
+| Own books, new files for a book | not included | no limit |
 | Synchronizing own audio and text | not included | 20 hours of audio a calendar month (UTC) |
 | Cloud translations and explanations | 100 requests for life | 5000 a calendar month (UTC) |
 | Downloads of books | 5 GB a day | 5 GB a day |
@@ -20,10 +20,10 @@ What each of these costs and how the prices hold against it is in [the economics
 
 | | After Premium |
 | --- | --- |
-| Catalog books that hold a free place, books free for everyone | stay open |
+| The 3 free books | stay open |
 | Other catalog books on the device | closed with a lock; files, reading position and saved words stay; open again after a renewal |
 | Own books, also those synchronized with Premium | stay open |
-| Adding and downloading catalog books | within the free places left: `403 CATALOG_BOOK_LIMIT` |
+| Adding and downloading catalog books, adding own books | `403 PREMIUM_REQUIRED`; the apps open the Premium page |
 | Synchronizing own files | `403 PREMIUM_REQUIRED`; a job already queued finishes, and its result can be downloaded |
 | Cloud translations and explanations | what is left of the 100 free requests |
 
@@ -31,8 +31,7 @@ The backend decides: `GET /v1/me` returns `library: {premium, premium_expires_at
 per profile. A catalog book (`builtinLibraryID`) not in `free_catalog_books` opens only while `premium` was true at the last answer and
 no more than 7 days have passed since `premium_expires_at`; the apps refresh the answer when they come to the foreground and before they
 refuse a book. After the 7 days without a connection the app asks for one. The apps keep the latest time they have seen, so a clock
-set back changes nothing. A closed book offers Premium and, while free places are left, "Keep this book for free"
-(`POST /v1/catalog/books/{id}/import`). Why: [the decision](../knowledgebase/decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md).
+set back changes nothing. A closed book offers Premium. Why: [the decision](../knowledgebase/decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md).
 
 The lock is enforced by the apps; the files are in private storage and not encrypted. The audio of phrases saved from a closed book still
 plays in the dictionary and in practice; its boundaries cannot leave the automatic clip by more than 10 seconds
@@ -51,9 +50,10 @@ When the free model requests are used up (`403 TRIAL_EXHAUSTED`), "Get Premium" 
 question, the explanation of a word, and in practice and on the page of a phrase. The first such failure after the app starts opens the Premium page by itself
 (on iOS not on the page of a phrase, whose failure is an alert); if Premium is active when the page closes, the request is sent again. Saving a phrase never opens it.
 
-Both apps stop a learner without a place before choosing files and ask the backend for one before an own book is added. Replacing files of a
-book, the built-in book and restoring a backup take no place. Synchronizing own audio and text takes no place either, but needs Premium: the apps
-lead a learner without it to the Premium page before files are chosen.
+Adding an own book, synchronizing own audio and text, and new files for a book need Premium. A guest and an account known to have no Premium
+get the Premium page at once, in place of the import; after a purchase the import that was asked for opens. Before the files enter the library
+the app asks `GET /v1/me` again; without a connection the last known Premium is enough. The built-in books, YouTube, restoring a backup and the
+result of a synchronization that was already made are free of this check.
 
 ## App Store flow
 

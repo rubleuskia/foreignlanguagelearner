@@ -148,6 +148,8 @@ private struct ReaderSelectionDock: View {
     let makePreview: (ReaderTextSelection) -> SelectionTranslationPreview?
     @State private var preview: SelectionTranslationPreview?
     @State private var quickTranslation: String?
+    /// Why there is no translation on the card.
+    @State private var missing: MissingTranslation?
     @State private var inDictionary = false
     @State private var textHeight: CGFloat?
     @State private var audio: PhraseAudioSource?
@@ -157,8 +159,12 @@ private struct ReaderSelectionDock: View {
     /// As in the player it covers: any larger, five actions would take the page away from the text.
     private static let largestControl = DynamicTypeSize.accessibility1
 
+    /// An iPad is read from farther away: larger text in the middle of the card.
+    private let pad = UIDevice.current.userInterfaceIdiom == .pad
+    private enum MissingTranslation { case languages, unavailable }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: pad ? 16 : 8) {
             if lowScreen {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 8) {
@@ -174,9 +180,9 @@ private struct ReaderSelectionDock: View {
             EqualColumns(spacing: 8) { actions }
                 .dynamicTypeSize(...(lowScreen ? .xLarge : Self.largestControl))
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
+        .padding(.horizontal, pad ? 24 : 14)
+        .padding(.top, pad ? 16 : 8)
+        .padding(.bottom, pad ? 20 : 12)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
         .overlay(RoundedRectangle(cornerRadius: NativeDesign.cornerRadius).stroke(Theme.divider))
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
@@ -185,8 +191,9 @@ private struct ReaderSelectionDock: View {
         .task(id: selection) { await prepare() }
         .translationTask(onDevice.configuration, action: onDevice.perform(session:))
         .onChange(of: onDevice.result) { _, value in
-            if let value, onDevice.text == selection.text, !inDictionary { quickTranslation = value }
+            if let value, onDevice.text == selection.text, !inDictionary { quickTranslation = value; missing = nil }
         }
+        .onChange(of: onDevice.failed) { _, failed in if failed, onDevice.text == selection.text { missing = .unavailable } }
         .onDisappear { stopAudio() }
     }
 
@@ -195,10 +202,14 @@ private struct ReaderSelectionDock: View {
     private var lowScreen: Bool { verticalSizeClass == .compact && dynamicTypeSize.isAccessibilitySize }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 8) {
-                texts.frame(maxWidth: .infinity, alignment: .leading)
-                closeButton
+        VStack(alignment: .leading, spacing: pad ? 16 : 8) {
+            if pad {
+                texts.padding(.horizontal, 52).overlay(alignment: .topTrailing) { closeButton }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    texts.frame(maxWidth: .infinity, alignment: .leading)
+                    closeButton
+                }
             }
             addButton
         }
@@ -208,34 +219,49 @@ private struct ReaderSelectionDock: View {
     private var texts: some View {
         ScrollView {
             textLines
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(pad ? .center : .leading)
+                .frame(maxWidth: .infinity, alignment: pad ? .center : .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { textHeight = $0 }
         }
-        .frame(height: textHeight.map { min($0, verticalSizeClass == .compact ? 96 : 220) })
+        .frame(height: textHeight.map { min($0, verticalSizeClass == .compact ? 96 : pad ? 360 : 220) })
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicatorsFlash(onAppear: true)
     }
 
     private var textLines: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: pad ? .center : .leading, spacing: pad ? 10 : 4) {
             Text(selection.text)
-                .font(.headline)
+                .font(pad ? Theme.serif(.title) : .headline)
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityIdentifier("reader.selection.text")
             if let quickTranslation {
                 Text(quickTranslation)
-                    .font(.title3)
+                    .font(pad ? .title2 : .title3)
                     .foregroundStyle(Theme.readingText)
                     .accessibilityIdentifier("reader.selection.translation")
+            } else if let missing {
+                Text(AppLanguage.text(missing == .languages
+                    ? "To see a quick translation here, download the languages to this device."
+                    : "There is no quick translation for this. Explain translates it with its context."))
+                    .font(pad ? .body : .caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .dynamicTypeSize(...Self.largestControl)
+                    .accessibilityIdentifier("reader.selection.no-translation")
+                if missing == .languages {
+                    Button("Download languages", systemImage: "arrow.down.circle", action: downloadLanguages)
+                        .font(pad ? .body : .subheadline).frame(minHeight: 44)
+                        .dynamicTypeSize(...Self.largestControl)
+                        .accessibilityIdentifier("reader.selection.download-languages")
+                }
             } else {
                 Text("Tap a neighbouring word or drag a handle to extend.")
-                    .font(.caption)
+                    .font(pad ? .body : .caption)
                     .foregroundStyle(Theme.textSecondary)
                     .dynamicTypeSize(...Self.largestControl)
             }
             if let sentence = selection.sentence?.translation, sentence != quickTranslation {
                 Text(sentence)
-                    .font(.callout)
+                    .font(pad ? .title3 : .callout)
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("reader.selection.sentence-translation")
             }
@@ -262,9 +288,9 @@ private struct ReaderSelectionDock: View {
         Button(action: add) {
             Label(AppLanguage.text(inDictionary ? "In Dictionary" : "Add to Dictionary"),
                   systemImage: inDictionary ? "checkmark.circle.fill" : "text.badge.plus")
-                .font(.body.weight(.semibold))
+                .font(pad ? .title3.weight(.semibold) : .body.weight(.semibold))
                 .foregroundStyle(Theme.onAccent)
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .frame(maxWidth: .infinity, minHeight: pad ? 44 : 36)
                 .dynamicTypeSize(...Self.largestControl)
         }
         .buttonStyle(.borderedProminent)
@@ -319,6 +345,7 @@ private struct ReaderSelectionDock: View {
         let next = makePreview(selection)
         preview = next
         quickTranslation = nil
+        missing = nil
         inDictionary = false
         audio = nil
         guard let next else { return }
@@ -341,9 +368,19 @@ private struct ReaderSelectionDock: View {
         guard !Task.isCancelled else { return }
         let source = Locale.Language(identifier: next.sourceLanguageCode)
         let target = Locale.Language(identifier: next.targetLanguageCode)
-        guard await LanguageAvailability().status(from: source, to: target) == .installed,
-              !Task.isCancelled else { return }
-        onDevice.request(selection.text, source: next.sourceLanguageCode, target: next.targetLanguageCode)
+        let status = await LanguageAvailability().status(from: source, to: target)
+        guard !Task.isCancelled else { return }
+        switch status {
+        case .installed: onDevice.request(selection.text, source: next.sourceLanguageCode, target: next.targetLanguageCode)
+        case .supported: missing = .languages
+        default: missing = .unavailable
+        }
+    }
+
+    /// iOS asks about the download when a translation needs languages that are not there.
+    private func downloadLanguages() {
+        guard let preview else { return }
+        onDevice.request(selection.text, source: preview.sourceLanguageCode, target: preview.targetLanguageCode, asked: true)
     }
 
     private func add() {
@@ -422,12 +459,15 @@ private struct SelectionActionStyle: ButtonStyle {
 private struct SelectionActionLabel: LabelStyle {
     /// A phone on its side is low and wide.
     let beside: Bool
+    private let pad = UIDevice.current.userInterfaceIdiom == .pad
+
+    init(beside: Bool) { self.beside = beside }
 
     func makeBody(configuration: Configuration) -> some View {
         let layout = beside ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 4))
         layout {
-            configuration.icon.font(.body.weight(.medium)).frame(minHeight: 22)
-            configuration.title.font(.caption.weight(.medium)).lineLimit(1)
+            configuration.icon.font(pad ? .title3.weight(.medium) : .body.weight(.medium)).frame(minHeight: 22)
+            configuration.title.font(pad ? .body.weight(.medium) : .caption.weight(.medium)).lineLimit(1)
         }
     }
 }
@@ -471,23 +511,34 @@ struct EqualColumns: Layout {
 }
 
 /// Apple Translation for the dock, used only when the language pair is
-/// already installed, so selecting never triggers a download prompt.
+/// already installed or the learner asked to download it, so selecting never triggers the prompt.
 @MainActor @Observable private final class OnDeviceQuickTranslation {
     private(set) var configuration: TranslationSession.Configuration?
     private(set) var text = ""
     private(set) var result: String?
+    /// The languages are there and the phrase was not translated.
+    private(set) var failed = false
+    private var asked = false
 
-    func request(_ text: String, source: String, target: String) {
+    func request(_ text: String, source: String, target: String, asked: Bool = false) {
         self.text = text
+        self.asked = asked
         result = nil
+        failed = false
         configuration = TranslationConfiguration.next(previous: configuration, source: source, target: target)
     }
 
     nonisolated func perform(session: TranslationSession) async {
         let text = await self.text
-        guard !text.isEmpty, let response = try? await session.translate(text) else { return }
+        guard !text.isEmpty else { return }
+        guard let response = try? await session.translate(text) else { await fail(text); return }
         let value = response.targetText.trimmingCharacters(in: .whitespacesAndNewlines)
         await finish(text, value)
+    }
+
+    private func fail(_ requested: String) {
+        // A download the learner put off keeps its button.
+        if requested == text, !asked, !Task.isCancelled { failed = true }
     }
 
     private func finish(_ requested: String, _ value: String) {
