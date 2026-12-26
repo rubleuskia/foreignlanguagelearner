@@ -420,7 +420,6 @@
     <string name="file_exceeds_the_size_limit">File exceeds the size limit.</string>
     <string name="file_has_no_audio_track">File has no audio track: %1$s</string>
     <string name="finish">Finish</string>
-    <string name="first_d_days_free_then">First %1$d days free, then %2$s</string>
     <string name="first_encounters_in_completed_chapters">First encounters in completed chapters</string>
     <string name="follow_audio">Follow audio</string>
     <string name="for_example_the_highlight_is_one_sentence_behind">For example: the highlight is one sentence behind</string>

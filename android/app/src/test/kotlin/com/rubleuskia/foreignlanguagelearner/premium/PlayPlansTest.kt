@@ -8,28 +8,27 @@ class PlayPlansTest {
     private fun phase(micros: Long, period: String, price: String = "$${micros / 1_000_000.0}") =
         PlayOffer.Phase(micros, "USD", price, period)
 
-    @Test fun eachBasePlanIsSoldOnceWithItsTrial() {
+    @Test fun eachBasePlanIsSoldOnceWithoutATrial() {
         val year = phase(39_990_000, "P1Y")
         val plans = PlayPlans.of(
             "premium",
             listOf(
                 PlayOffer("monthly", "month", listOf(phase(5_990_000, "P1M"))),
-                PlayOffer("yearly", "year", listOf(year)),
                 PlayOffer("yearly", "year-trial", listOf(phase(0, "P1W", "Free"), year)),
+                PlayOffer("yearly", "year", listOf(year)),
             ),
             Locale.US,
         )
         assertEquals(
             listOf(
                 PremiumPlan("premium", "month", PremiumPeriod.MONTH, "$5.99"),
-                PremiumPlan("premium", "year-trial", PremiumPeriod.YEAR, "$39.99", "$3.33", trialDays = 7),
+                PremiumPlan("premium", "year", PremiumPeriod.YEAR, "$39.99", "$3.33"),
             ),
             plans,
         )
     }
 
-    /** Google leaves out the trial for a buyer who already had one. */
-    @Test fun usedTrialAndOtherPeriodsAreNotOffered() {
+    @Test fun otherPeriodsAreNotOffered() {
         val plans = PlayPlans.of(
             "premium",
             listOf(
@@ -39,6 +38,6 @@ class PlayPlansTest {
             ),
             Locale.US,
         )
-        assertEquals(listOf("year" to null), plans.map { it.offerToken to it.trialDays })
+        assertEquals(listOf("year"), plans.map { it.offerToken })
     }
 }

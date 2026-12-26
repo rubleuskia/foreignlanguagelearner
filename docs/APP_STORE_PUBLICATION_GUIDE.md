@@ -17,7 +17,7 @@
 | Team ID | `MDKWDGFTGT` |
 | Сборка | Xcode 27.2 (SDK iOS 27.2), образ `xcode-27`, workflow **Publish iOS** |
 | Capabilities | Sign in with Apple, In-App Purchase; фоновое аудио задано в Info.plist |
-| Подписки | `com.rubleuskia.foreignlanguagelearner.premium.monthly` ($5.99), `….premium.yearly` ($39.99, 7 дней бесплатно) |
+| Подписки | `com.rubleuskia.foreignlanguagelearner.premium.monthly` ($5.99), `….premium.yearly` ($39.99), без пробного периода |
 | Шифрование | `ITSAppUsesNonExemptEncryption = false` |
 
 Apple требует SDK iOS 26 или новее, а с апреля 2027 года — SDK iOS 27. Workflow собирает с SDK iOS 27 с 2026-12-26 (тесты перед сборкой пока идут на Xcode 26.6); сборка с Mac подойдёт
@@ -159,8 +159,8 @@ Beta App Review. Сборка живёт 90 дней.
    aws secretsmanager create-secret --region eu-north-1 --name apple-iap-key --secret-string "$(jq -Rs --arg k KEY_ID --arg i ISSUER_ID '{private_key: ., key_id: $k, issuer_id: $i}' ~/Downloads/SubscriptionKey.p8)" --query ARN
    ```
 
-4. **Подписки:** приложение → Monetization → Subscriptions → группа Premium → два продукта с id и ценами из таблицы. Для годового добавьте вводное
-   предложение: 7 дней бесплатно. Нужны названия, описания и скриншот для проверки. Id нельзя использовать повторно, Family Sharing не включайте.
+4. **Подписки:** приложение → Monetization → Subscriptions → группа Premium → два продукта с id и ценами из таблицы. Вводных
+   предложений не добавляйте: пробного периода нет. Нужны названия, описания и скриншот для проверки. Id нельзя использовать повторно, Family Sharing не включайте.
 5. **Деплой `OperatorStack`** с `appleApiSecretArn` и `appleEnvironments` = `Sandbox`.
 6. **Уведомления:** App Information → App Store Server Notifications → `https://<operator API>/v1/purchases/apple/notifications`, версия 2, для
    Production и Sandbox.

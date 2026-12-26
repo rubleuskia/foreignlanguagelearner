@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-26 — [Premium has no free trial](decisions/2026-12-26-premium-has-no-free-trial.md)
 - 2026-12-26 — [The App Store upload is built with Xcode 27; the tests stay on Xcode 26 until the xcode-27 image runs simulators normally](decisions/2026-12-26-the-upload-is-built-with-xcode-27-the-tests-stay-on-xcode-26-for-now.md)
 - 2026-12-26 — [Manual phrase audio boundaries stay within ten seconds of the automatic clip](decisions/2026-12-26-manual-phrase-audio-boundaries-stay-within-ten-seconds-of-the-automatic-clip.md)
 - 2026-12-26 — [Own audio that is a catalog book is recognized by its files](decisions/2026-12-26-own-audio-that-is-a-catalog-book-is-recognized-by-its-files.md)

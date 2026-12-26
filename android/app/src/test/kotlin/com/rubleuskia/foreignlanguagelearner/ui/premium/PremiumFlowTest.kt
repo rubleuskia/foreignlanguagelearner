@@ -152,7 +152,7 @@ class PremiumFlowTest {
         compose.onNodeWithTag("premium.limit").assertExists()
         await("premium.buy.yearly")
         compose.onNodeWithTag("premium.buy.monthly").assertExists()
-        compose.onNodeWithText("First 7 days free, then $39.99 a year", substring = true).assertExists()
+        compose.onNodeWithText("$39.99 a year").assertExists()
         compose.onNodeWithTag("premium.buy.yearly").performScrollTo().performClick()
         await("premium.active")
         compose.onNodeWithTag("premium.limit").assertDoesNotExist()

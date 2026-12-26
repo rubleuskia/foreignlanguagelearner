@@ -424,7 +424,6 @@
     <string name="file_exceeds_the_size_limit">Файл превышает допустимый размер.</string>
     <string name="file_has_no_audio_track">В файле нет звуковой дорожки: %1$s</string>
     <string name="finish">Завершить</string>
-    <string name="first_d_days_free_then">Первые %1$d дн. бесплатно, затем %2$s</string>
     <string name="first_encounters_in_completed_chapters">Впервые встречены в завершённых главах</string>
     <string name="follow_audio">Следовать за аудио</string>
     <string name="for_example_the_highlight_is_one_sentence_behind">Например: подсветка отстаёт на одно предложение</string>
