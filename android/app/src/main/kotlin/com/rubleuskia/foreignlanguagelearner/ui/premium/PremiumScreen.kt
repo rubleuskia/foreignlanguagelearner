@@ -227,15 +227,10 @@ private fun PlanButton(plan: PremiumPlan, enabled: Boolean, onClick: () -> Unit)
     val yearly = plan.period == PremiumPeriod.YEAR
     val label: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val price = stringResource(if (yearly) R.string.a_year else R.string.a_month, plan.price)
-            Text(price)
-            val details = listOfNotNull(
-                plan.trialDays?.let { stringResource(R.string.first_d_days_free_then, it, price) },
-                plan.monthlyPrice?.let { stringResource(R.string.a_month, it) },
-            )
-            if (details.isNotEmpty()) {
+            Text(stringResource(if (yearly) R.string.a_year else R.string.a_month, plan.price))
+            plan.monthlyPrice?.let {
                 Text(
-                    details.joinToString(" · "),
+                    stringResource(R.string.a_month, it),
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                 )

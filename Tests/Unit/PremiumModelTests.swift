@@ -248,19 +248,19 @@ import XCTest
     }
     override func tearDown() async throws { session?.clearTransactions() }
 
-    func testBuysTheYearlyPlanForTheAccountOnceWithATrial() async throws {
+    func testBuysTheMonthlyPlanForTheAccountOnce() async throws {
         let store = StoreKitPurchaseStore()
         let plans = try await store.plans(Array(PremiumProduct.all))
         XCTAssertEqual(Set(plans.map(\.id)), PremiumProduct.all)
         let yearly = try XCTUnwrap(plans.first { $0.period == .year })
-        XCTAssertEqual(yearly.trialDays, 7)
         XCTAssertNotNil(yearly.monthlyPrice)
-        XCTAssertNil(plans.first { $0.period == .month }?.trialDays)
+        let monthly = try XCTUnwrap(plans.first { $0.period == .month })
+        XCTAssertNil(monthly.monthlyPrice)
         let before = await store.owned()
         XCTAssertTrue(before.isEmpty)
 
         let account = UUID()
-        guard case .purchased(let purchase) = try await store.buy(yearly.id, account: account) else { return XCTFail("expected a purchase") }
+        guard case .purchased(let purchase) = try await store.buy(monthly.id, account: account) else { return XCTFail("expected a purchase") }
         XCTAssertEqual(purchase.account, account)
         XCTAssertEqual(purchase.signed.split(separator: ".").count, 3)
         let unfinished = await store.owned()
@@ -268,9 +268,6 @@ import XCTest
         await purchase.finish()
         let owned = await store.owned()
         XCTAssertEqual(owned.map(\.unfinished), [false])
-        // The trial is offered once.
-        let again = try await store.plans([PremiumProduct.yearly])
-        XCTAssertNil(again.first?.trialDays)
     }
 
     func testAskToBuyIsPendingAndAnExpiredSubscriptionIsNotOwned() async throws {

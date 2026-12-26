@@ -30,7 +30,7 @@ class FakePurchaseStore : PurchaseStore {
         return products.flatMap {
             listOf(
                 PremiumPlan(it, "monthly", PremiumPeriod.MONTH, "$5.99"),
-                PremiumPlan(it, "yearly", PremiumPeriod.YEAR, "$39.99", "$3.33", trialDays = 7),
+                PremiumPlan(it, "yearly", PremiumPeriod.YEAR, "$39.99", "$3.33"),
             )
         }
     }

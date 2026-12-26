@@ -1263,7 +1263,6 @@
 "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use." = "Аудио и текст отправятся на наш сервер для синхронизации. Они доступны там 30 дней и полностью стираются примерно за 60 дней или при удалении аккаунта. Загружайте только файлы, на использование которых у вас есть право.";
 "This book is too large to import." = "Книга слишком большая для импорта.";
 "This book has more than 500 audio files, which is the current limit." = "В книге больше 500 аудиофайлов — это текущий предел.";
-"First %d days free, then %@" = "Первые %d дн. бесплатно, затем %@";
 "Could not mark chapter read: %@" = "Не удалось отметить главу прочитанной: %@";
 "Could not count words: %@" = "Не удалось посчитать слова: %@";
 "Could not open %@." = "Не удалось открыть «%@».";

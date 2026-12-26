@@ -1,7 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.premium
 
 import java.text.NumberFormat
-import java.time.Period
 import java.util.Currency
 import java.util.Locale
 
@@ -19,14 +18,15 @@ data class PlayOffer(
 object PlayPlans {
     private const val MICROS = 1_000_000.0
     private const val MONTHS = 12
-    private const val DAYS_IN_MONTH = 30
-    private const val DAYS_IN_YEAR = 365
 
-    /** Google returns only the offers this buyer may use, so a trial that is listed is a trial that will be given. */
+    /**
+     * Only the plain price of a base plan is sold: an offer with a trial or a discount has more phases,
+     * and the app does not explain them.
+     */
     fun of(productId: String, offers: List<PlayOffer>, locale: Locale = Locale.getDefault()): List<PremiumPlan> =
         offers.groupBy { it.basePlanId }.values.mapNotNull { plan ->
-            val offer = plan.maxBy { trialDays(it) ?: 0 }
-            val regular = offer.phases.lastOrNull() ?: return@mapNotNull null
+            val offer = plan.firstOrNull { it.phases.size == 1 } ?: return@mapNotNull null
+            val regular = offer.phases.single()
             val period = when (regular.billingPeriod) {
                 "P1M" -> PremiumPeriod.MONTH
                 "P1Y" -> PremiumPeriod.YEAR
@@ -38,15 +38,8 @@ object PlayPlans {
                 period = period,
                 price = regular.price,
                 monthlyPrice = if (period == PremiumPeriod.YEAR) monthly(regular, locale) else null,
-                trialDays = trialDays(offer),
             )
         }
-
-    private fun trialDays(offer: PlayOffer): Int? {
-        val first = offer.phases.firstOrNull()?.takeIf { offer.phases.size > 1 && it.priceMicros == 0L } ?: return null
-        val period = Period.parse(first.billingPeriod)
-        return period.years * DAYS_IN_YEAR + period.months * DAYS_IN_MONTH + period.days
-    }
 
     private fun monthly(phase: PlayOffer.Phase, locale: Locale): String {
         val format = NumberFormat.getCurrencyInstance(locale)

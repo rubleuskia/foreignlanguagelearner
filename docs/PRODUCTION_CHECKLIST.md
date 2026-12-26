@@ -235,7 +235,7 @@ See [purchases](PURCHASES.md).
 - [ ] **Decide the prices for the EU countries.** Why: store prices there include VAT (23% in Poland), so $5.99 on the shelf leaves $4.14
   instead of $5.09, and the yearly plan $2.30 a month instead of $2.83.
 - [ ] **Create the subscription group and both products** with the ids from `PremiumProduct`, the prices $5.99 a month and $39.99 a year
-  (approved by the owner on 2026-12-24), the proposed 7-day trial of the yearly plan, localized
+  (approved by the owner on 2026-12-24), no introductory offer (no free trial, decided 2026-12-26), localized
   names and a review screenshot. Leave Family Sharing off unless decided otherwise. Why: ids cannot be reused, enabling Family
   Sharing cannot be undone, and the backend refuses family-shared purchases.
 - [ ] **Create an In-App Purchase API key** (App Store Connect → Users and Access → Integrations) and store it in Secrets Manager in the
@@ -252,8 +252,8 @@ See [purchases](PURCHASES.md).
   the whole API. Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
 - [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying, since 2026-12-25
   including 20 hours of alignment a month (up to $1.86 each).
-- [ ] **Decide whether the 7-day trial of the yearly plan gives the whole quota.** Why: a person who never pays can use 20 hours of
-  alignment and 5000 requests in the trial, up to $2.24.
+- [x] **Decide whether the 7-day trial of the yearly plan gives the whole quota.** Done 2026-12-26: there is no trial, the owner dropped it.
+  Why it mattered: a person who never pays could use 20 hours of alignment and 5000 requests in the trial, up to $2.24.
 - [ ] **Recheck the StoreKit tests on a simulator newer than iOS 26.5.** Why: Apple's bug makes `StoreKitPurchaseStoreTests` skip there, so CI does
   not check the StoreKit client.
 
@@ -264,7 +264,7 @@ Needs the app record and a first uploaded build from [the section below](#google
 - [ ] **Create the payments profile** (Play Console → Settings → Payments profile) with bank and tax data. Why: without it subscriptions
   cannot be created.
 - [ ] **Create the subscription** (Play Console → Monetize with Play → Products → Subscriptions) with the product id `premium` and two
-  auto-renewing base plans, 1 month and 1 year; set the prices $5.99 and $39.99 (approved 2026-12-24); add to the yearly plan an offer with a 7-day free phase for new customers. Why: the backend
+  auto-renewing base plans, 1 month and 1 year; set the prices $5.99 and $39.99 (approved 2026-12-24) and add no offers: there is no free trial. Why: the backend
   accepts only this id, ids cannot be changed or reused, and the app shows only plans of one month and one year.
 - [ ] **Create the service account that reads purchases:** in Google Cloud enable the Google Play Developer API and create a service account
   with a JSON key; in Play Console → Users and permissions invite its e-mail with "View financial data, orders, and cancellation survey

@@ -424,7 +424,6 @@
     <string name="file_exceeds_the_size_limit">Plik przekracza dopuszczalny rozmiar.</string>
     <string name="file_has_no_audio_track">Plik nie ma ścieżki dźwiękowej: %1$s</string>
     <string name="finish">Zakończ</string>
-    <string name="first_d_days_free_then">Pierwsze %1$d dni bezpłatnie, potem %2$s</string>
     <string name="first_encounters_in_completed_chapters">Pierwsze wystąpienia w ukończonych rozdziałach</string>
     <string name="follow_audio">Podążaj za audio</string>
     <string name="for_example_the_highlight_is_one_sentence_behind">Na przykład: podświetlenie spóźnia się o jedno zdanie</string>

@@ -1287,7 +1287,6 @@
 "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use." = "Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam dostępne przez 30 dni i zostają całkowicie usunięte w ciągu około 60 dni lub przy usunięciu konta. Przesyłaj tylko pliki, do których masz prawo.";
 "This book is too large to import." = "Książka jest zbyt duża, aby ją zaimportować.";
 "This book has more than 500 audio files, which is the current limit." = "Książka ma ponad 500 plików audio, a to obecny limit.";
-"First %d days free, then %@" = "Pierwsze %d dni bezpłatnie, potem %@";
 "Could not mark chapter read: %@" = "Nie udało się oznaczyć rozdziału jako przeczytanego: %@";
 "Could not count words: %@" = "Nie udało się policzyć słów: %@";
 "Could not open %@." = "Nie udało się otworzyć „%@”.";

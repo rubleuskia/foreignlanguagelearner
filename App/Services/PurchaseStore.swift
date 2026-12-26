@@ -16,8 +16,6 @@ struct PremiumPlan: Identifiable, Equatable, Sendable {
     let price: String
     /// A yearly price divided by 12, for comparison with the monthly plan.
     var monthlyPrice: String? = nil
-    /// Free days offered to this buyer; `nil` when there is no trial or it was already used.
-    var trialDays: Int? = nil
 }
 
 /// A purchase whose signature StoreKit has checked. The backend checks it again and decides what it gives.
@@ -75,12 +73,8 @@ struct StoreKitPurchaseStore: PurchaseStore {
             case .year: period = .year
             default: continue
             }
-            var trial: Int?
-            if let offer = subscription.introductoryOffer, offer.paymentMode == .freeTrial, await subscription.isEligibleForIntroOffer {
-                trial = Self.days(offer.period)
-            }
             plans.append(PremiumPlan(id: product.id, period: period, price: product.displayPrice,
-                monthlyPrice: period == .year ? (product.price / 12).formatted(product.priceFormatStyle) : nil, trialDays: trial))
+                monthlyPrice: period == .year ? (product.price / 12).formatted(product.priceFormatStyle) : nil))
         }
         return plans
     }
@@ -125,15 +119,5 @@ struct StoreKitPurchaseStore: PurchaseStore {
         guard case .verified(let transaction) = result, PremiumProduct.all.contains(transaction.productID) else { return nil }
         return StorePurchase(productID: transaction.productID, account: transaction.appAccountToken, signed: result.jwsRepresentation,
                              unfinished: unfinished) { await transaction.finish() }
-    }
-
-    private static func days(_ period: Product.SubscriptionPeriod) -> Int? {
-        switch period.unit {
-        case .day: period.value
-        case .week: period.value * 7
-        case .month: period.value * 30
-        case .year: period.value * 365
-        @unknown default: nil
-        }
     }
 }

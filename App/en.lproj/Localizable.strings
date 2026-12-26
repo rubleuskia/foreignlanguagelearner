@@ -561,7 +561,6 @@
 "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use." = "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.";
 "This book is too large to import." = "This book is too large to import.";
 "This book has more than 500 audio files, which is the current limit." = "This book has more than 500 audio files, which is the current limit.";
-"First %d days free, then %@" = "First %d days free, then %@";
 "Could not mark chapter read: %@" = "Could not mark chapter read: %@";
 "Could not count words: %@" = "Could not count words: %@";
 "Could not open %@." = "Could not open %@.";

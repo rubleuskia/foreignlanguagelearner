@@ -29,7 +29,6 @@ private const val FREE_BOOKS = 3
 private const val FREE_REQUESTS = 100
 private const val USED_REQUESTS = 12
 private const val PREMIUM_REQUESTS = 5000
-private const val TRIAL_DAYS = 7
 
 private val ended: Boolean get() = UiTestFixtures.isUiTesting && UiTestFixtures.PREMIUM_ENDED in UiTestFixtures.active
 private val onSale: Boolean get() = UiTestFixtures.isUiTesting && UiTestFixtures.PREMIUM in UiTestFixtures.active
@@ -43,7 +42,7 @@ class FixturePurchaseStore(private val play: PurchaseStore) : PurchaseStore {
     } else {
         listOf(
             PremiumPlan(PRODUCT, "monthly", PremiumPeriod.MONTH, "$5.99"),
-            PremiumPlan(PRODUCT, "yearly", PremiumPeriod.YEAR, "$39.99", "$3.33", TRIAL_DAYS),
+            PremiumPlan(PRODUCT, "yearly", PremiumPeriod.YEAR, "$39.99", "$3.33"),
         )
     }
 

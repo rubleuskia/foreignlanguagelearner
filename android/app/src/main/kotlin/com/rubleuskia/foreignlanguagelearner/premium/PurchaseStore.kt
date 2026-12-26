@@ -6,7 +6,7 @@ import java.io.IOException
 
 enum class PremiumPeriod { MONTH, YEAR }
 
-/** One way to pay for Premium: a base plan of the subscription with the best offer Google Play has for this buyer. */
+/** One way to pay for Premium: a base plan of the subscription. */
 data class PremiumPlan(
     val productId: String,
     /** Google's reference to the base plan and offer; it goes back to Google with the purchase. */
@@ -16,8 +16,6 @@ data class PremiumPlan(
     val price: String,
     /** A yearly price divided by 12, for comparison with the monthly plan. */
     val monthlyPrice: String? = null,
-    /** Free days offered to this buyer; null when there is no trial or it was already used. */
-    val trialDays: Int? = null,
 )
 
 /** A subscription of the Google account on this device. The backend asks Google about it and decides what it gives. */

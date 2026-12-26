@@ -97,7 +97,7 @@ final class PremiumUIFixture: @unchecked Sendable {
     private struct StubStore: PurchaseStore {
         func plans(_ ids: [String]) async throws -> [PremiumPlan] {
             [PremiumPlan(id: PremiumProduct.monthly, period: .month, price: "$5.99"),
-             PremiumPlan(id: PremiumProduct.yearly, period: .year, price: "$39.99", monthlyPrice: "$3.33", trialDays: 7)]
+             PremiumPlan(id: PremiumProduct.yearly, period: .year, price: "$39.99", monthlyPrice: "$3.33")]
         }
         func buy(_ id: String, account: UUID) async throws -> PurchaseOutcome {
             .purchased(StorePurchase(productID: id, account: account, signed: "stub", unfinished: true) { })

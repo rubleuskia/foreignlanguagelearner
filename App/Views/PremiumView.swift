@@ -94,7 +94,7 @@ struct PremiumView: View {
             let button = Button { Task { await model.buy(plan) } } label: {
                 VStack(spacing: 2) {
                     Text(title(plan))
-                    if let detail = detail(plan) { Text(detail).font(.caption) }
+                    if let monthly = plan.monthlyPrice { Text(AppLanguage.format("%@ a month", monthly)).font(.caption) }
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
@@ -116,12 +116,6 @@ struct PremiumView: View {
 
     private func title(_ plan: PremiumPlan) -> String {
         AppLanguage.format(plan.period == .year ? "%@ a year" : "%@ a month", plan.price)
-    }
-
-    private func detail(_ plan: PremiumPlan) -> String? {
-        let parts = [plan.trialDays.map { AppLanguage.format("First %d days free, then %@", $0, title(plan)) },
-                     plan.monthlyPrice.map { AppLanguage.format("%@ a month", $0) }].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func row(_ title: String, _ shelf: LibraryAllowance.Shelf) -> some View {
