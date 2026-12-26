@@ -598,12 +598,12 @@
     <string name="moved_on_d">Postęp · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">Ścieżki MP3, M4A lub WAV w ZIP. Osobny TXT możesz dodać teraz lub później.</string>
     <string name="multiple_copies_keep_one_matching_copy">%1$s: kilka kopii, zostaw jedną pasującą</string>
-    <string name="n_100_contextual_translations_explanations_and_questions_for">100 tłumaczeń kontekstowych, wyjaśnień i pytań na zawsze.</string>
+    <string name="n_100_contextual_translations_explanations_and_questions_for">Łącznie 100 tłumaczeń kontekstowych, wyjaśnień i pytań. Limit się nie odnawia.</string>
     <string name="n_1_choose_files">1. Wybór plików</string>
     <string name="n_1_your_account">1. Twoje konto</string>
     <string name="n_2_apple_language_pack">2. Pakiet językowy Apple</string>
     <string name="n_2_upload_artifacts">2. Przesyłanie plików</string>
-    <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">3 książki z katalogu i 3 własne książki na zawsze. Usunięte książki też się liczą.</string>
+    <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">Łącznie 3 książki z katalogu i 3 własne. Limit się nie odnawia, a usunięte książki też się liczą.</string>
     <string name="n_3_generate_alignment">3. Synchronizacja</string>
     <string name="n_3_your_own_translation">3. Własne tłumaczenie</string>
     <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.</string>

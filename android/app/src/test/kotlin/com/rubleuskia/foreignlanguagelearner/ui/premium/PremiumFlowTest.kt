@@ -47,6 +47,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -163,6 +164,22 @@ class PremiumFlowTest {
         await("import.open-book")
         assertEquals(listOf("Lalka"), books().map { it.title })
         assertEquals(1, backend.claimed.size)
+    }
+
+    /** The page is closed without a purchase: choosing a file shows it again instead of the file picker. */
+    @Test
+    fun aBookWithoutAPlaceDoesNotLetFilesBeChosen() {
+        showWizard()
+        await("premium.limit")
+        compose.onNodeWithTag("premium.done").performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { wizard.state.value.limit == null }
+        compose.onNodeWithTag("import.pick.text").performScrollTo().performClick()
+        await("premium.limit")
+        backend.premium = true
+        compose.onNodeWithTag("premium.done").performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { wizard.state.value.limit == null }
+        compose.waitForIdle()
+        assertTrue(wizard.mayChooseFiles())
     }
 
     /** LIVE-06: the first answer after a pause takes seconds, and the page looked complete without the limits. */

@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.premium
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess.State
 import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
@@ -12,9 +13,11 @@ import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.ui.Route
+import com.rubleuskia.foreignlanguagelearner.ui.book.BookDetailViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.importing.MemoryProfile
 import com.rubleuskia.foreignlanguagelearner.ui.premium.BookGateState
 import com.rubleuskia.foreignlanguagelearner.ui.premium.BookGateViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -322,6 +325,35 @@ class CatalogBookGateTest {
         first.settings().setPremiumSnapshot(ended())
         assertEquals(BookGateState(open = true), opening.state.value)
         assertEquals(LibraryLimit.PREMIUM_ENDED, opening(book("lalka")).await { it.limit != null }.limit)
+    }
+
+    /** A chapter of a closed book leads to the limits page and leaves the place where the learner stopped. */
+    @Test
+    fun aChapterMovesThePlaceOnlyInABookThatOpens() = runBlocking {
+        profiles
+        first.settings().setPremiumSnapshot(ended())
+        val books = first.database().learningItems()
+        val id = book("lalka")
+        val tracks = listOf("one", "two").map {
+            LearningTrack(id = it, title = it, mediaFilename = "$it.m4a", duration = 60.0)
+        }
+        books.upsert(checkNotNull(books.get(id)).copy(tracks = tracks, lastTrackID = "one"))
+        val page = BookDetailViewModel(id, ProfileServices(profiles), gate)
+        val second = withTimeout(WAIT_MILLIS) { page.state.first { it.chapters.size == 2 } }.chapters.last()
+
+        suspend fun choose() {
+            val opened = CompletableDeferred<Unit>()
+            withTimeout(WAIT_MILLIS) {
+                page.state.first { it.item != null }
+                page.openChapter(second) { opened.complete(Unit) }
+                opened.await()
+            }
+        }
+        choose()
+        assertEquals("one", books.get(id)?.lastTrackID)
+        first.settings().setPremiumSnapshot(paid(until = NOW + DAY))
+        choose()
+        assertEquals("two", books.get(id)?.lastTrackID)
     }
 
     @Test

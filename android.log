@@ -1,0 +1,307 @@
+Calculating task graph as no cached configuration is available for tasks: :core:test :app:testDebugUnitTest detekt
+> Task :data:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:preBuild UP-TO-DATE
+> Task :playback:preBuild UP-TO-DATE
+> Task :playback:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :network:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :data:preDebugBuild UP-TO-DATE
+> Task :playback:preDebugBuild UP-TO-DATE
+> Task :reader:preBuild UP-TO-DATE
+> Task :reader:preDebugBuild UP-TO-DATE
+> Task :core:processResources NO-SOURCE
+> Task :core:processTestResources NO-SOURCE
+> Task :network:copyBundledMetadata
+> Task :data:generateDebugResValues FROM-CACHE
+> Task :reader:generateDebugResValues FROM-CACHE
+> Task :data:processDebugNavigationResources FROM-CACHE
+> Task :network:preBuild
+> Task :playback:processDebugNavigationResources FROM-CACHE
+> Task :data:javaPreCompileDebug FROM-CACHE
+> Task :playback:generateDebugResValues FROM-CACHE
+> Task :playback:javaPreCompileDebug FROM-CACHE
+> Task :app:copyStringKeys
+> Task :data:writeDebugAarMetadata
+> Task :playback:writeDebugAarMetadata
+> Task :network:preDebugBuild
+> Task :reader:writeDebugAarMetadata
+> Task :reader:processDebugNavigationResources FROM-CACHE
+> Task :reader:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :network:processDebugNavigationResources FROM-CACHE
+> Task :network:generateDebugResValues FROM-CACHE
+> Task :reader:generateDebugResources FROM-CACHE
+> Task :playback:generateDebugResources FROM-CACHE
+> Task :data:generateDebugResources FROM-CACHE
+> Task :reader:extractDeepLinksDebug FROM-CACHE
+> Task :playback:extractDeepLinksDebug FROM-CACHE
+> Task :data:extractDeepLinksDebug FROM-CACHE
+> Task :reader:javaPreCompileDebug FROM-CACHE
+> Task :network:javaPreCompileDebug FROM-CACHE
+> Task :network:writeDebugAarMetadata
+> Task :app:copyBundledCovers
+> Task :app:preBuild
+> Task :app:preDebugUnitTestBuild
+> Task :app:preDebugBuild
+> Task :network:generateDebugBuildConfig FROM-CACHE
+> Task :data:processDebugManifest FROM-CACHE
+> Task :reader:processDebugManifest FROM-CACHE
+> Task :playback:processDebugManifest FROM-CACHE
+> Task :network:processDebugManifest FROM-CACHE
+> Task :network:extractDeepLinksDebug FROM-CACHE
+> Task :app:generateDebugResValues FROM-CACHE
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :network:generateDebugResources FROM-CACHE
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:generateDebugBuildConfig FROM-CACHE
+> Task :playback:packageDebugResources FROM-CACHE
+> Task :data:packageDebugResources FROM-CACHE
+> Task :app:mergeDebugShaders
+> Task :network:mergeDebugShaders
+> Task :data:mergeDebugShaders
+> Task :playback:mergeDebugShaders
+> Task :reader:mergeDebugShaders
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :data:compileDebugShaders NO-SOURCE
+> Task :network:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :data:generateDebugAssets UP-TO-DATE
+> Task :network:generateDebugAssets UP-TO-DATE
+> Task :playback:compileDebugShaders NO-SOURCE
+> Task :playback:generateDebugAssets UP-TO-DATE
+> Task :playback:compileDebugLibraryResources FROM-CACHE
+> Task :reader:packageDebugResources FROM-CACHE
+> Task :data:compileDebugLibraryResources FROM-CACHE
+> Task :app:generateDebugResources
+> Task :reader:compileDebugShaders NO-SOURCE
+> Task :reader:generateDebugAssets UP-TO-DATE
+> Task :data:mergeDebugAssets
+> Task :detekt FROM-CACHE
+> Task :playback:mergeDebugAssets
+> Task :reader:mergeDebugAssets
+> Task :network:packageDebugResources FROM-CACHE
+> Task :app:processDebugMainManifest FROM-CACHE
+> Task :playback:detekt FROM-CACHE
+> Task :network:compileDebugLibraryResources FROM-CACHE
+> Task :app:mapDebugSourceSetPaths
+> Task :reader:detekt FROM-CACHE
+> Task :network:detekt FROM-CACHE
+> Task :app:checkDebugAarMetadata
+> Task :playback:parseDebugLocalResources FROM-CACHE
+> Task :data:parseDebugLocalResources FROM-CACHE
+> Task :network:parseDebugLocalResources FROM-CACHE
+> Task :app:processDebugManifest FROM-CACHE
+> Task :data:detekt FROM-CACHE
+> Task :app:processDebugManifestForPackage FROM-CACHE
+> Task :data:generateDebugRFile FROM-CACHE
+> Task :network:generateDebugRFile FROM-CACHE
+> Task :playback:generateDebugRFile FROM-CACHE
+> Task :reader:parseDebugLocalResources FROM-CACHE
+> Task :network:mergeDebugAssets
+> Task :reader:compileDebugLibraryResources FROM-CACHE
+> Task :reader:generateDebugRFile FROM-CACHE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugNavigationResources
+> Task :app:compileDebugNavigationResources FROM-CACHE
+> Task :app:detekt FROM-CACHE
+> Task :app:processDebugUnitTestManifest
+> Task :app:packageDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+
+> Task :core:compileKotlin
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/core/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/core/activity/ActivityDashboardReport.kt:8:34 Non-public primary constructor is exposed via the generated 'copy()' method of the 'data' class.
+
+The generated 'copy()' will change its visibility in future releases.
+
+To suppress the warning do one of the following:
+- Annotate the data class with the '@ConsistentCopyVisibility' annotation.
+- Use the '-Xconsistent-data-class-copy-visibility' compiler flag.
+- Annotate the data class with the '@ExposedCopyVisibility' annotation 
+  (Discouraged, but can be used to keep binary compatibility).
+
+To learn more, see the documentation of the '@ConsistentCopyVisibility' and '@ExposedCopyVisibility' annotations.
+
+This will become an error in language version 2.5. See https://youtrack.jetbrains.com/issue/KT-11914.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/core/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/core/activity/ActivityTimeRecorder.kt:34:25 Condition is always 'false'.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/core/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/core/activity/ActivityTimeRecorder.kt:34:45 Condition is always 'false'.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/core/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/core/audio/PhraseAudioSourceResolver.kt:345:31 Non-public primary constructor is exposed via the generated 'copy()' method of the 'data' class.
+
+The generated 'copy()' will change its visibility in future releases.
+
+To suppress the warning do one of the following:
+- Annotate the data class with the '@ConsistentCopyVisibility' annotation.
+- Use the '-Xconsistent-data-class-copy-visibility' compiler flag.
+- Annotate the data class with the '@ExposedCopyVisibility' annotation 
+  (Discouraged, but can be used to keep binary compatibility).
+
+To learn more, see the documentation of the '@ConsistentCopyVisibility' and '@ExposedCopyVisibility' annotations.
+
+This will become an error in language version 2.5. See https://youtrack.jetbrains.com/issue/KT-11914.
+
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
+> Task :playback:kspDebugKotlin
+> Task :core:detekt
+
+> Task :playback:compileDebugKotlin
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/playback/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/playback/PlaybackController.kt:308:49 This is a delicate API and its use requires care. Make sure you fully read and understand documentation of the declaration that is marked as a delicate API.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/playback/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/playback/PlaybackControllerFactory.kt:28:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/playback/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/playback/book/BookPlaybackController.kt:176:45 This is a delicate API and its use requires care. Make sure you fully read and understand documentation of the declaration that is marked as a delicate API.
+
+> Task :playback:processDebugJavaRes
+> Task :playback:compileDebugJavaWithJavac
+> Task :playback:transformDebugClassesWithAsm
+> Task :playback:bundleLibRuntimeToJarDebug
+> Task :playback:bundleLibCompileToJarDebug
+> Task :playback:createFullJarDebug
+
+> Task :reader:compileDebugKotlin
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/reader/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/reader/ChapterPicker.kt:118:30 'val Icons.Filled.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeUp.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/reader/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/reader/ReaderSelectionDock.kt:188:87 'val Icons.Filled.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeUp.
+
+> Task :core:compileTestKotlin
+> Task :core:compileTestJava NO-SOURCE
+> Task :core:testClasses UP-TO-DATE
+> Task :reader:compileDebugJavaWithJavac NO-SOURCE
+> Task :reader:processDebugJavaRes
+> Task :reader:bundleLibCompileToJarDebug
+> Task :reader:bundleLibRuntimeToJarDebug
+> Task :reader:createFullJarDebug
+> Task :core:test
+> Task :data:kspDebugKotlin
+
+> Task :data:compileDebugKotlin
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/data/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/data/di/ProfileWork.kt:19:45 This is a delicate API and its use requires care. Make sure you fully read and understand documentation of the declaration that is marked as a delicate API.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/data/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/data/vocabulary/VocabularyIndex.kt:124:17 Type argument for reified type parameter 'T' was inferred to the intersection of ['Comparable<*>' & 'Serializable']. Reification of an intersection type results in the common supertype being used. This may lead to subtle issues and an explicit type argument is encouraged. This will become an error in a future release. See https://youtrack.jetbrains.com/issue/KT-71420.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/data/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/data/vocabulary/VocabularyIndex.kt:192:66 Type argument for reified type parameter 'T' was inferred to the intersection of ['Comparable<*>' & 'Serializable']. Reification of an intersection type results in the common supertype being used. This may lead to subtle issues and an explicit type argument is encouraged. This will become an error in a future release. See https://youtrack.jetbrains.com/issue/KT-71420.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/data/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/data/vocabulary/VocabularyIndex.kt:197:17 Type argument for reified type parameter 'T' was inferred to the intersection of ['Comparable<*>' & 'Serializable']. Reification of an intersection type results in the common supertype being used. This may lead to subtle issues and an explicit type argument is encouraged. This will become an error in a future release. See https://youtrack.jetbrains.com/issue/KT-71420.
+
+> Task :data:processDebugJavaRes
+> Task :data:compileDebugJavaWithJavac
+> Task :data:transformDebugClassesWithAsm
+> Task :data:bundleLibRuntimeToJarDebug
+> Task :data:bundleLibCompileToJarDebug
+> Task :data:createFullJarDebug
+> Task :network:kspDebugKotlin
+> Task :network:compileDebugKotlin
+> Task :network:processDebugJavaRes
+> Task :network:compileDebugJavaWithJavac
+> Task :network:transformDebugClassesWithAsm
+> Task :network:bundleLibRuntimeToJarDebug
+> Task :network:bundleLibCompileToJarDebug
+> Task :network:createFullJarDebug
+> Task :app:kspDebugKotlin
+
+> Task :app:compileDebugKotlin
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/catalog/DownloadKeeper.kt:23:47 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/premium/PremiumModel.kt:22:21 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/AppShell.kt:80:36 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/AppShell.kt:193:33 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/account/AccountModel.kt:373:55 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/account/AccountState.kt:20:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/activity/ActivityScreen.kt:268:30 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/activity/ActivityScreen.kt:306:26 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/catalog/CatalogCovers.kt:86:34 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/catalog/CatalogViewModel.kt:25:41 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/cloud/CloudAlignmentViewModel.kt:57:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/common/BookCoverImage.kt:74:34 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/dictionary/DictionaryEntryTranslation.kt:101:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/library/LibraryScreen.kt:118:26 'val Icons.Filled.LibraryBooks: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.LibraryBooks.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/library/LibraryScreen.kt:136:58 'val Icons.Filled.LibraryBooks: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.LibraryBooks.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/library/LibraryShelf.kt:245:31 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/library/LibraryTopBarActions.kt:38:27 'val Icons.Filled.LibraryBooks: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.LibraryBooks.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/library/LibraryTopBarActions.kt:59:51 'val Icons.Filled.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.MenuBook.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/onboarding/OnboardingStep.kt:11:49 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/onboarding/OnboardingStep.kt:11:76 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/practice/LearningCard.kt:241:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/reader/ReaderDockSlot.kt:34:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/reader/ReaderScreen.kt:503:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/reader/ReaderUiState.kt:40:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/reader/SelectionExplanationSheet.kt:268:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/reader/SentenceQuestionSheet.kt:130:84 'val Icons.Filled.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.VolumeUp.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/tour/TourStep.kt:15:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/tour/TourStep.kt:16:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/youtube/YouTubeReaderScreen.kt:271:17 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///Users/arublevsky/dev/foreignlanguagelearner/.worktrees/premium-qa-fixes/android/app/src/main/kotlin/com/rubleuskia/foreignlanguagelearner/ui/youtube/YouTubeReaderViewModel.kt:51:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltAggregateDepsDebug FROM-CACHE
+> Task :app:hiltJavaCompileDebug
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:transformDebugClassesWithAsm
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:transformDebugUnitTestClassesWithAsm

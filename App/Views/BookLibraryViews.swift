@@ -325,6 +325,8 @@ private struct BookLibraryShelfContent: View {
                 Button { selectedBook = recent } label: {
                     cover(recent).frame(width: 72, height: 100).clipShape(RoundedRectangle(cornerRadius: 6))
                 }.buttonStyle(.plain).accessibilityLabel(recent.title)
+                // The label replaces that of the lock on the cover.
+                .accessibilityValue(lock.state(of: recent.builtinLibraryID) == .open ? "" : AppLanguage.text("Needs Premium"))
             }
             VStack(alignment: .leading, spacing: 8) {
                 BookResumeLabel(item: recent).font(Theme.serif(.body)).foregroundStyle(Theme.readingText)
@@ -571,6 +573,8 @@ struct BookDetailView: View {
     }
 
     private func open(_ chapter: BookChapterPresentation) {
+        // A closed book keeps its place: the reader shows the Premium page instead of the chapter.
+        guard CatalogBookLock.shared.state(of: item.builtinLibraryID) == .open else { reading = true; return }
         let previousTrack = item.lastTrackID, previousPosition = item.lastPosition, previousPlace = item.readingPlace
         if item.tracks.contains(where: { $0.id == chapter.id }) {
             item.lastTrackID = chapter.id
