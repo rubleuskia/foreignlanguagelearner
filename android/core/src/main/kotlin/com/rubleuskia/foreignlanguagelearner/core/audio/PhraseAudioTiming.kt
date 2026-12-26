@@ -16,6 +16,9 @@ object PhraseAudioTiming {
     /** How far, in seconds, a manual boundary may leave the automatic clip. */
     const val MANUAL_REACH = 10.0
 
+    /** The longest automatic clip, in seconds, before padding: far longer than a sentence, far shorter than a chapter. */
+    const val LONGEST_CLIP = 120.0
+
     /**
      * Where manual boundaries may be: the automatic clip and [MANUAL_REACH] on each side, inside the track.
      * The editor corrects an alignment; it does not cut another part of the track.

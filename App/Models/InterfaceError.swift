@@ -9,6 +9,8 @@ extension Error {
         switch self as any Error {
         case let error as ContextAnalysisError: return AppLanguage.text(error.userMessage)
         case StoreKitError.networkError(let network): return network.interfaceText
+        case Product.PurchaseError.purchaseNotAllowed:
+            return AppLanguage.text("Purchases are not allowed on this device. Check the restrictions in Screen Time.")
         case is StoreKitError, is Product.PurchaseError: return AppLanguage.text("The App Store is unavailable now. Try again later.")
         default: break
         }

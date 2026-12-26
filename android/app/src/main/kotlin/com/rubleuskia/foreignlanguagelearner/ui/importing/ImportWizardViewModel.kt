@@ -169,6 +169,9 @@ class ImportWizardViewModel @Inject constructor(
     val state: StateFlow<ImportWizardUiState> = local
     private var vocabularyJob: Job? = null
 
+    /** Why an own book cannot be added now, as the gate last said; asked again when the limits page closes. */
+    private var obstacle: LibraryLimit? = null
+
     /** Names this new book to the account backend; kept for the whole wizard so a retry does not use another place. */
     private val claimId = UUID.randomUUID()
 
@@ -188,7 +191,7 @@ class ImportWizardViewModel @Inject constructor(
                 opened.copy(kind = opened.kinds.first())
             }
             if (item == null) {
-                val obstacle = gate.obstacle()
+                obstacle = gate.obstacle()
                 local.update { it.copy(limit = obstacle) }
             }
             UiTestFixtures.coverImportExample()?.takeIf { ImportSourceKind.TEXT in local.value.kinds }?.let { example ->
@@ -273,7 +276,18 @@ class ImportWizardViewModel @Inject constructor(
         }
     }
 
-    fun dismissLimit() = local.update { it.copy(limit = null) }
+    fun dismissLimit() {
+        local.update { it.copy(limit = null) }
+        // Premium may have been bought on the limits page.
+        if (obstacle != null) viewModelScope.launch { obstacle = gate.obstacle() }
+    }
+
+    /** Asked before files are chosen. False, with the limits page shown again, while the book has no place. */
+    fun mayChooseFiles(): Boolean {
+        val current = obstacle ?: return true
+        local.update { it.copy(limit = current) }
+        return false
+    }
 
     /** "Effect on this book": the words of the chosen text against the studied vocabulary. */
     fun refreshVocabulary() {

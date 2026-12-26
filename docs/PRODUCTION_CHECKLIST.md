@@ -255,7 +255,9 @@ See [purchases](PURCHASES.md).
 - [x] **Decide whether the 7-day trial of the yearly plan gives the whole quota.** Done 2026-12-26: there is no trial, the owner dropped it.
   Why it mattered: a person who never pays could use 20 hours of alignment and 5000 requests in the trial, up to $2.24.
 - [ ] **Recheck the StoreKit tests on a simulator newer than iOS 26.5.** Why: Apple's bug makes `StoreKitPurchaseStoreTests` skip there, so CI does
-  not check the StoreKit client.
+  not check the StoreKit client. Tried on iOS 27.3 on 2026-12-26: they run, but the first process on a new simulator gets no certificate for
+  local purchases, and the tests skip it. When CI moves to iOS 27, run them with `-retry-tests-on-failure -test-iterations 3
+  -test-repetition-relaunch-enabled YES` or a second time, and check that they were not skipped.
 
 ### Google Play
 

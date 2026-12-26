@@ -1105,12 +1105,13 @@
 "Premium is active" = "Premium jest aktywne";
 "Catalog books" = "Książki z katalogu";
 "Own books" = "Własne książki";
-"3 catalog books and 3 own books, for all time. Books you delete still count." = "3 książki z katalogu i 3 własne książki na zawsze. Usunięte książki też się liczą.";
+"3 catalog books and 3 own books, for all time. Books you delete still count." = "Łącznie 3 książki z katalogu i 3 własne. Limit się nie odnawia, a usunięte książki też się liczą.";
 "The reader, dictionary, practice and on-device translation have no limits." = "Czytanie, słownik, powtórki i tłumaczenie na urządzeniu są bez limitów.";
 "Free" = "Za darmo";
 "Premium is not on sale yet." = "Premium nie jest jeszcze w sprzedaży.";
 "Premium and free books" = "Premium i darmowe książki";
 "This subscription was bought for another account. Sign in with that account to use it." = "Tę subskrypcję kupiono dla innego konta. Zaloguj się na nie, aby z niej korzystać.";
+"Purchases are not allowed on this device. Check the restrictions in Screen Time." = "Zakupy na tym urządzeniu są zablokowane. Sprawdź ograniczenia w ustawieniach Czasu przed ekranem.";
 "The App Store did not confirm this purchase." = "App Store nie potwierdził tego zakupu.";
 "The purchase is waiting for approval. Premium turns on after it is approved." = "Zakup czeka na zatwierdzenie. Premium włączy się po zatwierdzeniu.";
 "No active Premium subscription was found for this Apple Account." = "Nie znaleziono aktywnej subskrypcji Premium dla tego konta Apple.";
@@ -1139,7 +1140,7 @@
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "Ta książka jest dłuższa niż godziny synchronizacji, które zostały w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "Wykorzystano tłumaczenia kontekstowe na ten miesiąc. Nowe pojawią się 1. dnia miesiąca.";
 "5000 contextual translations, explanations and questions a month." = "5000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.";
-"100 contextual translations, explanations and questions, for all time." = "100 tłumaczeń kontekstowych, wyjaśnień i pytań na zawsze.";
+"100 contextual translations, explanations and questions, for all time." = "Łącznie 100 tłumaczeń kontekstowych, wyjaśnień i pytań. Limit się nie odnawia.";
 "Of these, up to 30 questions about sentences a day." = "W tym do 30 pytań o zdania dziennie.";
 "Get Premium" = "Włącz Premium";
 "Contextual translations" = "Tłumaczenia kontekstowe";
