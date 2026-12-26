@@ -60,7 +60,7 @@ public sealed class CatalogRecognitionTests
         using var s3 = new AmazonS3Client(new AnonymousAWSCredentials(), RegionEndpoint.EUNorth1);
         var api = new CatalogApi(local.Client, table, jobs, s3, "library");
         var access = new CatalogBookAccess(new AccountAccess("user", false, "person"),
-            new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3, 1000), TimeProvider.System));
+            new BookAllowances(local.Client, await local.Create("account", "id"), 1000, TimeProvider.System));
         Task<object> Ask(object body) => api.Handle(new CloudRequest(JsonSerializer.SerializeToElement(new
         {
             routeKey = "POST /v1/catalog/recognize", body = JsonSerializer.Serialize(body),

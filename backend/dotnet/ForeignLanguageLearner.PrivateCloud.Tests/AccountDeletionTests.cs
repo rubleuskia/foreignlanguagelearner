@@ -31,7 +31,7 @@ public sealed class AccountDeletionTests
     private static async Task<Setup> Create(LocalDynamo local) => new(
         new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), TimeProvider.System),
         new FeedbackRepository(local.Client, await local.Create("feedback", "owner", "id")),
-        new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3, 1000), TimeProvider.System),
+        new BookAllowances(local.Client, await local.Create("account", "id"), 1000, TimeProvider.System),
         new Files(("books/user-anna/1/input.zip", "v1"), ("books/user-anna/1/input.zip", "v2"), ("books/user-anna/1/l/book.book.zip", "v1"),
             ("books/user-annabel/1/input.zip", "v1"), ("books/system/1/input.zip", "v1")));
 
@@ -46,7 +46,6 @@ public sealed class AccountDeletionTests
         await setup.Job(BookRepository.Owner);
         await setup.Write("anna-id");
         await setup.Write("boris-id");
-        await setup.Allowances.Claim("anna", BookShelf.Personal, "book", default);
         var signInDeleted = false;
 
         await setup.Deletion.Delete(Anna, async () =>
@@ -61,9 +60,8 @@ public sealed class AccountDeletionTests
         Assert.Equal(["books/system/1/input.zip", "books/user-annabel/1/input.zip"], setup.Files.Keys.Order(StringComparer.Ordinal));
         Assert.Equal((1, 1), (await setup.Count("user-annabel"), await setup.Count(BookRepository.Owner)));
         Assert.Single((await setup.Feedback.List("boris-id", default)).Items);
-        // The waiting messages no longer hold their places, but the used free book place stays.
+        // The waiting messages no longer hold their places.
         for (var message = 0; message < FeedbackRepository.PendingLimit; message++) await setup.Write("anna-id");
-        Assert.Equal(1, (await setup.Allowances.Status("anna", BookShelf.Personal, default)).Used);
     }
 
     [LocalDynamoFact]

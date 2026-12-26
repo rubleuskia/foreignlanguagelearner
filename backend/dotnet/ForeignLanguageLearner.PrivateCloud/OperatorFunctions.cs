@@ -63,7 +63,6 @@ internal static class OperatorFunctions
                         access.IsOperator && (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true"),
                     Library = access.IsOperator ? null : await LibraryStatus(),
                 }),
-                "POST /v1/library/personal-books" => Respond(200, await ClaimPersonalBook()),
                 "POST /v1/purchases/apple" => Respond(200, await ActivateApplePurchase()),
                 "POST /v1/purchases/google" => Respond(200, await ActivateGooglePurchase()),
                 "GET /v1/library/books" => Respond(200, await RequireOperator(Library()).List(cancellation)),
@@ -97,10 +96,7 @@ internal static class OperatorFunctions
                 return new LibraryAllowance
                 {
                     Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil,
-                    CatalogBooks = await allowances.Status(access.TrialKey, BookShelf.Catalog, cancellation),
-                    FreeCatalogBooks = [.. (await allowances.Held(access.TrialKey, BookShelf.Catalog, cancellation)).Union(FreeBooks())
-                        .Order(StringComparer.Ordinal)],
-                    PersonalBooks = await allowances.Status(access.TrialKey, BookShelf.Personal, cancellation),
+                    FreeCatalogBooks = [.. FreeBooks().Order(StringComparer.Ordinal)],
                     ModelRequests = await repository.Status(ModelRequests(premiumUntil is not null), cancellation),
                     Purchases = PremiumSales.AppStoreOffer(access.TrialKey), GooglePurchases = PremiumSales.GooglePlayOffer(access.TrialKey),
                 };
@@ -118,15 +114,6 @@ internal static class OperatorFunctions
                 var purchaseToken = request.SingleStringField("purchase_token", 8_192, 4_096);
                 await (await PremiumSales.OpenGooglePlay(Secrets, cancellation)).Sync(access.TrialKey, purchaseToken, cancellation);
                 return new PurchaseActivated { Library = await LibraryStatus() };
-            }
-
-            async Task<PersonalBookAdmitted> ClaimPersonalBook()
-            {
-                PersonalBookClaim claim;
-                try { claim = request.Body(256).Deserialize<PersonalBookClaim>(PrivateCloudJson.Exact) ?? throw new CloudException("INVALID_REQUEST"); }
-                catch (JsonException) { throw new CloudException("INVALID_REQUEST"); }
-                if (!access.IsOperator) await Allowances().Claim(access.TrialKey, BookShelf.Personal, claim.Id.ToString("D"), cancellation);
-                return new PersonalBookAdmitted { Id = claim.Id };
             }
 
             ModelAllowance ModelRequests(bool premium) => premium
@@ -272,7 +259,7 @@ internal static class OperatorFunctions
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
     private static long Now() => Clock.GetUtcNow().ToUnixTimeSeconds();
     internal static BookAllowances Allowances() => new(Dynamo, Required("OPERATOR_TABLE"),
-        new BookLimits(Limit("FREE_CATALOG_BOOKS", 3), Limit("FREE_PERSONAL_BOOKS", 3), Limit("DOWNLOAD_DAILY_GIGABYTES", 5) * 1_000_000_000L), Clock);
+        Limit("DOWNLOAD_DAILY_GIGABYTES", 5) * 1_000_000_000L, Clock);
     internal static CognitoIdentity Identity() => new(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
     internal static Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
         Identity().AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);

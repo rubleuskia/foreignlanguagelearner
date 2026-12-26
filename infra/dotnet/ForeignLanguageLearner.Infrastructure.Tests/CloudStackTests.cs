@@ -36,7 +36,7 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
         foundation.ResourceCountIs("AWS::DynamoDB::Table", 4);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 32);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 31);
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/listening-choices" });
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/sentence-questions" });
         var providerAlarms = OfType(Resources(foundation), "AWS::CloudWatch::Alarm").Where(alarm => alarm["Namespace"]?.ToString() == "FLL/Inference").ToArray();
@@ -62,8 +62,7 @@ public sealed class CloudStackTests
         Assert.Equal(("5000", "25000"), (operatorEnvironment["PREMIUM_REQUESTS"]!.ToString(), operatorEnvironment["PREMIUM_DAILY_LIMIT"]!.ToString()));
         Assert.All(OfType(Resources(foundation), "AWS::Lambda::Function").Concat(OfType(Resources(audio), "AWS::Lambda::Function"))
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
-            variables => Assert.Equal(("3", "3", "20", "10", "5"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString(),
-                variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(), variables["ALIGNMENT_DAILY_LIMIT"]!.ToString(), variables["DOWNLOAD_DAILY_GIGABYTES"]!.ToString())));
+            variables => Assert.Equal(("20", "10", "5"), (variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(), variables["ALIGNMENT_DAILY_LIMIT"]!.ToString(), variables["DOWNLOAD_DAILY_GIGABYTES"]!.ToString())));
         audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 16);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);

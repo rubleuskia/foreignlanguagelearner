@@ -72,24 +72,21 @@ internal sealed record OperatorProfile
     [JsonPropertyName("user_id")] public required string UserId { get; init; }
     [JsonPropertyName("role")] public required string Role { get; init; }
     [JsonPropertyName("features")] public required OperatorFeatures Features { get; init; }
-    /// <summary>Premium, free book places and model requests; absent for operators, who have no limits.</summary>
+    /// <summary>Premium, the free books and model requests; absent for operators, who have no limits.</summary>
     [JsonPropertyName("library"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LibraryAllowance? Library { get; init; }
 }
 
-/// <summary>What an account may still use. The book limits do not apply while <c>premium</c> is true.</summary>
+/// <summary>What an account may use. Catalog books other than the free ones and own books need <c>premium</c>.</summary>
 internal sealed record LibraryAllowance
 {
     [JsonPropertyName("premium")] public required bool Premium { get; init; }
     /// <summary>Unix seconds; absent without an active Premium.</summary>
     [JsonPropertyName("premium_expires_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PremiumExpiresAt { get; init; }
-    [JsonPropertyName("catalog_books")] public required AllowanceStatus CatalogBooks { get; init; }
     /// <summary>
-    /// The catalog books this person keeps without Premium: those that hold a free place and those free for everyone. The apps keep
-    /// this list with <c>premium_expires_at</c>: once Premium has ended, the other catalog books on the device are closed, also without
+    /// The catalog books free for everyone, which stay open without Premium. The apps keep this list with <c>premium_expires_at</c>: once Premium has ended, the other catalog books on the device are closed, also without
     /// a connection.
     /// </summary>
     [JsonPropertyName("free_catalog_books")] public required IReadOnlyList<string> FreeCatalogBooks { get; init; }
-    [JsonPropertyName("personal_books")] public required AllowanceStatus PersonalBooks { get; init; }
     [JsonPropertyName("model_requests")] public required ModelRequestStatus ModelRequests { get; init; }
     /// <summary>What the App Store may sell this person; absent while purchases are not configured.</summary>
     [JsonPropertyName("purchases"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PurchaseOffer? Purchases { get; init; }
@@ -130,24 +127,6 @@ internal sealed record NotificationAccepted
 internal sealed record AccountDeleted
 {
     [JsonPropertyName("deleted")] public bool Deleted { get; init; } = true;
-}
-
-/// <summary>A free lifetime book limit: places in all, taken (books deleted since included) and left.</summary>
-internal sealed record AllowanceStatus(
-    [property: JsonPropertyName("limit")] int Limit,
-    [property: JsonPropertyName("used")] int Used,
-    [property: JsonPropertyName("remaining")] int Remaining);
-
-/// <summary><c>POST /v1/library/personal-books</c>: the client's UUID of the book being added; a retry repeats it.</summary>
-internal sealed record PersonalBookClaim
-{
-    [JsonPropertyName("id"), JsonRequired] public required Guid Id { get; init; }
-}
-
-internal sealed record PersonalBookAdmitted
-{
-    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
-    [JsonPropertyName("id")] public required Guid Id { get; init; }
 }
 
 /// <summary>Model requests of the free trial or the current Premium month: the limit, those used (running ones included) and those

@@ -25,7 +25,6 @@ public sealed class PersonalAlignmentsTests
         {
             Source = EntitlementSource.Grant, Id = "gift", ExpiresAt = Clock.Now.AddYears(expired ? -1 : 1).ToUnixTimeSeconds(), VerifiedAtMs = 0,
         }, default);
-        public async Task<int> Used(string person) => (await Allowances.Status(person, BookShelf.Personal, default)).Used;
         public async Task<BookJob> Start(PersonalAlignments alignments, string? key = null) =>
             await alignments.Start(await Jobs.MarkUploaded(await alignments.Create(key ?? Guid.NewGuid().ToString("D"), Input, default), "v", default), default);
         public Task Finish(BookJob job, long seconds) => Jobs.Succeed(job, new BookArtifact(), false, seconds, default);
@@ -35,7 +34,7 @@ public sealed class PersonalAlignmentsTests
     {
         var clock = new Clock();
         return new Setup(new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), clock),
-            new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3, 1000), clock), clock);
+            new BookAllowances(local.Client, await local.Create("account", "id"), 1000, clock), clock);
     }
 
     private static async Task Refused(string code, int status, Func<Task> action)
@@ -69,16 +68,15 @@ public sealed class PersonalAlignmentsTests
         var anna = setup.For("anna");
         await Refused("PREMIUM_REQUIRED", 403, () => anna.Create(Guid.NewGuid().ToString("D"), Input, default));
         Assert.Empty((await anna.Page(null, default)).Jobs);
-        // A draft made with Premium is not started once Premium has ended, and takes no free place of own books.
+        // A draft made with Premium is not started once Premium has ended.
         await setup.Premium("anna");
         var draft = await setup.Jobs.MarkUploaded(await anna.Create(Guid.NewGuid().ToString("D"), Input, default), "v", default);
         await setup.Premium("anna", expired: true);
         await Refused("PREMIUM_REQUIRED", 403, () => anna.Start(draft, default));
-        Assert.Equal(0, await setup.Used("anna"));
     }
 
     [LocalDynamoFact]
-    public async Task PremiumHasMonthlyHoursAndTakesNoPlaces()
+    public async Task PremiumHasMonthlyHours()
     {
         await using var local = new LocalDynamo();
         var setup = await Create(local);
@@ -94,7 +92,6 @@ public sealed class PersonalAlignmentsTests
         Assert.Equal(3600, second.AudioSecondsLimit);
         await setup.Finish(second, 3600);
         await Refused("ALIGNMENT_HOURS_LIMIT", 403, () => anna.Create(Guid.NewGuid().ToString("D"), Input, default));
-        Assert.Equal(0, await setup.Used("anna"));
         setup.Clock.Now = new(2027, 2, 1, 0, 0, 0, TimeSpan.Zero);
         Assert.Equal(20 * 3600L, (await setup.Start(anna)).AudioSecondsLimit);
     }

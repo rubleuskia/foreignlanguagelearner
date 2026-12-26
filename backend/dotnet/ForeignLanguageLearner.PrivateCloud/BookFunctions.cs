@@ -29,7 +29,7 @@ internal static class BookFunctions
                 RequireAlignment();
                 return Respond(200, await Catalog(Repository()).HandlePublic(request, cancellation));
             }
-            // Any signed-in user may import prepared catalog books within the free places or Premium; aligning own files needs Premium.
+            // Importing prepared catalog books and aligning own files need Premium; any signed-in user may look at the catalog.
             var account = await AuthenticateAccount(request, cancellation);
             // Served here because only this Lambda reaches the person's files; it works while alignment is switched off.
             if (request.Route == "DELETE /v1/me")
@@ -99,12 +99,12 @@ internal static class BookFunctions
     /// <summary>Most book worker tasks at once (<c>bookWorkerLimit</c> in the CDK context): the controller's cap and the queue estimate's slots.</summary>
     internal static int WorkerLimit() => Limit("BOOK_WORKER_LIMIT", 1);
 
-    /// <summary>Of the shared jobs an account may read only catalog imports, and their result needs a free place or Premium.</summary>
+    /// <summary>Of the shared jobs an account may read only catalog imports, and their result needs Premium.</summary>
     internal static async Task AuthorizeJob(CatalogBookAccess access, BookJob row, bool download, CancellationToken cancellation)
     {
         if (access.IsOperator) return;
-        if (row.Kind != BookJobKind.CatalogImport || row.CatalogId is not { } book) throw new CloudException("NOT_FOUND", 404);
-        if (download) await access.RequireDownload(book, cancellation);
+        if (row.Kind != BookJobKind.CatalogImport || row.CatalogId is null) throw new CloudException("NOT_FOUND", 404);
+        if (download) await access.RequireImport(cancellation);
     }
 
     internal static async Task<BookUploadResponse> Upload(IAmazonS3 s3, string bucket, BookJob row, TimeProvider clock)

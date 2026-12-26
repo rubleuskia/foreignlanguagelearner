@@ -13,7 +13,7 @@ namespace ForeignLanguageLearner.PrivateCloud.Tests;
 
 public sealed class BookAllowancesTests
 {
-    private static BookAllowances Create(LocalDynamo local, string table) => new(local.Client, table, new BookLimits(3, 3, 1000), TimeProvider.System);
+    private static BookAllowances Create(LocalDynamo local, string table) => new(local.Client, table, 1000, TimeProvider.System);
     private static PremiumPeriod Grant(long expiresAt) => new() { Source = EntitlementSource.Grant, Id = "gift", ExpiresAt = expiresAt, VerifiedAtMs = 0 };
     private static async Task<string> Refusal(Func<Task> action)
     {
@@ -23,50 +23,17 @@ public sealed class BookAllowancesTests
     }
 
     [LocalDynamoFact]
-    public async Task EachShelfHasThreeLifetimePlacesAndRetriesAreFree()
-    {
-        await using var local = new LocalDynamo();
-        var allowances = Create(local, await local.Create("account", "id"));
-        Assert.Equal(new AllowanceStatus(3, 0, 3), await allowances.Status("person", BookShelf.Catalog, default));
-        foreach (var book in new[] { "a", "b", "b", "c" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
-        Assert.Equal(new AllowanceStatus(3, 3, 0), await allowances.Status("person", BookShelf.Catalog, default));
-        Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => allowances.Claim("person", BookShelf.Catalog, "d", default)));
-        await allowances.Claim("person", BookShelf.Catalog, "a", default);
-        // The shelves are counted apart, and so are people.
-        foreach (var book in new[] { "1", "2", "3" }) await allowances.Claim("person", BookShelf.Personal, book, default);
-        Assert.Equal("PERSONAL_BOOK_LIMIT", await Refusal(() => allowances.Claim("person", BookShelf.Personal, "4", default)));
-        await allowances.Claim("someone-else", BookShelf.Catalog, "d", default);
-    }
-
-    [LocalDynamoFact]
-    public async Task ConcurrentClaimsNeverExceedTheLimit()
-    {
-        await using var local = new LocalDynamo();
-        var allowances = Create(local, await local.Create("account", "id"));
-        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(async index =>
-        {
-            try { await allowances.Claim("person", BookShelf.Personal, $"book-{index}", default); return true; }
-            catch (CloudException) { return false; }
-        }));
-        Assert.Equal(3, results.Count(taken => taken));
-    }
-
-    [LocalDynamoFact]
-    public async Task PremiumTakesNoPlacesAndEndsWithItsExpiry()
+    public async Task BooksNeedPremiumAndCloseWithItsExpiry()
     {
         await using var local = new LocalDynamo();
         var allowances = Create(local, await local.Create("account", "id"));
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        Assert.Equal("PREMIUM_REQUIRED", await Refusal(() => allowances.RequirePremium("person", default)));
         await allowances.Premium.Apply("person", Grant(now + 3600), default);
-        foreach (var book in new[] { "a", "b", "c", "d" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
-        Assert.Equal(0, (await allowances.Status("person", BookShelf.Catalog, default)).Used);
-        // Nothing added with Premium holds a place, so nothing of it stays open when Premium ends.
-        Assert.Empty(await allowances.Held("person", BookShelf.Catalog, default));
+        await allowances.RequirePremium("person", default);
+        Assert.Equal("PREMIUM_REQUIRED", await Refusal(() => allowances.RequirePremium("someone-else", default)));
         await allowances.Premium.Apply("person", Grant(now - 1), default);
-        Assert.False(await allowances.IsPremium("person", default));
-        foreach (var book in new[] { "c", "a", "b" }) await allowances.Claim("person", BookShelf.Catalog, book, default);
-        Assert.Equal(["a", "b", "c"], await allowances.Held("person", BookShelf.Catalog, default));
-        Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => allowances.Claim("person", BookShelf.Catalog, "d", default)));
+        Assert.Equal("PREMIUM_REQUIRED", await Refusal(() => allowances.RequirePremium("person", default)));
     }
 
     private sealed class Clock : TimeProvider
@@ -80,7 +47,7 @@ public sealed class BookAllowancesTests
     {
         await using var local = new LocalDynamo();
         var clock = new Clock();
-        var allowances = new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3, 1000), clock);
+        var allowances = new BookAllowances(local.Client, await local.Create("account", "id"), 1000, clock);
         // Premium is counted too: the bytes cost the same.
         await allowances.Premium.Apply("person", Grant(clock.Now.AddYears(1).ToUnixTimeSeconds()), default);
         await allowances.CountDownload("person", 600, default);
@@ -94,10 +61,11 @@ public sealed class BookAllowancesTests
     }
 
     [LocalDynamoFact]
-    public async Task AccountsSeeOnlyCatalogJobsAndDownloadOnlyClaimedBooks()
+    public async Task AccountsSeeOnlyCatalogJobsAndDownloadOnlyWithPremium()
     {
         await using var local = new LocalDynamo();
-        var access = new CatalogBookAccess(new AccountAccess("user", false, "person"), Create(local, await local.Create("account", "id")));
+        var allowances = Create(local, await local.Create("account", "id"));
+        var access = new CatalogBookAccess(new AccountAccess("user", false, "person"), allowances);
         BookJob Job(BookJobKind? kind, BookJobStatus status) => new()
         {
             Owner = BookRepository.Owner, JobId = "job", Status = status, Progress = 0, CreatedAt = 0, UpdatedAt = 0, Attempts = 0,
@@ -107,8 +75,8 @@ public sealed class BookAllowancesTests
         Assert.Equal(404, hidden.Status);
         var ready = Job(BookJobKind.CatalogImport, BookJobStatus.Succeeded);
         await BookFunctions.AuthorizeJob(access, ready, false, default);
-        Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => BookFunctions.AuthorizeJob(access, ready, true, default)));
-        await access.Claim("book", default);
+        Assert.Equal("PREMIUM_REQUIRED", await Refusal(() => BookFunctions.AuthorizeJob(access, ready, true, default)));
+        await allowances.Premium.Apply("person", Grant(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600), default);
         await BookFunctions.AuthorizeJob(access, ready, true, default);
         await BookFunctions.AuthorizeJob(new CatalogBookAccess(new AccountAccess("op", true, "op"), Create(local, "unused")), Job(null, BookJobStatus.Failed), true, default);
     }
@@ -157,10 +125,10 @@ public sealed class BookAllowancesTests
         }
         Assert.Null(await jobs.Find(CatalogApi.ImportJobId("new", CatalogSeed.Version), default));
         Assert.Equal(BookJobStatus.Failed, (await jobs.Get(failed.JobId, default)).Status);
-        Assert.Equal(0, (await allowances.Status("person", BookShelf.Catalog, default)).Used);
 
-        foreach (var id in new[] { "one", "two", "three", "one" }) Assert.True(Assert.IsType<BookJobView>(await Import(id, user)).Status.IsSuccess());
-        Assert.Equal("CATALOG_BOOK_LIMIT", await Refusal(() => Import("four", user)));
+        Assert.Equal("PREMIUM_REQUIRED", await Refusal(() => Import("one", user)));
+        await allowances.Premium.Apply("person", Grant(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600), default);
+        foreach (var id in new[] { "one", "two", "three", "four", "one" }) Assert.True(Assert.IsType<BookJobView>(await Import(id, user)).Status.IsSuccess());
         Assert.Equal("OPERATOR_REQUIRED", await Refusal(() => api.Handle(Request("POST /v1/catalog/refresh"), user, default)));
 
         // The operator still starts and restarts cloud alignment.

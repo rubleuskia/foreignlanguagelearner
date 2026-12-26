@@ -8,7 +8,7 @@ namespace ForeignLanguageLearner.PrivateCloud;
 /// <summary>
 /// Deletes an account at its owner's request: own alignment jobs with every version of their files, feedback, and last the sign-in.
 /// The order makes a failed deletion repeatable, because the person can still sign in until everything else is gone.
-/// <para>Kept under the person key, a hash: the used trial and free book places, so a recreated account gets no new ones, and Premium with
+/// <para>Kept under the person key, a hash: the used trial, so a recreated account gets no new one, and Premium with
 /// the owner of its subscription, because the store goes on charging for it. Model requests expire by themselves within a day.</para>
 /// </summary>
 internal sealed class AccountDeletion(BookRepository jobs, FeedbackRepository feedback, IAmazonS3 s3, string bucket)

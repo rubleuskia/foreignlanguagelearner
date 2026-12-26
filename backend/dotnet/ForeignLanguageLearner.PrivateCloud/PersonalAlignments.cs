@@ -54,10 +54,7 @@ internal sealed class PersonalAlignments(BookRepository jobs, BookAllowances all
         return await jobs.Queue(job, left, cancellation);
     }
 
-    private async Task RequirePremium(CancellationToken cancellation)
-    {
-        if (!await allowances.IsPremium(account.TrialKey, cancellation)) throw new CloudException("PREMIUM_REQUIRED", 403);
-    }
+    private Task RequirePremium(CancellationToken cancellation) => allowances.RequirePremium(account.TrialKey, cancellation);
 
     private static CloudException HoursUsedUp() => new("ALIGNMENT_HOURS_LIMIT", 403);
 }

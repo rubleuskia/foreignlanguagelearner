@@ -19,7 +19,7 @@ public sealed class PurchasesTests
     private sealed class Shop(LocalDynamo local, string table) : IDisposable
     {
         public FakeAppStore Store { get; } = new();
-        public BookAllowances Allowances => new(local.Client, table, new BookLimits(3, 3, 1000), Store.Apple.Clock);
+        public BookAllowances Allowances => new(local.Client, table, 1000, Store.Apple.Clock);
         public PremiumEntitlements Premium => Allowances.Premium;
         public Purchases Purchases => new(Store.Gateway, Premium, Store.Apple.Clock);
 
@@ -28,7 +28,7 @@ public sealed class PurchasesTests
         public Task Sync(string person, string signed) => Purchases.Sync(person, signed, default);
         public Task Notify(string type, string id = "100") => Purchases.Notify(Store.Notification(type, id), default);
         public Task<bool> IsPremium(string person) => Allowances.IsPremium(person, default);
-        public Task Open(string person, BookShelf shelf, string book) => Allowances.Claim(person, shelf, book, default);
+        public Task Open(string person) => Allowances.RequirePremium(person, default);
         public long In(int hours) => Store.Apple.Clock.GetUtcNow().AddHours(hours).ToUnixTimeSeconds();
         public void Dispose() => Store.Dispose();
     }
@@ -42,38 +42,32 @@ public sealed class PurchasesTests
     }
 
     [LocalDynamoFact]
-    public async Task BuyingLiftsTheFreeLimitsUntilTheSubscriptionEnds()
+    public async Task BuyingOpensTheBooksUntilTheSubscriptionEnds()
     {
         await using var local = new LocalDynamo();
         using var shop = await Open(local);
-        foreach (var (shelf, code) in new[] { (BookShelf.Catalog, "CATALOG_BOOK_LIMIT"), (BookShelf.Personal, "PERSONAL_BOOK_LIMIT") })
-        {
-            foreach (var book in new[] { "1", "2", "3" }) await shop.Open(Anna, shelf, book);
-            await Refused(code, 403, () => shop.Open(Anna, shelf, "4"));
-        }
+        await Refused("PREMIUM_REQUIRED", 403, () => shop.Open(Anna));
 
         await shop.Sync(Anna, shop.Buy(Anna));
         Assert.Equal(shop.In(2), await shop.Premium.ActiveUntil(Anna, default));
-        foreach (var shelf in new[] { BookShelf.Catalog, BookShelf.Personal })
-            foreach (var book in new[] { "4", "5", "6", "7" }) await shop.Open(Anna, shelf, book);
+        await shop.Open(Anna);
         Assert.False(await shop.IsPremium(Jan));
 
         // A renewal arrives as a notification, without the app.
         shop.Store.Renew("100", TimeSpan.FromHours(5));
         await shop.Notify("DID_RENEW");
         shop.Store.Apple.Clock.Advance(TimeSpan.FromHours(3));
-        await shop.Open(Anna, BookShelf.Catalog, "8");
+        await shop.Open(Anna);
 
-        // Without a renewal Premium ends by itself; the free books stay.
+        // Without a renewal Premium ends by itself.
         shop.Store.Apple.Clock.Advance(TimeSpan.FromHours(3));
         Assert.False(await shop.IsPremium(Anna));
-        await Refused("CATALOG_BOOK_LIMIT", 403, () => shop.Open(Anna, BookShelf.Catalog, "9"));
-        await shop.Open(Anna, BookShelf.Catalog, "1");
+        await Refused("PREMIUM_REQUIRED", 403, () => shop.Open(Anna));
 
         // Subscribing again continues the same chain.
         shop.Store.Renew("100", TimeSpan.FromHours(1));
         await shop.Sync(Anna, shop.Store.Signed("100"));
-        await shop.Open(Anna, BookShelf.Catalog, "9");
+        await shop.Open(Anna);
     }
 
     [LocalDynamoFact]
