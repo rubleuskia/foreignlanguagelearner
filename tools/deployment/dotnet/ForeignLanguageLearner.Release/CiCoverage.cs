@@ -11,7 +11,9 @@ internal static partial class CiCoverage
         "App/", "Tests/UI/", ".swiftpm/",
         "ForeignLanguageLearner.xcodeproj/", "ForeignLanguageLearner.xcworkspace/",
     ];
-    private static readonly HashSet<string> IosFiles = ["project.yml", "Package.swift", "Package.resolved", "scripts/bootstrap.sh"];
+    /// <summary><c>ci.yml</c> names the runner image and the Xcode the app is built and tested with.</summary>
+    private static readonly HashSet<string> IosFiles =
+        ["project.yml", "Package.swift", "Package.resolved", "scripts/bootstrap.sh", ".github/workflows/ci.yml"];
     /// <summary>The Android app, the fixtures both apps verify against, and the string converter that generates its resources.</summary>
     private static readonly string[] AndroidPrefixes = ["android/", "Tests/Fixtures/", "tools/android-strings/"];
     /// <summary>Swift unit tests and shared fixtures run the simulator unit suite without being UI inputs.</summary>

@@ -21,7 +21,7 @@ public sealed class CiCoverageTests : IDisposable
     [InlineData("GEMINI.md", false)]
     [InlineData(".cursor/rules/aws-agent-toolkit.mdc", false)]
     [InlineData(".gitignore", false)]
-    [InlineData(".github/workflows/ci.yml", false)]
+    [InlineData(".github/workflows/publish.yml", false)]
     [InlineData("Tests/Unit/BookFeatureTests.swift", false)]
     [InlineData("App/Views/ReaderView.swift", true)]
     [InlineData("App/ru.lproj/Localizable.strings", true)]
@@ -33,6 +33,7 @@ public sealed class CiCoverageTests : IDisposable
     [InlineData("Package.swift", true)]
     [InlineData("Package.resolved", true)]
     [InlineData("scripts/bootstrap.sh", true)]
+    [InlineData(".github/workflows/ci.yml", true)]
     [InlineData(".swiftpm/configuration/mirrors.json", true)]
     [InlineData("ForeignLanguageLearner.xcodeproj/project.pbxproj", true)]
     [InlineData("android/app/build.gradle.kts", false)]
@@ -64,7 +65,9 @@ public sealed class CiCoverageTests : IDisposable
     [InlineData("push", "main", "project.yml", false, true, false)]
     [InlineData("push", "main", "tools/deployment/dotnet/ForeignLanguageLearner.Release/IosCi.cs", false, true, false)]
     [InlineData("push", "main", "tools/subtitle-aligner/align.py", false, false, false)]
-    [InlineData("push", "main", ".github/workflows/ci.yml", false, false, false)]
+    [InlineData("push", "main", ".github/workflows/ci.yml", false, true, false)]
+    [InlineData("pull_request", "main", ".github/workflows/ci.yml", true, true, false)]
+    [InlineData("pull_request", "main", ".github/workflows/publish.yml", false, false, false)]
     [InlineData("push", "main", "android/README.md", false, false, true)]
     public async Task DiffSelectsAppropriateCoverage(string name, string target, string path, bool ui, bool ios, bool android)
     {
