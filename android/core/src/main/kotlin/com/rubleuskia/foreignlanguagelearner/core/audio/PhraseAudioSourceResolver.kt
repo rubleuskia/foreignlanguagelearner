@@ -131,30 +131,24 @@ object PhraseAudioSourceResolver {
         includePadding: Boolean = true,
     ): PhraseAudioSource? {
         if (mode == PhraseAudioMode.SENTENCE) {
-            val manual = !ignoreManualRange && (entry.manualPhraseAudioStart != null || entry.manualPhraseAudioEnd != null)
+            if (!ignoreManualRange && (entry.manualPhraseAudioStart != null || entry.manualPhraseAudioEnd != null)) {
+                val manual = range(start = entry.manualPhraseAudioStart, end = entry.manualPhraseAudioEnd)
+                return manual(manual, entry, items, environment, mode)?.copy(mode = PhraseAudioMode.SENTENCE)
+            }
             var source = resolve(
                 localSourceItemID = entry.localSourceItemID,
                 sourceItemID = entry.sourceItemID,
-                audioRange = range(
-                    start = if (manual) entry.manualPhraseAudioStart else entry.phraseAudioStart,
-                    end = if (manual) entry.manualPhraseAudioEnd else entry.phraseAudioEnd,
-                ),
+                audioRange = range(start = entry.phraseAudioStart, end = entry.phraseAudioEnd),
                 sourceTrackID = entry.sourceTrackID,
                 items = items,
                 environment = environment,
             )
-            if (!manual && includePadding) source = padded(source, items)
+            if (includePadding) source = padded(source, items)
             return source?.copy(mode = PhraseAudioMode.SENTENCE)
         }
         if (!ignoreManualRange && (entry.manualAudioStart != null || entry.manualAudioEnd != null)) {
-            val source = resolve(
-                localSourceItemID = entry.localSourceItemID,
-                sourceItemID = entry.sourceItemID,
-                audioRange = range(start = entry.manualAudioStart, end = entry.manualAudioEnd),
-                sourceTrackID = entry.sourceTrackID,
-                items = items,
-                environment = environment,
-            )
+            val manual = range(start = entry.manualAudioStart, end = entry.manualAudioEnd)
+            val source = manual(manual, entry, items, environment, mode)
             return if (entry.phraseAudioStart != null) source?.copy(mode = PhraseAudioMode.SELECTION) else source
         }
         val storedRange = range(start = entry.audioStart, end = entry.audioEnd)
@@ -276,11 +270,55 @@ object PhraseAudioSourceResolver {
         )
     }
 
+    /**
+     * Where the manual boundaries of [entry] may be in [mode]: `PhraseAudioTiming.manualWindow` around the automatic
+     * clip. The editor shows this window; `null` when there is no automatic clip to correct.
+     */
+    fun manualWindow(
+        entry: EntrySnapshot,
+        items: List<ItemSnapshot>,
+        environment: PhraseAudioEnvironment,
+        mode: PhraseAudioMode = PhraseAudioMode.SELECTION,
+    ): ClosedFloatingPointRange<Double>? {
+        val automatic = resolve(entry, items, environment, mode, ignoreManualRange = true) ?: return null
+        val duration = duration(automatic, items) ?: return null
+        return PhraseAudioTiming.manualWindow(automatic.identity.range, duration)
+    }
+
+    /**
+     * A manual range corrects the automatic clip, so it plays only inside [manualWindow]. A range that is invalid,
+     * or lies wholly outside the window, plays nothing: it never becomes the automatic clip.
+     */
+    private fun manual(
+        range: ClosedFloatingPointRange<Double>?,
+        entry: EntrySnapshot,
+        items: List<ItemSnapshot>,
+        environment: PhraseAudioEnvironment,
+        mode: PhraseAudioMode,
+    ): PhraseAudioSource? {
+        val source = resolve(
+            localSourceItemID = entry.localSourceItemID,
+            sourceItemID = entry.sourceItemID,
+            audioRange = range,
+            sourceTrackID = entry.sourceTrackID,
+            items = items,
+            environment = environment,
+        ) ?: return null
+        val window = manualWindow(entry, items, environment, mode) ?: return null
+        val start = maxOf(source.identity.range.start, window.start)
+        val end = minOf(source.identity.range.endInclusive, window.endInclusive)
+        if (end <= start) return null
+        return source.copy(identity = source.identity.copy(range = start..end))
+    }
+
+    private fun duration(source: PhraseAudioSource, items: List<ItemSnapshot>): Double? {
+        val item = items.firstOrNull { it.id == source.identity.itemID } ?: return null
+        return source.identity.trackID?.let { id -> item.tracks.firstOrNull { it.id == id }?.duration } ?: item.duration
+    }
+
     private fun padded(source: PhraseAudioSource?, items: List<ItemSnapshot>): PhraseAudioSource? {
         if (source == null) return null
-        val item = items.firstOrNull { it.id == source.identity.itemID } ?: return null
-        val trackID = source.identity.trackID
-        val duration = trackID?.let { id -> item.tracks.firstOrNull { it.id == id }?.duration } ?: item.duration
+        val duration = duration(source, items) ?: return null
         val original = source.identity.range
         val start = maxOf(0.0, original.start - PADDING_SECONDS)
         val end = minOf(duration, original.endInclusive + PADDING_SECONDS)

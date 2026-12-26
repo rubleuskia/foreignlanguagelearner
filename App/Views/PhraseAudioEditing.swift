@@ -76,17 +76,18 @@ private struct PhraseAudioBoundaryEditor: View {
         return value
     }
 
-    private func resolved(start: Double, end: Double) -> PhraseAudioSource? {
-        guard start.isFinite, end.isFinite, start >= 0, end > start else { return nil }
+    private func resolved(start: Double, end: Double, in limit: ClosedRange<Double>) -> PhraseAudioSource? {
+        guard start.isFinite, end.isFinite, end > start,
+              start >= limit.lowerBound - 0.0001, end <= limit.upperBound + 0.0001 else { return nil }
         return PhraseAudioSourceResolver.resolve(localSourceItemID: entry.localSourceItemID,
             sourceItemID: entry.sourceItemID, audioRange: start...end,
             sourceTrackID: entry.sourceTrackID, items: items)
     }
 
-    private var shifted: PhraseAudioSource? {
+    private func shifted(in limit: ClosedRange<Double>) -> PhraseAudioSource? {
         guard let amount else { return nil }
         let delta = later ? amount : -amount
-        return resolved(start: start + (editingEnd ? 0 : delta), end: end + (editingEnd ? delta : 0))
+        return resolved(start: start + (editingEnd ? 0 : delta), end: end + (editingEnd ? delta : 0), in: limit)
     }
 
     private var trackDuration: Double {
@@ -94,18 +95,19 @@ private struct PhraseAudioBoundaryEditor: View {
         return item.tracks.first(where: { $0.id == source.identity.trackID })?.duration ?? item.duration
     }
 
-    // Keep the scale near the phrase so a tenth of a second remains practical on long chapters.
-    @State private var sliderWindow: ClosedRange<Double>?
-    private var window: ClosedRange<Double> {
-        sliderWindow ?? max(0, start - 5)...min(trackDuration, end + 5)
+    /// Boundaries stay near the phrase: the automatic clip and ten seconds on each side. The same window bounds
+    /// the slider, so a tenth of a second remains practical on long chapters. Without an automatic clip
+    /// the opened range can only be narrowed.
+    private func limit(automatic: PhraseAudioSource?) -> ClosedRange<Double> {
+        guard let automatic else { return source.identity.range }
+        return PhraseAudioTiming.manualWindow(around: automatic.identity.range, duration: trackDuration)
     }
 
-    private func changeBoundary(_ value: Double, isEnd: Bool) {
-        if sliderWindow == nil { sliderWindow = window }
+    private func changeBoundary(_ value: Double, isEnd: Bool, in limit: ClosedRange<Double>) {
         let rounded = (value * 10).rounded() / 10
-        let candidateStart = isEnd ? start : min(max(0, rounded), floor((end - 0.1) * 10) / 10)
-        let candidateEnd = isEnd ? max(min(trackDuration, rounded), ceil((start + 0.1) * 10) / 10) : end
-        guard resolved(start: candidateStart, end: candidateEnd) != nil else { return }
+        let candidateStart = isEnd ? start : min(max(limit.lowerBound, rounded), floor((end - 0.1) * 10) / 10)
+        let candidateEnd = isEnd ? max(min(limit.upperBound, rounded), ceil((start + 0.1) * 10) / 10) : end
+        guard resolved(start: candidateStart, end: candidateEnd, in: limit) != nil else { return }
         if playback.player.currentItem != nil { playback.close() }
         start = candidateStart
         end = candidateEnd
@@ -119,7 +121,8 @@ private struct PhraseAudioBoundaryEditor: View {
     }
 
     private func editor(automatic: PhraseAudioSource?) -> some View {
-        NavigationStack {
+        let limit = limit(automatic: automatic)
+        return NavigationStack {
             Form {
                 Section("Phrase") {
                     Text(entry.text)
@@ -129,16 +132,14 @@ private struct PhraseAudioBoundaryEditor: View {
                         .accessibilityIdentifier("audio-editor.range")
                 }
                 Section("Audio boundaries · 0.1 s") {
-                    AudioRangeSlider(start: start, end: end, bounds: window) { value, isEnd in
-                        changeBoundary(value, isEnd: isEnd)
+                    AudioRangeSlider(start: start, end: end, bounds: limit) { value, isEnd in
+                        changeBoundary(value, isEnd: isEnd, in: limit)
                     }
                     HStack {
                         Text(AppLanguage.format("Start: %@ s", start.formatted(.number.precision(.fractionLength(1)))))
                         Spacer()
                         Text(AppLanguage.format("End: %@ s", end.formatted(.number.precision(.fractionLength(1)))))
                     }.font(.caption).monospacedDigit()
-                    Button("Show whole track") { sliderWindow = 0...trackDuration }
-                    Button("Zoom to phrase") { sliderWindow = max(0, start - 5)...min(trackDuration, end + 5) }
                 }
                 Section {
                     DisclosureGroup("Move boundary", isExpanded: $numeric) {
@@ -158,36 +159,34 @@ private struct PhraseAudioBoundaryEditor: View {
                                 .accessibilityIdentifier("audio-editor.seconds")
                         }
                         Button("Apply shift") {
-                            guard let shifted else { return }
+                            guard let shifted = shifted(in: limit) else { return }
                             playback.close()
                             start = shifted.identity.range.lowerBound
                             end = shifted.identity.range.upperBound
                             resetToAutomatic = false
-                            sliderWindow = nil
                         }
-                        .disabled(shifted == nil)
+                        .disabled(shifted(in: limit) == nil)
                         .accessibilityIdentifier("audio-editor.apply")
-                        Text("Choose a positive number of seconds. Boundaries must stay inside the track, with start before end.")
+                        Text("Choose a positive number of seconds. Boundaries can move up to 10 seconds from the automatic ones, with start before end.")
                             .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Section {
                     Button(AppLanguage.text(playback.isPlaying ? "Stop preview" : "Play preview"), systemImage: "play.circle") {
                         if playback.isPlaying { playback.close(); return }
-                        guard let preview = resolved(start: start, end: end) else { return }
+                        guard let preview = resolved(start: start, end: end, in: limit) else { return }
                         playback.open(url: preview.identity.url, position: start, range: preview.identity.range)
                         playback.mediaTitle = preview.itemTitle
                         playback.mediaSubtitle = AppLanguage.text("Phrase audio")
                         playback.play()
                     }
-                    .disabled(resolved(start: start, end: end) == nil)
+                    .disabled(resolved(start: start, end: end, in: limit) == nil)
                     Button("Reset to automatic boundaries") {
                         guard let automatic else { return }
                         playback.close()
                         start = automatic.identity.range.lowerBound
                         end = automatic.identity.range.upperBound
                         resetToAutomatic = true
-                        sliderWindow = nil
                     }
                     .disabled(automatic == nil)
                     if resetToAutomatic { Text("Automatic boundaries will be restored when you save.").font(.caption) }
@@ -200,9 +199,9 @@ private struct PhraseAudioBoundaryEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button("Save") { save(in: limit) }
                         .nativePrimaryAction()
-                        .disabled(resolved(start: start, end: end) == nil)
+                        .disabled(resolved(start: start, end: end, in: limit) == nil)
                         .accessibilityIdentifier("audio-editor.save")
                 }
             }
@@ -210,8 +209,8 @@ private struct PhraseAudioBoundaryEditor: View {
         .onDisappear { playback.close() }
     }
 
-    private func save() {
-        guard resolved(start: start, end: end) != nil else { return }
+    private func save(in limit: ClosedRange<Double>) {
+        guard resolved(start: start, end: end, in: limit) != nil else { return }
         let previous = (entry.manualAudioStart, entry.manualAudioEnd,
                         entry.manualPhraseAudioStart, entry.manualPhraseAudioEnd)
         if mode == .sentence {

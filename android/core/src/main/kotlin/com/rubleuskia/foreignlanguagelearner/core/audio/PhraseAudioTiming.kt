@@ -13,6 +13,18 @@ object PhraseAudioTiming {
     private const val TIME_TOLERANCE = 0.001
     private const val LEGACY_PADDING_TOLERANCE = 0.751
 
+    /** How far, in seconds, a manual boundary may leave the automatic clip. */
+    const val MANUAL_REACH = 10.0
+
+    /**
+     * Where manual boundaries may be: the automatic clip and [MANUAL_REACH] on each side, inside the track.
+     * The editor corrects an alignment; it does not cut another part of the track.
+     */
+    fun manualWindow(automatic: ClosedFloatingPointRange<Double>, duration: Double): ClosedFloatingPointRange<Double> {
+        val start = maxOf(0.0, automatic.start - MANUAL_REACH)
+        return start..maxOf(start, minOf(duration, automatic.endInclusive + MANUAL_REACH))
+    }
+
     fun sentenceRange(selection: Utf16Range, document: TranscriptDocument, duration: Double): ClosedFloatingPointRange<Double>? {
         if (selection.length <= 0 || !selection.isValidIn(document.text)) return null
         val sentence = BookSentenceRanges.union(BookSentenceRanges.ranges(document), selection) ?: return null

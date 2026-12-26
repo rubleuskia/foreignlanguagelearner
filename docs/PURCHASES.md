@@ -34,7 +34,9 @@ refuse a book. After the 7 days without a connection the app asks for one. The a
 set back changes nothing. A closed book offers Premium and, while free places are left, "Keep this book for free"
 (`POST /v1/catalog/books/{id}/import`). Why: [the decision](../knowledgebase/decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md).
 
-The lock is enforced by the apps; the files are in private storage and not encrypted.
+The lock is enforced by the apps; the files are in private storage and not encrypted. The audio of phrases saved from a closed book still
+plays in the dictionary and in practice; its boundaries cannot leave the automatic clip by more than 10 seconds
+([decision](../knowledgebase/decisions/2026-12-26-manual-phrase-audio-boundaries-stay-within-ten-seconds-of-the-automatic-clip.md)).
 
 App Store products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
 listed in `PremiumProduct` (app) and `AppleOptions.Products` (CDK). Prices come from the App Store; the local StoreKit file

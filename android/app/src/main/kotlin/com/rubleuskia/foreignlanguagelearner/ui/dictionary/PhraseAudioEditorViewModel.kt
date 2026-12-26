@@ -34,8 +34,8 @@ data class PhraseAudioEditorUiState(
     val source: PhraseAudioSource? = null,
     val automatic: Bounds? = null,
     val bounds: Bounds? = null,
-    val trackDuration: Double = 0.0,
-    val zoomed: Boolean = true,
+    /** Where the boundaries may be: `PhraseAudioSourceResolver.manualWindow`, also the span of the slider. */
+    val limit: ClosedFloatingPointRange<Double>? = null,
     val editingEnd: Boolean = false,
     /** "Earlier" is selected first, as in `PhraseAudioBoundaryEditor`. */
     val later: Boolean = false,
@@ -47,11 +47,8 @@ data class PhraseAudioEditorUiState(
     val saved: Boolean = false,
     val error: String? = null,
 ) {
-    val window: ClosedFloatingPointRange<Double>
-        get() = bounds?.let {
-            if (zoomed) PhraseAudioBoundaryRules.window(it, trackDuration) else 0.0..trackDuration
-        } ?: 0.0..1.0
-    val isValid: Boolean get() = bounds?.let { PhraseAudioBoundaryRules.isValid(it, trackDuration) } == true
+    val isValid: Boolean
+        get() = bounds != null && limit != null && PhraseAudioBoundaryRules.isValid(bounds, limit)
     val isManual: Boolean get() = bounds != null && bounds != automatic
 
     companion object {
@@ -94,8 +91,9 @@ class PhraseAudioEditorViewModel @Inject constructor(
             PhraseAudioSourceResolver.resolve(snapshot, items, environment, mode, includePadding = false) to
                 PhraseAudioSourceResolver.resolve(snapshot, items, environment, mode, ignoreManualRange = true, includePadding = false)
         }
-        val item = items.firstOrNull { it.id == (entry.localSourceItemID ?: entry.sourceItemID) }
-        val duration = item?.tracks?.firstOrNull { it.id == entry.sourceTrackID }?.duration ?: item?.duration ?: 0.0
+        val limit = withContext(Dispatchers.IO) {
+            PhraseAudioSourceResolver.manualWindow(snapshot, items, environment, mode)
+        }
         controls.update {
             it.copy(
                 loaded = true,
@@ -108,12 +106,11 @@ class PhraseAudioEditorViewModel @Inject constructor(
                         range.endInclusive,
                     )
                 },
-                trackDuration = duration,
+                // Without an automatic clip the opened range can only be narrowed.
+                limit = limit ?: (current ?: automatic)?.identity?.range,
             )
         }
     }
-
-    fun setZoomed(value: Boolean) = controls.update { it.copy(zoomed = value) }
 
     fun setEditingEnd(value: Boolean) = controls.update { it.copy(editingEnd = value) }
 
@@ -124,8 +121,9 @@ class PhraseAudioEditorViewModel @Inject constructor(
     /** A slider handle moved: start or end on the 0.1 s grid, never crossing the other. */
     fun changeBoundary(value: Double, isEnd: Boolean) = controls.update { state ->
         val bounds = state.bounds ?: return@update state
+        val limit = state.limit ?: return@update state
         state.copy(
-            bounds = PhraseAudioBoundaryRules.changedBoundary(bounds, value, isEnd, state.trackDuration),
+            bounds = PhraseAudioBoundaryRules.changedBoundary(bounds, value, isEnd, limit),
             resetRequested = false,
         )
     }
@@ -135,11 +133,8 @@ class PhraseAudioEditorViewModel @Inject constructor(
         val amount = PhraseAudioBoundaryRules.amount(state.amountText)
         if (amount == null) return@update state.copy(invalidAmount = true)
         val shifted = PhraseAudioBoundaryRules.shifted(bounds, amount, state.later, state.editingEnd)
-        if (!PhraseAudioBoundaryRules.isValid(
-                shifted,
-                state.trackDuration,
-            )
-        ) {
+        val limit = state.limit
+        if (limit == null || !PhraseAudioBoundaryRules.isValid(shifted, limit)) {
             return@update state.copy(invalidAmount = true)
         }
         state.copy(bounds = shifted, resetRequested = false, invalidAmount = false)

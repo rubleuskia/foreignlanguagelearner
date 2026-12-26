@@ -228,12 +228,10 @@
 "Seconds" = "Секунды";
 "Start" = "Начало";
 "End" = "Конец";
-"Show whole track" = "Показать всю дорожку";
-"Zoom to phrase" = "Приблизить фразу";
 "Apply shift" = "Применить сдвиг";
 "Reset to automatic boundaries" = "Вернуть автоматические границы";
 "Automatic boundaries will be restored when you save." = "Автоматические границы восстановятся после сохранения.";
-"Choose a positive number of seconds. Boundaries must stay inside the track, with start before end." = "Укажите положительное число секунд. Границы должны оставаться внутри дорожки, а начало — раньше конца.";
+"Choose a positive number of seconds. Boundaries can move up to 10 seconds from the automatic ones, with start before end." = "Укажите положительное число секунд. Границы можно сдвинуть не дальше чем на 10 секунд от автоматических, а начало должно быть раньше конца.";
 "A short round from your saved expressions." = "Короткий раунд с сохранёнными фразами.";
 "Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone." = "Добавьте запись вместе с текстом, только TXT или только аудиофайл. Можно читать только текст или слушать только аудио.";
 "Choose which phrases to practise before learning starts." = "Выберите фразы для тренировки перед началом обучения.";

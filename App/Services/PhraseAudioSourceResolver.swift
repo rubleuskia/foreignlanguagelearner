@@ -108,19 +108,22 @@ enum PhraseAudioSourceResolver {
     static func resolve(entry: EntrySnapshot, items: [ItemSnapshot], mode: PhraseAudioMode = .selection, ignoreManualRange: Bool = false, includePadding: Bool = true,
                         fileExists: (String) -> Bool = FileManager.default.fileExists(atPath:)) -> PhraseAudioSource? {
         if mode == .sentence {
-            let manual = !ignoreManualRange && (entry.manualPhraseAudioStart != nil || entry.manualPhraseAudioEnd != nil)
+            if !ignoreManualRange, entry.manualPhraseAudioStart != nil || entry.manualPhraseAudioEnd != nil {
+                var source = manual(range(start: entry.manualPhraseAudioStart, end: entry.manualPhraseAudioEnd),
+                                    entry: entry, items: items, mode: mode, fileExists: fileExists)
+                source?.mode = .sentence
+                return source
+            }
             var source = resolve(localSourceItemID: entry.localSourceItemID, sourceItemID: entry.sourceItemID,
-                audioRange: range(start: manual ? entry.manualPhraseAudioStart : entry.phraseAudioStart,
-                                  end: manual ? entry.manualPhraseAudioEnd : entry.phraseAudioEnd),
+                audioRange: range(start: entry.phraseAudioStart, end: entry.phraseAudioEnd),
                 sourceTrackID: entry.sourceTrackID, items: items, fileExists: fileExists)
-            if !manual, includePadding { source = padded(source, items: items) }
+            if includePadding { source = padded(source, items: items) }
             source?.mode = .sentence
             return source
         }
         if !ignoreManualRange, entry.manualAudioStart != nil || entry.manualAudioEnd != nil {
-            var source = resolve(localSourceItemID: entry.localSourceItemID, sourceItemID: entry.sourceItemID,
-                           audioRange: range(start: entry.manualAudioStart, end: entry.manualAudioEnd),
-                           sourceTrackID: entry.sourceTrackID, items: items, fileExists: fileExists)
+            var source = manual(range(start: entry.manualAudioStart, end: entry.manualAudioEnd),
+                                entry: entry, items: items, mode: mode, fileExists: fileExists)
             if entry.phraseAudioStart != nil { source?.mode = .selection }
             return source
         }
@@ -216,9 +219,29 @@ enum PhraseAudioSourceResolver {
                                  itemTitle: sourceDescription)
     }
 
+    /// A manual range corrects the automatic clip, so it plays only inside `PhraseAudioTiming.manualWindow` around it.
+    /// A range that is invalid, or lies wholly outside the window, plays nothing: it never becomes the automatic clip.
+    private static func manual(_ range: ClosedRange<Double>?, entry: EntrySnapshot, items: [ItemSnapshot],
+                               mode: PhraseAudioMode, fileExists: (String) -> Bool) -> PhraseAudioSource? {
+        guard let source = resolve(localSourceItemID: entry.localSourceItemID, sourceItemID: entry.sourceItemID,
+                                   audioRange: range, sourceTrackID: entry.sourceTrackID, items: items, fileExists: fileExists),
+              let automatic = resolve(entry: entry, items: items, mode: mode, ignoreManualRange: true, fileExists: fileExists),
+              let duration = duration(of: source, items: items) else { return nil }
+        let window = PhraseAudioTiming.manualWindow(around: automatic.identity.range, duration: duration)
+        let start = max(source.identity.range.lowerBound, window.lowerBound)
+        let end = min(source.identity.range.upperBound, window.upperBound)
+        guard end > start else { return nil }
+        return PhraseAudioSource(identity: .init(itemID: source.identity.itemID, trackID: source.identity.trackID,
+            url: source.identity.url, range: start...end), itemTitle: source.itemTitle)
+    }
+
+    private static func duration(of source: PhraseAudioSource, items: [ItemSnapshot]) -> Double? {
+        guard let item = items.first(where: { $0.id == source.identity.itemID }) else { return nil }
+        return source.identity.trackID.flatMap { id in item.tracks.first { $0.id == id }?.duration } ?? item.duration
+    }
+
     private static func padded(_ source: PhraseAudioSource?, items: [ItemSnapshot]) -> PhraseAudioSource? {
-        guard let source, let item = items.first(where: { $0.id == source.identity.itemID }) else { return nil }
-        let duration = source.identity.trackID.flatMap { id in item.tracks.first { $0.id == id }?.duration } ?? item.duration
+        guard let source, let duration = duration(of: source, items: items) else { return nil }
         let range = max(0, source.identity.range.lowerBound - 0.5)...min(duration, source.identity.range.upperBound + 0.5)
         return PhraseAudioSource(identity: .init(itemID: source.identity.itemID, trackID: source.identity.trackID,
             url: source.identity.url, range: range), itemTitle: source.itemTitle,
@@ -234,6 +257,16 @@ enum PhraseAudioSourceResolver {
 
 /// Prefers aligned word boundaries, falling back to subtitle cues without estimating speech speed.
 enum PhraseAudioTiming {
+    /// How far, in seconds, a manual boundary may leave the automatic clip.
+    static let manualReach = 10.0
+
+    /// Where manual boundaries may be: the automatic clip and `manualReach` on each side, inside the track.
+    /// The editor corrects an alignment; it does not cut another part of the track.
+    static func manualWindow(around automatic: ClosedRange<Double>, duration: Double) -> ClosedRange<Double> {
+        let start = max(0, automatic.lowerBound - manualReach)
+        return start...max(start, min(duration, automatic.upperBound + manualReach))
+    }
+
     static func sentenceRange(for selection: NSRange, in document: TranscriptDocument,
                               duration: Double) -> ClosedRange<Double>? {
         guard selection.length > 0, Range(selection, in: document.text) != nil else { return nil }

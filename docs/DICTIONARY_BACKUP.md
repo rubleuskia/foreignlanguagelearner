@@ -61,6 +61,8 @@ The legacy/embedded dictionary payload is a dictionary backup, not an audiobook/
 
 Audio metadata survives restoration, but Play phrase requires the original library item UUID, track ID and local audio file. Reimporting the same audiobook creates a new library identity and does not automatically reconnect old dictionary entries. With no matching local book, the phrase and all other dictionary data remain usable and audio is shown as unavailable.
 
+Manual audio boundaries are restored as stored, but they play only within 10 seconds of the automatic clip of the phrase: a range that reaches further is cut to that window when it is played, and a range wholly outside it has no audio until it is reset in the editor.
+
 ## Validation and limits
 
 The importer accepts schema versions 1–3. V1/v2 retain the 20 MiB limit. V3 allows 64 MiB total, at most 50,000 dictionary entries and 500,000 reading word forms; combined UTF-8 language/form content is limited to 32 MiB. It rejects duplicate IDs, invalid levels, unsupported versions, invalid text or language metadata, incomplete v2/v3 backup details, invalid audio ranges and invalid context selections. V3 requires a version-1 readingVocabulary section, canonical language tags and normalized single word forms; duplicate language/form pairs and unsupported tokenizer versions are rejected. Source context must contain at most 2,000 UTF-16 units and its selected text must match the phrase. Export runs the same validation before producing a file, so an invalid or oversized backup is reported instead of silently producing an unusable export.

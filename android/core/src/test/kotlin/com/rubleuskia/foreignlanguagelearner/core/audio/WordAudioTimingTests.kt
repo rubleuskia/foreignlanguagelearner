@@ -112,6 +112,32 @@ class WordAudioTimingTests {
     }
 
     @Test
+    fun testManualBoundariesStayWithinTenSecondsOfTheAutomaticClip() {
+        assertEquals(89.5..112.5, PhraseAudioTiming.manualWindow(99.5..102.5, duration = 600.0))
+        assertEquals(0.0..600.0, PhraseAudioTiming.manualWindow(3.0..598.0, duration = 600.0))
+        val item = legacyItem(mediaFilename = "a.m4a", duration = 600.0)
+        val environment = TestAudioEnvironment()
+        val automatic = entry("word", item, audioStart = 100.0, audioEnd = 102.0)
+            .copy(phraseAudioStart = 95.0, phraseAudioEnd = 110.0)
+
+        fun range(entry: PhraseAudioSourceResolver.EntrySnapshot, mode: PhraseAudioMode = PhraseAudioMode.SELECTION) =
+            PhraseAudioSourceResolver.resolve(entry, listOf(item), environment, mode = mode)?.identity?.range
+
+        assertEquals(89.5..112.5, PhraseAudioSourceResolver.manualWindow(automatic, listOf(item), environment))
+        assertEquals(
+            84.5..120.5,
+            PhraseAudioSourceResolver.manualWindow(automatic, listOf(item), environment, PhraseAudioMode.SENTENCE),
+        )
+        assertEquals(92.0..108.0, range(automatic.copy(manualAudioStart = 92.0, manualAudioEnd = 108.0)))
+        // A clip stretched over the track is cut to the window.
+        assertEquals(89.5..112.5, range(automatic.copy(manualAudioStart = 0.0, manualAudioEnd = 600.0)))
+        // Another part of the track is not this phrase.
+        assertNull(range(automatic.copy(manualAudioStart = 300.0, manualAudioEnd = 400.0)))
+        val sentence = automatic.copy(manualPhraseAudioStart = 0.0, manualPhraseAudioEnd = 600.0)
+        assertEquals(84.5..120.5, range(sentence, PhraseAudioMode.SENTENCE))
+    }
+
+    @Test
     fun testSelectedWordsExcludeFivePrecedingAndTwoFollowingWords() {
         val doc = document()
         val selection = range(doc.text, "owrzodzona noga")

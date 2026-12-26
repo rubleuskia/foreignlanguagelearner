@@ -181,7 +181,7 @@
     <string name="choose_a_book_zip_under_4_gib">Wybierz ZIP z książką mniejszy niż 4 GiB.</string>
     <string name="choose_a_complete_synchronized_book_package_made_from_the">Wybierz gotowy pakiet zsynchronizowanej książki z tych samych nagrań i tekstu. Audio jest sprawdzane w wyświetlanej kolejności ścieżek.</string>
     <string name="choose_a_nonempty_utf_8_txt_file">Wybierz niepusty plik TXT w kodowaniu UTF-8.</string>
-    <string name="choose_a_positive_number_of_seconds_boundaries_must_stay">Podaj dodatnią liczbę sekund. Granice muszą mieścić się w ścieżce, a początek musi być przed końcem.</string>
+    <string name="choose_a_positive_number_of_seconds_boundaries_can_move_up">Podaj dodatnią liczbę sekund. Granice można przesunąć najwyżej o 10 sekund od automatycznych, a początek musi być przed końcem.</string>
     <string name="choose_a_supported_source_language_before_saving_this">Przed zapisaniem tekstu wybierz obsługiwany język źródłowy.</string>
     <string name="choose_a_synchronized_book_package_with_the_same_audio">Wybierz pakiet z synchronizacją, w którym są te same ścieżki audio w tej samej kolejności.</string>
     <string name="choose_a_transcript_from_the_zip_or_a_separate_txt_file">Wybierz tekst z ZIP albo osobny plik TXT.</string>
@@ -909,7 +909,6 @@
     <string name="show_the_whole_passage">Pokaż cały fragment</string>
     <string name="show_tips">Pokazuj wskazówki</string>
     <string name="show_tutorial">Pokaż samouczek</string>
-    <string name="show_whole_track">Pokaż całą ścieżkę</string>
     <string name="showing_the_10_most_recent_phrases">Wyświetlono 10 ostatnich fraz</string>
     <string name="sign_in">Zaloguj się</string>
     <string name="sign_in_again">Zaloguj się ponownie</string>
@@ -1280,5 +1279,4 @@
     <string name="zip_contains_more_than_1_000_entries">ZIP zawiera ponad 1000 plików.</string>
     <string name="zip_must_be_nonempty_and_no_larger_than_4_gib">ZIP musi być niepusty i nie większy niż 4 GiB.</string>
     <string name="zip_tracks_are_joined_in_filename_order_1_2_10_use_matching">Ścieżki z ZIP są łączone według nazw plików (1, 2, 10). Audio musi w pełni odpowiadać tekstowi.</string>
-    <string name="zoom_to_phrase">Przybliż frazę</string>
 </resources>

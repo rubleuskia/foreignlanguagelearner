@@ -38,7 +38,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import java.util.Locale
 
-/** `PhraseAudioEditing.swift`: two handles over a ±5 s window, a numeric nudge, a preview and Save. */
+/** `PhraseAudioEditing.swift`: two handles over the allowed window, a numeric nudge, a preview and Save. */
 @Composable
 fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudioEditorViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -57,7 +57,8 @@ fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudio
             ),
         )
         val bounds = state.bounds
-        if (!state.loaded || bounds == null) {
+        val window = state.limit
+        if (!state.loaded || bounds == null || window == null) {
             Text(stringResource(R.string.audio_boundaries_0_1_s), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return
         }
@@ -66,7 +67,6 @@ fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudio
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("audio-editor.seconds"),
         )
-        val window = state.window
         RangeSlider(
             value = bounds.start.toFloat()..bounds.end.toFloat(),
             onValueChange = { range ->
@@ -86,18 +86,6 @@ fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudio
             valueRange = window.start.toFloat()..window.endInclusive.toFloat(),
             modifier = Modifier.fillMaxWidth().testTag("audio-editor.range"),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = state.zoomed,
-                onClick = { viewModel.setZoomed(true) },
-                label = { Text(stringResource(R.string.zoom_to_phrase)) },
-            )
-            FilterChip(
-                selected = !state.zoomed,
-                onClick = { viewModel.setZoomed(false) },
-                label = { Text(stringResource(R.string.show_whole_track)) },
-            )
-        }
         SectionTitle(stringResource(R.string.move_boundary))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
@@ -137,7 +125,7 @@ fun PhraseAudioEditorScreen(navController: NavController, viewModel: PhraseAudio
         )
         if (state.invalidAmount) {
             Text(
-                stringResource(R.string.choose_a_positive_number_of_seconds_boundaries_must_stay),
+                stringResource(R.string.choose_a_positive_number_of_seconds_boundaries_can_move_up),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
