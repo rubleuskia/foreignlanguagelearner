@@ -20,7 +20,7 @@
 | Подписки | `com.rubleuskia.foreignlanguagelearner.premium.monthly` ($5.99), `….premium.yearly` ($39.99, 7 дней бесплатно) |
 | Шифрование | `ITSAppUsesNonExemptEncryption = false` |
 
-Apple требует SDK iOS 26 или новее, а с апреля 2027 года — SDK iOS 27. Workflow собирает с SDK iOS 27 с 2026-12-26; сборка с Mac подойдёт
+Apple требует SDK iOS 26 или новее, а с апреля 2027 года — SDK iOS 27. Workflow собирает с SDK iOS 27 с 2026-12-26 (тесты перед сборкой пока идут на Xcode 26.6); сборка с Mac подойдёт
 после апреля 2027 года, только если на нём стоит Xcode 27 (нужна macOS 26.6 или новее).
 
 ## Что сейчас мешает

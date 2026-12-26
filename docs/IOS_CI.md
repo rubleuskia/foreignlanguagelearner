@@ -71,11 +71,14 @@ after merge. There is no manual tag bypass. While macOS runners stay unavailable
 this change does not promise a tag within ten minutes. Historical successful monolithic runs were
 already around 23–25 minutes before the latest tests were added.
 
-XCTest producer/consumers use the standard `xcode-27` arm64 image with matching Xcode 27.2
-and architecture-bound products (until 2026-12-26: `macos-26` with Xcode 26.6). The Intel trial booted successfully but exceeded the 240-second
+XCTest producer/consumers use the standard `macos-26` arm64 image with matching Xcode 26.6
+and architecture-bound products. On 2026-12-26 they were tried on `xcode-27` with Xcode 27.2 (image 20261216.0451.1): a simulator
+took 2–5 minutes to boot, `xcodebuild` 3–4 minutes to start, and the unit discovery passed its 240-second deadline twice, the second
+time by a second, although it succeeded. GitHub reports the overloaded runner as
+[runner-images 15553](https://github.com/actions/runner-images/issues/15553). The Intel trial booted successfully but exceeded the 240-second
 discovery deadline twice for unit tests, and UI discovery also timed out; additional memory did not
 produce a successful hosted discovery. Restore the previously working arm64 execution architecture.
-Device Release remains independent on `xcode-27`.
+Device Release is independent and runs on `xcode-27` with Xcode 27.2, the toolchain of Publish iOS: it boots no simulator.
 The former four 14–15-case UI groups exhausted the 20-minute job budget on hosted runners;
 eight 7–8-case groups leave more room for boot and Xcode startup. Queued groups may execute in
 waves when GitHub runner concurrency is limited; this is not a fixed wall-time guarantee.
@@ -138,7 +141,7 @@ dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release -- i
 
 Use the same Xcode and architecture as the producer. `SIMULATOR_ID` selects a particular available
 simulator; otherwise the helper chooses an iPhone of the newest general iOS runtime. A runtime made for one device is skipped:
-the `xcode-27` image has a second iOS 27.2 runtime with only the foldable iPhone Duo (`iOS-27-2-iPhone19-4`). Run different shards concurrently only on different
+Xcode 27.2 has a second iOS 27.2 runtime with only the foldable iPhone Duo (`iOS-27-2-iPhone19-4`). Run different shards concurrently only on different
 simulators. `build/Tests-<shard>.xcresult` must not already exist; preserve/move an old report before
 repeating a local shard. `bash scripts/test.sh` remains the ordinary local all-tests command.
 

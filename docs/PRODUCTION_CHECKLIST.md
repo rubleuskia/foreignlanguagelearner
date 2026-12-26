@@ -150,10 +150,16 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   target, and the resource bundle of ZIPFoundation refuses a profile. Done 2026-12-25: only the app target gets them; the lane without its upload
   built a signed `.ipa` on a Mac. The first build, 0.1.0 (1.100), was uploaded from the Mac the same day and Apple
   processed it. Publish iOS on GitHub has not finished a run yet: no macOS runner was free.
-- [x] **Move CI and Publish iOS to Xcode 27 before April 2027.** Why: from then on App Store Connect refuses builds made without the iOS 27 SDK,
-  updates included; Apple warned about it (ITMS-90725) for builds 0.1.0 (1.100) and 0.1.0 (2.1), made with the iOS 26.5 SDK. Done 2026-12-26:
-  `ci.yml` (three jobs) and `publish.yml` run on the `xcode-27` image with Xcode 27.2. The minimum iOS 18 stays. See
+- [x] **Build the App Store upload with Xcode 27 before April 2027.** Why: from then on App Store Connect refuses builds made without the iOS 27
+  SDK, updates included; Apple warned about it (ITMS-90725) for builds 0.1.0 (1.100) and 0.1.0 (2.1), made with the iOS 26.5 SDK. Done
+  2026-12-26: `publish.yml` and the device Release job of `ci.yml` run on the `xcode-27` image with Xcode 27.2. The minimum iOS 18 stays. See
   [Apple's notice](https://developer.apple.com/news/?id=k1mtkt1k) and [releasing](RELEASING.md#tooling-and-troubleshooting).
+- [ ] **Move the XCTest jobs of CI to Xcode 27 as well.** Why: the tests run with Xcode 26.6 on `macos-26`, so they check an app linked with the
+  iOS 26.5 SDK while the upload is linked with iOS 27.2, and system frameworks may behave differently. They stayed because a simulator overloads
+  the runner of the current `xcode-27` image and test discovery misses its deadline
+  ([runner-images 15553](https://github.com/actions/runner-images/issues/15553); measured on 2026-12-26, see [iOS CI](IOS_CI.md)). When GitHub
+  announces the fixed image there, set `runs-on: xcode-27` and Xcode 27.2 in `ios-build` and `ios-tests` of `ci.yml`; the pull request runs
+  the unit and UI tests on it. This also answers the StoreKit item below.
 - [ ] **Upload a build with Publish iOS and check that Apple no longer sends ITMS-90725.** Why: the signed archive has not been made with Xcode 27
   yet; CI only compiles an unsigned Release. The keychain commands of the signing step were tried once on the new image on 2026-12-26, with a
   throwaway identity, and worked.

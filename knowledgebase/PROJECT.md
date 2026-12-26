@@ -247,8 +247,7 @@ keeps old `backend-<run>-<sha>` tags usable for rollback. No tag is moved or man
 CI builds test products once, runs all discovered unit tests, and compiles device Release independently; without iOS changes these macOS jobs are skipped.
 When UI is not selected, simulator boot overlaps compilation and full unit discovery/execution share
 one owned device on the producer, with no separate unit artifact transfer or second runner.
-Only PRs into main that change iOS app inputs, UI scenarios or `ci.yml` (it names the runner image and the Xcode, now `xcode-27` with
-Xcode 27.2) additionally run eight exhaustive UI shards on separate standard arm64 macOS
+Only PRs into main that change iOS app inputs, UI scenarios or `ci.yml` (it names the runner images and the Xcode: 27.2 for the device Release and the upload, 26.6 for the tests) additionally run eight exhaustive UI shards on separate standard arm64 macOS
 runners. Documentation/backend/agent-rule/release-tool-only PRs omit UI discovery
 and execution; XCTest products and consumers share their architecture/toolchain. Push/merge
 CI for release tagging omits UI discovery/execution while requiring backend checks and, for iOS changes, unit and Release checks. The existing `Build and test` aggregate and
