@@ -186,13 +186,16 @@ actor BuiltinLibraryService {
     func download(_ book: LibraryBook) async throws -> URL {
         if LaunchArguments.contains("--endless-download-fixture") { try await Task.sleep(for: .seconds(600)) }
         if LaunchArguments.contains("--offline-download-fixture") { throw URLError(.notConnectedToInternet) }
+        return try await downloads.download(link(to: book)) { try await self.link(to: book) }
+    }
+    private func link(to book: LibraryBook) async throws -> BookDownload {
         let info = try await isOperator()
             ? request("v1/library/books/\(book.id)/download", as: BookDownload.self)
             : anonymous("v1/library/free-books/\(book.id)/download", as: BookDownload.self)
         guard info.bytes == book.bytes, info.sha256.lowercased() == book.sha256.lowercased() else {
             throw failure("The catalog changed. Refresh the book list.")
         }
-        return try await downloads.download(info)
+        return info
     }
     private func failure(_ message: String) -> NSError {
         NSError(domain: "BuiltinLibrary", code: 1, userInfo: [NSLocalizedDescriptionKey: AppLanguage.text(message)])

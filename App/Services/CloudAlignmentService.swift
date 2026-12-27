@@ -222,8 +222,11 @@ actor CloudAlignmentService {
         #if DEBUG
         if CloudResultUIFixture.enabled { return try await CloudResultUIFixture.archive() }
         #endif
-        let info: BookDownload = try await request("v1/book-alignments/\(id)/result")
-        return try await downloads.download(info)
+        return try await downloads.download(link(toResultOf: id)) { try await self.link(toResultOf: id) }
+    }
+    /// The backend counts the bytes of the book against the downloads of the day for every link.
+    private func link(toResultOf id: String) async throws -> BookDownload {
+        try await request("v1/book-alignments/\(id)/result")
     }
     private func validateS3(_ url: URL) throws {
         guard S3ArtifactURL.isAllowed(url) else { throw BookDownloadError.invalidAddress }

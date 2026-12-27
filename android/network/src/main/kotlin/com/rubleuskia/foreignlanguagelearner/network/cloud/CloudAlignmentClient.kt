@@ -242,11 +242,11 @@ class CloudAlignmentClient(
 
     /**
      * The aligned book package of a finished job, own or of the catalog, downloaded and verified like a library book.
-     * The backend counts its bytes against the account's downloads of the day and refuses with `DOWNLOAD_LIMIT_REACHED`.
+     * The backend counts its bytes against the account's downloads of the day for every link and refuses with `DOWNLOAD_LIMIT_REACHED`.
      */
     suspend fun download(id: String, progress: BookDownloadService.Progress = BookDownloadService.NO_PROGRESS): File {
-        val info = request(ApiCall("v1/book-alignments/$id/result"), BookDownload.serializer())
-        return downloads.download(info, progress)
+        val link = suspend { request(ApiCall("v1/book-alignments/$id/result"), BookDownload.serializer()) }
+        return downloads.download(link(), link, progress)
     }
 
     // Catalog

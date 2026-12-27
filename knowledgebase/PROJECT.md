@@ -161,6 +161,7 @@ earlier development builds stay in the library and open in the embedded player a
 
 The iOS library now supports discovering and downloading complete curated book ZIPs from private
 S3 storage via the operator Cognito API. A manually supplied access token is stored in Keychain.
+In both apps a download that loses the connection goes on from the received bytes, up to five times, before it fails.
 Downloaded books enter the existing ZIP import workflow and become offline local books after
 review and commit. Publishing packages is an operator maintenance workflow; the app has read-only
 catalog/download access. See [Book library](../docs/BOOK_LIBRARY.md).
