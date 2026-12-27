@@ -221,8 +221,8 @@ final class ReaderPlaceFlowTests: XCTestCase {
         XCTAssertTrue(columns.exists)
         capture(app, "Two columns on a phone")
         XCTAssertFalse(columns.isEnabled, "402 pt is too narrow for two columns")
-        XCTAssertTrue(app.buttons["reader.parallel-text.under"].isEnabled)
-        app.buttons["reader.parallel-text.under"].tap()
+        XCTAssertTrue(app.openReaderOption("reader.parallel-text.under").isEnabled)
+        app.openReaderOption("reader.parallel-text.under").tap()
         XCUIDevice.shared.orientation = .landscapeLeft
         let window = app.windows.firstMatch
         let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in window.frame.width > window.frame.height }, object: nil)
