@@ -53,7 +53,7 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         alert.buttons["OK"].tap()
         let enabled = app.readerOption("reader.parallel-text.tap")
         XCTAssertTrue(enabled.isSelected)
-        app.buttons["reader.parallel-text.off"].tap()
+        app.openReaderOption("reader.parallel-text.off").tap()
         app.buttons["Next page"].tap()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in number.label != firstPage }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
@@ -136,22 +136,22 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertFalse(app.segmentedControls["Reading mode"].exists)
         XCTAssertFalse(app.buttons["reader.vocabulary-details"].exists)
         // Reading options live in the "Aa" menu, not in a second row above the text.
-        XCTAssertFalse(app.buttons["reader.new-words"].exists)
-        XCTAssertFalse(app.buttons["reader.parallel-text.tap"].exists)
+        XCTAssertFalse(app.openReaderOption("reader.new-words").exists)
+        XCTAssertFalse(app.openReaderOption("reader.parallel-text.tap").exists)
         let options = app.buttons["reader.options"]
         XCTAssertTrue(options.isHittable)
         XCTAssertLessThan(options.frame.maxY, app.textViews["reader.transcript"].firstMatch.frame.minY + 1)
         let toggle = app.readerOption("reader.new-words")
         let wasOn = toggle.isSelected
-        XCTAssertTrue(app.buttons["reader.parallel-text.tap"].exists)
+        XCTAssertTrue(app.openReaderOption("reader.parallel-text.tap").exists)
         XCTAssertTrue(app.buttons["Vertical scrolling"].exists)
         toggle.tap()
         XCTAssertNotEqual(app.readerOption("reader.new-words").isSelected, wasOn)
-        app.buttons["reader.new-words"].tap()
+        app.openReaderOption("reader.new-words").tap()
         XCTAssertEqual(app.readerOption("reader.new-words").isSelected, wasOn)
-        app.buttons["reader.new-words"].tap()
+        app.openReaderOption("reader.new-words").tap()
         app.readerOption("reader.new-words").tap() // leave the shared preference as it was
-        XCTAssertFalse(app.buttons["reader.new-words"].exists)
+        XCTAssertFalse(app.openReaderOption("reader.new-words").exists)
     }
 
     @MainActor func testAudioAdvancesWholePhrasePagesAndFollowStaysAtBottom() throws {

@@ -24,7 +24,7 @@ final class ReaderMenuFlowTests: XCTestCase {
     }
 
     @MainActor private func expectMenuKeepsItsPlace(in app: XCUIApplication, playing: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
-        let first = app.readerOption("reader.layout.pages"), last = app.buttons["reader.parallel-text.prefetch"]
+        let first = app.readerOption("reader.layout.pages"), last = app.openReaderOption("reader.parallel-text.prefetch")
         XCTAssertTrue(first.exists, file: file, line: line)
         first.waitUntilStill()
         // Only the rows on the screen exist, and the menu may be no taller than two of them.
