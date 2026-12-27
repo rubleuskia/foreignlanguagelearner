@@ -65,7 +65,9 @@ class BuiltinLibraryService(
     suspend fun download(
         book: LibraryBook,
         progress: BookDownloadService.Progress = BookDownloadService.NO_PROGRESS,
-    ): File {
+    ): File = downloads.download(link(book), renewed = { link(book) }, progress)
+
+    private suspend fun link(book: LibraryBook): BookDownload {
         val info = if (isOperator()) {
             authorized("v1/library/books/${book.id}/download", BookDownload.serializer())
         } else {
@@ -74,7 +76,7 @@ class BuiltinLibraryService(
         if (info.bytes != book.bytes || !info.sha256.equals(book.sha256, ignoreCase = true)) {
             throw BuiltinLibraryException(CATALOG_CHANGED)
         }
-        return downloads.download(info, progress)
+        return info
     }
 
     /**

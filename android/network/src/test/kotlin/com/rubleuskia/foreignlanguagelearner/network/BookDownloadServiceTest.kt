@@ -10,8 +10,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.junit.After
@@ -24,7 +26,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookDownloadServiceTest {
@@ -110,6 +115,111 @@ class BookDownloadServiceTest {
         assertFalse(abandoned.exists())
         assertTrue(other.exists())
         BookDownloadService(BookDownloadService.defaultClient(), File(folder.root, "none")).removeAbandonedDownloads()
+    }
+
+    private val resuming by lazy {
+        BookDownloadService(BookDownloadService.defaultClient(), folder.root, List(2) { Duration.ZERO }) {
+            it.host == server.hostName
+        }
+    }
+
+    /** The whole file is promised and the connection ends halfway. */
+    private fun broken(from: Int = 0) = part(from).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+
+    private fun part(from: Int) = MockResponse().setBody(Buffer().write(payload, from, payload.size - from)).apply {
+        if (from > 0) {
+            setResponseCode(206)
+            setHeader("Content-Range", "bytes $from-${payload.size - 1}/${payload.size}")
+        }
+    }
+
+    /** Breaks every request of [breaks] in turn, then sends the rest; the offsets that were asked for are in [offsets]. */
+    private fun serve(breaks: Int, offsets: MutableList<Int>, rest: (Int) -> MockResponse = ::part) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val from = request.getHeader("Range")?.removeSurrounding("bytes=", "-")?.toInt() ?: 0
+                offsets += from
+                return if (offsets.size <= breaks) broken(from) else rest(from)
+            }
+        }
+    }
+
+    @Test fun aBrokenTransferGoesOnFromTheReceivedBytes() = runTest {
+        val offsets = CopyOnWriteArrayList<Int>()
+        serve(breaks = 2, offsets)
+        val file = resuming.download(book())
+        assertTrue(file.readBytes().contentEquals(payload))
+        assertEquals(3, offsets.size)
+        assertTrue("$offsets", offsets[0] == 0 && offsets[1] > 0 && offsets[2] > offsets[1])
+    }
+
+    @Test fun aServerThatSendsTheWholeFileAgainStartsItOver() = runTest {
+        val offsets = CopyOnWriteArrayList<Int>()
+        serve(breaks = 1, offsets) { part(0) }
+        assertTrue(resuming.download(book()).readBytes().contentEquals(payload))
+        assertEquals(2, offsets.size)
+    }
+
+    @Test fun theDownloadFailsWhenTheAttemptsRunOut() = runTest {
+        val offsets = CopyOnWriteArrayList<Int>()
+        serve(breaks = Int.MAX_VALUE, offsets)
+        assertTrue(runCatching { resuming.download(book()) }.exceptionOrNull() is BookDownloadException.DownloadFailed)
+        assertEquals(3, offsets.size)
+        assertTrue(folder.root.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun aTransferThatNeverBeganIsNotRepeated() = runTest {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        assertTrue(runCatching { resuming.download(book()) }.exceptionOrNull() is BookDownloadException.DownloadFailed)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test fun anExpiredLinkIsRenewedOnceAndKeepsTheReceivedBytes() = runTest {
+        val offsets = CopyOnWriteArrayList<Int>()
+        val expired = MockResponse().setResponseCode(403)
+        serve(breaks = 1, offsets) { from -> if (offsets.size == 2) expired else part(from) }
+        var renewals = 0
+        val file = resuming.download(book(), renewed = { book(path = "/fresh.zip").also { renewals++ } })
+        assertTrue(file.readBytes().contentEquals(payload))
+        assertEquals(1, renewals)
+        assertTrue("$offsets", offsets[1] > 0 && offsets[2] == offsets[1])
+
+        offsets.clear()
+        serve(breaks = 1, offsets) { MockResponse().setResponseCode(403) }
+        val refused = runCatching { resuming.download(book(), renewed = { book() }) }.exceptionOrNull()
+        assertTrue(refused is BookDownloadException.DownloadFailed)
+        assertEquals(3, offsets.size)
+    }
+
+    @Test fun aRenewedLinkMustLeadToTheSameFileAtAnAllowedPlace() = runTest {
+        val elsewhere = BookDownload("https://evil.example/book.zip", payload.size.toLong(), sha256)
+        val links = listOf(
+            book(bytes = 5) to BookDownloadException.InvalidMetadata::class,
+            elsewhere to BookDownloadException.InvalidAddress::class,
+        )
+        for ((link, expected) in links) {
+            val offsets = CopyOnWriteArrayList<Int>()
+            serve(breaks = 1, offsets) { MockResponse().setResponseCode(403) }
+            val failure = runCatching { resuming.download(book(), renewed = { link }) }.exceptionOrNull()
+            assertEquals(expected, failure!!::class)
+            assertEquals(2, offsets.size)
+        }
+    }
+
+    @Test fun cancellingStopsTheWaitBeforeTheNextAttempt() = runBlocking {
+        val offsets = CopyOnWriteArrayList<Int>()
+        serve(breaks = Int.MAX_VALUE, offsets)
+        val patient = BookDownloadService(BookDownloadService.defaultClient(), folder.root, listOf(1.hours)) {
+            it.host == server.hostName
+        }
+        val download = async(Dispatchers.IO) { patient.download(book()) }
+        while (offsets.isEmpty()) delay(20)
+        delay(500)
+        download.cancel()
+        withTimeout(5_000) { download.join() }
+        assertTrue(download.getCompletionExceptionOrNull() is CancellationException)
+        assertEquals(1, offsets.size)
+        assertTrue(folder.root.listFiles().orEmpty().isEmpty())
     }
 
     /** R4-AND1-02: "Cancel" and a closing profile wait for the download to stop, not for the network. */
