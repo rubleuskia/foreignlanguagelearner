@@ -143,6 +143,7 @@ object PhraseAudioSourceResolver {
                 items = items,
                 environment = environment,
             )
+            source = limited(source)
             if (includePadding) source = padded(source, items)
             return source?.copy(mode = PhraseAudioMode.SENTENCE)
         }
@@ -187,6 +188,7 @@ object PhraseAudioSourceResolver {
             items = items,
             environment = environment,
         )
+        source = limited(source)
         if (includePadding) source = padded(source, items)
         source = source?.copy(usesWordTimings = usesWordTimings)
         if (entry.phraseAudioStart != null) source = source?.copy(mode = PhraseAudioMode.SELECTION)
@@ -314,6 +316,13 @@ object PhraseAudioSourceResolver {
     private fun duration(source: PhraseAudioSource, items: List<ItemSnapshot>): Double? {
         val item = items.firstOrNull { it.id == source.identity.itemID } ?: return null
         return source.identity.trackID?.let { id -> item.tracks.firstOrNull { it.id == id }?.duration } ?: item.duration
+    }
+
+    /** The stored boundaries of a phrase may come from a dictionary file, so the automatic clip has a longest length too. */
+    private fun limited(source: PhraseAudioSource?): PhraseAudioSource? {
+        val range = source?.identity?.range ?: return null
+        val end = minOf(range.endInclusive, range.start + PhraseAudioTiming.LONGEST_CLIP)
+        return source.copy(identity = source.identity.copy(range = range.start..end))
     }
 
     private fun padded(source: PhraseAudioSource?, items: List<ItemSnapshot>): PhraseAudioSource? {

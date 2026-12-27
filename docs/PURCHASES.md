@@ -64,7 +64,7 @@ lead a learner without it to the Premium page before files are chosen.
    chain and revocation (OCSP), the product and the token, then reads the subscription from the App Store Server API and
    stores until when it gives Premium. The answer is the new `library`.
 4. Only then does the app finish the transaction. After a lost connection StoreKit delivers it again, and the app
-   repeats step 3 at the next launch.
+   repeats step 3 at the next launch and whenever the Premium page is opened.
 5. Renewals, refunds and billing problems arrive at `POST /v1/purchases/apple/notifications` (App Store Server Notifications
    V2). It is public, since Apple cannot sign in, but accepts only payloads signed by Apple.
 
@@ -180,3 +180,6 @@ client of the Billing Library itself, has no automated test: Google offers no lo
 [does not work](https://developer.apple.com/forums/thread/826364); the scheme is affected too. The version alone decides: on a GitHub
 runner the products load, but a purchase never returns, and the tests used to run the job into its timeout. On 2026-12-23 the same tests
 passed against iOS 17.2 in a throwaway project built from `PurchaseStore.swift`.
+
+On iOS 27.3 local StoreKit testing works, except in the first process after a simulator was created or erased: StoreKit logs `Failed to fetch
+Xcode Test certificates … invalidApp` and calls every purchase unverified, so the tests skip. Waiting does not help; run them again.

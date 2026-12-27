@@ -155,6 +155,12 @@ final class BookRedesignFlowTests: XCTestCase {
         capture(app, "Limits — Own books used up")
         app.buttons["premium.done"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForNonExistence(timeout: 5))
+        // With the page closed the wizard still does not let files be chosen for a book that has no place.
+        let text = app.buttons["import.source.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5)); text.tap()
+        let choose = app.buttons["Choose TXT"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5)); choose.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 5))
     }
 
     @MainActor func testBuyingPremiumLiftsTheOwnBookLimit() {
@@ -167,7 +173,7 @@ final class BookRedesignFlowTests: XCTestCase {
         let yearly = app.buttons["premium.buy.yearly"]
         XCTAssertTrue(yearly.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["premium.buy.monthly"].exists)
-        XCTAssertTrue(yearly.label.contains("39.99") && yearly.label.contains("7"))
+        XCTAssertTrue(yearly.label.contains("39.99") && yearly.label.contains("3.33"), yearly.label)
         capture(app, "Premium — Plans")
         if !yearly.isHittable { app.swipeUp() }
         yearly.tap()
@@ -241,6 +247,30 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 5))
         showRow(row, in: app)
         XCTAssertFalse(row.label.contains("Needs Premium"), "No lock with Premium")
+    }
+
+    /// A chapter of a closed book leads to the Premium page and does not move the place where the learner stopped.
+    @MainActor func testAChapterOfAClosedBookKeepsThePlace() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--chapter-end-fixture", "--premium-fixture", "--premium-ended-fixture"]
+        app.launch()
+        app.waitForLibraryStartup()
+        let cover = app.buttons.matching(NSPredicate(format: "value == 'Needs Premium'")).firstMatch
+        XCTAssertTrue(cover.waitForExistence(timeout: 10), "VoiceOver hears the lock in Continue reading")
+        cover.tap()
+        let second = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'book.chapter.' AND label CONTAINS 'Chapter two'")).firstMatch
+        XCTAssertTrue(app.buttons["book.continue"].waitForExistence(timeout: 5))
+        let place = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Chapter one ·'")).firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 5))
+        let before = place.label
+        for _ in 0..<5 where !(second.exists && second.isHittable) { app.swipeUp(velocity: .slow) }
+        second.tap()
+        XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
+        app.buttons["premium.done"].tap()
+        for _ in 0..<5 where !(place.exists && place.isHittable) { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(place.exists)
+        XCTAssertEqual(place.label, before)
     }
 
     /// "Continue reading" leads to the same Premium page, and a free place that is still there keeps the book without Premium.

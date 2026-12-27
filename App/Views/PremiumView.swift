@@ -13,6 +13,23 @@ struct PremiumView: View {
     @State private var managesSubscription = false
 
     var body: some View {
+        ScrollViewReader { scroll in form
+            // The answer to a purchase stands above the plans, and is brought into view at large text sizes too.
+            .onChange(of: model.message) { _, message in if message != nil { withAnimation { scroll.scrollTo(Self.messageID, anchor: .center) } } }
+        }
+        .announcesError(model.message)
+        .nativeForm()
+        .navigationTitle("Premium")
+        .navigationBarTitleDisplayMode(.inline)
+        .disabled(model.busy)
+        .overlay { if model.busy { ProgressView() } }
+        .manageSubscriptionsSheet(isPresented: $managesSubscription)
+        .task(id: account.profile.id) { await model.load() }
+    }
+
+    private static let messageID = "premium.message"
+
+    private var form: some View {
         Form { Group {
             if let limit, !model.premium {
                 Section {
@@ -48,16 +65,17 @@ struct PremiumView: View {
                 Text(AppLanguage.text("The whole catalog, any number of own books and 20 hours of audio synchronization a month."))
                 Text(AppLanguage.text("5000 contextual translations, explanations and questions a month."))
                 Text(AppLanguage.text("Of these, up to 30 questions about sentences a day."))
-                if model.onSale, !model.premium { offer }
                 if let message = model.message {
-                    Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("premium.message")
+                    Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier(Self.messageID).id(Self.messageID)
                 }
                 if model.loadFailed {
                     Button(AppLanguage.text("Try again")) { Task { await model.load() } }.accessibilityIdentifier("premium.reload")
                 }
                 if model.unconfirmed {
                     Button(AppLanguage.text("Check the purchase again")) { Task { await model.retry() } }
+                        .accessibilityIdentifier("premium.retry")
                 }
+                if model.onSale, !model.premium { offer }
             } header: { Text("Premium") } footer: { footer }
             Section {
                 Text(AppLanguage.text("3 catalog books and 3 own books, for all time. Books you delete still count."))
@@ -66,13 +84,6 @@ struct PremiumView: View {
                 Text(AppLanguage.text("The reader, dictionary, practice and on-device translation have no limits."))
             } header: { Text(AppLanguage.text("Free")) }
         }.themeRows() }
-        .nativeForm()
-        .navigationTitle("Premium")
-        .navigationBarTitleDisplayMode(.inline)
-        .disabled(model.busy)
-        .overlay { if model.busy { ProgressView() } }
-        .manageSubscriptionsSheet(isPresented: $managesSubscription)
-        .task(id: account.profile.id) { await model.load() }
     }
 
     private var activeSection: some View {
@@ -90,7 +101,8 @@ struct PremiumView: View {
     }
 
     @ViewBuilder private var offer: some View {
-        ForEach(model.plans) { plan in
+        // A purchase that is paid and not confirmed is not sold again.
+        ForEach(model.unconfirmed ? [] : model.plans) { plan in
             let button = Button { Task { await model.buy(plan) } } label: {
                 VStack(spacing: 2) {
                     Text(title(plan))
@@ -162,7 +174,8 @@ extension View {
         modifier(FirstPremiumOffer(needed: needed, retry: retry))
     }
 
-    fileprivate func premiumOfferSheet(_ limit: Binding<LibraryLimit?>, retry: @escaping () -> Void) -> some View {
+    /// `retry` runs when the page closes with Premium active: the request that Premium was needed for is sent again.
+    func premiumOfferSheet(_ limit: Binding<LibraryLimit?>, retry: @escaping () -> Void) -> some View {
         libraryLimitSheet(limit)
             .onChange(of: limit.wrappedValue) { _, value in if value == nil, PremiumModel.shared.premium { retry() } }
     }

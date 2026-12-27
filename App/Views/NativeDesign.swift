@@ -15,7 +15,7 @@ extension View {
         font(.body.weight(.medium))
             .frame(minHeight: 44)
             .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
+            .modifier(NativeActionShape())
     }
     func nativeForm() -> some View {
         scrollContentBackground(.hidden)
@@ -59,6 +59,14 @@ struct ToolbarIcon: View {
     }
 }
 
+/// At the largest text sizes a label takes several lines, and the round ends of a capsule cut into the first and the last one.
+private struct NativeActionShape: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    func body(content: Content) -> some View {
+        content.buttonBorderShape(typeSize.isAccessibilitySize ? .roundedRectangle(radius: NativeDesign.cornerRadius) : .capsule)
+    }
+}
+
 private struct NativePrimaryAction: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
@@ -66,13 +74,13 @@ private struct NativePrimaryAction: ViewModifier {
                 .foregroundStyle(Theme.onAccent)
                 .controlSize(.large)
                 .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
+                .modifier(NativeActionShape())
         } else {
             content.font(.body.weight(.semibold))
                 .foregroundStyle(Theme.onAccent)
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
+                .modifier(NativeActionShape())
         }
     }
 }

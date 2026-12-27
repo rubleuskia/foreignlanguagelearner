@@ -117,6 +117,7 @@ enum PhraseAudioSourceResolver {
             var source = resolve(localSourceItemID: entry.localSourceItemID, sourceItemID: entry.sourceItemID,
                 audioRange: range(start: entry.phraseAudioStart, end: entry.phraseAudioEnd),
                 sourceTrackID: entry.sourceTrackID, items: items, fileExists: fileExists)
+            source = limited(source)
             if includePadding { source = padded(source, items: items) }
             source?.mode = .sentence
             return source
@@ -158,6 +159,7 @@ enum PhraseAudioSourceResolver {
                 audioRange: audioRange,
                 sourceTrackID: entry.sourceTrackID,
                 items: items, fileExists: fileExists)
+        source = limited(source)
         if includePadding { source = padded(source, items: items) }
         source?.usesWordTimings = usesWordTimings
         if entry.phraseAudioStart != nil { source?.mode = .selection }
@@ -240,6 +242,15 @@ enum PhraseAudioSourceResolver {
         return source.identity.trackID.flatMap { id in item.tracks.first { $0.id == id }?.duration } ?? item.duration
     }
 
+    /// The stored boundaries of a phrase may come from a dictionary file, so the automatic clip has a longest length too.
+    private static func limited(_ source: PhraseAudioSource?) -> PhraseAudioSource? {
+        guard let source else { return nil }
+        let range = source.identity.range
+        return PhraseAudioSource(identity: .init(itemID: source.identity.itemID, trackID: source.identity.trackID, url: source.identity.url,
+            range: range.lowerBound...min(range.upperBound, range.lowerBound + PhraseAudioTiming.longestClip)),
+            itemTitle: source.itemTitle, usesWordTimings: source.usesWordTimings, mode: source.mode)
+    }
+
     private static func padded(_ source: PhraseAudioSource?, items: [ItemSnapshot]) -> PhraseAudioSource? {
         guard let source, let duration = duration(of: source, items: items) else { return nil }
         let range = max(0, source.identity.range.lowerBound - 0.5)...min(duration, source.identity.range.upperBound + 0.5)
@@ -259,6 +270,8 @@ enum PhraseAudioSourceResolver {
 enum PhraseAudioTiming {
     /// How far, in seconds, a manual boundary may leave the automatic clip.
     static let manualReach = 10.0
+    /// The longest automatic clip, in seconds, before padding: far longer than a sentence, far shorter than a chapter.
+    static let longestClip = 120.0
 
     /// Where manual boundaries may be: the automatic clip and `manualReach` on each side, inside the track.
     /// The editor corrects an alignment; it does not cut another part of the track.

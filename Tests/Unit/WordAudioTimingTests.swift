@@ -85,6 +85,23 @@ final class WordAudioTimingTests: XCTestCase {
         XCTAssertEqual(range(.sentence), 84.5...120.5)
     }
 
+    /// A dictionary file may say that a phrase is the whole chapter.
+    @MainActor func testAStoredClipIsNeverLongerThanTwoMinutes() {
+        let item = LearningItem(id: UUID(), title: "Chapter", mediaKind: "audio", mediaFilename: "a.m4a",
+            transcriptFilename: "a.srt", duration: 3600, segments: [])
+        let entry = DictionaryEntry(text: "word", item: item, segmentIndex: nil, audioStart: 0, audioEnd: 3600)
+        entry.phraseAudioStart = 600
+        entry.phraseAudioEnd = 3600
+        func range(_ mode: PhraseAudioMode) -> ClosedRange<Double>? {
+            PhraseAudioSourceResolver.resolve(entry: entry, items: [item], mode: mode, fileExists: { _ in true })?.identity.range
+        }
+        XCTAssertEqual(range(.selection), 0...120.5)
+        XCTAssertEqual(range(.sentence), 599.5...720.5)
+        entry.manualAudioStart = 0
+        entry.manualAudioEnd = 3600
+        XCTAssertEqual(range(.selection), 0...130.5)
+    }
+
     func testSelectedWordsExcludeFivePrecedingAndTwoFollowingWords() throws {
         let doc = try document()
         let selection = (doc.text as NSString).range(of: "owrzodzona noga")

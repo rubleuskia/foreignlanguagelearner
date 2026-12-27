@@ -13,7 +13,11 @@ final class PhraseInContextFlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         app.buttons["library.continue"].tap()
-        let page = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@", "Pies śpi", "Pies śpi")).firstMatch
+        // The text of a page is a static text up to iOS 26. Since iOS 27 it is a text view with a label, inside the whole page,
+        // which has the text as its value.
+        let page = app.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %lu AND (value BEGINSWITH %@ OR label BEGINSWITH %@)) OR (elementType == %lu AND label BEGINSWITH %@)",
+            XCUIElement.ElementType.staticText.rawValue, "Pies śpi", "Pies śpi", XCUIElement.ElementType.textView.rawValue, "Pies śpi")).firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         page.waitUntilStill()
         page.coordinate(withNormalizedOffset: .zero).withOffset(place).tap()
@@ -262,5 +266,35 @@ final class PhraseInContextFlowTests: XCTestCase {
         for _ in 0..<4 where !offer.waitForExistence(timeout: 2) { app.swipeUp() }
         XCTAssertTrue(offer.exists)
         XCTAssertFalse(app.buttons["ask.retry"].exists)
+    }
+
+    /// On the page of a phrase the failure is an alert; after a purchase the request is sent again. The fixture refuses every
+    /// request, so the second one shows as the same alert.
+    @MainActor func testAPurchaseFromThePageOfAPhraseSendsTheRequestAgain() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture", "--trial-exhausted-fixture", "--premium-fixture"]
+        app.launch()
+        app.tabBars.buttons["Dictionary"].tap()
+        let phrase = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dictionary.entry.'")).firstMatch
+        XCTAssertTrue(phrase.waitForExistence(timeout: 10)); phrase.tap()
+        let breakdown = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Context breakdown'")).firstMatch
+        XCTAssertTrue(breakdown.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !breakdown.isHittable { app.swipeUp() }
+        breakdown.tap()
+        let translate = app.buttons["dictionary.context-translate"]
+        XCTAssertTrue(translate.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !translate.isHittable { app.swipeUp() }
+        translate.tap()
+        let alert = app.alerts["Context translation failed"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["Get Premium"].tap()
+        let yearly = app.buttons["premium.buy.yearly"]
+        XCTAssertTrue(yearly.waitForExistence(timeout: 10))
+        if !yearly.isHittable { app.swipeUp() }
+        yearly.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "The request is sent again")
     }
 }
