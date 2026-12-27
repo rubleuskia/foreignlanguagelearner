@@ -53,7 +53,8 @@ final class SelectionAudioFlowTests: XCTestCase {
     @MainActor func testTapBuildsPhraseAndAddSavesWithUndoWithoutTranslationSetup() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture"]
+        // The consent an earlier test gave stays on the simulator; this argument hides it.
+        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture", "-contextAnalysis.cloudEnabled", "NO"]
         app.launch()
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         app.buttons["library.continue"].tap()

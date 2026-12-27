@@ -13,7 +13,7 @@ runs retain unit coverage. Missing or invalid diff data fails selection instead 
 
 | Event | Unit tests | UI tests | Device Release | Backend |
 | --- | --- | --- | --- | --- |
-| PR into `main`, iOS inputs changed | All | All eight shards | Required | Required |
+| PR into `main`, iOS inputs changed | All | All twelve shards | Required | Required |
 | PR, docs/backend/tooling only | Not scheduled | Not scheduled | Not scheduled | Required |
 | PR, Swift unit tests or iOS runner only | All | Not scheduled | Required | Required |
 | Push/merge into `main`, iOS inputs changed | All | Not scheduled | Required | Required |
@@ -39,10 +39,10 @@ The `CI` workflow has independent jobs:
   diagnostics directly; there is no unit artifact upload/download or second runner/boot. With UI
   selected, the existing producer compiles, separately discovers both bundles and packages Products
   with the complete frozen matrix. The job retains its 25-minute budget.
-- **iOS tests (unit/ui-1…ui-8)** runs only when UI coverage is selected. Its consumers restore the
+- **iOS tests (unit/ui-1…ui-12)** runs only when UI coverage is selected. Its consumers restore the
   architecture-bound artifact and execute the exhaustive matrix on separate macOS runners, with
   a fresh simulator for each shard and the existing 25-minute budget. The unit matrix entry still
-  runs all unit cases; UI cases retain eight balanced groups.
+  runs all unit cases; UI cases are split into twelve balanced groups.
 - **Compile iOS device Release** runs in parallel with the test build whenever simulator unit tests are selected, with a
   25-minute budget. Otherwise it is skipped, so a shortage of macOS runners cannot block a backend release tag.
 - **Build and test** keeps the required-check name. Selection must succeed.
@@ -80,7 +80,9 @@ discovery deadline twice for unit tests, and UI discovery also timed out; additi
 produce a successful hosted discovery. Restore the previously working arm64 execution architecture.
 Device Release is independent and runs on `xcode-27` with Xcode 27.2, the toolchain of Publish iOS: it boots no simulator.
 The former four 14–15-case UI groups exhausted the 20-minute job budget on hosted runners;
-eight 7–8-case groups leave more room for boot and Xcode startup. Queued groups may execute in
+eight 7–8-case groups left more room for boot and Xcode startup. By 2026-12-27 there were 184 UI cases, 23 in a group: a case takes
+about 48 seconds on a hosted runner, so a group needed 21–25 minutes of its 25 and most groups were cancelled at the limit. Twelve groups of
+15–16 cases need about 17. Raise `UiShards` in `IosCi.cs` when a group passes 18 cases. Queued groups may execute in
 waves when GitHub runner concurrency is limited; this is not a fixed wall-time guarantee.
 No failed test or app launch is automatically retried.
 

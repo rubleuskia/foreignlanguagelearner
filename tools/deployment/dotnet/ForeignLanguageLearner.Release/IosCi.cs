@@ -12,7 +12,7 @@ internal sealed partial class IosCi(string root, Func<string[], bool, int?, Task
 {
     internal const string Unit = "ForeignLanguageLearnerTests";
     internal const string Ui = "ForeignLanguageLearnerUITests";
-    private const int UiShards = 8;
+    private const int UiShards = 12;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static string Architecture => RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x86_64";
     private string Build => Path.Combine(root, "build");
