@@ -13,7 +13,13 @@ final class InterfaceLanguageFlowTests: XCTestCase {
         app.tabBars.buttons["Библиотека"].tap()
         app.openSettings()
         let picker = app.buttons["settings.interface-language"]
-        for _ in 0..<5 where !(picker.exists && picker.isHittable) { app.swipeUp() }
+        // Short drags without inertia: the sign-in button has to stay on the screen with the picker. A swipe scrolls it away,
+        // and iOS 27 then removes its row.
+        for _ in 0..<5 where !(picker.exists && picker.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         let signIn = app.buttons["account.google"]
         XCTAssertEqual(signIn.label, "Войти через Google")
         picker.tap()
