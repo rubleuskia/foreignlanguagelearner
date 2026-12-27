@@ -3,54 +3,9 @@ import SwiftData
 
 @main
 struct ForeignLanguageLearnerApp: App {
-    @AppStorage(AppLanguage.key) private var selectedLanguage = AppLanguage.deviceDefault
-    @AppStorage(SignInWelcomeView.shownKey) private var welcomeShown = false
-    @State private var account = AccountModel.shared
-    private let liveContextAnalysisService = ContextAnalysisService()
-    private var contextAnalysisService: any ContextAnalysisServing {
-        #if DEBUG
-        if let failing = FailingAnalysisUIFixture.current { return failing }
-        if let consent = CloudConsentUIFixture.current { return consent }
-        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-           ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
-            return AutoTranslationUIFixture(slow: ProcessInfo.processInfo.arguments.contains("--slow-auto-translation-fixture"))
-        }
-        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-           ProcessInfo.processInfo.arguments.contains("--slow-selection-translation-fixture") {
-            return SelectionTranslationUIFixture(delay: .seconds(15))
-        }
-        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-           ProcessInfo.processInfo.arguments.contains("--selection-translation-fixture") {
-            return SelectionTranslationUIFixture(delay: .milliseconds(100))
-        }
-        #endif
-        return liveContextAnalysisService
-    }
-    private var wordExplanationService: any WordExplanationServing {
-        #if DEBUG
-        if let failing = FailingAnalysisUIFixture.current { return failing }
-        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-           ProcessInfo.processInfo.arguments.contains("--word-explanation-fixture") {
-            return WordExplanationUIFixture()
-        }
-        #endif
-        return liveWordExplanationService
-    }
-    private let liveWordExplanationService = WordExplanationService()
-    private var sentenceQuestionService: any SentenceQuestionServing {
-        #if DEBUG
-        if let failing = FailingAnalysisUIFixture.current { return failing }
-        if let consent = CloudConsentUIFixture.current { return consent }
-        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-           ProcessInfo.processInfo.arguments.contains("--sentence-question-fixture") {
-            return SentenceQuestionUIFixture()
-        }
-        #endif
-        return liveSentenceQuestionService
-    }
-    private let liveSentenceQuestionService = SentenceQuestionService()
-
     init() {
+        // The account opens before the launch arguments below change the settings.
+        _ = AccountModel.shared
         BookDownloadService.removeAbandonedDownloads()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
@@ -76,26 +31,83 @@ struct ForeignLanguageLearnerApp: App {
         }
     }
 
+    /// Keep this type free of `@State`, `@AppStorage` and other observed values, and the closure `@Sendable`. Since the iOS 27 SDK
+    /// `WindowGroup` keeps the closure and calls it again after a change, during an animation also on SwiftUI's renderer thread.
+    /// A closure isolated to the main actor stops the app there. `RootView` holds everything that changes.
     var body: some Scene {
-        WindowGroup {
-            Group {
-                if account.profile.isGuest && !welcomeShown { SignInWelcomeView { welcomeShown = true } }
-                else { profileContent }
-            }
-                // Signing out later leads to the guest's library, not back to the first screen.
-                .onChange(of: account.profile.isGuest, initial: true) { _, isGuest in if !isGuest { welcomeShown = true } }
-                #if DEBUG
-                .task { await account.openLiveTestSession() }
-                #endif
-                .task(id: account.profile.id) {
-                    PremiumModel.shared.forgetAccount()
-                    await PremiumModel.shared.recover()
-                }
-                .environment(\.locale, Locale(identifier:
-                LaunchArguments.contains("--uitesting") &&
-                !LaunchArguments.contains("--test-russian-ui")
-                    ? "en" : AppLanguage.resolved(selectedLanguage)))
+        WindowGroup { @Sendable in RootView() }
+    }
+}
+
+/// The content of the window: the first screen or the open profile.
+private struct RootView: View {
+    @AppStorage(AppLanguage.key) private var selectedLanguage = AppLanguage.deviceDefault
+    @AppStorage(SignInWelcomeView.shownKey) private var welcomeShown = false
+    private var account: AccountModel { .shared }
+    private static let liveContextAnalysisService = ContextAnalysisService()
+    private var contextAnalysisService: any ContextAnalysisServing {
+        #if DEBUG
+        if let failing = FailingAnalysisUIFixture.current { return failing }
+        if let consent = CloudConsentUIFixture.current { return consent }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
+            return AutoTranslationUIFixture(slow: ProcessInfo.processInfo.arguments.contains("--slow-auto-translation-fixture"))
         }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--slow-selection-translation-fixture") {
+            return SelectionTranslationUIFixture(delay: .seconds(15))
+        }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--selection-translation-fixture") {
+            return SelectionTranslationUIFixture(delay: .milliseconds(100))
+        }
+        #endif
+        return Self.liveContextAnalysisService
+    }
+    private var wordExplanationService: any WordExplanationServing {
+        #if DEBUG
+        if let failing = FailingAnalysisUIFixture.current { return failing }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--word-explanation-fixture") {
+            return WordExplanationUIFixture()
+        }
+        #endif
+        return Self.liveWordExplanationService
+    }
+    private static let liveWordExplanationService = WordExplanationService()
+    private var sentenceQuestionService: any SentenceQuestionServing {
+        #if DEBUG
+        if let failing = FailingAnalysisUIFixture.current { return failing }
+        if let consent = CloudConsentUIFixture.current { return consent }
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),
+           ProcessInfo.processInfo.arguments.contains("--sentence-question-fixture") {
+            return SentenceQuestionUIFixture()
+        }
+        #endif
+        return Self.liveSentenceQuestionService
+    }
+    private static let liveSentenceQuestionService = SentenceQuestionService()
+
+    nonisolated init() {}
+
+    var body: some View {
+        Group {
+            if account.profile.isGuest && !welcomeShown { SignInWelcomeView { welcomeShown = true } }
+            else { profileContent }
+        }
+            // Signing out later leads to the guest's library, not back to the first screen.
+            .onChange(of: account.profile.isGuest, initial: true) { _, isGuest in if !isGuest { welcomeShown = true } }
+            #if DEBUG
+            .task { await account.openLiveTestSession() }
+            #endif
+            .task(id: account.profile.id) {
+                PremiumModel.shared.forgetAccount()
+                await PremiumModel.shared.recover()
+            }
+            .environment(\.locale, Locale(identifier:
+            LaunchArguments.contains("--uitesting") &&
+            !LaunchArguments.contains("--test-russian-ui")
+                ? "en" : AppLanguage.resolved(selectedLanguage)))
     }
 
     /// One profile at a time: switching accounts rebuilds the whole tree on the new profile's store.

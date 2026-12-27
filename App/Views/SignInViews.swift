@@ -4,7 +4,7 @@ import SwiftUI
 /// The first screen of a new installation: the choice between an account and the guest. It is shown once per device; later the
 /// same buttons are in Settings.
 struct SignInWelcomeView: View {
-    static let shownKey = "account.welcome-shown.v1"
+    nonisolated static let shownKey = "account.welcome-shown.v1"
     @State private var account = AccountModel.shared
     let continueAsGuest: () -> Void
 
