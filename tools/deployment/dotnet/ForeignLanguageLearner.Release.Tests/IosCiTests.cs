@@ -15,9 +15,9 @@ public sealed class IosCiTests : IDisposable
         var enumeration = Enumeration(5, 59);
         var plan = IosCi.Plan(Typed(enumeration), "commit", "Xcode", true);
         var shards = plan.Shards!;
-        Assert.Equal(9, shards.Count);
+        Assert.Equal(13, shards.Count);
         Assert.Equal(5, shards["unit"].Count);
-        Assert.Equal(new[] { 7, 7, 7, 7, 7, 8, 8, 8 }, shards.Where(pair => pair.Key.StartsWith("ui-")).Select(pair => pair.Value.Count).Order());
+        Assert.Equal(new[] { 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5 }, shards.Where(pair => pair.Key.StartsWith("ui-")).Select(pair => pair.Value.Count).Order());
         var assigned = shards.SelectMany(pair => pair.Value).ToArray();
         Assert.Equal(64, assigned.Distinct().Count());
         var enabled = enumeration["values"]![0]!["enabledTests"]!.AsArray();
@@ -50,7 +50,7 @@ public sealed class IosCiTests : IDisposable
     public void ProductIdentityAndTargetFilteringAreRequired()
     {
         var plan = IosCi.Plan(Typed(Enumeration(5, 59)), "commit", "Xcode", true);
-        Assert.Equal(8, IosCi.ValidateShard(plan, "ui-1", "commit", "Xcode").Length);
+        Assert.Equal(5, IosCi.ValidateShard(plan, "ui-1", "commit", "Xcode").Length);
         Assert.Throws<InvalidDataException>(() => IosCi.ValidateShard(plan, "ui-1", "different", "Xcode"));
         Assert.Throws<InvalidDataException>(() => IosCi.ValidateShard(plan, "missing", "commit", "Xcode"));
         Assert.Throws<InvalidDataException>(() => IosCi.ValidateShard(plan, "unit", "commit", "other Xcode"));

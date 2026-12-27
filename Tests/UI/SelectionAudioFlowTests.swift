@@ -53,14 +53,15 @@ final class SelectionAudioFlowTests: XCTestCase {
     @MainActor func testTapBuildsPhraseAndAddSavesWithUndoWithoutTranslationSetup() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture"]
+        // The consent an earlier test gave stays on the simulator; this argument hides it.
+        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture", "-contextAnalysis.cloudEnabled", "NO"]
         app.launch()
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         app.buttons["library.continue"].tap()
         let text = app.textViews["reader.transcript"]
         XCTAssertTrue(text.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["reader.page-number"].waitForExistence(timeout: 10))
-        let page = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@", "Kot i pies", "Kot i pies")).firstMatch
+        let page = app.readerPage(startingWith: "Kot i pies")
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         // Centres of "pies" and "czytają" on the first line.
         let origin = page.coordinate(withNormalizedOffset: .zero)
@@ -134,7 +135,7 @@ final class SelectionAudioFlowTests: XCTestCase {
         let transcript = app.textViews["reader.transcript"]
         XCTAssertTrue(transcript.waitForExistence(timeout: 10))
         // Selection needs a press on a glyph: margins and gaps select nothing.
-        let line = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@", "Kot i kot", "Kot i kot")).firstMatch
+        let line = app.readerPage(startingWith: "Kot i kot")
         XCTAssertTrue(line.waitForExistence(timeout: 10))
         line.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).press(forDuration: 1)
         let explain = app.buttons["reader.selection.explain"]

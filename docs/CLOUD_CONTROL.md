@@ -85,7 +85,7 @@ origin/main and the exact successful main push-CI head/run number/URL via GitHub
 `backend-<run>-<12-char SHA>` tags remain visible and retain their SHA-prefix and successful-CI checks
 for rollback; they are neither rewritten nor deleted. A local branch, PR success or unverified tag cannot select production code.
 Older revisions without these verified tags are not selectable.
-The iOS checks use a shared test build, an exhaustive unit shard and eight UI shards only on iOS-changing PRs into main; see [IOS_CI.md](IOS_CI.md).
+The iOS checks use a shared test build, an exhaustive unit shard and twelve UI shards only on iOS-changing PRs into main; see [IOS_CI.md](IOS_CI.md).
 Tag latency depends on complete CI and runner availability, not a fixed ten-minute timer.
 
 ## Prepare, deploy, roll back
