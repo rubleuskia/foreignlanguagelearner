@@ -42,6 +42,11 @@ final class PremiumModel {
     var loading: Bool { requests > 0 }
     /// A change of account starts a request before the one it cancelled has ended.
     private var requests = 0
+    /// The account whose purchase waits for approval (Ask to Buy). StoreKit does not list such purchases, so the page would
+    /// forget it when it is opened again.
+    private var pending: UUID?
+    /// Counts the changes of account: an answer that arrives after one belongs to nobody.
+    private var session = 0
 
     var premium: Bool { allowance?.premium == true }
     /// Purchases are configured on the backend.
@@ -73,8 +78,14 @@ final class PremiumModel {
         do {
             guard try await loadAllowance() else { return }
             guard let offer = allowance?.purchases, !premium else { return }
+            if !busy {
+                // Paid while the backend did not answer: confirmed now, not offered for sale again.
+                await confirm(await store.owned().filter { $0.unfinished && $0.account == offer.appAccountToken }, for: offer)
+                guard !premium else { return }
+            }
+            if message == nil, pending == offer.appAccountToken { message = Self.waiting }
             plans = try await store.plans(offer.products).sorted { $0.period == .year && $1.period != .year }
-            if plans.isEmpty { loadFailed = true; message = AppLanguage.text("The App Store is unavailable now. Try again later.") }
+            if plans.isEmpty { loadFailed = true; message = message ?? AppLanguage.text("The App Store is unavailable now. Try again later.") }
         } catch where error.isCancellation { }
         catch { loadFailed = true; message = error.interfaceText }
     }
@@ -103,7 +114,12 @@ final class PremiumModel {
     }
 
     /// The places belong to the account that was open before.
-    func forgetAccount() { allowance = nil; plans = [] }
+    func forgetAccount() { session += 1; allowance = nil; plans = []; message = nil; unconfirmed = false; pending = nil }
+
+    private static var waiting: String { AppLanguage.text("The purchase is waiting for approval. Premium turns on after it is approved.") }
+    private static var notConfirmed: String {
+        AppLanguage.text("The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.")
+    }
 
     /// At launch and after a change of account: reports purchases the backend may have missed, for example a renewal
     /// or a purchase interrupted by a lost connection. Silent, because the learner asked for nothing.
@@ -119,11 +135,11 @@ final class PremiumModel {
 
     func buy(_ plan: PremiumPlan) async {
         guard !busy, !premium, let offer = allowance?.purchases else { return }
-        busy = true; message = nil; defer { busy = false }
+        busy = true; message = nil; pending = nil; defer { busy = false }
         do {
             switch try await store.buy(plan.id, account: offer.appAccountToken) {
             case .purchased(let purchase): await confirm([purchase], for: offer)
-            case .pending: message = AppLanguage.text("The purchase is waiting for approval. Premium turns on after it is approved.")
+            case .pending: pending = offer.appAccountToken; message = Self.waiting
             case .cancelled: break
             }
         } catch where error.isCancellation { }
@@ -157,14 +173,16 @@ final class PremiumModel {
             } catch let problem as PurchaseProblem { message = problem.localizedDescription }
             catch {
                 unconfirmed = true
-                message = AppLanguage.text("The purchase is paid but not confirmed yet. You will not be charged again: check it once more in a minute.")
+                message = Self.notConfirmed
             }
         }
         if premium { message = nil; unconfirmed = false }
     }
 
     private func activate(_ purchase: StorePurchase) async throws {
-        allowance = try await backend.activate(purchase.signed)
+        let session = session
+        let answer = try await backend.activate(purchase.signed)
+        if session == self.session { allowance = answer; pending = nil }
         await purchase.finish()
     }
 
@@ -178,8 +196,16 @@ final class PremiumModel {
     }
 
     private func update(_ purchase: StorePurchase) async {
-        guard await backend.signedIn(), (try? await backend.allowance())?.purchases?.appAccountToken == purchase.account else { return }
-        do { try await activate(purchase) } catch { return }
+        guard await backend.signedIn() else { return }
+        // Without an answer now, the account is the one the page was loaded for.
+        let known = allowance?.purchases?.appAccountToken
+        guard let token = (try? await backend.allowance())?.purchases?.appAccountToken ?? known, token == purchase.account else { return }
+        do { try await activate(purchase) }
+        catch is PurchaseProblem { return }
+        catch {
+            if !premium, known == token { unconfirmed = true; message = Self.notConfirmed }
+            return
+        }
         if premium { message = nil; unconfirmed = false }
     }
 }

@@ -106,7 +106,7 @@ fun ImportWizardScreen(
                     state,
                     viewModel,
                     onAligned = { navController.openPage(Route.CloudAlignment) },
-                    onLegacyImport = { navController.openPage(Route.LegacyImport) },
+                    onLegacyImport = { if (viewModel.mayChooseFiles()) navController.openPage(Route.LegacyImport) },
                 )
                 WizardStep.REVIEW, WizardStep.COMMITTING -> ReviewStep(state, viewModel)
                 WizardStep.DONE -> DoneStep(state, navController)
@@ -236,11 +236,11 @@ private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewM
                 state.text?.displayName,
                 stringResource(R.string.choose_txt),
                 "import.pick.text",
-            ) { textPicker.launch(TEXT_TYPES) }
+            ) { if (viewModel.mayChooseFiles()) textPicker.launch(TEXT_TYPES) }
         }
         ImportSourceKind.AUDIO -> Section(stringResource(R.string.audio_source)) {
             FilePick(state.audio?.displayName, stringResource(R.string.choose_audio), "import.pick.audio") {
-                audioPicker.launch(AUDIO_TYPES)
+                if (viewModel.mayChooseFiles()) audioPicker.launch(AUDIO_TYPES)
             }
         }
         ImportSourceKind.PACKAGE -> Section(stringResource(R.string.complete_book_zip)) {
@@ -248,7 +248,7 @@ private fun SourceFiles(state: ImportWizardUiState, viewModel: ImportWizardViewM
                 state.archive?.displayName,
                 stringResource(R.string.choose_zip),
                 "import.pick.zip",
-            ) { zipPicker.launch(ZIP_TYPES) }
+            ) { if (viewModel.mayChooseFiles()) zipPicker.launch(ZIP_TYPES) }
         }
     }
     Caption(

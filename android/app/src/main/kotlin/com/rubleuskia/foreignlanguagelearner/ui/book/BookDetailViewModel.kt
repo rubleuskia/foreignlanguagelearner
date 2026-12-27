@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.book
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -13,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingScope
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyState
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.premium.CatalogBookGate
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -76,6 +78,7 @@ data class BookDetailUiState(
 class BookDetailViewModel @AssistedInject constructor(
     @Assisted val itemID: UUID,
     private val services: ProfileServices,
+    private val gate: CatalogBookGate,
 ) : ViewModel() {
     /** The item comes from the caller, not the route: the wide library hosts the page beside the shelf. */
     @AssistedFactory
@@ -128,12 +131,16 @@ class BookDetailViewModel @AssistedInject constructor(
         viewModelScope.launch { countReadWords(item, vocabulary.revision) }
     }
 
-    /** Saves the chapter as the current position, then [onOpened] navigates to the reader. */
+    /**
+     * Saves the chapter as the current position, then [onOpened] navigates to the reader. A closed catalog book keeps
+     * its position: the reader's route shows the Premium page instead of the chapter.
+     */
     fun openChapter(chapter: BookChapter, onOpened: () -> Unit) {
         val item = state.value.item ?: return
         viewModelScope.launch {
             try {
-                repository.openChapter(item, chapter)
+                val access = gate.stored(item.builtinLibraryID)
+                if (access == CatalogBookAccess.State.OPEN) repository.openChapter(item, chapter)
                 onOpened()
             } catch (error: CancellationException) {
                 throw error

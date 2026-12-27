@@ -137,6 +137,21 @@ class WordAudioTimingTests {
         assertEquals(84.5..120.5, range(sentence, PhraseAudioMode.SENTENCE))
     }
 
+    /** A dictionary file may say that a phrase is the whole chapter. */
+    @Test
+    fun testAStoredClipIsNeverLongerThanTwoMinutes() {
+        val item = legacyItem(mediaFilename = "a.m4a", duration = 3600.0)
+        val stored = entry("word", item, audioStart = 0.0, audioEnd = 3600.0)
+            .copy(phraseAudioStart = 600.0, phraseAudioEnd = 3600.0)
+
+        fun range(entry: PhraseAudioSourceResolver.EntrySnapshot, mode: PhraseAudioMode = PhraseAudioMode.SELECTION) =
+            PhraseAudioSourceResolver.resolve(entry, listOf(item), TestAudioEnvironment(), mode = mode)?.identity?.range
+
+        assertEquals(0.0..120.5, range(stored))
+        assertEquals(599.5..720.5, range(stored, PhraseAudioMode.SENTENCE))
+        assertEquals(0.0..130.5, range(stored.copy(manualAudioStart = 0.0, manualAudioEnd = 3600.0)))
+    }
+
     @Test
     fun testSelectedWordsExcludeFivePrecedingAndTwoFollowingWords() {
         val doc = document()

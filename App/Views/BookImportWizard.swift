@@ -49,6 +49,8 @@ struct BookImportView: View {
     /// Names this new book to the account backend; kept for the whole wizard so a retry does not use another free place.
     @State private var claimID = UUID()
     @State private var limit: LibraryLimit?
+    /// Why an own book cannot be added now; asked for again when the Premium page closes.
+    @State private var obstacle: LibraryLimit?
     private let gate = PersonalBookGate.live
     @Environment(\.openImportedBook) private var openImportedBook
     private var addsPersonalBook: Bool { item == nil && libraryBook == nil }
@@ -128,7 +130,7 @@ struct BookImportView: View {
                         Text("Start with text or audio. Add missing files to the same book later from its ⋮ menu.")
                     }
                     Section {
-                        Button("Audio or video with SRT / VTT subtitles") { legacyImport = true }
+                        Button("Audio or video with SRT / VTT subtitles") { unlessStopped { legacyImport = true } }
                     }
                 } else if step == 1 {
                     Section {
@@ -264,6 +266,9 @@ struct BookImportView: View {
             .sheet(isPresented: $aligning) { CloudAlignmentView() }
             .libraryLimitSheet($limit)
             .task { if addsPersonalBook, personalBookID == nil { limit = await gate.obstacle() } }
+            .onChange(of: limit) { _, shown in
+                if let shown { obstacle = shown } else { Task { obstacle = await gate.obstacle() } }
+            }
             .task(id: previewKey) { await countWords() }
             .onAppear {
                 if let suppliedArchive, step == 0 {
@@ -311,7 +316,12 @@ struct BookImportView: View {
     }
 
     private func fileButton(_ label: String, choice: FileChoice) -> some View {
-        Button(AppLanguage.text(label)) { self.choice = choice; picking = true }
+        Button(AppLanguage.text(label)) { unlessStopped { self.choice = choice; picking = true } }
+    }
+
+    /// Files are chosen only when the book has a place; otherwise the Premium page says why not.
+    private func unlessStopped(_ action: () -> Void) {
+        if let obstacle { limit = obstacle } else { action() }
     }
 
     private func consequences(_ action: BookResourceAction) -> String {

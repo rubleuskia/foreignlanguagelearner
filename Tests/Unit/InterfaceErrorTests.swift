@@ -27,6 +27,7 @@ final class InterfaceErrorTests: XCTestCase {
             (AVError(.fileFormatNotRecognized), recording), (URLError(.fileDoesNotExist), recording),
             (StoreKitError.networkError(URLError(.notConnectedToInternet)), network),
             (StoreKitError.unknown, "The App Store is unavailable now. Try again later."),
+            (Product.PurchaseError.purchaseNotAllowed, "Purchases are not allowed on this device. Check the restrictions in Screen Time."),
             (ContextAnalysisError.busy, ContextAnalysisError.busy.userMessage),
         ]
         for language in ["ru", "pl", "en"] {

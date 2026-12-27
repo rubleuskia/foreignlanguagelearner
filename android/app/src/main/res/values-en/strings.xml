@@ -773,6 +773,7 @@
     <string name="progress_follows_processing_stages_the_alignment_stage_may">Progress follows processing stages; the alignment stage may take a while.</string>
     <string name="progress_has_not_been_saved_your_phrase_levels_are_unchanged">Progress has not been saved. Your phrase levels are unchanged.</string>
     <string name="pull_down_to_refresh">Pull down to refresh</string>
+    <string name="purchases_are_not_allowed_on_this_device_check_the">Purchases are not allowed on this device. Check the restrictions in Screen Time.</string>
     <string name="questions_about_grammar_words_and_meaning_are_answered_for">Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free.</string>
     <string name="quick_guide">Quick guide</string>
     <string name="quick_start">Quick start</string>

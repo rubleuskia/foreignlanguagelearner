@@ -110,7 +110,9 @@ struct DictionaryEntryPage: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
             }
         }
-        .libraryLimitSheet($premiumLimit)
+        .premiumOfferSheet($premiumLimit) {
+            contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
+        }
         .cloudConsentAlert(Binding(get: { asksConsent }, set: { if !$0, asksConsent { contextual.clearError() } })) {
             contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
         }
