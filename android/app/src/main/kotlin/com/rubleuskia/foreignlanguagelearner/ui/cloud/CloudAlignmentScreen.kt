@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.presentsError
 import com.rubleuskia.foreignlanguagelearner.ui.common.rememberFieldText
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LocalPremiumTerms
 
 private const val PROGRESS_TOTAL = 100f
 private const val BYTES_PER_MB = 1_000_000.0
@@ -82,6 +84,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         if (uri != null) viewModel.select(uri, audio = false)
     }
     var confirmingReset by remember { mutableStateOf(false) }
+    var storage by rememberSaveable { mutableStateOf(false) }
     val alignment = state.alignment
     val openCatalogBook: (String) -> Unit = { navController.openPage(Route.CatalogBook(it)) }
     LibraryLimitSheet(alignment.limit ?: state.result.limit, onDismiss = viewModel::dismissLimit)
@@ -90,7 +93,11 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.upload_matching_book_audio_and_text_to_create_synchronized))
-        Footnote(stringResource(R.string.txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes))
+        Footnote(stringResource(R.string.txt_or_epub_mp3_m4a_wav_or_audio_zip))
+        // The hours are the server's number; unknown, the line is left out.
+        LocalPremiumTerms.current.limits?.let {
+            Footnote(stringResource(R.string.premium_synchronizes_up_to_d_hours_of_audio_a_month, it.alignmentHours))
+        }
         FilesSection(
             alignment,
             viewModel.languages,
@@ -102,7 +109,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         UploadSection(alignment, onUpload = viewModel::upload, onOpenCatalogBook = openCatalogBook)
         GenerateSection(alignment, state.result, viewModel::start, viewModel::importResult, openCatalogBook)
         if (alignment.working) InlineProgress(localizedMessage(alignment.activity).orEmpty())
-        AlignmentError(alignment, onRefresh = viewModel::refresh)
+        AlignmentError(alignment, onRefresh = viewModel::refresh, onManageStorage = { storage = true })
         JobList(alignment.jobs) { navController.openPage(Route.CloudAlignmentJob(it)) }
         OutlinedButton(onClick = {
             confirmingReset = true
@@ -111,6 +118,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         }
         Footnote(stringResource(R.string.you_can_close_the_app_during_processing_reopen_this_screen_8d7d44c2))
     }
+    if (storage) CloudStorageSheet(onDismiss = { storage = false })
     if (confirmingReset) {
         ResetDialog(
             onConfirm = {

@@ -4,6 +4,8 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisLimits
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationLimits
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
@@ -146,6 +148,33 @@ data class ListeningPayload(
     companion object {
         const val MAXIMUM_PHRASE_UTF16 = ContextAnalysisLimits.MAXIMUM_SENTENCE_UTF16
         const val MAXIMUM_TRANSLATION_UTF16 = 4_000
+    }
+}
+
+/** Body of `v1/page-translations` (`docs/PARALLEL_TEXT.md` §6): exactly these fields. */
+@Serializable
+data class PageTranslationPayload(
+    @SerialName("schema_version") val schemaVersion: Int = 1,
+    val sentences: List<String>,
+    @SerialName("source_language") val sourceLanguage: String,
+    @SerialName("target_language") val targetLanguage: String,
+) {
+    constructor(request: PageTranslationRequest) : this(
+        sentences = request.sentences,
+        sourceLanguage = SourceLanguage.canonical(request.sourceLanguage),
+        targetLanguage = request.targetLanguage,
+    )
+
+    /** What the server would refuse is not sent: a wrong language, a page that is empty or does not fit one request. */
+    @Throws(ContextAnalysisException::class)
+    fun validate() {
+        if (sourceLanguage !in SourceLanguage.supportedCodes || targetLanguage != TranslationPayload.TARGET_LANGUAGE) {
+            throw ContextAnalysisException(ContextAnalysisError.INVALID_LANGUAGE)
+        }
+        if (sentences.isEmpty() || sentences.any { it.isBlank() }) {
+            throw ContextAnalysisException(ContextAnalysisError.INVALID_CONTEXT)
+        }
+        if (!PageTranslationLimits.fit(sentences)) throw ContextAnalysisException(ContextAnalysisError.INPUT_TOO_LARGE)
     }
 }
 

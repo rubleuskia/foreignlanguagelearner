@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * What the account backend last said about Premium, kept on the device per profile so that catalog books close when
- * Premium has ended, also without a connection. A guest and an operator have none. All times are unix seconds.
+ * Premium has ended, also without a connection, and so that the numbers of the plans and the requests left are known
+ * without asking. A guest and an operator have none. All times are unix seconds.
  */
 @Serializable
 data class PremiumSnapshot(
@@ -18,6 +19,12 @@ data class PremiumSnapshot(
     @SerialName("checked_at") val checkedAt: Long,
     /** The latest time the device's clock has shown since: a clock set back does not move it. */
     val clock: Long,
+    /** The numbers of the plans; null when the answer had none. */
+    val limits: PlanLimits? = null,
+    /** The model requests used and left at the time of the answer. */
+    @SerialName("model_requests") val modelRequests: ModelRequests? = null,
+    /** Whether the store of this device sold Premium to the account at the time of the answer. */
+    @SerialName("on_sale") val onSale: Boolean = false,
 ) {
     /** The same answer after the clock was read again at [now]. */
     fun seenAt(now: Long): PremiumSnapshot = if (now > clock) copy(clock = now) else this

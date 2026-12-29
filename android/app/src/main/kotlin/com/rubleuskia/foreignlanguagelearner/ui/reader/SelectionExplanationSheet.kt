@@ -251,7 +251,7 @@ private fun Failure(state: ExplanationState, callbacks: ExplanationCallbacks) {
                 Text(stringResource(R.string.how_to_get_translations))
             }
         } else if (state.failureCode?.needsPremium == true) {
-            PremiumOfferButton("preview.premium", callbacks.onRetry)
+            PremiumOfferButton("preview.premium", onRetry = callbacks.onRetry)
         } else if (state.failureCode?.allowsRetry != false) {
             TextButton(onClick = callbacks.onRetry, modifier = Modifier.testTag("preview.retry")) {
                 Text(stringResource(R.string.retry))

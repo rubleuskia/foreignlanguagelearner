@@ -4,6 +4,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
 
@@ -14,6 +15,14 @@ import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
  */
 fun interface ContextAnalysisGateway {
     suspend fun analyze(request: ContextAnalysisRequest): ContextualPhraseResult
+}
+
+/**
+ * The sentences of a page translated together by the backend, one translation for each in the same order
+ * (`docs/PARALLEL_TEXT.md` §6). Failures are [ContextAnalysisException]s, as for [ContextAnalysisGateway].
+ */
+fun interface PageTranslationGateway {
+    suspend fun translate(request: PageTranslationRequest): List<String>
 }
 
 /** `WordExplanationServing` on iOS: one word of a context breakdown explained by the backend, cached by input. */

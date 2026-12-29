@@ -208,6 +208,7 @@ class ReaderViewModel @Inject constructor(
                 pendingCount = playing.auto.pendingCount,
                 errorMessage = playing.auto.errorMessage?.let { LocalizableMessage(it) }
                     ?: vocabularyState.errorMessage?.takeIf { playing.auto.enabled && !vocabularyState.ready },
+                limit = playing.auto.limit,
                 waitingForVocabulary = playing.auto.enabled && !vocabularyState.ready,
                 showBlockedPopup = playing.auto.showBlockedPopup,
                 layoutRevision = playing.auto.layoutRevision,

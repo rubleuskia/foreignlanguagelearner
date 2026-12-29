@@ -1,6 +1,8 @@
 package com.rubleuskia.foreignlanguagelearner.network.cloud
 
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
+import com.rubleuskia.foreignlanguagelearner.core.premium.ModelRequests
+import com.rubleuskia.foreignlanguagelearner.core.premium.PlanLimits
 import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
@@ -293,13 +295,20 @@ class CloudAlignmentClientTest {
 
     private val library = """{"premium":true,"premium_expires_at":2000000000,""" +
         """"free_catalog_books":["lalka","carroll-alicja-w-krainie-czarow"],""" +
-        """"model_requests":{"limit":5000,"used":0,"remaining":5000},""" +
+        """"model_requests":{"limit":5000,"used":40,"remaining":4960,"resets_at":1801000000},""" +
+        """"limits":{"trial_requests":100,"premium_requests":5000,"questions_per_day":30,""" +
+        """"page_sentences_per_request":3,"alignment_hours":20,"alignments_per_day":10,""" +
+        """"storage_gigabytes":10,"download_gigabytes_per_day":5},""" +
         """"google_purchases":{"account_id":"account","products":["premium"]}}"""
 
     @Test fun allowanceIsReadAndIsAbsentForOperators() = runTest {
         server.enqueue(json("""{"library":$library}"""))
         val allowance = client.libraryAllowance()!!
-        assertEquals(LibraryAllowance.Shelf(5000, 0, 5000), allowance.modelRequests)
+        assertEquals(
+            ModelRequests(limit = 5000, used = 40, remaining = 4960, resetsAt = 1_801_000_000),
+            allowance.modelRequests,
+        )
+        assertEquals(limits, allowance.limits)
         assertEquals(LibraryAllowance.Offer("account", listOf("premium")), allowance.purchases)
         assertEquals("/v1/me", server.takeRequest().path)
         server.enqueue(json("""{"library":null}"""))
@@ -318,15 +327,104 @@ class CloudAlignmentClientTest {
                 freeCatalogBooks = listOf("lalka", "carroll-alicja-w-krainie-czarow"),
                 checkedAt = 1_800_000_000,
                 clock = 1_800_000_000,
+                limits = limits,
+                modelRequests = ModelRequests(5000, 40, 4960, 1_801_000_000),
+                onSale = true,
             ),
             allowance.snapshot(now = 1_800_000_000),
         )
+        // Without the store's offer in the answer Premium is not on sale on this device.
+        val notSold = library.replace(""","google_purchases":{"account_id":"account","products":["premium"]}""", "")
+        server.enqueue(json("""{"library":$notSold}"""))
+        assertEquals(false, client.libraryAllowance()!!.snapshot(now = 1).onSale)
         // An answer without the list is not an answer: nothing the device keeps is replaced by a guess.
         val old = library.replace(""""free_catalog_books":["lalka","carroll-alicja-w-krainie-czarow"],""", "")
         server.enqueue(json("""{"library":$old}"""))
         val refused = runCatching { client.libraryAllowance() }.exceptionOrNull() as CloudAlignmentException
         assertEquals(CloudAlignmentClient.INVALID_RESPONSE, refused.code)
     }
+
+    /** The numbers of the plans are the server's; an answer of a server that sends none leaves them unknown. */
+    @Test fun thePlanNumbersComeWithTheAnswer() = runTest {
+        val bare = """{"premium":false,"free_catalog_books":[],"model_requests":{"limit":100,"used":100,"remaining":0}}"""
+        server.enqueue(json("""{"library":$bare}"""))
+        val allowance = client.libraryAllowance()!!
+        assertNull(allowance.limits)
+        assertEquals(ModelRequests(100, 100, 0), allowance.modelRequests)
+        assertNull(allowance.snapshot(now = 1).limits)
+        // A limit that is half there is not an answer.
+        val broken = library.replace(""""alignment_hours":20,""", "")
+        server.enqueue(json("""{"library":$broken}"""))
+        val refused = runCatching { client.libraryAllowance() }.exceptionOrNull() as CloudAlignmentException
+        assertEquals(CloudAlignmentClient.INVALID_RESPONSE, refused.code)
+    }
+
+    @Test fun usageIsReadFromItsRoute() = runTest {
+        server.enqueue(
+            json(
+                """{"audio_seconds":{"limit":72000,"used":27000},"jobs_today":{"limit":10,"used":1},""" +
+                    """"storage_bytes":{"limit":10000000000,"used":10000004096},"hours_reset_at":1801000000}""",
+            ),
+        )
+        val usage = client.usage()
+        assertEquals(CloudAlignmentUsage.Used(72_000, 27_000), usage.audioSeconds)
+        assertEquals(CloudAlignmentUsage.Used(10, 1), usage.jobsToday)
+        // The result of the last book may take the storage over its limit.
+        assertEquals(CloudAlignmentUsage.Used(10_000_000_000, 10_000_004_096), usage.storageBytes)
+        assertEquals(1_801_000_000, usage.hoursResetAt)
+        val request = server.takeRequest()
+        assertEquals("GET /v1/book-alignments/usage", "${request.method} ${request.path}")
+    }
+
+    @Test fun aJobNamesTheStorageItHolds() = runTest {
+        val stored = job(
+            "big",
+            "succeeded",
+        ).replace(""""error_code":null""", """"error_code":null,"stored_bytes":734003200""")
+        server.enqueue(json("""{"jobs":[$stored,${job("draft", "awaiting_upload")}],"cursor":null}"""))
+        assertEquals(listOf(734_003_200L, null), client.jobs().sortedBy { it.id }.map { it.storedBytes })
+    }
+
+    @Test fun aBookIsDeletedFromTheCloudAndOneBeingSynchronizedIsNot() = runTest {
+        server.enqueue(json("""{"deleted":true}"""))
+        client.delete("j")
+        val request = server.takeRequest()
+        assertEquals("DELETE /v1/book-alignments/j", "${request.method} ${request.path}")
+        assertEquals(0, request.bodySize)
+        assertEquals("Bearer access", request.getHeader("Authorization"))
+
+        server.enqueue(json("""{"error":{"code":"ALIGNMENT_IN_PROGRESS"}}""", status = 409))
+        val busy = runCatching { client.delete("j") }.exceptionOrNull() as CloudAlignmentException
+        assertEquals("ALIGNMENT_IN_PROGRESS", busy.code)
+        assertEquals("A book that is being synchronized cannot be deleted yet.", busy.message)
+        // The same code refuses a second start, with the text that fits it.
+        server.enqueue(json("""{"error":{"code":"ALIGNMENT_IN_PROGRESS"}}""", status = 409))
+        val second = runCatching { client.start("j") }.exceptionOrNull() as CloudAlignmentException
+        assertEquals("Another book is being synchronized. Start this one when it is finished.", second.message)
+
+        server.enqueue(json("""{"deleted":false}"""))
+        val odd = runCatching { client.delete("j") }.exceptionOrNull() as CloudAlignmentException
+        assertEquals(CloudAlignmentClient.INVALID_RESPONSE, odd.code)
+    }
+
+    /** `403 STORAGE_LIMIT_REACHED` is not a missing role: the person frees room and sends the book again. */
+    @Test fun aFullStorageIsSaidInsteadOfDeniedAccess() = runTest {
+        server.enqueue(json("""{"error":{"code":"STORAGE_LIMIT_REACHED"}}""", status = 403))
+        val full = runCatching { client.create("Book", "pl", 10, "a".repeat(64), "key") }.exceptionOrNull()
+        assertEquals(CloudAlignmentClient.STORAGE_LIMIT_REACHED, (full as CloudAlignmentException).code)
+        assertEquals("Your cloud storage is full. Delete a book from the cloud to upload a new one.", full.message)
+    }
+
+    private val limits = PlanLimits(
+        trialRequests = 100,
+        premiumRequests = 5000,
+        questionsPerDay = 30,
+        pageSentencesPerRequest = 3,
+        alignmentHours = 20,
+        alignmentsPerDay = 10,
+        storageGigabytes = 10,
+        downloadGigabytesPerDay = 5,
+    )
 
     @Test fun aClosedCatalogBookHasItsReason() {
         assertNull(LibraryLimit.closing(CatalogBookAccess.State.OPEN))

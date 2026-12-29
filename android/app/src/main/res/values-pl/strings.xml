@@ -251,7 +251,8 @@
     <string name="contextual_translation_needs_a_signed_in_account">Tłumaczenie kontekstowe wymaga zalogowania.</string>
     <string name="contextual_translation_timed_out_try_again">Upłynął limit czasu tłumaczenia. Spróbuj ponownie.</string>
     <string name="contextual_translation_was_cancelled">Anulowano tłumaczenie z kontekstem.</string>
-    <string name="contextual_translation_with_notes_on_grammar_and_word_use">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_439e8be0">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_a4080623">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.</string>
     <string name="contextual_translations">Tłumaczenia kontekstowe</string>
     <string name="contextual_translations_this_month">Tłumaczenia kontekstowe w tym miesiącu</string>
     <string name="continue_">Kontynuuj</string>
@@ -321,6 +322,7 @@
         <item quantity="other">%1$d rozdziału</item>
     </plurals>
     <string name="d_contextual_translations_explanations_and_questions_a_month">%1$d tłumaczeń z kontekstem, objaśnień i pytań miesięcznie.</string>
+    <string name="d_contextual_translations_explanations_and_questions_for">Łącznie %1$d tłumaczeń kontekstowych, wyjaśnień i pytań. Limit się nie odnawia.</string>
     <string name="d_d">%1$d d</string>
     <string name="d_day_streak">Seria dni: %1$d</string>
     <string name="d_exams">Egzaminy: %1$d</string>
@@ -1042,6 +1044,7 @@
     <string name="the_file_is_damaged_download_the_book_again">Plik jest uszkodzony. Pobierz książkę ponownie.</string>
     <string name="the_file_is_not_a_zip_archive">Plik nie jest archiwum ZIP.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Nie udało się odczytać lub zapisać plików. Sprawdź wolne miejsce na urządzeniu i wybierz pliki ponownie.</string>
+    <string name="the_first_d_requests_are_free">Pierwsze %1$d zapytań jest darmowych.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
     <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">Biblioteka jest jeszcze w użyciu. Dane gościa nie zostały przeniesione. Spróbuj ponownie.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">Zaznaczono dni z czytaniem, słuchaniem lub ćwiczeniem fraz.</string>
@@ -1188,6 +1191,7 @@
     <string name="turn_on_contextual_translation_ad5359ff">Włączyć tłumaczenie z kontekstem?</string>
     <string name="tutorial_skipped">Samouczek pominięty</string>
     <string name="two_columns">Dwie kolumny</string>
+    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip">TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes">TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio · Premium synchronizuje do 20 godzin nagrań miesięcznie</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Wpisz tłumaczenie samodzielnie na stronie frazy. Fraza od razu trafi do ćwiczeń.</string>
     <string name="unchanged">Bez zmian</string>

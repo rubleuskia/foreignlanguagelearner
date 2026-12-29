@@ -26,6 +26,7 @@ import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.BookTranslationGateways
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableSentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularyStore
@@ -96,7 +97,10 @@ class ReaderViewModelTest {
         autoTranslation = BookAutoTranslationCoordinator(
             database,
             vocabulary,
-            { throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION) },
+            BookTranslationGateways(
+                pages = { throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION) },
+                sentences = { throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION) },
+            ),
             settings,
             { false },
             scope,

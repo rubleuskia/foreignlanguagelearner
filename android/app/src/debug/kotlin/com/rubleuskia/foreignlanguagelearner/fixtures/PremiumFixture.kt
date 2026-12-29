@@ -1,6 +1,9 @@
 package com.rubleuskia.foreignlanguagelearner.fixtures
 
 import android.app.Activity
+import com.rubleuskia.foreignlanguagelearner.core.premium.ModelRequests
+import com.rubleuskia.foreignlanguagelearner.core.premium.PlanLimits
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumPeriod
@@ -24,6 +27,20 @@ private const val PAID_UNTIL = 2_000_000_000L
 private const val FREE_REQUESTS = 100
 private const val USED_REQUESTS = 12
 private const val PREMIUM_REQUESTS = 5000
+private const val BYTES_PER_GIGABYTE = 1_000_000_000L
+private const val SECONDS_PER_HOUR = 3600L
+
+/** The numbers the backend sends by default (`PlanLimits` in `OperatorContracts.cs`). */
+private val limits = PlanLimits(
+    trialRequests = FREE_REQUESTS,
+    premiumRequests = PREMIUM_REQUESTS,
+    questionsPerDay = 30,
+    pageSentencesPerRequest = 3,
+    alignmentHours = 20,
+    alignmentsPerDay = 10,
+    storageGigabytes = 10,
+    downloadGigabytesPerDay = 5,
+)
 
 private val ended: Boolean get() = UiTestFixtures.isUiTesting && UiTestFixtures.PREMIUM_ENDED in UiTestFixtures.active
 private val onSale: Boolean get() = UiTestFixtures.isUiTesting && UiTestFixtures.PREMIUM in UiTestFixtures.active
@@ -67,6 +84,18 @@ class FixturePremiumBackend(private val account: PremiumBackend) : PremiumBacken
         return fixture()
     }
 
+    /** Nothing synchronized and nothing kept in the cloud. */
+    override suspend fun usage(): CloudAlignmentUsage = if (!UiTestFixtures.isUiTesting) {
+        account.usage()
+    } else {
+        CloudAlignmentUsage(
+            audioSeconds = CloudAlignmentUsage.Used(limits.alignmentHours * SECONDS_PER_HOUR, 0),
+            jobsToday = CloudAlignmentUsage.Used(limits.alignmentsPerDay.toLong(), 0),
+            storageBytes = CloudAlignmentUsage.Used(limits.storageGigabytes * BYTES_PER_GIGABYTE, 0),
+            hoursResetAt = PAID_UNTIL,
+        )
+    }
+
     /** The catalog books of the fixtures are free for everyone, except the one of `premium-ended`. */
     private fun freeCatalogBooks(): List<String> =
         UiTestFixtures.builtinBooks.map { it.id }.filter { !ended || it != UiTestFixtures.PREMIUM_ENDED_BOOK }
@@ -76,10 +105,11 @@ class FixturePremiumBackend(private val account: PremiumBackend) : PremiumBacken
         premiumExpiresAt = if (premium) PAID_UNTIL else null,
         freeCatalogBooks = freeCatalogBooks(),
         modelRequests = if (premium) {
-            LibraryAllowance.Shelf(PREMIUM_REQUESTS, 0, PREMIUM_REQUESTS)
+            ModelRequests(PREMIUM_REQUESTS, 0, PREMIUM_REQUESTS)
         } else {
-            LibraryAllowance.Shelf(FREE_REQUESTS, USED_REQUESTS, FREE_REQUESTS - USED_REQUESTS)
+            ModelRequests(FREE_REQUESTS, USED_REQUESTS, FREE_REQUESTS - USED_REQUESTS)
         },
+        limits = limits,
         purchases = if (onSale) LibraryAllowance.Offer(ACCOUNT, listOf(PRODUCT)) else null,
     )
 }

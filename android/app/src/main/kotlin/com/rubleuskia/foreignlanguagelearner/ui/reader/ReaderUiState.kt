@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
@@ -65,6 +66,11 @@ data class AutoTranslationUiState(
      * vocabulary could not load while the mode waits for it; the screen localizes it.
      */
     val errorMessage: LocalizableMessage? = null,
+    /**
+     * The account has no requests left and sentences of this page wait for a translation: the reason is shown in
+     * their place, without "Retry", which could not help.
+     */
+    val limit: ContextAnalysisError? = null,
     /** The mode is on but no sentence can be queued until the reading vocabulary is ready. */
     val waitingForVocabulary: Boolean = false,
     /** A manual page turn was refused while translations of the page are pending ("Translations in progress"). */

@@ -104,5 +104,5 @@ private fun ContextFailure(
         TextButton(onClick = viewModel::clearContextError) { Text(stringResource(R.string.ok)) }
     }
     if (status.needsSetup) TranslationHelpButton("dictionary.context-help", onOpenTranslationHelp)
-    if (status.needsPremium) PremiumOfferButton("dictionary.premium", viewModel::translateContext)
+    if (status.needsPremium) PremiumOfferButton("dictionary.premium", onRetry = viewModel::translateContext)
 }

@@ -8,6 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.runBlocking
@@ -74,6 +75,12 @@ class CloudAlignmentModelTest {
             asked += audioSha256
             recognitionFailure?.let { throw it }
             return catalog[audioSha256]
+        }
+
+        override suspend fun usage(): CloudAlignmentUsage = error("unused")
+
+        override suspend fun delete(id: String) {
+            calls += "delete $id"
         }
 
         private fun folder(): File = File.createTempFile("result", ".zip")

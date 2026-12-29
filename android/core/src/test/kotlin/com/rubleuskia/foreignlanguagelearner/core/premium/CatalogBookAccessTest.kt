@@ -111,6 +111,45 @@ class CatalogBookAccessTest {
         assertEquals(snapshot(), json.decodeFromString(serializer, json.encodeToString(serializer, snapshot())))
     }
 
+    /** The numbers of the plans stay on the device with the answer: the pages need them offline. */
+    @Test
+    fun `the snapshot keeps the numbers of the plans and the requests left`() {
+        val json = Json { explicitNulls = false }
+        val serializer = PremiumSnapshot.serializer()
+        val limits = PlanLimits(
+            trialRequests = 100,
+            premiumRequests = 5000,
+            questionsPerDay = 30,
+            pageSentencesPerRequest = 3,
+            alignmentHours = 20,
+            alignmentsPerDay = 10,
+            storageGigabytes = 10,
+            downloadGigabytesPerDay = 5,
+        )
+        val stored = snapshot().copy(
+            limits = limits,
+            modelRequests = ModelRequests(5000, 40, 4960, checked + DAY),
+            onSale = true,
+        )
+        val text = json.encodeToString(serializer, stored)
+        assertEquals(
+            true,
+            text.contains(""""limits":{"trial_requests":100,"premium_requests":5000,"questions_per_day":30,"""),
+        )
+        val requests = """"model_requests":{"limit":5000,"used":40,"remaining":4960,"resets_at":${checked + DAY}}"""
+        assertEquals(true, text.contains(requests))
+        assertEquals(true, text.contains(""""on_sale":true"""))
+        assertEquals(stored, json.decodeFromString(serializer, text))
+        // A snapshot written before the numbers came has none, and nothing is offered from it.
+        val old = json.decodeFromString(
+            serializer,
+            """{"premium":true,"free_catalog_books":[],"checked_at":1,"clock":1}""",
+        )
+        assertEquals(null, old.limits)
+        assertEquals(null, old.modelRequests)
+        assertEquals(false, old.onSale)
+    }
+
     private companion object {
         const val DAY = 24 * 60 * 60L
     }

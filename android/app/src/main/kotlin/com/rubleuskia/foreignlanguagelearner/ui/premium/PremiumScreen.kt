@@ -21,6 +21,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.premium.PlanLimits
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumMessage
@@ -42,12 +47,14 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.AccountControls
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountCopy
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountDialogs
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
+import com.rubleuskia.foreignlanguagelearner.ui.cloud.CloudStorageSheet
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /**
- * Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription
- * (`PremiumView` on iOS). [limit] is set when a limit stopped the learner.
+ * What the signed-in account has used, what Premium adds and, when the backend sells it, the subscription
+ * (`PremiumView` on iOS). Every number of the plans is the server's (`library.limits`); while it is unknown the page
+ * says the same without numbers. [limit] is set when a limit stopped the learner.
  */
 @Composable
 fun PremiumScreen(
@@ -59,7 +66,14 @@ fun PremiumScreen(
     val activity = LocalActivity.current
     val uriHandler = LocalUriHandler.current
     val packageName = LocalContext.current.packageName
+    var storage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(account.profile.id) { viewModel.load() }
+    if (storage) {
+        CloudStorageSheet(onDismiss = {
+            storage = false
+            viewModel.reloadUsage()
+        })
+    }
     PremiumContent(
         state = state,
         limit = limit,
@@ -69,6 +83,7 @@ fun PremiumScreen(
             restore = viewModel::restore,
             retry = viewModel::retry,
             manage = { uriHandler.openUri(manageSubscriptionUrl(it, packageName)) },
+            manageStorage = { storage = true },
         ),
         signIn = {
             if (account.profile.isGuest) {
@@ -115,19 +130,27 @@ fun PremiumContent(
         }
         if (!state.signedIn) signIn()
         val allowance = state.allowance
+        // What the backend just said, else what the device kept of its last answer.
+        val limits = allowance?.limits ?: LocalPremiumTerms.current.limits
         if (state.premium && allowance != null) {
             ActiveSection(allowance, state, actions)
         } else if (allowance != null) {
-            allowance.modelRequests?.let { UsedSection(it) }
+            UsedSection(allowance, state.usage, actions)
         } else if (state.loading) {
             // Without a title: whether these are the free limits or Premium is what the page is waiting for.
             InlineProgress(stringResource(R.string.loading), Modifier.testTag("premium.loading"))
         }
-        OfferSection(state, actions)
+        OfferSection(state, limits, actions)
         PremiumSection(stringResource(R.string.free)) {
             Text(stringResource(R.string.the_books_of_the_catalog_marked_free))
-            Text(stringResource(R.string.n_100_contextual_translations_explanations_and_questions_for))
-            Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
+            if (limits != null) {
+                Text(
+                    stringResource(
+                        R.string.d_contextual_translations_explanations_and_questions_for,
+                        limits.trialRequests,
+                    ),
+                )
+            }
             Text(stringResource(R.string.the_reader_dictionary_practice_and_on_device_translation))
         }
     }
@@ -145,7 +168,24 @@ private fun ActiveSection(allowance: LibraryAllowance, state: PremiumState, acti
             )
         }
         allowance.premiumExpiresAt?.let { DateRow(R.string.paid_until, it) }
-        allowance.modelRequests?.let { ShelfRow(R.string.contextual_translations_this_month, it) }
+        allowance.modelRequests?.let {
+            Text(
+                stringResource(R.string.requests_this_month_d_of_d, it.used, it.limit),
+                Modifier.testTag("premium.requests"),
+            )
+        }
+        state.usage?.let { usage ->
+            Text(
+                stringResource(
+                    R.string.synchronization_hours_this_month_of_d,
+                    hours(usage.audioSeconds.used),
+                    (usage.audioSeconds.limit / SECONDS_PER_HOUR).toInt(),
+                ),
+                Modifier.testTag("premium.hours"),
+            )
+            StorageLine(usage.storageBytes)
+        }
+        StorageButton(actions)
         state.managedProduct?.let { product ->
             OutlinedButton(onClick = { actions.manage(product) }, modifier = Modifier.testTag("premium.manage")) {
                 Text(stringResource(R.string.manage_subscription))
@@ -154,19 +194,61 @@ private fun ActiveSection(allowance: LibraryAllowance, state: PremiumState, acti
     }
 }
 
+/**
+ * Without Premium: the free requests, and the books the account still keeps in the cloud from a time with Premium,
+ * which it can delete there.
+ */
 @Composable
-private fun UsedSection(modelRequests: LibraryAllowance.Shelf) {
+private fun UsedSection(allowance: LibraryAllowance, usage: CloudAlignmentUsage?, actions: PremiumActions) {
+    val stored = usage?.storageBytes?.takeIf { it.used > 0 }
+    if (allowance.modelRequests == null && stored == null) return
     PremiumSection(stringResource(R.string.free_limits_used)) {
-        ShelfRow(R.string.contextual_translations, modelRequests)
+        allowance.modelRequests?.let {
+            Text(stringResource(R.string.free_requests_d_of_d, it.used, it.limit), Modifier.testTag("premium.requests"))
+        }
+        if (stored != null) {
+            StorageLine(stored)
+            StorageButton(actions)
+        }
+    }
+}
+
+/** What Premium gives, in the server's numbers, and what a buyer is told before the purchase buttons. */
+@Composable
+private fun PlanTerms(limits: PlanLimits?) {
+    if (limits == null) {
+        Text(stringResource(R.string.the_whole_catalog_and_your_own_books))
+        Footnote(R.string.catalog_books_open_while_premium_is_active_your_own_books)
+        return
+    }
+    Text(stringResource(R.string.the_whole_catalog_any_number_of_own_books_and_d_hours_of, limits.alignmentHours))
+    Text(
+        stringResource(R.string.d_contextual_translations_explanations_and_questions_a_month, limits.premiumRequests),
+    )
+    Text(stringResource(R.string.up_to_d_gb_of_your_own_books_in_the_cloud, limits.storageGigabytes))
+    Column(Modifier.testTag("premium.disclosures"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Footnote(R.string.catalog_books_open_while_premium_is_active_your_own_books)
+        Footnote(
+            stringResource(
+                R.string.up_to_d_questions_a_day_and_d_gb_of_downloads_a_day,
+                limits.questionsPerDay,
+                limits.downloadGigabytesPerDay,
+            ),
+        )
+        Footnote(
+            stringResource(
+                R.string.a_page_of_parallel_text_uses_one_request_for_every_d,
+                limits.pageSentencesPerRequest,
+            ),
+        )
     }
 }
 
 @Composable
-private fun OfferSection(state: PremiumState, actions: PremiumActions) {
+private fun OfferSection(state: PremiumState, limits: PlanLimits?, actions: PremiumActions) {
     PremiumSection(PREMIUM) {
-        Text(stringResource(R.string.the_whole_catalog_any_number_of_own_books_and_20_hours_of))
-        Text(stringResource(R.string.n_5000_contextual_translations_explanations_and_questions_a))
-        Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
+        PlanTerms(limits)
+        // Only while the backend sells Premium to this account in Google Play (`library.google_purchases`).
         val offered = state.onSale && !state.premium
         if (offered) {
             for (plan in state.plans) PlanButton(plan, enabled = !state.busy) { actions.buy(plan) }

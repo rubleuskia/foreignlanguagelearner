@@ -7,6 +7,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequestBuilder
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisSubject
 import com.rubleuskia.foreignlanguagelearner.core.context.ListeningChoices
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanationInput
@@ -173,43 +174,20 @@ class AccountTranslationClientTest {
     @Test fun forbiddenAndLimitResponsesMapToTheirErrorsAndAreLogged() = runTest {
         val log = DiagnosticLog(folder.newFile("log.json"))
         val cases = listOf(
-            Triple(
-                403,
-                "OPERATOR_REQUIRED",
-                ContextAnalysisError.FORBIDDEN,
-            ),
+            Triple(403, "OPERATOR_REQUIRED", ContextAnalysisError.FORBIDDEN),
             Triple(403, "TRIAL_EXHAUSTED", ContextAnalysisError.TRIAL_EXHAUSTED),
             Triple(429, "MONTHLY_LIMIT_REACHED", ContextAnalysisError.MONTHLY_LIMIT_REACHED),
-            Triple(
-                429,
-                "ADMISSION_UNAVAILABLE",
-                ContextAnalysisError.RATE_LIMITED,
-            ),
+            Triple(429, "DAILY_ATTEMPTS_REACHED", ContextAnalysisError.DAILY_ATTEMPTS_REACHED),
+            Triple(429, "ADMISSION_UNAVAILABLE", ContextAnalysisError.RATE_LIMITED),
             Triple(429, "", ContextAnalysisError.RATE_LIMITED),
-            Triple(
-                409,
-                "IDEMPOTENCY_CONFLICT",
-                ContextAnalysisError.INVALID_OUTPUT,
-            ),
+            Triple(409, "IDEMPOTENCY_CONFLICT", ContextAnalysisError.INVALID_OUTPUT),
             Triple(400, "INVALID_LANGUAGE", ContextAnalysisError.INVALID_LANGUAGE),
-            Triple(
-                400,
-                "INVALID_SELECTION",
-                ContextAnalysisError.INVALID_CONTEXT,
-            ),
+            Triple(400, "INVALID_SELECTION", ContextAnalysisError.INVALID_CONTEXT),
             Triple(400, "INVALID_REQUEST", ContextAnalysisError.INVALID_CONTEXT),
-            Triple(
-                413,
-                "BODY_TOO_LARGE",
-                ContextAnalysisError.INPUT_TOO_LARGE,
-            ),
+            Triple(413, "BODY_TOO_LARGE", ContextAnalysisError.INPUT_TOO_LARGE),
             Triple(410, "RESULT_EXPIRED", ContextAnalysisError.CLOUD_RESULT_EXPIRED),
             Triple(408, "", ContextAnalysisError.TIMEOUT), Triple(504, "", ContextAnalysisError.TIMEOUT),
-            Triple(
-                500,
-                "INFRASTRUCTURE_FAILURE",
-                ContextAnalysisError.SERVER_ERROR,
-            ),
+            Triple(500, "INFRASTRUCTURE_FAILURE", ContextAnalysisError.SERVER_ERROR),
             Triple(503, "", ContextAnalysisError.SERVER_ERROR),
         )
         for ((status, code, expected) in cases) {
@@ -227,7 +205,7 @@ class AccountTranslationClientTest {
         assertEquals("forbidden", entries[0]["error"]!!.jsonPrimitive.content)
         assertEquals("OPERATOR_REQUIRED", entries[0]["serverCode"]!!.jsonPrimitive.content)
         assertEquals(403, entries[0]["httpStatus"]!!.jsonPrimitive.content.toInt())
-        assertNull(entries[4]["serverCode"])
+        assertNull(entries[5]["serverCode"])
     }
 
     @Test fun tooCloseDeadlineAndLostResponseAreResentWithTheSameKey() = runTest {
@@ -425,6 +403,89 @@ class AccountTranslationClientTest {
         }
         assertEquals(0, server.requestCount)
     }
+
+    // Page translation
+
+    @Test fun pageBodyIsExactContractAndTheAnswerKeepsTheOrder() = runTest {
+        server.enqueue(json(succeeded("""{"translations":["Кот спит.","Собака бегает."]}""")))
+        val translations = client().translatePage(page("Kot śpi.", "Pies biega."))
+        assertEquals(listOf("Кот спит.", "Собака бегает."), translations)
+        val sent = server.takeRequest()
+        assertEquals("POST /v1/page-translations", "${sent.method} ${sent.path}")
+        val key = sent.getHeader("Idempotency-Key")!!
+        assertEquals(key.lowercase(), key)
+        val body = jsonBody(sent)
+        assertEquals(setOf("schema_version", "sentences", "source_language", "target_language"), body.keys)
+        assertEquals(1, body["schema_version"]!!.jsonPrimitive.content.toInt())
+        assertEquals(listOf("Kot śpi.", "Pies biega."), body["sentences"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("pl", body["source_language"]!!.jsonPrimitive.content)
+        assertEquals("ru", body["target_language"]!!.jsonPrimitive.content)
+    }
+
+    /** A page that is still being translated is asked about by the same key, like every model request. */
+    @Test fun aRunningPageIsPolledByTheSameKey() = runTest {
+        server.enqueue(json(state("running"), status = 202))
+        server.enqueue(json(succeeded("""{"translations":["Кот спит."]}""")))
+        assertEquals(listOf("Кот спит."), client().translatePage(page("Kot śpi.")))
+        val key = server.takeRequest().getHeader("Idempotency-Key")!!
+        val poll = server.takeRequest()
+        assertEquals("GET /v1/requests/by-key/$key", "${poll.method} ${poll.path}")
+    }
+
+    @Test fun aPageAnswerWithAnotherNumberOfSentencesIsNoAnswer() = runTest {
+        server.enqueue(json(succeeded("""{"translations":["Кот спит."]}""")))
+        assertError(ContextAnalysisError.INVALID_OUTPUT) { client().translatePage(page("Kot śpi.", "Pies biega.")) }
+    }
+
+    @Test fun theLimitsOfAPageRequestMapToTheirErrors() = runTest {
+        val cases = listOf(
+            Triple(403, "TRIAL_EXHAUSTED", ContextAnalysisError.TRIAL_EXHAUSTED),
+            Triple(429, "MONTHLY_LIMIT_REACHED", ContextAnalysisError.MONTHLY_LIMIT_REACHED),
+            Triple(429, "DAILY_ATTEMPTS_REACHED", ContextAnalysisError.DAILY_ATTEMPTS_REACHED),
+            Triple(400, "INVALID_SENTENCES", ContextAnalysisError.INVALID_CONTEXT),
+        )
+        for ((status, code, expected) in cases) {
+            server.enqueue(json(error(code), status = status))
+            assertError(expected, code) { client().translatePage(page("Kot śpi.")) }
+        }
+        assertEquals(cases.size, server.requestCount)
+        assertTrue(cases.take(3).all { it.third.outOfRequests && !it.third.allowsRetry })
+        assertEquals(
+            "Too many requests today. Try again tomorrow.",
+            ContextAnalysisError.DAILY_ATTEMPTS_REACHED.userMessage,
+        )
+        assertEquals(
+            listOf(ContextAnalysisError.TRIAL_EXHAUSTED),
+            ContextAnalysisError.entries.filter { it.needsPremium },
+        )
+    }
+
+    @Test fun pagesTheServerWouldRefuseAreNotSent() = runTest {
+        assertError(ContextAnalysisError.INVALID_CONTEXT, "no sentence") { client().translatePage(page()) }
+        assertError(
+            ContextAnalysisError.INVALID_CONTEXT,
+            "a blank sentence",
+        ) { client().translatePage(page("Kot.", " ")) }
+        assertError(ContextAnalysisError.INPUT_TOO_LARGE, "25 sentences") {
+            client().translatePage(page(*Array(25) { "Kot śpi." }))
+        }
+        assertError(ContextAnalysisError.INPUT_TOO_LARGE, "more than 2000 units together") {
+            client().translatePage(page("a".repeat(1_000), "b".repeat(1_001)))
+        }
+        assertError(ContextAnalysisError.INPUT_TOO_LARGE, "a sentence of more than 1400 units") {
+            client().translatePage(page("a".repeat(1_401)))
+        }
+        assertError(ContextAnalysisError.INVALID_LANGUAGE) {
+            client().translatePage(page("Kot śpi.").copy(sourceLanguage = "xx"))
+        }
+        assertEquals(0, server.requestCount)
+        // The largest page that fits goes out.
+        val sentences = Array(24) { "a".repeat(83) }
+        server.enqueue(json(succeeded("""{"translations":[${sentences.joinToString(",") { "\"а\"" }}]}""")))
+        assertEquals(24, client().translatePage(page(*sentences)).size)
+    }
+
+    private fun page(vararg sentences: String) = PageTranslationRequest(sentences.toList(), "pl", "ru")
 
     private fun question(
         kind: SentenceQuestionKind,

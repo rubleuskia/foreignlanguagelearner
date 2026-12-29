@@ -1351,3 +1351,9 @@
 "Your cloud storage is full. Delete a book from the cloud to upload a new one." = "Miejsce w chmurze jest pełne. Usuń książkę z chmury, aby przesłać nową.";
 "A book that is being synchronized cannot be deleted yet." = "Nie można usunąć książki, dopóki jest synchronizowana.";
 "Too many requests today. Try again tomorrow." = "Dziś jest zbyt wiele zapytań. Spróbuj jutro.";
+
+// Android: the texts with plan numbers, with the number from the server or without it (2026-12-29)
+"%d contextual translations, explanations and questions, for all time." = "Łącznie %d tłumaczeń kontekstowych, wyjaśnień i pytań. Limit się nie odnawia.";
+"Contextual translation with notes on grammar and word use." = "Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach.";
+"The first %d requests are free." = "Pierwsze %d zapytań jest darmowych.";
+"TXT or EPUB · MP3, M4A, WAV or audio ZIP" = "TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio";

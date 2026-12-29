@@ -25,6 +25,7 @@ import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
@@ -101,6 +102,10 @@ class CloudAlignmentLeavingTest {
         }
 
         override suspend fun recognize(audioSha256: List<String>): CatalogBook? = null
+
+        override suspend fun usage(): CloudAlignmentUsage = error("unused")
+
+        override suspend fun delete(id: String) = error("unused")
     }
     private val model by lazy { CloudAlignmentModel(remote, directory, profile) }
 

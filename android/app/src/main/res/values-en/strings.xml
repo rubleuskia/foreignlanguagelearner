@@ -251,7 +251,8 @@
     <string name="contextual_translation_needs_a_signed_in_account">Contextual translation needs a signed-in account.</string>
     <string name="contextual_translation_timed_out_try_again">Contextual translation timed out. Try again.</string>
     <string name="contextual_translation_was_cancelled">Contextual translation was cancelled.</string>
-    <string name="contextual_translation_with_notes_on_grammar_and_word_use">Contextual translation with notes on grammar and word use. The first 100 requests are free.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_439e8be0">Contextual translation with notes on grammar and word use.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_a4080623">Contextual translation with notes on grammar and word use. The first 100 requests are free.</string>
     <string name="contextual_translations">Contextual translations</string>
     <string name="contextual_translations_this_month">Contextual translations this month</string>
     <string name="continue_">Continue</string>
@@ -319,6 +320,7 @@
         <item quantity="other">%1$d chapters</item>
     </plurals>
     <string name="d_contextual_translations_explanations_and_questions_a_month">%1$d contextual translations, explanations and questions a month.</string>
+    <string name="d_contextual_translations_explanations_and_questions_for">%1$d contextual translations, explanations and questions, for all time.</string>
     <string name="d_d">%1$d d</string>
     <string name="d_day_streak">%1$d day streak</string>
     <string name="d_exams">%1$d exams</string>
@@ -1036,6 +1038,7 @@
     <string name="the_file_is_damaged_download_the_book_again">The file is damaged. Download the book again.</string>
     <string name="the_file_is_not_a_zip_archive">The file is not a ZIP archive.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">The files could not be read or saved. Check the free space on the device and choose the files again.</string>
+    <string name="the_first_d_requests_are_free">The first %1$d requests are free.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">The language is locked after marking a text read.</string>
     <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">The library is still in use. Guest data was not moved. Please try again.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">The marked days had reading, listening or phrase practice.</string>
@@ -1182,6 +1185,7 @@
     <string name="turn_on_contextual_translation_ad5359ff">Turn on contextual translation?</string>
     <string name="tutorial_skipped">Tutorial skipped</string>
     <string name="two_columns">Two columns</string>
+    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip">TXT or EPUB · MP3, M4A, WAV or audio ZIP</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes">TXT or EPUB · MP3, M4A, WAV or audio ZIP · Premium synchronizes up to 20 hours of audio a month</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Type the translation yourself on the phrase page. The phrase then joins practice at once.</string>
     <string name="unchanged">Unchanged</string>

@@ -66,6 +66,37 @@ class PremiumModelTest {
     }
 
     /** Own audio and text are synchronized only with Premium: a free account is stopped before it chooses files. */
+    /** The page shows what is used of the hours and of the cloud storage; without that answer it is still a page. */
+    @Test fun theUsageComesWithThePageAndItsFailureIsNotThePages() = check { model ->
+        model.load()
+        assertEquals(testUsage, model.state.value.usage)
+        assertEquals(testLimits, model.state.value.allowance?.limits)
+        // A book was deleted from the cloud: only the usage is read again.
+        val freed = testUsage.copy(storageBytes = testUsage.storageBytes.copy(used = 0))
+        backend.usage = freed
+        val asked = backend.asked
+        model.loadUsage()
+        assertEquals(freed, model.state.value.usage)
+        assertEquals(asked, backend.asked)
+
+        backend.usage = null
+        model.load()
+        assertNull(model.state.value.usage)
+        assertFalse(model.state.value.loadFailed)
+        assertNull(model.message)
+        assertNotNull(model.state.value.allowance)
+    }
+
+    @Test fun anOperatorAndAGuestAreNotAskedAboutUsage() = check { model ->
+        backend.operator = true
+        model.load()
+        assertNull(model.state.value.usage)
+        backend.operator = false
+        backend.signedIn = false
+        model.load()
+        assertEquals(0, backend.usageAsked)
+    }
+
     @Test fun synchronizingOwnFilesNeedsPremium() = check { model ->
         assertEquals(LibraryLimit.PREMIUM_REQUIRED, gate.obstacle(Purpose.SYNCHRONIZATION))
         assertEquals(

@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.translation
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationRequest
 import com.rubleuskia.foreignlanguagelearner.core.dictionary.DictionaryEntryRecord
 import com.rubleuskia.foreignlanguagelearner.data.db.DictionaryEntryEntity
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
@@ -56,6 +57,30 @@ class FakeContextGateway : ContextAnalysisGateway {
         gate?.await()
         failure?.let { throw it }
         return result(request)
+    }
+}
+
+/**
+ * The backend of the page requests: one translation for each sentence, "перевод: <sentence>" unless [result] says
+ * otherwise. [pages] is what was asked, request by request.
+ */
+class FakePageGateway : PageTranslationGateway {
+    val pages = ArrayList<List<String>>()
+    var result: (String) -> String = { "перевод: $it" }
+    var failure: ContextAnalysisException? = null
+
+    /** How many requests are answered before [failure] is. */
+    var answeredFirst = 0
+    var gate: CompletableDeferred<Unit>? = null
+
+    /** Every sentence asked for, in order. */
+    val sentences: List<String> get() = pages.flatten()
+
+    override suspend fun translate(request: PageTranslationRequest): List<String> {
+        pages.add(request.sentences)
+        gate?.await()
+        if (pages.size > answeredFirst) failure?.let { throw it }
+        return request.sentences.map(result)
     }
 }
 

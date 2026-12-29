@@ -3,7 +3,8 @@ package com.rubleuskia.foreignlanguagelearner.data.translation
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
-import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
+import com.rubleuskia.foreignlanguagelearner.core.premium.ModelRequests
+import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptDocument
@@ -13,6 +14,8 @@ import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularySt
 import com.rubleuskia.foreignlanguagelearner.data.vocabulary.VocabularyIndex
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -21,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +41,7 @@ class BookAutoTranslationCoordinatorTest {
     private val vocabulary =
         ReadingVocabularyStore(database, { File(folder.root, it.toString()) }, VocabularyIndex(null))
     private val gateway = FakeContextGateway()
+    private val pages = FakePageGateway()
     private val item = TestEntries.item()
     private val document =
         TranscriptDocument(
@@ -52,8 +57,35 @@ class BookAutoTranslationCoordinatorTest {
         PreferenceDataStoreFactory.create(scope = this) { File(folder.root, "settings.preferences_pb") },
     ).also { settings = it }
 
-    private fun TestScope.coordinator() =
-        BookAutoTranslationCoordinator(database, vocabulary, gateway, settings(), { unmetered }, this)
+    private fun TestScope.coordinator() = BookAutoTranslationCoordinator(
+        database,
+        vocabulary,
+        BookTranslationGateways(pages, gateway),
+        settings(),
+        { unmetered },
+        this,
+    )
+
+    /** With what the account backend says: its flow never ends, so the coordinator lives in the background scope. */
+    private fun TestScope.coordinator(allowance: Flow<PremiumSnapshot?>) = BookAutoTranslationCoordinator(
+        database,
+        vocabulary,
+        BookTranslationGateways(pages, gateway),
+        settings(),
+        { unmetered },
+        backgroundScope,
+        allowance,
+    )
+
+    private fun answer(checkedAt: Long, remaining: Int) = PremiumSnapshot(
+        premium = false,
+        freeCatalogBooks = emptyList(),
+        checkedAt = checkedAt,
+        clock = checkedAt,
+        modelRequests = ModelRequests(limit = 100, used = 100 - remaining, remaining = remaining),
+    )
+
+    private val firstPage get() = Utf16Range(0, document.text.indexOf("Dom"))
 
     private val secondPage get() = Utf16Range(
         document.text.indexOf("Dom"),
@@ -63,7 +95,6 @@ class BookAutoTranslationCoordinatorTest {
     @Test fun translatesVisibleSentencesWithUnknownWordsAndCachesThem() = runTest {
         database.learningItems().upsert(item)
         vocabulary.start()
-        gateway.result = { ContextualPhraseResult("перевод: ${it.selectedText}", "") }
         val coordinator = coordinator()
         coordinator.open(item.id)
         coordinator.setMode(ParallelTextMode.TAP)
@@ -74,7 +105,9 @@ class BookAutoTranslationCoordinatorTest {
         assertEquals(listOf("Kot śpi.", "Pies biega."), state.translations.map { it.text })
         assertEquals("перевод: Kot śpi.", state.translations.first().translation)
         assertEquals(0, state.pendingCount)
-        assertTrue(gateway.requests.all { it.translationOnly })
+        // The two sentences of the page went to the model together, and none alone.
+        assertEquals(listOf(listOf("Kot śpi.", "Pies biega.")), pages.pages)
+        assertEquals(0, gateway.requests.size)
         assertEquals(setOf("kot", "śpi", "pies", "biega"), vocabulary.forms("pl"))
         assertEquals(2, database.sentenceTranslations().count())
         assertEquals(2, database.sentenceTranslations().countBookSentences())
@@ -85,14 +118,14 @@ class BookAutoTranslationCoordinatorTest {
         restored.pageVisible(page, document, item, "book")
         advanceUntilIdle()
         assertEquals(2, restored.state.value.translations.size)
-        assertEquals(2, gateway.requests.size)
+        assertEquals(1, pages.pages.size)
     }
 
     @Test fun pendingJobsBlockManualTurnUntilDone() = runTest {
         database.learningItems().upsert(item)
         vocabulary.start()
         val gate = CompletableDeferred<Unit>()
-        gateway.gate = gate
+        pages.gate = gate
         val coordinator = coordinator()
         coordinator.open(item.id)
         coordinator.setMode(ParallelTextMode.TAP)
@@ -114,16 +147,17 @@ class BookAutoTranslationCoordinatorTest {
         coordinator.open(item.id)
         coordinator.pageVisible(Utf16Range(0, 8), document, item, "book")
         advanceUntilIdle()
-        assertEquals(0, gateway.requests.size)
-        gateway.failure = ContextAnalysisException(ContextAnalysisError.NETWORK_UNAVAILABLE)
+        assertEquals(0, pages.pages.size)
+        pages.failure = ContextAnalysisException(ContextAnalysisError.NETWORK_UNAVAILABLE)
         coordinator.setMode(ParallelTextMode.TAP)
         advanceUntilIdle()
-        assertEquals(1, gateway.requests.size)
+        assertEquals(1, pages.pages.size)
         assertEquals(ContextAnalysisError.NETWORK_UNAVAILABLE.userMessage, coordinator.state.value.errorMessage)
-        gateway.failure = null
+        assertNull(coordinator.state.value.limit)
+        pages.failure = null
         coordinator.retry()
         advanceUntilIdle()
-        assertEquals(2, gateway.requests.size)
+        assertEquals(2, pages.pages.size)
         assertEquals(1, coordinator.state.value.translations.size)
     }
 
@@ -152,7 +186,6 @@ class BookAutoTranslationCoordinatorTest {
         vocabulary.start()
         vocabulary.learnTranslated(setOf("kot", "śpi"), "pl") {}
         settings().setParallelTextOnlyNewWords(false)
-        gateway.result = { ContextualPhraseResult("перевод: ${it.selectedText}", "") }
         val coordinator = coordinator()
         coordinator.open(item.id)
         coordinator.setMode(ParallelTextMode.TAP)
@@ -182,9 +215,8 @@ class BookAutoTranslationCoordinatorTest {
         database.learningItems().upsert(item)
         vocabulary.start()
         settings().setParallelTextPrefetch(true)
-        gateway.result = { ContextualPhraseResult("перевод: ${it.selectedText}", "") }
         val gate = CompletableDeferred<Unit>()
-        gateway.gate = gate
+        pages.gate = gate
         val coordinator = coordinator()
         coordinator.open(item.id)
         coordinator.setMode(ParallelTextMode.UNDER)
@@ -198,7 +230,8 @@ class BookAutoTranslationCoordinatorTest {
             listOf("Kot śpi.", "Pies biega.", "Dom stoi."),
             coordinator.state.value.translations.map { it.text },
         )
-        assertEquals(listOf("Kot śpi.", "Pies biega.", "Dom stoi."), gateway.requests.map { it.selectedText })
+        // The page on screen in one request, the page ahead in another.
+        assertEquals(listOf(listOf("Kot śpi.", "Pies biega."), listOf("Dom stoi.")), pages.pages)
         assertEquals(
             "A prefetched sentence learns nothing",
             setOf("kot", "śpi", "pies", "biega"),
@@ -214,7 +247,6 @@ class BookAutoTranslationCoordinatorTest {
         vocabulary.start()
         vocabulary.learnTranslated(setOf("dom", "stoi"), "pl") {}
         settings().setParallelTextPrefetch(true)
-        gateway.result = { ContextualPhraseResult("перевод: ${it.selectedText}", "") }
         val coordinator = coordinator()
         coordinator.open(item.id)
         coordinator.setMode(ParallelTextMode.TAP)
@@ -222,12 +254,12 @@ class BookAutoTranslationCoordinatorTest {
         coordinator.pageVisible(page, document, item, "book", lookahead = listOf(secondPage))
         advanceUntilIdle()
         // "Dom stoi." has no new words: not a candidate on screen, but still translated ahead (`queuePrefetch` on iOS).
-        assertEquals(listOf("Kot śpi.", "Pies biega.", "Dom stoi."), gateway.requests.map { it.selectedText })
+        assertEquals(listOf("Kot śpi.", "Pies biega.", "Dom stoi."), pages.sentences)
         assertEquals(3, coordinator.state.value.translations.size)
         // Turning to the second page asks for nothing more.
         coordinator.pageVisible(secondPage, document, item, "book")
         advanceUntilIdle()
-        assertEquals(3, gateway.requests.size)
+        assertEquals(2, pages.pages.size)
     }
 
     @Test fun prefetchWaitsForAnUnmeteredNetworkAndHidesItsFailures() = runTest {
@@ -241,10 +273,10 @@ class BookAutoTranslationCoordinatorTest {
         val page = Utf16Range(0, document.text.indexOf("Dom"))
         coordinator.pageVisible(page, document, item, "book", lookahead = listOf(secondPage))
         advanceUntilIdle()
-        assertEquals(2, gateway.requests.size)
+        assertEquals(listOf("Kot śpi.", "Pies biega."), pages.sentences)
         // Back on Wi‑Fi: a failing prefetch of the next page shows no error.
         unmetered = true
-        gateway.failure = ContextAnalysisException(ContextAnalysisError.NETWORK_UNAVAILABLE)
+        pages.failure = ContextAnalysisException(ContextAnalysisError.NETWORK_UNAVAILABLE)
         coordinator.pageVisible(
             Utf16Range(0, 8),
             document,
@@ -254,17 +286,15 @@ class BookAutoTranslationCoordinatorTest {
             lookahead = listOf(secondPage),
         )
         advanceUntilIdle()
-        assertEquals(3, gateway.requests.size)
-        assertEquals("Dom stoi.", gateway.requests.last().selectedText)
+        assertEquals(listOf("Kot śpi.", "Pies biega.", "Dom stoi."), pages.sentences)
         assertEquals(null, coordinator.state.value.errorMessage)
     }
 
     @Test fun layoutRevisionBumpsOnceWhenTheVisiblePageIsDone() = runTest {
         database.learningItems().upsert(item)
         vocabulary.start()
-        gateway.result = { ContextualPhraseResult("перевод: ${it.selectedText}", "") }
         val gate = CompletableDeferred<Unit>()
-        gateway.gate = gate
+        pages.gate = gate
         val coordinator = coordinator()
         coordinator.open(item.id)
         coordinator.setMode(ParallelTextMode.UNDER)
@@ -299,9 +329,218 @@ class BookAutoTranslationCoordinatorTest {
         coordinator.setMode(ParallelTextMode.UNDER)
         coordinator.pageVisible(Utf16Range(0, document.text.length), document, item, "book")
         advanceUntilIdle()
-        val request = gateway.requests.single()
-        assertEquals("Mój najlepszy przyjaciel na świecie.", request.selectedText)
-        assertEquals(request.selectedText, request.contextFragment)
+        assertEquals(listOf(listOf("Mój najlepszy przyjaciel na świecie.")), pages.pages)
         assertEquals(Utf16Range(0, document.text.length), coordinator.state.value.translations.single().range)
+    }
+
+    // One request per page (`docs/PARALLEL_TEXT.md` §6)
+
+    private fun book(sentences: List<String>) = TranscriptDocument(
+        listOf(TranscriptSegment(0.0, 5.0, sentences.joinToString(" "))),
+    )
+
+    @Test fun aPageOfMoreThan24SentencesGoesInSeveralRequests() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        settings().setParallelTextOnlyNewWords(false)
+        val sentences = List(30) { "Zdanie ${WORDS[it]}." }
+        val document = book(sentences)
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(Utf16Range(0, document.text.length), document, item, "book")
+        advanceUntilIdle()
+        assertEquals(listOf(sentences.take(24), sentences.drop(24)), pages.pages)
+        assertEquals(sentences, coordinator.state.value.translations.map { it.text })
+        assertEquals("перевод: ${sentences[29]}", coordinator.state.value.translations.last().translation)
+        assertEquals(30, database.sentenceTranslations().countBookSentences())
+        assertEquals(0, gateway.requests.size)
+    }
+
+    @Test fun aPageOfMoreThan2000UnitsGoesInSeveralRequests() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        settings().setParallelTextOnlyNewWords(false)
+        // Four sentences of 600 units: three are 1800, the fourth would make 2400.
+        val sentences = List(4) { index -> List(100) { "${WORDS[index]}a" }.joinToString(" ").take(599) + "." }
+        val document = book(sentences)
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(Utf16Range(0, document.text.length), document, item, "book")
+        advanceUntilIdle()
+        assertEquals(listOf(3, 1), pages.pages.map { it.size })
+        assertTrue(pages.pages.all { page -> page.sumOf { it.length } <= 2_000 })
+        assertEquals(4, coordinator.state.value.translations.size)
+    }
+
+    /** A sentence of more than 1400 units cannot be one of a page: it is taken alone, and the others still go together. */
+    @Test fun aSentenceThatCannotGoIntoAPageRequestIsAskedAlone() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        settings().setParallelTextOnlyNewWords(false)
+        val long = List(300) { "słowo" }.joinToString(" ") + "."
+        val document = book(listOf("Kot śpi.", long, "Pies biega."))
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(Utf16Range(0, document.text.length), document, item, "book")
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("Kot śpi."), listOf("Pies biega.")), pages.pages)
+        // Alone it is what it was before the page requests: too long to be asked for at all.
+        assertEquals(0, gateway.requests.size)
+        assertEquals(listOf("Kot śpi.", "Pies biega."), coordinator.state.value.translations.map { it.text })
+        assertEquals(
+            "This sentence is too long for automatic translation.",
+            coordinator.state.value.errorMessage,
+        )
+    }
+
+    /** A sentence translated before, in this book or another, costs nothing: only the others are sent. */
+    @Test fun aSentenceWithACachedTranslationIsNotSentAgain() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        settings().setParallelTextOnlyNewWords(false)
+        val first = coordinator()
+        first.open(item.id)
+        first.setMode(ParallelTextMode.UNDER)
+        first.pageVisible(Utf16Range(0, 8), document, item, "book")
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("Kot śpi.")), pages.pages)
+        first.close()
+
+        val other = TestEntries.item(title = "Other")
+        database.learningItems().upsert(other)
+        val document = book(listOf("Dom stoi.", "Kot śpi.", "Pies biega."))
+        val second = coordinator()
+        second.open(other.id)
+        second.setMode(ParallelTextMode.UNDER)
+        second.pageVisible(Utf16Range(0, document.text.length), document, other, "book")
+        advanceUntilIdle()
+        assertEquals(listOf(listOf("Kot śpi."), listOf("Dom stoi.", "Pies biega.")), pages.pages)
+        assertEquals(
+            listOf("перевод: Dom stoi.", "перевод: Kot śpi.", "перевод: Pies biega."),
+            second.state.value.translations.map { it.translation },
+        )
+        assertEquals(3, database.sentenceTranslations().count())
+    }
+
+    /** One sentence of the answer may be unusable; the others of the page are kept. */
+    @Test fun anEmptyTranslationFailsItsSentenceOnly() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        pages.result = { if (it == "Kot śpi.") " " else "перевод: $it" }
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(firstPage, document, item, "book")
+        advanceUntilIdle()
+        assertEquals(listOf("Pies biega."), coordinator.state.value.translations.map { it.text })
+        assertEquals(ContextAnalysisError.INVALID_OUTPUT.userMessage, coordinator.state.value.errorMessage)
+    }
+
+    // When the requests run out (`docs/PARALLEL_TEXT.md`)
+
+    @Test fun theUsedUpFreeRequestsStopTheQueueOfTheBook() = stops(ContextAnalysisError.TRIAL_EXHAUSTED)
+
+    @Test fun theUsedUpMonthStopsTheQueueOfTheBook() = stops(ContextAnalysisError.MONTHLY_LIMIT_REACHED)
+
+    @Test fun theUsedUpAttemptsOfTheDayStopTheQueueOfTheBook() = stops(ContextAnalysisError.DAILY_ATTEMPTS_REACHED)
+
+    private fun stops(error: ContextAnalysisError) = runTest {
+        pages.failure = ContextAnalysisException(error)
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        settings().setParallelTextPrefetch(true)
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(firstPage, document, item, "book", lookahead = listOf(secondPage))
+        advanceUntilIdle()
+        var state = coordinator.state.value
+        assertEquals("The page ahead is not asked for", 1, pages.pages.size)
+        assertEquals(error, state.limit)
+        assertNull("No failure to retry", state.errorMessage)
+        assertEquals(0, state.pendingCount)
+        assertFalse(coordinator.blocksManualTurn)
+        // Neither "Retry" nor the next page asks again.
+        coordinator.retry()
+        coordinator.pageVisible(secondPage, document, item, "book", newVisit = true)
+        advanceUntilIdle()
+        state = coordinator.state.value
+        assertEquals(1, pages.pages.size)
+        assertEquals(error, state.limit)
+        // Opening the book again is another try.
+        pages.failure = null
+        coordinator.close()
+        coordinator.open(item.id)
+        coordinator.pageVisible(secondPage, document, item, "book")
+        advanceUntilIdle()
+        assertEquals(listOf("Dom stoi."), pages.pages.last())
+        assertNull(coordinator.state.value.limit)
+        assertEquals(listOf("Dom stoi."), coordinator.state.value.translations.map { it.text })
+    }
+
+    @Test fun pagesAheadStopSilentlyAndTheNextPageSaysWhy() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        settings().setParallelTextPrefetch(true)
+        pages.failure = ContextAnalysisException(ContextAnalysisError.MONTHLY_LIMIT_REACHED)
+        pages.answeredFirst = 1
+        val coordinator = coordinator()
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(firstPage, document, item, "book", lookahead = listOf(secondPage))
+        advanceUntilIdle()
+        assertEquals(2, pages.pages.size)
+        assertEquals(2, coordinator.state.value.translations.size)
+        assertNull("The page on screen has its translations", coordinator.state.value.limit)
+        assertNull(coordinator.state.value.errorMessage)
+        coordinator.pageVisible(secondPage, document, item, "book", newVisit = true)
+        advanceUntilIdle()
+        assertEquals(ContextAnalysisError.MONTHLY_LIMIT_REACHED, coordinator.state.value.limit)
+        assertEquals("Nothing more was asked", 2, pages.pages.size)
+        // A page that is translated already shows no limit.
+        coordinator.pageVisible(firstPage, document, item, "book", newVisit = true)
+        advanceUntilIdle()
+        assertNull(coordinator.state.value.limit)
+    }
+
+    /** The coordinator works in the background scope here, whose tasks `runCurrent` runs and `advanceUntilIdle` does not. */
+    @Test fun aNewerAnswerWithRequestsLeftStartsTheQueueAgain() = runTest {
+        database.learningItems().upsert(item)
+        vocabulary.start()
+        val allowance = MutableStateFlow<PremiumSnapshot?>(answer(checkedAt = 100, remaining = 2))
+        pages.failure = ContextAnalysisException(ContextAnalysisError.TRIAL_EXHAUSTED)
+        val coordinator = coordinator(allowance)
+        coordinator.open(item.id)
+        coordinator.setMode(ParallelTextMode.UNDER)
+        coordinator.pageVisible(firstPage, document, item, "book")
+        runCurrent()
+        assertEquals(ContextAnalysisError.TRIAL_EXHAUSTED, coordinator.state.value.limit)
+        pages.failure = null
+        // The same answer read again (only the clock moved) and a newer one without requests change nothing.
+        allowance.value = answer(checkedAt = 100, remaining = 2).seenAt(150)
+        runCurrent()
+        allowance.value = answer(checkedAt = 200, remaining = 0)
+        runCurrent()
+        assertEquals(1, pages.pages.size)
+        assertEquals(ContextAnalysisError.TRIAL_EXHAUSTED, coordinator.state.value.limit)
+        // Premium was bought, or a new month began.
+        allowance.value = answer(checkedAt = 300, remaining = 5000)
+        runCurrent()
+        assertEquals(2, pages.pages.size)
+        assertNull(coordinator.state.value.limit)
+        assertEquals(listOf("Kot śpi.", "Pies biega."), coordinator.state.value.translations.map { it.text })
+    }
+
+    private companion object {
+        /** Thirty different words, so that every sentence is another one. */
+        val WORDS = listOf(
+            "pierwsze", "drugie", "trzecie", "czwarte", "piąte", "szóste", "siódme", "ósme", "dziewiąte", "dziesiąte",
+            "jedenaste", "dwunaste", "trzynaste", "czternaste", "piętnaste", "szesnaste", "siedemnaste", "osiemnaste",
+            "dziewiętnaste", "dwudzieste", "białe", "czarne", "zielone", "czerwone", "żółte", "niebieskie", "szare",
+            "brązowe", "różowe", "złote",
+        )
     }
 }

@@ -251,7 +251,8 @@
     <string name="contextual_translation_needs_a_signed_in_account">Для перевода с контекстом нужен вход в аккаунт.</string>
     <string name="contextual_translation_timed_out_try_again">Время ожидания перевода истекло. Повторите попытку.</string>
     <string name="contextual_translation_was_cancelled">Перевод с контекстом отменён.</string>
-    <string name="contextual_translation_with_notes_on_grammar_and_word_use">Перевод с учётом контекста и пояснениями по грамматике и словам. Первые 100 запросов бесплатны.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_439e8be0">Перевод с учётом контекста и пояснениями по грамматике и словам.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_a4080623">Перевод с учётом контекста и пояснениями по грамматике и словам. Первые 100 запросов бесплатны.</string>
     <string name="contextual_translations">Переводы с контекстом</string>
     <string name="contextual_translations_this_month">Переводы с контекстом в этом месяце</string>
     <string name="continue_">Продолжить</string>
@@ -321,6 +322,7 @@
         <item quantity="other">%1$d главы</item>
     </plurals>
     <string name="d_contextual_translations_explanations_and_questions_a_month">%1$d переводов с контекстом, объяснений и вопросов в месяц.</string>
+    <string name="d_contextual_translations_explanations_and_questions_for">%1$d переводов с контекстом, объяснений и вопросов за всё время.</string>
     <string name="d_d">%1$d дн</string>
     <string name="d_day_streak">Серия дней: %1$d</string>
     <string name="d_exams">Экзаменов: %1$d</string>
@@ -1042,6 +1044,7 @@
     <string name="the_file_is_damaged_download_the_book_again">Файл повреждён. Скачайте книгу ещё раз.</string>
     <string name="the_file_is_not_a_zip_archive">Файл не является ZIP-архивом.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Не удалось прочитать или сохранить файлы. Проверьте свободное место на устройстве и выберите файлы ещё раз.</string>
+    <string name="the_first_d_requests_are_free">Первые %1$d запросов бесплатны.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">После отметки текста прочитанным язык книги менять нельзя.</string>
     <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">Библиотека ещё занята. Гостевые данные не перенесены. Попробуйте ещё раз.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">Отмечены дни чтения, прослушивания или практики фраз.</string>
@@ -1188,6 +1191,7 @@
     <string name="turn_on_contextual_translation_ad5359ff">Включить перевод с учётом контекста?</string>
     <string name="tutorial_skipped">Обучение пропущено</string>
     <string name="two_columns">Две колонки</string>
+    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · с Premium синхронизируется до 20 часов аудио в месяц</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.</string>
     <string name="unchanged">Без изменений</string>

@@ -13,9 +13,12 @@ import com.rubleuskia.foreignlanguagelearner.cloud.CloudAlignmentState
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.presentsError
 
-/** The answer to the last step, or why the status did not load. */
+/**
+ * The answer to the last step, or why the status did not load. A full cloud storage comes with the way to free it:
+ * the books in the cloud ([onManageStorage]), after which the upload is repeated.
+ */
 @Composable
-internal fun AlignmentError(alignment: CloudAlignmentState, onRefresh: () -> Unit) {
+internal fun AlignmentError(alignment: CloudAlignmentState, onRefresh: () -> Unit, onManageStorage: () -> Unit) {
     val error = alignment.error ?: alignment.statusError ?: return
     Column(Modifier.presentsError(localizedMessage(alignment.error))) {
         Text(
@@ -23,6 +26,11 @@ internal fun AlignmentError(alignment: CloudAlignmentState, onRefresh: () -> Uni
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.testTag("alignment.error"),
         )
+        if (alignment.storageFull) {
+            TextButton(onClick = onManageStorage, modifier = Modifier.testTag("alignment.storage")) {
+                Text(stringResource(R.string.manage_cloud_storage))
+            }
+        }
         // A file or an upload is chosen again above; only the status is asked for here.
         if (alignment.error == null) {
             TextButton(

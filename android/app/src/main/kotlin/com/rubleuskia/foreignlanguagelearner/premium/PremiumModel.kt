@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblem
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblemException
@@ -38,6 +39,8 @@ data class PremiumState(
     val loadFailed: Boolean = false,
     /** The subscription Google Play manages for this Google account; Premium bought on an iPhone has none here. */
     val managedProduct: String? = null,
+    /** The synchronization hours and the cloud storage used; null until the backend said, and when it did not. */
+    val usage: CloudAlignmentUsage? = null,
 ) {
     val premium: Boolean get() = allowance?.premium == true
 
@@ -70,6 +73,20 @@ class PremiumModel(
         var loaded = false
         attempt { loaded = loadOffer() }
         _state.update { it.copy(loading = false, loadFailed = !loaded) }
+        loadUsage()
+    }
+
+    /**
+     * The hours and the storage used, again after a book was deleted from the cloud. The page is complete without
+     * them: no answer leaves the lines out and is no failure of the page.
+     */
+    suspend fun loadUsage() {
+        // An operator has no limits and no usage.
+        if (_state.value.allowance == null) return
+        quietly {
+            val usage = backend.usage()
+            _state.update { it.copy(usage = usage) }
+        }
     }
 
     /** Only what the account may do, for the row in Settings; without an answer the last one stays. */
