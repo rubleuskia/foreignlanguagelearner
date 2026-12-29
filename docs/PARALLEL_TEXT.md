@@ -29,6 +29,17 @@ Three options are device-wide reader preferences, like `reader.font-scale`:
 | Audio first | `reader.parallel-text.audio-first` | on | In a timed chapter a translation is drawn only once the narrator has reached its sentence: the high-water mark of the active cue's end during this visit of the document. Unreached sentences keep their reserved space and show "…". Without audio (full text, untimed chapter) everything is drawn. |
 | Translate ahead | `reader.parallel-text.prefetch` | off | Translates the sentences of the next 3 pages after the visible page, only on an unmetered network (Wi‑Fi). Prefetched work never blocks page turns, never shows an error strip, and never marks words as learnt; when the page becomes visible the cached translation is used and the usual learning applies. |
 
+**One request per page.** The sentences of a page that need a translation are sent together to
+[`POST /v1/page-translations`](#6-backend-route-post-v1page-translations): up to 24 sentences and 2000 UTF‑16 units a request, a longer
+page in several requests. The translations come back one per sentence, are cached per sentence as before and are drawn per sentence, so the
+modes, the dock and "Audio first" do not change. A sentence already translated (cached, or opened earlier by a tap) is not sent again. A tap on
+a single sentence outside the automatic translation still uses `POST /v1/context-analyses`.
+
+**When the requests run out.** A page request that answers `403 TRIAL_EXHAUSTED`, `429 MONTHLY_LIMIT_REACHED` or
+`429 DAILY_ATTEMPTS_REACHED` stops the queue of the book: no further page is sent until the reader opens the book again or the answer of
+`GET /v1/me` shows requests left. The page shows one line in place of the missing translations, with "Get Premium" for a used-up trial
+(while Premium is on sale) and a plain text for the month and the day. Prefetched pages stop silently.
+
 Learning semantics are unchanged: a sentence translated while it is visible marks its new words
 learnt (`ReadingVocabularyStore.learnTranslated`). Sentences without new words (option off) change no
 vocabulary.
@@ -116,6 +127,8 @@ More tomorrow.") and keep every other mapping.
 
 ## 5. Strings
 
+The texts of the page limits ("You have used your free requests." and the like) are the existing keys of the translation errors.
+
 English keys in `App/*.lproj/Localizable.strings` (regenerated into the Android app module by
 `tools/android-strings/convert_strings.py`); the Android `reader` module copies its labels by hand
 (`reader_*`).
@@ -150,3 +163,25 @@ English keys in `App/*.lproj/Localizable.strings` (regenerated into the Android 
 
 Existing keys reused: Send, Close, Retry, Listen, Pause, In Dictionary, Add to Dictionary, Sentence,
 Sentence translation, Explain, Text layout, New words.
+
+## 6. Backend route: `POST /v1/page-translations`
+
+Request kind `page`, admitted, stored and read like the other model requests (`Idempotency-Key`, `GET /v1/requests/...`, the same
+envelope). Body, every field required and no other field accepted:
+
+| Field | Rule |
+| --- | --- |
+| `schema_version` | `1` (`UNSUPPORTED_SCHEMA`). |
+| `sentences` | array of 1..24 strings, consecutive sentences of one page in reading order; each 1..1400 UTF‑16 units and not blank (`INVALID_TEXT`), together at most 2000 units (`INVALID_SENTENCES`, also for a wrong count or type). |
+| `source_language`, `target_language` | as for the other kinds: a supported source and `ru` (`INVALID_LANGUAGE`). |
+
+Result: `{"translations": ["…", …]}` with exactly one translation for each sentence, in the same order; the JSON schema given to the model
+fixes the count, and an answer with another count fails the request (`INVALID_OUTPUT`, the units are given back).
+
+**Cost.** One unit of the trial or the Premium month for every three sentences begun: 1..3 sentences cost 1, 4..6 cost 2, 24 cost 8
+(`library.limits.page_sentences_per_request` in `GET /v1/me`). The request is admitted only when all its units fit; otherwise the answer is
+`403 TRIAL_EXHAUSTED` or `429 MONTHLY_LIMIT_REACHED` and nothing is charged. A sentence sent alone through `/v1/context-analyses` costs a
+whole unit, which is why the reader sends pages.
+
+**Prompt** (server owned, `TranslationPrompts.Page`): translate each sentence completely and separately, using the others as context for
+names, pronouns and tense; never merge, split, reorder or skip. All input fields are untrusted data.

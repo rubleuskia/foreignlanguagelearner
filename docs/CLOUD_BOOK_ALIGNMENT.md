@@ -32,11 +32,25 @@ ranges, so a large book on a slow connection starts again after every break. Sta
 | Premium | `premiumAlignmentHours` (20) hours of audio per UTC month | `403 ALIGNMENT_HOURS_LIMIT` at create and at start once the month is used up; a job fails with the same code when its book is longer than the hours left |
 | Premium | one queued or running alignment at a time | `409 ALIGNMENT_IN_PROGRESS` |
 | Premium | `alignmentDailyLimit` (10) new requests per UTC day | `429 ALIGNMENT_DAILY_LIMIT` |
+| Premium | `premiumStorageGigabytes` (10) GB of own books in the cloud, uploads and results together | `403 STORAGE_LIMIT_REACHED` at create, before the upload |
 | every account | `downloadDailyGigabytes` (5) GB of results and catalog books per UTC day | `429 DOWNLOAD_LIMIT_REACHED` at `…/result` |
 
-The operator has no limits. An account without Premium is refused when the draft is created, before anything is uploaded. Aligning
-takes none of the free own-book places; the job returns the request's idempotency key as `personal_book_id`, and the app repeats it when
-it imports the result, which is free with Premium and takes a place without it.
+The operator has no limits. An account without Premium is refused when the draft is created, before anything is uploaded. The job
+returns the request's idempotency key as `personal_book_id`, the id of the book in the app.
+
+**Storage.** Files are never removed by age ([decision](../knowledgebase/decisions/2026-12-29-book-files-in-s3-have-no-expiry.md)), so the
+cloud storage of one person is limited instead ([decision](../knowledgebase/decisions/2026-12-29-own-books-in-the-cloud-are-limited-to-10-gb-a-person.md)).
+A job holds the declared size of its upload from the moment it is created and the size of its result once it has one (`stored_bytes` of the
+job); a job that failed or was never uploaded holds its upload until it is deleted. A new job is refused when the storage used plus its
+declared size is over the limit; the result is stored on top, so the storage may pass the limit by the last book's result.
+`DELETE /v1/book-alignments/{id}` removes the job and every version of its files and frees the storage; it works without Premium, is
+refused with `409 ALIGNMENT_IN_PROGRESS` while the job waits for a worker or is aligned, and may be repeated after a failure. The book
+stays on the devices that have it; it can no longer be downloaded to another one. Deleting frees storage only: the audio hours of the month
+and the place among the books of the day stay used (kept in the account table as `alignmentmonth:{yyyy-MM}:{trial key}` and
+`alignmentday:{UTC day}:{trial key}`, which expire after their period), and the same holds when the account is deleted and created again.
+`GET /v1/book-alignments/usage` answers `{audio_seconds: {limit, used}, jobs_today: {limit, used}, storage_bytes: {limit, used},
+hours_reset_at}` for the Premium page; without Premium the limits are those Premium gives, and the storage is what the cloud still holds.
+When an upload does not fit, the apps list the books in the cloud by size and offer to delete one.
 
 **Hours are strict.** Audio length is known only after the worker decodes the files, so a job is queued with the seconds left in the
 person's month (`audio_seconds_limit`), and the worker fails a longer book with `ALIGNMENT_HOURS_LIMIT` right after decoding, before
@@ -59,9 +73,11 @@ transferred bytes: an address works for 15 minutes.
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| POST | `/v1/book-alignments` | UUID Idempotency-Key, title/language/size_bytes/sha256; durable draft |
+| POST | `/v1/book-alignments` | UUID Idempotency-Key, title/language/size_bytes/sha256; durable draft; checks Premium, the day, the hours and the storage |
 | GET | `/v1/book-alignments` | Owner-scoped request page, optional cursor |
-| GET | `/v1/book-alignments/{id}` | Status, stage progress, attempts, timestamps, safe error code, queue place and estimate |
+| GET | `/v1/book-alignments/usage` | What the person has used of the hours, the books of the day and the storage |
+| GET | `/v1/book-alignments/{id}` | Status, stage progress, attempts, timestamps, safe error code, queue place and estimate, `stored_bytes` |
+| DELETE | `/v1/book-alignments/{id}` | Delete the job and every version of its files from the cloud; `{"deleted": true}` |
 | POST | `/v1/book-alignments/{id}/upload` | Renew signed ZIP PUT (15 minutes) |
 | POST | `/v1/book-alignments/{id}/complete` | Validate uploaded S3 version; never starts processing |
 | POST | `/v1/book-alignments/{id}/start` | Check Premium and the limits and idempotently queue a validated input |

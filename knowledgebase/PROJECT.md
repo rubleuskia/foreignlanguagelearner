@@ -90,11 +90,14 @@ at once (`/v1/feedback`, answered from Cloud Control).
 
 There is one account backend, the deployed operator stack: any signed-in account is a `user` with a free
 trial of 100 model requests per person for life on `gpt-6-luna` (`403 TRIAL_EXHAUSTED` when used up),
-3 catalog books and 3 own books per person for life (deleted books count), and the Cognito group `operator` adds
-library, exams, sync reports and alignment without book limits. A Premium entitlement lifts the book limits and
-gives 5000 model requests and 20 hours of aligning own audio a month. Every account may download 5 GB of books a day.
-When Premium ends, the catalog books that hold no free place stay on the device but do not open, also offline (7 days of grace past the
-stored end while the app cannot ask the backend); own books stay open.
+and the three catalog books that are free for everyone, a guest included; the Cognito group `operator` adds
+library, exams, sync reports and alignment without limits. A Premium entitlement gives the whole catalog, own books,
+5000 model requests and 20 hours of aligning own audio a month, and 10 GB of own books in the cloud, where files have no expiry and the
+person deletes what they no longer need. A page of parallel text is one request that costs a unit for every three sentences. Every
+account may download 5 GB of books a day. The numbers are settings of the backend and reach the apps in `GET /v1/me`
+(rules of 2026-12-29; the backend follows them, the apps still show the free places of the earlier plan until their changes land).
+When Premium ends, the catalog books other than the three free ones stay on the device but do not open, also offline (7 days of grace
+past the stored end while the app cannot ask the backend); own books stay open.
 Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
 paid; verification and notifications are in the operator Lambda. It is written and tested with stubs but not deployed and off until a store is configured: see [purchases](../docs/PURCHASES.md). The app has no personal OpenAI key; model requests go through the account
 backend. The earlier subscription backend (Translation, Billing, its stacks and paid alignment routes) was

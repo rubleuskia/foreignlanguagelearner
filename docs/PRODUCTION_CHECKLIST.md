@@ -225,15 +225,30 @@ See [purchases](PURCHASES.md).
   Connect. Why: without the agreement StoreKit returns no products; the program lowers the commission from 30% to 15%. Enrolment is by
   application, not automatic, and without it the yearly plan earns nothing from a subscriber who uses the whole quota
   ([economics](PREMIUM_ECONOMICS_2026-12.md)). Apply for the 15% tier of Google Play as well.
-- [ ] **Deploy `OperatorStack` before a build with the Premium lock reaches testers.** Why: both apps require
-  `library.free_catalog_books` in `GET /v1/me`; against an older backend the answer does not decode.
+- [ ] **Deploy `OperatorStack` and `OperatorAlignment` with the rules of 2026-12-29 together with the app builds that know them.** Why:
+  `GET /v1/me` no longer returns `library.catalog_books` and `personal_books` and returns `library.limits`, and
+  `POST /v1/library/personal-books` is gone. An app built before the change cannot read the answer and cannot add an own book; an app built
+  after it cannot read the answer of an older backend. Deploy the backend first, then give testers the new builds.
+- [ ] **After that deployment check the free plan and the limits on the live backend:** an account without Premium adds each of the three
+  free books and gets `403 PREMIUM_REQUIRED` for any other; `GET /v1/me` shows `library.limits` with the numbers of
+  [the table](PURCHASES.md#limits); a page of parallel text of 4..6 sentences takes 2 from `model_requests`; `GET /v1/book-alignments/usage`
+  answers; a book deleted from the cloud is gone from `GET /v1/book-alignments` and from the bucket (`books/user-…/{id}/` has no versions
+  left). Why: these rules are tested with DynamoDB Local and stand-ins only.
+- [ ] **Subscribe to the alarms `TrialUnitsAlarm` and `PremiumUnitsAlarm`** (the SNS topic of the operator stack, like the other alarms)
+  and, when one fires, raise `trialDailyLimit` or `premiumDailyLimit` in Cloud Control. Why: at 100% every user of that plan gets
+  `429 ADMISSION_UNAVAILABLE` until the next UTC day; 25,000 a day is sized for 150 subscribers.
+- [ ] **Review the limits in Cloud Control before the first sale** (`premiumRequests`, `premiumAlignmentHours`, `premiumStorageGigabytes`
+  and the others of [the table](PURCHASES.md#limits)). Why: they are the offer the stores' texts and the Premium page describe; changing
+  one later changes the offer for people who have already paid.
 - [ ] **Try the end of Premium on real devices with a Sandbox subscription:** add catalog books with Premium, let it expire, and check on
   iOS and Android that those books show a lock and do not open (also from the lock screen controls and after a restart in airplane
-  mode), that the three free books open, that "Keep this book for free" works while places are left, and that a renewal opens everything
+  mode), that the three free books open, and that a renewal opens everything
   without a download. Then stay offline for more than 7 days past the paid date (or move the device clock forward and back) and check that
   the app asks for a connection. Why: the lock is tested with stand-ins only, and it is what keeps a one-month subscriber from keeping the catalog.
-- [ ] **Decide the prices for the EU countries.** Why: store prices there include VAT (23% in Poland), so $5.99 on the shelf leaves $4.14
-  instead of $5.09, and the yearly plan $2.30 a month instead of $2.83.
+- [ ] **Set the prices for Poland by hand in both stores: zł 29,99 a month and zł 199,99 a year** (approved by the owner on 2026-12-29).
+  Leave the other countries on the stores' conversion of the US prices. Why: store prices in the EU include VAT (23% in Poland), so the
+  converted $5.99 would leave $4.14 instead of $5.09; with these prices Poland leaves $4.99 and $2.78 a month at 15% commission
+  ([economics](PREMIUM_ECONOMICS_2026-12.md)).
 - [ ] **Create the subscription group and both products** with the ids from `PremiumProduct`, the prices $5.99 a month and $39.99 a year
   (approved by the owner on 2026-12-24), no introductory offer (no free trial, decided 2026-12-26), localized
   names and a review screenshot. Leave Family Sharing off unless decided otherwise. Why: ids cannot be reused, enabling Family
@@ -371,9 +386,6 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   and decide on a spend limit (a limit pauses the project when reached). The plan does not raise service quotas by
   itself: the Fargate vCPU quota is requested separately (see the item on 4 alignment workers).
 
-- [ ] **Deploy the backend before an app build with book limits.** The app asks `POST /v1/library/personal-books` before
-  every own import and opens the catalog to ordinary accounts; against the backend without these routes no account can
-  import a book. Deploy `OperatorStack` and `OperatorAlignment` first. See [free books](OPERATOR_CLOUD.md#what-is-included).
 - [ ] **Size the API limits again before a wider audience.** Production allows 20 requests per second (burst 40) and 20 at once since
   `v0.0.1-backend.538` (2026-12-25), with alarms at 80% of each ([capacity](OPERATOR_CLOUD.md#capacity)). The numbers are an estimate for 100 daily
   users, not a measurement: compare them with the real traffic of the first users, then raise the limits or serve the catalog from a cache, and measure

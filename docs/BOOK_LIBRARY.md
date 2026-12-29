@@ -51,7 +51,8 @@ MP3 tags of every track, because one recording can mix licences. The API does no
 ## Free books without sign-in
 
 `GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download` have no JWT authorizer. They serve
-only the IDs in the operator Lambda's `FREE_LIBRARY_BOOKS` (CDK context `freeLibraryBooks`, comma-separated;
+only the IDs in `FREE_LIBRARY_BOOKS` (CDK context `freeLibraryBooks`, comma-separated, also settable in Cloud Control; the same list
+is the whole catalog of an account without Premium, see [purchases](PURCHASES.md#what-premium-changes);
 default `carroll-alicja-w-krainie-czarow`, `katarynka` and `robinson-crusoe`, see
 [the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md)), from the same catalog and with the same 15-minute presigned URLs. The
 apps use them when no operator is signed in (iOS on the free shelf of the Catalog tab, Android also in its Built-in library), so the first-run tutorial book downloads without an account.
