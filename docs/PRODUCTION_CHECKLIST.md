@@ -395,9 +395,15 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Recheck the alignment time estimate.** `BookEstimate` uses 7 s + 0.19 × audio length, measured on 8 vCPU with one
   book; the fixed part and the 5/90/5 split come from 2 vCPU, and the split between transcription and passages inside
   aligning is unmeasured. Compare `remaining_seconds` with real durations of the first production books and refit it.
+- [ ] **Deploy the change that removes the expiry of book files, and check the bucket after it.** The 30-day rule was removed from the
+  live artifacts bucket by hand on 2026-12-29; a deployment from a commit before this change puts it back, and the files older than
+  30 days are expired the next night (recoverable for 30 days from their old versions). After the deployment
+  `aws s3api get-bucket-lifecycle-configuration` for the bucket must show one rule, `AbortIncompleteMultipartUploads`. Details:
+  `knowledgebase/decisions/2026-12-29-book-files-in-s3-have-no-expiry.md`.
 - [ ] **Describe uploads of own files to users.** Audio and text now leave the device for ordinary accounts: cover it in the privacy
-  policy, the App Store privacy answers and the terms (the learner must have the right to the files). Artifacts expire after
-  30 days, job records do not; account deletion must remove both.
+  policy, the App Store privacy answers and the terms (the learner must have the right to the files). Neither the files nor the job records expire
+  (decision `knowledgebase/decisions/2026-12-29-book-files-in-s3-have-no-expiry.md`): say that they are kept until the account is
+  deleted, which removes both.
 - [ ] **Bring the Android alignment screen to the iOS one.** It respects the limits, but still has three steps and accepts audio ZIPs instead of several
   audio files, while iOS does everything with one button. Why: both apps should explain the main way of adding a book in the same way.
 - [ ] Catalog items deferred before release: measured large-book limits, entitlement policy, mobile

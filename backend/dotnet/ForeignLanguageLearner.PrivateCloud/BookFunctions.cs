@@ -145,16 +145,14 @@ internal static class BookFunctions
         return row;
     }
 
-    /// <summary>Signs the address of a finished book. <paramref name="admit"/> gets the archive's size once the archive is known to
-    /// exist, and refuses the download by throwing.</summary>
+    /// <summary>Signs the address of a finished book for 15 minutes. A result has no age limit: it is <c>RESULT_EXPIRED</c> only when
+    /// its file is gone. <paramref name="admit"/> gets the archive's size once the archive is known to exist, and refuses the download
+    /// by throwing.</summary>
     private static async Task<BookResultResponse> Result(string bucket, BookJob row, Func<long, Task> admit, CancellationToken cancellation)
     {
         if (!row.Status.IsSuccess()) throw new CloudException("RESULT_NOT_READY", 409);
         var artifact = row.Result ?? throw new InvalidDataException("Missing DynamoDB record field result");
         var catalogImport = row.Kind == BookJobKind.CatalogImport;
-        var now = Clock.GetUtcNow();
-        var remaining = catalogImport ? 900 : row.UpdatedAt + 30 * 86400 - now.ToUnixTimeSeconds();
-        if (remaining <= 0) throw new CloudException("RESULT_EXPIRED", 410);
         var resultBucket = catalogImport ? Required("BOOK_LIBRARY_BUCKET") : bucket;
         var key = artifact.Key ?? throw new InvalidDataException("Missing DynamoDB record field key");
         var version = artifact.VersionId ?? throw new InvalidDataException("Missing DynamoDB record field version_id");
@@ -164,7 +162,7 @@ internal static class BookFunctions
         await admit(stored.ContentLength);
         var url = await S3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
         {
-            BucketName = resultBucket, Key = key, VersionId = version, Expires = now.UtcDateTime.AddSeconds(Math.Min(remaining, 900)),
+            BucketName = resultBucket, Key = key, VersionId = version, Expires = Clock.GetUtcNow().UtcDateTime.AddSeconds(900),
         });
         return new BookResultResponse { Key = key, VersionId = version, Bytes = artifact.Bytes, Sha256 = artifact.Sha256, Url = url };
     }

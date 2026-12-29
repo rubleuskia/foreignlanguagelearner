@@ -1248,7 +1248,7 @@
     <string name="wrong">Źle</string>
     <string name="wrong_attempts">Błędne odpowiedzi</string>
     <string name="wrong_attempts_d">Błędne odpowiedzi: %1$d</string>
-    <string name="you_can_close_the_app_during_processing_reopen_this_screen">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane, dopóki nie usuniesz konta.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">Dodano już wszystkie darmowe książki z katalogu. Usunięcie książki nie zwalnia miejsca.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">Dodano już wszystkie darmowe własne książki. Usunięcie książki nie zwalnia miejsca.</string>
     <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">Osiągnięto dzisiejszy limit pobierania. Spróbuj jutro.</string>
@@ -1259,7 +1259,7 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Konto w usłudze, przez którą się logujesz, pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.</string>
     <string name="your_answer">twoja odpowiedź</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Twoje odpowiedzi i poziomy słów zostały zapisane. Możesz dokończyć tę rundę później.</string>
-    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam dostępne przez 30 dni i zostają całkowicie usunięte w ciągu około 60 dni lub przy usunięciu konta. Przesyłaj tylko pliki, do których masz prawo.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam przechowywane, dopóki nie usuniesz konta. Przesyłaj tylko pliki, do których masz prawo.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.</string>
     <string name="your_data">Twoje dane</string>
     <string name="your_first_phrase">Twoja pierwsza fraza</string>

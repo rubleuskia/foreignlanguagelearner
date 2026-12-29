@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-29 — [Book files in S3 have no expiry](decisions/2026-12-29-book-files-in-s3-have-no-expiry.md)
 - 2026-12-27 — [A broken book download is resumed, on iOS with the resume data of URLSession](decisions/2026-12-27-a-broken-book-download-is-resumed.md)
 - 2026-12-26 — [An automatic phrase clip is at most two minutes](decisions/2026-12-26-an-automatic-phrase-clip-is-at-most-two-minutes.md)
 - 2026-12-26 — [Premium has no free trial](decisions/2026-12-26-premium-has-no-free-trial.md)
