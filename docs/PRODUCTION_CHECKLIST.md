@@ -238,6 +238,10 @@ See [purchases](PURCHASES.md).
   [the table](PURCHASES.md#limits); a page of parallel text of 4..6 sentences takes 2 from `model_requests`; `GET /v1/book-alignments/usage`
   answers; a book deleted from the cloud is gone from `GET /v1/book-alignments` and from the bucket (`books/user-…/{id}/` has no versions
   left). Why: these rules are tested with DynamoDB Local and stand-ins only.
+- [ ] **Add the links to the Terms of Use and the Privacy Policy to the Premium page of the Android app** once the pages have addresses
+  (see "Publish the privacy policy, terms and support pages" above). Why: the page shows the terms of the plan before the purchase
+  buttons but no links, because the code base had no addresses on 2026-12-30; Google Play asks for the terms next to a subscription offer
+  ([purchases](PURCHASES.md#when-premium-ends)).
 - [ ] **Subscribe to the alarms `TrialUnitsAlarm` and `PremiumUnitsAlarm`** (the SNS topic of the operator stack, like the other alarms)
   and, when one fires, raise `trialDailyLimit` or `premiumDailyLimit` in Cloud Control. Why: at 100% every user of that plan gets
   `429 ADMISSION_UNAVAILABLE` until the next UTC day; 25,000 a day is sized for 150 subscribers.
