@@ -14,8 +14,9 @@ namespace ForeignLanguageLearner.PrivateCloud;
 /// (<c>id=day:{n}</c>), of trial users (<c>id=trialday:{n}</c>) and of Premium users (<c>id=premiumday:{n}</c>, all <c>admissions</c>,
 /// <c>delete_after</c>), lifetime trial counters (<c>id=trial:{trial key}</c>, <c>used</c>, never expiring so a new account of the same
 /// person gets no new trial), monthly Premium counters (<c>id=premiummonth:{yyyy-MM}:{trial key}</c>, <c>used</c>, <c>delete_after</c>), daily
-/// sentence question counters of each person (<c>id=askday:{n}:{trial key}</c>, <c>used</c>, <c>delete_after</c>) and the operator pin
-/// (<c>id=operator</c>). Free book places in the same table
+/// sentence question counters of each person (<c>id=askday:{n}:{trial key}</c>, <c>used</c>, <c>delete_after</c>), daily attempt
+/// counters of each person (<c>id=attemptday:{n}:{trial key}</c>, <c>used</c>, <c>delete_after</c>) and the operator pin
+/// (<c>id=operator</c>). The download and alignment counters in the same table
 /// belong to <see cref="BookAllowances"/>, Premium and purchases to <see cref="PremiumEntitlements"/>. Keys and attribute names never leave this class; a request record carries its counter ids opaquely.
 /// </summary>
 internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
@@ -37,10 +38,12 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
     public static string RequestId(string owner, string key) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{owner}:{key}")));
 
-    /// <summary>Records a running request and counts it against its daily limit, for a user without the operator role against the trial
-    /// or the Premium month and for a sentence question against the person's daily question quota, or returns the earlier request with the
-    /// same key. A full question quota is <c>QUESTION_LIMIT_REACHED</c> (429), a used-up trial <c>TRIAL_EXHAUSTED</c> (403), a used-up
-    /// Premium month <c>MONTHLY_LIMIT_REACHED</c> (429), a full daily limit <c>ADMISSION_UNAVAILABLE</c> (429).</summary>
+    /// <summary>Records a running request and counts its units against its daily limit, for a user without the operator role against the
+    /// trial or the Premium month and the person's attempts of the day, and for a sentence question against the person's daily question
+    /// quota, or returns the earlier request with the same key. A full question quota is <c>QUESTION_LIMIT_REACHED</c> (429), a used-up
+    /// trial <c>TRIAL_EXHAUSTED</c> (403), a used-up Premium month <c>MONTHLY_LIMIT_REACHED</c> (429), too many attempts today
+    /// <c>DAILY_ATTEMPTS_REACHED</c> (429), a full daily limit <c>ADMISSION_UNAVAILABLE</c> (429). A request of several units is admitted
+    /// only when all of them fit the trial or the month.</summary>
     public async Task<(OperatorRequest Record, bool Fresh)> Admit(string owner, string key, string fingerprint, long now, ModelAdmission admission,
         CancellationToken cancellation)
     {
@@ -50,7 +53,10 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
             Id = id, RequestId = id, Owner = owner, Fingerprint = fingerprint, State = OperatorRequestState.Running,
             CreatedAt = now, DeleteAfter = now + RecordLifetime, AllowanceCounter = admission.Allowance?.Counter,
             QuestionCounter = admission.Question is { } question ? $"askday:{now / 86400}:{question.Key}" : null,
+            Units = admission.Units == 1 ? null : admission.Units,
         };
+        // Checked here because a counter that does not exist yet passes the condition below whatever the size of the request.
+        if (admission.Allowance is { } whole && admission.Units > whole.Limit) throw Exhausted(whole);
         var day = admission.Allowance?.DayCounter ?? "day";
         List<TransactWriteItem> items =
         [
@@ -61,28 +67,39 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
             new() { Update = new Update
             {
                 TableName = table, Key = Key($"{day}:{now / 86400}"),
-                UpdateExpression = "SET delete_after = :ttl ADD admissions :one",
+                UpdateExpression = "SET delete_after = :ttl ADD admissions :units",
                 ConditionExpression = "attribute_not_exists(admissions) OR admissions < :limit",
-                ExpressionAttributeValues = new() { [":ttl"] = N(now + CounterLifetime), [":one"] = N(1), [":limit"] = N(admission.DailyLimit) },
+                ExpressionAttributeValues = new() { [":ttl"] = N(now + CounterLifetime), [":units"] = N(admission.Units), [":limit"] = N(admission.DailyLimit) },
             } },
         ];
         // The transaction index of each optional counter is kept so a cancelled transaction maps to the right error.
-        int? allowanceIndex = null, questionIndex = null;
+        int? allowanceIndex = null, questionIndex = null, attemptIndex = null;
         if (admission.Allowance is { } allowance)
         {
             allowanceIndex = items.Count;
             var update = new Update
             {
-                TableName = table, Key = Key(allowance.Counter), UpdateExpression = "ADD used :one",
-                ConditionExpression = "attribute_not_exists(used) OR used < :limit",
-                ExpressionAttributeValues = new() { [":one"] = N(1), [":limit"] = N(allowance.Limit) },
+                TableName = table, Key = Key(allowance.Counter), UpdateExpression = "ADD used :units",
+                ConditionExpression = "attribute_not_exists(used) OR used <= :room",
+                ExpressionAttributeValues = new() { [":units"] = N(admission.Units), [":room"] = N(allowance.Limit - admission.Units) },
             };
             if (allowance.ResetsAt is { } resets)
             {
-                update.UpdateExpression = "SET delete_after = :ttl ADD used :one";
+                update.UpdateExpression = "SET delete_after = :ttl ADD used :units";
                 update.ExpressionAttributeValues[":ttl"] = N(resets + CounterLifetime);
             }
             items.Add(new() { Update = update });
+        }
+        if (admission.Attempts is { } attempts)
+        {
+            // Never given back: it bounds what one person can spend on requests that fail, which return their units.
+            attemptIndex = items.Count;
+            items.Add(new() { Update = new Update
+            {
+                TableName = table, Key = Key($"attemptday:{now / 86400}:{attempts.Key}"), UpdateExpression = "SET delete_after = :ttl ADD used :one",
+                ConditionExpression = "attribute_not_exists(used) OR used < :limit",
+                ExpressionAttributeValues = new() { [":ttl"] = N(now + CounterLifetime), [":one"] = N(1), [":limit"] = N(attempts.Limit) },
+            } });
         }
         if (admission.Question is { } quota && record.QuestionCounter is { } counter)
         {
@@ -106,9 +123,9 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
             if (!Failed(0))
             {
                 // The allowance first: with both used up, "more questions tomorrow" would promise what the allowance refuses tomorrow too.
-                if (Failed(allowanceIndex))
-                    throw admission.Allowance?.ResetsAt is null ? new CloudException("TRIAL_EXHAUSTED", 403) : new CloudException("MONTHLY_LIMIT_REACHED", 429);
+                if (Failed(allowanceIndex)) throw Exhausted(admission.Allowance!);
                 if (Failed(questionIndex)) throw new CloudException("QUESTION_LIMIT_REACHED", 429);
+                if (Failed(attemptIndex)) throw new CloudException("DAILY_ATTEMPTS_REACHED", 429);
                 throw new CloudException("ADMISSION_UNAVAILABLE", 429);
             }
             var previous = await Get(id, cancellation) ?? throw new CloudException("ADMISSION_UNAVAILABLE", 429);
@@ -117,7 +134,10 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
         }
     }
 
-    /// <summary>Requests counted against a trial or a Premium month, including running ones; failed and unknown requests are given
+    private static CloudException Exhausted(ModelAllowance allowance) =>
+        allowance.ResetsAt is null ? new CloudException("TRIAL_EXHAUSTED", 403) : new CloudException("MONTHLY_LIMIT_REACHED", 429);
+
+    /// <summary>Units counted against a trial or a Premium month, including running requests; failed and unknown requests are given
     /// back.</summary>
     public async Task<ModelRequestStatus> Status(ModelAllowance allowance, CancellationToken cancellation)
     {
@@ -137,7 +157,7 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
     }
 
     /// <summary>Moves a running request to its final state with the model result (JSON text, <c>null</c> without one) and usage. A
-    /// request of a trial or a Premium month or a sentence question that did not succeed gives its unit back in the same transaction.</summary>
+    /// request of a trial or a Premium month or a sentence question that did not succeed gives its units back in the same transaction.</summary>
     public async Task<OperatorRequest> Finish(OperatorRequest record, OperatorRequestState state, CancellationToken cancellation,
         JsonElement? result = null, TokenUsage? tokens = null)
     {
@@ -156,16 +176,16 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
         List<TransactWriteItem> items = [new() { Update = update }];
         if (state != OperatorRequestState.Succeeded)
         {
-            if (record.AllowanceCounter is { } allowance) items.Add(Refund(allowance));
-            if (record.QuestionCounter is { } counter) items.Add(Refund(counter));
+            if (record.AllowanceCounter is { } allowance) items.Add(Refund(allowance, record.Units ?? 1));
+            if (record.QuestionCounter is { } counter) items.Add(Refund(counter, 1));
         }
         await Write(items, cancellation);
         return record with { State = state, ResultJson = json, TokenUsage = usage };
 
-        TransactWriteItem Refund(string id) => new() { Update = new Update
+        TransactWriteItem Refund(string id, int units) => new() { Update = new Update
         {
-            TableName = table, Key = Key(id), UpdateExpression = "ADD used :back", ConditionExpression = "used > :zero",
-            ExpressionAttributeValues = new() { [":back"] = N(-1), [":zero"] = N(0) },
+            TableName = table, Key = Key(id), UpdateExpression = "ADD used :back", ConditionExpression = "used >= :units",
+            ExpressionAttributeValues = new() { [":back"] = N(-units), [":units"] = N(units) },
         } };
     }
 
@@ -211,8 +231,15 @@ internal sealed class OperatorRepository(IAmazonDynamoDB client, string table)
 }
 
 /// <summary>How a model request is admitted: the daily limit of its role, for a user without the operator role the trial or the
-/// Premium month and, for a sentence question, the person's daily question quota.</summary>
-internal sealed record ModelAdmission(int DailyLimit, ModelAllowance? Allowance, QuestionAllowance? Question = null);
+/// Premium month and the person's attempts of the day and, for a sentence question, the person's daily question quota.
+/// <paramref name="Units"/> is what the request costs of the trial, the month and the daily limit: 1, or more for a page of sentences
+/// (<see cref="ForeignLanguageLearner.Cloud.TranslationText.Units"/>).</summary>
+internal sealed record ModelAdmission(int DailyLimit, ModelAllowance? Allowance, QuestionAllowance? Question = null, AttemptAllowance? Attempts = null,
+    int Units = 1);
+
+/// <summary><paramref name="Limit"/> model requests per UTC day for the person behind <paramref name="Key"/> (the trial key), counted
+/// when a request is admitted and never given back, so requests that fail cannot be repeated without end.</summary>
+internal sealed record AttemptAllowance(string Key, int Limit);
 
 /// <summary>Model requests one person may make: the free trial, for life, or a UTC calendar month of Premium. Premium requests leave
 /// the trial untouched. <paramref name="DayCounter"/> names the daily counter shared by everyone with the same kind of allowance.</summary>

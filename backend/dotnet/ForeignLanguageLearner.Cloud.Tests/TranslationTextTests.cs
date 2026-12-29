@@ -106,6 +106,53 @@ public sealed class TranslationTextTests
     }
 
     [Fact]
+    public void APageIsTranslatedSentenceBySentenceAndCostsAUnitForEveryThreeSentences()
+    {
+        static JsonElement Page(object sentences, int schema = 1, string source = "pl", string target = "ru") => JsonSerializer.SerializeToElement(new
+        {
+            schema_version = schema, sentences, source_language = source, target_language = target,
+        });
+        static string Code(JsonElement body) => Assert.Throws<CloudException>(() => TranslationText.ValidateInput("page", body)).Code;
+        static JsonElement Translations(params string[] values) => JsonSerializer.SerializeToElement(new { translations = values });
+
+        var input = Page(new[] { "Ala ma kota.", "Kot ma Alę.", "Pies śpi.", "Jest noc." });
+        TranslationText.ValidateInput("page", input);
+        var provider = TranslationText.ProviderBody("page", input, "gpt-6-luna", 2048, "none");
+        Assert.Equal((TranslationPrompts.Page, "page_translation"), (provider.Instructions, provider.Text.Format.Name));
+        // The schema fixes the number of translations, so the model cannot merge or drop a sentence.
+        Assert.Equal("""{"translations":{"type":"array","minItems":4,"maxItems":4,"items":{"type":"string"}}}""",
+            JsonSerializer.Serialize(provider.Text.Format.Schema.Properties));
+        Assert.Equal(4, JsonSerializer.Deserialize<PageInput>(provider.Input)!.Sentences.Count);
+
+        // One unit for every three sentences begun; every other kind costs one.
+        foreach (var (count, units) in new[] { (1, 1), (3, 1), (4, 2), (6, 2), (7, 3), (24, 8) })
+            Assert.Equal(units, TranslationText.Units("page", Page(Enumerable.Repeat("Zdanie.", count))));
+        Assert.Equal(1, TranslationText.Units("context", JsonSerializer.SerializeToElement(Request())));
+        Assert.Equal(1, TranslationText.Units("question", JsonSerializer.SerializeToElement(Question())));
+
+        Assert.Equal("INVALID_SENTENCES", Code(Page(Array.Empty<string>())));
+        Assert.Equal("INVALID_SENTENCES", Code(Page(Enumerable.Repeat("Zdanie.", TranslationText.PageSentenceLimit + 1))));
+        Assert.Equal("INVALID_SENTENCES", Code(Page("Zdanie.")));
+        TranslationText.ValidateInput("page", Page(Enumerable.Repeat(new string('a', 500), 4)));
+        Assert.Equal("INVALID_SENTENCES", Code(Page(Enumerable.Repeat(new string('a', 501), 4))));
+        Assert.Equal("INVALID_TEXT", Code(Page(new[] { "Zdanie.", " " })));
+        Assert.Equal("INVALID_TEXT", Code(Page(new object[] { "Zdanie.", 1 })));
+        Assert.Equal("INVALID_TEXT", Code(Page(new[] { new string('a', 1401) })));
+        Assert.Equal("INVALID_LANGUAGE", Code(Page(new[] { "Zdanie." }, target: "en")));
+        Assert.Equal("UNSUPPORTED_SCHEMA", Code(Page(new[] { "Zdanie." }, schema: 2)));
+        Assert.Equal("INVALID_REQUEST", Code(JsonSerializer.SerializeToElement(new
+        {
+            schema_version = 1, sentences = new[] { "Zdanie." }, source_language = "pl", target_language = "ru", model = "gpt-6.1-sol",
+        })));
+
+        TranslationText.ValidateOutput("page", Translations("У Али кот.", "У кота Аля.", "Собака спит.", "Ночь."), input);
+        foreach (var wrong in new[] { Translations("У Али кот.", "У кота Аля.", "Собака спит."), Translations("1", "2", "3", "4", "5"), Translations("1", "2", "3", "") })
+            Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("page", wrong, input));
+        Assert.Equal("INVALID_OUTPUT", Assert.Throws<CloudException>(() => TranslationText.ValidateOutput("page",
+            JsonSerializer.SerializeToElement(new { translations = new[] { "1", "2", "3", "4" }, note = "x" }), input)).Code);
+    }
+
+    [Fact]
     public void PhraseOnlySupportsLongContextAndExplicitlyOmitsWordExplanations()
     {
         var payload = Request();

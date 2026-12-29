@@ -76,21 +76,20 @@ internal sealed record OperatorProfile
     [JsonPropertyName("library"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LibraryAllowance? Library { get; init; }
 }
 
-/// <summary>What an account may still use. The book limits do not apply while <c>premium</c> is true.</summary>
+/// <summary>What an account may use: whether it has Premium, the catalog books free without it, the model requests left and the
+/// numbers of both plans.</summary>
 internal sealed record LibraryAllowance
 {
     [JsonPropertyName("premium")] public required bool Premium { get; init; }
     /// <summary>Unix seconds; absent without an active Premium.</summary>
     [JsonPropertyName("premium_expires_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PremiumExpiresAt { get; init; }
-    [JsonPropertyName("catalog_books")] public required AllowanceStatus CatalogBooks { get; init; }
     /// <summary>
-    /// The catalog books this person keeps without Premium: those that hold a free place and those free for everyone. The apps keep
-    /// this list with <c>premium_expires_at</c>: once Premium has ended, the other catalog books on the device are closed, also without
-    /// a connection.
+    /// The catalog books everyone may add and keep without Premium. The apps keep this list with <c>premium_expires_at</c>: once
+    /// Premium has ended, the other catalog books on the device are closed, also without a connection.
     /// </summary>
     [JsonPropertyName("free_catalog_books")] public required IReadOnlyList<string> FreeCatalogBooks { get; init; }
-    [JsonPropertyName("personal_books")] public required AllowanceStatus PersonalBooks { get; init; }
     [JsonPropertyName("model_requests")] public required ModelRequestStatus ModelRequests { get; init; }
+    [JsonPropertyName("limits")] public required PlanLimits Limits { get; init; }
     /// <summary>What the App Store may sell this person; absent while purchases are not configured.</summary>
     [JsonPropertyName("purchases"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PurchaseOffer? Purchases { get; init; }
     /// <summary>What Google Play may sell this person; absent while its purchases are not configured. Apart from <c>purchases</c>, because
@@ -132,26 +131,32 @@ internal sealed record AccountDeleted
     [JsonPropertyName("deleted")] public bool Deleted { get; init; } = true;
 }
 
-/// <summary>A free lifetime book limit: places in all, taken (books deleted since included) and left.</summary>
-internal sealed record AllowanceStatus(
-    [property: JsonPropertyName("limit")] int Limit,
-    [property: JsonPropertyName("used")] int Used,
-    [property: JsonPropertyName("remaining")] int Remaining);
-
-/// <summary><c>POST /v1/library/personal-books</c>: the client's UUID of the book being added; a retry repeats it.</summary>
-internal sealed record PersonalBookClaim
+/// <summary>
+/// The numbers of the free plan and of Premium, the same for every account. The apps show them on the Premium screen and in the
+/// texts about limits instead of numbers of their own.
+/// </summary>
+internal sealed record PlanLimits
 {
-    [JsonPropertyName("id"), JsonRequired] public required Guid Id { get; init; }
+    /// <summary>Model requests of an account without Premium, for life.</summary>
+    [JsonPropertyName("trial_requests")] public required int TrialRequests { get; init; }
+    /// <summary>Model requests per UTC month with Premium.</summary>
+    [JsonPropertyName("premium_requests")] public required int PremiumRequests { get; init; }
+    /// <summary>Sentence questions per person per UTC day, with and without Premium.</summary>
+    [JsonPropertyName("questions_per_day")] public required int QuestionsPerDay { get; init; }
+    /// <summary>Sentences of a page translation that cost one request.</summary>
+    [JsonPropertyName("page_sentences_per_request")] public required int PageSentencesPerRequest { get; init; }
+    /// <summary>Audio hours of own books aligned per UTC month with Premium.</summary>
+    [JsonPropertyName("alignment_hours")] public required int AlignmentHours { get; init; }
+    /// <summary>Own books sent for alignment per UTC day.</summary>
+    [JsonPropertyName("alignments_per_day")] public required int AlignmentsPerDay { get; init; }
+    /// <summary>Gigabytes (10^9 bytes) of own books one person keeps in the cloud.</summary>
+    [JsonPropertyName("storage_gigabytes")] public required int StorageGigabytes { get; init; }
+    /// <summary>Gigabytes (10^9 bytes) of books a person may download per UTC day.</summary>
+    [JsonPropertyName("download_gigabytes_per_day")] public required int DownloadGigabytesPerDay { get; init; }
 }
 
-internal sealed record PersonalBookAdmitted
-{
-    [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
-    [JsonPropertyName("id")] public required Guid Id { get; init; }
-}
-
-/// <summary>Model requests of the free trial or the current Premium month: the limit, those used (running ones included) and those
-/// left.</summary>
+/// <summary>Model requests of the free trial or the current Premium month, counted in units (a page translation costs several): the
+/// limit, those used (running ones included) and those left.</summary>
 internal sealed record ModelRequestStatus(
     [property: JsonPropertyName("limit")] int Limit,
     [property: JsonPropertyName("used")] int Used,
@@ -192,6 +197,15 @@ internal sealed record OperatorSubmission(
 
 /// <summary>The answer of the daily model check: whether every configured model is available to its key.</summary>
 internal sealed record ModelCheckResult([property: JsonPropertyName("passed")] bool Passed);
+
+/// <summary>A model request counted against a daily limit: <c>plan</c> is <c>trial</c>, <c>premium</c> or <c>operator</c>.</summary>
+internal sealed record ModelAdmittedLog
+{
+    [JsonPropertyName("event")] public string Event { get; init; } = "model_admitted";
+    [JsonPropertyName("request_id")] public required string RequestId { get; init; }
+    [JsonPropertyName("plan")] public required string Plan { get; init; }
+    [JsonPropertyName("units")] public required int Units { get; init; }
+}
 
 internal sealed record ModelCompletedLog
 {
@@ -298,6 +312,8 @@ internal sealed record OperatorRequest
     /// <summary>The daily question counter (<c>askday:{day}:{trial key}</c>) a sentence question is counted against; absent for other
     /// kinds.</summary>
     [JsonPropertyName("question_counter")] public string? QuestionCounter { get; init; }
+    /// <summary>What the request took from the allowance counter, given back if it does not succeed; absent for one unit.</summary>
+    [JsonPropertyName("units")] public int? Units { get; init; }
 }
 
 /// <summary>Provider token usage; an empty map when the provider reported none.</summary>

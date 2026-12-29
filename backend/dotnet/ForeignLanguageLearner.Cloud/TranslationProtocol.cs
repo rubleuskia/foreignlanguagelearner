@@ -32,6 +32,10 @@ public static class TranslationProtocol
         "question" => JsonSchemaNode.Strings("answer"),
         _ => throw new ArgumentException($"Unknown translation kind {kind}", nameof(kind)),
     };
+
+    /// <summary>The strict JSON schema of a <c>page</c> output: exactly one translation for each of the <paramref name="sentences"/>.</summary>
+    public static JsonSchemaNode PageSchema(int sentences) =>
+        JsonSchemaNode.Object(("translations", JsonSchemaNode.Array(JsonSchemaNode.String, minItems: sentences, maxItems: sentences)));
 }
 
 /// <summary>A node of a strict JSON schema for structured model output.</summary>

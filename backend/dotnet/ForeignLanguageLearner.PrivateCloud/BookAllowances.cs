@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json.Serialization;
 using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
 using ForeignLanguageLearner.Books;
@@ -8,31 +7,17 @@ using DynamoItem = System.Collections.Generic.Dictionary<string, Amazon.DynamoDB
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
-/// <summary>The two free lifetime book limits: books taken from the catalog and books the learner brings.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<BookShelf>))]
-internal enum BookShelf
-{
-    [JsonStringEnumMemberName("catalog")] Catalog,
-    [JsonStringEnumMemberName("personal")] Personal,
-}
+/// <summary>The catalog books free for everyone, and the bytes of book archives a person may be given to download per UTC day.</summary>
+internal sealed record BookLimits(IReadOnlySet<string> FreeBooks, long DailyDownloadBytes);
 
-/// <summary>Free places used by one person on one shelf, <c>id=books:{shelf}:{person key}</c>.</summary>
-internal sealed record BookSlots
-{
-    /// <summary>Every book that ever took a place. Deleting a book in the app does not remove it. Absent when no place is taken.</summary>
-    [JsonPropertyName("book_ids")] public IReadOnlyList<string>? BookIds { get; init; }
-}
-
-/// <summary>Free lifetime limits of both shelves, and the bytes of book archives a person may be given to download per UTC day.</summary>
-internal sealed record BookLimits(int Catalog, int Personal, long DailyDownloadBytes)
-{
-    public int Of(BookShelf shelf) => shelf == BookShelf.Catalog ? Catalog : Personal;
-}
+/// <summary>Alignments of one person whose job records are gone: jobs created this UTC day and audio seconds finished this UTC month.</summary>
+internal sealed record AlignmentCarry(int CreatedToday, long MonthSeconds);
 
 /// <summary>
-/// Free lifetime book places in the account table. Records are keyed by the person
-/// (<see cref="AccountAccess.TrialKey"/>), not the account, and have no TTL, so neither deleting a book nor recreating the account
-/// gives a place back. Books added with Premium take no free place. The daily download counter lives here too.
+/// What a person may do with books, in the account table. Without Premium only the free books of the catalog
+/// (<see cref="BookLimits.FreeBooks"/>) can be added; the rest of the catalog and own books need Premium. Records are keyed by the
+/// person (<see cref="AccountAccess.TrialKey"/>), not the account, so recreating the account changes nothing. The daily download
+/// counter and the alignments carried over from deleted jobs live here too.
 /// </summary>
 internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookLimits limits, TimeProvider clock)
 {
@@ -40,38 +25,15 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
 
     public async Task<bool> IsPremium(string person, CancellationToken cancellation) => await Premium.ActiveUntil(person, cancellation) is not null;
 
-    public async Task<AllowanceStatus> Status(string person, BookShelf shelf, CancellationToken cancellation)
+    /// <summary>The catalog books everyone keeps without Premium, in a stable order.</summary>
+    public IReadOnlyList<string> FreeBooks => [.. limits.FreeBooks.Order(StringComparer.Ordinal)];
+
+    /// <summary>A catalog book may be added and downloaded with Premium, or by anyone when it is one of the free books; otherwise it is
+    /// <c>PREMIUM_REQUIRED</c> (403).</summary>
+    public async Task RequireCatalogBook(string person, string book, CancellationToken cancellation)
     {
-        var used = (await Read<BookSlots>(SlotsId(person, shelf), cancellation))?.BookIds?.Count ?? 0;
-        return new AllowanceStatus(limits.Of(shelf), used, Math.Max(0, limits.Of(shelf) - used));
-    }
-
-    public async Task<bool> Holds(string person, BookShelf shelf, string book, CancellationToken cancellation) =>
-        (await Held(person, shelf, cancellation)).Contains(book, StringComparer.Ordinal);
-
-    /// <summary>The books that hold a free place, in a stable order. They stay the person's when Premium ends.</summary>
-    public async Task<IReadOnlyList<string>> Held(string person, BookShelf shelf, CancellationToken cancellation) =>
-        (await Read<BookSlots>(SlotsId(person, shelf), cancellation))?.BookIds?.Order(StringComparer.Ordinal).ToArray() ?? [];
-
-    /// <summary>Takes a free place for a book. A book that already holds one keeps it, so retries are free; Premium takes none.
-    /// Without a place left it is <c>CATALOG_BOOK_LIMIT</c> or <c>PERSONAL_BOOK_LIMIT</c> (403).</summary>
-    public async Task Claim(string person, BookShelf shelf, string book, CancellationToken cancellation)
-    {
-        if (await IsPremium(person, cancellation)) return;
-        try
-        {
-            await client.UpdateItemAsync(new UpdateItemRequest
-            {
-                TableName = table, Key = Key(SlotsId(person, shelf)), UpdateExpression = "ADD book_ids :books",
-                ConditionExpression = "attribute_not_exists(book_ids) OR size(book_ids) < :limit OR contains(book_ids, :book)",
-                ExpressionAttributeValues = new()
-                {
-                    [":books"] = new AttributeValue { SS = [book] }, [":book"] = S(book),
-                    [":limit"] = new AttributeValue { N = limits.Of(shelf).ToString(CultureInfo.InvariantCulture) },
-                },
-            }, cancellation);
-        }
-        catch (ConditionalCheckFailedException) { throw LimitReached(shelf); }
+        if (limits.FreeBooks.Contains(book) || await IsPremium(person, cancellation)) return;
+        throw new CloudException("PREMIUM_REQUIRED", 403);
     }
 
     /// <summary>
@@ -99,16 +61,62 @@ internal sealed class BookAllowances(IAmazonDynamoDB client, string table, BookL
         catch (ConditionalCheckFailedException) { throw new CloudException("DOWNLOAD_LIMIT_REACHED", 429); }
     }
 
-    public static CloudException LimitReached(BookShelf shelf) =>
-        new(shelf == BookShelf.Catalog ? "CATALOG_BOOK_LIMIT" : "PERSONAL_BOOK_LIMIT", 403);
-
-    private async Task<T?> Read<T>(string id, CancellationToken cancellation) where T : class
+    /// <summary>
+    /// Keeps what a job counts for after its record is deleted (the person removed the book from the cloud, or the account): a job
+    /// created today still counts against the jobs of the day, and audio aligned this month still counts against the Premium hours.
+    /// Without it deleting would give both back. Each job is added once, whatever the number of calls, so a deletion that failed
+    /// half-way can be repeated. The records, <c>id=alignmentday:{UTC day}:{person key}</c> (<c>created</c>) and
+    /// <c>id=alignmentmonth:{yyyy-MM}:{person key}</c> (<c>seconds</c>), both with the set <c>jobs</c>, expire two days after their period.
+    /// </summary>
+    public async Task CarryAlignment(string person, BookJob job, CancellationToken cancellation)
     {
-        var result = await client.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = Key(id) }, cancellation);
-        return result.Item is { Count: > 0 } item ? CloudDynamo.Item<T>(item, PrivateCloudJson.Storage) : null;
+        var now = clock.GetUtcNow();
+        var (day, month, next) = Periods(now);
+        if (job.CreatedAt >= day * 86400) await Add(DayId(day, person), "created", 1, (day + 3) * 86400);
+        if (job.CountedSeconds(month.ToUnixTimeSeconds()) is > 0 and var seconds)
+            await Add(MonthId(month, person), "seconds", seconds, next.ToUnixTimeSeconds() + 2 * 86400);
+
+        async Task Add(string id, string field, long amount, long expires)
+        {
+            try
+            {
+                await client.UpdateItemAsync(new UpdateItemRequest
+                {
+                    TableName = table, Key = Key(id), UpdateExpression = "SET delete_after = :ttl ADD #field :amount, jobs :job",
+                    ConditionExpression = "attribute_not_exists(jobs) OR NOT contains(jobs, :id)",
+                    ExpressionAttributeNames = new() { ["#field"] = field },
+                    ExpressionAttributeValues = new()
+                    {
+                        [":ttl"] = N(expires), [":amount"] = N(amount), [":job"] = new AttributeValue { SS = [job.JobId] }, [":id"] = S(job.JobId),
+                    },
+                }, cancellation);
+            }
+            catch (ConditionalCheckFailedException) { }
+        }
     }
 
-    private static string SlotsId(string person, BookShelf shelf) => $"books:{PrivateCloudJson.Name(shelf)}:{person}";
+    /// <summary>What <see cref="CarryAlignment"/> has kept for this UTC day and month.</summary>
+    public async Task<AlignmentCarry> AlignmentCarry(string person, CancellationToken cancellation)
+    {
+        var (day, month, _) = Periods(clock.GetUtcNow());
+        return new AlignmentCarry((int)await Number(DayId(day, person), "created"), await Number(MonthId(month, person), "seconds"));
+
+        async Task<long> Number(string id, string field)
+        {
+            var result = await client.GetItemAsync(new GetItemRequest { TableName = table, ConsistentRead = true, Key = Key(id) }, cancellation);
+            return result.Item is { } item && item.TryGetValue(field, out var value) &&
+                long.TryParse(value.N, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? Math.Max(0, number) : 0;
+        }
+    }
+
+    private static (long Day, DateTimeOffset Month, DateTimeOffset Next) Periods(DateTimeOffset now)
+    {
+        var month = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        return (now.ToUnixTimeSeconds() / 86400, month, month.AddMonths(1));
+    }
+
+    private static string DayId(long day, string person) => $"alignmentday:{day}:{person}";
+    private static string MonthId(DateTimeOffset month, string person) => $"alignmentmonth:{month.ToString("yyyy-MM", CultureInfo.InvariantCulture)}:{person}";
     private static DynamoItem Key(string id) => new() { ["id"] = S(id) };
     private static AttributeValue S(string value) => new() { S = value };
     private static AttributeValue N(long value) => new() { N = value.ToString(CultureInfo.InvariantCulture) };
@@ -119,14 +127,7 @@ internal sealed class CatalogBookAccess(AccountAccess account, BookAllowances al
 {
     public bool IsOperator => account.IsOperator;
 
-    public Task Claim(string book, CancellationToken cancellation) =>
-        account.IsOperator ? Task.CompletedTask : allowances.Claim(account.TrialKey, BookShelf.Catalog, book, cancellation);
-
-    /// <summary>A finished import is downloadable by the operator, with Premium, or when the book holds a free place.</summary>
-    public async Task RequireDownload(string book, CancellationToken cancellation)
-    {
-        if (account.IsOperator || await allowances.IsPremium(account.TrialKey, cancellation) ||
-            await allowances.Holds(account.TrialKey, BookShelf.Catalog, book, cancellation)) return;
-        throw BookAllowances.LimitReached(BookShelf.Catalog);
-    }
+    /// <summary>A catalog book is added and its finished import downloaded by the operator, with Premium, or when it is a free book.</summary>
+    public Task Require(string book, CancellationToken cancellation) =>
+        account.IsOperator ? Task.CompletedTask : allowances.RequireCatalogBook(account.TrialKey, book, cancellation);
 }

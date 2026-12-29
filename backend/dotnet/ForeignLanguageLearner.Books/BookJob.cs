@@ -112,10 +112,23 @@ internal sealed record BookJob
     [JsonIgnore] public BookJobKind EffectiveKind => Kind ?? BookJobKind.Upload;
     /// <summary>Whether the measured audio is longer than the Premium hours the job was queued with.</summary>
     [JsonIgnore] public bool OverAudioLimit => AudioSecondsLimit is { } left && AudioSeconds > left;
+
+    /// <summary>The audio seconds the job uses of the Premium hours of the UTC month that starts at <paramref name="month"/>: those of
+    /// a finished alignment queued in that month. Failed jobs use none.</summary>
+    public long CountedSeconds(long month) =>
+        Status.IsSuccess() && History.FirstOrDefault(entry => entry.Status == BookJobStatus.Queued)?.At >= month ? AudioSeconds ?? 0 : 0;
+
+    /// <summary>
+    /// The bytes the job holds of the person's cloud storage: the upload and the result. An upload counts from its declaration, before
+    /// the file arrives, so several declarations cannot pass the limit together, and it counts until the job is deleted: the file of a
+    /// job that failed or was never completed is still in storage.
+    /// </summary>
+    [JsonIgnore] public long StoredBytes => (SizeBytes ?? 0) + (Result?.Bytes ?? 0);
 }
 
-/// <summary>One person's alignments: created this UTC day, audio seconds finished this UTC month, and whether one is running.</summary>
-internal sealed record AlignmentUsage(int CreatedToday, long MonthSeconds, bool Running);
+/// <summary>One person's alignments: created this UTC day, audio seconds finished this UTC month, whether one is running, and the
+/// bytes of the uploads and results in storage.</summary>
+internal sealed record AlignmentUsage(int CreatedToday, long MonthSeconds, bool Running, long StoredBytes);
 
 internal sealed record BookJobEvent(
     [property: JsonPropertyName("status")] BookJobStatus Status,
