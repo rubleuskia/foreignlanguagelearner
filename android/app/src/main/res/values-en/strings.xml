@@ -103,7 +103,7 @@
     <string name="audio_first">Audio first</string>
     <string name="audio_fragment">Audio fragment</string>
     <string name="audio_has_invalid_duration">Audio has invalid duration: %1$s</string>
-    <string name="audio_mp3_m4a_or_wav_one_or_several_files_in_order_of_their">Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month.</string>
+    <string name="audio_mp3_m4a_or_wav_one_or_several_files_in_order_of_their">Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text.</string>
     <string name="audio_must_be_between_1_byte_and_2_gb">Audio must be between 1 byte and 2 GB.</string>
     <string name="audio_only">Audio only</string>
     <string name="audio_or_video_with_srt_vtt_subtitles">Audio or video with SRT / VTT subtitles</string>
@@ -251,8 +251,7 @@
     <string name="contextual_translation_needs_a_signed_in_account">Contextual translation needs a signed-in account.</string>
     <string name="contextual_translation_timed_out_try_again">Contextual translation timed out. Try again.</string>
     <string name="contextual_translation_was_cancelled">Contextual translation was cancelled.</string>
-    <string name="contextual_translation_with_notes_on_grammar_and_word_use_439e8be0">Contextual translation with notes on grammar and word use.</string>
-    <string name="contextual_translation_with_notes_on_grammar_and_word_use_a4080623">Contextual translation with notes on grammar and word use. The first 100 requests are free.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use">Contextual translation with notes on grammar and word use.</string>
     <string name="contextual_translations">Contextual translations</string>
     <string name="contextual_translations_this_month">Contextual translations this month</string>
     <string name="continue_">Continue</string>
@@ -603,14 +602,12 @@
     <string name="moved_on_d">Moved on · %1$d</string>
     <string name="mp3_m4a_or_wav_tracks_in_a_zip_you_can_add_a_separate_txt">MP3, M4A or WAV tracks in a ZIP. You can add a separate TXT now or later.</string>
     <string name="multiple_copies_keep_one_matching_copy">%1$s: multiple copies; keep one matching copy</string>
-    <string name="n_100_contextual_translations_explanations_and_questions_for">100 contextual translations, explanations and questions, for all time.</string>
     <string name="n_1_choose_files">1. Choose files</string>
     <string name="n_1_your_account">1. Your account</string>
     <string name="n_2_apple_language_pack">2. Apple language pack</string>
     <string name="n_2_upload_artifacts">2. Upload artifacts</string>
     <string name="n_3_generate_alignment">3. Generate alignment</string>
     <string name="n_3_your_own_translation">3. Your own translation</string>
-    <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 contextual translations, explanations and questions a month.</string>
     <string name="n_5_more_phrases">5 more phrases</string>
     <string name="needs_premium">Needs Premium</string>
     <string name="new__6403f2b7">New</string>
@@ -673,7 +670,6 @@
     <string name="nothing_to_repeat_now_next_phrase_in">Nothing to repeat now. Next phrase in %1$s.</string>
     <string name="novels">Novels</string>
     <string name="now_tap_a_word">Now tap a word</string>
-    <string name="of_these_up_to_30_questions_about_sentences_a_day">Of these, up to 30 questions about sentences a day.</string>
     <string name="off">Off</string>
     <string name="ok">OK</string>
     <string name="on_device_apple_translation">On device · Apple Translation</string>
@@ -782,7 +778,7 @@
     <string name="progress_has_not_been_saved_your_phrase_levels_are_unchanged">Progress has not been saved. Your phrase levels are unchanged.</string>
     <string name="pull_down_to_refresh">Pull down to refresh</string>
     <string name="purchases_are_not_allowed_on_this_device_check_the">Purchases are not allowed on this device. Check the restrictions in Screen Time.</string>
-    <string name="questions_about_grammar_words_and_meaning_are_answered_for">Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free.</string>
+    <string name="questions_about_grammar_words_and_meaning_are_answered_for">Questions about grammar, words and meaning are answered for signed-in learners.</string>
     <string name="quick_guide">Quick guide</string>
     <string name="quick_start">Quick start</string>
     <string name="raw_zip_must_contain_1_100_supported_audio_files">Raw ZIP must contain 1–100 supported audio files.</string>
@@ -1085,7 +1081,6 @@
     <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">The video needs an internet connection. The subtitles can be read without it.</string>
     <string name="the_whole_catalog">The whole catalog</string>
     <string name="the_whole_catalog_and_your_own_books">The whole catalog and your own books</string>
-    <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_d_hours_of">The whole catalog, any number of own books and %1$d hours of audio synchronization a month.</string>
     <string name="there_is_no_quick_translation_for_this_explain_translates">There is no quick translation for this. Explain translates it with its context.</string>
     <string name="thinking">Thinking…</string>
@@ -1186,7 +1181,6 @@
     <string name="tutorial_skipped">Tutorial skipped</string>
     <string name="two_columns">Two columns</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip">TXT or EPUB · MP3, M4A, WAV or audio ZIP</string>
-    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes">TXT or EPUB · MP3, M4A, WAV or audio ZIP · Premium synchronizes up to 20 hours of audio a month</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Type the translation yourself on the phrase page. The phrase then joins practice at once.</string>
     <string name="unchanged">Unchanged</string>
     <string name="under_the_sentence">Under the sentence</string>
@@ -1259,8 +1253,8 @@
     <string name="wrong">Wrong</string>
     <string name="wrong_attempts">Wrong attempts</string>
     <string name="wrong_attempts_d">Wrong attempts: %1$d</string>
-    <string name="you_can_close_the_app_during_processing_reopen_this_screen_3ee09b9b">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
-    <string name="you_can_close_the_app_during_processing_reopen_this_screen_8d7d44c2">You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete your account.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete your account.</string>
+    <string name="you_have_no_books_in_the_cloud">You have no books in the cloud.</string>
     <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">You have reached today\'s download limit. Try again tomorrow.</string>
     <string name="you_have_used_all_contextual_translations_for_this_month">You have used all contextual translations for this month. New ones start on the 1st.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
@@ -1269,8 +1263,7 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free requests do not renew.</string>
     <string name="your_answer">your answer</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Your answers and word levels are saved. You can continue this round later.</string>
-    <string name="your_audio_and_text_are_sent_to_our_server_to_be_0c6de5ff">Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.</string>
-    <string name="your_audio_and_text_are_sent_to_our_server_to_be_76520de3">Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.</string>
     <string name="your_books_in_the_cloud_of">Your books in the cloud: %1$s of %2$s</string>
     <string name="your_cloud_storage_is_full_delete_a_book_from_the_cloud_to">Your cloud storage is full. Delete a book from the cloud to upload a new one.</string>

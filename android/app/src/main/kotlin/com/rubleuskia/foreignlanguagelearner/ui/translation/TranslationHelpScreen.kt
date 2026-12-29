@@ -97,7 +97,7 @@ fun TranslationHelpContent(
         Secondary(stringResource(R.string.phrases_need_a_russian_translation_before_practice_there))
         SectionTitle(stringResource(R.string.n_1_your_account))
         Text(
-            stringResource(R.string.contextual_translation_with_notes_on_grammar_and_word_use_439e8be0),
+            stringResource(R.string.contextual_translation_with_notes_on_grammar_and_word_use),
             style = MaterialTheme.typography.bodyMedium,
         )
         // The number of free requests is the server's; unknown (a guest, never online), the line is left out.
