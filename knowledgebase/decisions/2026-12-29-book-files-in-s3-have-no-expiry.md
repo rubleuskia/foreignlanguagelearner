@@ -23,7 +23,8 @@ day, ahead of the deployment, because the restored files were older than 30 days
 
 The alternative was the rule as it was, or a shorter one for old versions, to keep the cost of storage bounded. It was rejected
 because the loss is silent and cannot be undone after 60 days. The cost is now unbounded per subscriber ($0.023 per GB a month in
-eu-north-1), so a storage limit per person follows as a separate change; until it ships, the bound is the 20 audio hours a month.
+eu-north-1), so a storage limit per person follows as a separate change
+([decision](2026-12-29-own-books-in-the-cloud-are-limited-to-10-gb-a-person.md)).
 
 The library bucket (`fll-book-library-…`, the prepared catalog) and the exam package bucket never had an expiry. The temporary
 bucket of the retired alignment pilot keeps its three days.

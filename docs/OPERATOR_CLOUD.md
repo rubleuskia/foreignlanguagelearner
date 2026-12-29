@@ -45,23 +45,34 @@ month answers `429 MONTHLY_LIMIT_REACHED`. When Premium ends, what is left of th
 have their own ceiling, `premiumDailyLimit` (default 25,000, enough for 150 people who use their month evenly) per UTC day, so free users cannot use it up. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
-**Free books and Premium.** A `user` may add `freeCatalogBooks` catalog books and `freePersonalBooks` own books
-(CDK context, default 3 and 3; Lambda env `FREE_CATALOG_BOOKS`, `FREE_PERSONAL_BOOKS`) for life. A place is taken by
-`POST /v1/catalog/books/{id}/import` and by `POST /v1/library/personal-books` (`{"id": "<client UUID>"}`, repeated
-unchanged on a retry). The account table keeps the book ids that took a place in `books:{catalog|personal}:{trial key}`,
-without a TTL: the same id never costs twice, and deleting a book in the app or recreating the account gives nothing back.
-A catalog book takes a place only when its result is ready; otherwise the answer is `409 BOOK_NOT_PREPARED`. Without a place the answer is `403 CATALOG_BOOK_LIMIT` or
-`403 PERSONAL_BOOK_LIMIT`. An active Premium entitlement (`entitlement:{trial key}`) lifts both
-limits and takes no places. `GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, free_catalog_books, personal_books, model_requests, purchases, google_purchases}`
-(`free_catalog_books` lists the catalog ids the person keeps [when Premium ends](PURCHASES.md#when-premium-ends): those that hold a free place and the books free for everyone),
-absent for operators; `purchases` is absent until the App Store is configured, `google_purchases` until Google Play is. Purchases write the entitlement through
-`POST /v1/purchases/apple` and `/google`, and the public `/apple/notifications` and `/google/notifications` under the same path: see [purchases](PURCHASES.md). A `user` cannot refresh the catalog,
-start cloud alignment of catalog books, see unprepared ones or other people's jobs. For books imported on the device the own-book limit is
-enforced by the app asking first, since they never reach the server; the catalog limit and the limits on
-[aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits), which needs Premium, are enforced by the server (CDK context `premiumAlignmentHours`, default 20, and
-`alignmentDailyLimit`, default 10; Lambda env `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`). Every account, with Premium too, may be given
-`downloadDailyGigabytes` (CDK context, default 5, 1..1000; Lambda env `DOWNLOAD_DAILY_GIGABYTES`) of book archives per UTC day; then the answer is
-`429 DOWNLOAD_LIMIT_REACHED`. The numbers behind these defaults are in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
+**Free books and Premium.** A `user` without Premium may add only the catalog books in `freeLibraryBooks` (CDK context,
+default `carroll-alicja-w-krainie-czarow`, `katarynka`, `robinson-crusoe`; Lambda env `FREE_LIBRARY_BOOKS` of both the operator and the
+book Lambda), the same books a guest downloads without signing in. `POST /v1/catalog/books/{id}/import` and the download of its result answer
+`403 PREMIUM_REQUIRED` for every other book; a book whose result is not ready answers `409 BOOK_NOT_PREPARED` first. An active Premium
+entitlement (`entitlement:{trial key}`) opens the whole catalog and [aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits). The backend keeps no
+list of the books a person has: there are no free places to count (they existed until 2026-12-29, with `POST /v1/library/personal-books`).
+`GET /v1/me` returns `library: {premium, premium_expires_at, free_catalog_books, model_requests, limits, purchases, google_purchases}`,
+absent for operators: `free_catalog_books` lists the catalog ids everyone keeps [when Premium ends](PURCHASES.md#when-premium-ends), `limits`
+the numbers of both plans ([limits](PURCHASES.md#limits)), `purchases` is absent until the App Store is configured, `google_purchases` until
+Google Play is. Purchases write the entitlement through `POST /v1/purchases/apple` and `/google`, and the public `/apple/notifications` and
+`/google/notifications` under the same path: see [purchases](PURCHASES.md). A `user` cannot refresh the catalog, start cloud alignment of
+catalog books, see unprepared ones or other people's jobs. Own books imported on the device never reach the server, so that they need
+Premium is checked by the apps; the catalog and the limits on aligning own files are enforced by the server (CDK context
+`premiumAlignmentHours`, default 20, `alignmentDailyLimit`, default 10, and `premiumStorageGigabytes`, default 10; Lambda env
+`PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`, `PREMIUM_STORAGE_GIGABYTES`). Every account, with Premium too, may be given
+`downloadDailyGigabytes` (CDK context, default 5, 1..1000; Lambda env `DOWNLOAD_DAILY_GIGABYTES`) of book archives per UTC day; then the
+answer is `429 DOWNLOAD_LIMIT_REACHED`. The numbers behind these defaults are in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
+
+**Units and attempts.** A model request costs one unit of the trial, of the Premium month and of the daily limit of all users together; a
+[page translation](PARALLEL_TEXT.md#6-backend-route-post-v1page-translations) costs one unit for every three sentences begun and is admitted
+only when all of them fit. Units of a request that fails or has an unknown outcome are given back, so each person also has a number of
+requests a UTC day that is never given back: `trialDailyAttempts` (default 150) without Premium and `premiumDailyAttempts` (default 600)
+with it (Lambda env `TRIAL_DAILY_ATTEMPTS`, `PREMIUM_DAILY_ATTEMPTS`; counter `attemptday:{UTC day}:{trial key}`, 48 h TTL). The answer
+is `429 DAILY_ATTEMPTS_REACHED`; a used-up trial or month answers first, and a repeated request with the same idempotency key is not
+a new attempt. Operators have no such cap. Every admitted request logs `{"event": "model_admitted", "plan": "trial|premium|operator",
+"units": n}`; the sums per plan over a day feed the alarms `TrialUnitsAlarm` and `PremiumUnitsAlarm`, which fire at 80% of
+`trialDailyLimit` and `premiumDailyLimit`, before everyone gets `429 ADMISSION_UNAVAILABLE`. The alarm counts the last 24 hours, the limit a
+UTC day, so the alarm can come a little early.
 
 <a id="feedback"></a>
 **Feedback.** `POST /v1/feedback` takes `{schema_version: 1, feedback_id: "<client UUID>", text, client: {app_version, os, device, locale}}`
@@ -91,9 +102,9 @@ back in the same transaction as the trial refund. The envelope of a question req
 
 The model path has no SQS: it makes one OpenAI Responses API POST per key using `gpt-6.1-terra` for operators and `trialModel` for users,
 `reasoning.effort: none`, `store: false`, strict JSON Schema and a 2048-token output cap. The server
-chooses the model and owns the prompts (`TranslationPrompts`): translation, word explanation, listening and
-sentence question bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`,
-`/v1/sentence-questions`) carry no `model` or `reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
+chooses the model and owns the prompts (`TranslationPrompts`): translation, word explanation, listening,
+sentence question and page translation bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`,
+`/v1/sentence-questions`, `/v1/page-translations`) carry no `model` or `reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
 The server also validates the returned JSON against the existing contract. A configurable 18-second HTTP
 timeout fits within the 28-second Lambda/30-second integration. A timeout or 5xx is an unknown outcome and is never retried; a known provider
 rejection or invalid output fails the operation.

@@ -24,8 +24,27 @@ internal sealed class ControlConfig
     [
         "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "questionDailyLimit", "operatorAlignment",
         "workerRepositoryName", "workerImageDigest", "openaiSecretArn", "bookWorkerLimit",
+        // The limits of the free plan and of Premium (docs/PURCHASES.md, "Limits"): changed here, deployed without a new app version.
+        "trialRequests", "trialDailyLimit", "trialDailyAttempts", "premiumRequests", "premiumDailyLimit", "premiumDailyAttempts",
+        "premiumAlignmentHours", "alignmentDailyLimit", "premiumStorageGigabytes", "downloadDailyGigabytes", "freeLibraryBooks",
         "appleSignInSecretArn", "appleSignInServicesId", "appleSignInTeamId", "appleSignInKeyId",
         "appleApiSecretArn", "appleEnvironments", "appleAppId", "googlePlaySecretArn", "googlePlayPushAccount",
+    ];
+
+    /// <summary>The numeric limits of the plans with the ranges the stack accepts (OperatorStack), so a wrong number is refused here,
+    /// before a deployment is prepared.</summary>
+    private static readonly (string Name, int Maximum, string Label)[] PlanLimits =
+    [
+        ("trialRequests", 10_000, "Запросов к модели без Premium, за всё время"),
+        ("trialDailyLimit", 100_000, "Запросов всех пользователей без Premium в сутки"),
+        ("trialDailyAttempts", 100_000, "Попыток запроса на человека без Premium в сутки"),
+        ("premiumRequests", 100_000, "Запросов к модели в месяц с Premium"),
+        ("premiumDailyLimit", 100_000, "Запросов всех подписчиков Premium в сутки"),
+        ("premiumDailyAttempts", 100_000, "Попыток запроса на подписчика Premium в сутки"),
+        ("premiumAlignmentHours", 1000, "Часов аудио своих книг в месяц с Premium"),
+        ("alignmentDailyLimit", 1000, "Своих книг на синхронизацию в сутки"),
+        ("premiumStorageGigabytes", 1000, "Гигабайт своих книг в облаке на человека"),
+        ("downloadDailyGigabytes", 1000, "Гигабайт скачивания книг в сутки на человека"),
     ];
 
     private readonly ControlSettings settings;
@@ -67,6 +86,12 @@ internal sealed class ControlConfig
         if (context.TryGetValue("questionDailyLimit", out var questions) &&
             (!Regex.IsMatch(questions, @"\A[1-9][0-9]{0,3}\z") || int.Parse(questions, CultureInfo.InvariantCulture) > 1000))
             throw new ControlError("Дневной предел вопросов о предложении на человека: от 1 до 1000.");
+        foreach (var (name, maximum, label) in PlanLimits)
+            if (context.TryGetValue(name, out var limit) &&
+                (!Regex.IsMatch(limit, @"\A[1-9][0-9]{0,5}\z") || int.Parse(limit, CultureInfo.InvariantCulture) > maximum))
+                throw new ControlError($"{label} ({name}): от 1 до {maximum}.");
+        if (context.TryGetValue("freeLibraryBooks", out var free) && !Regex.IsMatch(free, @"\A[a-z0-9-]{1,120}(?:,[a-z0-9-]{1,120})*\z"))
+            throw new ControlError("Бесплатные книги (freeLibraryBooks): идентификаторы каталога через запятую, без пробелов.");
         ValidateAppleSignIn(context);
         ValidateApple(context);
         ValidateGooglePlay(context);

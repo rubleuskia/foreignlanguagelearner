@@ -1,38 +1,71 @@
 # Premium purchases
 
-Status (2026-12-23): written and tested against stubs, not deployed and not on sale. Nothing here has met the real App Store
+Status (2026-12-29): written and tested against stubs, not deployed and not on sale. Nothing here has met the real App Store
 or Google Play yet; the steps before that are in the [production checklist](PRODUCTION_CHECKLIST.md#premium-purchases). iOS sells through
 the App Store, Android through Google Play. Premium belongs to the app account, so it works on both whichever store was paid.
+
+The rules below were approved by the owner on 2026-12-29
+([decision](../knowledgebase/decisions/2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md)).
+The backend follows them; the apps still show the free places of the earlier plan until their own changes land.
 
 ## What Premium changes
 
 | | Free | Premium |
 | --- | --- | --- |
-| Catalog books | 3 for life | no limit |
-| Own books | 3 for life | no limit |
-| Synchronizing own audio and text | not included | 20 hours of audio a calendar month (UTC) |
-| Cloud translations and explanations | 100 requests for life | 5000 a calendar month (UTC) |
+| Catalog books | the three books free for everyone (`freeLibraryBooks`), also for a guest | the whole catalog |
+| Own books | not included: adding one opens the Premium page | no limit on their number |
+| Synchronizing own audio and text | not included | 20 hours of audio a calendar month (UTC), 10 books a day, one at a time |
+| Own books kept in the cloud | — | 10 GB; a new upload that does not fit asks to delete a book from the cloud first |
+| Cloud translations, explanations, questions | 100 requests for life | 5000 a calendar month (UTC) |
+| Questions about a sentence | 30 a day | 30 a day |
 | Downloads of books | 5 GB a day | 5 GB a day |
+| Reading, the dictionary, practice, translation on the device | no limit | no limit |
+
+One request is one word, phrase or question. A page of parallel text is sent as one request and costs one request for every three
+sentences ([page translation](PARALLEL_TEXT.md#6-backend-route-post-v1page-translations)). There is one model for everyone, no free trial,
+no introductory offer and no Family Sharing.
 
 What each of these costs and how the prices hold against it is in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
+
+## Limits
+
+Every number above is a setting of the backend (CDK context, also accepted by Cloud Control) and reaches the apps in
+`GET /v1/me` as `library.limits`, so a limit changes with a deployment and without a new version of an app. The apps show these numbers
+on the Premium page and never numbers of their own.
+
+| Setting | Default | `library.limits` | What it bounds |
+| --- | --- | --- | --- |
+| `freeLibraryBooks` | `carroll-alicja-w-krainie-czarow`, `katarynka`, `robinson-crusoe` | `library.free_catalog_books` | the catalog books free for everyone |
+| `trialRequests` | 100 | `trial_requests` | model requests of an account without Premium, for life |
+| `premiumRequests` | 5000 | `premium_requests` | model requests a UTC month with Premium |
+| `questionDailyLimit` | 30 | `questions_per_day` | sentence questions a person a UTC day |
+| `premiumAlignmentHours` | 20 | `alignment_hours` | audio hours of own books a UTC month |
+| `alignmentDailyLimit` | 10 | `alignments_per_day` | own books sent for synchronizing a UTC day |
+| `premiumStorageGigabytes` | 10 | `storage_gigabytes` | own books of one person in the cloud, uploads and results together |
+| `downloadDailyGigabytes` | 5 | `download_gigabytes_per_day` | books a person may download a UTC day |
+| `trialDailyAttempts`, `premiumDailyAttempts` | 150, 600 | — | model requests one person may send a UTC day, failed ones included |
+| `trialDailyLimit`, `premiumDailyLimit` | 3000, 25,000 | — | requests of all free users and of all subscribers together a UTC day; an alarm at 80% |
+
+`library.limits.page_sentences_per_request` (3) is fixed in the code. What a person has used: `library.model_requests` for requests and
+`GET /v1/book-alignments/usage` for hours, books of the day and storage ([cloud alignment](CLOUD_BOOK_ALIGNMENT.md#limits)).
 
 ## When Premium ends
 
 | | After Premium |
 | --- | --- |
-| Catalog books that hold a free place, books free for everyone | stay open |
+| The three free catalog books | stay open |
 | Other catalog books on the device | closed with a lock; files, reading position and saved words stay; open again after a renewal |
 | Own books, also those synchronized with Premium | stay open |
-| Adding and downloading catalog books | within the free places left: `403 CATALOG_BOOK_LIMIT` |
-| Synchronizing own files | `403 PREMIUM_REQUIRED`; a job already queued finishes, and its result can be downloaded |
+| Own books in the cloud | stay there and can be downloaded again or deleted from the cloud |
+| Adding and downloading other catalog books | `403 PREMIUM_REQUIRED` |
+| Adding and synchronizing own books | `403 PREMIUM_REQUIRED`; a job already queued finishes, and its result can be downloaded |
 | Cloud translations and explanations | what is left of the 100 free requests |
 
 The backend decides: `GET /v1/me` returns `library: {premium, premium_expires_at, free_catalog_books, …}`, and both apps store that answer
 per profile. A catalog book (`builtinLibraryID`) not in `free_catalog_books` opens only while `premium` was true at the last answer and
 no more than 7 days have passed since `premium_expires_at`; the apps refresh the answer when they come to the foreground and before they
 refuse a book. After the 7 days without a connection the app asks for one. The apps keep the latest time they have seen, so a clock
-set back changes nothing. A closed book offers Premium and, while free places are left, "Keep this book for free"
-(`POST /v1/catalog/books/{id}/import`). Why: [the decision](../knowledgebase/decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md).
+set back changes nothing. A closed book offers Premium. Why: [the decision](../knowledgebase/decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md).
 
 The lock is enforced by the apps; the files are in private storage and not encrypted. The audio of phrases saved from a closed book still
 plays in the dictionary and in practice; its boundaries cannot leave the automatic clip by more than 10 seconds
@@ -40,8 +73,10 @@ plays in the dictionary and in practice; its boundaries cannot leave the automat
 
 App Store products: `com.rubleuskia.foreignlanguagelearner.premium.monthly` and `….premium.yearly` in one subscription group. The ids are
 listed in `PremiumProduct` (app) and `AppleOptions.Products` (CDK). Prices come from the App Store; the local StoreKit file
-uses $5.99 a month and $39.99 a year, approved by the owner on 2026-12-24. Neither plan has a free trial
-([decision](../knowledgebase/decisions/2026-12-26-premium-has-no-free-trial.md)).
+uses $5.99 a month and $39.99 a year, approved by the owner on 2026-12-24; in Poland the prices are zł 29,99 a month and zł 199,99 a year
+(approved 2026-12-29), and other countries follow the stores' conversion of the US prices. Neither plan has a free trial
+([decision](../knowledgebase/decisions/2026-12-26-premium-has-no-free-trial.md)). The prices assume the 15% commission of the
+Small Business Program, which is applied for before the first sale ([checklist](PRODUCTION_CHECKLIST.md#premium-purchases)).
 
 Google Play: one subscription `premium` with a monthly and a yearly base plan. The id is listed in `GooglePlayOptions` (CDK); the app
 gets it from the backend and recognizes the plans by their billing period (`P1M`, `P1Y`), so base plan ids and offers can be changed in Play
@@ -51,9 +86,13 @@ When the free model requests are used up (`403 TRIAL_EXHAUSTED`), "Get Premium" 
 question, the explanation of a word, and in practice and on the page of a phrase. The first such failure after the app starts opens the Premium page by itself
 (on iOS not on the page of a phrase, whose failure is an alert); if Premium is active when the page closes, the request is sent again. Saving a phrase never opens it.
 
-Both apps stop a learner without a place before choosing files and ask the backend for one before an own book is added. Replacing files of a
-book, the built-in book and restoring a backup take no place. Synchronizing own audio and text takes no place either, but needs Premium: the apps
-lead a learner without it to the Premium page before files are chosen.
+Adding an own book and synchronizing own audio and text need Premium: the apps lead a learner without it to the Premium page before files are
+chosen. Books imported on the device never reach the backend, so this is checked by the apps against `library.premium`; synchronizing is
+checked by the backend too. Replacing files of a book, the three free books and restoring a backup need no Premium.
+
+Before a purchase the Premium page says that catalog books close when Premium ends, that downloads are limited to 5 GB a day and questions to
+30 a day, and links the Terms of Use and the Privacy Policy. "Get Premium" is shown only while the backend sells Premium for the store of
+the app (`library.purchases` on iOS, `library.google_purchases` on Android).
 
 ## App Store flow
 

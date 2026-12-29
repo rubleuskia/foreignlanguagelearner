@@ -19,7 +19,7 @@ public sealed class GooglePurchasesTests
     private sealed class Shop(LocalDynamo local, string table) : IDisposable
     {
         public FakeGooglePlay Google { get; } = new();
-        public BookAllowances Allowances => new(local.Client, table, new BookLimits(3, 3, 1000), Google.Clock);
+        public BookAllowances Allowances => new(local.Client, table, new BookLimits(new HashSet<string> { "1" }, 1000), Google.Clock);
         public PremiumEntitlements Premium => Allowances.Premium;
         private GooglePurchases Purchases => new(Google.Gateway, Premium, Google.Clock);
 
@@ -30,7 +30,7 @@ public sealed class GooglePurchasesTests
             Purchases.Notify(Google.Authorization(), Google.Notification(token, kind), default);
         public Task Forge(string token) => Purchases.Notify("Bearer a.b.c", Google.Notification(token), default);
         public Task<bool> IsPremium(string person) => Allowances.IsPremium(person, default);
-        public Task Open(string person, BookShelf shelf, string book) => Allowances.Claim(person, shelf, book, default);
+        public Task Open(string person, string book) => Allowances.RequireCatalogBook(person, book, default);
         public long In(int hours) => Google.Clock.GetUtcNow().AddHours(hours).ToUnixTimeSeconds();
         public void Dispose() => Google.Dispose();
     }
@@ -48,16 +48,13 @@ public sealed class GooglePurchasesTests
     {
         await using var local = new LocalDynamo();
         using var shop = await Open(local);
-        foreach (var (shelf, code) in new[] { (BookShelf.Catalog, "CATALOG_BOOK_LIMIT"), (BookShelf.Personal, "PERSONAL_BOOK_LIMIT") })
-        {
-            foreach (var book in new[] { "1", "2", "3" }) await shop.Open(Anna, shelf, book);
-            await Refused(code, 403, () => shop.Open(Anna, shelf, "4"));
-        }
+        // Without Premium only the book free for everyone is added.
+        await shop.Open(Anna, "1");
+        await Refused("PREMIUM_REQUIRED", 403, () => shop.Open(Anna, "4"));
 
         await shop.Sync(Anna, shop.Buy(Anna));
         Assert.Equal(shop.In(2), await shop.Premium.ActiveUntil(Anna, default));
-        foreach (var shelf in new[] { BookShelf.Catalog, BookShelf.Personal })
-            foreach (var book in new[] { "4", "5", "6", "7" }) await shop.Open(Anna, shelf, book);
+        foreach (var book in new[] { "4", "5", "6", "7" }) await shop.Open(Anna, book);
         Assert.False(await shop.IsPremium(Jan));
         // Google refunds a purchase that stays unacknowledged; later reports do not repeat it.
         await shop.Sync(Anna, "t1");
@@ -67,17 +64,17 @@ public sealed class GooglePurchasesTests
         shop.Google.Renew("t1", TimeSpan.FromHours(5));
         await shop.Notify();
         shop.Google.Clock.Advance(TimeSpan.FromHours(3));
-        await shop.Open(Anna, BookShelf.Catalog, "8");
+        await shop.Open(Anna, "8");
 
-        // Without a renewal Premium ends by itself; the free books stay.
+        // Without a renewal Premium ends by itself; the free book stays.
         shop.Google.Clock.Advance(TimeSpan.FromHours(3));
         Assert.False(await shop.IsPremium(Anna));
-        await Refused("CATALOG_BOOK_LIMIT", 403, () => shop.Open(Anna, BookShelf.Catalog, "9"));
-        await shop.Open(Anna, BookShelf.Catalog, "1");
+        await Refused("PREMIUM_REQUIRED", 403, () => shop.Open(Anna, "9"));
+        await shop.Open(Anna, "1");
 
         // Buying again after the end is a new purchase.
         await shop.Sync(Anna, shop.Buy(Anna, "t2"));
-        await shop.Open(Anna, BookShelf.Catalog, "9");
+        await shop.Open(Anna, "9");
     }
 
     [LocalDynamoFact]
@@ -223,14 +220,22 @@ public sealed class GooglePurchasesTests
     [Fact]
     public void EachStoreHasItsOwnOffer()
     {
-        var none = new AllowanceStatus(3, 0, 3);
+        var limits = new PlanLimits
+        {
+            TrialRequests = 100, PremiumRequests = 5000, QuestionsPerDay = 30, PageSentencesPerRequest = 3, AlignmentHours = 20, AlignmentsPerDay = 10,
+            StorageGigabytes = 10, DownloadGigabytesPerDay = 5,
+        };
         var allowance = JsonSerializer.SerializeToElement(new LibraryAllowance
         {
-            Premium = false, CatalogBooks = none, FreeCatalogBooks = ["lalka"], PersonalBooks = none, ModelRequests = null!,
+            Premium = false, FreeCatalogBooks = ["lalka"], ModelRequests = null!, Limits = limits,
             GooglePurchases = new GooglePurchaseOffer { AccountId = PurchaseAccount.Token(Anna), Products = ["premium"] },
         });
         Assert.False(allowance.TryGetProperty("purchases", out _));
         Assert.Equal(PurchaseAccount.Token(Anna).ToString("D"), allowance.Child("google_purchases").Text("account_id"));
         Assert.Equal("lalka", Assert.Single(allowance.GetProperty("free_catalog_books").EnumerateArray()).GetString());
+        // The numbers of both plans come with every answer; the free places of the earlier plan are gone.
+        Assert.Equal("""{"trial_requests":100,"premium_requests":5000,"questions_per_day":30,"page_sentences_per_request":3,"alignment_hours":20,"alignments_per_day":10,"storage_gigabytes":10,"download_gigabytes_per_day":5}""",
+            allowance.GetProperty("limits").GetRawText());
+        Assert.False(allowance.TryGetProperty("catalog_books", out _) || allowance.TryGetProperty("personal_books", out _));
     }
 }

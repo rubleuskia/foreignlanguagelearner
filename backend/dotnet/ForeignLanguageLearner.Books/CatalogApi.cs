@@ -11,14 +11,14 @@ using ForeignLanguageLearner.Cloud;
 namespace ForeignLanguageLearner.Books;
 
 /// <summary>
-/// The caller's right to import catalog books. The operator has no limit and may start cloud alignment; other accounts take a free
-/// place per book and get only books whose alignment is already prepared.
+/// The caller's right to import catalog books. The operator has no limit and may start cloud alignment; other accounts need Premium
+/// for every book that is not free and get only books whose alignment is already prepared.
 /// </summary>
 internal interface ICatalogImportAccess
 {
     bool IsOperator { get; }
-    /// <summary>Takes a place for the book, or throws when none is left. Repeating it for the same book is free.</summary>
-    Task Claim(string book, CancellationToken cancellation);
+    /// <summary>Throws unless the account may add this book and download its import.</summary>
+    Task Require(string book, CancellationToken cancellation);
 }
 
 internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library, int workerLimit = 1)
@@ -51,9 +51,9 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
                 var ready = previous is not null && await HasResult(previous, cancellation);
                 if (!access.IsOperator)
                 {
-                    // Cloud alignment of a catalog book is paid compute, so only the operator starts it; a refusal takes no place.
+                    // Cloud alignment of a catalog book is paid compute, so only the operator starts it.
                     if (!ready) throw new CloudException("BOOK_NOT_PREPARED", 409);
-                    await access.Claim(id, cancellation);
+                    await access.Require(id, cancellation);
                     return BookJobView.From(previous!);
                 }
                 var restart = previous is not null && previous.Status.IsTerminal() && !ready;

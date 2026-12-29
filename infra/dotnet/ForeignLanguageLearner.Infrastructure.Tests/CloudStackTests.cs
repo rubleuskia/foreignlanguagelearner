@@ -62,9 +62,25 @@ public sealed class CloudStackTests
         Assert.Equal(("5000", "25000"), (operatorEnvironment["PREMIUM_REQUESTS"]!.ToString(), operatorEnvironment["PREMIUM_DAILY_LIMIT"]!.ToString()));
         Assert.All(OfType(Resources(foundation), "AWS::Lambda::Function").Concat(OfType(Resources(audio), "AWS::Lambda::Function"))
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
-            variables => Assert.Equal(("3", "3", "20", "10", "5"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["FREE_PERSONAL_BOOKS"]!.ToString(),
-                variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(), variables["ALIGNMENT_DAILY_LIMIT"]!.ToString(), variables["DOWNLOAD_DAILY_GIGABYTES"]!.ToString())));
-        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 16);
+            variables =>
+            {
+                Assert.Equal(("carroll-alicja-w-krainie-czarow,katarynka,robinson-crusoe", "10", "20", "10", "5"), (variables["FREE_LIBRARY_BOOKS"]!.ToString(),
+                    variables["PREMIUM_STORAGE_GIGABYTES"]!.ToString(), variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(),
+                    variables["ALIGNMENT_DAILY_LIMIT"]!.ToString(), variables["DOWNLOAD_DAILY_GIGABYTES"]!.ToString()));
+                Assert.Equal(("150", "600"), (variables["TRIAL_DAILY_ATTEMPTS"]!.ToString(), variables["PREMIUM_DAILY_ATTEMPTS"]!.ToString()));
+                Assert.Null(variables["FREE_CATALOG_BOOKS"]);
+            });
+        // The owner hears of the daily limits of all users together at 80%, before they refuse everyone.
+        foreach (var (metric, threshold) in new[] { ("TrialUnits", 2400), ("PremiumUnits", 20000) })
+            foundation.HasResourceProperties("AWS::CloudWatch::Alarm", new Dictionary<string, object>
+            {
+                ["MetricName"] = metric, ["Namespace"] = "FLL/Operator", ["Statistic"] = "Sum", ["Threshold"] = threshold, ["Period"] = 86400,
+                ["ComparisonOperator"] = "GreaterThanOrEqualToThreshold", ["AlarmActions"] = Match.AnyValue(),
+            });
+        Assert.Contains(OfType(Resources(audio), "AWS::ApiGatewayV2::Route"), route => route["RouteKey"]?.ToString() == "DELETE /v1/book-alignments/{id}");
+        Assert.Contains(OfType(Resources(audio), "AWS::ApiGatewayV2::Route"), route => route["RouteKey"]?.ToString() == "GET /v1/book-alignments/usage");
+        Assert.Contains(OfType(Resources(foundation), "AWS::ApiGatewayV2::Route"), route => route["RouteKey"]?.ToString() == "POST /v1/page-translations");
+        audio.ResourceCountIs("AWS::ApiGatewayV2::Route", 18);
         audio.ResourceCountIs("AWS::SQS::Queue", 2);
         audio.ResourceCountIs("AWS::ECS::Service", 1);
         audio.ResourceCountIs("AWS::EC2::NatGateway", 0);

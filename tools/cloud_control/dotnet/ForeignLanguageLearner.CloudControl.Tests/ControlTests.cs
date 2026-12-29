@@ -48,6 +48,30 @@ public sealed class ControlTests
             fixture["context"]!["questionDailyLimit"] = invalid;
             Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
         }
+        // The limits of the plans are optional context values within the ranges of the stack.
+        fixture = Configuration();
+        foreach (var (name, value) in new[]
+        {
+            ("trialRequests", "100"), ("trialDailyLimit", "3000"), ("trialDailyAttempts", "150"), ("premiumRequests", "5000"),
+            ("premiumDailyLimit", "100000"), ("premiumDailyAttempts", "600"), ("premiumAlignmentHours", "20"), ("alignmentDailyLimit", "10"),
+            ("premiumStorageGigabytes", "10"), ("downloadDailyGigabytes", "5"), ("freeLibraryBooks", "katarynka,robinson-crusoe"),
+        })
+        {
+            fixture["context"]![name] = value;
+            Assert.Equal(value, ControlConfig.Validate(fixture).DeploymentContext()[name]);
+            Assert.False(ControlConfig.Validate(Configuration()).DeploymentContext().ContainsKey(name));
+        }
+        foreach (var (name, invalid) in new[]
+        {
+            ("trialRequests", "10001"), ("premiumRequests", "0"), ("premiumDailyLimit", "100001"), ("premiumStorageGigabytes", "1001"),
+            ("premiumStorageGigabytes", "ten"), ("premiumAlignmentHours", "020"), ("downloadDailyGigabytes", "-1"),
+            ("freeLibraryBooks", "katarynka, robinson-crusoe"), ("freeLibraryBooks", "Katarynka"), ("freeLibraryBooks", ""),
+        })
+        {
+            fixture = Configuration();
+            fixture["context"]![name] = invalid;
+            Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
+        }
         // The book worker limit: 1 before the App Store release, 5 after it.
         fixture = Configuration();
         fixture["context"]!["bookWorkerLimit"] = "5";

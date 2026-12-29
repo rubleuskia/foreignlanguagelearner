@@ -27,15 +27,19 @@ internal sealed record OperatorOptions
     public int PremiumRequests { get; init; } = 5000;
     /// <summary>Model requests of all Premium users together per UTC day: a cost ceiling apart from the trial users' one.</summary>
     public int PremiumDailyLimit { get; init; } = 25000;
-    /// <summary>Catalog books a person may add for free, for life; Premium has no limit.</summary>
-    public int FreeCatalogBooks { get; init; } = 3;
-    /// <summary>Own books a person may import for free, for life; Premium has no limit.</summary>
-    public int FreePersonalBooks { get; init; } = 3;
+    /// <summary>Model requests one trial user may send per UTC day, failed ones included.</summary>
+    public int TrialDailyAttempts { get; init; } = 150;
+    /// <summary>Model requests one person with Premium may send per UTC day, failed ones included: failed requests give their units
+    /// back, so without it a person whose requests keep failing could call the model without end.</summary>
+    public int PremiumDailyAttempts { get; init; } = 600;
+    /// <summary>Gigabytes of own books (uploads and results) one person may keep in the cloud. Files have no expiry, so this bounds
+    /// what a subscriber costs in storage.</summary>
+    public int PremiumStorageGigabytes { get; init; } = 10;
     /// <summary>Gigabytes of book archives a person may be given to download per UTC day, with Premium too: data transfer is paid per byte.</summary>
     public int DownloadDailyGigabytes { get; init; } = 5;
     /// <summary>Audio hours of own files a person may align per UTC month with Premium; without Premium own files are not aligned.</summary>
     public int PremiumAlignmentHours { get; init; } = 20;
-    /// <summary>Alignment requests each person may create per UTC day: bounds stored uploads and repeated failing alignments.</summary>
+    /// <summary>Alignment requests each person may create per UTC day: bounds repeated failing alignments, which use no hours.</summary>
     public int AlignmentDailyLimit { get; init; } = 10;
     public string TrialModel { get; init; } = "gpt-6-luna";
     /// <summary>
@@ -45,7 +49,8 @@ internal sealed record OperatorOptions
     public int BookWorkerLimit { get; init; } = 1;
     /// <summary>Sentence questions each person (operators included) may ask per UTC day.</summary>
     public int QuestionDailyLimit { get; init; } = 30;
-    /// <summary>Library book IDs anyone may list and download without signing in (first-run tutorial books).</summary>
+    /// <summary>Catalog book IDs free for everyone: a guest lists and downloads them without signing in, and an account without Premium
+    /// may add only these.</summary>
     public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
     public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["carroll-alicja-w-krainie-czarow", "katarynka", "robinson-crusoe"];
     /// <summary>App Store purchases; <c>null</c> keeps Premium off sale there.</summary>
@@ -132,8 +137,9 @@ internal sealed class OperatorStack : Stack
         if (options.PremiumRequests is < 1 or > 100000) throw new ArgumentException("premiumRequests must be 1..100000");
         if (options.PremiumDailyLimit is < 1 or > 100000) throw new ArgumentException("premiumDailyLimit must be 1..100000");
         if (options.QuestionDailyLimit is < 1 or > 1000) throw new ArgumentException("questionDailyLimit must be 1..1000");
-        if (options.FreeCatalogBooks is < 1 or > 1000) throw new ArgumentException("freeCatalogBooks must be 1..1000");
-        if (options.FreePersonalBooks is < 1 or > 1000) throw new ArgumentException("freePersonalBooks must be 1..1000");
+        if (options.TrialDailyAttempts is < 1 or > 100000) throw new ArgumentException("trialDailyAttempts must be 1..100000");
+        if (options.PremiumDailyAttempts is < 1 or > 100000) throw new ArgumentException("premiumDailyAttempts must be 1..100000");
+        if (options.PremiumStorageGigabytes is < 1 or > 1000) throw new ArgumentException("premiumStorageGigabytes must be 1..1000");
         if (options.DownloadDailyGigabytes is < 1 or > 1000) throw new ArgumentException("downloadDailyGigabytes must be 1..1000");
         if (options.PremiumAlignmentHours is < 1 or > 1000) throw new ArgumentException("premiumAlignmentHours must be 1..1000");
         if (options.AlignmentDailyLimit is < 1 or > 1000) throw new ArgumentException("alignmentDailyLimit must be 1..1000");
@@ -174,7 +180,7 @@ internal sealed class OperatorStack : Stack
             Code = code, Environment = Common, Table = Table, SyncReports = syncReports, Feedback = Feedback, Options = options,
         });
         api.AddRoutes(handler.Function);
-        Alarms = new OperatorMonitoring(this, handler, Api).Topic;
+        Alarms = new OperatorMonitoring(this, handler, Api, options).Topic;
         new OperatorModelCheck(this, code, options, Alarms);
 
         new CfnOutput(this, "ApiUrl", new CfnOutputProps { Value = Api.ApiEndpoint });

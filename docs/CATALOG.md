@@ -13,8 +13,8 @@ finished result); an unprepared or unknown book answers `404`. There is no impor
 They share the request rate of [the operator API](OPERATOR_CLOUD.md#capacity). Cloud Control refuses to deploy any other route without the JWT
 authorizer (`ControlDeployment.PublicRoutes`).
 
-Every signed-in account may use the other catalog routes; a refresh needs the operator role, and an import takes one of the
-account's free places or Premium ([free books and Premium](OPERATOR_CLOUD.md#what-is-included)):
+Every signed-in account may use the other catalog routes; a refresh needs the operator role, and an import needs Premium unless the
+book is one of the free ones ([free books and Premium](OPERATOR_CLOUD.md#what-is-included)):
 
 - `GET /v1/catalog/books`: paginated public metadata, opaque generation/id cursor.
 - `GET /v1/catalog/books/{id}`: metadata and original chapter names.

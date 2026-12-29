@@ -118,6 +118,75 @@ public sealed class OperatorRepositoryTests
     }
 
     [LocalDynamoFact]
+    public async Task ARequestOfSeveralUnitsIsAdmittedOnlyWholeAndGivesAllOfThemBack()
+    {
+        await using var local = new LocalDynamo();
+        var repository = new OperatorRepository(local.Client, await local.Create("operator", "id"));
+        const long now = 1793491200;
+        var month = ModelAllowance.PremiumMonth("person", 10, now);
+        ModelAdmission Page(int units, int daily = 100, ModelAllowance? allowance = null) => new(daily, allowance ?? month, Units: units);
+        async Task<OperatorRequest> Ask(ModelAdmission admission) =>
+            (await repository.Admit("account", Guid.NewGuid().ToString(), "f", now, admission, default)).Record;
+        async Task<int> Used() => (await repository.Status(month, default)).Used;
+
+        var first = await Ask(Page(4));
+        var second = await Ask(Page(4));
+        Assert.Equal((4, (int?)null, 8), (first.Units, (await Ask(new ModelAdmission(100, ModelAllowance.Trial("other", 5)))).Units, await Used()));
+        // Three units do not fit the two that are left, and nothing of them is charged; two do.
+        var full = await Assert.ThrowsAsync<CloudException>(() => Ask(Page(3)));
+        Assert.Equal(("MONTHLY_LIMIT_REACHED", 429, 8), (full.Code, full.Status, await Used()));
+        var third = await Ask(Page(2));
+        Assert.Equal(10, await Used());
+        Assert.Equal("MONTHLY_LIMIT_REACHED", (await Assert.ThrowsAsync<CloudException>(() => Ask(Page(1)))).Code);
+        // A failed page gives back every unit it took; a successful one keeps them.
+        await repository.Finish(first, OperatorRequestState.Failed, default);
+        await repository.Finish(second, OperatorRequestState.Succeeded, default, JsonSerializer.SerializeToElement(new { translations = new[] { "a" } }));
+        await repository.Finish(third, OperatorRequestState.OutcomeUnknown, default);
+        Assert.Equal(4, await Used());
+        // A request larger than the whole allowance is refused even while nothing is used.
+        var trial = ModelAllowance.Trial("newcomer", 2);
+        Assert.Equal("TRIAL_EXHAUSTED", (await Assert.ThrowsAsync<CloudException>(() => Ask(Page(3, allowance: trial)))).Code);
+        Assert.Equal(0, (await repository.Status(trial, default)).Used);
+        await Ask(Page(2, allowance: trial));
+        // The daily limit of all users together is counted in units too: 4 + 4 + 2 + 2 are in, with the other user's one.
+        var other = ModelAllowance.PremiumMonth("someone-else", 100, now);
+        await Ask(Page(4, daily: 11, allowance: other));
+        Assert.Equal("ADMISSION_UNAVAILABLE", (await Assert.ThrowsAsync<CloudException>(() => Ask(Page(1, daily: 11, allowance: other)))).Code);
+    }
+
+    [LocalDynamoFact]
+    public async Task AttemptsOfADayAreCappedForEachPersonAndNeverGivenBack()
+    {
+        await using var local = new LocalDynamo();
+        var repository = new OperatorRepository(local.Client, await local.Create("operator", "id"));
+        const long now = 1793491200;
+        ModelAdmission Admission(string person, int attempts = 3) =>
+            new(100, ModelAllowance.PremiumMonth(person, 100, now), Attempts: new AttemptAllowance(person, attempts));
+        async Task<OperatorRequest> Ask(string person, long at = now, string? key = null) =>
+            (await repository.Admit("account-" + person, key ?? Guid.NewGuid().ToString(), "f", at, Admission(person), default)).Record;
+
+        const string key = "34964dea-8646-463f-abc1-94d3431ebcb0";
+        var first = await Ask("person", key: key);
+        // Requests that fail give their units back, but not the attempts.
+        await repository.Finish(first, OperatorRequestState.Failed, default);
+        await repository.Finish(await Ask("person"), OperatorRequestState.Failed, default);
+        // A repeated request with the same key is the same attempt.
+        Assert.Equal(first.RequestId, (await Ask("person", key: key)).RequestId);
+        await repository.Finish(await Ask("person"), OperatorRequestState.OutcomeUnknown, default);
+        Assert.Equal(0, (await repository.Status(ModelAllowance.PremiumMonth("person", 100, now), default)).Used);
+        var refused = await Assert.ThrowsAsync<CloudException>(() => Ask("person"));
+        Assert.Equal(("DAILY_ATTEMPTS_REACHED", 429), (refused.Code, refused.Status));
+        // The cap is one person's and one day's; the operator has none.
+        await Ask("someone-else");
+        await Ask("person", now + 86400);
+        for (var request = 0; request < 5; request++) await repository.Admit("operator", Guid.NewGuid().ToString(), "f", now, new ModelAdmission(50, null), default);
+        // A used-up month is the answer before the attempts: waiting for tomorrow would not help.
+        var monthOut = await Assert.ThrowsAsync<CloudException>(() => repository.Admit("account", Guid.NewGuid().ToString(), "f", now,
+            new ModelAdmission(100, ModelAllowance.PremiumMonth("person", 0, now), Attempts: new AttemptAllowance("person", 3)), default));
+        Assert.Equal("MONTHLY_LIMIT_REACHED", monthOut.Code);
+    }
+
+    [LocalDynamoFact]
     public async Task ConcurrentReplayAdmitsOnceAndKeepsTheDailyCapAtomic()
     {
         await using var local = new LocalDynamo();

@@ -126,8 +126,11 @@ internal static class OperatorEnvironment
         ["PREMIUM_REQUESTS"] = options.PremiumRequests.ToString(CultureInfo.InvariantCulture),
         ["PREMIUM_DAILY_LIMIT"] = options.PremiumDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["TRIAL_MODEL"] = options.TrialModel,
-        ["FREE_CATALOG_BOOKS"] = options.FreeCatalogBooks.ToString(CultureInfo.InvariantCulture),
-        ["FREE_PERSONAL_BOOKS"] = options.FreePersonalBooks.ToString(CultureInfo.InvariantCulture),
+        ["TRIAL_DAILY_ATTEMPTS"] = options.TrialDailyAttempts.ToString(CultureInfo.InvariantCulture),
+        ["PREMIUM_DAILY_ATTEMPTS"] = options.PremiumDailyAttempts.ToString(CultureInfo.InvariantCulture),
+        ["PREMIUM_STORAGE_GIGABYTES"] = options.PremiumStorageGigabytes.ToString(CultureInfo.InvariantCulture),
+        // Both Lambdas: the operator one serves these books to guests, the book one adds them without Premium.
+        ["FREE_LIBRARY_BOOKS"] = string.Join(',', options.FreeLibraryBooks),
         ["DOWNLOAD_DAILY_GIGABYTES"] = options.DownloadDailyGigabytes.ToString(CultureInfo.InvariantCulture),
         ["PREMIUM_ALIGNMENT_HOURS"] = options.PremiumAlignmentHours.ToString(CultureInfo.InvariantCulture),
         ["ALIGNMENT_DAILY_LIMIT"] = options.AlignmentDailyLimit.ToString(CultureInfo.InvariantCulture),
@@ -142,7 +145,7 @@ internal sealed class OperatorHttpApi
     private static readonly (HttpMethod Method, string Path)[] Routes =
     [
         (HttpMethod.GET, "/v1/library/books"), (HttpMethod.GET, "/v1/library/books/{id}/download"), (HttpMethod.GET, "/v1/health"),
-        (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/library/personal-books"), (HttpMethod.POST, "/v1/purchases/apple"),
+        (HttpMethod.GET, "/v1/me"), (HttpMethod.POST, "/v1/page-translations"), (HttpMethod.POST, "/v1/purchases/apple"),
         (HttpMethod.POST, "/v1/purchases/google"),
         (HttpMethod.POST, "/v1/context-analyses"), (HttpMethod.POST, "/v1/word-explanations"),
         (HttpMethod.POST, "/v1/listening-choices"), (HttpMethod.POST, "/v1/sentence-questions"), (HttpMethod.GET, "/v1/requests/{id}"),
@@ -231,7 +234,6 @@ internal sealed class OperatorHandler
         });
         var library = Bucket.FromBucketName(scope, "BookLibrary", $"fll-book-library-{scope.Account}-{scope.Region}");
         Function.AddEnvironment("BOOK_LIBRARY_BUCKET", library.BucketName);
-        Function.AddEnvironment("FREE_LIBRARY_BOOKS", string.Join(',', props.Options.FreeLibraryBooks));
         library.GrantRead(Function, "library/*");
         new CfnOutput(scope, "BookLibraryBucket", new CfnOutputProps { Value = library.BucketName });
         props.Table.GrantReadWriteData(Function);
@@ -297,7 +299,7 @@ internal sealed class OperatorMonitoring
 
     public Topic Topic { get; }
 
-    public OperatorMonitoring(Stack scope, OperatorHandler handler, HttpApi api)
+    public OperatorMonitoring(Stack scope, OperatorHandler handler, HttpApi api, OperatorOptions options)
     {
         Topic = new Topic(scope, "OperatorAlarms");
         var modelFailures = Filter("ModelFailures", "model_failed", "1");
@@ -314,6 +316,20 @@ internal sealed class OperatorMonitoring
         CapacityAlarm("ConcurrencyAlarm", handler.Function.Metric("ConcurrentExecutions", new MetricOptions { Statistic = "Maximum", Period = Duration.Minutes(1) }),
             OperatorHandler.Concurrency,
             $"The operator Lambda handles over {CapacityPercent}% of the {OperatorHandler.Concurrency} requests it may at once: raise OperatorHandler.Concurrency before users get 503.");
+
+        // The daily limits of all trial users and of all Premium users together refuse everyone once they are full
+        // (ADMISSION_UNAVAILABLE), so the owner hears of it at 80%, while the limit can still be raised in Cloud Control.
+        foreach (var (plan, limit, setting) in new[] { ("trial", options.TrialDailyLimit, "trialDailyLimit"), ("premium", options.PremiumDailyLimit, "premiumDailyLimit") })
+        {
+            var name = $"{char.ToUpperInvariant(plan[0])}{plan[1..]}Units";
+            var units = new MetricFilter(scope, name, new MetricFilterProps
+            {
+                LogGroup = handler.Logs, MetricNamespace = "FLL/Operator", MetricName = name, MetricValue = "$.units",
+                FilterPattern = FilterPattern.All(FilterPattern.StringValue("$.event", "=", "model_admitted"), FilterPattern.StringValue("$.plan", "=", plan)),
+            });
+            CapacityAlarm($"{name}Alarm", units.Metric(new MetricOptions { Statistic = "Sum", Period = Duration.Days(1) }), limit,
+                $"All {plan} users together used over {CapacityPercent}% of the {limit} model requests they may send per day: raise {setting} before they get ADMISSION_UNAVAILABLE.");
+        }
 
         void CapacityAlarm(string id, IMetric metric, int limit, string description) => new Alarm(scope, id, new AlarmProps
         {

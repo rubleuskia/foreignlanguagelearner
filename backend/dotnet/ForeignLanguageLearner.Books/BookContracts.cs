@@ -52,6 +52,8 @@ internal sealed record BookJobView
     [JsonPropertyName("personal_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PersonalBookId { get; init; }
     /// <summary>Own files that failed with <c>CATALOG_BOOK</c>: the prepared catalog book they are.</summary>
     [JsonPropertyName("catalog_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CatalogBookId { get; init; }
+    /// <summary>Own files only: the bytes the job holds of the person's cloud storage (<see cref="BookJob.StoredBytes"/>).</summary>
+    [JsonPropertyName("stored_bytes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? StoredBytes { get; init; }
     /// <summary>Jobs waiting for a worker: their place among the waiting jobs, 1 being the next to start.</summary>
     [JsonPropertyName("queue_position"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? QueuePosition { get; init; }
     /// <summary>Jobs waiting for a worker: every worker slot is processing another book.</summary>
@@ -65,8 +67,34 @@ internal sealed record BookJobView
         CreatedAt = job.CreatedAt, UpdatedAt = job.UpdatedAt, ErrorCode = job.ErrorCode, Attempts = job.Attempts, RequiresReview = job.RequiresReview,
         PersonalBookId = job.PersonalBookId, CatalogBookId = job.RecognizedBook, QueuePosition = estimate?.Position, WorkersBusy = estimate?.AllBusy,
         RemainingSeconds = estimate?.RemainingSeconds,
+        StoredBytes = BookRepository.IsPerson(job.Owner) ? job.StoredBytes : null,
     };
 }
+
+/// <summary><c>DELETE /v1/book-alignments/{id}</c>: the job and every version of its files are gone.</summary>
+internal sealed record BookJobDeleted
+{
+    [JsonPropertyName("deleted")] public bool Deleted { get; init; } = true;
+}
+
+/// <summary>
+/// <c>GET /v1/book-alignments/usage</c>: what the person has used of the limits on aligning own files. Hours and jobs of deleted
+/// books stay counted until their month or day ends; storage is what the cloud holds now.
+/// </summary>
+internal sealed record AlignmentUsageView
+{
+    /// <summary>Audio seconds aligned this UTC month, of the Premium hours.</summary>
+    [JsonPropertyName("audio_seconds")] public required UsedOfLimit AudioSeconds { get; init; }
+    /// <summary>Alignments created this UTC day.</summary>
+    [JsonPropertyName("jobs_today")] public required UsedOfLimit JobsToday { get; init; }
+    /// <summary>Bytes of uploads and results in the cloud.</summary>
+    [JsonPropertyName("storage_bytes")] public required UsedOfLimit StorageBytes { get; init; }
+    /// <summary>Unix seconds of the next UTC month's start, when the hours start again.</summary>
+    [JsonPropertyName("hours_reset_at")] public required long HoursResetAt { get; init; }
+}
+
+/// <summary>A limit and what is used of it; <c>used</c> may pass <c>limit</c>.</summary>
+internal sealed record UsedOfLimit([property: JsonPropertyName("limit")] long Limit, [property: JsonPropertyName("used")] long Used);
 
 internal sealed record BookJobPage(
     [property: JsonPropertyName("jobs")] IReadOnlyList<BookJobView> Jobs,

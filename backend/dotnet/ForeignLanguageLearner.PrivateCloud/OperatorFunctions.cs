@@ -63,7 +63,6 @@ internal static class OperatorFunctions
                         access.IsOperator && (Environment.GetEnvironmentVariable("OPERATOR_ALIGNMENT") ?? "true") == "true"),
                     Library = access.IsOperator ? null : await LibraryStatus(),
                 }),
-                "POST /v1/library/personal-books" => Respond(200, await ClaimPersonalBook()),
                 "POST /v1/purchases/apple" => Respond(200, await ActivateApplePurchase()),
                 "POST /v1/purchases/google" => Respond(200, await ActivateGooglePurchase()),
                 "GET /v1/library/books" => Respond(200, await RequireOperator(Library()).List(cancellation)),
@@ -74,6 +73,7 @@ internal static class OperatorFunctions
                 "POST /v1/word-explanations" => await Submit("word"),
                 "POST /v1/listening-choices" => await Submit("listening"),
                 "POST /v1/sentence-questions" => await Submit("question"),
+                "POST /v1/page-translations" => await Submit("page"),
                 "POST /v1/exam-assessments" => await Submit(RequireOperator("exam_assessment")),
                 "POST /v1/sync-reports" => Respond(201, await new SyncReportRepository(Dynamo, Required("SYNC_REPORTS_TABLE"))
                     .Store(RequireOperator(owner), SyncReportValidator.Read(request.Body(SyncReportValidator.MaximumBodyBytes)), Now(), cancellation)),
@@ -96,12 +96,9 @@ internal static class OperatorFunctions
                 var premiumUntil = await allowances.Premium.ActiveUntil(access.TrialKey, cancellation);
                 return new LibraryAllowance
                 {
-                    Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil,
-                    CatalogBooks = await allowances.Status(access.TrialKey, BookShelf.Catalog, cancellation),
-                    FreeCatalogBooks = [.. (await allowances.Held(access.TrialKey, BookShelf.Catalog, cancellation)).Union(FreeBooks())
-                        .Order(StringComparer.Ordinal)],
-                    PersonalBooks = await allowances.Status(access.TrialKey, BookShelf.Personal, cancellation),
+                    Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil, FreeCatalogBooks = allowances.FreeBooks,
                     ModelRequests = await repository.Status(ModelRequests(premiumUntil is not null), cancellation),
+                    Limits = PlanLimits(),
                     Purchases = PremiumSales.AppStoreOffer(access.TrialKey), GooglePurchases = PremiumSales.GooglePlayOffer(access.TrialKey),
                 };
             }
@@ -120,24 +117,18 @@ internal static class OperatorFunctions
                 return new PurchaseActivated { Library = await LibraryStatus() };
             }
 
-            async Task<PersonalBookAdmitted> ClaimPersonalBook()
-            {
-                PersonalBookClaim claim;
-                try { claim = request.Body(256).Deserialize<PersonalBookClaim>(PrivateCloudJson.Exact) ?? throw new CloudException("INVALID_REQUEST"); }
-                catch (JsonException) { throw new CloudException("INVALID_REQUEST"); }
-                if (!access.IsOperator) await Allowances().Claim(access.TrialKey, BookShelf.Personal, claim.Id.ToString("D"), cancellation);
-                return new PersonalBookAdmitted { Id = claim.Id };
-            }
-
             ModelAllowance ModelRequests(bool premium) => premium
                 ? ModelAllowance.PremiumMonth(access.TrialKey, Limit("PREMIUM_REQUESTS", 5000), Now())
                 : ModelAllowance.Trial(access.TrialKey, Limit("TRIAL_REQUESTS", 100));
 
-            async Task<ModelAdmission> Admission(QuestionAllowance? question)
+            async Task<ModelAdmission> Admission(QuestionAllowance? question, int units)
             {
-                if (access.IsOperator) return new(Limit("DAILY_MODEL_LIMIT", 50), null, question);
+                if (access.IsOperator) return new(Limit("DAILY_MODEL_LIMIT", 50), null, question, Units: units);
                 var premium = await Allowances().IsPremium(access.TrialKey, cancellation);
-                return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 25000) : Limit("TRIAL_DAILY_LIMIT", 3000), ModelRequests(premium), question);
+                // Attempts are counted apart from the units, which a failed request gives back: a person whose requests keep failing
+                // would otherwise call the model without end.
+                var attempts = new AttemptAllowance(access.TrialKey, premium ? Limit("PREMIUM_DAILY_ATTEMPTS", 600) : Limit("TRIAL_DAILY_ATTEMPTS", 150));
+                return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 25000) : Limit("TRIAL_DAILY_LIMIT", 3000), ModelRequests(premium), question, attempts, units);
             }
             static IReadOnlySet<string> FreeBooks() => OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS"));
 
@@ -171,10 +162,16 @@ internal static class OperatorFunctions
                 var fingerprint = CanonicalJson.Fingerprint(JsonSerializer.SerializeToElement(new OperatorSubmission(kind, payload)));
                 // A sentence question is a model request like the others and, on top, draws on the person's daily question quota.
                 var question = kind == "question" ? new QuestionAllowance(access.TrialKey, QuestionDailyLimit()) : null;
-                var admission = await Admission(question);
+                var admission = await Admission(question, assessment is null ? TranslationText.Units(kind, payload) : 1);
                 var (row, fresh) = await repository.Admit(owner, rawKey, fingerprint, Now(), admission, cancellation);
                 if (fresh)
                 {
+                    // Summed per plan into the alarm on the daily limit of all users together.
+                    context.Logger.LogLine(PrivateCloudJson.Serialize(new ModelAdmittedLog
+                    {
+                        RequestId = row.RequestId, Plan = admission.Allowance is null ? "operator" : admission.Allowance.ResetsAt is null ? "trial" : "premium",
+                        Units = admission.Units,
+                    }));
                     var started = Stopwatch.GetTimestamp();
                     try
                     {
@@ -272,7 +269,17 @@ internal static class OperatorFunctions
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
     private static long Now() => Clock.GetUtcNow().ToUnixTimeSeconds();
     internal static BookAllowances Allowances() => new(Dynamo, Required("OPERATOR_TABLE"),
-        new BookLimits(Limit("FREE_CATALOG_BOOKS", 3), Limit("FREE_PERSONAL_BOOKS", 3), Limit("DOWNLOAD_DAILY_GIGABYTES", 5) * 1_000_000_000L), Clock);
+        new BookLimits(OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS")), Limit("DOWNLOAD_DAILY_GIGABYTES", 5) * 1_000_000_000L),
+        Clock);
+
+    /// <summary>The numbers of the plans as the apps show them, so a change of a limit needs no new version of an app.</summary>
+    private static PlanLimits PlanLimits() => new()
+    {
+        TrialRequests = Limit("TRIAL_REQUESTS", 100), PremiumRequests = Limit("PREMIUM_REQUESTS", 5000), QuestionsPerDay = QuestionDailyLimit(),
+        PageSentencesPerRequest = TranslationText.PageSentencesPerUnit, AlignmentHours = BookFunctions.AlignmentLimits().PremiumHours,
+        AlignmentsPerDay = BookFunctions.AlignmentLimits().DailyRequests, StorageGigabytes = Limit("PREMIUM_STORAGE_GIGABYTES", 10),
+        DownloadGigabytesPerDay = Limit("DOWNLOAD_DAILY_GIGABYTES", 5),
+    };
     internal static CognitoIdentity Identity() => new(Cognito, Required("JWT_ISSUER"), Required("JWT_CLIENT_ID"), CognitoOperator.Scope);
     internal static Task<AccountAccess> AuthenticateAccount(CloudRequest request, CancellationToken cancellation) =>
         Identity().AuthenticateAccount(request, Required("OPERATOR_GROUP"), cancellation);

@@ -26,15 +26,44 @@ public static class TranslationText
         return (model, effort);
     }
 
-    /// <summary>Validates a raw request body of a translation kind: <c>context</c>, <c>word</c>, <c>listening</c> or <c>question</c>.</summary>
+    /// <summary>Validates a raw request body of a translation kind: <c>context</c>, <c>word</c>, <c>listening</c>, <c>question</c> or
+    /// <c>page</c>.</summary>
     public static void ValidateInput(string kind, JsonElement value)
     {
         switch (kind)
         {
             case "listening": ParseListening(value); break;
             case "question": ParseQuestion(value); break;
+            case "page": ParsePage(value); break;
             default: ParseInput(kind, value); break;
         }
+    }
+
+    /// <summary>Most sentences in one page request.</summary>
+    public const int PageSentenceLimit = 24;
+    /// <summary>Most UTF-16 units of all sentences of one page request together, so the translations fit the output limit.</summary>
+    public const int PageTextLimit = 2000;
+    /// <summary>Sentences of a page request that cost one unit of the trial or the Premium month.</summary>
+    public const int PageSentencesPerUnit = 3;
+
+    /// <summary>What a validated request costs of the trial or the Premium month: one unit, and for a <c>page</c> one unit for every
+    /// <see cref="PageSentencesPerUnit"/> sentences begun. A page is one call of the model with several times the output of a phrase,
+    /// so it is counted by its size and still costs a third of the same sentences sent one by one.</summary>
+    public static int Units(string kind, JsonElement value) => kind == "page"
+        ? (value.Child("sentences").GetArrayLength() + PageSentencesPerUnit - 1) / PageSentencesPerUnit
+        : 1;
+
+    /// <summary>Validates a raw page body (<c>POST /v1/page-translations</c>, docs/PARALLEL_TEXT.md): consecutive sentences of one page,
+    /// translated together and returned one by one in the same order.</summary>
+    public static PageInput ParsePage(JsonElement value)
+    {
+        if (!HasFields(value, ["schema_version", "sentences", "source_language", "target_language"])) throw new CloudException("INVALID_REQUEST");
+        if (value.Integer("schema_version") != 1) throw new CloudException("UNSUPPORTED_SCHEMA");
+        var items = value.Child("sentences");
+        if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() is < 1 or > PageSentenceLimit) throw new CloudException("INVALID_SENTENCES");
+        var sentences = items.EnumerateArray().Select(item => Text(item, 1400)).ToArray();
+        if (sentences.Sum(sentence => sentence.Length) > PageTextLimit) throw new CloudException("INVALID_SENTENCES");
+        return new PageInput { SchemaVersion = 1, Sentences = sentences, SourceLanguage = Language(value), TargetLanguage = "ru" };
     }
 
 
@@ -136,6 +165,15 @@ public static class TranslationText
             Text(value.Child("answer"), AnswerLimit);
             return;
         }
+        if (kind == "page")
+        {
+            var translations = value.Child("translations");
+            if (!HasFields(value, ["translations"]) || translations.ValueKind != JsonValueKind.Array ||
+                translations.GetArrayLength() != input.Child("sentences").GetArrayLength())
+                throw new CloudException("INVALID_OUTPUT");
+            foreach (var item in translations.EnumerateArray()) Text(item, 2800);
+            return;
+        }
         if (kind == "listening")
         {
             var distractors = value.Child("distractors");
@@ -195,13 +233,16 @@ public static class TranslationText
             "word" => (TranslationPrompts.Word, "word_explanation", JsonSerializer.SerializeToElement(ParseInput(kind, input), CloudJsonOptions.Wire)),
             "listening" => (TranslationPrompts.Listening, "listening_choices", JsonSerializer.SerializeToElement(ParseListening(input), CloudJsonOptions.Wire)),
             "question" => (TranslationPrompts.Question, "sentence_question", JsonSerializer.SerializeToElement(ParseQuestion(input), CloudJsonOptions.Wire)),
+            "page" => (TranslationPrompts.Page, "page_translation", JsonSerializer.SerializeToElement(ParsePage(input), CloudJsonOptions.Wire)),
             _ => throw new CloudException("INVALID_REQUEST"),
         };
+        // The schema of a page fixes the number of translations, so the model cannot merge or drop a sentence.
+        var schema = kind == "page" ? TranslationProtocol.PageSchema(typed.GetProperty("sentences").GetArrayLength()) : TranslationProtocol.Schema(kind);
         return new OpenAiRequest
         {
             Model = model, MaxOutputTokens = outputTokens, Reasoning = new OpenAiReasoning(effort), Instructions = instructions,
             Input = CanonicalJson.Serialize(typed),
-            Text = new OpenAiText(new OpenAiTextFormat { Name = name, Schema = TranslationProtocol.Schema(kind) }),
+            Text = new OpenAiText(new OpenAiTextFormat { Name = name, Schema = schema }),
         };
     }
 
@@ -249,6 +290,15 @@ public sealed record TranslationInput
     [JsonPropertyName("target_language")] public required string TargetLanguage { get; init; }
     [JsonPropertyName("words_to_explain"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? WordsToExplain { get; init; }
     [JsonPropertyName("lemma"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Lemma { get; init; }
+}
+
+/// <summary>Validated input of a page translation (<c>POST /v1/page-translations</c>), as sent to the model.</summary>
+public sealed record PageInput
+{
+    [JsonPropertyName("schema_version")] public required int SchemaVersion { get; init; }
+    [JsonPropertyName("sentences")] public required IReadOnlyList<string> Sentences { get; init; }
+    [JsonPropertyName("source_language")] public required string SourceLanguage { get; init; }
+    [JsonPropertyName("target_language")] public required string TargetLanguage { get; init; }
 }
 
 /// <summary>Validated input of a sentence question (<c>POST /v1/sentence-questions</c>), as sent to the model. <c>selected_text</c> and

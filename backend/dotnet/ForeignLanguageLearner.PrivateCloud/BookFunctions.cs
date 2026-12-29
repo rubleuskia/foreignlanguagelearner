@@ -29,16 +29,17 @@ internal static class BookFunctions
                 RequireAlignment();
                 return Respond(200, await Catalog(Repository()).HandlePublic(request, cancellation));
             }
-            // Any signed-in user may import prepared catalog books within the free places or Premium; aligning own files needs Premium.
+            // Any signed-in user may import the free books of the catalog; the other catalog books and aligning own files need Premium.
             var account = await AuthenticateAccount(request, cancellation);
             // Served here because only this Lambda reaches the person's files; it works while alignment is switched off.
+            var allowances = Allowances();
+            var files = new BookFiles(S3, Required("BOOK_ALIGNMENT_BUCKET"));
             if (request.Route == "DELETE /v1/me")
             {
-                await new AccountDeletion(Repository(), new FeedbackRepository(Dynamo, Required("FEEDBACK_TABLE")), S3, Required("BOOK_ALIGNMENT_BUCKET"))
+                await new AccountDeletion(Repository(), allowances, new FeedbackRepository(Dynamo, Required("FEEDBACK_TABLE")), files)
                     .Delete(account, () => Identity().DeleteUser(request, cancellation), cancellation);
                 return Respond(200, new AccountDeleted());
             }
-            var allowances = Allowances();
             var access = new CatalogBookAccess(account, allowances);
             RequireAlignment();
             var repository = Repository();
@@ -47,8 +48,7 @@ internal static class BookFunctions
                 return Respond(200, await Catalog(repository).Handle(request, access, cancellation));
 
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
-            var personal = new PersonalAlignments(repository, allowances, account,
-                new AlignmentLimits(Limit("PREMIUM_ALIGNMENT_HOURS", 20), Limit("ALIGNMENT_DAILY_LIMIT", 10)));
+            var personal = new PersonalAlignments(repository, allowances, account, AlignmentLimits(), files, Clock);
             var queue = new BookQueue(repository, WorkerLimit());
             if (route == "GET /v1/book-alignments")
             {
@@ -57,8 +57,15 @@ internal static class BookFunctions
             }
             if (route == "POST /v1/book-alignments")
                 return Respond(200, BookJobView.From(await personal.Create(request.Header("Idempotency-Key"), request.Body(16384), cancellation)));
+            if (route == "GET /v1/book-alignments/usage") return Respond(200, await personal.View(cancellation));
             var id = request.Path("id") ?? "";
             if (!BookRepository.IsHash(id)) throw new CloudException("NOT_FOUND", 404);
+            // Deleting is repeatable, so it does not need the job to be there still.
+            if (route == "DELETE /v1/book-alignments/{id}")
+            {
+                await personal.Delete(id, cancellation);
+                return Respond(200, new BookJobDeleted());
+            }
             var row = await personal.Find(id, cancellation);
             if (row is null)
             {
@@ -96,15 +103,20 @@ internal static class BookFunctions
             throw new CloudException("ALIGNMENT_DISABLED", 503);
     }
 
+    /// <summary>The limits on aligning own files (<c>premiumAlignmentHours</c>, <c>alignmentDailyLimit</c> and
+    /// <c>premiumStorageGigabytes</c> in the CDK context).</summary>
+    internal static AlignmentLimits AlignmentLimits() => new(Limit("PREMIUM_ALIGNMENT_HOURS", 20), Limit("ALIGNMENT_DAILY_LIMIT", 10),
+        Limit("PREMIUM_STORAGE_GIGABYTES", 10) * 1_000_000_000L);
+
     /// <summary>Most book worker tasks at once (<c>bookWorkerLimit</c> in the CDK context): the controller's cap and the queue estimate's slots.</summary>
     internal static int WorkerLimit() => Limit("BOOK_WORKER_LIMIT", 1);
 
-    /// <summary>Of the shared jobs an account may read only catalog imports, and their result needs a free place or Premium.</summary>
+    /// <summary>Of the shared jobs an account may read only catalog imports, and their result needs Premium unless the book is free.</summary>
     internal static async Task AuthorizeJob(CatalogBookAccess access, BookJob row, bool download, CancellationToken cancellation)
     {
         if (access.IsOperator) return;
         if (row.Kind != BookJobKind.CatalogImport || row.CatalogId is not { } book) throw new CloudException("NOT_FOUND", 404);
-        if (download) await access.RequireDownload(book, cancellation);
+        if (download) await access.Require(book, cancellation);
     }
 
     internal static async Task<BookUploadResponse> Upload(IAmazonS3 s3, string bucket, BookJob row, TimeProvider clock)

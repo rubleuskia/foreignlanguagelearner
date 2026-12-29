@@ -18,7 +18,7 @@ public sealed class AccountDeletionTests
 
     private sealed record Setup(BookRepository Jobs, FeedbackRepository Feedback, BookAllowances Allowances, Files Files)
     {
-        public AccountDeletion Deletion => new(Jobs, Feedback, Files, "bucket");
+        public AccountDeletion Deletion => new(Jobs, Allowances, Feedback, new BookFiles(Files, "bucket"));
         public Task<BookJob> Job(string owner) => Jobs.Create(owner, Guid.NewGuid().ToString("D"), Upload, null, default);
         public Task Write(string user) => Feedback.Store(user, new FeedbackInput
         {
@@ -31,7 +31,7 @@ public sealed class AccountDeletionTests
     private static async Task<Setup> Create(LocalDynamo local) => new(
         new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), TimeProvider.System),
         new FeedbackRepository(local.Client, await local.Create("feedback", "owner", "id")),
-        new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 3, 1000), TimeProvider.System),
+        new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(new HashSet<string>(), 1000), TimeProvider.System),
         new Files(("books/user-anna/1/input.zip", "v1"), ("books/user-anna/1/input.zip", "v2"), ("books/user-anna/1/l/book.book.zip", "v1"),
             ("books/user-annabel/1/input.zip", "v1"), ("books/system/1/input.zip", "v1")));
 
@@ -46,7 +46,9 @@ public sealed class AccountDeletionTests
         await setup.Job(BookRepository.Owner);
         await setup.Write("anna-id");
         await setup.Write("boris-id");
-        await setup.Allowances.Claim("anna", BookShelf.Personal, "book", default);
+        // One of Anna's books was aligned this month.
+        var aligned = await setup.Jobs.Queue(await setup.Jobs.MarkUploaded(await setup.Job("user-anna"), "v", default), 3600, default);
+        await setup.Jobs.Succeed(aligned, new BookArtifact(), false, 1200, default);
         var signInDeleted = false;
 
         await setup.Deletion.Delete(Anna, async () =>
@@ -61,9 +63,11 @@ public sealed class AccountDeletionTests
         Assert.Equal(["books/system/1/input.zip", "books/user-annabel/1/input.zip"], setup.Files.Keys.Order(StringComparer.Ordinal));
         Assert.Equal((1, 1), (await setup.Count("user-annabel"), await setup.Count(BookRepository.Owner)));
         Assert.Single((await setup.Feedback.List("boris-id", default)).Items);
-        // The waiting messages no longer hold their places, but the used free book place stays.
+        // The waiting messages no longer hold their places, but the alignments of the day and the hours of the month stay used:
+        // a recreated account does not start from zero.
         for (var message = 0; message < FeedbackRepository.PendingLimit; message++) await setup.Write("anna-id");
-        Assert.Equal(1, (await setup.Allowances.Status("anna", BookShelf.Personal, default)).Used);
+        Assert.Equal(new AlignmentCarry(3, 1200), await setup.Allowances.AlignmentCarry("anna", default));
+        Assert.Equal(new AlignmentCarry(0, 0), await setup.Allowances.AlignmentCarry("annabel", default));
     }
 
     [LocalDynamoFact]
@@ -107,7 +111,7 @@ public sealed class AccountDeletionTests
             setup.Deletion.Delete(Anna with { IsOperator = true }, () => throw new InvalidOperationException(), default));
         Assert.Equal(("OPERATOR_ACCOUNT", 409), (error.Code, error.Status));
         Assert.Single((await setup.Feedback.List("anna-id", default)).Items);
-        await Assert.ThrowsAsync<ArgumentException>(() => setup.Jobs.DeleteAll(BookRepository.Owner, default));
+        await Assert.ThrowsAsync<ArgumentException>(() => setup.Jobs.DeleteAll(BookRepository.Owner, _ => Task.CompletedTask, default));
     }
 
     /// <summary>A versioned bucket that lists two versions a page.</summary>
